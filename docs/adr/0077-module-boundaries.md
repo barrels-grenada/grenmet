@@ -95,12 +95,17 @@ else should operate properly."
   `REMOVED_PRODUCTS` (`src/module_layers.py`), leaves the app starting and every
   other module's tests passing.
 - A platform module is a foundation. It can be deleted once no product uses it.
-- `tests/test_product_removal.py` starts the app and loads the worker without
+- `tests/test_product_removal.py` starts the app and the worker without
   each product in turn, and proves the rule below with production settings.
 - Only a product named in `REMOVED_PRODUCTS` is passed over at start-up. A product
   or platform folder that is missing without being named stops the API, the workers
   and Alembic in every environment, so a packaging mistake cannot run with routes
   missing. A name whose folder is still there stops the start too.
+- No product may be named yet. Its uploads, organisation permissions, personal data
+  and tables stay in the database, and today's sweep, role editor, account deletion
+  and autogenerate would then handle them wrongly;
+  `test_no_product_is_taken_out_before_its_data_is_settled` lists the four points
+  and fails on the first name.
 - Running every other module's tests without the product is a later slice of
   #2873. Until then, the import ratchet below is the other guard.
 

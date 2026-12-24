@@ -36,6 +36,7 @@ from src.domains import (
     worker_jobs,
     worker_modules,
 )
+from src.integration_events import EventCatalogue, EventCatalogueError
 from src.model_registry import TRACKED_SCHEMAS
 from src.module_layers import PRODUCT_MODULES
 from src.notifications import events
@@ -135,6 +136,20 @@ def test_a_missing_product_is_refused_until_it_is_named(
         check_products()
     monkeypatch.setattr("src.domains.REMOVED_PRODUCTS", frozenset({"hr"}))
     check_products()
+
+
+def test_an_event_of_a_removed_product_is_not_an_unknown_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    left = tuple(d for d in DOMAINS if d.name != "janitorial")
+    with pytest.raises(EventCatalogueError, match=r"janitorial\.problem_reported"):
+        EventCatalogue.from_domains(left)
+    monkeypatch.setattr(
+        "src.integration_events.REMOVED_PRODUCTS", frozenset({"janitorial"})
+    )
+    routes = EventCatalogue.from_domains(left).routes
+    assert routes
+    assert not [r for r in routes if r.event.startswith("janitorial.")]
 
 
 def test_a_product_folder_left_without_code_is_missing(

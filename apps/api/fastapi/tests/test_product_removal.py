@@ -1,6 +1,6 @@
 """A product can be taken out of the modular monolith (#2873, ADR-0077).
 
-For each product module the app starts, and the worker loads, with the package
+For each product module the app and the worker start with the package
 ``src.<product>`` unimportable (``tests/product_removal_boot.py``). Its routes
 are then gone and every other route is still there.
 
@@ -23,9 +23,25 @@ from typing import Any
 import pytest
 
 from src.auth.config import REQUIRED_SSO_CLIENT_SECRETS
-from src.module_layers import PRODUCT_MODULES
+from src.module_layers import PRODUCT_MODULES, REMOVED_PRODUCTS
 
 API = Path(__file__).resolve().parents[1]
+
+
+def test_no_product_is_taken_out_before_its_data_is_settled() -> None:
+    """The start is safe without a product; what it leaves in the database is not.
+
+    Its tables, permission rows and uploads stay when its folder goes. Settle each
+    point below, with its own test, then delete this test:
+
+    - uploads: ``storage/sweep.py`` no longer sees the product's reference columns
+      and deletes the files its rows still name;
+    - permissions: its organisation-bound keys leave ``ORGANISATION_BOUND_KEYS``,
+      so their stored rows become grantable to a staff role;
+    - account deletion: its step no longer runs, so its personal data stays;
+    - Alembic: autogenerate proposes dropping its tables, which have no model.
+    """
+    assert not REMOVED_PRODUCTS, "settle the stored data first (see this docstring)"
 
 
 def _boot_every_product() -> str:
@@ -65,9 +81,7 @@ def _start_in_production(
             (src / item.name).symlink_to(item)
     layers = (API / "src" / "module_layers.py").read_text()
     if named:
-        empty = "REMOVED_PRODUCTS: frozenset[str] = frozenset()"
-        assert empty in layers
-        layers = layers.replace(empty, f"{empty[:-1]}{{{named!r}}})")
+        layers += f"\nREMOVED_PRODUCTS |= {{{named!r}}}\n"
     (src / "module_layers.py").write_text(layers)
     secrets = {
         field: f"{field.lower()}-test-value-01" for field in REQUIRED_SSO_CLIENT_SECRETS
@@ -126,7 +140,7 @@ def test_naming_one_product_does_not_excuse_another(tmp_path: Path) -> None:
     assert "still there: ['stores']" in result.stderr
 
 
-@pytest.mark.parametrize("product", sorted(PRODUCT_MODULES))
+@pytest.mark.parametrize("product", sorted(PRODUCT_MODULES - REMOVED_PRODUCTS))
 def test_the_app_starts_without_the_product(
     product: str, boots: dict[str, dict[str, Any]]
 ) -> None:

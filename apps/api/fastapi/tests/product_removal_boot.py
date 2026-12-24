@@ -42,7 +42,7 @@ async def _start_and_stop() -> None:
 
 def _report(product: str) -> dict[str, object]:
     if product != EVERY_PRODUCT:
-        module_layers.REMOVED_PRODUCTS = frozenset({product})
+        module_layers.REMOVED_PRODUCTS |= {product}
         absent: dict[str, Any] = {f"src.{product}": None}
         sys.modules.update(absent)
 
@@ -51,12 +51,10 @@ def _report(product: str) -> dict[str, object]:
     from src.main import app
 
     asyncio.run(_start_and_stop())
-    # What the worker loads at start-up: its jobs and its outbox handlers.
-    import_module("src.worker.main")
-    from src.domains import worker_modules
+    # The worker's own start-up callback; the NHC worker runs the same one.
+    from src.worker.main import startup
 
-    for module in worker_modules():
-        import_module(module)
+    asyncio.run(startup({}))
 
     from src.domain_manifest import resolve_router
     from src.domains import DOMAINS
@@ -138,7 +136,9 @@ def _boot_each(out: Path, products: list[str]) -> None:
 def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder)
-        _boot_each(out, sorted(module_layers.PRODUCT_MODULES))
+        _boot_each(
+            out, sorted(module_layers.PRODUCT_MODULES - module_layers.REMOVED_PRODUCTS)
+        )
         results = {p.stem: json.loads(p.read_text()) for p in out.glob("*.json")}
     sys.stdout.write(json.dumps(results))
 

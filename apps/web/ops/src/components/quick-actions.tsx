@@ -116,6 +116,7 @@ function LogFields({ logs }: { logs: readonly LogChoice[] }) {
             defaultValue={early}
             key={running ? logId : "all"}
             name="category_id"
+            onChange={() => setEarly("")}
             ref={category}
           >
             <option value="">No category</option>
@@ -131,12 +132,12 @@ function LogFields({ logs }: { logs: readonly LogChoice[] }) {
           </select>
         </label>
       ) : null}
-      {running && elsewhere ? (
-        <p className="text-sm" role="status">
-          The category you chose is of another log, so it was cleared. Check the
-          log, then choose again.
-        </p>
-      ) : null}
+      {/* Always there, so a screen reader says the text when it comes. */}
+      <p className="text-sm empty:sr-only" role="status">
+        {running && elsewhere
+          ? "The category you chose is of another log, so it was cleared. Check the log."
+          : null}
+      </p>
     </>
   );
 }

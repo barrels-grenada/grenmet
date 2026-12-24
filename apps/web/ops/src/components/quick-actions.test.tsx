@@ -187,7 +187,9 @@ describe("QuickActions", () => {
     const CLEARED = "is of another log, so it was cleared";
     expect(screen.getByText(CLEARED, { exact: false })).toBeVisible();
     expect(screen.getByLabelText("Category (optional)")).toHaveValue("");
-    fireEvent.change(screen.getByLabelText("Log"), { target: { value: "l2" } });
+    fireEvent.change(screen.getByLabelText("Category (optional)"), {
+      target: { value: "k1" },
+    });
     expect(screen.queryByText(CLEARED, { exact: false })).toBeNull();
   });
 

@@ -115,6 +115,9 @@ function orNothing<T>(extra: Promise<T[]>): Promise<T[]> {
   return Promise.race([extra.catch(() => []), late]);
 }
 
+/** Each log takes two reads, so only the first logs get more than a name. */
+const LOGS_WITH_EXTRAS = 10;
+
 /** A log with its own categories, and the places its last month names. */
 async function logExtras(accessToken: string, orgId: string, log: Choice) {
   const from = new Date(Date.now() - PLACES_BACK_MS).toISOString();
@@ -145,7 +148,11 @@ export async function loadFormChoices(accessToken: string, slug: string) {
     ]);
     const open = logs.filter((l) => !l.archived_at);
     const extras = await Promise.all(
-      open.map((log) => logExtras(accessToken, orgId, log))
+      open.map((log, at) =>
+        at < LOGS_WITH_EXTRAS
+          ? logExtras(accessToken, orgId, log)
+          : { entries: [], log: { categories: [], id: log.id, name: log.name } }
+      )
     );
     return {
       airports: incidentAirports(open),

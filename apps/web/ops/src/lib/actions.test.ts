@@ -178,6 +178,18 @@ describe("loadFormChoices", () => {
     });
   });
 
+  it("reads the extras of the first ten logs only, and offers every log", async () => {
+    api.listLogs.mockResolvedValue(
+      Array.from({ length: 12 }, (_, at) => ({ ...log, id: `log-${at}` }))
+    );
+    api.listIncidentCategories.mockResolvedValue([]);
+    api.listLogCategories.mockClear().mockResolvedValue([]);
+    api.listLogEntries.mockResolvedValue({ data: [] });
+    const { logs } = await loadFormChoices("tok", "gaa");
+    expect(logs).toHaveLength(12);
+    expect(api.listLogCategories).toHaveBeenCalledTimes(10);
+  });
+
   it("does without the extras that fail or hang", async () => {
     vi.useFakeTimers();
     api.listLogs.mockResolvedValue([log]);

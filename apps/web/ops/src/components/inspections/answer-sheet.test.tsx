@@ -23,6 +23,7 @@ const FRICTION: Criterion = {
   label: "Friction",
   min_value: 0.4,
 };
+const PHOTO = "00000000-0000-4000-8000-0000000000bb";
 const HOUR = 3_600_000;
 const COUNT = /1 of 2 points answered/u;
 const NOTE = /^Note/u;
@@ -51,6 +52,7 @@ function draw(now = Date.now()) {
       ]}
       now={now}
       once={{}}
+      photos="/api/photos/gaa"
       place="Runway 10/28"
       sections={[
         { criteria: [LIGHTS, FRICTION], key: "runway", title: "Runway" },
@@ -116,6 +118,41 @@ describe("answering a point", () => {
     expect(friction.getByLabelText("How serious")).toBeVisible();
     fireEvent.change(field, { target: { value: "0.6" } });
     expect(friction.queryByLabelText("How serious")).toBeNull();
+  });
+
+  it("sends a photo at once and carries its id with the answer", async () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    reply(201, { id: PHOTO });
+    const file = new File(["x"], "a.jpg", { type: "image/jpeg" });
+    fireEvent.change(lights.getByLabelText("Add a photo"), {
+      target: { files: [file] },
+    });
+    // An answer sent now would leave the photo behind.
+    expect(
+      lights.getByRole("button", { name: "Save the fault" })
+    ).toBeDisabled();
+    await lights.findByRole("img", { name: "Edge lights, photo 1" });
+    expect(post.mock.calls[0]?.[0]).toBe("/api/photos/gaa?product=inspections");
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "Save the fault" }));
+    await screen.findByText(COUNT);
+    expect(sent(1)).toMatchObject({ answer: "fail", photo_ids: PHOTO });
+  });
+
+  it("says why a photo was refused, and keeps the rest", async () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    reply(429, { message: "Too many photos" });
+    fireEvent.change(lights.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    expect(await lights.findByRole("alert")).toHaveTextContent(
+      "Too many photos"
+    );
+    expect(
+      lights.getByRole("button", { name: "Save the fault" })
+    ).toBeEnabled();
   });
 
   it("asks why a point was not checked", () => {

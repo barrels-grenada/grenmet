@@ -127,6 +127,7 @@ describe("recording an answer", () => {
         client_key: KEY,
         client_time: at,
         criterion_key: "lights",
+        photo_ids: [],
         result: "pass",
       },
       method: "POST",

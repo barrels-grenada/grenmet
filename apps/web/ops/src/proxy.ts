@@ -164,10 +164,14 @@ function route(
   return next();
 }
 
-/** Skip static assets so JS/CSS chunks are not redirected to /signin. */
+/**
+ * Skip static assets so JS/CSS chunks are not redirected to /signin, and photos:
+ * passing through here would cut them at `proxyClientMaxBodySize`. Their routes
+ * check the origin and the session themselves.
+ */
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|api/photos/).*)",
   ],
 };

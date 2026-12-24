@@ -3,6 +3,7 @@
 import type { OpenFinding, Section } from "@barrelsgd/api-client";
 import { useEffect, useRef, useState } from "react";
 import { PointForm } from "@/components/inspections/point-form";
+import { useWriter } from "@/components/writer";
 import type { Shown } from "@/lib/inspections/answer";
 import { shortDay } from "@/lib/report-format";
 
@@ -27,21 +28,25 @@ export function AnswerSheet({
   known,
   now,
   once,
+  photos,
   place,
   sections,
 }: Readonly<{
   action: string;
   /** The answers so far, by the key of their point. */
-  answers: Record<string, Shown>;
+  answers: Record<string, Shown & { answered_by?: string }>;
   known: OpenFinding[];
   /** The server's clock when the page was made. */
   now: number;
   /** One id per point, for a browser without scripts. */
   once: Record<string, string>;
+  /** `/api/photos/<org>`. */
+  photos: string;
   place: string | null;
   sections: Section[];
 }>) {
-  const [given, setGiven] = useState(answers);
+  const me = useWriter();
+  const [given, setGiven] = useState<Record<string, Shown>>(answers);
   // The order of answers is by time, and the clock of a phone can be wrong.
   const behind = useRef(0);
   useEffect(() => {
@@ -89,6 +94,8 @@ export function AnswerSheet({
                     onSaved={(shown) =>
                       setGiven((now) => ({ ...now, [criterion.key]: shown }))
                     }
+                    own={answers[criterion.key]?.answered_by === me}
+                    photos={photos}
                     place={place}
                     saved={given[criterion.key]}
                     skew={() => behind.current}

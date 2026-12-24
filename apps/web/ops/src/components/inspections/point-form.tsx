@@ -1,11 +1,13 @@
 "use client";
 
 import type { Criterion, OpenFinding } from "@barrelsgd/api-client";
+import type { ReactNode } from "react";
 import { useId, useRef, useState } from "react";
 import { BUTTON, FIELD, LINK } from "@/components/controls";
 import { FaultFields } from "@/components/inspections/fault-fields";
 import { Answered } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
+import { PhotoField } from "@/components/photo-field";
 import type { Shown } from "@/lib/inspections/answer";
 import {
   answerOf,
@@ -13,6 +15,7 @@ import {
   answerShown,
   CHOICE,
   fails,
+  isAsked,
   VALUE,
 } from "@/lib/inspections/answer";
 
@@ -102,11 +105,14 @@ function AnswerButtons({
   choose,
   chosen,
   criterion,
+  disabled,
   drafting,
 }: Readonly<{
   choose: (event: React.MouseEvent, answer: string) => void;
   chosen: string | null;
   criterion: Criterion;
+  /** While a photo is on its way: an answer now would leave it behind. */
+  disabled: boolean;
   drafting: boolean;
 }>) {
   // Enter in a field presses the first submit button: while more is asked for,
@@ -114,7 +120,10 @@ function AnswerButtons({
   const type = drafting ? "button" : "submit";
   const measured = criterion.kind === "number" || criterion.kind === "text";
   return (
-    <fieldset className="flex flex-wrap gap-2">
+    <fieldset
+      className="flex flex-wrap gap-2 disabled:opacity-60"
+      disabled={disabled}
+    >
       <legend className="sr-only">Answer: {criterion.label}</legend>
       {measured ? (
         <button
@@ -146,12 +155,24 @@ function AnswerButtons({
 
 function SaveRow({
   answer,
+  disabled,
   onCancel,
   words,
-}: Readonly<{ answer: string; onCancel: () => void; words: string }>) {
+}: Readonly<{
+  answer: string;
+  disabled: boolean;
+  onCancel: () => void;
+  words: string;
+}>) {
   return (
     <div className="flex flex-wrap gap-2">
-      <button className={BUTTON} name="answer" type="submit" value={answer}>
+      <button
+        className={`${BUTTON} disabled:opacity-60`}
+        disabled={disabled}
+        name="answer"
+        type="submit"
+        value={answer}
+      >
         {words}
       </button>
       <button className={LINK} onClick={onCancel} type="button">
@@ -166,8 +187,55 @@ const UNJUDGED = new Set(["not_applicable", "not_checked"]);
 /** Why the note is asked for, or null when it is free. */
 function noteNeeded(criterion: Criterion, answer: string, fault: boolean) {
   if (UNJUDGED.has(answer)) return "Why";
-  const { require_note: when } = criterion;
-  return when === "always" || (when === "on_fail" && fault) ? "Note" : null;
+  return isAsked(criterion.require_note, fault) ? "Note" : null;
+}
+
+function photoNeeded(criterion: Criterion, answer: string, fault: boolean) {
+  return !UNJUDGED.has(answer) && isAsked(criterion.require_photo, fault);
+}
+
+/** Closed until it is needed, and always there for a browser without scripts. */
+function NoteAndPhotos({
+  asked,
+  children,
+  drafting,
+  filled,
+  note,
+  onNote,
+}: Readonly<{
+  /** What the note must say, or null when it is free; and whether a photo lacks. */
+  asked: { note: string | null; photo: boolean };
+  children: ReactNode;
+  drafting: boolean;
+  filled: boolean;
+  note: string;
+  onNote: (note: string) => void;
+}>) {
+  return (
+    <details open={drafting || undefined}>
+      <summary className="inline-flex min-h-12 cursor-pointer items-center underline underline-offset-2">
+        {filled && !drafting ? "Change the note or photos" : "Note and photos"}
+      </summary>
+      <div className="space-y-3">
+        <label className="block">
+          {asked.note ?? "Note (optional)"}
+          <textarea
+            className={FIELD}
+            maxLength={4000}
+            name="note"
+            onChange={(event) => onNote(event.target.value)}
+            required={asked.note !== null}
+            rows={2}
+            value={note}
+          />
+        </label>
+        {asked.photo ? (
+          <p>The checklist asks for a photo before you can finish.</p>
+        ) : null}
+        {children}
+      </div>
+    </details>
+  );
 }
 
 /**
@@ -180,6 +248,8 @@ export function PointForm({
   known,
   onSaved,
   once,
+  own,
+  photos: photosAt,
   place,
   saved,
   skew,
@@ -189,6 +259,13 @@ export function PointForm({
   known: OpenFinding[];
   onSaved: (shown: Shown) => void;
   once: string;
+  /**
+   * Whether this person gave the saved answer: FastAPI takes a photo only from
+   * who sent it, so the photos of somebody else stay with their answer.
+   */
+  own: boolean;
+  /** `/api/photos/<org>`. */
+  photos: string;
   place: string | null;
   saved: Shown | undefined;
   /** What the device's clock is behind the server, in milliseconds. */
@@ -200,15 +277,21 @@ export function PointForm({
     String(saved?.number ?? saved?.text ?? "")
   );
   const [note, setNote] = useState(saved?.note ?? "");
+  const [photos, setPhotos] = useState(own ? (saved?.photo_ids ?? []) : []);
+  const [sending, setSending] = useState(false);
   /** The last send: the same answer again must carry the same key and time. */
   const last = useRef<{ at: string; key: string; sent: string }>(null);
   const measured = criterion.kind === "number" || criterion.kind === "text";
   const fault = draft !== null && fails(criterion, { answer: draft, value });
   const needed = noteNeeded(criterion, draft ?? "", fault);
+  const photo = photoNeeded(criterion, draft ?? "", fault);
 
   function choose(event: React.MouseEvent, answer: string) {
     const failing = fails(criterion, { answer, value });
-    const more = failing || noteNeeded(criterion, answer, failing) !== null;
+    const more =
+      failing ||
+      noteNeeded(criterion, answer, failing) !== null ||
+      photoNeeded(criterion, answer, failing);
     if (more || draft !== null) {
       event.preventDefault();
       setDraft(answer);
@@ -236,7 +319,9 @@ export function PointForm({
 
   return (
     <div className="space-y-3">
-      {saved ? <Answered answer={saved} criterion={criterion} /> : null}
+      {saved ? (
+        <Answered answer={saved} criterion={criterion} photos={photosAt} />
+      ) : null}
       <KeptForm action={action} className="space-y-3" once={once} stay={stay}>
         <input name="criterion" type="hidden" value={criterion.key} />
         {measured ? (
@@ -251,6 +336,7 @@ export function PointForm({
           choose={choose}
           chosen={draft ?? (saved ? answerOf(saved) : null)}
           criterion={criterion}
+          disabled={sending}
           drafting={draft !== null}
         />
         {fault ? (
@@ -261,26 +347,27 @@ export function PointForm({
             saved={saved?.result === "fail" ? saved : undefined}
           />
         ) : null}
-        <details open={draft !== null || undefined}>
-          <summary className="inline-flex min-h-12 cursor-pointer items-center underline underline-offset-2">
-            {note && draft === null ? "Change the note" : "Note"}
-          </summary>
-          <label className="block">
-            {needed ?? "Note (optional)"}
-            <textarea
-              className={FIELD}
-              maxLength={4000}
-              name="note"
-              onChange={(event) => setNote(event.target.value)}
-              required={needed !== null}
-              rows={2}
-              value={note}
-            />
-          </label>
-        </details>
+        <NoteAndPhotos
+          asked={{ note: needed, photo: photo && photos.length === 0 }}
+          drafting={draft !== null}
+          filled={Boolean(note) || photos.length > 0}
+          note={note}
+          onNote={setNote}
+        >
+          <PhotoField
+            about={criterion.label}
+            address={photosAt}
+            busy={sending}
+            ids={photos}
+            onBusy={setSending}
+            onChange={setPhotos}
+            product="inspections"
+          />
+        </NoteAndPhotos>
         {draft === null ? null : (
           <SaveRow
             answer={draft}
+            disabled={sending}
             onCancel={() => setDraft(null)}
             words={fault ? "Save the fault" : "Save"}
           />

@@ -174,6 +174,11 @@ it waits for text that is not saved yet.
      open faults of earlier rounds. Every point saves by itself, under a key and time
      that stay the same when the same answer goes again; a wrong device clock is put
      right with the server's.
+   - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser, and
+     the answer carries its id. The bytes pass through `/api/photos/<org>`, so the page
+     policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
+     would cut a body at the 64 KB of the forms; the route checks origin, session, type
+     and size itself. A photo is read through the same address and never cached.
    - *Finishing (`/finish`):* first what is still needed, then faults, points not checked,
      and the rest, each a link to its point. The signature is never filled in. It covers
      the answers that were on the page: a newer one refuses it.

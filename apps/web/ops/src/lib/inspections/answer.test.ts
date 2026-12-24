@@ -55,6 +55,7 @@ describe("what is sent", () => {
     expect(fine).toEqual({
       criterion_key: "p1",
       note: undefined,
+      photo_ids: [],
       result: "pass",
     });
   });
@@ -67,6 +68,7 @@ describe("what is sent", () => {
     expect(body).toEqual({
       criterion_key: "p1",
       note: "Rain",
+      photo_ids: [],
       result: "not_checked",
     });
   });

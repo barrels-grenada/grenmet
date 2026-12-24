@@ -89,7 +89,7 @@ def _start_in_production(
         "FIRST_SUPERUSER_PASSWORD": "abc123" * 2,
         **secrets,
     }
-    return subprocess.run(  # noqa: S603
+    return subprocess.run(  # noqa: S603 - fixed script and test inputs
         [sys.executable, "-c", f"import {entry}"],
         cwd=folder,
         env=env,

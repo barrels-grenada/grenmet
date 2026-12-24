@@ -24,6 +24,7 @@ import tempfile
 import traceback
 from importlib import import_module
 from pathlib import Path
+from typing import Any
 
 from src import module_layers
 
@@ -42,7 +43,8 @@ async def _start_and_stop() -> None:
 def _report(product: str) -> dict[str, object]:
     if product != EVERY_PRODUCT:
         module_layers.REMOVED_PRODUCTS = frozenset({product})
-        sys.modules[f"src.{product}"] = None  # type: ignore[assignment]
+        absent: dict[str, Any] = {f"src.{product}": None}
+        sys.modules.update(absent)
 
     from fastapi.routing import iter_route_contexts
 

@@ -3,7 +3,7 @@
 @import "@barrelsgd/ui/styles/app-feel";
 /* GMS brand palette — this surface is Grenada Meteorological Service facing.
    Palette only; the semantic layer still resolves from @barrelsgd/ui. */
-@import "@barrelsgd/gms/styles/foundation";
+@import "./gms-before-2026-logo.css";
 @plugin "@tailwindcss/typography";
 @config "../../typography.ts";
 

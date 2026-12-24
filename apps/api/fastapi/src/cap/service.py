@@ -45,6 +45,7 @@ from src.cap.common import (
 from src.cap.event_term_map import with_event_terms
 from src.cap.events import publish_alert_step
 from src.cap.exceptions import (
+    CapAlertChangedError,
     CapAlertNotFoundError,
     CapFeedNotFoundError,
     CapHostRefusedError,
@@ -57,6 +58,7 @@ from src.cap.exceptions import (
 )
 from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
+from src.cap.leading import has_ended, is_all_clear, part_in_effect
 from src.cap.levels import (
     INTERNAL_PARAMETERS,
     PRODUCT_PARAMETER,
@@ -120,11 +122,11 @@ from src.cap.schemas import (
     CapInfoCreate,
     CapPublishAction,
     CapReferenceCreate,
-    CapReferencePublic,
     CapResourceCreate,
     CapReviewRecord,
     CapSnapshotPublic,
     CapValidationResult,
+    CapWithdrawAction,
     cap_name_problem,
 )
 from src.cap.sign import (
@@ -711,14 +713,22 @@ def _copy_payload(
     msg_type: CapMessageType,
     references: list[CapReferenceCreate],
     note: str | None,
-    headline_prefix: str,
+    times_after: datetime | None = None,
 ) -> CapAlertCreate:
     """A new draft's input copied from ``public`` (timestamps already UTC-aware).
 
     Internal parameters (the override reason) are left out: a copy is a new
     decision and needs its own. So is a retired product: the forecaster chooses
-    one of the current three.
+    one of the current three. With ``times_after``, a time of the first text up to that
+    instant is left out too: it belongs to the warning that was copied. The desk edits
+    only the first text, so a time left out of another one could never be given again.
     """
+
+    def kept(position: int, time: datetime | None) -> datetime | None:
+        if position or time is None or times_after is None:
+            return time
+        return time if time > times_after else None
+
     return CapAlertCreate(
         sender=public.sender,
         status=status,
@@ -730,7 +740,8 @@ def _copy_payload(
         codes=public.codes,
         note=note,
         references=references,
-        incidents=public.incidents,
+        # A copy is about another event; only an Update goes on with the same one.
+        incidents=public.incidents if msg_type == CapMessageType.UPDATE else [],
         info=[
             CapInfoCreate(
                 language=info.language,
@@ -742,11 +753,11 @@ def _copy_payload(
                 severity=info.severity,
                 certainty=info.certainty,
                 audience=info.audience,
-                effective=info.effective,
-                onset=info.onset,
-                expires=info.expires,
+                effective=kept(position, info.effective),
+                onset=kept(position, info.onset),
+                expires=kept(position, info.expires),
                 sender_name=info.sender_name,
-                headline=f"{headline_prefix}{info.headline}",
+                headline=info.headline,
                 description=info.description,
                 instruction=info.instruction,
                 web=info.web,
@@ -785,37 +796,12 @@ def _copy_payload(
                     for area in info.areas
                 ],
             )
-            for info in public.info
+            for position, info in enumerate(public.info)
         ],
     )
 
 
 DRILL_STATUSES = frozenset({CapStatus.EXERCISE, CapStatus.TEST})
-
-
-async def _references_to_copy(
-    *, session: AsyncSession, original: CapAlert, public: CapAlertPublic
-) -> list[CapReferencePublic]:
-    """What a copy refers to: every message that somebody chose, none that we added.
-
-    An Alert starts anew. An own Update or Cancel that went out also names the earlier
-    messages of the warning (``_earlier_messages``); what it replaced itself ended at the
-    instant it was published. When nothing did, it is older than that, or refers to
-    something else, and nothing was added to it.
-    """
-    if original.msg_type == CapMessageType.ALERT:
-        return []
-    if original.published_at is None or original.import_source is not None:
-        return public.references
-    ended = await session.scalars(
-        select(CapAlert.identifier).where(
-            CapAlert.identifier.in_([item.identifier for item in public.references]),
-            CapAlert.expired_at == original.published_at,
-        )
-    )
-    chosen = set(ended)
-    direct = [item for item in public.references if item.identifier in chosen]
-    return direct or public.references
 
 
 async def duplicate_alert(
@@ -842,17 +828,15 @@ async def duplicate_alert(
             status=public.status
             if public.status in DRILL_STATUSES
             else CapStatus.DRAFT,
-            msg_type=public.msg_type,
-            references=[
-                CapReferenceCreate(
-                    sender=item.sender, identifier=item.identifier, sent=item.sent
-                )
-                for item in await _references_to_copy(
-                    session=session, original=original, public=public
-                )
-            ],
-            note=public.note,
-            headline_prefix="Copy of ",
+            # A copy is a new warning. The desk cannot change the type or the
+            # references, so a copied Update or Cancel would withdraw the warning
+            # it names, or could never go out when that one has ended.
+            msg_type=CapMessageType.ALERT,
+            references=[],
+            # The note of a Cancel is the reason for that cancellation.
+            note=None if public.msg_type == CapMessageType.CANCEL else public.note,
+            # Its times are chosen anew; one still to come may be meant, so it stays.
+            times_after=datetime.now(UTC),
         ),
     )
 
@@ -932,7 +916,6 @@ async def issue_update(
                 )
             ],
             note=None,
-            headline_prefix="",
         ),
     )
     _record_audit(
@@ -969,11 +952,56 @@ async def validate_alert(
     # Only here: publish refuses a retired product before its own validation.
     retired = await _retired_product_errors(session=session, alert=row)
     repeats = await _recent_repeat_warnings(session=session, public=alert)
+    gap = await _gap_warnings(session=session, public=alert)
     return CapValidationResult(
         is_valid=result.is_valid and not retired,
         errors=[*result.errors, *retired],
-        warnings=[*result.warnings, *repeats],
+        warnings=[*result.warnings, *repeats, *gap],
     )
+
+
+async def _gap_warnings(*, session: AsyncSession, public: CapAlertPublic) -> list[str]:
+    """Warn when publishing an Update leaves a time without a warning.
+
+    Publishing ends the warning that an Update names at once, also when the Update
+    itself starts later. A warning only, never a block. The desk shows it in its own
+    words (``check-words.ts``), also before an emergency publish.
+    """
+    now = _as_naive(utc_now())
+    left = [info for info in public.info if not has_ended(info, now)]
+    # An All Clear beside a warning is no warning in effect, and not its start.
+    parts = [info for info in left if not is_all_clear(info)] or left
+    starts = [_as_naive(info.effective) for info in parts if info.effective]
+    if (
+        public.msg_type != CapMessageType.UPDATE
+        or not starts
+        or part_in_effect(parts, now)
+    ):
+        return []
+    for reference in public.references:
+        replaced = (
+            (
+                await session.execute(
+                    select(CapAlert).where(
+                        CapAlert.identifier == reference.identifier,
+                        CapAlert.sender == reference.sender,
+                        CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if replaced is None:
+            continue
+        old = await _to_public(session=session, alert=replaced)
+        current = part_in_effect(old.info, now)
+        if current and not is_all_clear(current):
+            return [
+                "The warning it replaces ends when this Update is published. Until "
+                f"{min(starts):%Y-%m-%dT%H:%MZ} neither of them is in effect."
+            ]
+    return []
 
 
 REPEAT_WINDOW = timedelta(minutes=60)
@@ -1067,6 +1095,22 @@ async def _require_current_product(*, session: AsyncSession, alert: CapAlert) ->
         raise CapValidationFailedError(errors)
 
 
+async def _require_as_read(
+    *, session: AsyncSession, alert: CapAlert, version: str | None
+) -> None:
+    """Refuse when the saved warning is not the one the person read (#4753).
+
+    Call it right after the row lock and before any other check, so an edit saved in
+    between answers "changed" and not "submit it first". Without a version nothing is
+    compared: a client that could not read one must still get a warning out.
+    """
+    if not version:
+        return
+    saved = await _to_public(session=session, alert=alert, fresh=True)
+    if saved.content_version != version:
+        raise CapAlertChangedError()
+
+
 async def submit_alert(
     *,
     session: AsyncSession,
@@ -1076,6 +1120,9 @@ async def submit_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.submit")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     from src.baseline.models import ApprovalPolicy
 
     policy = await session.get(ApprovalPolicy, "cap")
@@ -1110,6 +1157,9 @@ async def approve_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.approve")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     from src.baseline.models import ApprovalPolicy
 
     # ADR-0023 amendments (2026-10-23, 2026-12-20): the author may approve their
@@ -1263,6 +1313,9 @@ async def publish_alert(
     """
     require_permission(current_user=current_user, permission_key="cap.alert.publish")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     if not can_transition(alert.lifecycle_state, "publish"):
         raise CapStateError(
             "Only an approved alert can be published. Submit it for approval, "
@@ -1297,6 +1350,9 @@ async def emergency_publish_alert(
     if not reason:
         raise CapValidationFailedError(["An emergency publish reason is required."])
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     if not can_transition(alert.lifecycle_state, "emergency_publish"):
         raise CapStateError(
             "Only a draft, submitted or approved alert can be published."
@@ -1501,7 +1557,7 @@ async def cancel_alert(
     session: AsyncSession,
     current_user: User,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.cancel")
     alert = (
@@ -1832,7 +1888,7 @@ async def expire_alert(
     session: AsyncSession,
     current_user: User,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.expire")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)

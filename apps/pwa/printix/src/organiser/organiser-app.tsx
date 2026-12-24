@@ -210,7 +210,8 @@ function ConnectedOrganiser({
         cleanCallbackUrl(window.location.href)
       );
       attempt?.removeItem(PENDING_KEY);
-      enterOrganisations();
+      // enterOrganisations never rejects: it puts a failure on the screen.
+      void enterOrganisations();
       return;
     }
     const returned = readCallback(
@@ -220,24 +221,27 @@ function ConnectedOrganiser({
     );
     if (returned.kind === "code") {
       setPhase({ kind: "choosing", organisations: null, problem: null });
-      redeemSignIn(session, apiOrigin, authOrigin, returned).then((outcome) => {
-        if (outcome.ok && heldGrant(browserSessionStorage()) !== null) {
-          // The person came here from a Scan link: back to it, now signed in.
-          navigate(OPEN_PATH);
-        } else if (outcome.ok) {
-          enterOrganisations();
-        } else {
-          setPhase({
-            kind: "signed-out",
-            notice: null,
-            problem: outcome.problem,
-          });
+      // redeemSignIn never rejects: a failure is an outcome, shown at sign-in.
+      void redeemSignIn(session, apiOrigin, authOrigin, returned).then(
+        (outcome) => {
+          if (outcome.ok && heldGrant(browserSessionStorage()) !== null) {
+            // The person came here from a Scan link: back to it, now signed in.
+            navigate(OPEN_PATH);
+          } else if (outcome.ok) {
+            void enterOrganisations();
+          } else {
+            setPhase({
+              kind: "signed-out",
+              notice: null,
+              problem: outcome.problem,
+            });
+          }
         }
-      });
+      );
     } else if (returned.kind === "invalid") {
       setPhase({ kind: "signed-out", notice: NOT_FINISHED_NOTICE });
     } else if (session.hasSession()) {
-      enterOrganisations();
+      void enterOrganisations();
     }
   }, [session, enterOrganisations, apiOrigin, authOrigin, navigate]);
 
@@ -316,7 +320,8 @@ function ConnectedOrganiser({
         <OrganiserHeader
           email={email}
           onSignOut={() => {
-            signOut();
+            // A failed logout is reported, and this tab is signed out anyway.
+            void signOut();
           }}
           onSwitch={null}
           organisationName={null}
@@ -326,7 +331,7 @@ function ConnectedOrganiser({
             pick(organisation, phase.organisations ?? [organisation])
           }
           onRetry={() => {
-            enterOrganisations();
+            void enterOrganisations();
           }}
           organisations={phase.organisations}
           problem={phase.problem}
@@ -341,7 +346,8 @@ function ConnectedOrganiser({
       <OrganiserHeader
         email={email}
         onSignOut={() => {
-          signOut();
+          // A failed logout is reported, and this tab is signed out anyway.
+          void signOut();
         }}
         onSwitch={
           organisations.length > 1

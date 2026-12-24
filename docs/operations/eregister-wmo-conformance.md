@@ -160,18 +160,38 @@ through unchanged.
   struck through, as on the paper register (strike through and re-enter).
 - When the superseded observation was already queued or sent to WIS2, accepting
   the correction queues the corrected file: the publish gate hands the station
-  hour over to the correction, the send row is flagged `correction` and the
-  email subject starts `COR` and its text carries the BBB indicator line.
+  hour over to the correction and the send row is flagged `correction`.
+- **The email carries `COR` only when it corrects a report that went out (#3041).**
+  Then its subject starts `COR` and its text begins with the line of the BBB
+  indicator. `sends.email_indicator` looks in the send log at every other report of
+  the station for the same time: the ones before it in the chain, also through
+  entries that never went out, and one that was emailed and then rejected. An email
+  counts when it reached one address or still can, a WIS2 file once it was
+  delivered. A mail refused at once, or stopped, does not count; one given up after
+  several tries does, because one of them can have arrived. An entry that replaced a
+  draft nobody received is the first report of its hour and carries no label.
+- **No letter twice.** The next correction carries the letter after the highest one
+  that readers got for that time, and at least the number of reports they got. A
+  repeat of the same report carries the label of its first email. An entry that was
+  opened again and edited after an email that only some addresses got is another
+  report, so it gets the next letter.
 - **COR labelling (owner decision, 16 Dec 2026, #4107).** A corrected observation
   is labelled `COR`, as in WMO/ICAO practice: the METAR/SPECI report modifier
   (`METAR COR TGPY ...`; `POST /observations/validate-synop` with
   `is_correction` returns the expected METAR with it) and, where a bulletin
   heading exists, the BBB indicator `CCA` for the first correction, `CCB` for the
   next, up to `CCZ` (`corrections.bbb_indicator`; WMO-No. 386). The sequence is the
-  number of rows the correction replaces. The send log keeps it as
+  number of rows the correction replaces; the email counts what readers got (above).
+  So the two can differ: after one entry that never went out
+  the email of the first correction says `CCA`, while its WIS2 row says `CCB` and the
+  file carries update sequence 2, the count that the check of WMO's network looks for
+  (`network_seen.py`); and a correction of a report that was only emailed is the first
+  file on WIS2, so it is none there. The send log keeps it as
   `correction_indicator` (API `ObservationSend`) and the email shows it. The
   original row is kept (`superseded`, linked by `supersedes_id`) and each
-  correction is audited on both rows (`correct`).
+  correction is audited on both rows (`correct`). The `correction_indicator` in that
+  audit entry counts the replaced entries, sent or not, so it can differ from the
+  email.
 - **BUFR update sequence number (#4107).** WMO-No. 306 Vol. I.2 (BUFR edition 4
   Section 1, octet 11) defines the update sequence number: 0 for the original
   message, one more for each later update of the same data. The CSV published
@@ -280,7 +300,7 @@ trend, RMK.
 | FMYYGGgg                     | Inside the validity, ascending, complete (wind, visibility, cloud)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Change criteria (App. 5 1.3) | `taf_change_criteria` warning (the group can be left out) when a BECMG, FM, TEMPO or PROB group meets none of: wind change (60 degrees at 10 kt, 10 kt speed, gust excess up or down 10 kt at 15 kt), visibility through 150/350/600/800/1500/3000/5000 m, onset or end of freezing/moderate or heavy precipitation, thunderstorm, duststorm/sandstorm, funnel cloud, squall, lowest BKN/OVC base through 100/200/500/1000/1500 ft or cloud below 1500 ft changing amount class, CB or TCU that begins or ends (ours: the list names only the thunderstorm). The reference is the base forecast, updated by each BECMG and FM; TEMPO and PROB do not move it |
 | Thunderstorm | `ts_without_cb` warning when TS is forecast and no CB or TCU stands in the group or, for a BECMG, TEMPO or PROB that restates no cloud, in the prevailing forecast |
-| Groups together | `changes_overlap` warning when two groups of one kind overlap in time and state the same element; `many_changes` warning above five groups |
+| Groups together | `changes_overlap` warning when two groups of one kind overlap in time and state the same element; `group_order` warning when a group begins before one written before it and an FM group is among them (an FM ends every group before it); `many_changes` warning above five groups |
 
 Month roll-over of day numbers is resolved from the entered issue/validity
 times; when no time is entered and the days wrap, period-length checks are

@@ -116,6 +116,7 @@ class ProductPreviewInputBase[ValuesT](BaseModel):
     guidance: ProductGuidance | None = None
     model_config = ConfigDict(extra="forbid")
 
+    id: UUID | None = None
     values: ValuesT
     expectedRevision: Annotated[int, Field(strict=True, ge=0)]
     changeSummary: Annotated[
@@ -127,6 +128,7 @@ class ProductPreviewBase[ValuesT](BaseModel):
     guidance: ProductGuidance | None = None
     values: ValuesT
     errors: list[str]
+    warnings: list[str] = Field(default_factory=list)
     checked_at: UtcDateTime
 
 

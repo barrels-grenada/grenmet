@@ -83,7 +83,9 @@ def configured(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 async def _kinds(db: AsyncSession, alert: CapAlert) -> list[str]:
     rows = await db.scalars(
-        select(CapJobEvent.kind).where(CapJobEvent.alert_id == alert.id)
+        select(CapJobEvent.kind)
+        .where(CapJobEvent.alert_id == alert.id)
+        .order_by(CapJobEvent.created_at)
     )
     return list(rows)
 

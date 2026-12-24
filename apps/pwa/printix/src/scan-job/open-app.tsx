@@ -195,7 +195,8 @@ function ConnectedOpen({
     if (token.current === null) {
       setPhase({ kind: "no-link" });
     } else if (session.hasSession()) {
-      open();
+      // open() never rejects: every refusal has its own sentence on the screen.
+      void open();
     } else {
       setPhase({ kind: "signed-out", notice: null });
     }
@@ -241,10 +242,11 @@ function ConnectedOpen({
       <Heading />
       <Body
         onRetry={() => {
-          open();
+          void open();
         }}
         onSignOut={() => {
-          signOut();
+          // A failed logout is reported, and this tab is signed out anyway.
+          void signOut();
         }}
         onStartSignIn={beginSignIn}
         phase={phase}
@@ -343,7 +345,8 @@ function SignInPrompt({
         className={BUTTON_PRIMARY}
         disabled={busy}
         onClick={() => {
-          start();
+          // start() shows its own failure.
+          void start();
         }}
         type="button"
       >

@@ -12,7 +12,7 @@ const T0 = Date.UTC(2026, 11, 19, 14);
 const TAF_TEXT = /TAF TGPY 190440Z/u;
 const GMS_ISSUER = /Grenada Meteorological Service/u;
 const NO_RUN = /No model run/u;
-const NO_TAF = /No TAF has been issued yet/u;
+const NO_TAF = /No TAF is in force/u;
 const NOT_OFFICIAL = "Model guidance, not an official forecast";
 
 const summary: OverviewSummary = {
@@ -58,6 +58,38 @@ const base = {
 };
 
 describe("Overview", () => {
+  it("sizes both tile grids by their column and lets readings wrap", () => {
+    render(
+      <Overview
+        {...base}
+        metar={{
+          metar: {
+            ceiling_ft: 1200,
+            flight_category: "IFR",
+            icao: "TGPY",
+            observed_at: new Date(T0).toISOString(),
+            raw_text: "METAR TGPY 191400Z 08014KT 4000 BKN012=",
+            visibility_m: 4000,
+            wind: { direction_deg: 80, speed_kt: 14 },
+          },
+        }}
+      />
+    );
+    for (const value of ["IFR", "4 km", "1,200 ft", "1.5 mm", "29 °C"]) {
+      const card = screen.getByText(value).closest('[data-slot="card"]');
+      expect(card).toHaveClass("overflow-visible", "wrap-anywhere");
+      expect(card).not.toHaveClass("overflow-hidden");
+      const grid = card?.parentElement;
+      expect(grid).toHaveClass(
+        "grid-cols-1",
+        "@sm:grid-cols-2",
+        "@4xl:grid-cols-4"
+      );
+      expect(grid).not.toHaveClass("md:grid-cols-4");
+      expect(grid?.parentElement).toHaveClass("@container");
+    }
+  });
+
   it("shows model tiles, the labelled meteogram and the raw TAF", () => {
     render(<Overview {...base} tafs={[taf]} />);
     expect(screen.getByText("E 14 kt")).toBeInTheDocument();
@@ -99,7 +131,7 @@ describe("Overview", () => {
     );
     expect(screen.getByText("MVFR")).toBeInTheDocument();
     expect(
-      screen.getByText("No GMS warnings are in effect.")
+      screen.getByText("No public GMS warnings are in effect.")
     ).toBeInTheDocument();
   });
 

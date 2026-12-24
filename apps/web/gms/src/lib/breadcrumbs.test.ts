@@ -22,17 +22,16 @@ describe("breadcrumbTrail", () => {
     ]);
   });
 
-  it("files the Tropical Weather Outlook under Weather › Forecasts", () => {
+  it("files the Tropical Weather Outlook under Weather › Tropical weather", () => {
     expect(breadcrumbTrail("/weather/tropics")).toEqual([
       { href: "/weather", label: "Weather" },
-      { href: "/sitemap#weather--forecasts", label: "Forecasts" },
+      { href: "/sitemap#weather--tropical-weather", label: "Tropical weather" },
       {
         current: true,
         href: "/weather/tropics",
         label: "Tropical Weather Outlook",
       },
     ]);
-    // Pages below it keep their own Tropical weather group.
     expect(labels("/weather/tropics/waves")).toEqual([
       "Weather",
       "Tropical weather",
@@ -62,7 +61,7 @@ describe("breadcrumbTrail", () => {
   it("shows a nested page's nav parent, linked", () => {
     expect(breadcrumbTrail("/alerts/bulletins/cyclone")).toEqual([
       { href: "/alerts", label: "Alerts" },
-      { href: "/sitemap#alerts--gms-alerts", label: "GMS alerts" },
+      { href: "/sitemap#alerts--in-effect", label: "In effect" },
       { current: false, href: "/alerts/bulletins", label: "All GMS alerts" },
     ]);
     expect(labels("/services/tourism/events/hurricane-expo")).toEqual([
@@ -75,7 +74,7 @@ describe("breadcrumbTrail", () => {
   it("links dated content to its listing page", () => {
     expect(labels("/explore/news/2026/storm-season")).toEqual([
       "Learn & Explore",
-      "Earth & Weather",
+      "News from the desk",
       "Latest news",
     ]);
   });

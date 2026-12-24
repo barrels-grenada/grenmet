@@ -224,6 +224,19 @@ async def live_row(
     return dict(row) if row else None
 
 
+async def lock_live_row(
+    register: AsyncSession, station_id: str, observed_at: datetime, kind: str
+) -> dict[str, Any] | None:
+    """The live row of an hour, held until the next commit or rollback.
+
+    Whoever works out a new body from the stored one reads it this way, so that a value
+    somebody else adds in between is not lost. ``create`` may follow in the same
+    transaction. A caller that saves nothing rolls back, to let the hour go.
+    """
+    await lock_key(register, station_id, observed_at, kind)
+    return await live_row(register, station_id, observed_at, kind)
+
+
 PRESSURE_NOTE = (
     "The station's pressure settings could not be read when this was saved, so it "
     "was saved without them. Accepting it or sending it encodes this record again."
@@ -349,8 +362,9 @@ async def create(
     values = data.model_dump()
     values.update(_server_records(notes))
     values["body"] = derive.apply_to_body(values["body"], station)
-    await lock_key(register, data.station_id, data.observed_at, data.kind)
-    existing = await live_row(register, data.station_id, data.observed_at, data.kind)
+    existing = await lock_live_row(
+        register, data.station_id, data.observed_at, data.kind
+    )
     if existing is not None:
         # The same 409 below covers "not your draft" and "already sent": a re-save is
         # a save_draft, refused once any email or WIS2 file is queued or sent. So is
@@ -466,13 +480,17 @@ async def correct(
             history,
             station_id=old["station_id"],
         )
+    sent = data.model_fields_set
     values: dict[str, Any] = {
         **data.model_dump(exclude={"reason"}),
         **_server_records(notes),
         "id": str(uuid4()),
         "station_id": old["station_id"],
-        "station_name": data.station_name or old["station_name"],
-        "aerodrome_icao": data.aerodrome_icao or old["aerodrome_icao"],
+        # Left out keeps the value of the replaced entry; an empty one clears it.
+        **{
+            name: (getattr(data, name) or None) if name in sent else old[name]
+            for name in ("station_name", "aerodrome_icao")
+        },
         "kind": old["kind"],
         "observed_at": old["observed_at"],
         "actor_id": str(user.id),
@@ -536,6 +554,16 @@ def listing_row(
             and row["supersedes_id"] is None
         ):
             item.issues = cl1_import.merge_sheet_gaps(item.issues)
+        # For the reviewer, as the observer saw it. The hours of a sheet are all past.
+        if (
+            row["state"] in transitions.PENDING_STATES
+            and row["supersedes_id"] is None
+            and not cl1_import.is_imported(body.get("notes"))
+        ):
+            item.issues = [
+                *item.issues,
+                *observation_date.entered_late(row["observed_at"], row["created_at"]),
+            ]
         try:
             item.coded = encode.synop_tac(encode.workbook_from_body(body))
         except ValueError, TypeError:

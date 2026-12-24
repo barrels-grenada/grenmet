@@ -10,7 +10,7 @@ type ListedAlert = Pick<
   AlertView,
   "areas" | "headline" | "identifier" | "sent"
 > &
-  Partial<Pick<AlertView, "effective" | "startsLater">>;
+  Partial<Pick<AlertView, "effective" | "level" | "startsLater">>;
 
 function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
   return alerts.map((alert) => ({
@@ -20,6 +20,7 @@ function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
       `/alerts/${encodeURIComponent(alert.identifier)}`
     ),
     description: [
+      alert.level === "all-clear" ? "All clear: it warns of nothing" : "",
       `Issued ${alert.sent}`,
       alert.startsLater ? `Starts ${alert.effective}` : "",
       alert.areas.join(", "),

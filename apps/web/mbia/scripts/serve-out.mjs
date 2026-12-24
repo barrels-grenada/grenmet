@@ -137,7 +137,7 @@ if (import.meta.main) {
   // staging and production). Overrides any runtime-env.js in out/.
   const runtimeEnv = publicEnvScript(process.env);
 
-  createServer((request, response) => {
+  const server = createServer((request, response) => {
     if (isRuntimeEnvRequest(request.url)) {
       for (const [key, value] of extra) {
         response.setHeader(key, value);
@@ -167,5 +167,10 @@ if (import.meta.main) {
       : (CONTENT_TYPES[path.extname(target)] ?? "application/octet-stream");
     response.writeHead(file ? 200 : 404, { "Content-Type": type });
     response.end(readFileSync(target));
-  }).listen(port, hostname);
+  });
+  server.listen(port, hostname);
+  // Node runs as process 1 in the container, where an unhandled stop signal is
+  // ignored: every deploy then waited 30 seconds and killed the server. close()
+  // finishes open requests, drops idle connections and lets the process exit.
+  process.once("SIGTERM", () => server.close());
 }

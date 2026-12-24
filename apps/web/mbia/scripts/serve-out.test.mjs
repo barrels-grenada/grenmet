@@ -1,14 +1,21 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import {
   containerHeaderEntries,
   headerEntries,
   listenPort,
   resolveStaticFile,
 } from "./serve-out.mjs";
+
+// Away from the development ports in docs/ports.md.
+const STOP_PORT = 39_105;
 
 test("listens on --port, then PORT, then 3005", () => {
   assert.equal(
@@ -111,4 +118,39 @@ test("the container leaves Traefik's security headers to Traefik, so each appear
     containerHeaderEntries(entries).map(([key]) => key),
     ["Content-Security-Policy-Report-Only"]
   );
+});
+
+test("stops at once on the stop signal, after finishing open requests", async () => {
+  // As process 1 in a container Node ignores SIGTERM unless something handles
+  // it, and each deploy then waited out the full 30-second stop limit.
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("./serve-out.mjs", import.meta.url))],
+    {
+      env: { ...process.env, HOSTNAME: "127.0.0.1", PORT: String(STOP_PORT) },
+      stdio: "ignore",
+    }
+  );
+  const exited = once(child, "exit");
+  try {
+    let answered = false;
+    for (let attempt = 0; attempt < 100 && !answered; attempt += 1) {
+      answered = await fetch(`http://127.0.0.1:${STOP_PORT}/`).then(
+        () => true,
+        () => false
+      );
+      if (!answered) await setTimeout(50);
+    }
+    assert.ok(answered, "the server never answered");
+    child.kill("SIGTERM");
+    // The kept-alive connection from fetch must not hold the server open.
+    const [code, signal] = await Promise.race([
+      exited,
+      setTimeout(5000, ["still running", null]),
+    ]);
+    assert.equal(signal, null, "died from the signal instead of handling it");
+    assert.equal(code, 0);
+  } finally {
+    child.kill("SIGKILL");
+  }
 });

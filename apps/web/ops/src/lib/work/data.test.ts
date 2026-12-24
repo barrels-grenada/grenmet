@@ -87,6 +87,11 @@ describe("a step on a work order", () => {
       },
     ],
     [
+      "take",
+      () => WORK_CHANGES.take(move),
+      { body: { version: 4 }, method: "POST", path: `${AT}/take` },
+    ],
+    [
       "pause",
       () =>
         WORK_CHANGES.pause(
@@ -128,30 +133,6 @@ describe("a step on a work order", () => {
       kind: "ok",
     });
     expect(request).toHaveBeenCalledWith({ ...call, key: KEY });
-  });
-
-  it("gives an order to the person who takes it, whoever the form names", async () => {
-    await WORK_CHANGES.take(move)("tok", "gaa", ORDER);
-    expect(request).toHaveBeenLastCalledWith({
-      body: { assigned_to: "u-me", version: 4 },
-      key: undefined,
-      method: "PATCH",
-      path: AT,
-    });
-  });
-
-  it.each([
-    ["u-me", "ok"],
-    ["u2", "conflict"],
-  ])("sees who has it when a take is refused: %s", async (holds, kind) => {
-    request.mockImplementation(({ method, path }) => {
-      if (path === "/me") return { can: [], user_id: "u-me" };
-      if (method === "GET") return { assigned_to: holds };
-      throw new OpsApiError(409, "Work order changed. Reload before editing");
-    });
-    await expect(
-      WORK_CHANGES.take(move)("tok", "gaa", ORDER)
-    ).resolves.toMatchObject({ kind });
   });
 
   it.each([

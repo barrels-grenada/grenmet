@@ -2,10 +2,10 @@ import "server-only";
 
 import type { ClientInstance, WorkOrderStatus } from "@barrelsgd/api-client";
 import {
+  workOrderDetailSchema as knownOrderSchema,
   paginatedResponseWorkOrderPublicSchema,
-  workOrderDetailSchema,
+  workOrderEventPublicSchema,
   workOrderMeSchema,
-  workordersAssignOrder,
   workordersCloseOrder,
   workordersCompleteOrder,
   workordersCreateComment,
@@ -16,8 +16,10 @@ import {
   workordersPauseOrder,
   workordersSendBackOrder,
   workordersStartOrder,
+  workordersTakeOrder,
   workordersUpdateCheck,
 } from "@barrelsgd/api-client";
+import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import { onceHeaders } from "@/lib/once";
@@ -37,6 +39,12 @@ const UNDER_WAY: WorkOrderStatus[] = [
 const ENDED: WorkOrderStatus[] = ["done", "closed", "cancelled"];
 export const ORDERS_ON_PAGE = 50;
 
+/** A step that the API knows and this page does not yet must not break the page. */
+const workOrderDetailSchema = knownOrderSchema.extend({
+  history: z.array(workOrderEventPublicSchema.extend({ what: z.string() })),
+});
+export type WorkOrder = z.infer<typeof workOrderDetailSchema>;
+
 /** Who asks, and the steps they may take; FastAPI checks each again. */
 async function meOf(token: string, orgId: string) {
   const { can, user_id } = await orgRequest(
@@ -54,7 +62,6 @@ async function meOf(token: string, orgId: string) {
     pause: has("orders.pause"),
     photo: has("photos.attach"),
     start: has("orders.start"),
-    take: has("orders.assign"),
     tick: has("checks.tick"),
   };
 }
@@ -142,19 +149,14 @@ const MOVED_ON = new Set([
 
 function change(
   form: keyof typeof WORK_SUBJECT,
-  run: (
-    client: ClientInstance,
-    path: { order_id: string },
-    me: () => Promise<string>
-  ) => Promise<unknown>
+  run: (client: ClientInstance, path: { order_id: string }) => Promise<unknown>
 ) {
   return (token: string, slug: string, id: string): Promise<ActionResult> =>
     write(token, slug, WORK_CONFLICT, async (orgId) => {
       const path = { order_id: safeId(id) };
-      const me = async () => (await meOf(token, orgId)).id;
       try {
         await orgRequest(token, orgId, workOrderDetailSchema, (client) =>
-          run(client, path, me)
+          run(client, path)
         );
       } catch (error) {
         if (error instanceof OpsApiError && MOVED_ON.has(error.detail ?? "")) {
@@ -242,21 +244,13 @@ export const WORK_CHANGES: {
         path,
       }).unwrap()
     ),
-  // Needs no key: the version lets it through once.
-  take: ({ version }) =>
-    change("work-take", async (client, path, me) => {
-      const assigned_to = await me();
-      try {
-        return await workordersAssignOrder({
-          body: { assigned_to, version },
-          client,
-          path,
-        }).unwrap();
-      } catch (error) {
-        // The first press may have gone in without an answer.
-        const order = await workordersGetOrder({ client, path }).unwrap();
-        if (order.assigned_to === assigned_to) return order;
-        throw error;
-      }
-    }),
+  take: ({ request, version }) =>
+    change("work-take", (client, path) =>
+      workordersTakeOrder({
+        body: { version },
+        client,
+        headers: onceHeaders(request),
+        path,
+      }).unwrap()
+    ),
 };

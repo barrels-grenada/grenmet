@@ -24,7 +24,7 @@ function QuickStep({
   order: WorkOrderPublic;
   org: string;
 }) {
-  if (order.status === "open" && me.take) {
+  if (order.status === "open" && me.start) {
     return <StepForm order={order} org={org} step="take" words="Take it" />;
   }
   return order.status === "assigned" &&

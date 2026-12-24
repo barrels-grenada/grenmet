@@ -44,6 +44,7 @@ import WorkOrdersPage from "./page";
 
 const TAKE = /^Take it/u;
 const CLOSE = /^I checked it/u;
+const UPDATED = /: Updated$/u;
 const OTHER = /Somebody else checks it/u;
 const START = /^Start/u;
 const DONE = /^Done: Lamp/u;
@@ -57,7 +58,6 @@ const ALL = {
   pause: true,
   photo: true,
   start: true,
-  take: true,
   tick: true,
 };
 const ONLY_READS = {
@@ -71,7 +71,6 @@ const READER = {
   ...ONLY_READS,
   photo: false,
   start: false,
-  take: false,
   tick: false,
 };
 
@@ -225,6 +224,12 @@ describe("one work order", () => {
       expect(screen.queryByRole("button", { name: CLOSE })).toBeNull();
       expect(screen.getByText(OTHER)).toBeVisible();
     });
+  });
+
+  it("shows a step it does not know in neutral words", async () => {
+    const at = "2026-12-24T12:00:00Z";
+    await open({ history: [{ at, recorded_at: at, what: "finding_changed" }] });
+    expect(screen.getByText(UPDATED)).toBeInTheDocument();
   });
 
   it("puts a photo on the order, and tries again under the same key", async () => {

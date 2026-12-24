@@ -22,7 +22,7 @@ export const PRIORITY_WORDS: Record<WorkOrderPriority, string> = {
   urgent: "Urgent",
 };
 
-export const STEP_WORDS: Record<WorkOrderStep, string> = {
+const STEP_WORDS: Record<WorkOrderStep, string> = {
   assigned: "Given out",
   cancelled: "Cancelled",
   closed: "Checked and closed",
@@ -37,6 +37,13 @@ export const STEP_WORDS: Record<WorkOrderStep, string> = {
   sent_back: "Sent back to work",
   started: "Started",
 };
+
+/** What happened, in words; a step from a newer API gets neutral ones. */
+export function stepWords(what: string): string {
+  return Object.hasOwn(STEP_WORDS, what)
+    ? STEP_WORDS[what as WorkOrderStep]
+    : "Updated";
+}
 
 const OVER: ReadonlySet<WorkOrderStatus> = new Set([
   "cancelled",

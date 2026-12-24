@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { WorkOrderDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { Photos } from "@/components/photo-field";
@@ -9,9 +8,9 @@ import { OrderPhotos } from "@/components/work/order-photos";
 import { StepForm, workAt } from "@/components/work/step-form";
 import { WorkSheet } from "@/components/work/work-sheet";
 import { shortDay, when } from "@/lib/report-format";
-import type { WorkMe } from "@/lib/work/data";
+import type { WorkMe, WorkOrder } from "@/lib/work/data";
 import { loadOrder, WORK_CONFLICT } from "@/lib/work/data";
-import { holder, isLocked, STEP_WORDS } from "@/lib/work/words";
+import { holder, isLocked, stepWords } from "@/lib/work/words";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +19,7 @@ export const metadata: Metadata = { title: "Work order" };
 
 interface Part {
   me: WorkMe;
-  order: WorkOrderDetail;
+  order: WorkOrder;
   org: string;
 }
 
@@ -99,7 +98,7 @@ function CheckWork({ me, order, org }: Part) {
 function NextStep({ me, order, org }: Part) {
   const { status } = order;
   if (status === "open") {
-    return me.take && !order.team ? (
+    return me.start && !order.team ? (
       <StepForm order={order} org={org} step="take" words="Take it" />
     ) : (
       <p>Nobody has it yet. A supervisor gives it to somebody.</p>
@@ -195,7 +194,7 @@ function Lines({ order, org }: Omit<Part, "me">) {
   );
 }
 
-function History({ order }: { order: WorkOrderDetail }) {
+function History({ order }: { order: WorkOrder }) {
   return (
     <details>
       <summary className="inline-flex min-h-12 cursor-pointer items-center underline underline-offset-2">
@@ -204,7 +203,7 @@ function History({ order }: { order: WorkOrderDetail }) {
       <ol className="divide-y">
         {order.history.map((event) => (
           <li className="py-2" key={`${event.recorded_at} ${event.what}`}>
-            {when(event.at)}: {STEP_WORDS[event.what]}
+            {when(event.at)}: {stepWords(event.what)}
             {event.by_name ? ` by ${event.by_name}` : ""}
             {event.reason ? `. ${event.reason}` : ""}
           </li>

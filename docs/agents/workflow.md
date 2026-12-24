@@ -48,7 +48,7 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   conflict (a clean merge is not regenerated: run the regeneration commands
   yourself when it changed their inputs; `land.mjs` refuses the merge of such a
   PR, see "Before the merge command" below); a conflict in a hand-written
-  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed.
+  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed. When the merge changed the API client it also builds `dist/` again; after a merge you finish by hand, run `pnpm --filter @barrelsgd/api-client run build` yourself.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
   and bump the head-pinning tests when another branch landed. Migration filenames
   use today's date; `merge-dev.mjs` re-points a lone branch migration onto dev's

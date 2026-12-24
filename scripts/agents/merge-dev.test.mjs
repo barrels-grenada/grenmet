@@ -31,6 +31,8 @@ const RE_PARENT_KEPT = /down_revision = "rev_a"/u;
 const RE_HAND = /hand-written conflicts in: src\/app\.txt/u;
 const RE_MARKERS = /conflict marker|--check/u;
 const RE_REPARENT = /Re-parent .*c_task\.py/u;
+const RE_REBUILT = /rebuilt the API client/u;
+const RE_BUILD_FAILED = /merged origin\/dev.*client build failed/u;
 const HAND = "src/app.txt";
 const VERSIONS = "apps/api/fastapi/alembic/versions";
 
@@ -146,6 +148,59 @@ test("generated-only conflict is resolved by regenerating", (t) => {
     git(work, "rev-list", "--parents", "-n1", "HEAD").split(" ").length,
     3
   );
+});
+
+// dev changes the client, and this checkout has the client's packages.
+function clientChange(t) {
+  const { other, work } = fixture(t);
+  write(work, ".git/info/exclude", "node_modules\n");
+  mkdirSync(join(work, "packages/api-client/node_modules"));
+  write(other, GEN, "gen dev\n");
+  commitAll(other, "dev client");
+  pushDev(other);
+  return work;
+}
+
+test("a merge that changes the API client builds it again", (t) => {
+  const work = clientChange(t);
+  const calls = [];
+  const r = mergeDev({
+    cwd: work,
+    runner: (cmd, args) => {
+      calls.push([cmd, ...args].join(" "));
+      return 0;
+    },
+  });
+  assert.equal(r.code, 0);
+  assert.match(r.message, RE_REBUILT);
+  assert.deepEqual(calls, ["pnpm --filter @barrelsgd/api-client run build"]);
+});
+
+test("a failed client build is reported and keeps the merge", (t) => {
+  const work = clientChange(t);
+  const r = mergeDev({ cwd: work, runner: () => 1 });
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_BUILD_FAILED);
+  assert.equal(readFileSync(join(work, GEN), "utf8"), "gen dev\n");
+  assert.equal(git(work, "status", "--porcelain"), "");
+});
+
+test("no client build when the client did not change or is not installed", (t) => {
+  const { other, work } = fixture(t);
+  write(work, ".git/info/exclude", "node_modules\n");
+  const installed = join(work, "packages/api-client/node_modules");
+  mkdirSync(installed);
+  write(other, "dev-only.txt", "x\n");
+  commitAll(other, "dev change");
+  pushDev(other);
+  const calls = [];
+  assert.equal(mergeDev({ cwd: work, runner: stubRunner(calls) }).code, 0);
+  rmSync(installed, { recursive: true });
+  write(other, GEN, "gen dev\n");
+  commitAll(other, "dev client");
+  pushDev(other);
+  assert.equal(mergeDev({ cwd: work, runner: stubRunner(calls) }).code, 0);
+  assert.deepEqual(calls, []);
 });
 
 test("a hand-written conflict leaves the merge in progress", (t) => {

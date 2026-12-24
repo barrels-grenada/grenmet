@@ -1,8 +1,9 @@
-"""The table that decides whether prestart skips a history is read-only at runtime.
+"""The migration leaves the table that decides about skipping read-only at runtime.
 
 Default privileges give the runtime role write access to every new table. The migration
 takes it away again, so the API cannot forge a record that makes a release skip its
-migrations. Everything happens in one transaction that is rolled back.
+migrations. ``infra/postgres/grant-api-runtime.sh`` does the same again at each deploy;
+this test does not run it. Everything happens in one transaction that is rolled back.
 """
 
 import os
@@ -35,6 +36,7 @@ async def test_the_runtime_role_reads_the_record_and_cannot_write_it() -> None:
     with engine.connect() as connection:
         transaction = connection.begin()
         try:
+            connection.execute(text("SET LOCAL lock_timeout = '5s'"))
             connection.execute(text(f"CREATE ROLE {role}"))
             for grantee in (role, "PUBLIC"):
                 connection.execute(

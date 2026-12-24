@@ -144,8 +144,9 @@ A deploy skips a migration service (prestart, cms-migrate) whose image and
 configuration already completed against the same database: same volume, same
 databases and the same Alembic revision (#1239). After any manual change to a
 database outside a deploy (a restore, a dropped table, a hand-run migration),
-run the next deploy with `FORCE_MIGRATIONS=1` on the environment, or delete
-`~/.local/state/grenmet-deploy/<project>/migrated` on the host.
+delete `~/.local/state/grenmet-deploy/<project>/migrated` on the host before the next
+deploy. (`core.sh` also knows `FORCE_MIGRATIONS=1`, but the Deploy workflow does not pass
+it on, so a GitHub environment variable of that name does nothing.)
 
 ## Pull-request check selection
 
@@ -756,7 +757,8 @@ the revision that the newer release recorded, when the older image does not ship
 revision, and when no contract migration removed something that the older image needs.
 So a database that was restored to an older state is migrated again by the next release
 whose prestart runs. A deploy of the same release can skip prestart, so after any restore
-use `FORCE_MIGRATIONS=1`, as after every manual change to a database (above).
+first delete the `migrated` folder on the host, as after every manual change to a database
+(above).
 
 Never reuse or rewrite a revision ID that reached staging or production, also not after a
 rollback: the next release would take the database for finished and skip the new content.
@@ -764,10 +766,12 @@ Fix forward with a new revision.
 
 After a rollback to a release without `ahead-others`, the runtime role can write
 `public.schema_history_release` again, because that release's grant script does not know
-the table. Before the next deploy, take the right away as the migration role:
+the table. Take the right away directly after that deploy, and after each further deploy
+of that release: in the main database (`POSTGRES_DB`), as the migration role
+(`POSTGRES_USER`), from the runtime role (`FASTAPI_DB_USER`):
 
 ```sql
-REVOKE INSERT, UPDATE, DELETE ON public.schema_history_release FROM <runtime role>;
+REVOKE INSERT, UPDATE, DELETE ON public.schema_history_release FROM <FASTAPI_DB_USER>;
 ```
 
 Two limits:

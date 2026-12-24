@@ -11,6 +11,18 @@
         "SESSION_COOKIE_DOMAIN",
         "RESEND_API_KEY"
       ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/api/fastapi/openapi.json",
+        "$TURBO_ROOT$/apps/api/fastapi/src/hr/documents/service.py",
+        "$TURBO_ROOT$/apps/api/fastapi/src/hr/models.py",
+        "$TURBO_ROOT$/apps/api/fastapi/src/hr/payroll/models.py",
+        "$TURBO_ROOT$/apps/api/fastapi/src/stores/transitions.py",
+        "$TURBO_ROOT$/apps/api/fastapi/src/utils/risk_matrix.py",
+        "$TURBO_ROOT$/apps/api/fastapi/src/wxproducts/fields.json"
+      ]
     }
   }
 }

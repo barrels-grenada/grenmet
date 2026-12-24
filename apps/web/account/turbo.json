@@ -1,0 +1,13 @@
+{
+  "$schema": "https://v2-11-7.turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/web/barrels/shared-header.mjs",
+        "$TURBO_ROOT$/apps/api/fastapi/src/profile_images/images.py"
+      ]
+    }
+  }
+}

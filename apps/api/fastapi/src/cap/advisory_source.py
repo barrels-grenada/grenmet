@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources
-from src.advisory_sources import ActiveWarning
+from src.advisory_sources import ActiveWarning, ActiveWarnings
 from src.cap.common import _as_naive
 from src.cap.leading import (
     has_ended,
@@ -18,7 +18,6 @@ from src.cap.leading import (
     part_to_tell,
 )
 from src.cap.schemas import CapInfoPublic
-from src.utils.datetime import utc_now
 
 
 def _start(info: CapInfoPublic) -> datetime | None:
@@ -31,34 +30,56 @@ def _begins_by(info: CapInfoPublic, until: datetime | None) -> bool:
     return until is None or start is None or _as_naive(start) <= _as_naive(until)
 
 
+def _started(info: CapInfoPublic, instant: datetime) -> bool:
+    start = _start(info)
+    return start is None or _as_naive(start) <= instant
+
+
+def _part_for_issue(
+    parts: list[CapInfoPublic], captured: datetime, issue: datetime
+) -> CapInfoPublic | None:
+    """The part a product captured now and issued at ``issue`` tells of.
+
+    The strongest that is not over at the issue. When all of those start only after
+    the issue, a part in force at the capture goes first: it is the danger now.
+    """
+    left = [part for part in parts if not has_ended(part, issue)]
+    if not any(_started(part, issue) for part in left):
+        left = [part for part in parts if _started(part, captured)] or left
+    return part_to_tell(left, captured)
+
+
 async def active_warnings(
     session: AsyncSession,
+    now: datetime,
     until: datetime | None = None,
     at: datetime | None = None,
-) -> list[ActiveWarning]:
+) -> ActiveWarnings:
     from . import public_queries
 
-    # The later of the capture and the issue: a part over by then is not chosen,
-    # so it cannot take a warning that another part keeps in force off the sheet.
-    now = _as_naive(utc_now())
-    instant = max(now, _as_naive(at)) if at else now
-    alerts = await public_queries.public_latest_active(session=session)
+    captured = _as_naive(now)
+    issue = max(captured, _as_naive(at)) if at else captured
+    # One more than the lists give, to know when there are more.
+    limit = public_queries.ACTIVE_LIMIT
+    alerts = await public_queries.public_latest_active(
+        session=session, now=captured, limit=limit + 1
+    )
     warnings = []
-    for alert in alerts.data:
-        # Copied into a product that is read later; each item carries its start. A part
-        # that is over, an All Clear or one beyond the days asked for never stands for
-        # the warning.
+    for alert in alerts.data[:limit]:
+        # Copied into a product that is read later; each item carries its period. A
+        # part that is over, an All Clear or one beyond the days asked for never
+        # stands for the warning.
         warns = [
             info
             for info in alert.info
             if _begins_by(info, until)
-            and not has_ended(info, instant)
+            and not has_ended(info, captured)
             and not is_all_clear(info)
         ]
-        info = part_to_tell(warns, instant)
+        info = _part_for_issue(warns, captured, issue)
         if info is None:
             continue
-        others = other_parts(warns, info, instant)
+        others = other_parts(warns, info, captured)
         parameters: dict[str, str] = {}
         for parameter in info.parameters:
             parameters.setdefault(parameter.value_name, str(parameter.value))
@@ -80,13 +101,13 @@ async def active_warnings(
                 if not others
                 else "now"
                 if any(
-                    (start := _start(other)) is None or _as_naive(start) <= instant
+                    _started(other, issue) and not has_ended(other, issue)
                     for other in others
                 )
                 else "later",
             )
         )
-    return warnings
+    return ActiveWarnings(warnings, complete=len(alerts.data) <= limit)
 
 
 def register() -> None:

@@ -19,7 +19,9 @@ from tests.wxproducts.test_forecast_pdf import ITEM
 from tests.wxproducts.test_preview import payload
 from tests.wxproducts.test_validation import NOW, body, complete
 
-SNAPSHOT = json.dumps({"complete": True, "items": [ITEM]})
+SNAPSHOT = json.dumps(
+    {"capturedAt": "2026-09-24T10:55:00+00:00", "complete": True, "items": [ITEM]}
+)
 MARINE = {
     "synopsis": "A ridge north of the islands keeps the trades fresh.",
     "outlook": "Seas stay moderate through tomorrow.",
@@ -141,7 +143,9 @@ def test_marine_sheet_says_when_no_advisories_were_in_force():
     values = validation.normalize(
         "marine-forecast",
         complete("marine-forecast") | MARINE,
-        advisories=json.dumps({"complete": True, "items": []}),
+        advisories=json.dumps(
+            {"capturedAt": "2026-09-24T10:55:00+00:00", "complete": True, "items": []}
+        ),
     )
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
     html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
@@ -296,13 +300,31 @@ def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
     assert "No warning in force" not in html
     # Snapshot taken, nothing in force.
     html = _marine_html(
-        base | {"advisories": json.dumps({"complete": True, "items": []})}
+        base
+        | {
+            "advisories": json.dumps(
+                {
+                    "capturedAt": "2026-09-24T10:55:00+00:00",
+                    "complete": True,
+                    "items": [],
+                }
+            )
+        }
     )
     assert "No warning in force" in html
     assert "not captured" not in html
     # Snapshot taken but a source was unreadable: no "none in force" claim.
     html = _marine_html(
-        base | {"advisories": json.dumps({"complete": False, "items": []})}
+        base
+        | {
+            "advisories": json.dumps(
+                {
+                    "capturedAt": "2026-09-24T10:55:00+00:00",
+                    "complete": False,
+                    "items": [],
+                }
+            )
+        }
     )
     assert "No warning in force" not in html
     assert "Some warnings could not be read at issue" in html
@@ -334,7 +356,17 @@ def test_land_sheet_without_a_snapshot_is_not_a_false_negative():
         )
 
     assert "Alerts were not captured for this revision." in html({})
-    captured = html({"advisories": json.dumps({"complete": True, "items": []})})
+    captured = html(
+        {
+            "advisories": json.dumps(
+                {
+                    "capturedAt": "2026-09-24T10:55:00+00:00",
+                    "complete": True,
+                    "items": [],
+                }
+            )
+        }
+    )
     assert "No warning in force" in captured
 
 

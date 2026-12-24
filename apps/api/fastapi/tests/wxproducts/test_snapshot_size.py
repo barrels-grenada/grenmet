@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_snapshot, advisory_sources
-from src.advisory_sources import ActiveWarning
+from src.advisory_sources import ActiveWarning, ActiveWarnings
 from src.forecasts import advisories
 from src.main import app
 from src.wxproducts import forecast_pdf, validation
@@ -67,7 +67,7 @@ def sources(monkeypatch, text: str, *, identifier: int) -> None:
     ]
 
     async def active(*_):
-        return warnings
+        return ActiveWarnings(warnings)
 
     async def published(*_, **__):
         return all_clears
@@ -124,7 +124,15 @@ async def test_the_largest_snapshot_can_be_previewed_and_published(
 
 def test_clipped_areas_send_the_reader_to_the_full_text():
     item = {"title": "Flood", "areas": "St. Mark, St. John…"}
-    values = {"advisories": json.dumps({"complete": True, "items": [item]})}
+    values = {
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [item],
+            }
+        )
+    }
     context = forecast_pdf.forecast_context("morning", values, status="", revision="r")
     assert context["advisories"][0]["clipped"]
 
@@ -132,7 +140,7 @@ def test_clipped_areas_send_the_reader_to_the_full_text():
 @pytest.mark.parametrize(
     ("kind", "hour"), [("marine-forecast", 5), ("morning", 7)], ids=["marine", "land"]
 )
-async def test_bulletins_are_read_for_the_time_of_issue(
+async def test_bulletins_in_force_now_and_at_the_issue_are_both_kept(
     async_client: httpx.AsyncClient, weather_db: AsyncSession, actor, kind, hour
 ):
     today = datetime.now(validation.GRENADA).date()
@@ -144,14 +152,14 @@ async def test_bulletins_are_read_for_the_time_of_issue(
         validFrom=f"{tomorrow}T{hour:02}:00",
         validTo=f"{tomorrow}T23:00",
     )
-    over_by_issue = snapshot(
+    ends_before_issue = snapshot(
         "flood",
         level="Green",
         issuedAt=f"{today}T00:00",
         validFrom=f"{today}T00:00",
         validTo=f"{tomorrow}T00:30",
     )
-    for product in (begins_at_issue, over_by_issue):
+    for product in (begins_at_issue, ends_before_issue):
         await insert_product(weather_db, product)
 
     async def override() -> AsyncGenerator[AsyncSession]:
@@ -174,4 +182,5 @@ async def test_bulletins_are_read_for_the_time_of_issue(
         app.dependency_overrides.pop(get_author, None)
     assert response.status_code == 200, response.text
     items = json.loads(response.json()["values"]["advisories"])["items"]
-    assert [item["title"] for item in items] == ["Marine"]
+    # The forecast can be public before its hour, while the flood alert is in force.
+    assert sorted(item["title"] for item in items) == ["Flood", "Marine"]

@@ -66,24 +66,49 @@ def is_all_clear(item: dict[str, Any]) -> bool:
     )
 
 
+def _well_formed(item: object) -> bool:
+    return isinstance(item, dict) and all(isinstance(v, str) for v in item.values())
+
+
 def parse(value: str) -> dict[str, Any]:
+    """The stored snapshot, or ``{}`` for a revision without one.
+
+    What is broken is left out and makes the snapshot incomplete, so a reader never
+    fails on it and never takes a broken list for an empty one.
+    """
     try:
         data = json.loads(value) if value else {}
-    except ValueError:
+    except ValueError, RecursionError:
         return {"complete": False, "items": []}
-    return data if isinstance(data, dict) else {"complete": False, "items": []}
+    if data == {}:
+        return {}
+    if not isinstance(data, dict):
+        return {"complete": False, "items": []}
+    listed, omitted = data.get("items"), data.get("omitted", 0)
+    items = [i for i in listed if _well_formed(i)] if isinstance(listed, list) else []
+    counted = type(omitted) is int and omitted >= 0
+    whole = isinstance(listed, list) and len(items) == len(listed) and counted
+    parsed = data | {
+        "complete": data.get("complete") is True and whole,
+        "items": items,
+    }
+    if "omitted" in data and not counted:
+        del parsed["omitted"]
+    return parsed
 
 
 def public(value: str) -> str:
-    """The stored snapshot as public responses give it: without the sheet keys."""
+    """The stored snapshot as public responses give it: without the sheet keys.
+
+    With alerts left out it is not complete: readers must not take it for all of them.
+    """
     data = parse(value)
-    items = [item for item in data.get("items", []) if isinstance(item, dict)]
-    omitted = data.pop("omitted", None)
-    if omitted is None and not any(
-        key in item for item in items for key in SHEET_ONLY_KEYS
-    ):
+    if not data:
         return value
+    if data.pop("omitted", 0):
+        data["complete"] = False
     data["items"] = [
-        {k: v for k, v in item.items() if k not in SHEET_ONLY_KEYS} for item in items
+        {k: v for k, v in item.items() if k not in SHEET_ONLY_KEYS}
+        for item in data["items"]
     ]
     return json.dumps(data, ensure_ascii=False)

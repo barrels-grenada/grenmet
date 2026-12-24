@@ -39,8 +39,17 @@ class ActiveWarning:
     other_parts: str = ""
 
 
+@dataclass(frozen=True)
+class ActiveWarnings:
+    """The warnings read, and whether these are all of them."""
+
+    warnings: list[ActiveWarning]
+    complete: bool = True
+
+
 ActiveWarningSource = Callable[
-    [AsyncSession, datetime | None, datetime | None], Awaitable[list[ActiveWarning]]
+    [AsyncSession, datetime, datetime | None, datetime | None],
+    Awaitable[ActiveWarnings],
 ]
 
 _source: ActiveWarningSource | None = None
@@ -56,11 +65,17 @@ def register_source(source: ActiveWarningSource) -> None:
 
 async def active_warnings(
     session: AsyncSession,
+    now: datetime,
     until: datetime | None = None,
     at: datetime | None = None,
-) -> list[ActiveWarning]:
-    """The warnings in force or to come; with ``until``, those that begin by then.
+) -> ActiveWarnings:
+    """The warnings in force at ``now`` or to come; with ``until``, those that begin by then.
 
-    ``at`` is when the product is issued: a part over by then is not chosen.
+    ``at`` is when the product is issued: of a warning with several parts, one that
+    lasts until then is preferred. A warning over by then is still given.
     """
-    return [] if _source is None else await _source(session, until, at)
+    return (
+        ActiveWarnings([])
+        if _source is None
+        else await _source(session, now, until, at)
+    )

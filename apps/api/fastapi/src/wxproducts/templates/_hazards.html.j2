@@ -36,7 +36,8 @@
           </article>
             {% endfor %}
           {% endfor %}
-          {% if none_in_force %}<div class="hazard-none"><p>No warning in force</p></div>{% endif %}
+          {% if none_in_force %}<div class="hazard-none"><p>No warning in force at {{ none_in_force }}</p></div>{% endif %}
+          {% if not_known %}<p class="unread">It is not known if a warning was in force at issue; check weather.gd.</p>{% endif %}
           {% if omitted %}<p class="info"><b>{{ omitted }} more in force: see weather.gd</b></p>{% endif %}
           {% for item in all_clear %}
           <p class="info">All clear (information): {{ item.title }} bulletin, {{ item.period }}</p>

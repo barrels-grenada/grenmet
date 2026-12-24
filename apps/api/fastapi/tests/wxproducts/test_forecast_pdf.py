@@ -104,7 +104,13 @@ def test_renders_forecast_sheet(kind, pages):
     values = validation.normalize(
         kind,
         complete(kind) | STRUCTURED,
-        advisories=json.dumps({"complete": True, "items": [ITEM, ITEM]}),
+        advisories=json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [ITEM, ITEM],
+            }
+        ),
     )
     options = {"status": "DRAFT PREVIEW — NOT FOR ISSUE", "revision": "preview"}
     document = forecast_pdf.render_forecast_document(kind, values, **options)
@@ -141,7 +147,13 @@ def test_evening_day_cards_carry_their_own_sun_times():
 def test_context_escapes_and_marks_matrix():
     values = STRUCTURED | {
         "summary": "<b>not markup</b>",
-        "advisories": json.dumps({"complete": False, "items": [ITEM]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": False,
+                "items": [ITEM],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
@@ -170,6 +182,7 @@ def test_all_clear_is_an_information_line_not_an_advisory():
     values = STRUCTURED | {
         "advisories": json.dumps(
             {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
                 "complete": True,
                 "items": [ITEM, ALL_CLEAR | {"noticeType": " All clear"}],
             }
@@ -200,7 +213,13 @@ def test_all_clear_is_an_information_line_not_an_advisory():
 def test_all_clear_without_validity_reads_until_further_notice():
     item = ALL_CLEAR | {"validFrom": "", "validTo": ""}
     values = STRUCTURED | {
-        "advisories": json.dumps({"complete": True, "items": [item]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [item],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
@@ -216,7 +235,13 @@ def test_all_clear_without_validity_reads_until_further_notice():
 
 def test_only_all_clear_reads_as_nothing_in_force():
     values = STRUCTURED | {
-        "advisories": json.dumps({"complete": True, "items": [ALL_CLEAR]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [ALL_CLEAR],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
@@ -235,7 +260,13 @@ def test_all_clear_above_green_stays_an_advisory():
     item = ALL_CLEAR | {"colour": "yellow"}
     assert not advisories.is_all_clear(item)
     values = STRUCTURED | {
-        "advisories": json.dumps({"complete": True, "items": [item]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [item],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
@@ -250,7 +281,9 @@ async def test_preview_pdf_endpoint(async_client, actor, monkeypatch):
         return ProductAuthor(actor, ["morning", "marine"])
 
     async def no_advisories(*_):
-        return json.dumps({"complete": True, "items": []})
+        return json.dumps(
+            {"capturedAt": "2026-09-24T10:55:00+00:00", "complete": True, "items": []}
+        )
 
     monkeypatch.setattr(advisories, "capture", no_advisories)
     app.dependency_overrides[get_author] = author
@@ -296,7 +329,7 @@ def test_bulletin_sheet_context_and_render():
     assert values["wind"] == "E 15–22 kt"
     assert context["level_colour"] == "orange"
     assert context["product_code"] == "GMS-BUL-MARINE"
-    assert ("Moonrise", "21:14") in context["details"]
+    assert ("Moonrise", "9:14 p.m.") in context["details"]
     assert all(label != "Wind summary" for label, _ in context["details"])
     assert {
         "icon": "eye",

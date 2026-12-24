@@ -326,7 +326,7 @@ LEVELS = {
 # Anything else in force gets a row of its own. Sea is read first: a coastal
 # flood belongs to the sea.
 HAZARD_WORDS = {
-    "sea": r"marine|small craft|swells?|surf|coastal|seas?|waves?|storm surge|rip current",
+    "sea": r"marine|small craft|swells?|surf|coastal|seas?|(?<!heat[ -])(?<!tropical[ -])waves?|storm surge|rip current",
     "weather": r"rain|rainfall|floods?|flooding|thunder\w*|showers?|lightning",
     "wind": r"winds?|gales?",
 }
@@ -372,20 +372,14 @@ def _advisory_context(
 ) -> dict[str, Any]:
     """The imported alerts and warnings in force, as the sheets print them."""
     snapshot = advisory_snapshot.parse(values.get("advisories", ""))
-    # An issue made again keeps its scheduled hour, so "over" and "later" are
-    # measured from the capture when that came after it.
-    times = [
-        _grenada(str(value))
-        for value in (values.get("issuedAt"), snapshot.get("capturedAt"))
-        if value
-    ]
-    as_of = max((time for time in times if time), default=None)
-    items = [
-        _sheet_item(item, as_of)
-        for item in snapshot.get("items", [])
-        # One that was over by then is not in force.
-        if isinstance(item, dict) and not _ended(item, as_of)
-    ]
+    # A sheet can be public before its scheduled hour, so "over" is measured from the
+    # capture alone. An issue made again keeps that hour, so "later" is measured from
+    # the later of the two.
+    captured_at = _grenada(str(snapshot.get("capturedAt") or ""))
+    issued = _grenada(values.get("issuedAt", ""))
+    as_of = max((time for time in (issued, captured_at) if time), default=None)
+    listed = snapshot.get("items", [])
+    items = [_sheet_item(i, as_of) for i in listed if not _ended(i, captured_at)]
     # An All clear is information: a short line, not plotted or carded, and
     # never counted toward the advisory limit (older snapshots may hold one).
     in_force = [item for item in items if not advisory_snapshot.is_all_clear(item)]
@@ -393,7 +387,7 @@ def _advisory_context(
     omitted += max(0, len(in_force) - advisory_snapshot.ITEM_LIMIT)
     in_force = in_force[: advisory_snapshot.ITEM_LIMIT]
     all_clear = [item for item in items if advisory_snapshot.is_all_clear(item)]
-    captured, complete = bool(snapshot), bool(snapshot.get("complete", True))
+    captured, complete = bool(snapshot), bool(snapshot.get("complete"))
 
     found: dict[str, list[dict[str, Any]]] = {}
     for item in in_force:
@@ -408,13 +402,20 @@ def _advisory_context(
     numbered = [item for row in rows for item in row["items"]]
     for number, item in enumerate(numbered, start=1):
         item["number"] = number
+    # A saved snapshot can hold one part of a warning. When the last alert was over at
+    # the capture, or the time of the capture is not known, another part may have been
+    # in force: then the sheet says that it is not known.
+    warned = any(not advisory_snapshot.is_all_clear(item) for item in listed)
+    empty = captured and complete and not numbered and not omitted
+    known = captured_at is not None and not warned
     return {
         # False for a revision saved before alerts were captured (or one whose
         # snapshot cannot be read): the sheet must not say "none in force".
         "captured": captured,
         "complete": complete,
-        # Only of an empty list read in full.
-        "none_in_force": captured and complete and not numbered and not omitted,
+        # Only of an empty list read in full, with the moment it was true.
+        "none_in_force": moment(captured_at) if empty and known and captured_at else "",
+        "not_known": empty and not known,
         "omitted": omitted,
         "advisories": numbered,
         "all_clear": all_clear[: advisory_snapshot.ITEM_LIMIT],
@@ -600,7 +601,7 @@ SMALL_CRAFT_TITLES = ("marine", "small craft")
 
 def small_craft_statement(imported: dict[str, Any]) -> str:
     """The small-craft line, composed from the alerts in force (never typed)."""
-    if not imported["captured"]:
+    if not imported["captured"] or imported["not_known"]:
         return "Small craft: check the alerts in force at weather.gd."
     in_force = [
         item
@@ -620,7 +621,7 @@ def small_craft_statement(imported: dict[str, Any]) -> str:
     # A title without those words can still be a danger at sea.
     if not imported["none_in_force"]:
         return "Small craft: check the alerts above and at weather.gd."
-    return "No small craft advisory is in force."
+    return f"No small craft advisory in force at {imported['none_in_force']}."
 
 
 def _astronomy(values: dict[str, str]) -> list[tuple[str, str]]:
@@ -757,6 +758,7 @@ BULLETIN_CORE = {
     "bulletinNumber",
     "level",
     "notice",
+    "sectors",
     "synopsis",
     "likelihood",
     "impact",
@@ -789,7 +791,7 @@ def _bulletin_details(kind: str, values: dict[str, str]) -> list[tuple[str, str]
             continue
         if rule.key == "swell" and has_structured_swell:
             continue
-        details.append((rule.label, value))
+        details.append((rule.label, clock(value)))
     return details
 
 
@@ -809,6 +811,9 @@ def bulletin_context(
     items = [{"likelihood": values.get("likelihood"), "impact": values.get("impact")}]
     number = values.get("bulletinNumber", "")
     tone_level = LEVEL_COLOURS.get(level, "")
+    all_clear = advisory_snapshot.is_all_clear(
+        {"colour": tone_level, "noticeType": values.get("notice", "")}
+    )
     return {
         "title": f"{name} Bulletin",
         "subtitle": f"Bulletin No. {number}" if number else "",
@@ -827,9 +832,17 @@ def bulletin_context(
         "status": "" if status == "PUBLISHED ISSUE" else status,
         "revision": revision,
         "level_colour": LEVEL_COLOURS.get(level, ""),
-        "level_title": LEVELS.get(tone_level, "Level not set"),
-        "kind_word": "alert" if level in ("", "Green") else "bulletin",
-        "notice": values.get("notice", ""),
+        "level_title": "All clear"
+        if all_clear
+        else LEVELS.get(tone_level, "Level not set"),
+        "kind_word": ""
+        if all_clear
+        else "alert"
+        if level in ("", "Green")
+        else "bulletin",
+        "period_word": "Period" if all_clear else "Alert period",
+        # The title says an All clear already.
+        "notice": "" if all_clear else values.get("notice", ""),
         "area": values.get("area", ""),
         "hazard_name": name,
         "hazard_icon": HAZARD_ICONS[kind],

@@ -59,7 +59,14 @@ FOUR = [
 
 
 def captured(items: list[dict[str, str]], *, complete: bool = True) -> str:
-    return json.dumps({"complete": complete, "items": items})
+    return json.dumps(
+        {
+            # 06:55 in Grenada, just before the morning issue.
+            "capturedAt": "2026-09-24T10:55:00+00:00",
+            "complete": complete,
+            "items": items,
+        }
+    )
 
 
 def sheet_values(

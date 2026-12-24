@@ -1,11 +1,14 @@
 """A sheet never says less than is in force (#1197)."""
 
 import json
+from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
 
 from src.cap.catalogue import HAZARD_GROUPS
 from src.wxproducts import forecast_pdf
+from src.wxproducts.schemas import PublicPublishedProduct
 from tests.wxproducts.test_one_page_sheets import (
     alert,
     captured,
@@ -15,7 +18,7 @@ from tests.wxproducts.test_one_page_sheets import (
 )
 
 TITLES = [event for group in HAZARD_GROUPS for event in group.events]
-NONE_SAID = ("No warning in force", "No small craft advisory is in force")
+NONE_SAID = ("No warning in force", "No small craft advisory")
 
 
 def html(kind: str, values: dict[str, str]) -> str:
@@ -45,8 +48,8 @@ def test_no_warning_is_said_once_when_nothing_is_in_force():
     page = html(
         "marine-forecast", sheet_values("marine-forecast", long=False, items=[])
     )
-    assert page.count("No warning in force") == 1
-    assert page.count("No small craft advisory is in force") == 1
+    assert page.count("No warning in force at 6:55 a.m., Thu 24 Sep") == 1
+    assert page.count("No small craft advisory in force at 6:55 a.m., Thu 24 Sep.") == 1
 
 
 def snapshot_at(captured_at: str, items: list[dict[str, str]]) -> str:
@@ -76,12 +79,24 @@ def test_what_ended_before_it_was_issued_again_is_not_in_force():
 def test_alerts_left_out_are_counted_on_the_sheet():
     values = sheet_values("morning", long=False, items=[]) | {
         "advisories": json.dumps(
-            {"complete": True, "omitted": 3, "items": [alert("Flood")]}
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "omitted": 3,
+                "items": [alert("Flood")],
+            }
         )
     }
     assert "3 more in force: see weather.gd" in printed(render("morning", values))
     none_listed = values | {
-        "advisories": json.dumps({"complete": True, "omitted": 1, "items": []})
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "omitted": 1,
+                "items": [],
+            }
+        )
     }
     text = printed(render("morning", none_listed))
     assert "1 more in force: see weather.gd" in text
@@ -155,7 +170,7 @@ def test_the_no_warning_line_is_one_line():
         for box in page._page_box.descendants()
         if type(box).__name__ == "TextBox"
     ]
-    assert "No warning in force" in boxes
+    assert "No warning in force at 6:55 a.m., Thu 24 Sep" in boxes
 
 
 def test_a_title_that_names_its_own_row_is_printed_once():
@@ -177,3 +192,80 @@ def test_the_valid_line_names_the_day_of_a_midnight_like_the_period(end, expecte
     values = {"issuedAt": start, "validFrom": start, "validTo": end}
     context = forecast_pdf.forecast_context("morning", values, status="", revision="r")
     assert context["valid"] == expected
+
+
+@pytest.mark.parametrize("kind", ["evening", "marine-forecast"])
+def test_a_warning_that_ends_before_the_issue_hour_is_on_an_early_sheet(kind):
+    """Published at 3:00 p.m. for later: the sheet is public from then on."""
+    ending = alert("Flood", validTo="2026-09-24T17:00")
+    values = sheet_values(kind, long=False, items=[]) | {
+        "issuedAt": "2026-09-24T18:00",
+        "advisories": snapshot_at("2026-09-24T19:00:00+00:00", [ending]),
+    }
+    page = html(kind, values)
+    assert "CAP Flood" in page
+    assert "until 5:00 p.m., Thu 24 Sep" in page
+    assert not any(words in page for words in NONE_SAID)
+
+
+def test_an_old_snapshot_that_loses_its_last_warning_says_it_is_not_known():
+    """It may hold one part of a warning of which another part was still in force."""
+    over = alert("Flood", validTo="2026-09-24T06:30")
+    values = sheet_values("marine-forecast", long=False, items=[]) | {
+        "advisories": snapshot_at("2026-09-24T10:55:00+00:00", [over])
+    }
+    page = html("marine-forecast", values)
+    assert "It is not known if a warning was in force" in page
+    assert not any(words in page for words in NONE_SAID)
+
+
+BROKEN = [
+    "[" * 11_000,
+    "[1]",
+    '{"complete": true, "items": null}',
+    '{"complete": true}',
+    '{"complete": true, "items": ["Flood"]}',
+    '{"complete": true, "items": [{"title": null}]}',
+    '{"complete": true, "items": [], "omitted": "3"}',
+    '{"complete": "yes", "items": []}',
+]
+
+
+@pytest.mark.parametrize("stored", BROKEN, ids=range(len(BROKEN)))
+def test_a_broken_snapshot_is_incomplete_and_stops_no_reader(stored):
+    public = PublicPublishedProduct(
+        id=uuid4(),
+        revision=1,
+        publishedAt=datetime(2026, 9, 24, 11, tzinfo=UTC),
+        kind="morning",
+        values={"advisories": stored},
+    )
+    assert json.loads(public.values["advisories"])["complete"] is False
+    values = sheet_values("marine-forecast", long=False, items=[])
+    page = html("marine-forecast", values | {"advisories": stored})
+    assert not any(words in page for words in NONE_SAID)
+
+
+@pytest.mark.parametrize("title", ["Heat wave", "Heat-wave", "Tropical wave"])
+def test_a_wave_of_heat_or_the_tropics_is_not_put_under_sea(title):
+    assert forecast_pdf._hazard_row(title) != "sea"
+    assert forecast_pdf._hazard_row("Large waves") == "sea"
+
+
+def test_an_all_clear_says_so_in_its_title():
+    values = sheet_values("flood", long=False, items=[]) | {
+        "level": "Green",
+        "notice": "All clear",
+    }
+    text = printed(render("flood", values))
+    assert "All clear · Flood / Heavy Rain" in text
+    assert "Heavy Rain alert" not in text
+
+
+def test_sectors_are_printed_once_in_words():
+    values = sheet_values("marine", long=False, items=[]) | {
+        "sectors": "marine,tourism"
+    }
+    context = forecast_pdf.bulletin_context("marine", values, status="", revision="r")
+    assert "marine,tourism" not in dict(context["details"]).values()
+    assert context["sectors"]

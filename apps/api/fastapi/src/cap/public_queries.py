@@ -48,9 +48,14 @@ from src.cap.schemas import (
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
 from src.utils.datetime import utc_now
 
+#: The newest warnings in force the public lists give.
+ACTIVE_LIMIT = 100
 
-async def public_latest_active(*, session: AsyncSession) -> CapAlertListPublic:
-    now = utc_now()
+
+async def public_latest_active(
+    *, session: AsyncSession, now: datetime | None = None, limit: int = ACTIVE_LIMIT
+) -> CapAlertListPublic:
+    now = now or utc_now()
     active_info = (
         select(CapInfo.id)
         .where(
@@ -70,7 +75,7 @@ async def public_latest_active(*, session: AsyncSession) -> CapAlertListPublic:
             active_info,
         )
         .order_by(CapAlert.sent.desc())
-        .limit(100)
+        .limit(limit)
         .options(*_alert_selectinload_options())
     )
     active = [

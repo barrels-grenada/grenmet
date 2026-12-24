@@ -12,6 +12,12 @@ SENT = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
 SESSION = cast("AsyncSession", SimpleNamespace())
 
 
+async def active(until=None, at=None):
+    found = await advisory_source.active_warnings(SESSION, datetime.now(UTC), until, at)
+    assert found.complete
+    return found.warnings
+
+
 def _info(
     language,
     event,
@@ -57,7 +63,7 @@ async def test_prefers_the_english_info_and_keeps_the_first_parameter(monkeypatc
         return SimpleNamespace(data=[alert, SimpleNamespace(info=[])])
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await advisory_source.active_warnings(SESSION)
+    [warning] = await active()
     assert warning.event == "Heavy rain"
     assert warning.identifier == "gms-1"
     assert warning.parameters == {"a": "1", "b": "3"}
@@ -76,7 +82,7 @@ async def test_gives_the_most_severe_block_of_a_warning(monkeypatch):
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await advisory_source.active_warnings(SESSION)
+    [warning] = await active()
     assert (warning.event, warning.severity) == ("Red part", "Extreme")
 
 
@@ -96,7 +102,7 @@ async def test_a_part_beyond_the_days_asked_for_hides_none_within_them(monkeypat
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
 
     async def first(until):
-        [warning] = await advisory_source.active_warnings(SESSION, until)
+        [warning] = await active(until)
         return warning.event
 
     assert await first(SENT + timedelta(days=1)) == "Yellow today"
@@ -125,8 +131,8 @@ async def test_a_part_that_warns_no_more_never_stands_for_the_warning(
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
     until = SENT + timedelta(days=1)
-    assert await advisory_source.active_warnings(SESSION, until) == []
-    [warning] = await advisory_source.active_warnings(SESSION)
+    assert await active(until) == []
+    [warning] = await active()
     assert warning.event == "Yellow"
 
 
@@ -139,7 +145,8 @@ def test_register_installs_the_source(monkeypatch):
 
 async def test_no_source_means_no_warnings(monkeypatch):
     monkeypatch.setattr(advisory_sources, "_source", None)
-    assert await advisory_sources.active_warnings(SESSION) == []
+    found = await advisory_sources.active_warnings(SESSION, SENT)
+    assert (found.warnings, found.complete) == ([], True)
 
 
 def test_a_second_source_is_refused(monkeypatch):
@@ -192,10 +199,10 @@ async def test_a_part_that_outlasts_the_strongest_keeps_the_warning_listed(
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await advisory_source.active_warnings(SESSION, None, issue)
+    [warning] = await active(None, issue)
     assert warning.event == "Yellow part"
     assert warning.other_parts == expected
-    [sooner] = await advisory_source.active_warnings(SESSION)
+    [sooner] = await active()
     assert sooner.event == "Red part"
 
 
@@ -208,5 +215,58 @@ async def test_a_warning_of_one_part_has_no_other_parts(monkeypatch):
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await advisory_source.active_warnings(SESSION)
+    [warning] = await active()
     assert warning.other_parts == ""
+
+
+NOW = datetime(2026, 12, 24, 19, 0, tzinfo=UTC)
+ISSUE = NOW + timedelta(hours=3)
+
+
+@pytest.mark.parametrize(
+    ("second", "expected"),
+    [
+        ({"expires": ISSUE + timedelta(hours=9)}, "Second part"),
+        ({"onset": ISSUE + timedelta(hours=9)}, "First part"),
+        (None, "First part"),
+    ],
+    ids=["runs at the issue", "starts after the issue", "only part"],
+)
+async def test_a_warning_over_by_the_issue_hour_is_still_given(
+    monkeypatch, second, expected
+):
+    """The product can be public before its hour, while this part is in force."""
+    parts = [
+        _info("en", "First part", severity="Extreme", expires=NOW + timedelta(hours=2))
+    ]
+    if second:
+        parts.append(_info("en", "Second part", sequence=1, **second))
+
+    async def latest(**asked):
+        assert asked["now"] == NOW.replace(tzinfo=None)
+        return SimpleNamespace(
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=parts)]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    found = await advisory_source.active_warnings(SESSION, NOW, None, ISSUE)
+    assert [warning.event for warning in found.warnings] == [expected]
+
+
+@pytest.mark.parametrize(("count", "complete"), [(100, True), (101, False)])
+async def test_a_list_that_was_cut_is_not_complete(monkeypatch, count, complete):
+    alerts = [
+        SimpleNamespace(
+            identifier=f"gms-{number}",
+            sent=SENT,
+            info=[_info("en", "Safe", response_types=["AllClear"])],
+        )
+        for number in range(count)
+    ]
+
+    async def latest(*, limit, **_):
+        return SimpleNamespace(data=alerts[:limit])
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    found = await advisory_source.active_warnings(SESSION, NOW)
+    assert (found.warnings, found.complete) == ([], complete)

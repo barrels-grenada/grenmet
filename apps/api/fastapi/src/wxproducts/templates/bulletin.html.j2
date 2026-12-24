@@ -4,8 +4,8 @@
   <div class="warn risk-{{ level_colour or 'grey' }}">
     {{ icon(hazard_icon, "warn-icon", tone_for(level_colour)) }}
     <div>
-      <p class="warn-title">{% if level_colour %}{{ level_title }} · {% else %}{{ level_title }} · {% endif %}{{ hazard_name }} {{ kind_word }}</p>
-      <p class="period"><b>Alert period</b> {{ period_line }}</p>
+      <p class="warn-title">{{ level_title }} · {{ hazard_name }}{% if kind_word %} {{ kind_word }}{% endif %}</p>
+      <p class="period"><b>{{ period_word }}</b> {{ period_line }}</p>
       {% if area %}<p><b>Areas</b> {{ area }}</p>{% endif %}
       {% if sectors %}<p><b>Sectors</b> {{ sectors }}</p>{% endif %}
       {% if notice %}<p><b>Notice</b> {{ notice }}</p>{% endif %}

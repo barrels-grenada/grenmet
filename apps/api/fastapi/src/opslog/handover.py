@@ -21,6 +21,7 @@ from sqlalchemy.orm import defer
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.models import BaseModel, UtcDateTime
+from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, utc_to_local
 
@@ -98,6 +99,21 @@ class Counts(BaseModel):
     private_closed_omitted: int
 
 
+async def _still_a_member(session: AsyncSession, entry: OpsLogEntry) -> bool:
+    """Whether the person named for the action is an active member today. An action
+    can be opened again long after they left or deleted their account."""
+    return (
+        await session.scalar(
+            select(Membership.id).where(
+                Membership.organisation_id == entry.organisation_id,
+                Membership.user_id == entry.follow_up_owner_id,
+                Membership.status == MembershipStatus.ACTIVE.value,
+            )
+        )
+        is not None
+    )
+
+
 async def set_follow_up(
     session: AsyncSession,
     *,
@@ -138,9 +154,12 @@ async def set_follow_up(
         entry.follow_up_by = user.id
         entry.follow_up_closed_at = None
         entry.follow_up_closed_by = None
-        # Who does it and by when still stand; how far it got does not.
+        # Who does it and by when still stand, unless that person is no longer a
+        # member; how far it got does not.
         entry.follow_up_started_at = None
         entry.follow_up_dropped_reason = None
+        if not await _still_a_member(session, entry):
+            entry.follow_up_owner_id = None
     elif not open_item:
         if entry.follow_up_at is None:
             raise OpsLogConflictError("This entry is not an open item")

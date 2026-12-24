@@ -10,11 +10,12 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth import service as auth_service
 from src.auth.models import User
 from src.opslog import actions
 from src.opslog.models import OpsLogEntry
 from src.organisations import grants
-from src.organisations.models import Membership, MembershipRole
+from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from src.utils.timezones import local_today
 from tests.factories import make_user
 from tests.opslog.test_opslog_handover import _follow_up, _hand_over, _read
@@ -500,3 +501,42 @@ async def test_a_repeated_request_makes_one_record(
     late = await post(notes, {**note, "percent": 10}, "n1")
     assert late.status_code == 201, late.text
     assert late.json()["latest"]["percent"] == 60
+
+
+@pytest.mark.parametrize("gone", ["account deleted", "left", "still here"])
+async def test_an_action_opened_again_belongs_only_to_a_present_member(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, gone: str
+) -> None:
+    world = await _world(db_async)
+    owner_id = str(world.writer.id)
+    log_id = (await _log(async_client, world))["id"]
+    action = await _action(
+        async_client,
+        world,
+        log_id,
+        "Repair the fence",
+        owner_id=owner_id,
+        team="Grounds",
+    )
+    entry_id = str(action["id"])
+    done = await _follow_up(async_client, world, entry_id, world.owner, False)
+    assert done.status_code == 200, done.text
+    if gone == "account deleted":
+        await auth_service.delete_user(session=db_async, user=world.writer)
+    elif gone == "left":
+        await db_async.execute(
+            update(Membership)
+            .where(
+                Membership.organisation_id == world.org_id,
+                Membership.user_id == world.writer.id,
+            )
+            .values(status=MembershipStatus.REMOVED.value)
+        )
+        await db_async.commit()
+
+    again = await _follow_up(async_client, world, entry_id, world.owner, True)
+    assert again.status_code == 200, again.text
+    [row] = (await _list(async_client, world, world.owner))["data"]
+    assert (row["id"], row["state"], row["team"]) == (entry_id, "open", "Grounds")
+    present = owner_id if gone == "still here" else None
+    assert row["owner_id"] == present

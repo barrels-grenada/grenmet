@@ -148,7 +148,7 @@ entry there or its image build fails.
 | account (Barrels account) | `localhost:3018` | 3018 | `account.staging.barrels.gd` | `account.barrels.gd` | `/api/health` |
 | FastAPI | `localhost:8000` | 8000 | `api.staging.barrels.gd` | `api.barrels.gd` | `/api/v1/utils/health-check/` |
 | Adminer (password) | `localhost:8080` | 8080 | `adminer.staging.barrels.gd` | `adminer.barrels.gd` (reserved; the Adminer service runs under the staging profile only and is never deployed to production) | — |
-| Hosts with no app yet (Traefik's `unused-planned` router: temporary redirect to `https://barrels.gd/`, issue #1657) | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `mail.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd` | — |
+| Hosts with no app yet (Traefik's `unused-planned` router: temporary redirect to `https://barrels.gd/`, issue #1657) | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `bus.staging.barrels.gd`, `mail.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd` | — |
 | Traefik dashboard (password) | `localhost:8090` | built in (`api@internal`) | SSH tunnel to port 8080 on the droplet (loopback only) | SSH tunnel to port 8080 on the droplet (loopback only) | — |
 
 Internal only (no hostname): Postgres 5432 (also on the private IP, above),

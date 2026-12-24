@@ -128,5 +128,10 @@
     "prompt": "Show me the GMS dashboard running locally so I can watch the change in the browser.",
     "should_use": ["preview"],
     "should_not_use": ["stack-doctor"]
+  },
+  {
+    "prompt": "The leave form change is built. Check that it works before you call it done.",
+    "should_use": ["verify"],
+    "should_not_use": ["preview"]
   }
 ]

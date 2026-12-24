@@ -29,6 +29,7 @@ preview by default and write only with `--apply`.
 | `seed_gaa_organisation.py`, `seed_department.py` | Preview, then add missing GAA structure or department membership |
 | `seed_public_holidays.py` | Seed a year of Grenada public holidays into `hr.public_holiday` |
 | `seed_staging_demo.py` | Staging-only demo data for Barrels Bookings and Barrels Events (see below) |
+| `seed_sample.py` | Made-up sample data for local development and staging, one area at a time (see below) |
 | `seed_events_demo.py`, `seed_hr_leave_demo.py` | Local demo data for Events and HR leave approval |
 | `seed_e2e_cap.py`, `seed_e2e_hr.py`, `e2e_wis2.py`, `e2e_worker.py` | Browser-journey fixtures (ADR-0081 step 5) |
 | `check_onboarding.py` | Read-only onboarding preflight; `--require-complete` for acceptance gates |
@@ -72,3 +73,41 @@ so use `--reset` for a clean slate. If the database connection fails, check
 that the stack is running (`pnpm status`).
 
 Staging only: `seed_staging_demo.py` creates a synthetic studio (bookings in every state, a deposit service) and a verified and a pending events organiser with orders. It refuses unless `ENVIRONMENT=staging`, `DEMO_SEED_ENABLED=true` and the database name ends with `_staging` (see `docs/env.md`); it previews by default and `--apply` writes. Safe to repeat; demo bookings are matched by their `[demo] <key>` notes, so do not edit those.
+
+### Sample data for local and staging
+
+`seed_sample.py` loads the same made-up set into a local or a staging system. It previews by default, `--apply` writes and `--only <area>` picks one area. It only adds: a second run adds nothing twice, and a record that is already there is never changed or deleted. The one exception is a sample the tool has not finished itself, such as last month's draft roster, and only while nobody else has worked on it.
+
+```bash
+# local, from apps/api/fastapi
+uv run --frozen --package fast-back python scripts/seed_sample.py --apply
+
+# staging
+docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python scripts/seed_sample.py --apply --only weather
+```
+
+| Area | What it adds |
+| --- | --- |
+| `weather` | Seven past UTC days of hourly readings as `historical` (archive) rows, which are never sent and never the current reading; published forecasts marked SAMPLE; one outlook and two bulletins as drafts; three CAP Exercise warnings as drafts |
+| `people` | A department of its own, `sample-services`, with eight invented staff; this month's duty roster published and next month's as a draft; leave requests in every state except waiting; absence, daily status and training records. A later run publishes that draft, adds the next month's roster, and finishes what a run that broke off left half done |
+
+- Readings go only into UTC days without any reading, and the newest two days stay empty. `rehearse_observation_day.py` needs an empty day: use one of those two, or one older than nine days.
+- The daily newsletter leaves out every forecast marked SAMPLE (`src/forecasts/newsletter_source.py`). A real forecast keeps its place: no sample land forecast is published for a day that has a real one of any kind, nor while a real evening forecast runs. A real one that is published after the samples is not protected: a later sample of the same day still replaces it at 12:00 and 18:00, so withdraw that sample first. The sample evening forecast also supplies the four following days until a real evening forecast is issued.
+- Published means published: anyone who can open the test site can read these texts, a forecast of today also before its issue time.
+- To the duty reminders and the forecast scores a sample is an ordinary issued forecast: a sample of today stops the "forecast overdue" notice of its kind, and a sample evening forecast can be scored. Do not load samples on a day when those are tested.
+- `--evening-file <file>` (`-` for standard input) also adds one evening forecast from a private JSON file, for a sample that may not be in this repository. It is marked SAMPLE too, and checked in full before anything is written, also in the preview. Load it before the other samples: when a newer sample evening forecast would hide it, it is not saved and the report says so.
+- The samples are signed by accounts of the seed's own. When such an address or username belongs to an account it did not make, or that somebody has signed in to or given a role since, the run is refused.
+- Nothing may leave the system: the run stops with an error if a sample would queue mail, a notification, a warning delivery, a social post or a WMO send. The check watches the main database's session; it does not see SQL written as text, so a new area must not insert that way.
+- Locally every database must be on the same server and port, on this machine, with the server written the same way (`localhost` and `127.0.0.1` count as two). This stops a run when one address goes through a tunnel to a deployed database.
+- The sample staff have no role, and their addresses are on the do-not-mail list. None of their forms waits for a decision and none of their courses is about to run out, because the daily HR reminders tell everyone with the `hr-admin` role. To try approvals, make a form with a tester's own account. As with any form, its final approval tells the `hr-admin` holders.
+- A new area is one module in `scripts/sample_data/` and one line in `AREAS`. Invented names and `example.com` addresses only, never an export of a real database.
+
+**Taking samples away.** There is no clean-up command, because most of these records are append-only.
+
+| Sample | How to find it | What can be done |
+| --- | --- | --- |
+| Hourly reading | `register_observations.body ->> 'notes'` is `SAMPLE DATA: made-up values, not an observation.` | It holds its hour of station 78958: an import skips that hour and an observer's new entry for it is refused (409). Correct it at the hourly register; the sample is kept as the superseded row. The corrected reading stays an archive row (`historical`) as well, so it can never be sent, exported or scored as an accepted reading. Load real hours for those days before the samples, not after |
+| Forecast, bulletin, outlook | Its texts start with `SAMPLE DATA` | Withdraw a published one at the forecast desk. Its revisions stay |
+| Forecast from `--evening-file` | The same | The same, so the private text stays in that database and in its backups for good. Load only text that may stay there |
+| Roster, leave and other HR forms | They belong to the department `sample-services` | Ordinary HR actions. The department and its people stay |
+| Warning | Its note and headline start with `SAMPLE` | It is a draft and nothing sends it. There is no delete; leave it |

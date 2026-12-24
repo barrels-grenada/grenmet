@@ -11,9 +11,11 @@ the records themselves. ``Unavailable`` when a source is switched off or its dat
 does not answer: that must never look like "nothing was done".
 """
 
-from collections.abc import Awaitable, Callable
+import asyncio
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +26,35 @@ TIMEOUT_SECONDS = 5
 
 class Unavailable(Exception):
     """A source could not say."""
+
+
+#: Reads that were given up and still have to end.
+_given_up: set[asyncio.Task[Any]] = set()
+
+
+async def in_time[T](reading: Coroutine[Any, Any, T]) -> T:
+    """The answer of a source that has a database session of its own, or ``Unavailable``.
+
+    Not ``asyncio.timeout``: that waits until the session is closed, which hangs too.
+    """
+    task = asyncio.create_task(reading)
+    try:
+        await asyncio.wait({task}, timeout=TIMEOUT_SECONDS)
+    finally:
+        if not task.done():
+            _given_up.add(task)
+            task.add_done_callback(_ended)
+            task.cancel()
+    if task in _given_up:
+        raise Unavailable
+    return task.result()
+
+
+def _ended(task: asyncio.Task[Any]) -> None:
+    _given_up.discard(task)
+    if not task.cancelled():
+        # Read, so that it is not reported as never looked at.
+        task.exception()
 
 
 @dataclass(frozen=True)

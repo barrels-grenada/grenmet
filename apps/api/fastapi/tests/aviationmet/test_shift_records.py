@@ -187,6 +187,25 @@ async def test_slow_sources_are_read_side_by_side(
     assert found["shifts"] is not None
 
 
+async def test_a_source_that_cannot_even_stop_is_given_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shift_records, "TIMEOUT_SECONDS", 0.05)
+    end = asyncio.Event()
+
+    async def hangs() -> None:
+        try:
+            await asyncio.sleep(60)
+        finally:
+            # A session on a dead connection also hangs while it is closed.
+            await end.wait()
+
+    async with asyncio.timeout(3):
+        with pytest.raises(shift_records.Unavailable):
+            await shift_records.in_time(hangs())
+    end.set()
+
+
 async def test_every_module_registers_its_source() -> None:
     run_registrations()
     assert shift_records._products is wx_source.product_states

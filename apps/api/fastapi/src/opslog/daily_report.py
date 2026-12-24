@@ -485,10 +485,15 @@ async def _weather_part(at: Day, now: datetime) -> StoredPart:
             part.lines.append(StoredLine(text=report.text, at=report.observed_at))
     part.total = len(part.lines)
     if not part.lines:
-        part.note = f"No weather report of {at.airport} was found for this day."
+        # The lookup does not tell "there was none" from "it could not be read".
+        part.note = (
+            f"No weather report of {at.airport} could be found or read for this day."
+        )
     elif missing:
         part.total += 1
-        part.lines.append(StoredLine(text=f"Not reported at {', '.join(missing)}"))
+        part.lines.append(
+            StoredLine(text=f"No report found or read for {', '.join(missing)}")
+        )
     return part
 
 

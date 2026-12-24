@@ -10,6 +10,7 @@ import { LiveRefresh } from "./_components/live-refresh";
 import { MetarPanel } from "./_components/metar-panel";
 import { NextIssuesPanel } from "./_components/next-issues-panel";
 import { PanelSkeleton } from "./_components/panel";
+import { ShiftPanel } from "./_components/shift-panel";
 
 // Every panel reads a live source (CAP, the METAR register, WxWatch, the HR API), so
 // the page is rendered per request and streamed panel by panel.
@@ -31,6 +32,10 @@ export default function Page() {
       />
 
       <NextIssuesPanel />
+
+      <Suspense fallback={<PanelSkeleton rows={4} />}>
+        <ShiftPanel />
+      </Suspense>
 
       <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 md:gap-6 lg:col-span-2">

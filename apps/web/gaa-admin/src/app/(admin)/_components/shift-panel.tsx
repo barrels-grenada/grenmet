@@ -1,0 +1,177 @@
+import { Badge } from "@barrelsgd/ui/components/ui/badge";
+import type { Route } from "next";
+import Link from "next/link";
+import type { ComponentProps } from "react";
+import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
+import type {
+  DutyState,
+  DutyStatus,
+  ShiftRecords,
+  ShiftWindow,
+} from "@/lib/shift/shift-status";
+import {
+  daysToRead,
+  grenadaClock,
+  shiftHours,
+  shiftStatus,
+  shiftsAround,
+  stillOpen,
+} from "@/lib/shift/shift-status";
+import { Panel } from "./panel";
+import { loadShiftCatalogue, loadShiftRecords } from "./shift-loaders";
+
+const BADGES: Record<
+  DutyState,
+  { label: string; variant: ComponentProps<typeof Badge>["variant"] }
+> = {
+  check: { label: "Check", variant: "light-warning" },
+  draft: { label: "Draft", variant: "light-info" },
+  elsewhere: { label: "Not recorded here", variant: "light-light" },
+  issued: { label: "Issued", variant: "light-success" },
+  late: { label: "Late", variant: "light-error" },
+  "not-started": { label: "Not started", variant: "light-light" },
+  unknown: { label: "Cannot tell", variant: "light-light" },
+};
+
+function labelOf(duty: DutyStatus): string {
+  // An observation is entered and approved, not issued.
+  if (duty.type === "observation" && duty.state === "issued") return "Done";
+  if (duty.state === "late" && duty.draftSaved) return "Late, draft saved";
+  return BADGES[duty.state].label;
+}
+
+function DutyRow({ duty }: { duty: DutyStatus }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+      <span className="w-12 shrink-0 font-mono tabular-nums">
+        {grenadaClock(duty.at)}
+      </span>
+      <Link
+        className="focus-visible:ring-ring min-w-0 flex-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+        href={duty.href as Route}
+      >
+        {duty.title}
+      </Link>
+      {duty.note ? (
+        <span className="text-muted-foreground text-xs">{duty.note}</span>
+      ) : null}
+      <Badge variant={BADGES[duty.state].variant}>{labelOf(duty)}</Badge>
+    </li>
+  );
+}
+
+function ShiftDuties({
+  duties,
+  shift,
+}: {
+  duties: DutyStatus[];
+  shift: ShiftWindow;
+}) {
+  const id = `shift-${shift.key}`;
+  const issues = duties.filter((duty) => duty.type !== "observation");
+  const observations = duties.filter((duty) => duty.type === "observation");
+  return (
+    <section aria-labelledby={id}>
+      <h3 className="text-sm font-medium" id={id}>
+        {shift.title}, {grenadaClock(shift.start)} to {grenadaClock(shift.end)}
+      </h3>
+      <div className="mt-1 grid gap-x-8 gap-y-3 lg:grid-cols-2">
+        <div>
+          <h4 className="text-muted-foreground text-xs">Forecasts and TAFs</h4>
+          <ul className="divide-y">
+            {issues.map((duty) => (
+              <DutyRow duty={duty} key={duty.id} />
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h4 className="text-muted-foreground text-xs">Hourly observations</h4>
+          {observations.length > 0 ? (
+            <ul className="divide-y">
+              {observations.map((duty) => (
+                <DutyRow duty={duty} key={duty.id} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground py-2 text-sm">
+              The station has no observer hours in this shift.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The sentences of the sources that could not be read. */
+function problems(records: ShiftRecords): string[] {
+  // Without the TAF desk its refusal is normal, and the rows say so already.
+  return [records.products, records.observations].flatMap((reading) =>
+    reading.ok ? [] : [reading.message]
+  );
+}
+
+/**
+ * What the shift at work owes and where each duty stands, from the saved
+ * products, TAFs and register hours, with what the shift before left open.
+ */
+export async function ShiftPanel({ className }: { className?: string }) {
+  const now = new Date();
+  const catalogue = await loadShiftCatalogue();
+  const { complete, hours } = shiftHours(catalogue.ok ? catalogue.data : []);
+  const { current, previous } = shiftsAround(now, hours);
+  const shifts = previous ? [...current, previous] : current;
+  const records = await loadShiftRecords(daysToRead(shifts));
+  const leftOpen = previous
+    ? stillOpen(shiftStatus(previous, records, now))
+    : [];
+  const notes = problems(records);
+  if (!complete) {
+    notes.push(
+      "The roster's shift list could not be used, so the usual shift hours are shown."
+    );
+  }
+
+  return (
+    <Panel
+      className={className}
+      description="What this shift owes, from the saved records. Times are Grenada time."
+      title="This shift"
+    >
+      <div className="space-y-5">
+        {notes.length > 0 ? (
+          <ul className="text-muted-foreground space-y-1 text-xs">
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        ) : null}
+        {previous && leftOpen.length > 0 ? (
+          <section aria-labelledby="shift-left-open">
+            <h3 className="text-sm font-medium" id="shift-left-open">
+              Left open by the {previous.title.toLowerCase()}
+            </h3>
+            <ul className="mt-1 divide-y">
+              {leftOpen.map((duty) => (
+                <DutyRow duty={duty} key={duty.id} />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {current.map((shift) => (
+          <ShiftDuties
+            duties={shiftStatus(shift, records, now)}
+            key={shift.key}
+            shift={shift}
+          />
+        ))}
+        {current.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            No shift is at work now, by the shift hours in the roster.
+          </p>
+        ) : null}
+        <p className="text-muted-foreground text-xs">{INSTRUMENT_CONTACT}</p>
+      </div>
+    </Panel>
+  );
+}

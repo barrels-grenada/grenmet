@@ -1,0 +1,358 @@
+import type { MissingHour, TafPublic } from "@barrelsgd/api-client";
+import type { ProductKind } from "@barrelsgd/gms/products";
+import { productTitle } from "@barrelsgd/gms/products";
+import type { Duty, ProductDuty, ShiftKey } from "./duties";
+import {
+  DEFAULT_GRACE_MINUTES,
+  DUTIES,
+  FALLBACK_HOURS,
+  SHIFTS,
+  TAF_LEAD_HOURS,
+  TAFS_ARE_ISSUED_HERE,
+} from "./duties";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** Grenada is UTC-4 all year (no daylight saving). */
+const GRENADA_OFFSET = 4 * HOUR;
+const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)/u;
+/** An outlook belongs to the issue time that it is at most this much before. */
+const OUTLOOK_EARLY = 2 * HOUR;
+const OUTLOOK_SPACING = 6 * HOUR;
+
+/** What a source answered, or the sentence to show when it could not be read. */
+export type Reading<T> = { data: T; ok: true } | { message: string; ok: false };
+
+export interface ShiftHours {
+  end: string;
+  start: string;
+}
+
+export interface CatalogueShift {
+  code: string;
+  end_time?: string | null;
+  is_active: boolean;
+  start_time?: string | null;
+}
+
+export interface ShiftWindow {
+  end: Date;
+  key: ShiftKey;
+  start: Date;
+  title: string;
+}
+
+export interface ProductRecord {
+  /** Grenada time as stored, "YYYY-MM-DDTHH:MM"; empty on an undated draft. */
+  issuedAt: string;
+  kind: ProductKind;
+  publishedRevision: number | null;
+  revision: number;
+}
+
+export type TafRecord = Pick<
+  TafPublic,
+  "aerodrome" | "message_type" | "status" | "valid_from"
+>;
+
+export interface ShiftRecords {
+  observations: Reading<
+    Pick<MissingHour, "hour" | "observation_state" | "status">[]
+  >;
+  products: Reading<ProductRecord[]>;
+  tafs: Reading<TafRecord[]>;
+}
+
+/**
+ * - `check`: published, but saved again since. The list does not say whether the
+ *   published one is of this date, so a person has to look.
+ * - `elsewhere`: issued outside this system, so nothing here can tell.
+ * - `unknown`: the records could not be read. Never shown as late.
+ */
+export type DutyState =
+  | "check"
+  | "draft"
+  | "elsewhere"
+  | "issued"
+  | "late"
+  | "not-started"
+  | "unknown";
+
+export interface DutyStatus {
+  at: Date;
+  /** True when a draft is saved, also when the duty is late. */
+  draftSaved: boolean;
+  href: string;
+  id: string;
+  /** More about the state, such as how far an observation got. */
+  note?: string;
+  state: DutyState;
+  title: string;
+  type: Duty["type"];
+}
+
+/** The Grenada calendar day of a moment, "YYYY-MM-DD". */
+export function grenadaDay(at: Date): string {
+  return new Date(at.getTime() - GRENADA_OFFSET).toISOString().slice(0, 10);
+}
+
+/** "HH:MM" in Grenada. */
+export function grenadaClock(at: Date): string {
+  return new Date(at.getTime() - GRENADA_OFFSET).toISOString().slice(11, 16);
+}
+
+function moment(day: string, clock: string): Date {
+  return new Date(
+    Date.parse(`${day}T${clock.slice(0, 5)}:00Z`) + GRENADA_OFFSET
+  );
+}
+
+/** The first time the clock shows `clock` at or after `start`. */
+function firstAfter(start: Date, clock: string): Date {
+  const at = moment(grenadaDay(start), clock);
+  return at < start ? new Date(at.getTime() + DAY) : at;
+}
+
+/**
+ * The hours of each shift from the roster's shift list. `complete` is false
+ * when one is missing there, inactive or without times; its usual hours count
+ * then, and the page says so.
+ */
+export function shiftHours(catalogue: readonly CatalogueShift[]): {
+  complete: boolean;
+  hours: Record<ShiftKey, ShiftHours>;
+} {
+  const hours = { ...FALLBACK_HOURS };
+  let complete = true;
+  for (const { code, key } of SHIFTS) {
+    const found = catalogue.find((row) => row.code === code && row.is_active);
+    const start = CLOCK.exec(found?.start_time ?? "")?.[0];
+    const end = CLOCK.exec(found?.end_time ?? "")?.[0];
+    if (start && end && start !== end) hours[key] = { end, start };
+    else complete = false;
+  }
+  return { complete, hours };
+}
+
+/**
+ * The shifts at work now, the one that began last first (two while they
+ * overlap), and the one before them, whose open duties still need somebody.
+ */
+export function shiftsAround(
+  now: Date,
+  hours: Record<ShiftKey, ShiftHours>
+): { current: ShiftWindow[]; previous: ShiftWindow | null } {
+  const windows = SHIFTS.flatMap(({ key, title }) =>
+    [-2, -1, 0].map((offset): ShiftWindow => {
+      const day = grenadaDay(new Date(now.getTime() + offset * DAY));
+      const start = moment(day, hours[key].start);
+      return { end: firstAfter(start, hours[key].end), key, start, title };
+    })
+  )
+    .filter((shift) => shift.start <= now)
+    .sort((a, b) => b.start.getTime() - a.start.getTime());
+  return {
+    current: windows.filter((shift) => now < shift.end),
+    previous: windows.find((shift) => shift.end <= now) ?? null,
+  };
+}
+
+function inSeason(duty: Duty, at: Date): boolean {
+  if (duty.type !== "product" || !duty.season) return true;
+  const day = grenadaDay(at).slice(5);
+  return duty.season.from <= day && day <= duty.season.to;
+}
+
+/** The duties of one shift with the moment each is due, soonest first. */
+export function dutiesOf(
+  shift: ShiftWindow,
+  duties: readonly Duty[] = DUTIES
+): { at: Date; duty: Duty }[] {
+  return duties
+    .filter((duty) => duty.shift === shift.key)
+    .map((duty) => ({ at: firstAfter(shift.start, duty.time), duty }))
+    .filter(({ at, duty }) => inSeason(duty, at))
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+interface Found {
+  draftSaved?: boolean;
+  note?: string;
+  state: DutyState;
+}
+
+const NOTHING: Found = { state: "not-started" };
+const DRAFT: Found = { draftSaved: true, state: "draft" };
+
+function isFor(record: ProductRecord, duty: ProductDuty, at: Date): boolean {
+  if (record.kind !== duty.kind) return false;
+  // Four outlooks go out on one day, so the hour says which one it is.
+  if (duty.kind === "outlook") {
+    const issued = CLOCK.test(record.issuedAt.slice(11))
+      ? moment(record.issuedAt.slice(0, 10), record.issuedAt.slice(11))
+      : null;
+    if (!issued) return false;
+    const early = at.getTime() - issued.getTime();
+    return early <= OUTLOOK_EARLY && early > OUTLOOK_EARLY - OUTLOOK_SPACING;
+  }
+  return record.issuedAt.slice(0, 10) === grenadaDay(at);
+}
+
+function findProduct(
+  duty: ProductDuty,
+  at: Date,
+  records: readonly ProductRecord[]
+): Found {
+  const mine = records.filter((record) => isFor(record, duty, at));
+  if (mine.some((record) => record.publishedRevision === record.revision)) {
+    return { state: "issued" };
+  }
+  if (mine.some((record) => record.publishedRevision !== null)) {
+    return { note: "Published, then saved again", state: "check" };
+  }
+  return mine.length > 0 ? DRAFT : NOTHING;
+}
+
+function findTaf(at: Date, records: readonly TafRecord[]): Found {
+  const from = at.getTime() + TAF_LEAD_HOURS * HOUR;
+  const states = new Set(
+    records
+      .filter(
+        (taf) =>
+          taf.message_type === "TAF" && Date.parse(taf.valid_from) === from
+      )
+      .map((taf) => taf.status)
+  );
+  if (states.has("issued") || states.has("superseded")) {
+    return { state: "issued" };
+  }
+  if (states.has("cancelled")) return { note: "Cancelled", state: "issued" };
+  if (states.has("checked")) return { ...DRAFT, note: "Checked" };
+  return states.has("draft") ? DRAFT : NOTHING;
+}
+
+/** `null` when the station does not report at that hour. */
+function findObservation(
+  at: Date,
+  records: Extract<ShiftRecords["observations"], { ok: true }>["data"]
+): Found | null {
+  const hour = records.find((row) => Date.parse(row.hour) === at.getTime());
+  if (!hour) return null;
+  switch (hour.status) {
+    case "sent":
+      return { note: "Sent", state: "issued" };
+    case "late":
+      return { note: "Sent late", state: "issued" };
+    case "recorded":
+      return hour.observation_state === "accepted"
+        ? { note: "Approved, not sent", state: "issued" }
+        : DRAFT;
+    case "missing":
+      return { state: "late" };
+    default:
+      return NOTHING;
+  }
+}
+
+function find(
+  duty: Duty,
+  at: Date,
+  records: ShiftRecords,
+  tafsIssuedHere: boolean
+): Found | null {
+  if (duty.type === "observation") {
+    return records.observations.ok
+      ? findObservation(at, records.observations.data)
+      : { state: "unknown" };
+  }
+  if (duty.type === "product") {
+    return records.products.ok
+      ? findProduct(duty, at, records.products.data)
+      : { state: "unknown" };
+  }
+  const found = records.tafs.ok ? findTaf(at, records.tafs.data) : null;
+  if (!tafsIssuedHere && (found === null || found === NOTHING)) {
+    return { state: "elsewhere" };
+  }
+  return found ?? { state: "unknown" };
+}
+
+function describe(duty: Duty, at: Date): { href: string; title: string } {
+  if (duty.type === "observation") {
+    return { href: "/wxproducts/hourly", title: "Observation" };
+  }
+  if (duty.type === "taf") {
+    const from = new Date(at.getTime() + TAF_LEAD_HOURS * HOUR);
+    return {
+      href: "/wxproducts/taf",
+      title: `TAF from ${from.toISOString().slice(11, 13)}Z`,
+    };
+  }
+  return {
+    href:
+      duty.kind === "outlook"
+        ? "/wxproducts/alerts?kind=outlook"
+        : "/wxproducts/fcsts",
+    title: productTitle(duty.kind),
+  };
+}
+
+/** Where every duty of a shift stands, from the records and the clock. */
+export function shiftStatus(
+  shift: ShiftWindow,
+  records: ShiftRecords,
+  now: Date,
+  {
+    duties = DUTIES,
+    tafsIssuedHere = TAFS_ARE_ISSUED_HERE,
+  }: { duties?: readonly Duty[]; tafsIssuedHere?: boolean } = {}
+): DutyStatus[] {
+  return dutiesOf(shift, duties).flatMap(({ at, duty }) => {
+    const found = find(duty, at, records, tafsIssuedHere);
+    if (!found) return [];
+    const lateFrom =
+      at.getTime() + (duty.graceMinutes ?? DEFAULT_GRACE_MINUTES) * MINUTE;
+    const open = found.state === "not-started" || found.state === "draft";
+    // The API already gives the hours of the register their own grace.
+    const late =
+      open &&
+      now.getTime() >= lateFrom &&
+      (duty.type !== "observation" || found.state === "draft");
+    return [
+      {
+        ...describe(duty, at),
+        at,
+        draftSaved: found.draftSaved ?? false,
+        id: `${duty.type}-${duty.type === "product" ? duty.kind : ""}-${at.toISOString()}`,
+        note: found.note,
+        state: late ? "late" : found.state,
+        type: duty.type,
+      },
+    ];
+  });
+}
+
+const STILL_OPEN = new Set<DutyState>([
+  "check",
+  "draft",
+  "late",
+  "not-started",
+]);
+
+/** What a shift left undone. What cannot be told is not called open. */
+export function stillOpen(duties: readonly DutyStatus[]): DutyStatus[] {
+  return duties.filter((duty) => STILL_OPEN.has(duty.state));
+}
+
+/** The days to read so that every duty of these shifts is covered. */
+export function daysToRead(shifts: readonly ShiftWindow[]): {
+  grenada: string[];
+  utc: string[];
+} {
+  const due = shifts.flatMap((shift) => dutiesOf(shift).map(({ at }) => at));
+  return {
+    grenada: [...new Set(due.map(grenadaDay))].sort(),
+    utc: [...new Set(due.map((at) => at.toISOString().slice(0, 10)))].sort(),
+  };
+}

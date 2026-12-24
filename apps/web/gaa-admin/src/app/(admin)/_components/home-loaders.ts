@@ -64,6 +64,31 @@ const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 const METAR_LOOKUP = 100;
 const DENIED = new Set([401, 403]);
 
+/** True for an answer that says the account may not read this. */
+export function isDenied(response: { status: number } | undefined): boolean {
+  return response !== undefined && DENIED.has(response.status);
+}
+
+/** An API client for the person who opened the page, shared by the panels. */
+export const signedInClient = cache(async () => {
+  const sessionToken = await readSessionCookie();
+  if (!sessionToken) {
+    throw new Error("Sign in to view this page");
+  }
+  const session = await exchangeSessionForAccessToken(sessionToken);
+  const client = createClient({
+    baseURL: getAuthApiBaseUrl(),
+    headers: { Authorization: `Bearer ${session.access_token}` },
+    options: { cache: "no-store" },
+  });
+  client.interceptors.request.use((request) => ({
+    ...request,
+    url: request.url.replace(API_PREFIX, getAuthApiPrefix()),
+    signal: AbortSignal.timeout(10_000),
+  }));
+  return client;
+});
+
 /** TGPY's newest register entries, for `pickLatestMetar`. The
  *  register needs an observe, QC or send permission. Without one the API
  *  answers 401/403: that is an expected state, shown as a notice and not
@@ -71,21 +96,7 @@ const DENIED = new Set([401, 403]);
 export const loadLatestMetar = cache(
   async (): Promise<Loaded<RegisterObservationRead[]>> => {
     try {
-      const sessionToken = await readSessionCookie();
-      if (!sessionToken) {
-        throw new Error("Sign in to view observations");
-      }
-      const session = await exchangeSessionForAccessToken(sessionToken);
-      const client = createClient({
-        baseURL: getAuthApiBaseUrl(),
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        options: { cache: "no-store" },
-      });
-      client.interceptors.request.use((request) => ({
-        ...request,
-        url: request.url.replace(API_PREFIX, getAuthApiPrefix()),
-        signal: AbortSignal.timeout(10_000),
-      }));
+      const client = await signedInClient();
       const result = await eregisterListRegisterObservations({
         client,
         query: {
@@ -94,7 +105,7 @@ export const loadLatestMetar = cache(
         },
         throwOnError: false,
       });
-      if (result.response && DENIED.has(result.response.status)) {
+      if (isDenied(result.response)) {
         return {
           message: "Your account cannot read the observation register",
           ok: false,

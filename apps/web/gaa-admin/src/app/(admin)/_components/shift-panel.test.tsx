@@ -1,0 +1,110 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ShiftRecords } from "@/lib/shift/shift-status";
+
+const mocks = vi.hoisted(() => ({ catalogue: vi.fn(), records: vi.fn() }));
+vi.mock("./shift-loaders", () => ({
+  loadShiftCatalogue: mocks.catalogue,
+  loadShiftRecords: mocks.records,
+}));
+
+import { ShiftPanel } from "./shift-panel";
+
+const EVENING = /^Evening shift, 14:00 to 22:30$/u;
+const CONTACT = /call an instrument technician/u;
+const LEFT_OPEN = /^Left open by the morning shift$/u;
+const USUAL_HOURS = /usual shift hours are shown/u;
+const CATALOGUE = [
+  ["M", "05:30:00", "14:00:00"],
+  ["E", "14:00:00", "22:30:00"],
+  ["N", "22:30:00", "06:00:00"],
+].map(([code, start_time, end_time]) => ({
+  code,
+  end_time,
+  is_active: true,
+  start_time,
+}));
+
+const RECORDS: ShiftRecords = {
+  observations: {
+    data: [
+      { hour: "2026-12-24T17:00:00Z", status: "missing" },
+      { hour: "2026-12-24T19:00:00Z", status: "sent" },
+      { hour: "2026-12-24T20:00:00Z", status: "pending" },
+    ],
+    ok: true,
+  },
+  products: {
+    data: [
+      {
+        issuedAt: "2026-12-24T07:00",
+        kind: "morning",
+        publishedRevision: 1,
+        revision: 1,
+      },
+      {
+        issuedAt: "2026-12-24T18:00",
+        kind: "evening",
+        publishedRevision: null,
+        revision: 1,
+      },
+    ],
+    ok: true,
+  },
+  tafs: { message: "Your account cannot read the TAFs.", ok: false },
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  // 15:30 in Grenada, evening shift.
+  vi.setSystemTime(new Date("2026-12-24T19:30:00Z"));
+  mocks.catalogue.mockResolvedValue({ data: CATALOGUE, ok: true });
+  mocks.records.mockResolvedValue(RECORDS);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const rowsOf = (name: RegExp) =>
+  within(screen.getByRole("region", { name }))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+
+it("shows what this shift owes and where each duty stands", async () => {
+  render(await ShiftPanel({}));
+  expect(rowsOf(EVENING)).toEqual([
+    "18:00Evening ForecastDraft",
+    "18:00TAF from 00ZNot recorded here",
+    "15:00ObservationSentDone",
+    "16:00ObservationNot started",
+  ]);
+  expect(
+    screen.getByRole("link", { name: "Evening Forecast" }).getAttribute("href")
+  ).toBe("/wxproducts/fcsts");
+  expect(screen.getByText(CONTACT)).toBeTruthy();
+});
+
+it("keeps what the shift before left open", async () => {
+  render(await ShiftPanel({}));
+  expect(rowsOf(LEFT_OPEN)).toEqual([
+    "12:00Midday ForecastLate",
+    "13:00ObservationLate",
+  ]);
+});
+
+it("says which records it could not read, and calls nothing late", async () => {
+  mocks.catalogue.mockResolvedValue({ message: "no", ok: false });
+  mocks.records.mockResolvedValue({
+    ...RECORDS,
+    observations: { message: "Hours unavailable.", ok: false },
+    products: { message: "Forecasts unavailable.", ok: false },
+  });
+  render(await ShiftPanel({}));
+  expect(screen.getByText("Hours unavailable.")).toBeTruthy();
+  expect(screen.getByText("Forecasts unavailable.")).toBeTruthy();
+  expect(screen.getByText(USUAL_HOURS)).toBeTruthy();
+  expect(screen.getAllByText("Cannot tell").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Late")).toBeNull();
+});

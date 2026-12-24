@@ -42,7 +42,7 @@ from src.notifications.transitions import MailState
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTransitionError
-from src.worker import retention
+from src.worker import outbox_health, retention
 from tests.factories import make_user
 
 pytestmark = pytest.mark.usefixtures("production_delivery")
@@ -475,6 +475,7 @@ async def test_a_mail_is_not_sent_once_it_is_useless(
 ) -> None:
     provider = _Provider()
     monkeypatch.setattr(email_module, "send_email", provider)
+    before = await monitoring.email_backlog(db_async, now=utc_now())
     past = datetime.now(UTC) - timedelta(seconds=1)
     late_topic, late = await _outbox_mail(
         db_async, monkeypatch, path, useless_after=past
@@ -493,6 +494,9 @@ async def test_a_mail_is_not_sent_once_it_is_useless(
     assert transitions.state_of(row) is MailState.GAVE_UP
     assert (row.last_error, row.attempts) == (dispatch.TOO_LATE_ERROR, 1)
     assert (row.html, row.props) == (None, {})
+    # Its outbox message is done, and the monitor still counts it as lost.
+    after = await monitoring.email_backlog(db_async, now=utc_now())
+    assert after.dead_last_hour == before.dead_last_hour + 1
     # The person did not get it, so it is an error, without the address.
     [logged] = [r for r in caplog.records if r.msg == dispatch.TOO_LATE_MESSAGE]
     assert logged.levelno == logging.ERROR
@@ -553,8 +557,17 @@ async def test_a_notification_email_is_not_sent_a_day_late(
     assert late.last_error == dispatch.TOO_LATE_ERROR
     assert transitions.state_of(fresh) is MailState.SENT
     assert f"notification-delivery/{late.id}" not in provider.calls
+    # Lost five minutes ago. One lost long before it is settled is no new loss.
     after = await monitoring.email_backlog(db_async, now=utc_now())
-    assert after.dead_last_window == before.dead_last_window
+    assert after.dead_last_window == before.dead_last_window + 1
+    assert after.dead_last_hour == before.dead_last_hour + 1
+    old = await _notification_mail(
+        db_async, created_at=then - timedelta(days=3), updated_at=then
+    )
+    await dispatch.process_due_deliveries(session=db_async, sender=provider, limit=500)
+    await db_async.refresh(old)
+    assert old.last_error == dispatch.TOO_LATE_ERROR
+    assert await monitoring.email_backlog(db_async, now=utc_now()) == after
 
 
 # ── A mail whose queue message is gone ────────────────────────────────────────
@@ -818,6 +831,8 @@ async def test_no_try_is_planned_after_a_notification_email_is_useless(
     await db_async.refresh(delivery)
     # Less than a minute is left of the day this mail is useful.
     assert transitions.state_of(delivery) is MailState.GAVE_UP
+    # With attempts left, so the monitor needs the reason to count it as lost.
+    assert delivery.last_error == dispatch.TOO_LATE_ERROR
 
 
 @pytest.mark.usefixtures("email_on")
@@ -870,3 +885,49 @@ def test_the_pauses_use_the_time_before_the_end() -> None:
     assert policy.until is not None
     assert tries[-1] < policy.until
     assert policy.until - tries[-1] <= timedelta(minutes=10)
+
+
+# ── What the monitor makes of a mail that waits ───────────────────────────────
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_a_mail_waiting_for_its_planned_try_is_not_overdue(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pauses grow to hours and the monitor allows 30 minutes: it counts from the
+    planned time, so only a try that did not happen makes a mail overdue."""
+    monkeypatch.setattr(email_module, "send_email", _outage)
+    row, message = await _queued_mail(db_async)
+    topics = [service.EMAIL_DELIVER]
+    # Other tests leave due mail behind; only this one is looked at.
+    await db_async.execute(
+        update(Outbox)
+        .where(Outbox.topic.in_(topics), Outbox.id != message.id)
+        .values(status="done")
+    )
+    await db_async.commit()
+    quiet = (await monitoring.email_backlog(db_async, now=utc_now())).stale_pending
+    pauses = []
+    while message.status == "pending":
+        moment = message.next_attempt_at
+        await outbox.drain(db_async, now=moment, only_topics=topics)
+        await db_async.refresh(message)
+        if message.status != "pending":
+            break
+        planned = message.next_attempt_at
+        pauses.append(planned - moment)
+        for late, overdue in ((timedelta(0), 0), (timedelta(minutes=31), 1)):
+            backlog = await monitoring.email_backlog(db_async, now=planned + late)
+            worker = await outbox_health.platform_backlog(
+                db_async,
+                stale_after=timedelta(minutes=30),
+                dead_window=timedelta(hours=24),
+                now=planned + late,
+                only_topics=topics,
+            )
+            assert backlog.stale_pending == quiet + overdue
+            assert worker.stale_pending == overdue
+
+    assert max(pauses) == timedelta(hours=4)
+    await db_async.refresh(row)
+    assert transitions.state_of(row) is MailState.GAVE_UP

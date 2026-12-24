@@ -22,6 +22,14 @@ export const emailOutboxBacklogSchema = z.object({
    */
   dead_last_window: z.int(),
   /**
+   * Dead Last Hour
+   */
+  dead_last_hour: z.int(),
+  /**
+   * Lost Warnings
+   */
+  lost_warnings: z.int(),
+  /**
    * Dead Window Hours
    */
   dead_window_hours: z.int(),

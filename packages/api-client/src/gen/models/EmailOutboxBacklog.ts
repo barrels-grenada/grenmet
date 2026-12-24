@@ -7,6 +7,8 @@ export type EmailOutboxBacklog = {
   pending: number;
   stale_pending: number;
   dead_last_window: number;
+  dead_last_hour: number;
+  lost_warnings: number;
   dead_window_hours: number;
   stale_after_minutes: number;
 };

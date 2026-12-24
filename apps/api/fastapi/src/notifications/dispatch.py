@@ -150,7 +150,7 @@ async def _settle_used_up[MailT: (OutboundEmail, NotificationDelivery)](
     logger.error(SETTLED_MESSAGE, len(rows), source, extra={"area": "email.gave_up"})
 
 
-def _deliver_message() -> ColumnElement[bool]:
+def deliver_message() -> ColumnElement[bool]:
     """Joins an ``outbound_email`` row to its ``email.deliver`` outbox message."""
     return and_(
         Outbox.topic == service.EMAIL_DELIVER,
@@ -169,7 +169,7 @@ async def _settle_stranded(session: AsyncSession) -> None:
     found = (
         await session.execute(
             select(OutboundEmail, Outbox.attempts, Outbox.last_error)
-            .join(Outbox, _deliver_message())
+            .join(Outbox, deliver_message())
             .where(
                 transitions.waiting(OutboundEmail),
                 Outbox.status == OutboxStatus.DEAD.value,
@@ -200,7 +200,7 @@ async def _settle_too_late[MailT: (OutboundEmail, NotificationDelivery)](
     of its own. ``notification_delivery.updated_at`` stays, as in ``_settle_used_up``."""
     late = [transitions.waiting(table), table.created_at < now - usefulness.DEFAULT]
     if table is OutboundEmail:
-        late.append(~exists().where(_deliver_message()))
+        late.append(~exists().where(deliver_message()))
     rows = (
         await session.scalars(
             select(table)
@@ -346,7 +346,10 @@ async def _deliver(
             )
             return
         retry_at = _next_try(delivery, max_attempts)
-        transitions.mark_failed(delivery, failure_reason(exc), retry_at=retry_at)
+        # Attempts are left but no useful time: the monitor (``lost_mail``) counts it.
+        out_of_time = retry_at is None and delivery.attempts < max_attempts
+        reason = TOO_LATE_ERROR if out_of_time else failure_reason(exc)
+        transitions.mark_failed(delivery, reason, retry_at=retry_at)
         if retry_at is None:
             _log_gave_up(
                 exc,
@@ -746,7 +749,7 @@ async def process_outbound_emails(
         .where(
             # Rows queued before the outbox move have no ``email.deliver`` row;
             # newer ones are retried by ``outbox.drain`` and left alone here.
-            ~exists().where(_deliver_message()),
+            ~exists().where(deliver_message()),
             transitions.due(OutboundEmail, now=now, max_attempts=max_attempts),
             # A batch too large to settle in one run is still never sent late.
             OutboundEmail.created_at >= now - usefulness.DEFAULT,

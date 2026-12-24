@@ -1,8 +1,8 @@
 """Ingest freshness and email outbox backlog, read by staff.
 
 Last successes come from Redis (``operational_metrics.feed_successes``); the email
-backlog is counted in SQL on the platform outbox. Nothing here reads payloads,
-recipients or error text.
+backlog is counted in SQL on the platform outbox and the mail tables. Nothing here
+returns payloads, recipients or error text.
 """
 
 from __future__ import annotations
@@ -21,9 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import operational_metrics
 from src.environmental.config import environmental_settings
 from src.flights.config import flights_settings
-from src.notifications import transitions as mail_transitions
-from src.notifications.config import notification_settings
-from src.notifications.models import NotificationDelivery
+from src.notifications import lost_mail
 from src.outbox import Outbox, OutboxStatus, is_stale
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
@@ -42,7 +40,9 @@ from .schemas import (
 )
 
 FRESHNESS_PERMISSION = "monitoring.freshness.read"
-EMAIL_TOPICS = ("email.send", "email.deliver")
+LOST_MAILS_IN_AN_HOUR = 5
+#: In ``OUTBOX_DEAD_WINDOW_HOURS`` (a day).
+LOST_MAILS_IN_THE_WINDOW = 10
 logger = logging.getLogger(__name__)
 
 CLIENT_ERROR_MAX_BYTES = 2048
@@ -188,57 +188,42 @@ def _naive_utc(value: datetime) -> datetime:
 
 
 async def email_backlog(session: AsyncSession, *, now: datetime) -> EmailOutboxBacklog:
-    """Pending, overdue and recently dead email rows on the platform outbox.
-
-    The dead count also holds the in-app notification emails given up after their last
-    attempt: their own drain sends them, so they never have an outbox row. One the
-    provider refused before that is not a fault of ours and is not counted, as on the
-    outbox; one refused at the very last attempt is."""
+    """Pending and overdue email rows on the platform outbox, and the emails lost
+    lately (``notifications.lost_mail``). A mail that waits for its next planned try is
+    pending, not overdue, however long that pause is."""
     stale_after = now - timedelta(minutes=worker_settings.OUTBOX_STALE_MINUTES)
-    dead_since = now - timedelta(hours=worker_settings.OUTBOX_DEAD_WINDOW_HOURS)
+    window = now - timedelta(hours=worker_settings.OUTBOX_DEAD_WINDOW_HOURS)
+    waiting = (
+        Outbox.topic.in_(lost_mail.EMAIL_TOPICS),
+        Outbox.status == OutboxStatus.PENDING.value,
+    )
     pending = await session.scalar(
-        select(func.count())
-        .select_from(Outbox)
-        .where(
-            Outbox.topic.in_(EMAIL_TOPICS),
-            Outbox.status == OutboxStatus.PENDING.value,
-        )
+        select(func.count()).select_from(Outbox).where(*waiting)
     )
     stale = await session.scalar(
-        select(func.count())
-        .select_from(Outbox)
-        .where(
-            Outbox.topic.in_(EMAIL_TOPICS),
-            Outbox.status == OutboxStatus.PENDING.value,
-            is_stale(stale_after),
-        )
-    )
-    dead = await session.scalar(
-        select(func.count())
-        .select_from(Outbox)
-        .where(
-            Outbox.topic.in_(EMAIL_TOPICS),
-            Outbox.status == OutboxStatus.DEAD.value,
-            Outbox.updated_at >= dead_since,
-        )
-    )
-    given_up = await session.scalar(
-        select(func.count())
-        .select_from(NotificationDelivery)
-        .where(
-            mail_transitions.gave_up(NotificationDelivery),
-            NotificationDelivery.attempts
-            >= notification_settings.NOTIFICATIONS_MAX_ATTEMPTS,
-            NotificationDelivery.updated_at >= dead_since,
-        )
+        select(func.count()).select_from(Outbox).where(*waiting, is_stale(stale_after))
     )
     return EmailOutboxBacklog(
         pending=int(pending or 0),
         stale_pending=int(stale or 0),
-        dead_last_window=int(dead or 0) + int(given_up or 0),
+        dead_last_window=await lost_mail.count(session, since=window),
+        dead_last_hour=await lost_mail.count(session, since=now - timedelta(hours=1)),
+        lost_warnings=await lost_mail.count_warnings(session, since=window),
         dead_window_hours=worker_settings.OUTBOX_DEAD_WINDOW_HOURS,
         stale_after_minutes=worker_settings.OUTBOX_STALE_MINUTES,
     )
+
+
+def failing_email_checks(backlog: EmailOutboxBacklog) -> list[str]:
+    """One lost warning is too many. Other mail: a burst (an outage) or a slow leak, so
+    that one lost notice does not keep the check red for a day."""
+    checks = {
+        "stale_pending": backlog.stale_pending > worker_settings.OUTBOX_ALERT_THRESHOLD,
+        "lost_warnings": backlog.lost_warnings >= 1,
+        "dead_last_hour": backlog.dead_last_hour >= LOST_MAILS_IN_AN_HOUR,
+        "dead_last_window": backlog.dead_last_window >= LOST_MAILS_IN_THE_WINDOW,
+    }
+    return [f"email_outbox.{name}" for name, failing in checks.items() if failing]
 
 
 async def freshness_report(
@@ -292,10 +277,7 @@ async def freshness_report(
     # Only a job marked `alerts` can turn the report red, and only when it is STALE:
     # see job_status on why NEVER and UNKNOWN are not failures.
     jobs_ok = not any(job.alerts and job.status is FeedStatus.STALE for job in jobs)
-    threshold = worker_settings.OUTBOX_ALERT_THRESHOLD
-    email_ok = (
-        backlog.stale_pending <= threshold and backlog.dead_last_window <= threshold
-    )
+    email_ok = not failing_email_checks(backlog)
     return FreshnessReport(
         healthy=feeds_ok and jobs_ok and email_ok,
         checked_at=moment,
@@ -317,10 +299,7 @@ def failing_checks(report: FreshnessReport) -> list[str]:
     for job in report.jobs:
         if job.alerts and job.status is FeedStatus.STALE:
             names.append(f"job:{job.name}")
-    if report.email_outbox.stale_pending > worker_settings.OUTBOX_ALERT_THRESHOLD:
-        names.append("email_outbox.stale_pending")
-    if report.email_outbox.dead_last_window > worker_settings.OUTBOX_ALERT_THRESHOLD:
-        names.append("email_outbox.dead_last_window")
+    names.extend(failing_email_checks(report.email_outbox))
     return names
 
 

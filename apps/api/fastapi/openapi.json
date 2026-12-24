@@ -166291,6 +166291,14 @@
             "type": "integer",
             "title": "Dead Last Window"
           },
+          "dead_last_hour": {
+            "type": "integer",
+            "title": "Dead Last Hour"
+          },
+          "lost_warnings": {
+            "type": "integer",
+            "title": "Lost Warnings"
+          },
           "dead_window_hours": {
             "type": "integer",
             "title": "Dead Window Hours"
@@ -166305,6 +166313,8 @@
           "pending",
           "stale_pending",
           "dead_last_window",
+          "dead_last_hour",
+          "lost_warnings",
           "dead_window_hours",
           "stale_after_minutes"
         ],
@@ -197275,7 +197285,7 @@
           "failing_checks"
         ],
         "title": "ProbeReport",
-        "description": "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending`` or\n``email_outbox.dead_last_window``."
+        "description": "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending``, ``email_outbox.lost_warnings``,\n``email_outbox.dead_last_hour`` or ``email_outbox.dead_last_window``."
       },
       "ProblemCreate": {
         "properties": {

@@ -13,6 +13,7 @@ import httpx
 import pytest
 import requests
 from pywebpush import WebPushException
+from resend.exceptions import ResendError
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,6 +31,7 @@ from src.cap.models import (
 from src.cap.publish import content, publishers
 from src.cap.publish.dispatch import DEFAULT_MAX_ATTEMPTS, process_due_jobs
 from src.email_config import email_settings
+from src.monitoring import service as monitoring
 from src.notifications import service as notification_service
 from src.push import service as push_service
 from src.push.models import PushSubscription
@@ -316,6 +318,83 @@ async def _send_mail(db: AsyncSession) -> None:
         now=utc_now() + timedelta(seconds=1),
         only_topics=[notification_service.EMAIL_DELIVER],
     )
+
+
+@pytest.mark.parametrize("ending", ["ran out", "cancelled", "replaced", None])
+async def test_a_warning_that_ended_during_an_outage_is_not_tried_again(
+    db_async: AsyncSession,
+    outgoing: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    ending: str | None,
+) -> None:
+    """A warning mail has no time limit of its own: this check ends its tries. One
+    still in force goes out, also after hours of failures."""
+    accept = email_module.send_email
+
+    def down(**_mail: Any) -> None:
+        raise ResendError(500, "HttpClientError", "timed out", "")
+
+    monkeypatch.setattr(email_module, "send_email", down)
+    await channels._subscriber(db_async)
+    warning = await _message(db_async, ends_in=timedelta(days=2))
+    await _work(db_async, await _queue(db_async, warning, "publish.email"))
+    [mail] = await channels._mails(db_async, warning.identifier)
+    message = await db_async.scalar(
+        select(outbox.Outbox).where(outbox.Outbox.dedupe_key == str(mail.id))
+    )
+    assert message is not None
+    topics = [notification_service.EMAIL_DELIVER]
+    for _try in range(30):
+        await outbox.drain(db_async, now=message.next_attempt_at, only_topics=topics)
+        await db_async.refresh(message)
+    assert (message.status, message.attempts) == ("pending", 30)
+    lost = await monitoring.email_backlog(db_async, now=utc_now())
+
+    await db_async.refresh(warning)  # a failed try rolls the session back
+    if ending == "ran out":
+        await db_async.execute(
+            update(CapInfo)
+            .where(CapInfo.alert_id == warning.id)
+            .values(expires=utc_now() - HOUR)
+        )
+        await db_async.commit()
+    elif ending is not None:
+        kind = CapMessageType.CANCEL if ending == "cancelled" else CapMessageType.UPDATE
+        await _message(db_async, warning, msg_type=kind)
+    monkeypatch.setattr(email_module, "send_email", accept)
+    await outbox.drain(db_async, now=message.next_attempt_at, only_topics=topics)
+
+    await db_async.refresh(message)
+    await db_async.refresh(mail)
+    assert message.status == "done"
+    assert mail.status == ("skipped" if ending else "sent")
+    assert len(outgoing) == (0 if ending else 1)
+    # A warning that ended first is not a lost one.
+    assert await monitoring.email_backlog(db_async, now=utc_now()) == lost.model_copy(
+        update={"pending": lost.pending - 1}
+    )
+
+
+async def test_a_warning_mail_whose_last_try_failed_is_a_lost_warning(
+    db_async: AsyncSession, outgoing: list[dict[str, Any]]
+) -> None:
+    await channels._subscriber(db_async)
+    before = await monitoring.email_backlog(db_async, now=utc_now())
+    warning = await _message(db_async)
+    await _work(db_async, await _queue(db_async, warning, "publish.email"))
+    [mail] = await channels._mails(db_async, warning.identifier)
+    await db_async.execute(
+        update(outbox.Outbox)
+        .where(outbox.Outbox.dedupe_key == str(mail.id))
+        .values(status="dead", updated_at=utc_now())
+    )
+    await db_async.commit()
+
+    after = await monitoring.email_backlog(db_async, now=utc_now())
+
+    assert outgoing == []
+    assert after.lost_warnings == before.lost_warnings + 1
+    assert after.dead_last_window == before.dead_last_window + 1
 
 
 @pytest.mark.parametrize("ended", ["by its time", "by the desk"])

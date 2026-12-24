@@ -381,14 +381,14 @@ async def sweep(session: AsyncSession) -> int:
     ends as failed so that monitoring sees it."""
     organisations, waiting = await due(session)
     await session.commit()
-    checks: list[Callable[[], Awaitable[bool]]] = [
+    looks: list[Callable[[], Awaitable[bool]]] = [
         *(partial(note_deputy, session, one) for one in organisations),
         *(partial(check_request, session, one, asker) for one, asker in waiting),
     ]
     changed, failed = 0, 0
-    for check in checks:
+    for look in looks:
         try:
-            changed += await check()
+            changed += await look()
             await session.commit()
         except Exception as error:
             # Broad on purpose: whatever stops one check, the others go on.

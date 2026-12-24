@@ -108,7 +108,8 @@ def _validation_response(errors: Iterable[Mapping[str, Any]]) -> JSONResponse:
     Only ``type``, ``loc`` and ``msg`` are copied. FastAPI's ``input`` (the
     submitted value) and ``ctx`` fields are never returned, so sign-in setup
     reasons are not sent back as fields. A ``msg`` can still quote a fragment
-    of the value, as pydantic writes it.
+    of the value, as pydantic writes it. The words pydantic puts before the
+    message of our own validators ("Value error, ") are left out: people read it.
     """
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -120,7 +121,9 @@ def _validation_response(errors: Iterable[Mapping[str, Any]]) -> JSONResponse:
                         str(part) if not isinstance(part, int) else part
                         for part in error.get("loc", ())
                     ],
-                    msg=str(error.get("msg", "Validation error")),
+                    msg=str(error.get("msg", "Validation error")).removeprefix(
+                        "Value error, "
+                    ),
                 )
                 for error in errors
             ]

@@ -11,7 +11,7 @@ import {
 import type { DeskActionResult } from "@/lib/desk/actions";
 import { failedAction, runDeskAction } from "@/lib/desk/actions";
 import { createCapWebhook, updateCapWebhook } from "@/lib/desk/admin-writes";
-import { describeDeskError } from "@/lib/desk/errors";
+import { describeDeskError, describeInvalidInput } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";
 
 /**
@@ -24,7 +24,7 @@ export async function createWebhook(
 ): Promise<DeskActionResult<CapWebhookCreated>> {
   const parsed = capWebhookCreateSchema.safeParse(input);
   if (!parsed.success)
-    return failedAction(validationError(parsed.error.issues));
+    return failedAction(describeInvalidInput(parsed.error.issues));
   const result = await runDeskAction("webhooksManage", (token) =>
     createCapWebhook(token, parsed.data)
   );
@@ -39,7 +39,7 @@ export async function updateWebhook(
   if (!id) return failedAction(badId());
   const parsed = capWebhookUpdateSchema.safeParse(input);
   if (!parsed.success)
-    return failedAction(validationError(parsed.error.issues));
+    return failedAction(describeInvalidInput(parsed.error.issues));
   const result = await runDeskAction("webhooksManage", (token) =>
     updateCapWebhook(token, id, parsed.data)
   );
@@ -49,20 +49,6 @@ export async function updateWebhook(
 function badId() {
   return describeDeskError({
     data: { detail: "The webhook ID is not a valid ID." },
-    status: 422,
-  });
-}
-
-function validationError(
-  issues: readonly { message: string; path: PropertyKey[] }[]
-) {
-  return describeDeskError({
-    data: {
-      detail: issues.map((issue) => {
-        const where = issue.path.map(String).join(" › ");
-        return where ? `${where}: ${issue.message}` : issue.message;
-      }),
-    },
     status: 422,
   });
 }

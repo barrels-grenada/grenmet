@@ -86,9 +86,7 @@ describe("runDeskAction", () => {
     if (!result.ok) {
       expect(result.error.kind).toBe("validation");
       expect(result.error.title).toBe("Some values could not be saved.");
-      expect(result.error.items).toEqual([
-        "info › 0 › web: web must be one address",
-      ]);
+      expect(result.error.items).toEqual(["Website must be one address"]);
     }
     expect(report.reportError).not.toHaveBeenCalled();
   });

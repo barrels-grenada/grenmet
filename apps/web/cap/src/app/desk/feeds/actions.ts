@@ -12,7 +12,7 @@ import {
   deleteCapFeed,
   updateCapFeed,
 } from "@/lib/desk/admin-writes";
-import { describeDeskError } from "@/lib/desk/errors";
+import { describeDeskError, describeInvalidInput } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";
 
 /** Each action checks the gate and `cap.feed.manage` (`cap.feed.delete` to delete), then FastAPI checks again. */
@@ -21,7 +21,7 @@ export async function createFeed(
 ): Promise<DeskActionResult<CapFeedImportPublic>> {
   const parsed = capFeedImportCreateSchema.safeParse(input);
   if (!parsed.success)
-    return failedAction(validationError(parsed.error.issues));
+    return failedAction(describeInvalidInput(parsed.error.issues));
   const result = await runDeskAction("feedsManage", (token) =>
     createCapFeed(token, parsed.data)
   );
@@ -36,7 +36,7 @@ export async function updateFeed(
   if (!id) return failedAction(badId());
   const parsed = capFeedImportUpdateSchema.safeParse(input);
   if (!parsed.success)
-    return failedAction(validationError(parsed.error.issues));
+    return failedAction(describeInvalidInput(parsed.error.issues));
   const result = await runDeskAction("feedsManage", (token) =>
     updateCapFeed(token, id, parsed.data)
   );
@@ -58,20 +58,6 @@ export async function deleteFeed(
 function badId() {
   return describeDeskError({
     data: { detail: "The feed ID is not a valid ID." },
-    status: 422,
-  });
-}
-
-function validationError(
-  issues: readonly { message: string; path: PropertyKey[] }[]
-) {
-  return describeDeskError({
-    data: {
-      detail: issues.map((issue) => {
-        const where = issue.path.map(String).join(" › ");
-        return where ? `${where}: ${issue.message}` : issue.message;
-      }),
-    },
     status: 422,
   });
 }

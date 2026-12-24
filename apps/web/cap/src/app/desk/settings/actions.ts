@@ -5,8 +5,7 @@ import { capSettingsUpdateSchema } from "@barrelsgd/api-client";
 import type { DeskActionResult } from "@/lib/desk/actions";
 import { failedAction, runDeskAction } from "@/lib/desk/actions";
 import { patchCapSettings } from "@/lib/desk/admin-writes";
-import type { DeskError } from "@/lib/desk/errors";
-import { describeDeskError } from "@/lib/desk/errors";
+import { describeInvalidInput } from "@/lib/desk/errors";
 
 /**
  * Saves the CAP sender settings. The browser sends untrusted input, so it is
@@ -18,24 +17,10 @@ export async function saveCapSettings(
 ): Promise<DeskActionResult<CapSettingsPublic>> {
   const parsed = capSettingsUpdateSchema.safeParse(input);
   if (!parsed.success) {
-    return failedAction(validationError(parsed.error.issues));
+    return failedAction(describeInvalidInput(parsed.error.issues));
   }
   const result = await runDeskAction("settingsManage", (accessToken) =>
     patchCapSettings(accessToken, parsed.data)
   );
   return result;
-}
-
-function validationError(
-  issues: readonly { message: string; path: PropertyKey[] }[]
-): DeskError {
-  return describeDeskError({
-    data: {
-      detail: issues.map((issue) => {
-        const where = issue.path.map(String).join(" › ");
-        return where ? `${where}: ${issue.message}` : issue.message;
-      }),
-    },
-    status: 422,
-  });
 }

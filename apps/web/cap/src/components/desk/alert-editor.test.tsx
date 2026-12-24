@@ -629,11 +629,7 @@ describe("editing a saved draft", () => {
     expect(
       await screen.findByText("Some values could not be saved.")
     ).toBeVisible();
-    expect(
-      screen.getByText(
-        "info › 0 › web: Value error, web must be a single address"
-      )
-    ).toBeVisible();
+    expect(screen.getByText("Website must be a single address")).toBeVisible();
   });
 
   it("explains a 409 when the draft was published meanwhile", async () => {

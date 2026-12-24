@@ -573,6 +573,17 @@ async def test_the_log_carries_the_offices_to_tell(
     assert after.json()["offices_to_tell"] == expected
     assert after.json()["entries"] == []
 
+    twice = await async_client.patch(
+        "/api/v1/cap/settings",
+        headers=superuser_token_headers_async,
+        json={"offices_to_tell": [offices[1]] * 2, "offices_to_tell_before": expected},
+    )
+    assert twice.status_code == 422
+    # The sentence alone: people read it, so no "Value error, " in front.
+    assert [item["msg"] for item in twice.json()["errors"]] == [
+        "Each office can be on the list only once."
+    ]
+
     # A second page still holds the empty list: its save would drop both offices.
     stale = await async_client.patch(
         "/api/v1/cap/settings",

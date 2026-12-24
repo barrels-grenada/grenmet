@@ -82,19 +82,75 @@ function splitList(text: string): string[] {
 /** How many field problems a refused save lists; the rest repeat the point. */
 const MAX_FIELD_PROBLEMS = 5;
 
+/** What the desk's forms call a field, where its API name does not read well. */
+const FIELD_LABELS: Record<string, string> = {
+  area_desc: "Area description",
+  disseminated_at: "Time",
+  sender: "Sender identifier",
+  url: "Web address",
+  web: "Website",
+  wmo_oid: "WMO OID",
+};
+
+/** `feed_limit` as "Feed limit". Null for a problem of the whole request. */
+function fieldLabel(loc: unknown): { label: string; name: string } | null {
+  if (!Array.isArray(loc)) return null;
+  const sent = loc.filter((part) => part !== "body");
+  // The desk writes one info block, so its number would mean nothing.
+  const path = sent[0] === "info" ? sent.slice(2) : sent;
+  const at = path.findLastIndex((part) => typeof part === "string");
+  const name = path[at];
+  if (typeof name !== "string") return null;
+  const words = name.replaceAll("_", " ");
+  const label =
+    FIELD_LABELS[name] ?? words.charAt(0).toUpperCase() + words.slice(1);
+  // In a list, the number people count: the second office is number 2.
+  const index = path.find((part) => typeof part === "number");
+  return {
+    label: index === undefined ? label : `${label} (number ${index + 1})`,
+    name,
+  };
+}
+
+const PYDANTIC_PREFIX = /^Value error, /u;
+
+/**
+ * One problem in words for a person: never the API's name of a field, nor the
+ * prefix pydantic adds. A rule of our own (`value_error`) is a full sentence.
+ */
+function fieldProblem(item: { loc?: unknown; msg: string; type?: unknown }) {
+  const text = item.msg.replace(PYDANTIC_PREFIX, "");
+  const field = fieldLabel(item.loc);
+  if (!field) return text;
+  if (text.startsWith(`${field.name} `)) {
+    return `${field.label}${text.slice(field.name.length)}`;
+  }
+  return item.type === "value_error" || text !== item.msg
+    ? text
+    : `${field.label}: ${text}`;
+}
+
 function fieldProblems(detail: unknown[]): string[] {
   const lines = detail.map((item) => {
-    if (item && typeof item === "object") {
-      const { loc, msg } = item as { loc?: unknown; msg?: unknown };
-      const where = Array.isArray(loc)
-        ? loc.filter((part) => part !== "body").join(" › ")
-        : "";
-      const text = typeof msg === "string" ? msg : JSON.stringify(item);
-      return where ? `${where}: ${text}` : text;
-    }
-    return String(item);
+    if (!(item && typeof item === "object")) return String(item);
+    const { loc, msg, type } = item as Record<string, unknown>;
+    return typeof msg === "string"
+      ? fieldProblem({ loc, msg, type })
+      : "A value is not valid.";
   });
   return [...new Set(lines)].slice(0, MAX_FIELD_PROBLEMS);
+}
+
+/** What a form's own check found before anything was sent, in the same words. */
+export function describeInvalidInput(
+  issues: readonly { message: string; path: readonly PropertyKey[] }[]
+): DeskError {
+  return describeDeskError({
+    data: {
+      detail: issues.map(({ message, path }) => ({ loc: path, msg: message })),
+    },
+    status: 422,
+  });
 }
 
 /** A refused save (422): the CAP check text, a field list, or a plain line. */

@@ -59,7 +59,7 @@ describe("describeDeskError", () => {
         { loc: ["body", "info", 0, "web"], msg: "web must be one address" },
       ])
     );
-    expect(result.items).toEqual(["info › 0 › web: web must be one address"]);
+    expect(result.items).toEqual(["Website must be one address"]);
   });
 
   it("names the field from the documented errors list of a 422", () => {
@@ -82,7 +82,43 @@ describe("describeDeskError", () => {
     );
     expect(result.kind).toBe("validation");
     expect(result.title).toBe("Some values could not be saved.");
-    expect(result.items).toEqual(["info › 0 › web: web must be one address"]);
+    expect(result.items).toEqual(["Website must be one address"]);
+  });
+
+  it.each([
+    [
+      "a rule of our own as its sentence alone",
+      {
+        loc: ["body", "offices_to_tell"],
+        msg: "Value error, Each office can be on the list only once.",
+        type: "value_error",
+      },
+      "Each office can be on the list only once.",
+    ],
+    [
+      "a length with the name the form uses",
+      {
+        loc: ["body", "offices_to_tell", 1, "name"],
+        msg: "String should have at most 200 characters",
+        type: "string_too_long",
+      },
+      "Name (number 2): String should have at most 200 characters",
+    ],
+    [
+      "a rule that opens with the API's name",
+      {
+        loc: ["body", "wmo_oid"],
+        msg: "Value error, wmo_oid must be a WMO OID.",
+      },
+      "WMO OID must be a WMO OID.",
+    ],
+    [
+      "a problem of the whole request",
+      { loc: ["body"], msg: "Value error, Send the list first." },
+      "Send the list first.",
+    ],
+  ])("shows %s, never an API field name or 'Value error'", (_, item, words) => {
+    expect(describeDeskError(failure(422, [item])).items).toEqual([words]);
   });
 
   it("lists a repeated field problem once and at most five problems", () => {
@@ -99,11 +135,11 @@ describe("describeDeskError", () => {
       })
     );
     expect(result.items).toEqual([
-      "key: Field required",
-      "a: a is wrong",
-      "b: b is wrong",
-      "c: c is wrong",
-      "d: d is wrong",
+      "Key: Field required",
+      "A is wrong",
+      "B is wrong",
+      "C is wrong",
+      "D is wrong",
     ]);
   });
 

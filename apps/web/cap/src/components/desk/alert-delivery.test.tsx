@@ -17,8 +17,49 @@ const NOT_LOADED = /could not be loaded/u;
 const RETRY_NAME = /^Retry /u;
 const ALERT = "11111111-2222-4333-8444-555555555555";
 const base = { attempts: 0, key: "email", label: "Email" } as const;
+const NO_MAIL = { accepted: 0, failed: 0, skipped: 0, waiting: 0 };
 
 describe("AlertDelivery", () => {
+  it("shows only positive email counts and explains acceptance", () => {
+    render(
+      <AlertDelivery
+        alertId={ALERT}
+        channels={[
+          {
+            ...base,
+            recipients: { accepted: 117, failed: 3, skipped: 0, waiting: 0 },
+            status: "succeeded",
+          },
+          {
+            attempts: 1,
+            key: "push",
+            label: "Browser push",
+            status: "succeeded",
+          },
+        ]}
+      />
+    );
+    expect(screen.getByText("Sent")).toBeTruthy();
+    expect(screen.getByText("117 accepted, 3 failed")).toBeTruthy();
+    expect(screen.getByText("Accepted by the mail service.")).toBeTruthy();
+    const push = screen.getByRole("row", { name: PUSH_ROW });
+    expect(within(push).getByText("Delivered")).toBeTruthy();
+  });
+
+  it.each([
+    ["no email was queued", "No subscribers", NO_MAIL],
+    ["the numbers were deleted", "Result no longer kept", null],
+    ["the answer is from before the numbers", "Delivered", undefined],
+  ])("says what is known of the emails when %s", (_when, words, recipients) => {
+    render(
+      <AlertDelivery
+        alertId={ALERT}
+        channels={[{ ...base, status: "succeeded", recipients }]}
+      />
+    );
+    expect(screen.getByText(words)).toBeTruthy();
+  });
+
   it("shows each channel with status, attempts and the error class", () => {
     const channels: CapDeliveryChannelPublic[] = [
       { ...base, status: "succeeded", attempts: 1 },
@@ -209,6 +250,34 @@ describe("AlertDelivery retry", () => {
     { ...base, status: "failed", last_error_class: "HTTPStatusError" },
     { attempts: 1, key: "push", label: "Browser push", status: "succeeded" },
   ];
+
+  it("offers Retry for a failed push job but never for individual emails", () => {
+    render(
+      <AlertDelivery
+        alertId={ALERT}
+        canRetry
+        channels={[
+          {
+            ...base,
+            recipients: { accepted: 0, failed: 2, skipped: 1, waiting: 0 },
+            status: "failed",
+          },
+          {
+            attempts: 1,
+            key: "push",
+            label: "Browser push",
+            status: "failed",
+            recipients: null,
+          },
+        ]}
+      />
+    );
+    expect(screen.getByText("2 failed, 1 skipped")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry Email" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Retry Browser push" })
+    ).toBeTruthy();
+  });
 
   it("offers Retry only on a failed channel, only with the permission", () => {
     const { rerender } = render(

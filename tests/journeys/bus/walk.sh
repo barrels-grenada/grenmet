@@ -7,6 +7,7 @@
 #   E2E_SHOTS=/some/folder tests/journeys/bus/walk.sh   # and a picture of each step
 #
 # Ports: 3000, 3001, 3062 (the apps' own), 8062 (API), 5462, 6462, 1062 and 8162.
+# When a preview holds 3000 or 3001: E2E_AUTH_PORT=3960 E2E_OFFICE_PORT=3961.
 # It needs the dependencies of the three apps and of the API. Never the
 # development containers.
 set -euo pipefail
@@ -53,6 +54,6 @@ api_pid=$!
 curl -sS -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors "$E2E_API_ORIGIN/scalar"
 
 (cd apps/pwa/bus && NEXT_PUBLIC_API_URL="$E2E_API_ORIGIN" \
-  NEXT_PUBLIC_AUTH_URL=http://localhost:3000 pnpm exec next build)
+  NEXT_PUBLIC_AUTH_URL="http://localhost:${E2E_AUTH_PORT:-3000}" pnpm exec next build)
 
 pnpm exec playwright test -c tests/journeys/bus/playwright.config.ts

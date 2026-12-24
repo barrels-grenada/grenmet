@@ -24,6 +24,7 @@ from src.utils import export_stream
 from src.utils.pdf_response import pdf_response
 
 from . import (
+    bulletin_numbers,
     export,
     forecast_pdf,
     guidance,
@@ -503,6 +504,7 @@ async def load_aviation_history(
         401: {"model": AuthoringError},
         403: {"model": AuthoringError},
         422: {"model": AuthoringError},
+        503: {"model": AuthoringError, "description": "Weather database unavailable"},
     },
 )
 async def preview_product(
@@ -522,11 +524,17 @@ async def preview_product(
         if body.kind in validation.ADVISORY_KINDS
         else None
     )
-    return validation.preview(
+    result = validation.preview(
         body,
         forecaster=service.display_name(author.user),
         advisories=snapshot,
     )
+    if result.errors or result.kind not in validation.BULLETIN_KINDS:
+        return result
+    result.warnings = await bulletin_numbers.preview_warnings(
+        weather_session, result.kind, values_as_dict(result.values), body.id
+    )
+    return result
 
 
 @router_tail.post(

@@ -330,6 +330,9 @@ def public_status(state: str) -> Literal["provisional", "accepted", "historical"
 
 def decode(row: dict[str, Any]) -> PublicObservation:
     workbook = stored_workbook(row["body"])
+    status = public_status(row["state"])
+    highest = temperature(_value(workbook, "s3_max_temp"))
+    lowest = temperature(_value(workbook, "s3_min_temp"))
     temp = temperature(_value(workbook, "air_temp"))
     dew, relative_humidity = dew_point_and_humidity(_value(workbook, "dew_point"), temp)
     calm, direction, speed_kt = wind(workbook)
@@ -348,7 +351,7 @@ def decode(row: dict[str, Any]) -> PublicObservation:
         station_id=row["station_id"],
         station_name=row["station_name"],
         observed_at=row["observed_at"],
-        status=public_status(row["state"]),
+        status=status,
         temperature_c=temp,
         dew_point_c=dew,
         relative_humidity=relative_humidity,
@@ -370,8 +373,10 @@ def decode(row: dict[str, Any]) -> PublicObservation:
         visibility_km=visibility(workbook),
         wind_gust_kt=gust_kt,
         wind_gust_mph=gust_mph,
-        max_temperature_c=temperature(_value(workbook, "s3_max_temp")),
-        min_temperature_c=temperature(_value(workbook, "s3_min_temp")),
+        max_temperature_c=highest,
+        min_temperature_c=lowest,
+        max_temperature_provisional=highest is not None and status == "provisional",
+        min_temperature_provisional=lowest is not None and status == "provisional",
         cloud_base_min_m=base_min,
         cloud_base_max_m=base_max,
     )
@@ -424,6 +429,7 @@ def _hides(alias: str) -> str:
 
 
 PUBLIC_STATE = _OWN_STATE.replace("{a}", "o")
+OWN_NOTES = _OWN_NOTES.replace("{a}", "o")
 _NO_LATER_VERSION = """(%SHOWN_O%
       AND NOT EXISTS (
         SELECT 1 FROM register_observations n
@@ -437,9 +443,15 @@ PUBLIC_ROW = _NO_LATER_VERSION.replace("%SHOWN_O%", _shown("o")).replace(
 
 
 def public_query(sql: str) -> TextClause:
-    """``sql`` with ``%PUBLIC_ROW%`` and ``%PUBLIC_STATE%`` filled in, as a query."""
+    """``sql`` as a query, with these filled in for the row ``o``.
+
+    ``%PUBLIC_ROW%``, ``%PUBLIC_STATE%`` and ``%OWN_NOTES%`` (also inside an older
+    entry's nested workbook).
+    """
     return text(
-        sql.replace("%PUBLIC_ROW%", PUBLIC_ROW).replace("%PUBLIC_STATE%", PUBLIC_STATE)
+        sql.replace("%PUBLIC_ROW%", PUBLIC_ROW)
+        .replace("%PUBLIC_STATE%", PUBLIC_STATE)
+        .replace("%OWN_NOTES%", OWN_NOTES)
     )
 
 
@@ -476,10 +488,21 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
     row = result.mappings().first()
     if not row:
         return None
-    highest, lowest = await _day_extremes(session, row["observed_at"], row["body"])
-    return decode(dict(row)).model_copy(
-        update={"max_temperature_c": highest, "min_temperature_c": lowest}
+    observation = decode(dict(row))
+    day = grenada_day_start(row["observed_at"])
+    # An hour of today can be an imported one that nobody has accepted yet, so each
+    # value brings its own mark: ``status`` is about the newest hour only.
+    (
+        (observation.max_temperature_c, observation.max_temperature_provisional),
+        (observation.min_temperature_c, observation.min_temperature_provisional),
+    ) = await _day_extremes(
+        session, day, (row["observed_at"], row["body"], row["state"])
     )
+    if not is_todays(row["observed_at"], day, HIGHEST_FROM):
+        observation.max_temperature_due_at = day + HIGHEST_FROM
+    if not is_todays(row["observed_at"], day, LOWEST_FROM):
+        observation.min_temperature_due_at = day + LOWEST_FROM
+    return observation
 
 
 # Grenada keeps Atlantic Standard Time (UTC-4) all year.
@@ -498,27 +521,37 @@ def grenada_day_start(at: datetime) -> datetime:
 # 78958 show, so they must never stand under "today".
 HIGHEST_FROM = timedelta(hours=14)
 LOWEST_FROM = timedelta(hours=8)
+# The report of a main hour can be stored with a time a few minutes before it.
+EARLY = timedelta(minutes=15)
+
+
+def is_todays(at: datetime, day: datetime, first: timedelta) -> bool:
+    """Whether the highest or lowest in a report of ``at`` is of the day that starts at
+    ``day``; ``first`` is ``HIGHEST_FROM`` or ``LOWEST_FROM``."""
+    return at >= day + first - EARLY
 
 
 async def _day_extremes(
-    session: AsyncSession, observed_at: datetime, latest_body: object
-) -> tuple[float | None, float | None]:
-    """Highest and lowest so far on the Grenada day of ``observed_at``.
+    session: AsyncSession, day: datetime, newest: tuple[datetime, object, str]
+) -> tuple[tuple[float | None, bool], tuple[float | None, bool]]:
+    """Highest and lowest so far on the Grenada day that starts at ``day``, each with
+    whether its hour is provisional.
 
-    ``latest_body`` is the reading of that hour as the page shows it. It is not read
-    again: a correction approved in between would stand beside the old temperature.
+    ``newest`` is the time, body and state of the reading as the page shows it. It is
+    not read again: a correction approved in between would stand beside the old
+    temperature.
 
     Observers key Tx and Tn only at the main hours, so an intermediate reading
     (18:00 local, for example) has none; the day's extremes stay on the page (owner,
-    10 Nov 2026). Each is None until one has been read at ``HIGHEST_FROM`` or
-    ``LOWEST_FROM`` or later. From then on the day's air temperatures count too, so
-    the highest never falls and is never below the temperature beside it.
+    10 Nov 2026). Those of before ``HIGHEST_FROM`` or ``LOWEST_FROM`` are yesterday's
+    and are left out. After that the day's air temperatures count too, so the highest
+    never falls during the day and is never below the temperature beside it. They do
+    not stand in for a Tx or Tn that nobody has read.
     """
-    day = grenada_day_start(observed_at)
     result = await session.execute(
         public_query(
             """
-            SELECT o.observed_at, o.body
+            SELECT o.observed_at, o.body, %PUBLIC_STATE% AS state
             FROM register_observations o
             WHERE o.kind = 'SYNOP' AND o.station_id = :station
               AND o.observed_at >= :start AND o.observed_at < :before
@@ -530,25 +563,29 @@ async def _day_extremes(
             "station": MBIA_STATION,
             "import_mark": IMPORT_NOTE_PREFIX,
             "start": day,
-            "before": observed_at,
+            "before": newest[0],
         },
     )
-    highest: list[float] = []
-    lowest: list[float] = []
-    air: list[float] = []
-    for at, body in [*result.all(), (observed_at, latest_body)]:
+    highest: list[tuple[float, bool]] = []
+    lowest: list[tuple[float, bool]] = []
+    air: list[tuple[float, bool]] = []
+    for at, body, state in [*result.all(), newest]:
         workbook = stored_workbook(body)
-        for values, field, first in (
-            (highest, "s3_max_temp", day + HIGHEST_FROM),
-            (lowest, "s3_min_temp", day + LOWEST_FROM),
-            (air, "air_temp", day),
+        provisional = public_status(state) == "provisional"
+        for found, field, first in (
+            (highest, "s3_max_temp", HIGHEST_FROM),
+            (lowest, "s3_min_temp", LOWEST_FROM),
+            (air, "air_temp", timedelta(0)),
         ):
             value = temperature(_value(workbook, field))
-            if value is not None and at >= first:
-                values.append(value)
+            if value is not None and is_todays(at, day, first):
+                found.append((value, provisional))
+    # Of two equal values the accepted one counts.
     return (
-        max(highest + air) if highest else None,
-        min(lowest + air) if lowest else None,
+        max(highest + air, key=lambda e: (e[0], not e[1]))
+        if highest
+        else (None, False),
+        min(lowest + air) if lowest else (None, False),
     )
 
 
@@ -782,8 +819,8 @@ async def month_summary(
         _MONTH_SQL,
         {
             **window,
-            "highest_from": first_day + HIGHEST_FROM,
-            "lowest_from": first_day + LOWEST_FROM,
+            "highest_from": first_day + HIGHEST_FROM - EARLY,
+            "lowest_from": first_day + LOWEST_FROM - EARLY,
             "rain_day": RAIN_DAY_MM,
             "heavy_rain": HEAVY_RAIN_MM,
             "coldest": value_limits.TEMPERATURE_MIN_C,
@@ -818,7 +855,8 @@ async def month_summary(
         period_end=period_end,
         last_observation_at=row["last_observation_at"],
         observation_count=row["observation_count"],
-        days_elapsed=(period_end - start).days + 1,
+        # The day under way counts; a finished month has no day after its last.
+        days_elapsed=min((period_end - start).days + 1, (stop - start).days),
         rain_report_days=row["rain_report_days"],
         rainfall_mm=_tenths(row["rainfall_mm"]) if rain_known else None,
         rain_days=row["rain_days"] if rain_known else None,

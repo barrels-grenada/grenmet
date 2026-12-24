@@ -184,7 +184,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `GMS_APP_URL` | web: auth | no | no | unset |
 | `GMS_DATA_REQUEST_RECIPIENT` | api: contact_forms | no | no | unset |
 | `GMS_PREVIEW_URL` | web: cms | no | no | unset |
-| `GMS_SITE_URL` | web: cap, cms | no | no | web cap: `"https://weather.barrels.gd"`; web cms: unset |
+| `GMS_SITE_URL` | web: cap, cms, ops | no | no | web cap: `"https://weather.barrels.gd"`; web cms: unset; web ops: `PUBLIC_SITE` |
 | `GOOGLE_CLIENT_ID` | api: auth | no | no | `""` |
 | `GOOGLE_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `GOOGLE_REDIRECT_URI` | api: auth | no | no | `""` |

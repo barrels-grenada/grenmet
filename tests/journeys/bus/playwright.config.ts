@@ -7,7 +7,10 @@ import { defineConfig, devices } from "@playwright/test";
 // which makes its own database, API and mail catcher and builds the phone app: the
 // part without signal needs the build's service worker (apps/pwa/bus/public/sw.js).
 const API_URL = process.env.E2E_API_ORIGIN ?? "http://127.0.0.1:8000";
-const AUTH_ORIGIN = "http://localhost:3000";
+const AUTH_PORT = process.env.E2E_AUTH_PORT ?? "3000";
+const OFFICE_PORT = process.env.E2E_OFFICE_PORT ?? "3001";
+const AUTH_ORIGIN = `http://localhost:${AUTH_PORT}`;
+export const OFFICE_ORIGIN = `http://localhost:${OFFICE_PORT}`;
 
 export default defineConfig({
   testDir: join(process.cwd(), "tests/journeys/bus"),
@@ -29,16 +32,16 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: "pnpm dev",
+      command: `pnpm dev --port ${AUTH_PORT}`,
       url: AUTH_ORIGIN,
       cwd: join(process.cwd(), "apps/web/auth"),
       reuseExistingServer: false,
       timeout: 180_000,
-      env: { AUTH_API_URL: API_URL },
+      env: { AUTH_API_URL: API_URL, AUTH_APP_URL: AUTH_ORIGIN },
     },
     {
-      command: "pnpm dev",
-      url: "http://localhost:3001/api/health",
+      command: `pnpm dev --port ${OFFICE_PORT}`,
+      url: `${OFFICE_ORIGIN}/api/health`,
       cwd: join(process.cwd(), "apps/web/gaa-admin"),
       reuseExistingServer: false,
       timeout: 180_000,

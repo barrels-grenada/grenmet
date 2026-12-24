@@ -20,3 +20,10 @@ export function useInView(loaded: boolean) {
   }, [loaded]);
   return ref;
 }
+
+/** As the `ref` of an answer to a press: on a phone it can appear below the screen. */
+export function showAnswer(node: HTMLElement | null) {
+  if (!node) return;
+  const { bottom } = node.getBoundingClientRect();
+  if (bottom > window.innerHeight) node.scrollIntoView({ block: "nearest" });
+}

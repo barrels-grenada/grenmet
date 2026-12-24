@@ -36079,6 +36079,109 @@
         }
       }
     },
+    "/api/v1/hr/forms/{form_type}/blank-pdf": {
+      "get": {
+        "tags": [
+          "hr-signatures"
+        ],
+        "summary": "Download a blank form for printing",
+        "description": "The empty GAA sheet for a form, to fill in by hand. Requires the permission that files that form, and department_id must be the department you work in. Stores nothing.",
+        "operationId": "hrGetBlankFormPdf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "form_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BlankFormType"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Department Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blank PDF form",
+            "content": {
+              "application/pdf": {}
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `private, no-store`.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "RFC 6266 `filename` and `filename*` for download and print.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always `nosniff`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or department mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Department not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/leave-requests/preview-pdf": {
       "post": {
         "tags": [
@@ -60877,6 +60980,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Weather database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -65557,7 +65670,7 @@
           "wxwatch"
         ],
         "summary": "Latest public satellite images",
-        "description": "The newest ingested GOES image for each product (or one product), with observation time and NOAA/NESDIS attribution. No authentication. An empty list means nothing has been ingested, never that the sky is clear.",
+        "description": "The newest ingested picture for each product (or one product): GOES satellite images and ECMWF model maps, each with its credit. For a model map, `observed_at` is the time the map is valid for. No authentication. An empty list means nothing has been ingested, never that the sky is clear.",
         "operationId": "wxwatchLatest",
         "parameters": [
           {
@@ -65609,7 +65722,7 @@
           "wxwatch"
         ],
         "summary": "Download a public satellite image",
-        "description": "Image bytes for one GOES image listed by the latest endpoint: the archive file, or a 60-second signed redirect.",
+        "description": "Image bytes for one picture listed by the latest endpoint: the archive file, or a 60-second signed redirect.",
         "operationId": "wxwatchImage",
         "parameters": [
           {
@@ -89579,7 +89692,7 @@
           "staff-setup"
         ],
         "summary": "Complete or update staff onboarding",
-        "description": "Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility or alter role assignments. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's role assignments in the organisation except their own staff access and the member account; an older console role that is linked to the account itself stays. Nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
         "operationId": "hrUpdateStaffSetup",
         "security": [
           {
@@ -89650,7 +89763,7 @@
             }
           },
           "409": {
-            "description": "Setup conflict",
+            "description": "The person changed after the page was read (expected_version is not the stored one; nothing is written), or the credential was offboarded",
             "content": {
               "application/json": {
                 "schema": {
@@ -90784,7 +90897,7 @@
             }
           },
           "409": {
-            "description": "The account cannot be added as staff, or was added concurrently",
+            "description": "The account cannot be added as staff, was added concurrently, or changed after the page was read (expected_version is not the stored one; nothing is written)",
             "content": {
               "application/json": {
                 "schema": {
@@ -118199,6 +118312,18 @@
         "title": "BillingPortalSessionPublic",
         "description": "A Stripe Customer Portal session URL. The studio only redirects to it after\nchecking the host is billing.stripe.com. A plain string: the URL is Stripe's own,\nso it is returned exactly as Stripe sent it."
       },
+      "BlankFormType": {
+        "type": "string",
+        "enum": [
+          "leave_request",
+          "shift_swap",
+          "absentee_report",
+          "status_report",
+          "parking_permit",
+          "timesheet"
+        ],
+        "title": "BlankFormType"
+      },
       "Body_authLoginAccessToken": {
         "properties": {
           "grant_type": {
@@ -127301,6 +127426,16 @@
           "status": {
             "$ref": "#/components/schemas/CapDeliveryChannelPublicPropertiesStatusEnum"
           },
+          "recipients": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapDeliveryRecipientsPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attempts": {
             "type": "integer",
             "title": "Attempts",
@@ -127361,7 +127496,36 @@
           "status"
         ],
         "title": "CapDeliveryChannelPublic",
-        "description": "One delivery channel of one warning. Never carries a provider message,\na URL or a recipient: the last error is its class name only."
+        "description": "One delivery channel of one warning. Only a successful email job has\ncounts. If it queued mail and retention removed all rows, recipients is\nnull and the status stays succeeded. Errors show only the class name."
+      },
+      "CapDeliveryRecipientsPublic": {
+        "properties": {
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "waiting",
+          "accepted",
+          "failed",
+          "skipped"
+        ],
+        "title": "CapDeliveryRecipientsPublic",
+        "description": "Email counts. Accepted means the mail service accepted the email."
       },
       "CapDeliveryViewPublic": {
         "properties": {
@@ -146030,6 +146194,13 @@
             "type": "array",
             "title": "Errors"
           },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
           "checked_at": {
             "type": "string",
             "format": "date-time",
@@ -146059,6 +146230,18 @@
                 "type": "null"
               }
             ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "values": {
             "additionalProperties": {
@@ -154965,6 +155148,13 @@
             "type": "array",
             "title": "Errors"
           },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
           "checked_at": {
             "type": "string",
             "format": "date-time",
@@ -154996,6 +155186,18 @@
                 "type": "null"
               }
             ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "values": {
             "$ref": "#/components/schemas/OutlookValuesDraft"
@@ -162760,6 +162962,44 @@
             ],
             "title": "Min Temperature C"
           },
+          "max_temperature_provisional": {
+            "type": "boolean",
+            "title": "Max Temperature Provisional",
+            "description": "`max_temperature_c` comes from an hour that is not accepted yet.",
+            "default": false
+          },
+          "min_temperature_provisional": {
+            "type": "boolean",
+            "title": "Min Temperature Provisional",
+            "description": "`min_temperature_c` comes from an hour that is not accepted yet.",
+            "default": false
+          },
+          "max_temperature_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Temperature Due At",
+            "description": "When the day's first maximum is read, while `observed_at` is before it. `max_temperature_c` is null until then."
+          },
+          "min_temperature_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Temperature Due At",
+            "description": "When the day's first minimum is read, while `observed_at` is before it. `min_temperature_c` is null until then."
+          },
           "cloud_base_min_m": {
             "anyOf": [
               {
@@ -162995,7 +163235,7 @@
           "attribution"
         ],
         "title": "PublicSatelliteImage",
-        "description": "One ingested GOES image, with only fields that are safe to publish."
+        "description": "One ingested public picture, with only fields that are safe to publish."
       },
       "PublicSatelliteLatest": {
         "properties": {
@@ -163012,7 +163252,7 @@
           "images"
         ],
         "title": "PublicSatelliteLatest",
-        "description": "The newest image per GOES product; empty when nothing has been ingested."
+        "description": "The newest picture per public product; empty when nothing has been ingested."
       },
       "PublicSiteAdmin": {
         "properties": {
@@ -175133,6 +175373,19 @@
               }
             ],
             "title": "Last Name"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "Optional: the version of the person's row the page showed (a known person only). When it has changed since, the answer is 409."
           }
         },
         "type": "object",
@@ -175494,6 +175747,19 @@
               }
             ],
             "title": "Mailbox Ready"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version",
+            "description": "Optional: the version of the row the page showed. When the stored state has changed since, nothing is written and the answer is 409."
           }
         },
         "type": "object",
@@ -175814,6 +176080,18 @@
             "type": "string",
             "title": "Status"
           },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
+          },
           "department_name": {
             "anyOf": [
               {
@@ -176047,6 +176325,18 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
           }
         },
         "type": "object",
@@ -193969,7 +194259,8 @@
           "cimss",
           "trackthetropics",
           "uwyo",
-          "gnca"
+          "gnca",
+          "ecmwf_charts"
         ]
       },
       "ScanJobCreatedPropertiesStateEnum": {

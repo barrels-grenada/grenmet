@@ -42,7 +42,11 @@ it.each([
   ["a new warning", () => NewWarningPage()],
   [
     "a draft",
-    () => EditDraftPage({ params: Promise.resolve({ id: deskAlert().id }) }),
+    () =>
+      EditDraftPage({
+        params: Promise.resolve({ id: deskAlert().id }),
+        searchParams: Promise.resolve({}),
+      }),
   ],
 ])(
   "heads the public preview of %s with the weather site of this environment",

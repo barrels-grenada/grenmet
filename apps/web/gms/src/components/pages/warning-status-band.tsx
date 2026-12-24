@@ -167,7 +167,7 @@ export function WarningStatusBand({
       )}
       role="status"
     >
-      <p className="font-gm-display text-gm-display flex items-center gap-2 font-bold tracking-wide uppercase">
+      <p className="font-gm-heading text-gm-display flex items-center gap-2 font-bold tracking-wide uppercase">
         <StatusIcon aria-hidden="true" className="size-8 shrink-0" />
         {copy.headline}
       </p>

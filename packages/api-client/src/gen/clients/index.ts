@@ -605,6 +605,7 @@ export { hrGetAbsenteeReports } from "./hrGetAbsenteeReports.js";
 export { hrGetAttendanceReview } from "./hrGetAttendanceReview.js";
 export { hrGetAttendanceWeek } from "./hrGetAttendanceWeek.js";
 export { hrGetAttendanceWeekPdf } from "./hrGetAttendanceWeekPdf.js";
+export { hrGetBlankFormPdf } from "./hrGetBlankFormPdf.js";
 export { hrGetDepartmentRuleSet } from "./hrGetDepartmentRuleSet.js";
 export { hrGetDepartmentRules } from "./hrGetDepartmentRules.js";
 export { hrGetDepartmentTimesheets } from "./hrGetDepartmentTimesheets.js";

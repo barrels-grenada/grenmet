@@ -19,9 +19,9 @@ import { requireJourneyStack } from "../../kit/journey-guard";
 export type Who = "officer" | "duty" | "viewer" | "driver" | "rider" | "nobody";
 
 export const API_ORIGIN = processEnv.E2E_API_ORIGIN ?? "http://127.0.0.1:8000";
-export const OFFICE = "http://localhost:3001";
+export const OFFICE = "http://localhost:";
 const PHONE = "http://localhost:3062";
-const AUTH = "http://localhost:3000";
+const AUTH = "http://localhost:";
 /** Placeholder of the seed, for a throwaway local database only. */
 const PASSWORD = "e2e-bus-pass-123";
 const SHOTS = processEnv.E2E_SHOTS;

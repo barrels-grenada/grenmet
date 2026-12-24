@@ -44,4 +44,11 @@ export const staffAddInputSchema = z.object({
    * Last Name
    */
   last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Expected Version
+   * Optional: the version of the person's row the page showed (a known person only). When it has changed since, the answer is 409.
+   */
+  expected_version: z
+    .union([z.string().max(64), z.null().nullable()])
+    .optional(),
 });

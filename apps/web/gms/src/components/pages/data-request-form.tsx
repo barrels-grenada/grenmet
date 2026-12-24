@@ -49,7 +49,7 @@ interface Account {
 /** The sign-in step: a plain link, so it works before the page script runs. */
 function SignInStep() {
   return (
-    <div className="border-gm-border bg-gm-surface max-w-2xl space-y-3 rounded border-l-4 px-4 py-4">
+    <div className="ui-note max-w-2xl space-y-3 border-l-4 px-4 py-4">
       <h3 className="text-gm-heading text-lg font-semibold">
         Sign in to request data
       </h3>
@@ -157,7 +157,7 @@ function DataRequestFields({ account }: { account: Account }) {
   if (state.status === "success") {
     return (
       <p
-        className="border-gm-border bg-gm-surface text-body-base text-gm-heading rounded border-l-4 px-4 py-3"
+        className="ui-note text-body-base text-gm-heading border-l-4 px-4 py-3"
         role="status"
       >
         Thank you. We have received your request and sent a confirmation to your

@@ -31,7 +31,7 @@ def _linked_at(linked: dict[str, Linked], contact_id: str) -> datetime | None:
 
 
 async def about(session: AsyncSession, person: Person) -> list[Section]:
-    linked = await linked_contacts(session, person.user_id)
+    linked = await linked_contacts(session, person)
     contacts = await read_pages(
         session,
         select(

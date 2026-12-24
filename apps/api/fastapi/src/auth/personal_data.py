@@ -46,6 +46,8 @@ class Person:
 
     user_id: uuid.UUID
     verified_email: str | None = None
+    #: What the parts of one download read once and share (never compared or shown).
+    shared: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)

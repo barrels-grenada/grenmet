@@ -24,6 +24,7 @@ from src.audit.models import AuditEntry
 from src.auth import personal_data
 from src.auth.models import Session as AuthSession
 from src.auth.models import User
+from src.auth.personal_data import Person
 from src.bookings.models import Booking, Customer
 from src.contacts import service as contacts_service
 from src.contacts.link_history import linked_contacts
@@ -78,7 +79,7 @@ async def test_a_merge_that_starts_while_the_file_is_made_waits_for_it(
 
     async with async_session_factory() as reader, async_session_factory() as merger:
         # The history of the account's contacts is read: from here the file is made.
-        assert (await linked_contacts(reader, user_id))[b.contact_id].linked_at
+        assert (await linked_contacts(reader, Person(user_id)))[b.contact_id].linked_at
         actor = await merger.get(User, actor_id)
         assert actor is not None
         merge = asyncio.create_task(
@@ -139,6 +140,48 @@ async def test_a_sign_in_that_ends_while_the_download_waits_gets_no_file(
             select(OutboundEmail).where(
                 OutboundEmail.to_email.in_([address, "follow-new-address@example.com"])
             )
+        )
+    )
+    assert [m for m in sent if "download" in m.subject.lower()] == []
+
+
+@pytest.mark.parametrize("one_device", [False, True])
+async def test_a_sign_in_that_is_revoked_while_the_download_waits_gets_no_file(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, one_device: bool
+) -> None:
+    """A password change on another device and "sign out this device" only set
+    ``revoked_at``: the waiting request is refused all the same."""
+    user = await make_user(db_async)
+    user_id, address = user.id, user.email
+    headers = await _headers(db_async, user)
+    async with async_session_factory() as other:
+        await other.execute(select(User.id).where(User.id == user_id).with_for_update())
+        ended = update(AuthSession).where(AuthSession.user_id == user_id)
+        if one_device:
+            ended = ended.where(AuthSession.revoked_at.is_(None))
+        await other.execute(ended.values(revoked_at=utc_now()))
+        request = asyncio.create_task(
+            async_client.post(EXPORT, json={"format": "json"}, headers=headers)
+        )
+        await wait_until_blocked()
+        assert not request.done()
+        await other.commit()
+        response = await asyncio.wait_for(request, timeout=10)
+    assert response.status_code == 403
+    assert response.json()["code"] == "recent_sign_in_required"
+    assert "sections" not in response.text
+    db_async.expire_all()
+    assert (
+        list(
+            await db_async.scalars(
+                select(AuditEntry).where(AuditEntry.record_type == "personal_export")
+            )
+        )
+        == []
+    )
+    sent = list(
+        await db_async.scalars(
+            select(OutboundEmail).where(OutboundEmail.to_email == address)
         )
     )
     assert [m for m in sent if "download" in m.subject.lower()] == []
@@ -275,6 +318,28 @@ async def test_a_request_the_business_has_not_accepted_owes_nothing_yet(
     assert json.loads(dump)
 
 
+async def test_the_account_s_contacts_are_read_once_for_a_download(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.auth import personal_export
+    from src.contacts import link_history
+
+    user_id, b = await _account_with_business(db_async)
+    await _row(db_async, b, "link_account", LINK_AT)
+    await db_async.commit()
+    reads = 0
+    original = link_history.read_pages
+
+    async def counted(*args: Any, **kwargs: Any) -> Any:
+        nonlocal reads
+        reads += 1
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(link_history, "read_pages", counted)
+    await personal_export.build_export(db_async, user_id=user_id)
+    assert reads == 1
+
+
 async def test_the_lists_name_what_the_employer_and_the_organisation_keep() -> None:
     from src.auth.personal_export import NOT_INCLUDED
 
@@ -285,6 +350,10 @@ async def test_the_lists_name_what_the_employer_and_the_organisation_keep() -> N
         "the operations log",
         "visitor passes",
         "the runs you drove",
+        "incident reports",
+        "safety cases",
+        "the hazard register",
+        "Safety reports sent without signing in",
         "Your name can be in them because of the work, a key or a signature.",
         "with the reason given for each",
     ):

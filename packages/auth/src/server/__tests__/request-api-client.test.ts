@@ -1,6 +1,7 @@
 import {
   configureApiClient,
   incidentsCreateNote,
+  opslogListEntries,
   opspictureGetPicture,
   client as sharedClient,
 } from "@barrelsgd/api-client";
@@ -241,6 +242,66 @@ describe("requestApiClient: failures", () => {
       code: "nope",
       body: { detail: "Not yours", code: "nope" },
     });
+  });
+
+  it("keeps the status when the refusal's body is cut off", async () => {
+    stubFetch(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"detail":'));
+            },
+            pull(controller) {
+              controller.error(new TypeError("terminated"));
+            },
+          }),
+          { status: 401, headers: { "content-type": "application/json" } }
+        )
+    );
+    const client = await requestApiClient(config);
+
+    const failure = await opspictureGetPicture({ client })
+      .unwrap()
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AuthApiError);
+    expect(failure).toMatchObject({
+      status: 401,
+      detail: "Auth request failed (401)",
+    });
+  });
+
+  it("stops when the caller cancels", async () => {
+    const fetchMock = stubFetch();
+    const client = await requestApiClient(config);
+    const caller = new AbortController();
+
+    await opspictureGetPicture({ client, signal: caller.signal }).unwrap();
+    const signal = sent(fetchMock).init?.signal;
+    expect(signal?.aborted).toBe(false);
+    caller.abort();
+
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("leaves the query out of the timeout message", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      new DOMException("The operation timed out.", "TimeoutError")
+    );
+    const client = await requestApiClient(config);
+
+    const failure = await opslogListEntries({
+      client,
+      path: { log_id: "log_1" },
+      query: { q: "a private word" },
+    })
+      .unwrap()
+      .catch((error: unknown) => error);
+
+    expect((failure as Error).message).toBe(
+      "Auth API did not respond within 10000ms: http://auth.test/api/v1/opslog/org/logs/log_1/entries"
+    );
   });
 
   it("refuses an answer that the Zod schema refuses", async () => {

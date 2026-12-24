@@ -45,6 +45,8 @@ function isTimeoutError(error: unknown): boolean {
  * exchange). On timeout this throws a plain Error — deliberately *not* an
  * AuthApiError — so callers route it through their existing "auth service
  * unavailable / retry" branch instead of mistaking it for an expired session.
+ * Its message leaves the query out: that can hold what a person searched for.
+ * A caller's own `signal` still cancels the request.
  */
 export async function fetchAuthApi(
   config: AuthConfig,
@@ -52,15 +54,19 @@ export async function fetchAuthApi(
   init: RequestInit,
   timeoutMs = config.authApiTimeoutMs ?? DEFAULT_AUTH_API_TIMEOUT_MS
 ): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs);
   try {
     return await fetch(url, {
       ...init,
       cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
     });
   } catch (error) {
     if (isTimeoutError(error)) {
-      throw new Error(`Auth API did not respond within ${timeoutMs}ms: ${url}`);
+      const [address] = url.split("?", 1);
+      throw new Error(
+        `Auth API did not respond within ${timeoutMs}ms: ${address}`
+      );
     }
     throw error;
   }
@@ -247,7 +253,9 @@ async function readErrorBody(
     }
   }
 
-  const detail = await clonedResponse.text();
+  // The connection can break after the headers. The status is known by then, and
+  // callers need it (a 401 goes to sign-in), so a lost body is an empty one.
+  const detail = await clonedResponse.text().catch(() => "");
   return { code: undefined, detail: detail || fallbackMessage, errors: [] };
 }
 

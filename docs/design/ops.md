@@ -105,6 +105,19 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
 
+**What a form carries.** Forms on the report, action, project and safety pages send
+back, in hidden fields, what the page put in them; the report routes refuse a form
+without them.
+
+- `writer`: who opened the page. People share computers, so a form is refused when
+  somebody else signed in meanwhile. Pages wrap their forms in `WriterProvider`.
+- `version`: the `updated_at` of an action or log entry as it was shown. An action form
+  also sends only the fields that differ from what it showed.
+- `seen_key`: the gathered part of the report as the sender read it, never from the
+  answer to the save just before the send.
+- `request` (`once={randomUUID()}`): one id for each shown form that makes a record, sent
+  as `Idempotency-Key`, so a second send makes no second record.
+
 10. **Safety (`/<org>/safety`, `/new`, `/<programme>/<id>`):** the screens of the
    `cases` module, for safety staff on a laptop and for reporters and action
    owners on a phone. In the menu, on Now and on an incident only for a person

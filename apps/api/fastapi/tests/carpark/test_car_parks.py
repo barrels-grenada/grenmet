@@ -4,11 +4,10 @@ import asyncio
 import uuid
 from collections.abc import Iterator
 from datetime import timedelta
-from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +21,7 @@ from src.organisations.role_bundles import ROLE_BUNDLES
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.organisations.support import make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 from .support import CAR_PARKS, MAIN, add, make_lot, record
 
@@ -333,22 +333,6 @@ async def test_two_records_at_once_are_both_kept(
     assert kept == 2
 
 
-async def _waits_for_a_lock(db: AsyncSession, task: asyncio.Task[Any]) -> bool:
-    """True once a statement on ``carpark.car_park`` waits for a lock in Postgres;
-    False when ``task`` ends without having waited."""
-    waiting = text(
-        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-        "AND wait_event_type = 'Lock' AND query LIKE '%carpark.car_park%'"
-    )
-    while not task.done():
-        # Postgres keeps one picture of the activity for a whole transaction.
-        await db.execute(text("SELECT pg_stat_clear_snapshot()"))
-        if await db.scalar(waiting):
-            return True
-        await asyncio.sleep(0.02)
-    return False
-
-
 async def test_a_second_record_waits_for_the_first(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -365,7 +349,7 @@ async def test_a_second_record_waits_for_the_first(
         second = asyncio.create_task(
             record(async_client, lot, main["id"], "spaces", "attendant")
         )
-        assert await _waits_for_a_lock(db_async, second)
+        await wait_until_blocked()
         await first.commit()
     assert (await second).json()["level"] == "spaces"
 
@@ -382,7 +366,7 @@ async def test_a_record_waits_for_a_change_and_then_follows_it(
     async with async_session_factory() as manager:
         await service.update(manager, lot.org_id, uuid.UUID(main["id"]), closing)
         tap = asyncio.create_task(record(async_client, lot, main["id"], "full"))
-        assert await _waits_for_a_lock(db_async, tap)
+        await wait_until_blocked()
         await manager.commit()
     assert (await tap).status_code == 409
 

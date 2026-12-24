@@ -1,5 +1,6 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
+import { budgetFormPage } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
 import { fleetFormPage } from "@/lib/fleet/pages";
 import { inspectionFormPage } from "@/lib/inspections/pages";
@@ -63,6 +64,7 @@ function formPage(pathname: string): string {
     fleetFormPage(org, route) ??
     passFormPage(org, route) ??
     tenancyFormPage(org, route) ??
+    budgetFormPage(org, route) ??
     workFormPage(org, route) ??
     "/"
   );

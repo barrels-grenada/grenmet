@@ -11,6 +11,7 @@ import {
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import { BUDGET_PAGE } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
 import { FLEET_PAGE } from "@/lib/fleet/pages";
 import { INSPECTION_PAGE } from "@/lib/inspections/pages";
@@ -111,6 +112,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     FLEET_PAGE,
     PASS_PAGE,
     TENANCY_PAGE,
+    BUDGET_PAGE,
     WORK_PAGE,
   ];
   if (!pages.some((page) => page.test(pathname))) return;

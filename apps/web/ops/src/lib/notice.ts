@@ -1,6 +1,7 @@
 /** The handover list's path: the one page that keeps a draft. Slug characters only. */
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
+import { BUDGET_SUBJECT } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
 import { FLEET_SUBJECT } from "@/lib/fleet/pages";
 import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
@@ -63,6 +64,7 @@ const SUBJECT = {
   comment: "Update added.",
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
+  ...BUDGET_SUBJECT,
   ...INSPECTION_SUBJECT,
   ...FLEET_SUBJECT,
   ...PASS_SUBJECT,

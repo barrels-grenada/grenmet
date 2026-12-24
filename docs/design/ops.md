@@ -248,6 +248,19 @@ it waits for text that is not saved yet.
      officer's name comes from the account.
    - *Not here:* the export of what is held about one person.
 
+17. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`):** in the menu for who may read
+   budget requests, only in the organisation the person is employed in.
+   - *List:* opens on what waits for this person; for others on their own requests, and for
+     the accounts office on the approved ones. Only the choices of the role are there.
+   - *Asking:* the department comes from the employment record, the year and the currency
+     are filled in, and budget lines used before can be picked. Amounts always start empty.
+     It is saved as a draft, read once more on its own page and then sent.
+   - *One request:* the facts, the step it waits at, and the decisions with name, time and
+     reason; those of before a change stand apart. Buttons follow the answer of FastAPI,
+     so nobody sees a decision on their own request. Sending back and refusing need a
+     reason. "Nobody can take the next step now" says what helps.
+   - *Not here:* naming the deputy, and attachments.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

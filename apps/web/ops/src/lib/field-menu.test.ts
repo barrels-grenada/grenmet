@@ -16,6 +16,9 @@ vi.mock("@/lib/passes/data", () => ({ passMe }));
 const tenancyMe = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/tenancies/data", () => ({ tenancyMe }));
 
+const budgetAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/budget/data", () => ({ budgetAccess }));
+
 import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
 
 beforeEach(() => {
@@ -26,6 +29,7 @@ beforeEach(() => {
   rightsOf.mockRejectedValue(new Error("403"));
   passMe.mockRejectedValue(new Error("403"));
   tenancyMe.mockRejectedValue(new Error("403"));
+  budgetAccess.mockRejectedValue(new Error("403"));
 });
 
 it("offers what the person may read, also when the other products are off", async () => {
@@ -61,6 +65,13 @@ it("offers passes to who can apply or works with them", async () => {
 it("offers tenants to everybody with a tenancy role", async () => {
   tenancyMe.mockResolvedValue({ can: ["tenancies.templates.read"] });
   expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, tenancies: true });
+});
+
+it("offers the budget to who may read requests", async () => {
+  budgetAccess.mockResolvedValue({ can_read_budget_requests: true });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, budget: true });
+  budgetAccess.mockResolvedValue({ can_read_budget_requests: false });
+  expect(await fieldMenu("mbia")).toEqual(NO_FIELD_WORK);
 });
 
 it("offers nothing to a member without the key", async () => {

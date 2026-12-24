@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Gauge,
+  HandCoins,
   IdCard,
   KeyRound,
   ShieldCheck,
@@ -138,6 +139,18 @@ function orgNavigation(
                 title: "Tenants",
                 url: `${base}/tenancies`,
                 icon: <Building2 />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.budget
+          ? [
+              {
+                id: "budget",
+                title: "Budget",
+                url: `${base}/budget`,
+                icon: <HandCoins />,
                 requires: "org",
                 tab: true,
               },

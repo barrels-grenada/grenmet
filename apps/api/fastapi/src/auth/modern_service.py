@@ -159,6 +159,7 @@ async def _deliver_setup_email(*, email: str, url: str) -> None:
     try:
         await run_send(
             send_email,
+            kind="requested",
             email_to=email,
             subject="Verify your email and set your password",
             html_content=_setup_mail_html(url),
@@ -262,6 +263,7 @@ async def _deliver_setup_link_now(
     try:
         await run_send(
             send_email,
+            kind="requested",
             email_to=email,
             subject="Verify your email and set your password",
             html_content=_setup_mail_html(_setup_url(token)),

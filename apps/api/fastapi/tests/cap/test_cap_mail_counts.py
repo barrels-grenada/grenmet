@@ -20,6 +20,8 @@ from tests.cap.test_cap_channels import _run, _subscriber
 from tests.cap.test_dispatch import _add_published_alert
 from tests.factories import assign_role, make_role_with_permission, make_user
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 
 def _job(alert: CapAlert, queued: int, now: datetime) -> CapJobEvent:
     return CapJobEvent(

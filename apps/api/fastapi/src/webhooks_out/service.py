@@ -298,6 +298,7 @@ async def disable_endpoint(
         await outbox_handlers.enqueue_email(
             session,
             to_email=email,
+            kind="broadcast",
             subject=card.subject,
             dedupe_key=f"webhook-disabled:{endpoint.id}:{stamp}:{email}",
             transactional=True,

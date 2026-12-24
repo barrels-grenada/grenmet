@@ -39,6 +39,8 @@ from src.utils.datetime import utc_now
 from tests.cap import test_cap_channels as channels
 from tests.cap import test_dispatch as dispatched
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 _public_webhook_dns = dispatched._public_webhook_dns
 clean_lists = channels.clean_lists
 push_on = channels.push_on

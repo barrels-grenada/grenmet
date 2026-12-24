@@ -20,6 +20,11 @@ Keep this file current in the PR that changes the behaviour.
 
 ### Deletion, passwords, verification and terms gate
 
+Sign-in, password, email change, two-step and account confirmation mail and
+invitations carry the `requested` kind and bypass the [test recipient list](../env.md#test-recipients).
+Notices about something an administrator did (a new account, a password they set, a sign-in
+link, a deletion) do not.
+
 - **Account deletion is anonymisation (ADR-0058 s7, #1375):** `service.delete_user` never removes the `user` row; it anonymises, revokes, removes role links, audits `account_deletion`. Products clear their data via `Domain.account_deletion` steps (`account_deletion.py`); auth imports no product. Rules: `docs/security.md` "Account deletion (anonymisation)".
 - **Passwords max 72 bytes (bcrypt 5):** every new-password field is `Annotated[str, BcryptSafe]`; login and verification fields must not use it; `verify_password` never raises and cuts to 72 bytes. Tests `test_password_length.py`.
 - **Email verification never gates access;** a code sign-in is the verification and sets `email_verified_at`. Admin approval never sets it. Gates by ADR-0018: doc.

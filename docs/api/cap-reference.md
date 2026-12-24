@@ -86,6 +86,14 @@ Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*`; **pub
 
 ### Delivery view and retry
 
+Outside production, warning emails use [`NON_PRODUCTION_RECIPIENTS`](../env.md).
+The worker records each held email as skipped and queues the permitted copies.
+The channel label includes “Held: test environment” and the number held.
+If every copy is held, the channel is skipped. Browser and installed-app push
+and partner webhooks have no recipient mailbox, so the worker skips those
+channels with the same reason. A hold has no retry. Feed and image jobs keep
+their usual rules.
+
 - Channel publish status (#4447, `channel_status.py`). `GET /api/v1/cap/channel-status` requires `cap.integrations.read`. The public feed uses the newest publication time of an Actual, Public Alert, Update or Cancel already sent, even after expiry, replacement or cancellation; Restricted and Test never count. Push, webhooks and pictures use the newest successful and failed jobs. A push or webhook job with a zero count delivered nothing. Queued, running and skipped jobs supply no times. `wmo_alert_hub`, `google_public_alerts` and `radio_ack` report `not_connected` with no time.
 - Email times come from the latest `sent_at` and the latest final failure, or from an email job that failed before it queued anything, if that is later. The rows go after 90 days, and the last success with them. Only the linked `email.deliver` outbox row records the failure time. Completed outbox rows expire after 30 days. Without that record the desk shows no failure time and the warning uses queue order to choose the last error class.
 - Email counts (#4782). Once `publish.email` succeeds, the warning's delivery list counts mail under the literal key prefix `cap-mail:<alert id>:`, and under the older `cap-alert:<identifier>:` while the log still holds such mails (`delivery.mail_prefixes`). Pending mail and scheduled retries count as `waiting` and keep the row `running`. Otherwise one or more emails accepted by the mail service means `succeeded`, even with failures. With none accepted, a final failure means `failed`, and only skips means `skipped`. No subscribers means `succeeded` with four zeros; the desk says "No subscribers". The last update is the later of the job update and the last acceptance. Final mail rows expire 90 days after queueing. If the job queued mail and no rows remain, `recipients` is null and the row stays `succeeded`; the desk says "Result no longer kept". Retry applies only to a failed job.

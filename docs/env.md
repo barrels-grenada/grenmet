@@ -303,7 +303,8 @@ the API image and the local source mount contain the same migration assets.
 | `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | Password reset link lifetime |
 | `EMAIL_TEST_USER` | Recipient used by email tests and diagnostics |
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for Resend webhook verification |
-| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | Comma-separated domains notification email may go to. Deployment reads the GitHub environment variable of this name; missing/blank staging values default to `barrels.gd`, while missing/blank production values allow all domains. Explicit values must be domain names (no wildcards, URLs or email addresses). Local development must configure its own restriction. |
+| `NON_PRODUCTION_RECIPIENTS` | Outside production, list exact email addresses or bare domains separated by commas. Matching ignores case and surrounding spaces. No wildcards or implicit subdomains. Empty holds all broadcast mail, including warning, newsletter, staff and reminder emails. On staging it is a GitHub secret that `deploy.yml` passes to the API and the workers. Production ignores it. |
+| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | Comma-separated domains for production notification email and event reminders. Empty permits all domains. This setting cannot grant access to test broadcasts. |
 | `NOTIFICATIONS_WEB_BASE_URL` | Staff portal base URL used for links in notification emails (local default `http://localhost:3001`). Deployment sets `https://gms.${BASE_DOMAIN}` for both API and worker. |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | Organisation whose notification settings and role grants choose who hears GMS staff events (`src/notifications/gms.py`; default `gaa`). Separate from `WXWATCH_ALERT_ORGANISATION_ID`, which only chooses who hears WxWatch collector and NHC failures. |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | Organisation whose issued TAFs GMS Pro readers see, shown as issued by Grenada Meteorological Service (`src/aviationmet/service_taf.py`; default `gaa`). Empty returns no TAFs. Other organisations' TAFs are never shown. |
@@ -386,6 +387,32 @@ the API image and the local source mount contain the same migration assets.
 `DOMAIN` and the Traefik trio `EMAIL`, `USERNAME`, `HASHED_PASSWORD` are not in the
 FastAPI example and nothing in `apps/api/fastapi` reads them; they are deployment inputs:
 see "Deploy and GitHub settings" below.
+
+### Test recipients
+
+Use `NON_PRODUCTION_RECIPIENTS` for warning and newsletter subscribers, other
+product lists, staff mail and event reminders. A domain authorizes every mailbox
+on that domain. Prefer individual addresses. Keep the list out of source control.
+The bell in the portal is not limited: it reaches nobody outside, and staff who
+rehearse on staging need it.
+
+Set the list before the first deploy that reads it. Without a list the deploy goes
+on and says so in one line, and staging holds everything that nobody asked for.
+
+Sign-in, confirmation, password, email change and two-step messages requested
+by the recipient bypass this list, as do invitations and order and booking
+confirmations. What an administrator does for somebody else uses the list: a new
+account, a password they set, a deletion. `tests/test_mail_kind_guard.py` names
+every place that bypasses the list. Mail without a declared kind is held even for
+a listed address, and the same test fails when a sending place names none. The
+`transactional` flag governs suppression separately.
+Local SMTP capture on port 1025 still shows broadcast copies. A real mail
+provider uses the list even during local development.
+
+Web Push, live social posts and outgoing webhooks have no recipient mailbox.
+Outside production they are held even with a populated list. A hold is final
+and carries the reason “Held: test environment”. Organisation webhooks use
+their terminal `dead` state without counting a delivery failure.
 
 ### Startup secret checks
 
@@ -1398,7 +1425,8 @@ when the value is empty.
 |---|---|---|
 | `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT` | variables | API only (#2373: only `src/contact_forms/service.py` reads them) |
 | `EREGISTER_OBS_RECIPIENTS` | variable | API and worker |
-| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker; required on staging (blank defaults to `barrels.gd`) |
+| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker. The production domain filter is independent of the test recipient list. |
+| `NON_PRODUCTION_RECIPIENTS` | secret (optional) | API and workers, staging only. A secret and not a variable, because it holds addresses and the log of a deploy is public. `render-env.py` refuses an entry that is no address or domain, and a public mail provider as a domain |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED`, `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `FLIGHTS_OPENSKY_ENABLED` | variables | API and worker |
 | `MODELS_GUIDANCE_ENABLED`, `NASA_POWER_ENABLED` | variables | `MODELS_GUIDANCE_ENABLED`: API and worker; `NASA_POWER_ENABLED`: worker only (the NASA POWER climate fetch, #4189). `deploy.yml` passes both from GitHub environment variables, default `false` when unset. Set `true` on the staging environment only; leave unset in production |
 | `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY`, `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET`, `COPERNICUSMARINE_SERVICE_USERNAME`, `COPERNICUSMARINE_SERVICE_PASSWORD`, `CDSAPI_KEY` | secrets | API and worker |

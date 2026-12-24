@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src import recipients as recipient_policy
 from src.auth import policy as auth_policy
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.exceptions import AppException, NotFoundError
@@ -53,7 +54,7 @@ logger = logging.getLogger(__name__)
 
 MANAGE_PERMISSION = "notifications.manage"
 
-# Outbox topic that sends one ``OutboundEmail`` row (payload: its id only).
+# Outbox topic that sends one ``OutboundEmail`` row by id.
 EMAIL_DELIVER = "email.deliver"
 
 
@@ -1097,17 +1098,24 @@ def suppressed_address(email_hash: Any, email: Any) -> Any:
 
 
 def _queue_delivery(
-    session: AsyncSession, email_id: uuid.UUID, *, run_at: datetime | None = None
+    session: AsyncSession,
+    email_id: uuid.UUID,
+    *,
+    kind: recipient_policy.EmailKind | None,
+    run_at: datetime | None = None,
 ) -> None:
     """Add the outbox row that sends ``email_id``; the payload holds no personal data.
 
     ``run_at`` paces a batch: the row is not due before that time."""
     now = utc_now()
+    payload = {"outbound_email_id": str(email_id)}
+    if kind is not None:
+        payload["kind"] = kind
     session.add(
         outbox.Outbox(
             id=uuid.uuid4(),
             topic=EMAIL_DELIVER,
-            payload={"outbound_email_id": str(email_id)},
+            payload=payload,
             dedupe_key=str(email_id),
             attempts=0,
             next_attempt_at=run_at or now,
@@ -1124,6 +1132,7 @@ def enqueue_email(
     to_email: str,
     subject: str,
     transactional: bool,
+    kind: recipient_policy.EmailKind | None = None,
     template: str | None = None,
     props: dict[str, Any] | None = None,
     html: str | None = None,
@@ -1154,7 +1163,7 @@ def enqueue_email(
         organisation_id=organisation_id,
     )
     session.add(row)
-    _queue_delivery(session, row.id)
+    _queue_delivery(session, row.id, kind=kind)
     return row
 
 
@@ -1167,10 +1176,12 @@ async def enqueue_email_once(
     template: str,
     props: dict[str, Any],
     run_at: datetime | None = None,
+    skip_reason: str | None = None,
     organisation_id: str | None = None,
 ) -> bool:
     """Queue a non-transactional email unless ``dedupe_key`` was already queued.
 
+    With a skip reason, record a final delivery without queueing its content.
     Returns True when a new row was written. Suppressed addresses are skipped
     here and again at send time. ``run_at`` delays the send (batch pacing). The
     caller commits. The unique ``outbound_email.dedupe_key`` index decides, so rows
@@ -1195,10 +1206,15 @@ async def enqueue_email_once(
             to_email=email,
             subject=subject[:300],
             template=template,
-            props=props,
+            props={} if skip_reason else props,
             transactional=False,
             dedupe_key=dedupe_key[:200],
-            status=OutboundEmailStatus.PENDING.value,
+            status=(
+                OutboundEmailStatus.SKIPPED.value
+                if skip_reason
+                else OutboundEmailStatus.PENDING.value
+            ),
+            last_error=skip_reason,
             attempts=0,
             created_at=utc_now(),
             organisation_id=organisation_id,
@@ -1210,5 +1226,6 @@ async def enqueue_email_once(
     )
     if not getattr(result, "rowcount", 0):
         return False
-    _queue_delivery(session, email_id, run_at=run_at)
+    if not skip_reason:
+        _queue_delivery(session, email_id, kind="broadcast", run_at=run_at)
     return True

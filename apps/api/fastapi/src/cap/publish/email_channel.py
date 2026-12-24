@@ -14,6 +14,7 @@ import httpx
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.cap.models import CapJobEvent
 from src.cap.publish.content import AlertContent, load_content, nothing_to_tell
 from src.cap.publish.publishers import PublishError, _resolve_alert
@@ -87,11 +88,15 @@ async def publish_email(
     list_name = MAILING_LISTS[CAP_ALERTS_LIST_KEY].name
     subject, told = written(content)
     queued = 0
+    held = 0
     for subscription in subscribers:
         if subscription.email is None:  # unreachable after the filter; narrows the type
             continue
+        # This job reports fan-out before the worker drains the email outbox.
+        hold = recipients.held("broadcast", email=subscription.email)
         created = await notification_service.enqueue_email_once(
             session=session,
+            skip_reason=recipients.HELD if hold else None,
             to_email=subscription.email,
             subject=subject,
             dedupe_key=f"cap-mail:{alert.id}:{subscription.id}",
@@ -105,13 +110,23 @@ async def publish_email(
                 ),
             },
         )
-        queued += int(created)
+        if not created:
+            continue
+        if hold:
+            held += 1
+        else:
+            queued += 1
     logger.info(
         "CAP alert emails queued",
         extra={"queued": queued, "subscribers": len(subscribers)},
     )
-    return {
+    result: dict[str, Any] = {
         "queued": queued,
-        "already_queued": len(subscribers) - queued,
+        "already_queued": len(subscribers) - held - queued,
         "subscribers": len(subscribers),
     }
+    if held:
+        result.update(
+            held=held, reason=recipients.HELD, skipped=held == len(subscribers)
+        )
+    return result

@@ -24,6 +24,7 @@ from tests.stores.budget_support import (
     director,
     manager,
     name_deputy,
+    new_try,
     person,
     read,
     requester,
@@ -345,7 +346,7 @@ async def test_a_request_is_for_more_than_nothing_in_a_listed_currency(
         {"currency": "JPY"},
     ):
         refused = await async_client.post(
-            f"{API}/budget-requests", headers=auth(user), json={**BODY, **changes}
+            f"{API}/budget-requests", headers=new_try(user), json={**BODY, **changes}
         )
         assert refused.status_code == 422, changes
     for currency in ("XCD", "USD", "EUR", "GBP"):

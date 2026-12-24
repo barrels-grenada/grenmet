@@ -25,4 +25,19 @@ export const budgetDeputyPublicSchema = z.object({
    * Named At
    */
   named_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Can Sign
+   * The named deputy still works here and still holds the role that opens the requests; false when nobody is named
+   */
+  can_sign: z.boolean(),
+  /**
+   * Waiting Count
+   * Requests that wait for this deputy now
+   */
+  waiting_count: z.int(),
+  /**
+   * Waiting For Nobody Count
+   * Requests at the last step that wait for a deputy to be named
+   */
+  waiting_for_nobody_count: z.int(),
 });

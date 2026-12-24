@@ -1,5 +1,6 @@
 """Shared set-up for the budget request tests: people, grants and small API calls."""
 
+import uuid
 from datetime import timedelta
 from typing import Any
 
@@ -86,6 +87,11 @@ async def told(db: AsyncSession, user: User, event_key: str) -> list[Notificatio
 def auth(user: User) -> dict[str, str]:
     token = create_access_token(user.id, timedelta(minutes=15))
     return {"Authorization": f"Bearer {token}"}
+
+
+def new_try(user: User) -> dict[str, str]:
+    """The headers of a new request: a key of its own for each try."""
+    return {**auth(user), "Idempotency-Key": str(uuid.uuid4())}
 
 
 async def grant(
@@ -192,7 +198,9 @@ async def ask(
 ) -> httpx.Response:
     """Save a draft; with ``submit`` also send it, and answer with the submit's reply."""
     created = await client.post(
-        f"{API}/budget-requests", headers=auth(user), json={**BODY, **changes}
+        f"{API}/budget-requests",
+        headers=new_try(user),
+        json={**BODY, **changes},
     )
     if not submit or created.status_code != 201:
         return created

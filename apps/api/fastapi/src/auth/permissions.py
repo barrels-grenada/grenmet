@@ -748,7 +748,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("stores.view", "stores.request", "stores.manage"),
     ),
     "stores-budget-requester": (
-        "Not in use yet. Asks for budget items for own department",
+        "Asks for budget items for own department",
         (
             "stores.budget_request.read",
             "stores.budget_request.write",
@@ -756,27 +756,27 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ),
     ),
     "stores-budget-manager": (
-        "Not in use yet. Signs the department manager step of budget requests",
+        "Signs the department manager step of budget requests",
         ("stores.budget_request.read", "stores.budget_request.approve_manager"),
     ),
     "stores-budget-director": (
-        "Not in use yet. Signs the director step of budget requests",
+        "Signs the director step of budget requests",
         ("stores.budget_request.read", "stores.budget_request.approve_director"),
     ),
     "stores-budget-general-manager": (
-        "Not in use yet. Signs the general manager step of budget requests",
+        "Signs the general manager step of budget requests",
         ("stores.budget_request.read", "stores.budget_request.approve_general"),
     ),
     "stores-budget-accounts": (
-        "Not in use yet. Accounts office: takes over approved budget requests",
+        "Accounts office: takes over approved budget requests",
         ("stores.budget_request.read", "stores.budget_request.receive"),
     ),
     "stores-budget-deputy": (
-        "Not in use yet. Deputy who signs the last budget step when its holder asks",
+        "Deputy who signs the last budget step when its holder asks",
         ("stores.budget_request.read_as_deputy",),
     ),
     "stores-budget-deputy-admin": (
-        "Not in use yet. Names the budget deputy of the organisation",
+        "Names the budget deputy of the organisation",
         ("stores.budget_deputy.manage",),
     ),
     "workflow-admin": (

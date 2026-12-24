@@ -4,6 +4,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, status
 
 from src.dependencies import CurrentUser, SessionDep
+from src.idempotency import RequiredIdempotencyKey
 from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import (
     AUTHENTICATED,
@@ -609,14 +610,20 @@ async def list_budget_requests(
     response_model=BudgetRequestPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Ask for a budget item",
-    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.",
+    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. The Idempotency-Key header is required: the same request sent again with the same key answers the first one, and the same key with other content is 409. Requires stores.budget_request.write.",
     responses=ERRORS,
 )
 async def create_budget_request(
-    *, session: SessionDep, ctx: StoresContext, payload: BudgetRequestCreate
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    payload: BudgetRequestCreate,
+    idempotency_key: RequiredIdempotencyKey,
 ) -> Any:
     return await _budget_saved(
-        session, ctx, await budget.create_request(session, ctx, payload)
+        session,
+        ctx,
+        await budget.create_request(session, ctx, payload, idempotency_key),
     )
 
 
@@ -797,7 +804,7 @@ async def receive_budget_request(
     operation_id="storesGetBudgetDeputy",
     response_model=BudgetDeputyPublic,
     summary="The organisation's budget deputy",
-    description="Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.",
+    description="Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.",
     responses=AUTHENTICATED,
 )
 async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:

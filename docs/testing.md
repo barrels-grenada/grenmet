@@ -304,8 +304,8 @@ suite was not needed.
   Postgres service: `shard 1/8` to `8/8` and `fuzz`. Shards use
   `pytest --shard i/n` (`tests/conftest.py`, `tests/sharding.py`), which keeps
   whole files together and balances by measured seconds per file
-  (`tests/shard_durations.json`; refresh it from a green dev run's JUnit reports
-  with `python -m tests.sharding <pytest.xml>...`). The
+  (`tests/shard_durations.json`; `node scripts/ci/refresh-shard-durations.mjs status` counts the files
+  without a measurement, and `refresh` measures them again from recent merge queue runs). The
   Schemathesis suite (`tests/test_api_fuzz.py`, marked `fuzz`) is deselected by
   `addopts = "-m 'not fuzz'"` in `pyproject.toml`; the fuzz job passes `-m fuzz`
   and the shards pass `-m 'not fuzz'`. The migration smoke steps (database

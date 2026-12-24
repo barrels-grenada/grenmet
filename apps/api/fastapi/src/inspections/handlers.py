@@ -93,7 +93,10 @@ async def _changed(
     finding.work_order_reason = payload.reason
     if payload.repaired_by is not None:
         finding.work_order_repaired_by = payload.repaired_by
+    finding.work_order_assigned_to = payload.assigned_to
+    finding.work_order_team = payload.team
     if payload.status == CANCELLED_STATUS:
+        findings.nobody_has_the_order(finding)
         finding.work_order_id = None
         finding.work_order_number = None
         if finding.status == FindingStatus.WORK_ORDERED.value:

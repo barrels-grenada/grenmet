@@ -17,6 +17,7 @@ _NAME_OF = {
     "raised_by_name": "raised_by",
     "closed_by_name": "closed_by",
     "work_order_repaired_by_name": "work_order_repaired_by",
+    "work_order_assigned_to_name": "work_order_assigned_to",
 }
 
 

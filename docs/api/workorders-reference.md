@@ -148,8 +148,8 @@ original keeps its own rule. A line without `file_id` is on its way, or could no
 be copied when `photo_missing` is true. The order opens either way. A copy that was
 given up leaves no object: ten minutes later the worker deletes what it may have written.
 
-Opening an order that came from another module, and each later status change,
-publishes the [integration event](integration-events.md) `workorders.order_changed`
+Opening an order that came from another module, each later status change and each new
+assignment publishes the [integration event](integration-events.md) `workorders.order_changed`
 in the same transaction. Any number of modules can consume it. Its data:
 
 | Field | Value |
@@ -161,6 +161,7 @@ in the same transaction. Any number of modules can consume it. Its data:
 | `version` | The order version, null when refused |
 | `reason` | Why it was cancelled, `product_off` when refused, otherwise null |
 | `repaired_by` | Account id of who completed the work, else null |
+| `assigned_to`, `team` | Account id of the member, or the name of the team, that has the work; both null when nobody has it |
 
 The asking module makes a new `request_id` for every request:
 

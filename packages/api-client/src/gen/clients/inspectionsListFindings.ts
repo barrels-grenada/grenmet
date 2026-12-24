@@ -26,7 +26,7 @@ type InspectionsListFindingsResponses = {
 
 /**
  * `GET /api/v1/inspections/org/findings`
- * @description Worst first, then oldest; with unsolved counts by severity. `awaiting_check` keeps those whose repair is reported done.
+ * @description Worst first, then oldest; with unsolved counts by severity and by place. `location` keeps one place, `no_location` the findings without one. `awaiting_check` keeps those whose repair is reported done.
  * @summary List findings
  */
 export function inspectionsListFindings<ThrowOnError extends boolean = true>(
@@ -39,6 +39,8 @@ export function inspectionsListFindings<ThrowOnError extends boolean = true>(
         severity?: Severity | null;
         open_only?: boolean;
         awaiting_check?: boolean;
+        location?: string | null;
+        no_location?: boolean;
         page?: number;
         size?: number;
       };

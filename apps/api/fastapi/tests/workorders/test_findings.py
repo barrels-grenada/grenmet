@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
 from src.auth.models import User
+from src.auth.shown_names import name_of
 from src.notifications.models import Notification
 from src.organisations.models import MembershipRole
 from src.organisations.service import add_member
@@ -360,3 +361,54 @@ async def test_one_acceptance_is_noted_once(org: Org, pair: Pair) -> None:
     await pair.drain(ACCEPTED)
     await pair.drain()
     assert _steps(await pair.order()) == ["opened", "finding_accepted"]
+
+
+def _holder(finding: dict[str, Any]) -> tuple[Any, ...]:
+    return tuple(
+        finding[f"work_order_{field}"]
+        for field in ("taken", "assigned_to", "assigned_to_name", "team")
+    )
+
+
+async def test_a_finding_shows_who_has_its_order(org: Org, pair: Pair) -> None:
+    nobody = (False, None, None, None)
+    path = f"/findings/{pair.finding}"
+
+    async def holder(by: User | None = None) -> tuple[Any, ...]:
+        await pair.drain()
+        (listed,) = (await org.call("GET", "/findings", by=by))["data"]
+        read = await org.call("GET", path, by=by)
+        inspection = await org.call(
+            "GET", f"/inspections/{read['inspection_id']}", by=by
+        )
+        (within,) = inspection["findings"]
+        assert _holder(listed) == _holder(read) == _holder(within)
+        return _holder(read)
+
+    assert await holder() == nobody
+    await pair.press("", assigned_to=str(org.inspector.id))
+    name = name_of(org.inspector)
+    assert await holder() == (True, str(org.inspector.id), name, None)
+    # Given to another before it is done: the status stays, the finding hears of it.
+    await pair.press("", team="Electrical")
+    assert await holder() == (True, None, None, "Electrical")
+    # Somebody who may not read work orders sees that it is taken, not by whom.
+    assert await holder(org.viewer) == (True, None, None, None)
+    await grant(org.db, org.id, org.viewer, "workorders-officer")
+    assert await holder(org.viewer) == (True, None, None, "Electrical")
+
+    await pair.press("/start")
+    await pair.press("/complete")
+    assert await holder() == (True, None, None, "Electrical")
+    await org.call("POST", f"{path}/not-solved", {"note": "Still dark"})
+    assert await holder() == nobody
+
+
+async def test_a_cancelled_order_is_with_nobody(org: Org, pair: Pair) -> None:
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.inspector.id))
+    await pair.press("/cancel", reason="Replaced next week")
+    await pair.drain()
+    read = await org.call("GET", f"/findings/{pair.finding}")
+    assert read["work_order_status"] == "cancelled"
+    assert _holder(read) == (False, None, None, None)

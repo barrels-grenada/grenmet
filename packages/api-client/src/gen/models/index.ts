@@ -1526,6 +1526,7 @@ export type { PhotoLink } from "./PhotoLink.js";
 export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
 export type { PictureItemPublic } from "./PictureItemPublic.js";
 export type { PictureSection } from "./PictureSection.js";
+export type { PlaceCount } from "./PlaceCount.js";
 export type { PlaceList } from "./PlaceList.js";
 export type { PlaceSearch } from "./PlaceSearch.js";
 export type { PlainSummary } from "./PlainSummary.js";

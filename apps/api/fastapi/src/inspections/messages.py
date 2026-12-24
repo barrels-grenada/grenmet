@@ -77,6 +77,9 @@ class WorkOrderChanged(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
     #: Who did the repair; that person cannot mark the finding solved.
     repaired_by: uuid.UUID | None = None
+    #: Who has the order at this version: a member or a team, or nobody.
+    assigned_to: uuid.UUID | None = None
+    team: str | None = Field(default=None, max_length=100)
 
     @model_validator(mode="after")
     def names_the_order(self) -> Self:

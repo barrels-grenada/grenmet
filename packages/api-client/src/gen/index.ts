@@ -10335,6 +10335,7 @@ export type { PhotoLink } from "./models/PhotoLink.js";
 export type { PhotoUploadSetup } from "./models/PhotoUploadSetup.js";
 export type { PictureItemPublic } from "./models/PictureItemPublic.js";
 export type { PictureSection } from "./models/PictureSection.js";
+export type { PlaceCount } from "./models/PlaceCount.js";
 export type { PlaceList } from "./models/PlaceList.js";
 export type { PlaceSearch } from "./models/PlaceSearch.js";
 export type { PlainSummary } from "./models/PlainSummary.js";
@@ -22722,6 +22723,8 @@ export {
   inspectionsListFindingsHeadersSchema,
   inspectionsListFindingsHeaderXBarrelsOrganisationSchema,
   inspectionsListFindingsQueryAwaitingCheckSchema,
+  inspectionsListFindingsQueryLocationSchema,
+  inspectionsListFindingsQueryNoLocationSchema,
   inspectionsListFindingsQueryOpenOnlySchema,
   inspectionsListFindingsQueryPageSchema,
   inspectionsListFindingsQuerySchema,
@@ -26062,6 +26065,7 @@ export { photoLinkSchema } from "./zod/photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./zod/photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./zod/pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./zod/pictureSectionSchema.js";
+export { placeCountSchema } from "./zod/placeCountSchema.js";
 export { placeListSchema } from "./zod/placeListSchema.js";
 export { placeSearchSchema } from "./zod/placeSearchSchema.js";
 export { plainSummarySchema } from "./zod/plainSummarySchema.js";

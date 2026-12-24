@@ -106,6 +106,24 @@ export const findingPublicSchema = z.object({
     .union([z.string(), z.null().nullable()])
     .optional(),
   /**
+   * Work Order Assigned To
+   */
+  work_order_assigned_to: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Work Order Assigned To Name
+   */
+  work_order_assigned_to_name: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Work Order Team
+   */
+  work_order_team: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Work Order Taken
+   */
+  work_order_taken: z.boolean(),
+  /**
    * Awaiting Check
    */
   awaiting_check: z.boolean(),

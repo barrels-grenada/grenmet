@@ -53,8 +53,10 @@ from .models import (
 from .readers import readable
 from .schemas import (
     FindingCreate,
+    FindingPage,
     FindingPublic,
     FindingUpdate,
+    PlaceCount,
     SeverityCounts,
     SolveBefore,
 )
@@ -98,6 +100,11 @@ def _choose_due_date(finding: Finding, body: SolveBefore, raised_on: date) -> No
         finding.solve_before = body.solve_before
 
 
+def nobody_has_the_order(finding: Finding) -> None:
+    finding.work_order_assigned_to = None
+    finding.work_order_team = None
+
+
 async def check_photos(
     organisation_id: str, user_id: uuid.UUID, photo_ids: Sequence[uuid.UUID]
 ) -> None:
@@ -132,6 +139,8 @@ def public(finding: Finding) -> FindingPublic:
         "raised_by_name",
         "closed_by_name",
         "work_order_repaired_by_name",
+        "work_order_assigned_to_name",
+        "work_order_taken",
     )
     return FindingPublic.model_validate(
         {
@@ -144,6 +153,8 @@ def public(finding: Finding) -> FindingPublic:
             "solve_before": due_date(finding),
             "awaiting_check": finding.status == FindingStatus.WORK_ORDERED.value
             and finding.work_order_status in DONE_STATUSES,
+            "work_order_taken": finding.work_order_assigned_to is not None
+            or finding.work_order_team is not None,
         }
     )
 
@@ -154,10 +165,16 @@ async def shown(
     *,
     viewer_id: uuid.UUID,
     sees_persons: bool,
+    sees_orders: bool,
 ) -> list[FindingPublic]:
     """Findings the viewer may read, each with the photos that open for them
-    (``holds.py``): of a person's work, whoever only raised it sees their own."""
+    (``holds.py``): of a person's work, whoever only raised it sees their own. Who has
+    the order is for whoever may read work orders; others see that somebody has it."""
     found = [public(row) for row in rows]
+    if not sees_orders:
+        for shown_row in found:
+            shown_row.work_order_assigned_to = None
+            shown_row.work_order_team = None
     if sees_persons or not found:
         return found
     others = set(
@@ -452,6 +469,7 @@ async def order_work(
     finding.work_order_status = None
     finding.work_order_reason = None
     finding.work_order_version = None
+    nobody_has_the_order(finding)
     title, description, photo_ids = (
         finding.title,
         finding.description,
@@ -575,8 +593,13 @@ async def not_solved(
     finding.work_order_version = None
     finding.work_order_status = NOT_SOLVED_STATUS
     finding.work_order_reason = note
+    nobody_has_the_order(finding)
     await session.flush()
     return finding
+
+
+#: An empty text is no place either.
+_place = func.nullif(Finding.location, "")
 
 
 async def page(
@@ -587,11 +610,14 @@ async def page(
     severity: Severity | None,
     open_only: bool,
     awaiting_check: bool,
+    location: str | None,
+    no_location: bool,
     viewer_id: uuid.UUID,
     sees_persons: bool,
+    sees_orders: bool,
     skip: int,
     limit: int,
-) -> tuple[list[FindingPublic], int, SeverityCounts]:
+) -> FindingPage:
     """Worst first, then oldest first."""
     mine = (
         Finding.organisation_id == organisation_id,
@@ -609,6 +635,10 @@ async def page(
             Finding.status == FindingStatus.WORK_ORDERED.value,
             Finding.work_order_status.in_(DONE_STATUSES),
         ]
+    if location is not None:
+        where.append(_place == location)
+    if no_location:
+        where.append(_place.is_(None))
     count = await session.scalar(
         select(func.count()).select_from(Finding).where(*where)
     )
@@ -626,8 +656,24 @@ async def page(
         .where(*mine, Finding.status.in_(UNSOLVED))
         .group_by(Finding.severity)
     )
-    return (
-        await shown(session, rows, viewer_id=viewer_id, sees_persons=sees_persons),
-        count or 0,
-        SeverityCounts(**dict(counts.tuples().all())),
+    places = await session.execute(
+        select(_place, func.count())
+        .where(*mine, Finding.status.in_(UNSOLVED))
+        .group_by(_place)
+        .order_by(func.count().desc(), _place)
+    )
+    return FindingPage(
+        data=await shown(
+            session,
+            rows,
+            viewer_id=viewer_id,
+            sees_persons=sees_persons,
+            sees_orders=sees_orders,
+        ),
+        count=count or 0,
+        by_severity=SeverityCounts(**dict(counts.tuples().all())),
+        by_place=[
+            PlaceCount(location=place, count=number)
+            for place, number in places.tuples()
+        ],
     )

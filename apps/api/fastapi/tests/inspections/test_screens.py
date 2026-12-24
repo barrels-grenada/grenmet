@@ -1,5 +1,6 @@
 """What the inspection screens read: rights, names, places and what waits for a check."""
 
+import uuid
 from datetime import time, timedelta
 from typing import Any
 
@@ -8,9 +9,12 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.account_deletion import AccountDeletion
 from src.auth.models import User
 from src.auth.shown_names import name_of
 from src.inspections import execution, service
+from src.inspections.account_deletion import on_account_deleted
+from src.inspections.models import Finding
 from src.organisations.models import Membership, MembershipStatus, OrganisationApp
 from src.storage import service as storage
 from src.utils.datetime import utc_now
@@ -387,3 +391,73 @@ async def test_whoever_raised_a_finding_of_a_persons_work_sees_only_their_own_ph
                 f"/api/v1/storage/files/{photo}", headers=headers_for(reader, org.id)
             )
             assert (answer.status_code == 200) == (photo in photos)
+
+
+async def test_open_findings_by_place(org: Org) -> None:
+    async def raised(title: str, **more: Any) -> str:
+        body = {
+            "client_key": uuid.uuid4().hex,
+            "title": title,
+            "description": "Seen",
+            "severity": "low",
+            **more,
+        }
+        return str((await org.call("POST", "/findings", body))["id"])
+
+    async def listed(query: str) -> set[str]:
+        found = await org.call("GET", f"/findings?{query}")
+        assert found["count"] == len(found["data"])
+        assert found["by_place"] == places
+        return {row["title"] for row in found["data"]}
+
+    places = [
+        {"location": "Apron", "count": 2},
+        {"location": "Gate 4", "count": 1},
+        {"location": None, "count": 2},
+    ]
+    await raised("Light", location="Apron")
+    await raised("Paint", location="Apron", severity="high")
+    await raised("Door", location="Gate 4")
+    await raised("Radio")
+    await raised("Phone", location=" ")
+    done = await raised("Cone", location="Apron")
+    await org.call("POST", f"/findings/{done}/solve", {"note": "Moved"})
+    # The most first; of two with as many, the one without a place comes last.
+    places.sort(key=lambda row: (-(row["count"] or 0), row["location"] or "~"))
+    assert await listed("open_only=true&location=Apron") == {"Light", "Paint"}
+    assert await listed("location=Apron") == {"Light", "Paint", "Cone"}
+    assert await listed("location=Apron&severity=high") == {"Paint"}
+    assert await listed("location=apron") == set()
+    assert await listed("no_location=true") == {"Radio", "Phone"}
+    assert await listed("no_location=true&location=Apron") == set()
+
+    # Somebody else's finding of a person's work is not counted for the viewer.
+    template = await org.template()
+    inspection = await org.start(
+        template, location="Desk 4", subject={"kind": "person_work"}
+    )
+    await org.answer(
+        inspection, "surface", result="fail", photo_ids=[await org.photo()]
+    )
+    await org.answer(inspection, "depth", number=1)
+    await org.finish(inspection)
+    seen = await org.call("GET", "/findings", by=org.viewer)
+    assert seen["by_place"] == places
+    all_places = (await org.call("GET", "/findings"))["by_place"]
+    assert {"location": "Desk 4", "count": 1} in all_places
+
+
+async def test_a_deleted_account_has_no_order_on_a_finding(org: Org) -> None:
+    finding, path = await _asked(org)
+    row = await org.db.get(Finding, finding)
+    assert row is not None
+    row.work_order_assigned_to = org.inspector.id
+    await org.db.commit()
+    assert (await org.call("GET", path))["work_order_taken"] is True
+    await on_account_deleted(
+        org.db,
+        AccountDeletion(org.inspector.id, utc_now(), (org.id,)),
+    )
+    await org.db.commit()
+    await org.db.refresh(row)
+    assert (await org.call("GET", path))["work_order_taken"] is False

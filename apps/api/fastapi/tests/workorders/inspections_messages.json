@@ -26,7 +26,9 @@
     "status": "done",
     "version": 4,
     "reason": null,
-    "repaired_by": "00000000-0000-4000-8000-000000000001"
+    "repaired_by": "00000000-0000-4000-8000-000000000001",
+    "assigned_to": null,
+    "team": "Electrical"
   },
   "closed": {
     "organisation_id": "org_example",
@@ -38,7 +40,9 @@
     "status": "closed",
     "version": 5,
     "reason": null,
-    "repaired_by": "00000000-0000-4000-8000-000000000001"
+    "repaired_by": "00000000-0000-4000-8000-000000000001",
+    "assigned_to": null,
+    "team": "Electrical"
   },
   "cancelled": {
     "organisation_id": "org_example",
@@ -50,7 +54,9 @@
     "status": "cancelled",
     "version": 2,
     "reason": "Sign is replaced next week",
-    "repaired_by": null
+    "repaired_by": null,
+    "assigned_to": null,
+    "team": null
   },
   "refused": {
     "organisation_id": "org_example",
@@ -62,6 +68,8 @@
     "status": "refused",
     "version": null,
     "reason": "product_off",
-    "repaired_by": null
+    "repaired_by": null,
+    "assigned_to": null,
+    "team": null
   }
 }

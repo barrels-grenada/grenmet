@@ -134691,7 +134691,7 @@
           "inspections"
         ],
         "summary": "List findings",
-        "description": "Worst first, then oldest; with unsolved counts by severity. `awaiting_check` keeps those whose repair is reported done.",
+        "description": "Worst first, then oldest; with unsolved counts by severity and by place. `location` keeps one place, `no_location` the findings without one. `awaiting_check` keeps those whose repair is reported done.",
         "operationId": "inspectionsListFindings",
         "security": [
           {
@@ -134749,6 +134749,33 @@
               "type": "boolean",
               "default": false,
               "title": "Awaiting Check"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "name": "no_location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "No Location"
             }
           },
           {
@@ -169881,13 +169908,21 @@
           },
           "by_severity": {
             "$ref": "#/components/schemas/SeverityCounts"
+          },
+          "by_place": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceCount"
+            },
+            "type": "array",
+            "title": "By Place"
           }
         },
         "type": "object",
         "required": [
           "data",
           "count",
-          "by_severity"
+          "by_severity",
+          "by_place"
         ],
         "title": "FindingPage"
       },
@@ -170081,6 +170116,44 @@
             ],
             "title": "Work Order Repaired By Name"
           },
+          "work_order_assigned_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Assigned To"
+          },
+          "work_order_assigned_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Assigned To Name"
+          },
+          "work_order_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Team"
+          },
+          "work_order_taken": {
+            "type": "boolean",
+            "title": "Work Order Taken"
+          },
           "awaiting_check": {
             "type": "boolean",
             "title": "Awaiting Check"
@@ -170222,6 +170295,9 @@
           "work_order_status",
           "work_order_reason",
           "work_order_repaired_by",
+          "work_order_assigned_to",
+          "work_order_team",
+          "work_order_taken",
           "awaiting_check",
           "severity_lowered_from",
           "severity_lowered_by",
@@ -197090,6 +197166,31 @@
         ],
         "title": "PictureSection",
         "description": "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
+      },
+      "PlaceCount": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "count"
+        ],
+        "title": "PlaceCount"
       },
       "PlaceList": {
         "properties": {

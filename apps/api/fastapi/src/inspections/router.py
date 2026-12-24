@@ -134,6 +134,14 @@ async def _persons_visible(session: SessionDep, context: OrgContext) -> bool:
     )
 
 
+async def _orders_visible(session: SessionDep, context: OrgContext) -> bool:
+    return await grants.has_org_permission(
+        session,
+        membership=context.membership,
+        permission_key="workorders.orders.read",
+    )
+
+
 async def _readable(
     session: SessionDep, context: OrgContext, finding_id: str
 ) -> Finding:
@@ -156,6 +164,7 @@ async def _detail(
         inspection_id,
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
+        sees_orders=await _orders_visible(session, context),
     )
     await fill_names(
         session,
@@ -178,6 +187,7 @@ async def _finding(
         [finding],
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
+        sees_orders=await _orders_visible(session, context),
     )
     await fill_names(session, (found,))
     return found
@@ -613,7 +623,8 @@ async def add_correction(
     status_code=status.HTTP_200_OK,
     summary="List findings",
     description=(
-        "Worst first, then oldest; with unsolved counts by severity. "
+        "Worst first, then oldest; with unsolved counts by severity and by place. "
+        "`location` keeps one place, `no_location` the findings without one. "
         "`awaiting_check` keeps those whose repair is reported done."
     ),
     responses=READ_ERRORS,
@@ -627,21 +638,26 @@ async def list_findings(
     severity: Severity | None = None,
     open_only: bool = False,
     awaiting_check: bool = False,
+    location: Annotated[str | None, Query(max_length=200)] = None,
+    no_location: bool = False,
 ) -> FindingPage:
-    data, count, by_severity = await findings.page(
+    found = await findings.page(
         session,
         context.organisation_id,
         status=status_filter,
         severity=severity,
         open_only=open_only,
         awaiting_check=awaiting_check,
+        location=location,
+        no_location=no_location,
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
+        sees_orders=await _orders_visible(session, context),
         skip=page.skip,
         limit=page.size,
     )
-    await fill_names(session, data)
-    return FindingPage(data=data, count=count, by_severity=by_severity)
+    await fill_names(session, found.data)
+    return found
 
 
 @router.post(

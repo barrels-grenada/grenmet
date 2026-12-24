@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { findingPublicSchema } from "./findingPublicSchema.js";
+import { placeCountSchema } from "./placeCountSchema.js";
 import { severityCountsSchema } from "./severityCountsSchema.js";
 
 /**
@@ -23,4 +24,8 @@ export const findingPageSchema = z.object({
    * SeverityCounts
    */
   by_severity: severityCountsSchema,
+  /**
+   * By Place
+   */
+  by_place: z.array(placeCountSchema),
 });

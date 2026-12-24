@@ -17,7 +17,9 @@ from redis.exceptions import RedisError
 
 
 class MetricsSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="TELEMETRY_", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="TELEMETRY_", env_ignore_empty=True, extra="ignore"
+    )
     ENABLED: bool = False
     WORKER_HEARTBEAT_URL: str = ""
     ENVIRONMENT: str = "development"

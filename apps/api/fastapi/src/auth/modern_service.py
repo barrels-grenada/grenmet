@@ -289,7 +289,7 @@ async def email_confirm(
     _ = request
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await peek(session, body.token, "email")
-    await breached_passwords.refuse_if_breached(body.new_password)
+    await breached_passwords.refuse_if_breached(body.new_password, session=session)
     challenge = await consume(session, body.token, "email")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):

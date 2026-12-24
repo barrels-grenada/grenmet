@@ -117,7 +117,10 @@ async def ensure_public_host(host: str) -> str:
     try:
         infos = await run_in_threadpool(socket.getaddrinfo, host, None)
     except socket.gaierror as exc:
-        raise CapHostRefusedError(f"could not resolve host '{host}': {exc}") from exc
+        raise CapHostRefusedError(
+            f"could not resolve host '{host}': {exc}",
+            temporary=exc.errno == socket.EAI_AGAIN,
+        ) from exc
     addresses: list[str] = []
     for info in infos:
         addr = str(info[4][0])

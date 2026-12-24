@@ -141,7 +141,8 @@ async def report_public_problem(
     main: SessionDep,
     payload: schemas.PublicProblemCreate,
 ) -> Any:
-    await require_turnstile(request, payload.turnstileToken)
+    # Neither session has run a statement yet, so nothing is open; the check ends one if so.
+    await require_turnstile(request, payload.turnstileToken, session=session)
     problem_id = await problems.report_public(
         session, payload, visitor_address(request)
     )

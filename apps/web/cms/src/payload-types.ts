@@ -290,6 +290,11 @@ export interface DeskUpdate {
    */
   pinned?: boolean | null;
   /**
+   * Use Grenada time. Leave blank to pin indefinitely. When the pin ends, the post returns to date order.
+   */
+  pinUntil?: string | null;
+  pinUntil_tz?: 'America/Grenada' | null;
+  /**
    * Shown on cards and in search. 200 characters at most.
    */
   summary: string;
@@ -1075,6 +1080,8 @@ export interface DeskUpdatesSelect<T extends boolean = true> {
   mediaUrl?: T;
   authorRole?: T;
   pinned?: T;
+  pinUntil?: T;
+  pinUntil_tz?: T;
   summary?: T;
   image?: T;
   imageCaption?: T;

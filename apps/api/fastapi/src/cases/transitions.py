@@ -115,7 +115,7 @@ def move_action(
         action.verified_at = now
         action.verified_by = actor_id
     else:
-        # Also for work marked done by a server that did not keep ``worker_ids`` yet.
+        # Whoever did this work stays in ``worker_ids``, whatever wrote the row.
         worked = {
             str(action.done_by or action.owner_user_id),
             str(action.owner_user_id),

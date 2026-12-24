@@ -161,14 +161,13 @@ async def _close(org: Org, pair: Pair) -> None:
     await pair._ask("POST", f"/{order['id']}/close", version, by=checker)
 
 
-@pytest.mark.parametrize("closing_heard", [True, False])
+@pytest.mark.parametrize("late", [0, 1, 2])
 async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopened(
-    org: Org, pair: Pair, closing_heard: bool
+    org: Org, pair: Pair, late: int
 ) -> None:
+    """``late`` is how much of "done" and "closed" is heard only after the reopening."""
     await _close(org, pair)
-    if closing_heard:
-        await pair.drain()
-    else:
+    if late:
         news = await org.db.scalars(
             select(outbox.Outbox)
             .where(
@@ -178,10 +177,10 @@ async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopene
             )
             .order_by(outbox.Outbox.created_at)
         )
-        closed = news.all()[-1]
-        closed.next_attempt_at = utc_now() + timedelta(hours=1)
+        for message in news.all()[-late:]:
+            message.next_attempt_at = utc_now() + timedelta(hours=1)
         await org.db.commit()
-        await pair.drain()
+    await pair.drain()
     await pair.change(severity="critical")
     await pair.drain()
     assert (await pair.order())["priority"] == "normal"
@@ -333,6 +332,25 @@ async def test_an_accepted_finding_reaches_an_order_nobody_has(
     order = await pair.order()
     assert _steps(order) == ["opened", "finding_accepted"]
     assert await _told(org) == [org.viewer.id]
+
+
+async def test_who_gets_accepted_work_back_is_told(org: Org, pair: Pair) -> None:
+    await pair.drain()
+    await grant(org.db, org.id, org.plain, "workorders-officer")
+    order = await pair.press("", assigned_to=str(org.plain.id))
+    for step in ("start", "complete"):
+        version = {"version": order["version"]}
+        path = f"/{order['id']}/{step}"
+        order = await pair._ask("POST", path, version, by=org.plain)
+    await pair.drain()
+    await _accept(org, pair)
+    await pair.drain()
+    # Nothing is left to do on done work, so nobody is told.
+    assert await _told(org) == []
+    await pair.press("/resume", reason="Not dry yet")
+    await pair.drain()
+    assert await _told(org) == [org.plain.id]
+    assert _steps(await pair.order()).count("finding_accepted") == 2
 
 
 async def test_one_acceptance_is_noted_once(org: Org, pair: Pair) -> None:

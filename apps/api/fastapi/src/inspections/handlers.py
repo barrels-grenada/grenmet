@@ -101,15 +101,19 @@ async def _changed(
         return
     if finding.status == FindingStatus.OPEN.value:
         move_finding(finding, FindingStatus.WORK_ORDERED)
-    # News can arrive out of order, so "closed" itself may not have been heard of.
-    reopened = before in DONE_STATUSES and payload.status not in DONE_STATUSES
-    if stored is not None and not reopened:
+    # News can arrive out of order. After a gap the order may have been closed, and
+    # deaf, without a word here; it leaves out what it knows already.
+    working = payload.status not in DONE_STATUSES
+    gap = stored is not None and (payload.version or 0) > stored + 1
+    if stored is not None and not gap and not (before in DONE_STATUSES and working):
         return
     # What happened to the finding while no order heard of it.
     again = f"{finding.work_order_request_id}:{payload.version}"
     if finding.status == FindingStatus.ACCEPTED.value:
         await findings.tell_accepted(session, finding, again=again)
-    elif finding.status == FindingStatus.SOLVED.value and reopened:
+    elif (
+        finding.status == FindingStatus.SOLVED.value and stored is not None and working
+    ):
         await findings.tell_solved(session, finding, again=again)
     elif finding.work_order_changes and finding.status in findings.UNSOLVED:
         await findings.tell_the_order(session, finding, again=again)

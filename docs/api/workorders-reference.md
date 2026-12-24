@@ -191,7 +191,7 @@ raises the version, except on done work, whose version the check names.
 
 `event_handlers.finding_accepted` reads the event `inspections.finding_accepted`
 (`organisation_id`, `finding_id`, `accepted_by`). The unfinished order gets a
-`finding_accepted` step once and keeps its status. The person who has it is notified
+`finding_accepted` step, once until it goes back to work, and keeps its status. The person who has it is notified
 (`workorders.finding_accepted`); without a person, the members who may cancel orders.
 Nobody is notified about work that is done.
 

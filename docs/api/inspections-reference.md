@@ -166,7 +166,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - Once an order was asked for, a new severity, date to solve or photo publishes
   `inspections.finding_changed` with how the finding stands now: `number` (one higher
   for every change), `priority`, `solve_before` and every photo. It is said once more when
-  the first news of an order arrives, and when an order that was reported done goes back to work; an
+  the first news of an order arrives, and when an
+  order that was reported done goes back to work or some of its news was missed; an
   acceptance and a solving are said again then too. The finding of a person's work sends no photos,
   and its order the place of the round only.
 - Accepting a finding an order was asked for publishes `inspections.finding_accepted`,

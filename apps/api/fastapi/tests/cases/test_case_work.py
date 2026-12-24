@@ -325,14 +325,13 @@ async def test_a_correction_ends_when_who_said_it_takes_part(
     assert checked.status_code == 200, checked.text
 
 
-async def test_work_marked_done_before_it_was_recorded_who_worked_counts(
+async def test_opening_again_records_who_worked(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
     case_id = (await _case(async_client, world))["id"]
     path = await _action(async_client, world, case_id, world.manager)
     await _mark(async_client, world, world.officer, path, "done")
-    # As a server of the release before leaves it.
     await db_async.execute(
         update(CaseAction)
         .where(CaseAction.id == path.rsplit("/", 1)[1])

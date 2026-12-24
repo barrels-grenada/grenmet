@@ -9,13 +9,14 @@ from src.organisations import grants
 from src.organisations.models import Membership
 from src.storage import holds
 
-from .models import Answer, Finding, Inspection, SubjectKind
+from .models import Answer, Finding, Inspection, Photo, SubjectKind
 
 
 async def is_held(
     session: AsyncSession, reader: Membership, file_id: uuid.UUID
 ) -> bool:
-    """Whether the photo belongs to a person's work that ``reader`` may not read about.
+    """Whether the photo belongs to a person's work that ``reader`` may not read about,
+    or was not sent with anything yet, so that nobody knows what it is of.
     Their own uploads and the inspections they started are theirs to see."""
     if await grants.has_org_permission(
         session, membership=reader, permission_key="inspections.persons.read"
@@ -42,7 +43,10 @@ async def is_held(
             Finding.photo_ids.contains(photo),
         ),
     ).limit(1)
-    if await session.scalar(hidden) is None:
+    sent = select(Photo.file_id).where(
+        Photo.organisation_id == reader.organisation_id, Photo.file_id == file_id
+    )
+    if await session.scalar(sent) and await session.scalar(hidden) is None:
         return False
     from src.storage import uploads  # needs the database, and this loads at start
 

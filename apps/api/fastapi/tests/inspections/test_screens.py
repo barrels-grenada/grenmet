@@ -243,8 +243,8 @@ async def test_a_photo_follows_the_rule_of_its_inspection(
     work = await org.start(template, subject=person)
     of_place, of_work = await org.photo(), await org.photo()
     everybody = (org.owner, org.inspector, org.viewer)
-    # Not sent with anything yet: the read key alone decides, as before.
-    assert await opens(of_work, *everybody) == [True, True, True]
+    # Not sent with anything yet: the supervisor's key and whoever uploaded it.
+    assert await opens(of_place, *everybody) == [True, True, False]
     for inspection, photo in ((place, of_place), (work, of_work)):
         await org.answer(inspection, "surface", result="fail", photo_ids=[photo])
         await org.answer(inspection, "depth", number=1)

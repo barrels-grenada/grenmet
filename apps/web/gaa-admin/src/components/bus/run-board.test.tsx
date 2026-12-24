@@ -57,6 +57,7 @@ import {
   run,
   underWayRun,
 } from "./run-fixtures";
+import { boardClient } from "./use-run-board";
 
 const BASE = "http://localhost";
 const RUNS = `${BASE}/api/v1/transport/admin/runs`;
@@ -88,6 +89,7 @@ const CHANGED_TO = /It is now Keisha Rowe, Bus 1\./u;
 
 let answer: RunBoard;
 let askedDays: (string | null)[];
+let background: (string | null)[];
 let keys: string[];
 let sent: unknown;
 let drivers: DriverOption[];
@@ -95,6 +97,7 @@ let drivers: DriverOption[];
 const server = setupServer(
   http.get(RUNS, ({ request }) => {
     askedDays.push(new URL(request.url).searchParams.get("day"));
+    background.push(request.headers.get("x-background-request"));
     return HttpResponse.json({
       ...answer,
       checkedAt: new Date().toISOString(),
@@ -130,6 +133,7 @@ const server = setupServer(
 
 beforeAll(() => {
   configureApiClient({ baseURL: BASE });
+  boardClient.setConfig({ ...boardClient.getConfig(), baseURL: BASE });
   server.listen({ onUnhandledRequest: "error" });
 });
 beforeEach(() => {
@@ -140,6 +144,7 @@ beforeEach(() => {
     toFake: ["Date", "setInterval", "clearInterval"],
   });
   askedDays = [];
+  background = [];
   keys = ["transport.view", "transport.dispatch.manage"];
   sent = undefined;
   drivers = [
@@ -306,6 +311,13 @@ describe("the board of today", () => {
     answer = board([run({ serviceDate: "2027-01-13" })], "2027-01-13");
     await pass(30_000);
     expect(await screen.findByText(NEXT_DAY)).toBeVisible();
+  });
+
+  it("does not keep an unattended session alive", async () => {
+    await showBoard([underWayRun()]);
+    await pass(30_000);
+    expect(background.length).toBeGreaterThan(1);
+    expect(background.every((header) => header === "1")).toBe(true);
   });
 });
 

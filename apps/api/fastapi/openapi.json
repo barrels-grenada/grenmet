@@ -2045,6 +2045,16 @@
               }
             }
           },
+          "409": {
+            "description": "The password was changed meanwhile (during the breach check); sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many attempts; try again later",
             "content": {
@@ -61870,7 +61880,7 @@
           "eregister"
         ],
         "summary": "Latest accepted METAR at TGPY (GMS Pro)",
-        "description": "The newest accepted METAR of Maurice Bishop International (TGPY): the text, the observation time and the decoded wind, visibility, ceiling and flight category. `metar` is null when none is accepted. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "description": "The newest accepted METAR of Maurice Bishop International (TGPY): the text, the observation time and the decoded wind, visibility, ceiling and flight category. `ceiling_unknown` is true when the report does not give the height of a ceiling or says nothing about the cloud: `ceiling_ft` null is then not a sky without a ceiling. `metar` is null when none is accepted. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
         "operationId": "eregisterGmsProLatestMetar",
         "security": [
           {
@@ -68903,6 +68913,121 @@
         }
       }
     },
+    "/api/v1/janitorial/buildings/{building_id}/shift-overview": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Get how one building's areas stand on one shift",
+        "description": "For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (past dueAt, from the area's rhythm), missed (no visit 30 minutes after the end), not_planned (nobody rostered) or unknown (it would be late or missed, but nothing has been heard from the rostered cleaners), with who was rostered and where each last scanned, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
+        "operationId": "janitorialGetShiftOverview",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "building_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Building Id"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          },
+          {
+            "name": "shiftPatternId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Shiftpatternid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorialShiftOverview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/janitorial/shift-patterns": {
       "post": {
         "tags": [
@@ -69961,7 +70086,7 @@
           "janitorial"
         ],
         "summary": "Report a problem at an area",
-        "description": "Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
+        "description": "Reports a problem as the signed-in cleaner; the text may be left out. A report that waited for signal sends scannedAt (with its offset): it must fall on the cleaner's own shift for that area and be at most 12 hours old (older is 422). The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
         "operationId": "janitorialReportProblem",
         "requestBody": {
           "content": {
@@ -70522,6 +70647,110 @@
           },
           "403": {
             "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/problems/{problem_id}/acknowledge": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Take on a problem report",
+        "description": "Records that the caller is handling an open problem, so its reporter and other supervisors see who has it and since when. Repeating it changes nothing; another supervisor may take it over. Needs janitorial.shifts.manage and the area's building in scope (out of scope is a 404). A resolved problem is a 409.",
+        "operationId": "janitorialAcknowledgeProblem",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "problem_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Problem Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupervisorProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
             "content": {
               "application/json": {
                 "schema": {
@@ -71189,7 +71418,7 @@
           "janitorial"
         ],
         "summary": "Start an area visit",
-        "description": "Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409.",
+        "description": "Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409. A scan that waited for signal sends scannedAt (with its offset): the shift is chosen by that time, the visit keeps the server's; older than 12 hours is 422.",
         "operationId": "janitorialStartVisit",
         "requestBody": {
           "content": {
@@ -131989,6 +132218,18 @@
           "buildingId": {
             "type": "integer",
             "title": "Buildingid"
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueat"
           }
         },
         "type": "object",
@@ -132076,6 +132317,52 @@
               }
             ],
             "title": "Resolvedat"
+          },
+          "handledBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledby"
+          },
+          "handledSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledsince"
+          },
+          "resolvedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedby"
+          },
+          "scannedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scannedat"
           },
           "photos": {
             "items": {
@@ -139565,6 +139852,11 @@
             ],
             "title": "Ceiling Ft"
           },
+          "ceiling_unknown": {
+            "type": "boolean",
+            "title": "Ceiling Unknown",
+            "default": false
+          },
           "flight_category": {
             "anyOf": [
               {
@@ -145052,6 +145344,303 @@
         ],
         "title": "JanitorialGrant"
       },
+      "JanitorialOverviewArea": {
+        "properties": {
+          "areaId": {
+            "type": "integer",
+            "title": "Areaid"
+          },
+          "areaCode": {
+            "type": "string",
+            "title": "Areacode"
+          },
+          "areaName": {
+            "type": "string",
+            "title": "Areaname"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JanitorialOverviewAreaPropertiesStatusEnum"
+          },
+          "rhythmMinutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhythmminutes"
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueat"
+          },
+          "minutesLate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minuteslate"
+          },
+          "assigned": {
+            "items": {
+              "$ref": "#/components/schemas/JanitorialOverviewPerson"
+            },
+            "type": "array",
+            "title": "Assigned"
+          },
+          "visitedBy": {
+            "items": {
+              "$ref": "#/components/schemas/JanitorialOverviewPerson"
+            },
+            "type": "array",
+            "title": "Visitedby"
+          },
+          "lastStartedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Laststartedat"
+          },
+          "lastCompletedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastcompletedat"
+          },
+          "sentLater": {
+            "type": "boolean",
+            "title": "Sentlater"
+          },
+          "visits": {
+            "items": {
+              "$ref": "#/components/schemas/JanitorialOverviewVisit"
+            },
+            "type": "array",
+            "title": "Visits"
+          },
+          "openProblems": {
+            "type": "integer",
+            "title": "Openproblems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "areaId",
+          "areaCode",
+          "areaName",
+          "status",
+          "rhythmMinutes",
+          "dueAt",
+          "minutesLate",
+          "assigned",
+          "visitedBy",
+          "lastStartedAt",
+          "lastCompletedAt",
+          "sentLater",
+          "visits",
+          "openProblems"
+        ],
+        "title": "JanitorialOverviewArea"
+      },
+      "JanitorialOverviewCounts": {
+        "properties": {
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "underWay": {
+            "type": "integer",
+            "title": "Underway"
+          },
+          "unfinished": {
+            "type": "integer",
+            "title": "Unfinished"
+          },
+          "due": {
+            "type": "integer",
+            "title": "Due"
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late"
+          },
+          "missed": {
+            "type": "integer",
+            "title": "Missed"
+          },
+          "notPlanned": {
+            "type": "integer",
+            "title": "Notplanned"
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown"
+          },
+          "openProblems": {
+            "type": "integer",
+            "title": "Openproblems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done",
+          "underWay",
+          "unfinished",
+          "due",
+          "late",
+          "missed",
+          "notPlanned",
+          "unknown",
+          "openProblems"
+        ],
+        "title": "JanitorialOverviewCounts"
+      },
+      "JanitorialOverviewPerson": {
+        "properties": {
+          "staffId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Staffid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "lastScanArea": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanarea"
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "staffId",
+          "name",
+          "lastScanArea",
+          "lastScanAt"
+        ],
+        "title": "JanitorialOverviewPerson"
+      },
+      "JanitorialOverviewVisit": {
+        "properties": {
+          "visitId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visitid"
+          },
+          "staffId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Staffid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startedat"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "scannedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scannedat"
+          },
+          "photos": {
+            "type": "integer",
+            "title": "Photos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visitId",
+          "staffId",
+          "name",
+          "startedAt",
+          "completedAt",
+          "scannedAt",
+          "photos"
+        ],
+        "title": "JanitorialOverviewVisit"
+      },
       "JanitorialSection": {
         "properties": {
           "id": {
@@ -145180,6 +145769,64 @@
           "assignments"
         ],
         "title": "JanitorialShiftBoard"
+      },
+      "JanitorialShiftOverview": {
+        "properties": {
+          "buildingId": {
+            "type": "integer",
+            "title": "Buildingid"
+          },
+          "workDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Workdate"
+          },
+          "shiftPatternId": {
+            "type": "integer",
+            "title": "Shiftpatternid"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startsat"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Endsat"
+          },
+          "cleanersRostered": {
+            "type": "integer",
+            "title": "Cleanersrostered"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/JanitorialOverviewCounts"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/JanitorialOverviewArea"
+            },
+            "type": "array",
+            "title": "Areas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "buildingId",
+          "workDate",
+          "shiftPatternId",
+          "shiftName",
+          "startsAt",
+          "endsAt",
+          "cleanersRostered",
+          "counts",
+          "areas"
+        ],
+        "title": "JanitorialShiftOverview"
       },
       "JanitorialShiftPattern": {
         "properties": {
@@ -160890,8 +161537,20 @@
           "description": {
             "type": "string",
             "maxLength": 1000,
-            "minLength": 1,
-            "title": "Description"
+            "title": "Description",
+            "default": ""
+          },
+          "scannedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scannedat"
           },
           "idempotencyKey": {
             "anyOf": [
@@ -160911,8 +161570,7 @@
         "type": "object",
         "required": [
           "areaId",
-          "category",
-          "description"
+          "category"
         ],
         "title": "ProblemCreate"
       },
@@ -179009,12 +179667,69 @@
             ],
             "title": "Resolvedat"
           },
+          "handledBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledby"
+          },
+          "handledSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledsince"
+          },
+          "resolvedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedby"
+          },
+          "scannedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scannedat"
+          },
           "photos": {
             "items": {
               "$ref": "#/components/schemas/ProofPhoto"
             },
             "type": "array",
             "title": "Photos"
+          },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
           },
           "buildingId": {
             "type": "integer",
@@ -179034,17 +179749,6 @@
               }
             ],
             "title": "Reporterstaffid"
-          },
-          "resolutionNote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolutionnote"
           }
         },
         "type": "object",
@@ -179059,10 +179763,10 @@
           "reportedAt",
           "resolvedAt",
           "photos",
+          "resolutionNote",
           "buildingId",
           "source",
-          "reporterStaffId",
-          "resolutionNote"
+          "reporterStaffId"
         ],
         "title": "SupervisorProblem"
       },
@@ -190443,6 +191147,18 @@
               }
             ],
             "title": "Idempotencykey"
+          },
+          "scannedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scannedat"
           }
         },
         "type": "object",
@@ -194030,6 +194746,19 @@
         "enum": [
           "minute",
           "day"
+        ]
+      },
+      "JanitorialOverviewAreaPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "done",
+          "under_way",
+          "unfinished",
+          "due",
+          "late",
+          "missed",
+          "not_planned",
+          "unknown"
         ]
       },
       "JanitorialShiftAssignmentPropertiesStatusEnum": {

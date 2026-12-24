@@ -4,7 +4,8 @@ import { useEffect, useMemo } from "react";
 import type { JanitorSession } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
 import {
-  clearQueuedWork,
+  clearOthersWork,
+  clearWorkOf,
   purgeExpiredWork,
   workSender,
   workStore,
@@ -12,7 +13,7 @@ import {
 
 /**
  * The signed-in person's work queue, made once above the tabs so waiting jobs
- * replay on `online` whichever tab is open. It is wiped when the session ends
+ * replay on `online` whichever tab is open. It is wiped when their session ends
  * by itself, on sign-out (the app) and when a different person signs in. It is
  * kept in localStorage, so waiting work survives closing the app.
  */
@@ -39,7 +40,7 @@ export function useWorkQueue(
   // Another person's waiting work, left on the phone, is wiped when this one signs in.
   useEffect(() => {
     if (personId !== null) {
-      clearQueuedWork(undefined, personId);
+      clearOthersWork(personId);
     }
   }, [personId]);
 
@@ -49,9 +50,13 @@ export function useWorkQueue(
     }
     return session.onEnded(() => {
       queue?.clear();
-      clearQueuedWork();
+      // Only the person whose session ended: with another window open, somebody
+      // else's work may be waiting on this phone.
+      if (personId !== null) {
+        clearWorkOf(personId);
+      }
     });
-  }, [session, queue]);
+  }, [session, queue, personId]);
 
   useEffect(() => (queue ? queue.start() : undefined), [queue]);
   return queue;

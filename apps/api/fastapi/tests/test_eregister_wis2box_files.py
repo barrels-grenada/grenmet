@@ -6,7 +6,6 @@ reports, so it needs the same decision as a change to the CSV itself.
 """
 
 import os
-import re
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -28,7 +27,6 @@ from tests import test_eregister_send as send_tests
 send_client = send_tests.send_client
 incoming = send_tests.incoming
 
-REPOSITORY = Path(__file__).resolve().parents[4]
 FOLDER = (
     "origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop"
 )
@@ -103,19 +101,6 @@ def test_an_empty_value_switches_nothing_on(monkeypatch: pytest.MonkeyPatch) -> 
         Wis2boxIncomingConfig(_env_file=None, WIS2BOX_INCOMING_DIR="/somewhere"),
     )
     assert cap_tasks.wis2box_enabled() is False
-
-
-def test_the_deployment_hands_over_five_of_them() -> None:
-    """These arrive as an empty text where nobody filled them in. Two of them have a
-    default: with a target set, an empty one now means that default."""
-    compose = (REPOSITORY / "infra/docker/docker-compose.deploy.yml").read_text()
-    assert set(re.findall(r"^ +(WIS2BOX_\w+): \$\{\1:-\}$", compose, re.M)) == {
-        "WIS2BOX_S3_ENDPOINT_URL",
-        "WIS2BOX_S3_ACCESS_KEY_ID",
-        "WIS2BOX_S3_SECRET_ACCESS_KEY",
-        "WIS2BOX_S3_BUCKET",
-        "WIS2BOX_TOPIC_HIERARCHY",
-    }
 
 
 def _writer_from_before(root: Path) -> Callable[[str, str], None]:

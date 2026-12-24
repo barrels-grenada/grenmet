@@ -8,9 +8,10 @@ import {
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useEffect, useRef, useState } from "react";
+import { CleanerWork } from "@/components/cleaner-work";
 import { MeTab } from "@/components/me-tab";
+import { ReplacedScreen } from "@/components/replaced-screen";
 import { SignInScreen } from "@/components/sign-in-screen";
-import { TodayTab } from "@/components/today-tab";
 import { useJobs } from "@/components/waiting-work";
 import { env } from "@/env";
 import {
@@ -30,9 +31,9 @@ import {
 } from "@/lib/session";
 import { usePunchOutbox } from "@/lib/use-punch-outbox";
 import { useWorkQueue } from "@/lib/use-work-queue";
-import { clearQueuedWork } from "@/lib/work-queue";
+import { clearWorkOf } from "@/lib/work-queue";
 
-type Tab = "today" | "me";
+type Tab = "today" | "reports" | "me";
 
 /** What the one screen on the phone shows. Only one is ever on screen. */
 type Screen =
@@ -44,6 +45,12 @@ type Screen =
       readonly problem?: Problem | null;
     }
   | { readonly name: "resume-failed"; readonly problem: Problem }
+  /** Somebody else signed in on this phone in another window. */
+  | {
+      readonly name: "replaced";
+      readonly before: Person;
+      readonly person: Person;
+    }
   | { readonly name: "signed-in"; readonly person: Person };
 
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
@@ -81,6 +88,7 @@ const ENDED_NOTICE: Record<EndReason, string> = {
 
 const TABS: readonly { readonly id: Tab; readonly label: string }[] = [
   { id: "today", label: "Today" },
+  { id: "reports", label: "Reports" },
   { id: "me", label: "Me" },
 ];
 
@@ -102,7 +110,7 @@ function useOnline(): boolean {
 }
 
 /**
- * Janitor: sign in at auth.barrels.gd (ADR-0086), then the Today and Me tabs. The
+ * Janitor: sign in at auth.barrels.gd (ADR-0086), then the Today, Reports and Me tabs. The
  * session token is kept in localStorage (the server ends it); the access token
  * stays in memory. The sign-in attempt (verifier and state) lives in
  * sessionStorage for the round trip only. Nothing goes in IndexedDB except the
@@ -118,6 +126,8 @@ export function JanitorApp({
   const [screen, setScreen] = useState<Screen>({ name: "checking" });
   const [session, setSession] = useState<JanitorSession | null>(null);
   const [tab, setTab] = useState<Tab>("today");
+  // The camera, the area being cleaned and a report take the whole phone.
+  const [wholeScreen, setWholeScreen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const online = useOnline();
   const returnHandled = useRef(false);
@@ -147,9 +157,18 @@ export function JanitorApp({
     const stopEnded = next.onEnded((reason) =>
       setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })
     );
+    // Both windows hold the other person's session now. The first person's screens
+    // close, and the work of the first person is not shown or sent from here.
+    const stopReplaced = next.onReplaced((person, before) => {
+      // A label the first person opened must not start the other one's visit.
+      dropPendingLabel();
+      setTab("today");
+      setScreen({ name: "replaced", before, person });
+    });
     const stopWatching = next.watchStorage(window);
     const stop = () => {
       stopEnded();
+      stopReplaced();
       stopWatching();
     };
     // A return from auth.barrels.gd is read once, even where React runs this
@@ -223,10 +242,11 @@ export function JanitorApp({
     );
   }
 
-  async function signOut() {
+  /** Signs `leaving` out and deletes what they still had to send, nobody else's. */
+  async function signOut(leaving: Person) {
     setSigningOut(true);
     workQueue?.clear();
-    clearQueuedWork();
+    clearWorkOf(leaving.id);
     dropPendingLabel();
     if (session) {
       await session.signOut();
@@ -245,10 +265,17 @@ export function JanitorApp({
     }
   }
 
+  const signedIn = screen.name === "signed-in";
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
-      <main className="pwa-screen flex flex-1 flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
-        <header>
+      <main
+        className={`pwa-screen flex flex-1 flex-col gap-5 px-4 ${
+          signedIn
+            ? "pt-[max(0.75rem,env(safe-area-inset-top))]"
+            : "pt-[max(1.5rem,env(safe-area-inset-top))] pb-6"
+        }`}
+      >
+        <header className={signedIn ? "sr-only" : undefined}>
           <h1 className="text-lg font-semibold">Janitor</h1>
         </header>
 
@@ -257,7 +284,9 @@ export function JanitorApp({
             className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg font-semibold"
             role="alert"
           >
-            No connection. Sign-in waits until the signal is back.
+            {signedIn
+              ? "No connection. Your work is kept on this phone."
+              : "No connection. Sign-in waits until the signal is back."}
           </p>
         )}
 
@@ -300,13 +329,31 @@ export function JanitorApp({
           </section>
         ) : null}
 
-        {screen.name === "signed-in" && session && tab === "today" ? (
-          <TodayTab ownerId={personId} queue={workQueue} session={session} />
+        {screen.name === "replaced" ? (
+          <ReplacedScreen
+            before={screen.before}
+            busy={signingOut}
+            onGoOn={() =>
+              setScreen({ name: "signed-in", person: screen.person })
+            }
+            onSignOut={() => void signOut(screen.person)}
+            person={screen.person}
+          />
+        ) : null}
+
+        {signedIn && session ? (
+          <CleanerWork
+            onWholeScreen={setWholeScreen}
+            ownerId={personId}
+            queue={workQueue}
+            session={session}
+            tab={tab}
+          />
         ) : null}
         {screen.name === "signed-in" && session && outbox && tab === "me" ? (
           <MeTab
             busy={signingOut}
-            onSignOut={() => void signOut()}
+            onSignOut={() => void signOut(screen.person)}
             outbox={outbox}
             person={screen.person}
             session={session}
@@ -315,18 +362,18 @@ export function JanitorApp({
         ) : null}
       </main>
 
-      {screen.name === "signed-in" ? (
+      {signedIn && !wholeScreen ? (
         <nav
           aria-label="Janitor"
-          className="border-pwa-rule bg-pwa-background sticky bottom-0 grid grid-cols-2 border-t-2 pb-[env(safe-area-inset-bottom)]"
+          className="border-pwa-rule bg-pwa-background sticky bottom-0 grid grid-cols-3 border-t-2 pb-[env(safe-area-inset-bottom)]"
         >
           {TABS.map((item) => (
             <button
               aria-current={tab === item.id ? "page" : undefined}
-              className={`min-h-14 text-lg font-semibold ${
+              className={`min-h-14 border-t-4 text-lg font-semibold active:opacity-80 ${
                 tab === item.id
-                  ? "text-pwa-accent underline decoration-2 underline-offset-8"
-                  : "text-pwa-muted"
+                  ? "text-pwa-accent border-current"
+                  : "text-pwa-muted border-transparent"
               }`}
               key={item.id}
               onClick={() => setTab(item.id)}

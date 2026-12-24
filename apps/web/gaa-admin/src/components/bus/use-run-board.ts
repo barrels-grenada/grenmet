@@ -2,15 +2,31 @@
 
 import type { RunBoard } from "@barrelsgd/api-client";
 import {
+  createClient,
   useAuthGetEffectiveAccess,
   useTransportListRunBoard,
 } from "@barrelsgd/api-client";
 import { useEffect, useState } from "react";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import type { BoardAge } from "@/lib/transport/runs";
 import { boardAge } from "@/lib/transport/runs";
 
 const REFRESH_MS = 30_000;
 const TICK_MS = 5000;
+
+/**
+ * An unattended board must not keep its session alive (#2915). The generated call
+ * takes no headers, so the board reads through a client of its own that says so.
+ */
+export const boardClient = createClient({
+  baseURL: "",
+  credentials: "same-origin",
+  throwOnError: true,
+});
+boardClient.interceptors.request.use((request) => ({
+  ...request,
+  headers: { ...request.headers, ...BACKGROUND_READ },
+}));
 
 export interface LiveBoard {
   age: BoardAge;
@@ -64,6 +80,7 @@ export function useRunBoard(day: string | null, first: RunBoard): LiveBoard {
   const query = useTransportListRunBoard(
     day === null ? {} : { query: { day } },
     {
+      client: { client: boardClient },
       query: {
         // Offline must fail, not wait silently behind a board that looks fresh.
         networkMode: "always",

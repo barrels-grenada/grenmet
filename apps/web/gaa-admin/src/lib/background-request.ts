@@ -9,11 +9,7 @@ const BACKGROUND_HEADER = "x-background-request";
 export const BACKGROUND_READ = { [BACKGROUND_HEADER]: "1" } as const;
 
 const TRAILING_SLASH = /\/$/u;
-const BACKGROUND_PATHS = [
-  "/api/v1/notifications/unread-count",
-  // The bus board refreshes itself every 30 seconds (#2894).
-  "/api/v1/transport/admin/runs",
-];
+const BACKGROUND_PATHS = ["/api/v1/notifications/unread-count"];
 
 export function isBackgroundRequest(request: {
   headers: Headers;

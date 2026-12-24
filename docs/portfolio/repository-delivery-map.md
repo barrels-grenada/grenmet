@@ -185,6 +185,7 @@ GMS or GAA.
 | `docs/architecture.md`, `docs/data-architecture.md`, `docs/privacy-policy-gap.md`, and `docs/technical-overview.md` | Architecture system of record | Active | Describe current boundaries and approved direction |
 | `docs/deployment.md` and `docs/infrastructure.md` | Delivery and cutover references | Active | Require environment owner and release authorization |
 | `docs/design`, `docs/design-system.md`, `docs/design-workflow.md`, `docs/email-design.md`, `docs/env.md`, and `docs/env-reference.md` (generated environment variable reference) | Cross-cutting engineering references | Active | Preserve brand and configuration boundaries |
+| `docs/PRODUCT.md` | Product principles for every screen and route | Active reference | Record a gap as work to close; the owner approves a changed principle |
 | `docs/quality-score.md` and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
 | `docs/security` | Security audits that back `docs/security.md` (account-required audit, #4067) | Active | Re-run the audit when an anonymous write route is added or removed |
 | `docs/legal` | Third-party licence notices and the proposed licence gate | Draft | Owner and lawyer review (#934) before public use |

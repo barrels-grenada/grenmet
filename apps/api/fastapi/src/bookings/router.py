@@ -50,7 +50,6 @@ from src.turnstile import (
     VerificationFailedError,
     VerificationRetryError,
     check_turnstile,
-    require_turnstile,
 )
 from src.utils.datetime import utc_now
 
@@ -241,16 +240,35 @@ async def create_my_organisation(
 ) -> Any:
     require_permission(current_user=user, permission_key=signup.BOOKINGS_ACCESS_KEY)
     require_verified_email(user, "create a business")
+    request_body = payload.model_dump(mode="json", exclude={"turnstile_token"})
+    # Cloudflare is asked before the claim, never inside it (#2842), and only for a key
+    # the server has no answer for: tokens are single-use, so a retry after a lost
+    # response replays its stored receipt instead. The handler only judges the answer.
+    # A second request at the same moment, whose token Cloudflare refuses because the
+    # first used it, waits at the claim and gets the first one's answer.
+    turnstile_policy = signup.signup_turnstile_policy()
+    organisation_id = signup.organisation_id_for(user.id, idempotency_key)
+    stored = await idempotency.find_stored(
+        session,
+        scope=signup.SIGNUP_SCOPE,
+        organisation_id=organisation_id,
+        key=idempotency_key,
+        request_body=request_body,
+    )
+    outcome = (
+        None
+        if stored is not None
+        else await check_turnstile(
+            request, payload.turnstile_token, turnstile_policy, session=session
+        )
+    )
     organisation = await signup.prepare_organisation(
         session, user=user, key=idempotency_key, name=payload.name
     )
 
     async def create_once() -> tuple[int, dict[str, Any]]:
-        # Turnstile tokens are single-use: the check runs only for a key the server has
-        # not seen. A failed check is not stored and releases the key.
-        await require_turnstile(
-            request, payload.turnstile_token, signup.signup_turnstile_policy()
-        )
+        if outcome is not TurnstileOutcome.PASSED:
+            raise VerificationFailedError
         body = await signup.create_business(
             session, user=user, organisation=organisation, payload=payload
         )
@@ -261,7 +279,7 @@ async def create_my_organisation(
         scope=signup.SIGNUP_SCOPE,
         organisation_id=organisation.id,
         key=idempotency_key,
-        request_body=payload.model_dump(mode="json", exclude={"turnstile_token"}),
+        request_body=request_body,
         handler=create_once,
     )
     await session.commit()
@@ -2271,19 +2289,49 @@ async def create_public_booking(
         public.logger.info("Booking honeypot tripped; dropped")
         return public.decoy_receipt(profile, payload)
 
+    request_body = payload.model_dump(
+        mode="json", exclude={"turnstile_token", "website", "email_proof"}
+    )
+    # Cloudflare is asked before the claim, never inside it (#2842), and only for a key
+    # the server has no answer for: tokens are single-use, so a client retrying after a
+    # lost response replays its stored receipt instead of failing a second verification.
+    # The handler only judges the answer. A second request at the same moment, whose
+    # token Cloudflare refuses because the first used it, waits at the claim and gets
+    # the first one's receipt; if the first fails, the second judges its own answer.
+    stored = await idempotency.find_stored(
+        session,
+        scope="bookings.create",
+        organisation_id=profile.organisation_id,
+        key=idempotency_key,
+        request_body=request_body,
+    )
+    outcome = (
+        None
+        if stored is not None
+        else await check_turnstile(
+            request, payload.turnstile_token, policy, session=session
+        )
+    )
+
+    # Before the claim: an ended sign-in is revoked and committed here, and that commit
+    # must not take an unfinished claim with it (a claim without an answer blocks every
+    # retry with this key for a day).
+    payer = (
+        await optional_account(request, session, app="bookings")
+        if stored is None
+        else None
+    )
+
     async def create_once() -> tuple[int, dict[str, Any]]:
-        # Turnstile tokens are single-use, so the check runs only for a key the
-        # server has not seen: a client retrying after a lost response replays
-        # its stored receipt instead of failing a second verification. A failed
-        # check is not stored and releases the key.
-        outcome = await check_turnstile(request, payload.turnstile_token, policy)
-        if outcome is TurnstileOutcome.REJECTED:
+        if outcome is TurnstileOutcome.REJECTED or outcome is None:
+            # None cannot happen (the key had an answer and the claim won anyway): refuse
+            # rather than create without a check. A failed check is not stored and
+            # releases the key.
             raise VerificationFailedError
         unreachable = outcome is TurnstileOutcome.UNREACHABLE
         if unreachable and not payload.email_proof:
             # Cloudflare is down: only a verified emailed code stands in for it.
             raise VerificationRetryError
-        payer = await optional_account(request, session, app="bookings")
         return await public.create_booking(
             session, profile, payload, payer=payer, email_only=unreachable
         )
@@ -2293,9 +2341,7 @@ async def create_public_booking(
         scope="bookings.create",
         organisation_id=profile.organisation_id,
         key=idempotency_key,
-        request_body=payload.model_dump(
-            mode="json", exclude={"turnstile_token", "website", "email_proof"}
-        ),
+        request_body=request_body,
         handler=create_once,
     )
     await session.commit()

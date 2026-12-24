@@ -606,7 +606,7 @@ gaa-admin hosts the consolidated CAP/HR/wxwatch/wxproducts/eRegister/janitorial/
 | `CAP_API_URL` | FastAPI base URL for the consolidated CAP module |
 | `CAP_DESK_URL` | CAP warning desk URL: the destination of the retired `/cap/*` pages (HTTP 307) and of every CAP link in the portal (default `http://localhost:3010/desk`; `https://cap.${BASE_DOMAIN}/desk` in deployment) |
 | `HR_APP_URL` | Optional, gaa-admin. Origin of Barrels HR (`https://hr.barrels.gd`; staging `https://hr.staging.barrels.gd`). When set, the portal's HR dashboard shows an "Open the new HR site" link; unset hides it. Passed through Compose to gaa-admin and the API (`infra/docker/docker-compose.deploy.yml`) |
-| `JANITOR_APP_URL` | Optional janitor PWA origin. Area QR labels encode `<origin>/a/<area code>`; unset, they encode the bare code |
+| `JANITOR_APP_URL` | Janitor app origin, for gaa-admin. Area QR labels encode `<origin>` and the signed path from the API (`/a/v1.<area code>.<signature>`; the API refuses the bare code). Unset, a label has the path only: the scanner in the app reads it, a phone's camera does not, and the labels page says so |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | `true` or `false` (code default `false`): whether weather images come from object storage. The Docker image build sets it to `true` (`ARG` in `apps/web/gaa-admin/Dockerfile`), so it is build-time |
 | `WXPRODUCTS_ACCESS_TOKEN` | Only `scripts/publish-local-forecasts.mjs`: personal access token of an authorised local author. Not read by the app |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Optional browser error reporting |
@@ -660,6 +660,7 @@ GMS Pro (model meteograms for entitled organisations). No database; it calls the
 |---|---|
 | `AUTH_API_URL` / `AUTH_API_V1_STR` / `AUTH_APP_URL` | FastAPI base URL (`http://api:8000` in deployment), API prefix and the Barrels sign-in app |
 | `GMSDASH_SESSION_COOKIE_NAME` | Host-only session cookie (default `gmsdash_session`) |
+| `NEXT_PUBLIC_GMS_APP_URL` | The weather site that the warnings and forecast links open. Unset: the public site from the app catalogue |
 | `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | Worker only (not passed to the Docker service): the visitor-address pair, so the API keys the sign-in hand-off limit (`/auth/apps/gmsdash/handoff/redeem`) on the visitor and not on shared Cloudflare addresses. `TRUSTED_WEB_SECRET` is a Worker secret, the same value as the API's (32+ characters); the hops value is set in `wrangler.jsonc` (1) |
 | `GMSDASH_SSO_CLIENT_SECRET` | Same value as the API's; without it `/auth/callback` returns 503 and nobody can sign in |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` / `NEXT_PUBLIC_RELEASE` | Optional error reporting |
@@ -789,6 +790,12 @@ An operator opt-in for the staging API container only; it is not in the deploy w
 | Variable | Description |
 | --- | --- |
 | `DEMO_SEED_ENABLED` | Set to `true` on the command line (`docker compose -p grenmet-staging exec -e DEMO_SEED_ENABLED=true api python scripts/seed_staging_demo.py --apply`) to allow the synthetic Bookings and Events demo data. Anything else, or unset, refuses. The script also refuses unless the API's own `ENVIRONMENT` is `staging`, and the configured database name must end with `_staging`, so production and local runs exit with status 2 before touching the database. Demo bookings are found by their `[demo] <key>` notes; editing those in the studio makes a re-run recreate them (possibly failing on a slot conflict). Never set it in a GitHub environment or a `.env*` file. |
+
+### Sample data (`apps/api/fastapi/scripts/seed_sample.py`)
+
+| Variable | Description |
+| --- | --- |
+| `SAMPLE_SEED_ENABLED` | Set to `true` on the command line to allow the made-up sample data on staging (`docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python scripts/seed_sample.py --apply`). Anything else, or unset, refuses. On staging the name of every database it writes to must end with `_staging`. Locally the variable is not needed, but every database must be on one server and port of the same machine. Any other `ENVIRONMENT` is refused. Never set it in a GitHub environment or a `.env*` file. |
 
 ### Scrapy script (`scripts/scrapy-wxwatch/.env.local`)
 

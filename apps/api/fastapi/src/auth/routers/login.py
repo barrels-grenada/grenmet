@@ -719,7 +719,7 @@ async def reset_password(
     _ = request
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await modern_service.peek(session, body.token, "password-reset")
-    await breached_passwords.refuse_if_breached(body.new_password)
+    await breached_passwords.refuse_if_breached(body.new_password, session=session)
     challenge = await modern_service.consume(session, body.token, "password-reset")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):
@@ -764,7 +764,7 @@ async def reset_password_and_sign_in(
     """Reset the password with the emailed link and open a session (#3085)."""
     # A made-up or spent link, or a refused password, changes nothing and keeps the link.
     peeked = await modern_service.peek(session, body.token, "password-reset")
-    await breached_passwords.refuse_if_breached(body.new_password)
+    await breached_passwords.refuse_if_breached(body.new_password, session=session)
     user = await session.get(User, peeked.user_id)
     if not user or not user.is_active or user.email != peeked.data.get("email"):
         raise AppException(ERROR_INVALID_TOKEN, 400)

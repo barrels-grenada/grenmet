@@ -1,7 +1,5 @@
 """What the hr module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
-are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -10,10 +8,25 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="hr",
+    schemas=("hr",),
+    model_modules=(
+        "src.hr.absentee.models",
+        "src.hr.dailystatus.models",
+        "src.hr.exchange.models",
+        "src.hr.leave.models",
+        "src.hr.models",
+        "src.hr.roster.models",
+        "src.hr.signatures.models",
+        "src.hr.timesheet.models",
+        "src.hr.training.models",
+        "src.hr.workflow.models",
+    ),
     # The GMS duty roster that staff notifications ask (notifications.gms hook).
     # The bootstrap defaults baseline seeds (src.baseline.setup_hooks): GAA pay
     # items and each department's default approval workflows.
     registrations=(
+        "src.hr.audit",
+        "src.hr.notifications",
         "src.hr.roster.duty",
         "src.hr.baseline_setup",
         # Public holidays for the bus calendar (src.public_holidays hook).

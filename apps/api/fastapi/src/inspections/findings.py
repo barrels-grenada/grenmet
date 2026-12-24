@@ -372,6 +372,30 @@ async def order_work(
     return finding
 
 
+async def _wait_for_the_work(session: AsyncSession, finding: Finding) -> None:
+    """Before the work is reported done nobody knows who did it, so the person who
+    repairs could check their own repair in that gap. While work orders is off no news
+    can come, so nothing waits for it."""
+    not_done = (
+        finding.status == FindingStatus.WORK_ORDERED.value
+        and finding.work_order_status not in DONE_STATUSES
+    )
+    if not (not_done or finding.work_order_unheard_id is not None):
+        return
+    if not await organisations.is_app_enabled(
+        session, organisation_id=finding.organisation_id, app_key=WORK_ORDERS_APP
+    ):
+        return
+    if not_done:
+        raise InspectionConflictError(
+            "The work order is not reported done yet. Check it after that"
+        )
+    raise InspectionConflictError(
+        "Work orders has not said yet what became of the request. Wait for that, or "
+        "ask for a work order again"
+    )
+
+
 async def close(
     session: AsyncSession,
     organisation_id: str,
@@ -382,20 +406,7 @@ async def close(
 ) -> Finding:
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if target is FindingStatus.SOLVED:
-        # Before the work is reported done nobody knows who did it, so the person who
-        # repairs could check their own repair in that gap.
-        if (
-            finding.status == FindingStatus.WORK_ORDERED.value
-            and finding.work_order_status not in DONE_STATUSES
-        ):
-            raise InspectionConflictError(
-                "The work order is not reported done yet. Check it after that"
-            )
-        if finding.work_order_unheard_id is not None:
-            raise InspectionConflictError(
-                "Work orders has not said yet what became of the request. Wait for "
-                "that, or ask for a work order again"
-            )
+        await _wait_for_the_work(session, finding)
         if user_id == finding.work_order_repaired_by:
             raise InspectionRepairerError()
     if target is FindingStatus.ACCEPTED and user_id == finding.raised_by:

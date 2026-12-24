@@ -147,7 +147,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   plausible, and a planned round may name a due time the plan had when the phone
   started, though the plan was changed or paused since; `received_late` marks a round that arrived after `late_after`.
 - An ordered finding is solved only after its work order is reported done (409
-  before that), and not by the person who repaired it (403).
+  before that), and not by the person who repaired it (403). While the product
+  `workorders` is off no such report can come, so solving does not wait for one.
 - `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once
   the work is reported done or while no order was heard of. In the second case it is
   solved only after the news that the request was refused, cancelled or done (409). Asking for a work order

@@ -5,10 +5,12 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.shown_names import name_of
 from src.inspections import execution, service
+from src.organisations.models import OrganisationApp
 from src.utils.datetime import utc_now
 from tests.inspections.test_inspections import DRAFT, Org, _asked, _hear, _local
 
@@ -162,6 +164,37 @@ async def test_findings_that_wait_for_a_check(org: Org) -> None:
     (row,) = await waiting()
     assert (row["id"], row["awaiting_check"]) == (finding, True)
     assert row["work_order_repaired_by_name"] == name_of(org.inspector)
+
+
+async def _work_orders(org: Org, enabled: bool) -> None:
+    await org.db.execute(
+        update(OrganisationApp)
+        .where(
+            OrganisationApp.organisation_id == org.id,
+            OrganisationApp.app_key == "workorders",
+        )
+        .values(enabled=enabled)
+    )
+    await org.db.commit()
+
+
+async def test_solving_does_not_wait_while_work_orders_is_off(org: Org) -> None:
+    note = {"note": "Swept and checked"}
+    # One is asked for, one was asked for and opened again without an answer.
+    (_, asked), (_, unheard) = await _asked(org), await _asked(org)
+    await org.call("POST", f"{unheard}/not-solved", note)
+    # One repaired by the owner, sent back to work since.
+    mended, repaired = await _asked(org)
+    await _hear(org, mended, "done", 1, repaired_by=org.owner.id)
+    await _hear(org, mended, "in_progress", 2)
+    for path in (asked, unheard, repaired):
+        await org.call("POST", f"{path}/solve", note, status=409)
+    await _work_orders(org, enabled=False)
+    for path in (asked, unheard):
+        solved = await org.call("POST", f"{path}/solve", note)
+        assert solved["status"] == "solved"
+    # Who repaired it still cannot check it.
+    await org.call("POST", f"{repaired}/solve", note, status=403)
 
 
 async def test_places_to_suggest(org: Org) -> None:

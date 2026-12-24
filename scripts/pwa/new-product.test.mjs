@@ -32,6 +32,7 @@ const TEXT = /\.(?:py|md|json|tsx?|mjs|css)$/u;
 const TAKEN = /already used by .*hr\/register\.py/u;
 const BUILT_ON = /builds on the product's first migration/u;
 const UNCOMMITTED = /not committed/u;
+const NO_GIT = /git does not work/u;
 const EDITED = /Nothing was removed[\s\S]*config\.py \(app-setting\)/u;
 const NOT_THERE = /which is not there/u;
 const IN_DEV = /REMOVED_PRODUCTS/u;
@@ -184,7 +185,12 @@ test("refuses a name that is no plain word, or that something already has", (t) 
   }
   for (const extra of [
     ["--site", 'https://x"+print(1)+"y.gd'],
+    ["--site", "https://trial.example.com"],
+    ["--site", "https://notbarrels.gd"],
+    ["--site", "https://salesbus.barrels.gd"],
     ["--title", "Two\nlines"],
+    ["--title", "Two\u2028lines"],
+    ["--title", "Park */ code() /* x"],
   ]) {
     assert.throws(() => plan(root, extra), UsageError, extra[0]);
   }
@@ -266,6 +272,21 @@ test("removal keeps uncommitted work and anything that reached dev", (t) => {
   );
   assert.throws(() => removeProduct(removal(root)), UNCOMMITTED);
   git(root, "checkout", "--", migration);
+  // A settings file git ignores is lost for good as well; what a build made is not.
+  writeFileSync(join(root, ".gitignore"), ".env*\nout/\n");
+  mkdirSync(join(root, "apps/pwa/trial/out"));
+  writeFileSync(join(root, "apps/pwa/trial/out/index.html"), "");
+  const settings = join(root, "apps/pwa/trial/.env.local");
+  writeFileSync(settings, "A=1\n");
+  assert.throws(() => removeProduct(removal(root)), UNCOMMITTED);
+  rmSync(settings);
+  // Without an answer from git nothing is deleted.
+  const gitHead = join(root, ".git/HEAD");
+  const pointer = readFileSync(gitHead, "utf8");
+  writeFileSync(gitHead, "broken");
+  assert.throws(() => removeProduct(removal(root, ["--discard"])), NO_GIT);
+  assert.ok(existsSync(join(root, "apps/pwa/trial")));
+  writeFileSync(gitHead, pointer);
   removeProduct(removal(root));
 });
 
@@ -310,7 +331,9 @@ test("the new app is locked to the same packages as the app it copies", () => {
 test("the API client is built after it is generated, for a new app and a removal", async (t) => {
   t.mock.method(console, "log", () => undefined);
   const root = fixture(t);
-  mkdirSync(join(root, API), { recursive: true });
+  const stale = join(root, "packages/api-client/dist/gen/gone.js");
+  mkdirSync(join(stale, ".."), { recursive: true });
+  writeFileSync(stale, "");
   writeFileSync(
     join(root, "pnpm-lock.yaml"),
     "importers:\n\n  apps/pwa/salesbus:\n    next: 1\n\npackages:\n"
@@ -324,6 +347,7 @@ test("the API client is built after it is generated, for a new app and a removal
     return seen;
   };
   const afterRemoval = await commands();
+  assert.equal(existsSync(stale), false);
   createProduct(plan(root));
   for (const seen of [await commands(), afterRemoval]) {
     const generated = seen.indexOf("pnpm generate:api-client");

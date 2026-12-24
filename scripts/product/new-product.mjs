@@ -43,7 +43,8 @@ const QUOTED = /["']([^"']+)["']/gu;
 // What PostgreSQL reserves (pg_get_keywords, catcode R and T).
 const SQL_WORDS =
   "all analyse analyze and any array asc asymmetric authorization binary both case cast check collate collation column concurrently constraint create cross default deferrable desc distinct else end except false fetch for foreign freeze from full grant group having ilike initially inner intersect into isnull join lateral leading left like limit localtime localtimestamp natural not notnull null offset only order outer overlaps placing primary references returning right select similar some symmetric table tablesample then trailing true union unique user using variadic verbose when where window with";
-const HOST = /^[a-z0-9][a-z0-9.-]*[a-z0-9]$/u;
+// The address receives sign-in codes, so it is always on our own domain.
+const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+barrels\.gd$/u;
 const CONTROL = /\p{Cc}/u;
 const DATE_LENGTH = "2027-01-01".length;
 // Python keywords, SQL words and folder names that would break or confuse.
@@ -122,8 +123,12 @@ export function readOptions(argv, today = new Date()) {
   const plan = readAppOptions(argv.filter((flag) => flag !== "--no-generate"));
   if (!HOST.test(new URL(plan.site).host)) {
     throw new UsageError(
-      "--site must be a plain address, such as https://park.barrels.gd."
+      "--site must be an address on barrels.gd, such as https://park.barrels.gd."
     );
+  }
+  const config = `${API}/src/auth/config.py`;
+  if (readFileSync(join(plan.root, config), "utf8").includes(plan.site)) {
+    throw new UsageError(`${plan.site} belongs to another app (${config}).`);
   }
   if (CONTROL.test(plan.title + plan.short)) {
     throw new UsageError("--title and --short must be one line.");
@@ -240,7 +245,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     }
     console.log(`\n${handSteps(plan)}`);
     console.log(
-      `\nTry it: pnpm dev:pwa:${plan.name}. Undo it: node scripts/product/remove-product.mjs ${plan.name} --discard`
+      `\nTry it: pnpm dev:pwa:${plan.name}. Undo it: node scripts/product/remove-product.mjs ${plan.name} (with --discard while its files are not committed; that deletes them for good).`
     );
   } catch (error) {
     if (error instanceof UsageError) {

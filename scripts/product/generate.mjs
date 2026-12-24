@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { REFERENCE } from "./phone-app.mjs";
@@ -121,10 +121,21 @@ export async function generate(plan, own = [], run = runCommand) {
     step("API client", () => run(plan, ["pnpm", "generate:api-client"])),
     step("API route list", () => run(plan, ["pnpm", "generate:api-routes"])),
   ]);
-  // The apps read the built client (its dist folder), not the generated source.
-  await step("API client build", () =>
-    run(plan, ["pnpm", "--filter", "@barrelsgd/api-client", "run", "build"])
-  );
+  // The apps read the built client (its dist folder), not the generated source. The
+  // build only adds files, so what it made for a product that is gone is cleared first.
+  await step("API client build", () => {
+    rmSync(join(plan.root, "packages/api-client/dist/gen"), {
+      force: true,
+      recursive: true,
+    });
+    return run(plan, [
+      "pnpm",
+      "--filter",
+      "@barrelsgd/api-client",
+      "run",
+      "build",
+    ]);
+  });
   if (exists) {
     await step("app layout", () =>
       run(plan, ["pnpm", "exec", "biome", "check", "--write", app])

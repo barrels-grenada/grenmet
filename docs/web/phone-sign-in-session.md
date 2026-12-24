@@ -30,10 +30,12 @@ ADR-0061 (tokens), ADR-0086 (one front door, 30 days on the phone).
 | Who is signed in | id, email | id, email | id, email, full name | id, email, full name |
 | Id kept on the phone (`<app>.owner`) | no | no | no | yes, to open without signal |
 | Refuses a sign-in it will not keep (`discard`) | no | no | yes | yes |
+| Sign-out empties the screen | after the server answered | the same | the same | before the server is asked, so that a late answer finds nobody |
 | Told after every renewal | no | no | no | yes (`onPerson`), and the server clock |
 | Storage it accepts | get, set, remove | also lists keys, for the sweep of stored sales | get, set, remove | get, set, remove |
 
-Shop Keeper's class is Salesbus's with other names, `userId()` and the key listing.
+Shop Keeper's class is Salesbus's with other names, `userId()`, the key listing
+and an exported `browserSessionStorage`.
 The rest of the text differences between those two are comments.
 
 ### Why the second window behaves in two ways

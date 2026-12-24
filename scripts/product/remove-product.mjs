@@ -24,6 +24,7 @@ import { removed, write } from "./registrations.mjs";
 
 const RECORD = (name) => `apps/api/fastapi/src/${name}/product.json`;
 const NAME = /^[a-z][a-z0-9]{2,17}$/u;
+const ENV_FILE = /\/\.env[^/]*$/u;
 const DEV_REF = "+refs/heads/dev:refs/remotes/origin/dev";
 const VERSIONS = "apps/api/fastapi/alembic/versions";
 const PWA_ROW = "| `apps/pwa/<app>/AGENTS.md` |";
@@ -76,6 +77,20 @@ function git(root, ...args) {
   return spawnSync("git", args, { cwd: root, encoding: "utf8" });
 }
 
+/** What would be lost: work that is not committed, and settings files git ignores. */
+function unsaved(plan) {
+  const { status, stdout } = git(
+    plan.root,
+    ...["status", "--porcelain", "--ignored", "--", ...ownPaths(plan)]
+  );
+  if (status !== 0) {
+    throw new UsageError("git could not say what is not committed.");
+  }
+  return stdout
+    .split("\n")
+    .filter((line) => line && (!line.startsWith("!!") || ENV_FILE.test(line)));
+}
+
 /** Throws unless the product can go without losing records or work. */
 function assertRemovable(plan) {
   const next = migrations(plan.root).filter(({ downs }) =>
@@ -86,7 +101,12 @@ function assertRemovable(plan) {
       `${next[0].path} builds on the product's first migration. Take that out first.`
     );
   }
-  if (git(plan.root, "rev-parse", "--git-dir").status !== 0) return;
+  if (git(plan.root, "rev-parse", "--git-dir").status !== 0) {
+    if (!existsSync(join(plan.root, ".git"))) return;
+    throw new UsageError(
+      "git does not work in this folder, so it is not certain that nothing would be lost."
+    );
+  }
   // Only a fresh look says whether it is in dev.
   if (
     git(plan.root, "remote", "get-url", "origin").status === 0 &&
@@ -115,13 +135,10 @@ function assertRemovable(plan) {
       `${plan.name} is in dev, so a database may hold its records. See REMOVED_PRODUCTS in apps/api/fastapi/src/module_layers.py.`
     );
   }
-  const open = git(
-    plan.root,
-    ...["status", "--porcelain", "--", ...ownPaths(plan)]
-  ).stdout;
-  if (open.trim() && !plan.discard) {
+  const open = unsaved(plan);
+  if (open.length > 0 && !plan.discard) {
     throw new UsageError(
-      `These are not committed and would be lost:\n${open}Commit them, or add --discard.`
+      `These are not committed and would be lost:\n${open.join("\n")}\nCommit them, or add --discard.`
     );
   }
 }

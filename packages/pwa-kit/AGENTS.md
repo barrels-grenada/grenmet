@@ -23,6 +23,7 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   - `report-error.ts`: a `pwa:error` window event with the area and the
     error's class name only. Apps re-export it from their own
     `src/lib/report-error.ts`.
+  - `phone-session.ts`, `call-errors.ts`: the signed-in session every new app and Salesbus use, and the call errors it reads (`docs/web/phone-sign-in-session.md`).
   - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
   - `install-hint.tsx`: the offer to install, shown only after the app has

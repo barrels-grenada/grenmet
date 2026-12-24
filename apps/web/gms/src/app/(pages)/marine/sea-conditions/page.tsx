@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
 import { UnavailableNotice } from "@/components/pages/unavailable-notice";
-import { fetchSatelliteLatest, modelMap } from "@/lib/satellite";
+import { feedToCome, fetchSatelliteLatest, modelMap } from "@/lib/satellite";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +20,9 @@ export const metadata = {
 const HEIGHT = { places: 2, quantity: "height" } as const;
 
 export default async function SeaConditionsPage() {
-  const { images } = await fetchSatelliteLatest();
-  const waves = modelMap(images, "waves");
+  const pictures = await fetchSatelliteLatest();
+  const waves = modelMap(pictures.images, "waves");
+  const toCome = feedToCome(pictures, "waves");
   return (
     <>
       <PageHeader
@@ -33,7 +34,18 @@ export default async function SeaConditionsPage() {
           <ModelMap image={waves} kind="waves" />
         </PageSection>
       ) : (
-        <UnavailableNotice product="The wave map" />
+        <PageSection>
+          {toCome ? (
+            <p
+              className="ui-card text-body-base leading-body-base p-4"
+              role="status"
+            >
+              {toCome}
+            </p>
+          ) : (
+            <UnavailableNotice product="The wave map" />
+          )}
+        </PageSection>
       )}
       <PageSection heading="Sea state scale">
         <InfoTable

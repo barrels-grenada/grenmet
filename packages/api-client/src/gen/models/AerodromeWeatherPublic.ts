@@ -21,6 +21,15 @@ export type AerodromeWeatherPublic = {
    */
   last_metar_at?: string | null;
   /**
+   * @description False when the observations could not be read: a null `metar` then does not mean that none was made.
+   * @default true
+   */
+  metar_readable?: boolean;
+  /**
+   * @description The server's time of this answer. Count the age of a report from it, not from the clock of the reader's computer.
+   */
+  as_of?: string | null;
+  /**
    * @description The current issued TAF or AMD; null when none is current.
    */
   taf: AerodromeReportPublic | null;

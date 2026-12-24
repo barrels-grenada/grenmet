@@ -48,14 +48,15 @@ async def public_weather(
     """The current reports of TGPY and, when allowed, their summary. Naive UTC times."""
     now = now or utc_now()
     taf = await _current_taf(session, now)
-    metar = await _current_metar(now)
+    latest = await aerodrome_reports.latest(AERODROME, now)
+    metar = _current_metar(latest.report, now)
     status, summary = await request_summary(session, taf=taf, metar=metar, now=now)
     return AerodromeWeatherPublic(
         aerodrome=AERODROME,
         metar=metar,
-        last_metar_at=(
-            None if metar else await aerodrome_reports.last_observed(AERODROME, now)
-        ),
+        last_metar_at=_last_time(latest) if metar is None else None,
+        metar_readable=latest.readable,
+        as_of=now,
         taf=taf,
         summary_status=status,
         summary=summary,
@@ -76,8 +77,14 @@ async def _current_taf(
     return None
 
 
-async def _current_metar(now: datetime) -> AerodromeReportPublic | None:
-    report = await aerodrome_reports.nearest(AERODROME, now)
+def _last_time(latest: aerodrome_reports.Latest) -> datetime | None:
+    # A report at the edge of the window can have stopped being current.
+    return latest.report.observed_at if latest.report else latest.last_observed_at
+
+
+def _current_metar(
+    report: aerodrome_reports.AerodromeReport | None, now: datetime
+) -> AerodromeReportPublic | None:
     if report is None or report.observed_at + METAR_VALID <= now:
         return None
     return AerodromeReportPublic(

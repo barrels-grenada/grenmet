@@ -27,6 +27,16 @@ export const aerodromeWeatherPublicSchema = z.object({
    */
   last_metar_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
+   * Metar Readable
+   * False when the observations could not be read: a null `metar` then does not mean that none was made.
+   */
+  metar_readable: z.boolean().optional().default(true),
+  /**
+   * As Of
+   * The server's time of this answer. Count the age of a report from it, not from the clock of the reader's computer.
+   */
+  as_of: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * The current issued TAF or AMD; null when none is current.
    */
   taf: z.union([aerodromeReportPublicSchema, z.null().nullable()]),

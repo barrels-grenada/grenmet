@@ -51,6 +51,7 @@ const RE_LEFT_TWO = /Not compared: visibility, weather/u;
 const RE_AGREES = /The TAF agrees with this report/u;
 const RE_METAR_NOW = /METAR TGPY 241500Z/u;
 const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
+const RE_AGE = /min ago$/u;
 const RE_MISSING = /^No current report: no METAR or SPECI/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
@@ -149,6 +150,8 @@ const NO_WEATHER = {
   taf: null,
 };
 let weather: Record<string, unknown> = NO_WEATHER;
+/** How far the server's clock is ahead of this computer's, in milliseconds. */
+let serverAhead = 0;
 let me = "bob";
 let orgs: unknown[] = [ORG];
 let askedFor: (string | null)[] = [];
@@ -172,7 +175,10 @@ const server = setupServer(
     `${BASE}/api/v1/aviationmet/public/aerodrome-weather`,
     ({ request }) => {
       noteRead(request);
-      return HttpResponse.json(weather);
+      return HttpResponse.json({
+        as_of: new Date(Date.now() + serverAhead).toISOString(),
+        ...weather,
+      });
     }
   ),
   http.get(`${BASE}/api/v1/aviationmet/org/access/me`, () =>
@@ -233,6 +239,7 @@ afterEach(() => {
   cleanup();
   keys = ALL_KEYS;
   weather = NO_WEATHER;
+  serverAhead = 0;
   me = "bob";
   orgs = [ORG];
   askedFor = [];
@@ -368,6 +375,44 @@ describe("TafDesk what stands beside the form", () => {
     for (const box of screen.getAllByLabelText("Wind speed (kt)")) {
       expect(box).toHaveValue("");
     }
+  });
+
+  it("counts the age from the server's time, not from a slow clock here", async () => {
+    serverAhead = 40 * 60_000;
+    const text = "METAR TGPY 241500Z 09012KT 9999 SCT020 29/23 Q1014=";
+    weather = {
+      ...NO_WEATHER,
+      metar: { reported_at: minutes(-20.5), text, valid_until: minutes(69.5) },
+    };
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(await screen.findByText("1 h 0 min ago")).toBeVisible();
+  });
+
+  it("shows no age when the answer has no server time", async () => {
+    weather = {
+      ...NO_WEATHER,
+      as_of: undefined,
+      metar: {
+        reported_at: minutes(-20),
+        text: "METAR TGPY 241500Z 09012KT 9999 SCT020 29/23 Q1014=",
+        valid_until: minutes(70),
+      },
+    };
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(await screen.findByText(RE_METAR_NOW)).toBeVisible();
+    expect(screen.queryByText(RE_AGE)).toBeNull();
+  });
+
+  it("does not call a report missing when the store could not be read", async () => {
+    weather = { ...NO_WEATHER, metar_readable: false };
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(
+      await screen.findByText("The latest report could not be read just now.")
+    ).toBeVisible();
+    expect(screen.queryByText(RE_MISSING)).toBeNull();
   });
 
   it("does not show a report that is no longer current", async () => {

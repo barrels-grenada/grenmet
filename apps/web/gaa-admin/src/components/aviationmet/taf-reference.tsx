@@ -14,7 +14,10 @@ const MINUTE_MS = 60_000;
  * The page makes these reads by itself, so they do not keep a session alive. The
  * generated type leaves headers out, because the route itself names none.
  */
-const READ: object = { headers: BACKGROUND_READ };
+const READ: object = {
+  // Not a copy that the browser kept: its server time would be up to a minute old.
+  headers: { ...BACKGROUND_READ, "cache-control": "no-cache" },
+};
 
 /** How old a report is, in words. It is never shown without this. */
 export function reportAge(observedAt: string, now: Date): string {
@@ -24,6 +27,20 @@ export function reportAge(observedAt: string, now: Date): string {
   if (minutes < 1) return "less than a minute ago";
   if (minutes < 60) return `${minutes} min ago`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`;
+}
+
+/**
+ * The time by the server: its own time in the answer, and what has passed here since.
+ * A desk clock that is wrong then gives no wrong age. Null when the answer has none.
+ */
+function serverTime(
+  data: AerodromeWeatherPublic | undefined,
+  readAt: number,
+  now: Date
+): Date | null {
+  if (!data?.as_of) return null;
+  const since = Math.max(0, now.getTime() - readAt);
+  return new Date(Date.parse(data.as_of) + since);
 }
 
 /** The report while it counts as current; the API says until when. */
@@ -43,6 +60,15 @@ function Coded({ children }: { children: string }) {
   );
 }
 
+/** No age at all rather than a wrong one. */
+function Age({ now, observedAt }: { now: Date | null; observedAt: string }) {
+  return now ? (
+    <>
+      , <strong>{reportAge(observedAt, now)}</strong>
+    </>
+  ) : null;
+}
+
 /**
  * No report to write from: said aloud, with since when, so that a METAR that did not
  * come is noticed. The age stands outside the alert, or it would be read each minute.
@@ -53,7 +79,7 @@ function MissingReport({
   unread,
 }: {
   last: string | null;
-  now: Date;
+  now: Date | null;
   /** The read failed, so a report may exist. */
   unread: boolean;
 }) {
@@ -66,8 +92,8 @@ function MissingReport({
       </p>
       {last ? (
         <p>
-          The last one {unread ? "read " : ""}was observed {formatDesk(last)},{" "}
-          <strong>{reportAge(last, now)}</strong>.
+          The last one {unread ? "read " : ""}was observed {formatDesk(last)}
+          <Age now={now} observedAt={last} />.
         </p>
       ) : null}
       {last || unread ? null : (
@@ -95,14 +121,15 @@ function LatestReport({ now }: { now: Date }) {
   if (read.isPending && !failed) {
     return <p role="status">Reading the latest report…</p>;
   }
-  const report = currentReport(read.data, now);
+  const known = serverTime(read.data, read.dataUpdatedAt, now);
+  const report = currentReport(read.data, known ?? now);
   if (report) {
     return (
       <>
         <Coded>{report.text}</Coded>
         <p className="text-sm">
-          Observed {formatDesk(report.reported_at)},{" "}
-          <strong>{reportAge(report.reported_at, now)}</strong>.
+          Observed {formatDesk(report.reported_at)}
+          <Age now={known} observedAt={report.reported_at} />.
         </p>
         {failed ? (
           <p className="text-sm" role="alert">
@@ -115,8 +142,8 @@ function LatestReport({ now }: { now: Date }) {
   return (
     <MissingReport
       last={read.data?.metar?.reported_at ?? read.data?.last_metar_at ?? null}
-      now={now}
-      unread={failed}
+      now={known}
+      unread={failed || read.data?.metar_readable === false}
     />
   );
 }

@@ -1,6 +1,5 @@
 """GET /aviationmet/public/aerodrome-weather: public, raw reports always, summary only when on."""
 
-import json
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 
@@ -12,7 +11,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
-from src.aerodrome_reports import AerodromeReport
+from src.aerodrome_reports import AerodromeReport, Latest
 from src.aviationmet import summary, summary_client, summary_store
 from src.aviationmet.config import aviationmet_settings
 from src.aviationmet.schemas_summary import SummaryText
@@ -30,6 +29,9 @@ pytestmark = pytest.mark.asyncio
 URL = "/api/v1/aviationmet/public/aerodrome-weather"
 METAR = "METAR TGPY 191600Z 06012KT 9999 FEW018 SCT100 28/23 Q1013 NOSIG="
 
+#: The fixture below replaces it.
+_UNPATCHED_LATEST = aerodrome_reports.latest
+
 
 @pytest.fixture(autouse=True)
 def station(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -38,12 +40,12 @@ def station(monkeypatch: pytest.MonkeyPatch) -> None:
     # valid_until move between two reads and flaked the equality assertions.
     observed_at = utc_now() - timedelta(minutes=20)
 
-    async def nearest(station: str, at: datetime) -> AerodromeReport | None:
+    async def latest(station: str, at: datetime) -> Latest:
         assert station == "TGPY"
         del at  # the report time is fixed above, not derived from the request clock
-        return AerodromeReport(station=station, observed_at=observed_at, text=METAR)
+        return Latest(AerodromeReport(station, observed_at, METAR))
 
-    monkeypatch.setattr(aerodrome_reports, "nearest", nearest)
+    monkeypatch.setattr(aerodrome_reports, "latest", latest)
     client = FakeAsyncRedis(decode_responses=True)
     monkeypatch.setattr(summary_store, "_get_client", lambda: client)
     monkeypatch.setattr(
@@ -108,6 +110,10 @@ async def test_off_by_default_returns_the_raw_reports_and_no_summary(
     assert body["taf"]["text"].startswith("TAF TGPY ")
     assert body["metar"]["text"] == METAR
     assert body["last_metar_at"] is None
+    # The server's time, so that a reader's wrong clock gives no wrong age.
+    assert abs(
+        utc_now() - datetime.fromisoformat(body["as_of"]).replace(tzinfo=None)
+    ) < (timedelta(minutes=1))
     assert body["summary"] is None
     assert body["summary_status"] == "off"
     assert spy.calls == 0
@@ -197,30 +203,41 @@ async def test_no_current_taf_means_no_summary(
     assert spy.calls == 0
 
 
-@pytest.mark.usefixtures("db_async")
 async def test_an_old_metar_is_not_current(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    observed = naive_utc(2026, 12, 24, 13, 0)
+    # Too old in the window, and older than the window: the time only, never the text.
+    for found in (
+        Latest(AerodromeReport("TGPY", observed, METAR)),
+        Latest(last_observed_at=observed),
+    ):
+
+        async def latest(
+            _station: str, _at: datetime, answer: Latest = found
+        ) -> Latest:
+            return answer
+
+        monkeypatch.setattr(aerodrome_reports, "latest", latest)
+        body = await summary.public_weather(
+            db_async, now=observed + timedelta(minutes=91)
+        )
+        assert body.metar is None
+        assert body.last_metar_at == observed
+        assert body.metar_readable
+        assert METAR not in body.model_dump_json()
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_a_store_that_cannot_be_read_is_not_a_missing_report(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def old(station: str, at: datetime) -> AerodromeReport | None:
-        del at
-        return AerodromeReport(
-            station=station, observed_at=utc_now() - timedelta(hours=2), text=METAR
-        )
-
-    monkeypatch.setattr(aerodrome_reports, "nearest", old)
-    observed = naive_utc(2026, 12, 24, 13, 0)
-
-    async def last(station: str, at: datetime) -> datetime | None:
-        del at
-        assert station == "TGPY"
-        return observed
-
-    monkeypatch.setattr(aerodrome_reports, "last_observed", last)
+    monkeypatch.setattr(aerodrome_reports, "latest", _UNPATCHED_LATEST)
+    monkeypatch.setattr(aerodrome_reports, "_latest_source", None)
     body = (await async_client.get(URL)).json()
     assert body["metar"] is None
-    # Since when it is missing, and nothing of what the old report said.
-    assert body["last_metar_at"] == "2026-12-24T13:00:00Z"
-    assert METAR not in json.dumps(body)
+    assert body["last_metar_at"] is None
+    assert body["metar_readable"] is False
 
 
 @pytest.mark.usefixtures("flag_on")

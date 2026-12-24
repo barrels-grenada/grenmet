@@ -39,20 +39,32 @@ class AerodromeReport:
 #: ``(station, at)`` to the report nearest ``at`` (naive UTC), or ``None``.
 Source = Callable[[str, datetime], Awaitable[AerodromeReport | None]]
 
-#: ``(station, at)`` to the observation time of the last report up to ``at`` (naive UTC).
-LastSource = Callable[[str, datetime], Awaitable[datetime | None]]
+
+@dataclass(frozen=True)
+class Latest:
+    """What is known now. ``readable`` false: the store could not be read, so a missing
+    report says nothing about the station."""
+
+    report: AerodromeReport | None = None
+    #: Naive UTC, only without a report: when the last one was observed. Never its
+    #: text, so that an old report is not mistaken for a current one.
+    last_observed_at: datetime | None = None
+    readable: bool = True
+
+
+LatestSource = Callable[[str, datetime], Awaitable[Latest]]
 
 _source: Source | None = None
-_last_source: LastSource | None = None
+_latest_source: LatestSource | None = None
 
 
-def register(source: Source, last: LastSource | None = None) -> None:
+def register(source: Source, latest: LatestSource | None = None) -> None:
     """Install the one source of aerodrome reports."""
-    global _last_source, _source
+    global _latest_source, _source
     if _source is not None and _source is not source:
         raise ValueError("Aerodrome reports already have a source")
     _source = source
-    _last_source = last
+    _latest_source = latest
 
 
 async def nearest(station: str, at: datetime) -> AerodromeReport | None:
@@ -62,10 +74,8 @@ async def nearest(station: str, at: datetime) -> AerodromeReport | None:
     return await _source(station, at)
 
 
-async def last_observed(station: str, at: datetime) -> datetime | None:
-    """When ``station`` last reported up to ``at`` (naive UTC), to say since when a
-    report is missing. ``None`` when not known. It gives no text: an old report must
-    not be mistaken for a current one."""
-    if _last_source is None:
-        return None
-    return await _last_source(station, at)
+async def latest(station: str, at: datetime) -> Latest:
+    """The report nearest ``at`` (naive UTC), or since when there is none."""
+    if _latest_source is None:
+        return Latest(readable=False)
+    return await _latest_source(station, at)

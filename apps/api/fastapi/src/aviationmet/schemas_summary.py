@@ -79,6 +79,20 @@ class AerodromeWeatherPublic(BaseModel):
             "Null too when none of the last 30 days is known."
         ),
     )
+    metar_readable: bool = Field(
+        default=True,
+        description=(
+            "False when the observations could not be read: a null `metar` then does "
+            "not mean that none was made."
+        ),
+    )
+    as_of: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "The server's time of this answer. Count the age of a report from it, not "
+            "from the clock of the reader's computer."
+        ),
+    )
     taf: AerodromeReportPublic | None = Field(
         description="The current issued TAF or AMD; null when none is current."
     )

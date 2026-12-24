@@ -1,12 +1,13 @@
 """The Met Service's observations as the source of aerodrome reports (#2888)."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from src import aerodrome_reports, alert_sources
-from src.aerodrome_reports import AerodromeReport
+from src.aerodrome_reports import AerodromeReport, Latest
 from src.aviation_reports import aerodrome_reports as source
 from src.aviation_reports.observations import (
     ObservationKind,
@@ -22,7 +23,7 @@ pytestmark = pytest.mark.asyncio
 async def test_aviation_reports_is_the_registered_source() -> None:
     run_registrations()
     assert aerodrome_reports._source is source.nearest_report
-    assert aerodrome_reports._last_source is source.last_observed
+    assert aerodrome_reports._latest_source is source.latest_report
 
 
 async def test_no_source_means_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -146,31 +147,55 @@ async def test_nearest_report_survives_a_weather_database_failure(
     assert await source.nearest_report("TGPY", naive_utc(2026, 11, 26, 14, 10)) is None
 
 
-async def test_last_observed_is_the_newest_time_with_a_report(
+async def test_the_latest_read_gives_the_report_or_the_time_of_the_last(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    asked: list[object] = []
+
     async def fake_list(_session: object, **kwargs: object) -> list[ObservationRecord]:
-        assert kwargs["end"] == datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
-        if kwargs["kind"] == "SPECI":
-            return [
-                _row("SPECI", datetime(2026, 11, 26, 14, 12, tzinfo=UTC), "SPECI 1412")
-            ]
-        return [
+        asked.append(kwargs["start"])
+        start = kwargs["start"]
+        assert isinstance(start, datetime)
+        rows = [
             _row("METAR", datetime(2026, 11, 26, 15, 0, tzinfo=UTC), None),
+            _row("SPECI", datetime(2026, 11, 26, 14, 12, tzinfo=UTC), "SPECI 1412"),
             _row("METAR", datetime(2026, 11, 26, 14, 0, tzinfo=UTC), "METAR 1400"),
         ]
+        return [
+            row
+            for row in rows
+            if row.kind == kwargs["kind"]
+            and row.observed_at is not None
+            and row.observed_at >= start
+        ]
 
-    at = naive_utc(2026, 11, 26, 18, 0)
     _weather_session(monkeypatch)
     monkeypatch.setattr(source, "list_observations", fake_list)
-    assert await source.last_observed("TGPY", at) == naive_utc(2026, 11, 26, 14, 12)
+    near = await source.latest_report("TGPY", naive_utc(2026, 11, 26, 14, 20))
+    observed = naive_utc(2026, 11, 26, 14, 12)
+    assert near == Latest(AerodromeReport("TGPY", observed, "SPECI 1412"))
+    assert len(asked) == 2  # A report is there, so the last one is not looked for.
 
-    async def broken(_session: object, **_kwargs: object) -> list[ObservationRecord]:
-        raise OSError("connection refused")
+    late = await source.latest_report("TGPY", naive_utc(2026, 11, 26, 18, 0))
+    assert late == Latest(last_observed_at=observed)
 
-    monkeypatch.setattr(source, "list_observations", broken)
-    assert await source.last_observed("TGPY", at) is None
+
+async def test_the_latest_read_says_when_it_cannot_tell_and_never_waits_twice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    at = naive_utc(2026, 11, 26, 14, 20)
+    calls = 0
+
+    async def hangs(_session: object, **_kwargs: object) -> list[ObservationRecord]:
+        nonlocal calls
+        calls += 1
+        await asyncio.Event().wait()
+        return []
+
+    _weather_session(monkeypatch)
+    monkeypatch.setattr(source, "READ_SECONDS", 0.01)
+    monkeypatch.setattr(source, "list_observations", hangs)
+    assert await source.latest_report("TGPY", at) == Latest(readable=False)
+    assert calls == 1
     monkeypatch.setattr(alert_sources, "_session", None)
-    assert await source.last_observed("TGPY", at) is None
-    monkeypatch.setattr(aerodrome_reports, "_last_source", None)
-    assert await aerodrome_reports.last_observed("TGPY", at) is None
+    assert await source.latest_report("TGPY", at) == Latest(readable=False)

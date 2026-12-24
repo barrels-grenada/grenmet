@@ -141108,6 +141108,25 @@
             "title": "Last Metar At",
             "description": "Only when `metar` is null: when the last METAR or SPECI was observed. Null too when none of the last 30 days is known."
           },
+          "metar_readable": {
+            "type": "boolean",
+            "title": "Metar Readable",
+            "description": "False when the observations could not be read: a null `metar` then does not mean that none was made.",
+            "default": true
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "The server's time of this answer. Count the age of a report from it, not from the clock of the reader's computer."
+          },
           "taf": {
             "anyOf": [
               {

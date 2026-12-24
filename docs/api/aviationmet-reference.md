@@ -85,7 +85,10 @@ Owner runbook, switches and cost: `docs/operations/aviation-plain-summary.md`.
 | --- | --- |
 | `aerodrome` | Always `TGPY` today. |
 | `taf` | TAF or AMD in force, `{text, reported_at (issue time), valid_until (valid_to)}`, or null. Source `service_taf.in_force_for_gmspro(aerodrome="TGPY")`: the same rule and issuer organisation as GMS Pro. A TAF issued ahead appears when it begins. |
-| `metar` | Current METAR or SPECI, `{text, reported_at (observed), valid_until (observed + 90 min)}`, or null. Source `src.aerodrome_reports.nearest` (wxproducts provides it; no new fetch, no module import). |
+| `metar` | Current METAR or SPECI, `{text, reported_at (observed), valid_until (observed + 90 min)}`, or null. Source `src.aerodrome_reports.latest` (`aviation_reports` provides it; no new fetch, no module import; three seconds at most). |
+| `last_metar_at` | Only without `metar`: when the last METAR or SPECI of the past 30 days was observed. Never its text. |
+| `metar_readable` | False when the observations could not be read, so a null `metar` does not mean that none was made. |
+| `as_of` | The server's time of the answer. The age of a report is counted from it. |
 | `summary_status` | `off`, `pending`, `ready` or `unavailable`. |
 | `summary` | `{headline, now, next_hours[], hazards[], generated_at}` or null (only with `ready`). |
 

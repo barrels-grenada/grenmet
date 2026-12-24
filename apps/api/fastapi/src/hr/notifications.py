@@ -1001,7 +1001,7 @@ async def training_reminder_days(
 async def sweep_training_expiry(session: AsyncSession) -> int:
     """Remind the person, their supervisor and HR before training ends (#1890).
 
-    Only people employed today are reminded. The end is the one the training matrix
+    Only people who work here today are reminded. The end is the one the training matrix
     shows: the certificate's own date or the organisation's period for that course,
     whichever comes first, on the record that counts longest. The dedupe key holds
     the record, its end and the lead, so each reminder goes out once however often
@@ -1018,7 +1018,7 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
         .where(
             TrainingRecord.archived_at.is_(None),
             TrainingRecord.result == "completed",
-            live_employment_clause(start),
+            works_here_now(start),
         )
         .order_by(TrainingRecord.completed_on, TrainingRecord.id)
     )

@@ -1,11 +1,12 @@
 """Tests for global Settings validation (CORS wildcard guard) and for every settings class."""
 
-import ast
+import importlib
 from pathlib import Path
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
+from pydantic_settings import BaseSettings
 
 from src.config import Settings
 
@@ -53,22 +54,34 @@ def test_wildcard_cors_allowed_locally() -> None:
     assert "*" in settings.all_cors_origins
 
 
-def test_a_settings_class_keeps_the_rules_of_its_base() -> None:
-    """``class Mine(Ours, BaseSettings)`` loses what ``Ours`` says in ``model_config``:
-    the bases are merged from left to right, and ``BaseSettings`` brings a value for every
-    rule. Then an empty variable no longer means the default, and ``.env.local`` is not
-    read. Such a class says ``model_config`` itself."""
-    silent = [
-        f"{path.relative_to(SRC)}: {node.name}"
-        for path in sorted(SRC.rglob("*.py"))
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, ast.ClassDef)
-        and len(node.bases) > 1
-        and ast.unparse(node.bases[-1]) == "BaseSettings"
-        and not any(
-            isinstance(line, ast.Assign)
-            and any(ast.unparse(target) == "model_config" for target in line.targets)
-            for line in node.body
-        )
+def _settings_classes() -> list[type[BaseSettings]]:
+    """Every class under ``src`` whose file names ``BaseSettings``."""
+    found: list[type[BaseSettings]] = []
+    for path in sorted(SRC.rglob("*.py")):
+        if "BaseSettings" not in path.read_text(encoding="utf-8"):
+            continue
+        name = ".".join(path.relative_to(SRC.parent).with_suffix("").parts)
+        found += [
+            item
+            for item in vars(importlib.import_module(name)).values()
+            if isinstance(item, type)
+            and issubclass(item, BaseSettings)
+            and item.__module__ == name
+        ]
+    return found
+
+
+def test_an_empty_variable_means_the_default_in_every_settings_class() -> None:
+    """The deployment passes a variable nobody filled in as an empty text.
+
+    ``class Mine(Ours, BaseSettings)`` loses this rule although ``Ours`` states it: the
+    bases are merged from left to right, and ``BaseSettings`` brings a value for every
+    rule. Such a class says ``model_config`` itself."""
+    classes = _settings_classes()
+    assert len(classes) > 30
+    others = [
+        f"{item.__module__}.{item.__name__}"
+        for item in classes
+        if item.model_config.get("env_ignore_empty") is not True
     ]
-    assert silent == [], "say model_config in the class itself: " + ", ".join(silent)
+    assert others == [], "say env_ignore_empty=True in: " + ", ".join(others)

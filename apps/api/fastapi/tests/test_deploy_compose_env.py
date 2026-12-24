@@ -237,6 +237,21 @@ def test_worker_gets_no_name_only_the_api_reads(service: str) -> None:
     assert not never, f"{service} must not receive {never}"
 
 
+def test_five_settings_for_wis2box_arrive_empty_where_nobody_filled_them_in() -> None:
+    """The bucket and the topic have a default, and empty means that default. What empty
+    means for each of them is tested in ``test_eregister_wis2box_files.py``: look there
+    before one more is handed over."""
+    assert set(
+        re.findall(r"^ +(WIS2BOX_\w+): \$\{\1:-\}$", COMPOSE.read_text(), re.M)
+    ) == {
+        "WIS2BOX_S3_ENDPOINT_URL",
+        "WIS2BOX_S3_ACCESS_KEY_ID",
+        "WIS2BOX_S3_SECRET_ACCESS_KEY",
+        "WIS2BOX_S3_BUCKET",
+        "WIS2BOX_TOPIC_HIERARCHY",
+    }
+
+
 def test_unread_name_is_reported() -> None:
     assert unread_names(["MADE_UP_NAME", "SECRET_KEY"], {"SECRET_KEY"}, set()) == [
         "MADE_UP_NAME"

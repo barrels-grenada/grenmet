@@ -201,6 +201,28 @@ async def test_the_prestart_check_reads_the_same_tables(
         await db_async.rollback()
 
 
+@pytest.mark.asyncio
+async def test_a_schema_restored_to_an_older_revision_is_behind(
+    db_async: AsyncSession,
+) -> None:
+    """An older release recorded the older revision; this one's stay known."""
+    from src.operations import schema_release
+
+    known = schema_release._known_revisions()
+    older = sorted(known - schema_release._migration_heads())[:1]
+    try:
+        await _stamp(db_async, older, older, sorted(known))
+        assert not await db_async.run_sync(
+            lambda sync: schema_release.ahead(sync.connection())
+        )
+        response = Response()
+        body = await ready(db_async, response)
+        assert response.status_code == 503
+        assert body == {"detail": "Database schema is behind this release"}
+    finally:
+        await db_async.rollback()
+
+
 @pytest.fixture
 def turnstile_switches(monkeypatch: pytest.MonkeyPatch) -> None:
     """Start every Turnstile switch and secret from a known state (all off, no secret)."""

@@ -31,6 +31,9 @@ class TrackedModel:
     record_create: bool
     #: For a model with no ``organisation_id`` of its own; None reads that column.
     organisation_of: OrganisationOf | None = None
+    #: Fields whose value is never stored in the trail: a present value is written
+    #: as the redaction word, so the history says that it changed, not what it said.
+    without_values: frozenset[str] = frozenset()
 
 
 _models: dict[type, TrackedModel] = {}
@@ -53,8 +56,13 @@ def track(
     label: str | None = None,
     record_create: bool = True,
     organisation_of: OrganisationOf | None = None,
+    without_values: tuple[str, ...] = (),
 ) -> None:
     """Audit every insert/update/delete of ``model``.
+
+    ``without_values`` names fields (health data, for example) whose values must not
+    outlive the record: the trail stores the redaction word in place of each value
+    that is there and nothing where there was none, so a change is still recorded.
 
     ``entity_type`` groups the row under a history subject (defaults to its own
     ``record_type``), read via ``entity_id_attr``. ``sensitive`` values are
@@ -71,6 +79,7 @@ def track(
         label=label or record_type.replace("_", " ").capitalize(),
         record_create=record_create,
         organisation_of=organisation_of,
+        without_values=frozenset(without_values),
     )
     _labels[record_type] = label or record_type.replace("_", " ").capitalize()
     _rebuild_sensitive_index()

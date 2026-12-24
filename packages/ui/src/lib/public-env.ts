@@ -19,6 +19,8 @@ export const PUBLIC_ENV_KEYS = [
   "NEXT_PUBLIC_RELEASE",
   "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
   "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY",
+  // GMS Pro: the public weather site of this environment.
+  "NEXT_PUBLIC_GMS_APP_URL",
   // Cookieless funnel analytics (bookings, events, account); see funnel-analytics.ts.
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_KEY",
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_HOST",

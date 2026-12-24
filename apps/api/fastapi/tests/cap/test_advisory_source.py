@@ -326,6 +326,34 @@ async def test_parts_are_one_entry_only_when_everything_they_say_is_the_same(
     assert found.warnings[0].event == "Flood"
 
 
+@pytest.mark.parametrize(
+    ("certainty", "product", "expected"),
+    [
+        ("Likely", "Watch", [("Likely", "Watch")]),
+        ("Observed", "Watch", [("Likely", "Watch"), ("Observed", "Watch")]),
+        ("Likely", "Warning", [("Likely", "Watch"), ("Likely", "Warning")]),
+    ],
+    ids=["the same", "another certainty", "another product"],
+)
+async def test_parts_with_another_certainty_or_product_are_two_entries(
+    monkeypatch, certainty, product, expected
+):
+    first, second = _block(), _block()
+    first.parameters = [SimpleNamespace(value_name="GMS:product", value="Watch")]
+    second.parameters = [SimpleNamespace(value_name="GMS:product", value=product)]
+    second.certainty = certainty
+
+    async def latest(**_):
+        return SimpleNamespace(
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=[first, second])]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    found = await advisory_source.active_warnings(SESSION, NOW)
+    told = [(w.certainty, w.parameters["GMS:product"]) for w in found.warnings]
+    assert told == expected
+
+
 async def test_a_part_in_effect_whose_weather_starts_later_is_an_entry(monkeypatch):
     blocks = [
         _block(expires=NOW + timedelta(hours=1)),

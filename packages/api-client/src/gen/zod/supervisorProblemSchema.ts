@@ -44,9 +44,29 @@ export const supervisorProblemSchema = z.object({
    */
   resolvedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Handledby
+   */
+  handledBy: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Handledsince
+   */
+  handledSince: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Resolvedby
+   */
+  resolvedBy: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Scannedat
+   */
+  scannedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Photos
    */
   photos: z.array(proofPhotoSchema),
+  /**
+   * Resolutionnote
+   */
+  resolutionNote: z.union([z.string(), z.null().nullable()]),
   /**
    * Buildingid
    */
@@ -56,8 +76,4 @@ export const supervisorProblemSchema = z.object({
    * Reporterstaffid
    */
   reporterStaffId: z.union([z.uuid(), z.null().nullable()]),
-  /**
-   * Resolutionnote
-   */
-  resolutionNote: z.union([z.string(), z.null().nullable()]),
 });

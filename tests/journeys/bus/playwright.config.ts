@@ -10,7 +10,7 @@ const API_URL = process.env.E2E_API_ORIGIN ?? "http://127.0.0.1:8000";
 const AUTH_PORT = process.env.E2E_AUTH_PORT ?? "3000";
 const OFFICE_PORT = process.env.E2E_OFFICE_PORT ?? "3001";
 const AUTH_ORIGIN = `http://localhost:${AUTH_PORT}`;
-export const OFFICE_ORIGIN = `http://localhost:${OFFICE_PORT}`;
+const OFFICE_ORIGIN = `http://localhost:${OFFICE_PORT}`;
 
 export default defineConfig({
   testDir: join(process.cwd(), "tests/journeys/bus"),

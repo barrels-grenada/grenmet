@@ -44336,11 +44336,32 @@
           "stores"
         ],
         "summary": "Ask for a budget item",
-        "description": "Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.",
+        "description": "Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. The Idempotency-Key header is required: the same request sent again with the same key answers the first one, and the same key with other content is 409. Requires stores.budget_request.write.",
         "operationId": "storesCreateBudgetRequest",
         "security": [
           {
             "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -45273,7 +45294,7 @@
           "stores"
         ],
         "summary": "The organisation's budget deputy",
-        "description": "Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.",
+        "description": "Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.",
         "operationId": "storesGetBudgetDeputy",
         "responses": {
           "200": {
@@ -45411,6 +45432,67 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/stores/budget-deputy/people": {
+      "get": {
+        "tags": [
+          "stores"
+        ],
+        "summary": "Who can be named as budget deputy",
+        "description": "Active employees of the organisation who hold a role that opens budget requests, without the caller: nobody names themselves. Name and department only. Requires stores.budget_deputy.manage for the whole organisation.",
+        "operationId": "storesListPossibleBudgetDeputies",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BudgetDeputyPerson"
+                  },
+                  "type": "array",
+                  "title": "Response Storeslistpossiblebudgetdeputies"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -104840,6 +104922,228 @@
         }
       }
     },
+    "/api/v1/fleet/org/me": {
+      "get": {
+        "tags": [
+          "fleet"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The account id and the fleet keys held now; none for a member without a role.",
+        "operationId": "fleetGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fleet/org/colleagues": {
+      "get": {
+        "tags": [
+          "fleet"
+        ],
+        "summary": "List people who can receive a key",
+        "description": "Active members of the organisation: account id and name only.",
+        "operationId": "fleetListColleagues",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_Colleague_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fleet/org/keys": {
       "get": {
         "tags": [
@@ -106714,7 +107018,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/KeyStep"
+                "$ref": "#/components/schemas/Custody"
               }
             }
           }
@@ -116234,6 +116538,103 @@
         }
       }
     },
+    "/api/v1/tenancies/org/me": {
+      "get": {
+        "tags": [
+          "tenancies"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The tenancy keys held now, and the name on the account to fill in a confirmation.",
+        "operationId": "tenanciesGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenancyMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenancies/org/units": {
       "get": {
         "tags": [
@@ -116497,7 +116898,7 @@
           "tenancies"
         ],
         "summary": "Update a unit",
-        "description": "Replace the details of the airport space.",
+        "description": "Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
         "operationId": "tenanciesUpdateUnit",
         "security": [
           {
@@ -116539,7 +116940,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenancyUnitInput"
+                "$ref": "#/components/schemas/TenancyUnitUpdate"
               }
             }
           }
@@ -116989,7 +117390,7 @@
           "tenancies"
         ],
         "summary": "Update a tenant",
-        "description": "Replace the details of the company renting space.",
+        "description": "Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
         "operationId": "tenanciesUpdateTenant",
         "security": [
           {
@@ -117031,7 +117432,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenancyTenantInput"
+                "$ref": "#/components/schemas/TenancyTenantUpdate"
               }
             }
           }
@@ -117532,7 +117933,7 @@
           "tenancies"
         ],
         "summary": "Draft a tenancy",
-        "description": "The end date is the first day available to another tenancy.",
+        "description": "The end date is the first day available to another tenancy. The same draft sent again with the same Idempotency-Key answers the first one.",
         "operationId": "tenanciesCreateLease",
         "security": [
           {
@@ -117557,6 +117958,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -118982,7 +119402,7 @@
           "tenancies"
         ],
         "summary": "Record handover conditions",
-        "description": "Supply observations in template order. Each save raises the revision.",
+        "description": "Supply observations in template order, with the revision you read; 409 when it changed. Each save raises the revision.",
         "operationId": "tenanciesUpdateHandover",
         "security": [
           {
@@ -119381,7 +119801,7 @@
           "tenancies"
         ],
         "summary": "Issue keys or equipment",
-        "description": "Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.",
+        "description": "Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409. The same handout sent again with the same Idempotency-Key answers the first one.",
         "operationId": "tenanciesIssueItem",
         "security": [
           {
@@ -119406,6 +119826,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -119843,6 +120282,440 @@
         }
       }
     },
+    "/api/v1/passes/org/me": {
+      "get": {
+        "tags": [
+          "passes"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The pass keys held now, and the name and phone of the account to fill in an application.",
+        "operationId": "passesGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passes/org/colleagues": {
+      "get": {
+        "tags": [
+          "passes"
+        ],
+        "summary": "List people who can receive or escort a visitor",
+        "description": "Active members of the organisation: account id and name only.",
+        "operationId": "passesListColleagues",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_PassColleague_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passes/org/conditions": {
+      "get": {
+        "tags": [
+          "passes"
+        ],
+        "summary": "Read the conditions for a pass",
+        "description": "The text in force. Null until the first one is published.",
+        "operationId": "passesReadConditions",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassConditionsCurrent"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "passes"
+        ],
+        "summary": "Publish the conditions for a pass",
+        "description": "A new version. It names the version it replaces. Earlier applications keep the version they agreed to.",
+        "operationId": "passesPublishConditions",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassConditionsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassConditionsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/passes/org/levels": {
       "get": {
         "tags": [
@@ -119980,7 +120853,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PassLevelInput"
+                "$ref": "#/components/schemas/PassLevelSave"
               }
             }
           }
@@ -120317,7 +121190,7 @@
           "passes"
         ],
         "summary": "Search pass applications",
-        "description": "Filter by status, work waiting for you, cards to collect from people who left, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
+        "description": "Filter by status, work waiting for you, cards that must come back, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
         "operationId": "passesSearch",
         "security": [
           {
@@ -144397,6 +145270,25 @@
               }
             ],
             "title": "Issued At"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          },
+          "to_collect": {
+            "type": "boolean",
+            "title": "To Collect"
+          },
+          "revoked_before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked Before"
           }
         },
         "type": "object",
@@ -144423,7 +145315,10 @@
           "valid_to",
           "second_allowed",
           "issued_by",
-          "issued_at"
+          "issued_at",
+          "left",
+          "to_collect",
+          "revoked_before"
         ],
         "title": "AccessPassPublic",
         "description": "``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for."
@@ -158151,6 +159046,45 @@
         "title": "BudgetDecisionPublic",
         "description": "A row of the decision history (every round)."
       },
+      "BudgetDeputyPerson": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "department_name"
+        ],
+        "title": "BudgetDeputyPerson",
+        "description": "Somebody who can be named: a name and where they work, nothing more."
+      },
       "BudgetDeputyPublic": {
         "properties": {
           "user_id": {
@@ -158198,6 +159132,26 @@
               }
             ],
             "title": "Named At"
+          },
+          "can_sign": {
+            "type": "boolean",
+            "title": "Can Sign",
+            "description": "The named deputy still works here and still holds the role that opens the requests; false when nobody is named"
+          },
+          "waiting_count": {
+            "type": "integer",
+            "title": "Waiting Count",
+            "description": "Requests that wait for this deputy now"
+          },
+          "waiting_for_other_count": {
+            "type": "integer",
+            "title": "Waiting For Other Count",
+            "description": "Requests that wait for a deputy named earlier, who can still sign"
+          },
+          "waiting_for_nobody_count": {
+            "type": "integer",
+            "title": "Waiting For Nobody Count",
+            "description": "Requests at the last step that wait for a deputy to be named: with none, or with one named earlier who can no longer sign"
           }
         },
         "type": "object",
@@ -158205,7 +159159,11 @@
           "user_id",
           "name",
           "named_by_name",
-          "named_at"
+          "named_at",
+          "can_sign",
+          "waiting_count",
+          "waiting_for_other_count",
+          "waiting_for_nobody_count"
         ],
         "title": "BudgetDeputyPublic"
       },
@@ -158215,11 +159173,25 @@
             "type": "string",
             "format": "uuid",
             "title": "User Id"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "The deputy that was shown, null when nobody was named. 409 when it is somebody else now."
           }
         },
         "type": "object",
         "required": [
-          "user_id"
+          "user_id",
+          "replaces"
         ],
         "title": "BudgetDeputySet"
       },
@@ -158522,6 +159494,11 @@
             "title": "Waiting For Deputy",
             "description": "The last step is the deputy's and nobody who can sign holds it: it goes to the next person the organisation names deputy"
           },
+          "nobody_can_sign": {
+            "type": "boolean",
+            "title": "Nobody Can Sign",
+            "description": "It waits for a step (or for the accounts office) that nobody who holds the role may take: the organisation gives the role to one more person"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/BudgetStepPublic"
@@ -158652,6 +159629,7 @@
           "over_budget",
           "general_by_deputy",
           "waiting_for_deputy",
+          "nobody_can_sign",
           "steps",
           "decisions",
           "submitted_at",
@@ -166473,6 +167451,18 @@
             "format": "uuid",
             "title": "Checked By"
           },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "received_at": {
             "type": "string",
             "format": "date-time",
@@ -166494,6 +167484,18 @@
               }
             ],
             "title": "Check Day"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id"
           },
           "list_version": {
             "type": "integer",
@@ -166546,6 +167548,7 @@
           "received_at",
           "effective_at",
           "check_day",
+          "release_id",
           "list_version",
           "odometer_km",
           "odometer_corrected",
@@ -166566,6 +167569,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Client Time"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id",
+            "description": "The release_id the vehicle showed when the check was made. A check made before a later release stays in the history and does not count."
           },
           "list_version": {
             "type": "integer",
@@ -166619,6 +167635,7 @@
         "required": [
           "client_key",
           "client_time",
+          "release_id",
           "list_version",
           "answers"
         ],
@@ -168077,6 +169094,32 @@
         ],
         "title": "ColdStorageDetails"
       },
+      "Colleague": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "Colleague"
+      },
       "CommerceMyOrganisation": {
         "properties": {
           "id": {
@@ -169523,6 +170566,47 @@
         "title": "CurrentOrganisationPublic",
         "description": "The organisation resolved from ``X-Barrels-Organisation`` and the caller's role."
       },
+      "Custody": {
+        "properties": {
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Client Time"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "custody_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Custody Id",
+            "description": "As the key showed it. After any later move of the key the answer is 409."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_key",
+          "client_time",
+          "custody_id"
+        ],
+        "title": "Custody"
+      },
       "CustomerCreate": {
         "properties": {
           "organisation_id": {
@@ -170474,10 +171558,34 @@
             ],
             "title": "Point"
           },
+          "point_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Label",
+            "description": "The words of the point. Null for a fault reported by hand."
+          },
           "reported_by": {
             "type": "string",
             "format": "uuid",
             "title": "Reported By"
+          },
+          "reported_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "reported_at": {
             "type": "string",
@@ -170538,6 +171646,18 @@
               }
             ],
             "title": "Repaired By"
+          },
+          "repaired_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repaired By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "repaired_at": {
             "anyOf": [
@@ -170633,6 +171753,30 @@
               }
             ],
             "title": "Work Order Repaired By"
+          },
+          "work_order_repaired_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
+          "work_order_repaired_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired At"
           }
         },
         "type": "object",
@@ -170641,6 +171785,7 @@
           "vehicle_id",
           "safety",
           "point",
+          "point_label",
           "reported_by",
           "reported_at",
           "note",
@@ -170657,7 +171802,8 @@
           "work_order_status",
           "work_order_version",
           "work_order_reason",
-          "work_order_repaired_by"
+          "work_order_repaired_by",
+          "work_order_repaired_at"
         ],
         "title": "DefectPublic"
       },
@@ -170688,10 +171834,34 @@
             ],
             "title": "Point"
           },
+          "point_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Label",
+            "description": "The words of the point. Null for a fault reported by hand."
+          },
           "reported_by": {
             "type": "string",
             "format": "uuid",
             "title": "Reported By"
+          },
+          "reported_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "reported_at": {
             "type": "string",
@@ -170745,6 +171915,7 @@
           "vehicle_id",
           "safety",
           "point",
+          "point_label",
           "reported_by",
           "reported_at",
           "note",
@@ -175388,6 +176559,28 @@
         ],
         "title": "FlagResolve"
       },
+      "FleetMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can"
+        ],
+        "title": "FleetMe"
+      },
       "FlightBoardResponse": {
         "properties": {
           "available": {
@@ -177770,7 +178963,7 @@
             ],
             "title": "Due Back At"
           },
-          "loan_id": {
+          "custody_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -177780,7 +178973,7 @@
                 "type": "null"
               }
             ],
-            "title": "Loan Id",
+            "title": "Custody Id",
             "description": "Required for a direct handover at the desk."
           }
         },
@@ -185683,10 +186876,17 @@
               }
             ],
             "title": "Vehicle Id"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/KeySeen",
+            "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "required": [
+          "seen"
+        ],
         "title": "KeyChange"
       },
       "KeyCreate": {
@@ -185757,6 +186957,18 @@
             ],
             "title": "Holder User Id"
           },
+          "holder_member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Member Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "holder_name": {
             "anyOf": [
               {
@@ -185803,6 +187015,18 @@
             ],
             "title": "Offered To"
           },
+          "offered_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -185825,6 +187049,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Recorded By"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "client_time": {
             "anyOf": [
@@ -185906,6 +187142,18 @@
               }
             ],
             "title": "Holder User Id"
+          },
+          "holder_member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Member Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "holder_name": {
             "anyOf": [
@@ -185998,7 +187246,7 @@
               }
             ],
             "title": "Custody Id",
-            "description": "The movement that gave the key to its present holder"
+            "description": "The move that brought the key where it is; null in storage. The next step sends it back."
           },
           "offered_to": {
             "anyOf": [
@@ -186011,6 +187259,18 @@
               }
             ],
             "title": "Offered To"
+          },
+          "offered_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "offered_at": {
             "anyOf": [
@@ -186076,6 +187336,18 @@
             ],
             "title": "Signed Out By"
           },
+          "signed_out_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Out By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "with_tenant": {
             "type": "boolean",
             "title": "With Tenant"
@@ -186115,6 +187387,49 @@
         ],
         "title": "KeyPublic"
       },
+      "KeySeen": {
+        "properties": {
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "KeySeen"
+      },
       "KeyStatus": {
         "type": "string",
         "enum": [
@@ -186123,40 +187438,6 @@
           "lost",
           "retired"
         ]
-      },
-      "KeyStep": {
-        "properties": {
-          "client_key": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Client Key"
-          },
-          "client_time": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Client Time"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "client_key",
-          "client_time"
-        ],
-        "title": "KeyStep"
       },
       "Kind": {
         "type": "string",
@@ -187991,7 +189272,7 @@
             "pattern": "\\S",
             "title": "Reason"
           },
-          "loan_id": {
+          "custody_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -188001,7 +189282,8 @@
                 "type": "null"
               }
             ],
-            "title": "Loan Id"
+            "title": "Custody Id",
+            "description": "As the key showed it; null for a key that never moved."
           }
         },
         "additionalProperties": false,
@@ -188010,7 +189292,7 @@
           "client_key",
           "client_time",
           "reason",
-          "loan_id"
+          "custody_id"
         ],
         "title": "Loss"
       },
@@ -198782,6 +200064,42 @@
         ],
         "title": "PaginatedResponse[CheckPublic]"
       },
+      "PaginatedResponse_Colleague_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Colleague"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[Colleague]"
+      },
       "PaginatedResponse_DefectPublic_": {
         "properties": {
           "data": {
@@ -198997,6 +200315,42 @@
           "count"
         ],
         "title": "PaginatedResponse[OrgOrderRow]"
+      },
+      "PaginatedResponse_PassColleague_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PassColleague"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[PassColleague]"
       },
       "PaginatedResponse_PermissionPublic_": {
         "properties": {
@@ -200532,6 +201886,103 @@
         ],
         "title": "PassCheckPublic"
       },
+      "PassColleague": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "PassColleague"
+      },
+      "PassConditionsCurrent": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassConditionsPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "current"
+        ],
+        "title": "PassConditionsCurrent"
+      },
+      "PassConditionsInput": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PassConditionsInput"
+      },
+      "PassConditionsPublic": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "text",
+          "published_at"
+        ],
+        "title": "PassConditionsPublic",
+        "description": "``version`` goes into the application as ``conditions_version``."
+      },
       "PassInvalidReason": {
         "type": "string",
         "enum": [
@@ -200599,6 +202050,99 @@
           "label"
         ],
         "title": "PassLevelInput"
+      },
+      "PassLevelSave": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "max_months": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Max Months",
+            "default": 24
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassLevelInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The level as the page showed it; null for a new one. 409 when it is different now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "replaces"
+        ],
+        "title": "PassLevelSave"
+      },
+      "PassMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can",
+          "name",
+          "phone"
+        ],
+        "title": "PassMe",
+        "description": "The signed-in member: the pass keys held now, and what their account knows."
       },
       "PassNumber": {
         "properties": {
@@ -211335,6 +212879,14 @@
           "block_id"
         ],
         "title": "Release"
+      },
+      "ReleaseStop": {
+        "type": "string",
+        "enum": [
+          "open_fault",
+          "unfinished_order",
+          "own_repair"
+        ]
       },
       "Repair": {
         "properties": {
@@ -225395,6 +226947,10 @@
             "type": "string",
             "title": "Department Id"
           },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
           "can_view": {
             "type": "boolean",
             "title": "Can View"
@@ -225449,6 +227005,7 @@
         "required": [
           "organisation_id",
           "department_id",
+          "department_name",
           "can_view",
           "can_request",
           "can_approve",
@@ -229343,15 +230900,16 @@
             ],
             "title": "Note"
           },
+          "custody_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Custody Id",
+            "description": "As the key showed it. After any later move of the key the answer is 409."
+          },
           "loan_id": {
             "type": "string",
             "format": "uuid",
             "title": "Loan Id"
-          },
-          "custody_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Custody Id"
           }
         },
         "additionalProperties": false,
@@ -229359,8 +230917,8 @@
         "required": [
           "client_key",
           "client_time",
-          "loan_id",
-          "custody_id"
+          "custody_id",
+          "loan_id"
         ],
         "title": "TakeBack"
       },
@@ -230730,6 +232288,12 @@
       },
       "TenancyHandoverUpdate": {
         "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision",
+            "description": "The revision of the check you read."
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/TenancyObservation"
@@ -230743,6 +232307,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "revision",
           "lines"
         ],
         "title": "TenancyHandoverUpdate"
@@ -230986,6 +232551,11 @@
           "company_name": {
             "type": "string",
             "title": "Company Name"
+          },
+          "insured": {
+            "type": "boolean",
+            "title": "Insured",
+            "description": "An insurance document that is not withdrawn covers today"
           }
         },
         "additionalProperties": false,
@@ -231001,9 +232571,45 @@
           "ended_on",
           "unit_code",
           "unit_name",
-          "company_name"
+          "company_name",
+          "insured"
         ],
         "title": "TenancyListing"
+      },
+      "TenancyMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can",
+          "name"
+        ],
+        "title": "TenancyMe",
+        "description": "What the signed-in person may do here, and the name their account shows."
       },
       "TenancyObservation": {
         "properties": {
@@ -231375,6 +232981,39 @@
         ],
         "title": "TenancyTenantPublic"
       },
+      "TenancyTenantUpdate": {
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Company Name"
+          },
+          "activity": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Activity"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": true
+          },
+          "seen": {
+            "$ref": "#/components/schemas/TenancyTenantInput",
+            "description": "The company as the page showed it. 409 when a field you change was changed since."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "company_name",
+          "activity",
+          "seen"
+        ],
+        "title": "TenancyTenantUpdate"
+      },
       "TenancyUnitInput": {
         "properties": {
           "code": {
@@ -231594,6 +233233,72 @@
           "id"
         ],
         "title": "TenancyUnitPublic"
+      },
+      "TenancyUnitUpdate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._/-]+$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TenancyUnitKind"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Site"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Place"
+          },
+          "size_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "multipleOf": 0.01,
+                "maximum": 9999999999.99,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size M2"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use",
+            "default": true
+          },
+          "seen": {
+            "$ref": "#/components/schemas/TenancyUnitInput",
+            "description": "The unit as the page showed it. 409 when a field you change was changed since."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "site",
+          "place",
+          "seen"
+        ],
+        "title": "TenancyUnitUpdate"
       },
       "TerminalAttentionOutcome": {
         "type": "string",
@@ -239040,10 +240745,17 @@
               }
             ],
             "title": "Asset Code"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/VehicleSeen",
+            "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "required": [
+          "seen"
+        ],
         "title": "VehicleChange"
       },
       "VehicleCreate": {
@@ -239201,10 +240913,56 @@
             ],
             "title": "New Date"
           },
+          "text_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Field",
+            "description": "The changed detail. Null for a change recorded before this was kept."
+          },
+          "old_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Text"
+          },
+          "new_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Text"
+          },
           "recorded_by": {
             "type": "string",
             "format": "uuid",
             "title": "Recorded By"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "recorded_at": {
             "type": "string",
@@ -239245,6 +241003,9 @@
           "date_field",
           "old_date",
           "new_date",
+          "text_field",
+          "old_text",
+          "new_text",
           "recorded_by",
           "recorded_at",
           "client_key",
@@ -239334,6 +241095,19 @@
             ],
             "title": "Blocked At"
           },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id",
+            "description": "The last release of the vehicle. A check sends it back."
+          },
           "service_due_on": {
             "anyOf": [
               {
@@ -239396,6 +241170,18 @@
             ],
             "title": "Checked By"
           },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "checked_at": {
             "anyOf": [
               {
@@ -239417,6 +241203,17 @@
                 "type": "null"
               }
             ]
+          },
+          "release_stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseStop"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release."
           }
         },
         "type": "object",
@@ -239432,6 +241229,7 @@
           "blocked_reason",
           "block_id",
           "blocked_at",
+          "release_id",
           "service_due_on",
           "licence_until",
           "insurance_until",
@@ -239443,6 +241241,97 @@
           "result"
         ],
         "title": "VehiclePublic"
+      },
+      "VehicleSeen": {
+        "properties": {
+          "service_due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Due On"
+          },
+          "licence_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Until"
+          },
+          "insurance_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Until"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "home_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Place"
+          },
+          "registration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration"
+          },
+          "asset_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VehicleSeen"
       },
       "VehicleStatus": {
         "type": "string",

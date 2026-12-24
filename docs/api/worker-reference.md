@@ -13,6 +13,7 @@ current in the PR that changes the behaviour.
 ## Jobs by domain
 
 - `generate_work_orders` runs hourly at minute 5. It creates one [preventive order](workorders-reference.md#assets-and-prevention) per due schedule and skips missed intervals.
+- `check_budget_signers` (`src/stores/jobs.py`) runs every 15 minutes from minute 7. It marks [budget requests](stores-reference.md) and deputies that nobody can act for, and tells people when that changes.
 - `send_tenancy_reminders` runs daily at 10:15 UTC. See [tenancy expiry reminders](tenancies-reference.md#documents-and-reminders).
 - `process_pass_expiry` runs hourly on the hour. It expires [access passes](passes-reference.md) after their last local day and catches up on the 30-day and 7-day reminders.
 - `remind_fleet` at 11:40 UTC sends vehicle date and overdue key reminders. `remove_fleet_holders` at 12:10 UTC clears contractor details twelve months after return, recovery or retirement of a lost key. The cleanup also deletes phone request receipts older than 60 days in batches and logs the count. Both run daily from `src/fleet/jobs.py` and commit each organisation separately. See [keys and vehicles](fleet-reference.md).

@@ -11,6 +11,7 @@ import type { BudgetStep } from "./BudgetStep.js";
 export type StoresAccessPublic = {
   organisation_id: string;
   department_id: string;
+  department_name: string;
   can_view: boolean;
   can_request: boolean;
   can_approve: boolean;

@@ -15,9 +15,17 @@ export type DefectReportPublic = {
   safety: boolean;
   point: string | null;
   /**
+   * @description The words of the point. Null for a fault reported by hand.
+   */
+  point_label: string | null;
+  /**
    * Format: `uuid`
    */
   reported_by: string;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  reported_by_name?: string | null;
   /**
    * Format: `date-time`
    */

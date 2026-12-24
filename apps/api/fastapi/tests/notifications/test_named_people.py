@@ -80,7 +80,11 @@ NOT_A_PERSON = {
     "summary",
     "title",
     "unit",
+    "reach",
     "waiting_count",
+    "advice",
+    "role",
+    "state",
     "what",
 }
 #: Each is cleared by the module that sends it, when the person deletes the account.

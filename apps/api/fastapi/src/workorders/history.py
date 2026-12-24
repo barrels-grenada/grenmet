@@ -3,8 +3,9 @@
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.utils.datetime import utc_now
@@ -91,6 +92,22 @@ def record(
             line_id=line_id,
         )
     )
+
+
+async def completions(session: AsyncSession, order: WorkOrder) -> Sequence[Row[Any]]:
+    """Who completed the order and when, first to last, with the step just taken."""
+    await session.flush()
+    rows = await session.execute(
+        select(WorkOrderEvent.by, WorkOrderEvent.at)
+        .where(
+            WorkOrderEvent.organisation_id == order.organisation_id,
+            WorkOrderEvent.order_id == order.id,
+            WorkOrderEvent.what == WorkOrderStep.COMPLETED.value,
+            WorkOrderEvent.by.is_not(None),
+        )
+        .order_by(WorkOrderEvent.created_at, WorkOrderEvent.id)
+    )
+    return rows.all()
 
 
 def opening(events: Sequence[WorkOrderEvent]) -> int:

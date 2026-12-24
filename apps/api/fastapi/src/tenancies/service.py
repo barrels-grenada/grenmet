@@ -5,13 +5,16 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import seen
 from src.audit import service as audit_service
 from src.exceptions import AppValidationError, NotFoundError
+from src.models import BaseModel
 from src.pagination import PaginationParams
 from src.storage import uploads
 from src.utils.datetime import utc_now
@@ -41,8 +44,9 @@ INSURANCE_YEARS = 5
 #: One text for a record that does not exist and for one of another organisation.
 NOT_FOUND = "This record was not found. Go back to the list and open it again"
 
-#: A tenancy with its unit's code and name and its tenant's company name.
-type LeaseRow = tuple[Tenancy, str, str, str]
+#: A tenancy with its unit's code and name and its tenant's company name, and
+#: whether it is insured today.
+type LeaseRow = tuple[Tenancy, str, str, str, bool]
 
 
 async def get[
@@ -127,13 +131,9 @@ async def save_unit(
     session: AsyncSession,
     org: str,
     data: schemas.TenancyUnitInput,
-    unit_id: uuid.UUID | None = None,
+    unit: Unit | None = None,
 ) -> Unit:
-    unit = (
-        Unit(organisation_id=org)
-        if unit_id is None
-        else await get(session, Unit, org, unit_id, lock=True)
-    )
+    unit = unit or Unit(organisation_id=org)
     unit.code = data.code.upper()
     unit.name, unit.kind = data.name, data.kind.value
     unit.site, unit.place = data.site, data.place
@@ -149,6 +149,49 @@ async def save_unit(
             "Another unit has this code. Choose a different code"
         ) from exc
     return unit
+
+
+#: The details of a unit or a company as their pages name them.
+FIELD_WORDS = {
+    "active": "whether it is active",
+    "activity": "the activity",
+    "code": "the code",
+    "company_name": "the name",
+    "in_use": "whether it is in use",
+    "kind": "the kind",
+    "name": "the name",
+    "place": "the place",
+    "site": "the site",
+    "size_m2": "the size",
+}
+
+
+def _merged(now: BaseModel, shown: BaseModel, wanted: dict[str, Any]) -> dict[str, Any]:
+    """The record with the person's own changes. Other fields stay as they are now."""
+    before = now.model_dump()
+    overtaken = seen.overtaken(before, shown.model_dump(), wanted)
+    if overtaken:
+        fields = " and ".join(FIELD_WORDS[field] for field in overtaken)
+        raise TenancyConflict(
+            f"Somebody else changed {fields} meanwhile. Nothing was saved. "
+            "Open the page again to see what stands there now"
+        )
+    return before | seen.changes(before, shown.model_dump(), wanted)
+
+
+async def update_unit(
+    session: AsyncSession, org: str, unit_id: uuid.UUID, data: schemas.TenancyUnitUpdate
+) -> Unit:
+    unit = await get(session, Unit, org, unit_id, lock=True)
+    now = schemas.TenancyUnitInput.model_validate(unit, from_attributes=True)
+    # A code is kept in capitals, however it was typed.
+    wanted = data.model_dump(exclude={"seen"}) | {"code": data.code.upper()}
+    return await save_unit(
+        session,
+        org,
+        schemas.TenancyUnitInput(**_merged(now, data.seen, wanted)),
+        unit,
+    )
 
 
 async def delete_unit(session: AsyncSession, org: str, unit_id: uuid.UUID) -> None:
@@ -185,19 +228,27 @@ async def save_tenant(
     session: AsyncSession,
     org: str,
     data: schemas.TenancyTenantInput,
-    tenant_id: uuid.UUID | None = None,
+    tenant: Tenant | None = None,
 ) -> Tenant:
     """The company itself. Contacts have their own routes and keys."""
-    tenant = (
-        Tenant(organisation_id=org, contacts=[])
-        if tenant_id is None
-        else await get(session, Tenant, org, tenant_id, lock=True)
-    )
+    tenant = tenant or Tenant(organisation_id=org, contacts=[])
     tenant.company_name, tenant.activity = data.company_name, data.activity
     tenant.active = data.active
     session.add(tenant)
     await session.flush()
     return tenant
+
+
+async def update_tenant(
+    session: AsyncSession,
+    org: str,
+    tenant_id: uuid.UUID,
+    data: schemas.TenancyTenantUpdate,
+) -> Tenant:
+    tenant = await get(session, Tenant, org, tenant_id, lock=True)
+    now = schemas.TenancyTenantInput.model_validate(tenant, from_attributes=True)
+    merged = _merged(now, data.seen, data.model_dump(exclude={"seen"}))
+    return await save_tenant(session, org, schemas.TenancyTenantInput(**merged), tenant)
 
 
 async def set_contacts(
@@ -240,9 +291,23 @@ async def save_contacts(
     return tenant
 
 
-def _listing(org: str) -> Select[tuple[Tenancy, str, str, str]]:
+def _insured(org: str) -> ColumnElement[bool]:
     return (
-        select(Tenancy, Unit.code, Unit.name, Tenant.company_name)
+        select(TenancyDocument.id)
+        .where(
+            TenancyDocument.organisation_id == org,
+            TenancyDocument.tenancy_id == Tenancy.id,
+            TenancyDocument.kind == TenancyDocumentKind.INSURANCE.value,
+            TenancyDocument.expiry_date >= local_today(),
+            TenancyDocument.withdrawn_at.is_(None),
+        )
+        .exists()
+    )
+
+
+def _listing(org: str) -> Select[tuple[Tenancy, str, str, str, bool]]:
+    return (
+        select(Tenancy, Unit.code, Unit.name, Tenant.company_name, _insured(org))
         .join(Unit, (Unit.id == Tenancy.unit_id) & (Unit.organisation_id == org))
         .join(
             Tenant, (Tenant.id == Tenancy.tenant_id) & (Tenant.organisation_id == org)
@@ -257,7 +322,7 @@ async def lease(session: AsyncSession, org: str, tenancy_id: uuid.UUID) -> Lease
     ).one_or_none()
     if row is None:
         raise NotFoundError(NOT_FOUND)
-    return row[0], row[1], row[2], row[3]
+    return row[0], row[1], row[2], row[3], row[4]
 
 
 async def leases(
@@ -287,14 +352,7 @@ async def leases(
         # No lower bound: a tenancy nobody closed on its end date is the most urgent.
         query = query.where(Tenancy.end_date <= today + timedelta(days=ending_in_days))
     if uninsured:
-        valid = select(TenancyDocument.id).where(
-            TenancyDocument.organisation_id == org,
-            TenancyDocument.tenancy_id == Tenancy.id,
-            TenancyDocument.kind == TenancyDocumentKind.INSURANCE.value,
-            TenancyDocument.expiry_date >= today,
-            TenancyDocument.withdrawn_at.is_(None),
-        )
-        query = query.where(~valid.exists())
+        query = query.where(~_insured(org))
     count = await session.scalar(
         select(func.count()).select_from(query.with_only_columns(Tenancy.id).subquery())
     )
@@ -303,7 +361,7 @@ async def leases(
         .offset(pagination.skip)
         .limit(pagination.limit)
     )
-    return [(row[0], row[1], row[2], row[3]) for row in rows], count or 0
+    return [(row[0], row[1], row[2], row[3], row[4]) for row in rows], count or 0
 
 
 async def create_lease(

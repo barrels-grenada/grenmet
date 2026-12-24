@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { PassLevelInput } from "../models/PassLevelInput.js";
+import type { PassLevelSave } from "../models/PassLevelSave.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type PassesSaveLevelResponses = {
@@ -32,7 +33,7 @@ type PassesSaveLevelResponses = {
 export function passesSaveLevel<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: PassLevelInput;
+      body: PassLevelSave;
       path?: never;
       query?: never;
       headers?: {

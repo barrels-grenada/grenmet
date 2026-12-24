@@ -232,6 +232,83 @@ it waits for text that is not saved yet.
    list. The order offers them "close it" or "send it back" with a reason, never to the
    person who did the work; FastAPI refuses that too.
 
+13. **Vehicles (`/<org>/vehicles`, `.../<id>`, `.../<id>/check`):** in the menu only for
+   a person who may read them. FastAPI gives the driving advice: "Check first", "May
+   drive" or "Do not drive", an icon with words and the reasons. Those to check stand first.
+   - *Check:* one point under the other, "OK" or "Fault" with nothing chosen
+     beforehand; the remark hides once a point is OK. The fault and the odometer
+     reading of the last check stand beside the field with their time, never in it. The
+     form carries the list version and the release it was opened with.
+   - *Steps:* only those the person may take. A release sends the block that was read;
+     while a safety fault is open the page says so instead of showing the button. The
+     sentences of a refusal are FastAPI's: they name the next step.
+   - *Faults (`.../faults`):* for the workshop, by vehicle, those that stop a vehicle
+     first. Repair and work order are on the vehicle's page; the request for an order
+     takes vehicle, point and remark along by itself.
+   - *Details (`.../new`, `.../<id>/edit`):* places in use are offered to pick from. A
+     change sends only the fields that differ from what the form showed.
+
+14. **Keys (`/<org>/keys`, `/new`, `/<id>`):** in the menu for every member while the product
+   is on, because anybody can hold a key. First "Offered to you" (two answers), then
+   "Keys you have" with "Pass it to a colleague", then the key desk for its officers.
+   - *Desk:* where the key is, in words with an icon; "Late" and "The holder is no longer
+     in this organisation" stand under it. Only the steps that fit the state are there. A
+     colleague is chosen from the list, a person of another company is written with it.
+     At a handover the date of the loan stands in the form and says where it is from.
+   - *Changing details:* a field that somebody else changed after the page was opened is
+     refused by name, and nothing is saved; changes of other fields go in beside it. The
+     same holds for vehicles, units, companies, pass levels and the budget deputy.
+   - *Places:* what a key opens shows only when FastAPI sends it. It is never in an
+     address, so the search is by number.
+
+15. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
+   `/settings`):** in the menu for who can apply or works with passes.
+   - *Applicant:* own applications with their state and reason. A renewal that could not
+     outlast the present pass is refused with the first day on which it is possible. A new one is filled in from
+     the last one, else from the account; a renewal, a new card or a change starts from the
+     pass it is about. The conditions stand in the form in full, and the tick starts empty.
+   - *Check:* the number goes by post and the answer stands below the field: valid or not,
+     why and the level, never who. It goes away as soon as the number changes.
+   - *Team:* opens with what waits for this person; cards to collect is another choice of the
+     same list. A decision names the
+     version that was read. The last day starts at the longest the level allows. Nobody
+     sees a decision on their own application.
+   - *Visitors:* passes that are out, late ones marked, and a new one with host and escort
+     chosen from the colleagues or written.
+   - *Settings:* levels, and the text of the conditions, each a new version.
+
+16. **Tenants (`/<org>/tenancies`, `/new`, `/<id>`, `/<id>/check`, `/units`, `/companies`,
+   `/companies/<id>`, `/lists`):** in the menu for everybody with a tenancy role. The roles
+   are small, so every page shows only the parts and steps of the person who looks.
+   - *List:* a choice of tenancies: end date near or passed, without valid insurance,
+     drafts and the others, with a search for company or unit. Each row also says when the
+     end is near, has passed or a valid insurance is missing.
+   - *One tenancy:* the one move that is possible now, keys and equipment, pictures of
+     documents, and a warning without insurance. "Draft the next tenancy" fills in company,
+     unit, start date and notice from this one and says so; the end date starts empty.
+   - *Checks:* one item under the other. The condition at the move-in stands beside the
+     field, never in it. Who recorded the conditions gets no button to confirm them. The
+     officer's name comes from the account.
+   - *Not here:* the export of what is held about one person.
+
+17. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`, `/deputy`):** in the menu for who may read
+   budget requests, only in the organisation the person is employed in.
+   - *List:* opens on the first list with something to do: requests that wait for this
+     person, then for the accounts office the approved ones, else their own. Only the
+     choices of the role are there, with how many wait.
+   - *Asking:* the department comes from the employment record, the year and the currency
+     are filled in, and budget lines used before can be picked. Amounts always start empty.
+     It is saved as a draft, read once more on its own page and then sent.
+   - *One request:* the facts, the step it waits at, and the decisions with name, time and
+     reason; those of before a change stand apart. A request that was sent back says so and
+     starts with the reason. Buttons follow the answer of FastAPI,
+     so nobody sees a decision on their own request. Sending back and refusing need a
+     reason. "Nobody can take the next step now" says what helps.
+   - *Deputy:* who takes the last step for the general manager's own requests: who it is, by
+     whom and when, whether they can sign and how many requests wait. A new one is chosen
+     from the people who hold the role; without any, the page names the role that is needed.
+   - *Not here:* attachments.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

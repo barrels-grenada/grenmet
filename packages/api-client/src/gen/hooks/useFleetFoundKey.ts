@@ -12,12 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { fleetFoundKey } from "../clients/fleetFoundKey.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { Custody } from "../models/Custody.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
-import type { KeyStep } from "../models/KeyStep.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetFoundKeyOptions = {
-  body: KeyStep;
+  body: Custody;
   path: {
     key_id: string;
   };

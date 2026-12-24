@@ -12,6 +12,7 @@ from sqlalchemy.orm import load_only
 
 from src import outbox
 from src.auth import shown_names
+from src.auth.models import User
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.organisations import grants, team
 from src.organisations.dependencies import OrgContext
@@ -21,7 +22,14 @@ from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
 from . import schemas
-from .models import AccessPass, PassAction, PassLevel, PassStatus, VisitorPass
+from .models import (
+    AccessPass,
+    PassAction,
+    PassConditions,
+    PassLevel,
+    PassStatus,
+    VisitorPass,
+)
 from .transitions import PassConflict, invalid_reason, is_valid, move_pass
 
 #: This module's record kind on its log entries (``day_section.py``).
@@ -56,13 +64,24 @@ async def levels(session: AsyncSession, org_id: str) -> list[schemas.PassLevelIn
 
 
 async def save_level(
-    session: AsyncSession, org_id: str, payload: schemas.PassLevelInput
+    session: AsyncSession, org_id: str, payload: schemas.PassLevelSave
 ) -> PassLevel:
     row = await session.scalar(
         select(PassLevel)
         .where(PassLevel.organisation_id == org_id, PassLevel.code == payload.code)
         .with_for_update()
     )
+    # Read after the lock, so that this is what the last save left.
+    now = next(
+        (one for one in await levels(session, org_id) if one.code == payload.code), None
+    )
+    if now != payload.replaces:
+        raise PassConflict(
+            "There is a level with this code already. Change that one"
+            if payload.replaces is None
+            else "Somebody else changed this level meanwhile. Nothing was saved. "
+            "Open the page again to see it as it is now"
+        )
     if row is None:
         row = PassLevel(organisation_id=org_id, code=payload.code)
         session.add(row)
@@ -74,6 +93,45 @@ async def save_level(
     return row
 
 
+async def conditions(
+    session: AsyncSession, org_id: str
+) -> schemas.PassConditionsPublic | None:
+    """The text in force: the last one that was published."""
+    row = await session.scalar(
+        select(PassConditions)
+        .where(PassConditions.organisation_id == org_id)
+        .order_by(PassConditions.version.desc())
+        .limit(1)
+    )
+    if row is None:
+        return None
+    return schemas.PassConditionsPublic(
+        version=str(row.version), text=row.text, published_at=row.published_at
+    )
+
+
+async def publish_conditions(
+    session: AsyncSession, org_id: str, payload: schemas.PassConditionsInput
+) -> schemas.PassConditionsPublic:
+    current = await conditions(session, org_id)
+    if payload.replaces != (current and current.version):
+        raise PassConflict("The conditions changed after you read them")
+    row = PassConditions(
+        organisation_id=org_id,
+        version=int(current.version) + 1 if current else 1,
+        text=payload.text,
+    )
+    session.add(row)
+    # Two people at once: the version is taken once.
+    async with team.conflicts_as_409(
+        lambda: PassConflict("The conditions changed after you read them")
+    ):
+        await session.flush()
+    return schemas.PassConditionsPublic(
+        version=str(row.version), text=row.text, published_at=row.published_at
+    )
+
+
 def _active(org_id: str) -> Select[tuple[AccessPass]]:
     return select(AccessPass).where(
         AccessPass.organisation_id == org_id, AccessPass.applicant_id.is_not(None)
@@ -81,17 +139,50 @@ def _active(org_id: str) -> Select[tuple[AccessPass]]:
 
 
 def _left() -> ColumnElement[bool]:
-    """The holder is no longer an active member. Read live, so nothing has to run."""
+    """The holder is no longer an active member, or their account is switched off.
+
+    Read live, so nothing has to run."""
     return ~(
         select(Membership.id)
+        .join(User, User.id == Membership.user_id)
         .where(
             Membership.organisation_id == AccessPass.organisation_id,
             Membership.user_id == AccessPass.applicant_id,
             Membership.status == MembershipStatus.ACTIVE.value,
+            User.is_active,
         )
         .correlate(AccessPass)
         .exists()
     )
+
+
+def _to_collect() -> ColumnElement[bool]:
+    """The card is out and the pass is over. The expiry job may be late, so the date
+    counts too."""
+    return or_(
+        AccessPass.status.in_((PassStatus.EXPIRED, PassStatus.REPLACED)),
+        (AccessPass.status == PassStatus.REVOKED) & AccessPass.collected_at.is_(None),
+        (AccessPass.status == PassStatus.ISSUED)
+        & (_left() | (AccessPass.valid_to < local_today())),
+    )
+
+
+async def _revoked_ids(
+    session: AsyncSession, org_id: str, holders: set[uuid.UUID]
+) -> dict[uuid.UUID, set[uuid.UUID]]:
+    """The revoked passes of each of these people."""
+    found: dict[uuid.UUID, set[uuid.UUID]] = {}
+    rows = await session.execute(
+        select(AccessPass.applicant_id, AccessPass.id).where(
+            AccessPass.organisation_id == org_id,
+            AccessPass.applicant_id.in_(holders),
+            AccessPass.status == PassStatus.REVOKED,
+        )
+    )
+    for holder, pass_id in rows:
+        if holder is not None:
+            found.setdefault(holder, set()).add(pass_id)
+    return found
 
 
 async def present(
@@ -100,19 +191,31 @@ async def present(
     """What this reader may see. A reviewer and the applicant see notes and reasons; the
     desk sees why a card is lost or revoked. The applicant never sees who issued it."""
     held = await grants.effective_keys(session, membership=org.membership)
-    names = await shown_names.names_of(
-        session, {row.applicant_id for row in rows if row.applicant_id is not None}
+    decides = "passes.applications.approve" in held
+    holders = {row.applicant_id for row in rows if row.applicant_id is not None}
+    names = await shown_names.names_of(session, holders)
+    revoked = (
+        await _revoked_ids(session, org.organisation_id, holders) if decides else {}
     )
+    now_of = {
+        pass_id: (left, collect)
+        for pass_id, left, collect in await session.execute(
+            select(AccessPass.id, _left(), _to_collect()).where(
+                AccessPass.id.in_([row.id for row in rows])
+            )
+        )
+    }
     result = []
     for row in rows:
         assert row.applicant_id is not None
         mine = row.applicant_id == org.user.id
-        full = mine or "passes.applications.approve" in held
+        full = mine or decides
+        left, to_collect = now_of[row.id]
         ended = row.status in (PassStatus.LOST, PassStatus.REVOKED)
         stored = {
             name: getattr(row, name)
             for name in schemas.AccessPassPublic.model_fields
-            if name not in ("account_name", "mine")
+            if name in AccessPass.__mapper__.columns
         }
         stored |= {
             "account_name": names.get(row.applicant_id),
@@ -120,6 +223,13 @@ async def present(
             "note": row.note if full else None,
             "reason": row.reason if full or ended else None,
             "issued_by": None if mine else row.issued_by,
+            "left": left,
+            "to_collect": to_collect,
+            "revoked_before": (
+                bool(revoked.get(row.applicant_id, set()) - {row.id})
+                if decides
+                else None
+            ),
         }
         result.append(schemas.AccessPassPublic.model_validate(stored))
     return result
@@ -143,6 +253,8 @@ async def _previous(
     applicant: uuid.UUID,
     previous_id: uuid.UUID,
     action: str,
+    *,
+    issuing: bool = False,
 ) -> AccessPass:
     row = await session.scalar(
         _active(org_id)
@@ -170,8 +282,8 @@ async def _previous(
     ended = (
         action == PassAction.RENEWAL
         and row.status == PassStatus.RETURNED
-        and row.valid_to is not None
-        and row.valid_to < local_today()
+        # At the desk the old card may come back just before the new one goes out.
+        and (issuing or (row.valid_to is not None and row.valid_to < local_today()))
     )
     if not ended and PassStatus(row.status) not in allowed[PassAction(action)]:
         raise PassConflict("The previous pass is not eligible")
@@ -194,8 +306,9 @@ async def submit(
             raise NotFoundError()
         move_pass(row, PassStatus.SUBMITTED)
         row.reason = None
+    previous = None
     if payload.previous_id is not None:
-        await _previous(
+        previous = await _previous(
             session,
             org.organisation_id,
             org.user.id,
@@ -213,6 +326,13 @@ async def submit(
     )
     if level is None:
         raise AppValidationError("Choose an available access level")
+    if payload.action == PassAction.RENEWAL and previous is not None:
+        _refuse_early_renewal(previous, level.max_months)
+    in_force = await conditions(session, org.organisation_id)
+    if in_force is None:
+        raise PassConflict("The conditions for a pass are not published yet")
+    if payload.conditions_version != in_force.version:
+        raise PassConflict("The conditions changed. Read them again before you agree")
     row.level_code = level.code
     row.level = level.label
     row.applicant_name = payload.applicant_name
@@ -245,6 +365,26 @@ async def post_alert(session: AsyncSession, row: AccessPass) -> None:
 def _months_after(day: date, months: int) -> date:
     year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
     return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
+
+
+def _day(day: date) -> str:
+    return f"{day:%-d %B %Y}"
+
+
+def _refuse_early_renewal(present: AccessPass, months: int) -> None:
+    """A renewal starts after the present pass, and ends within the longest time from today."""
+    if present.status != PassStatus.ISSUED or present.valid_to is None:
+        return
+    end = present.valid_to
+    if _months_after(local_today(), months) > end:
+        return
+    first = _months_after(end, -months)
+    while _months_after(first, months) <= end:
+        first += timedelta(days=1)
+    raise PassConflict(
+        f"Your present pass runs until {_day(end)}, as long as a pass of this level "
+        f"can run now. You can ask for the renewal from {_day(first)}"
+    )
 
 
 async def _require_member(session: AsyncSession, row: AccessPass) -> None:
@@ -298,6 +438,18 @@ async def approve(
         raise AppValidationError(
             f"The last day must be within {level.max_months} months from today"
         )
+    if row.action == PassAction.RENEWAL and not payload.allow_second:
+        assert row.previous_id is not None
+        present = await get_pass(session, org.organisation_id, row.previous_id)
+        if (
+            present.status == PassStatus.ISSUED
+            and present.valid_to is not None
+            and payload.last_day <= present.valid_to
+        ):
+            raise AppValidationError(
+                f"The present pass runs until {_day(present.valid_to)}. "
+                "Choose a later last day for the renewal"
+            )
     row.valid_to = payload.last_day
     row.second_allowed = payload.allow_second
     row.reason = None
@@ -332,14 +484,46 @@ async def end(
     reason: str | None = None,
 ) -> AccessPass:
     """A card is lost, revoked or handed back."""
+    if target == PassStatus.REVOKED:
+        # As in ``issue``: the account lock comes before the row locks.
+        found = await get_pass(session, org.organisation_id, pass_id)
+        assert found.applicant_id is not None
+        await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
     row = await get_pass(session, org.organisation_id, pass_id, lock=True)
+    if target == PassStatus.RETURNED and row.status == PassStatus.REVOKED:
+        if row.collected_at is not None:
+            raise PassConflict("This card is back already")
+        row.collected_at = utc_now()
+        await session.flush()
+        return row
     move_pass(row, target)
     row.reason = reason
+    if target == PassStatus.REVOKED:
+        await _refuse_approved(session, row)
     if target in (PassStatus.LOST, PassStatus.REVOKED):
         await post_alert(session, row)
     await session.flush()
     _log_move(org)
     return row
+
+
+async def _refuse_approved(session: AsyncSession, revoked: AccessPass) -> None:
+    """An approval from before the revocation does not give this person another card."""
+    rows = await session.scalars(
+        _active(revoked.organisation_id)
+        .where(
+            AccessPass.applicant_id == revoked.applicant_id,
+            AccessPass.status == PassStatus.APPROVED,
+        )
+        .order_by(AccessPass.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    for row in rows:
+        move_pass(row, PassStatus.REFUSED)
+        row.valid_to = None
+        row.second_allowed = False
+        row.reason = "Another pass of this person was revoked after the approval"
 
 
 async def _refuse_second(session: AsyncSession, row: AccessPass) -> None:
@@ -393,7 +577,12 @@ async def issue(
         )
     if row.previous_id is not None:
         old = await _previous(
-            session, org.organisation_id, row.applicant_id, row.previous_id, row.action
+            session,
+            org.organisation_id,
+            row.applicant_id,
+            row.previous_id,
+            row.action,
+            issuing=True,
         )
         if row.action != PassAction.RENEWAL and old.status == PassStatus.ISSUED:
             move_pass(old, PassStatus.REPLACED)
@@ -472,10 +661,7 @@ async def search(
             )
         query = query.where(or_(false(), *tasks))
     if filters.to_collect:
-        # A card past its last day is still with the person who left.
-        query = query.where(
-            AccessPass.status.in_((PassStatus.ISSUED, PassStatus.EXPIRED)), _left()
-        )
+        query = query.where(_to_collect())
     if filters.status:
         query = query.where(AccessPass.status == filters.status.value)
     if filters.expiring_days is not None:

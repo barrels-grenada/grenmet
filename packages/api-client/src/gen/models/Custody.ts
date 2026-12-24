@@ -3,7 +3,7 @@
  * Do not edit manually.
  */
 
-export type KeyStep = {
+export type Custody = {
   /**
    * Format: `uuid`
    */
@@ -13,4 +13,10 @@ export type KeyStep = {
    */
   client_time: string;
   note?: string | null;
+  /**
+   * @description As the key showed it. After any later move of the key the answer is 409.
+   *
+   * Format: `uuid`
+   */
+  custody_id: string;
 };

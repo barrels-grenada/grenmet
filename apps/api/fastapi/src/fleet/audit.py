@@ -19,6 +19,8 @@ def register() -> None:
         "registration",
         "home_place",
         "asset_code",
+        "old_text",
+        "new_text",
         "blocked_reason",
         "answers",
         "repair_note",

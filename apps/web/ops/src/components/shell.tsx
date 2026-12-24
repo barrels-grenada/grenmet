@@ -7,9 +7,13 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import {
   Building2,
+  CarFront,
   ClipboardCheck,
   ClipboardList,
   Gauge,
+  HandCoins,
+  IdCard,
+  KeyRound,
   ShieldCheck,
   Siren,
   Wrench,
@@ -86,6 +90,66 @@ function orgNavigation(
                 title: "Inspections",
                 url: `${base}/inspections`,
                 icon: <ClipboardCheck />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.vehicles
+          ? [
+              {
+                id: "vehicles",
+                title: "Vehicles",
+                url: `${base}/vehicles`,
+                icon: <CarFront />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.keys
+          ? [
+              {
+                id: "keys",
+                title: "Keys",
+                url: `${base}/keys`,
+                icon: <KeyRound />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.passes
+          ? [
+              {
+                id: "passes",
+                title: "Passes",
+                url: `${base}/passes`,
+                icon: <IdCard />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.tenancies
+          ? [
+              {
+                id: "tenancies",
+                title: "Tenants",
+                url: `${base}/tenancies`,
+                icon: <Building2 />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.budget
+          ? [
+              {
+                id: "budget",
+                title: "Budget",
+                url: `${base}/budget`,
+                icon: <HandCoins />,
                 requires: "org",
                 tab: true,
               },

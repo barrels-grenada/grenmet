@@ -26,8 +26,8 @@ from src.organisations.models import (
     MembershipStatus,
     new_grant_id,
 )
-from src.passes import expiry
-from src.passes.models import AccessPass, VisitorPass
+from src.passes import expiry, service
+from src.passes.models import AccessPass, PassConditions, VisitorPass
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, local_today
 from tests.factories import make_user
@@ -42,7 +42,7 @@ FORM = {
     "action": "new",
     "level_code": "landside",
     "agreed": True,
-    "conditions_version": "private-version",
+    "conditions_version": "1",
 }
 VISIT = {
     "visitor": "Private visitor",
@@ -52,6 +52,7 @@ VISIT = {
     "hours": 2,
 }
 REASON = {"reason": "Private reason"}
+CONDITIONS = {"text": "Private conditions"}
 pytestmark = pytest.mark.asyncio
 
 
@@ -140,7 +141,9 @@ class World:
         return answer["valid"], answer["reason"]
 
 
-async def _world(client: httpx.AsyncClient, db: AsyncSession) -> World:
+async def _world(
+    client: httpx.AsyncClient, db: AsyncSession, *, published: bool = True
+) -> World:
     users = [await make_user(db) for _ in range(3)]
     org = await make_org(
         db,
@@ -152,7 +155,10 @@ async def _world(client: httpx.AsyncClient, db: AsyncSession) -> World:
         users, ("applicant", "security-desk", "security-manager"), strict=True
     ):
         await _grant(db, org.id, user, role)
-    return World(client, org.id, *users)
+    world = World(client, org.id, *users)
+    if published:
+        await world.post(world.manager, "/conditions", CONDITIONS, 201)
+    return world
 
 
 async def test_only_explicit_roles(
@@ -173,6 +179,8 @@ async def test_only_explicit_roles(
         ),
         apps=("passes", "events"),
     )
+    db_async.add(PassConditions(organisation_id=org.id, version=1, text="Conditions"))
+    await db_async.commit()
     # Applying is not confidential: an owner or administrator can, a member needs the
     # role. The desk's and the manager's work is closed to all three.
     for user, code in ((owner, 201), (admin, 201), (member, 403)):
@@ -336,14 +344,28 @@ async def test_levels_are_local_and_renewal_keeps_the_previous_record(
     levels = (await async_client.get(url, headers=reader)).json()
     assert len(levels) == 5
     old = await w.issue("ORIGINAL")
-    edit = {"code": "landside", "label": "Public concourse", "enabled": False}
+    [shown] = [one for one in levels if one["code"] == "landside"]
+    edit = {
+        "code": "landside",
+        "label": "Public concourse",
+        "enabled": False,
+        "replaces": shown,
+    }
     assert (await async_client.put(url, headers=reader, json=edit)).status_code == 403
     assert (await async_client.put(url, headers=editor, json=edit)).status_code == 200
     await w.post(w.applicant, "/applications", FORM, 422)
     assert (
         await async_client.get(url, headers=headers_for(other.applicant, other.org))
     ).json() == levels
+    # From a page opened before that change: it is refused, and says so.
+    stale = await async_client.put(url, headers=editor, json=edit | {"label": "Mine"})
+    assert stale.status_code == 409
+    assert "Somebody else changed this level" in stale.json()["detail"]
+    twice = await async_client.put(url, headers=editor, json=edit | {"replaces": None})
+    assert twice.status_code == 409
+    assert "already" in twice.json()["detail"]
     edit["enabled"] = True
+    edit["replaces"] = shown | {"label": "Public concourse", "enabled": False}
     assert (await async_client.put(url, headers=editor, json=edit)).status_code == 200
     previous = old.split("/")[-1]
     renewed = await w.issue(
@@ -390,7 +412,7 @@ async def test_immediate_invalidation_and_privacy(
     evidence = (
         caplog.text + str(changes) + str([(m.payload, m.dedupe_key) for m in messages])
     )
-    for secret in ("Private", "5550001234", "private-version", "HIDDEN"):
+    for secret in ("Private", "5550001234", "HIDDEN"):
         assert secret not in evidence
 
 
@@ -487,20 +509,20 @@ async def test_own_export_and_account_deletion(
 async def test_an_approval_can_be_withdrawn_and_never_revives_a_revoked_pass(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    """A renewal approved before its predecessor was revoked can no longer be issued;
-    without a way out it would wait at the desk for ever."""
+    """An approval has a way out, and a revocation ends the approvals before it."""
     w = await _world(async_client, db_async)
+    unwanted = await w.submit()
+    await w.approve(unwanted)
+    # Naming the approved version says the person has seen the approval.
+    await w.post(w.manager, unwanted + "/reject", _reject(1), 409)
+    refused = await w.post(w.manager, unwanted + "/reject", _reject(2))
+    assert refused["status"] == "refused"
     old = await w.issue("P1")
     previous = old.split("/")[-1]
     new = await w.submit(action="renewal", previous_id=previous)
-    await w.approve(new)
-    await w.post(w.manager, old + "/revoke", REASON)
-    await w.post(w.desk, new + "/issue", _issue("P2"), 409)
+    await w.approve(new, last=50)
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 1
-    # Naming the approved version says the person has seen the approval.
-    await w.post(w.manager, new + "/reject", _reject(1), 409)
-    refused = await w.post(w.manager, new + "/reject", _reject(2))
-    assert refused["status"] == "refused"
+    await w.post(w.manager, old + "/revoke", REASON)
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 0
     await w.post(w.desk, new + "/issue", _issue("P2"), 409)
     for number in ("P1", "P2"):
@@ -588,7 +610,7 @@ async def test_text_with_a_nul_character_is_refused(
     level = await async_client.put(
         API + "/levels",
         headers=headers_for(w.manager, w.org),
-        json={"code": "gate", "label": nul},
+        json={"code": "gate", "label": nul, "replaces": None},
     )
     assert level.status_code == 422
 
@@ -602,9 +624,18 @@ async def test_the_approver_sets_the_last_day_within_the_level_and_it_leaves_his
     assert {level["max_months"] for level in levels} == {24}
     level = {"code": "landside", "label": "Landside", "max_months": 1}
     url = API + "/levels"
+    [shown] = [one for one in levels if one["code"] == "landside"]
+
+    async def save(body: dict[str, Any]) -> None:
+        nonlocal shown
+        saved = await async_client.put(
+            url, headers=editor, json=body | {"replaces": shown}
+        )
+        assert saved.status_code == 200, saved.text
+        shown = saved.json()
+
     for body in (level, level | {"label": "Public side"}):
-        saved = await async_client.put(url, headers=editor, json=body)
-        assert saved.status_code == 200
+        await save(body)
     path = await w.submit()
     await w.approve(path, last=-1, code=422)
     await w.approve(path, last=40, code=422)
@@ -613,9 +644,9 @@ async def test_the_approver_sets_the_last_day_within_the_level_and_it_leaves_his
     await w.post(w.desk, path + "/issue", early, 422)
     await w.post(w.desk, path + "/issue", _issue("P1", first=21), 422)
     off = level | {"enabled": False}
-    assert (await async_client.put(url, headers=editor, json=off)).status_code == 200
+    await save(off)
     await w.post(w.desk, path + "/issue", _issue("P1"), 409)
-    assert (await async_client.put(url, headers=editor, json=level)).status_code == 200
+    await save(level)
     issued = await w.post(w.desk, path + "/issue", _issue("P1"))
     assert issued["valid_to"] == _day(20)
 
@@ -790,3 +821,29 @@ async def test_no_reminder_for_a_pass_that_was_renewed(
     assert notices.all() == []
     await expiry.process(db_async, now=midnight)
     assert (await db_async.get_one(AccessPass, uuid.UUID(old))).status == "expired"
+
+
+async def test_a_renewal_waits_until_it_can_outlast_the_present_pass(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    longest = service._months_after(local_today(), 24)
+    days = (longest - local_today()).days
+    present = await w.issue("LONG", last=days)
+    renewal = FORM | {"action": "renewal", "previous_id": present.split("/")[-1]}
+    refused = await w.post(w.applicant, "/applications", renewal, 409)
+    first = local_today() + timedelta(days=1)
+    while service._months_after(first, 24) <= longest:  # 28 February of a leap year
+        first += timedelta(days=1)
+    assert f"You can ask for the renewal from {first:%-d %B %Y}" in refused["detail"]
+    # A replacement ends the present card, so it needs no later day.
+    await w.post(w.applicant, "/applications", renewal | {"action": "replacement"}, 201)
+
+    row = await db_async.get_one(AccessPass, uuid.UUID(present.split("/")[-1]))
+    row.valid_to = longest - timedelta(days=40)
+    await db_async.commit()
+    asked = await w.post(w.applicant, "/applications", renewal, 201)
+    path = f"/applications/{asked['id']}"
+    early = await w.approve(path, last=days - 40, code=422)
+    assert "Choose a later last day" in early["detail"]
+    await w.approve(path, last=days)

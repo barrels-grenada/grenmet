@@ -53,6 +53,10 @@ export type BudgetRequestPublic = {
    * @description The last step is the deputy's and nobody who can sign holds it: it goes to the next person the organisation names deputy
    */
   waiting_for_deputy: boolean;
+  /**
+   * @description It waits for a step (or for the accounts office) that nobody who holds the role may take: the organisation gives the role to one more person
+   */
+  nobody_can_sign: boolean;
   steps: BudgetStepPublic[];
   decisions: BudgetDecisionPublic[];
   submitted_at: string | null;

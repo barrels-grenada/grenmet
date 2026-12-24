@@ -33,6 +33,13 @@ also need this named grant to see what keys open.
 | `fleet-manager` | Manage keys, vehicles and defects, including releases |
 | `fleet-team` | Manage roles within the grantor's own permissions |
 
+`GET /me` gives the signed-in member's account id and the `fleet.*` permissions held
+now, so a page shows only the steps they can take. `GET /colleagues` lists the active
+members (account id and name) for whoever can sign out or hand over a key. Lists and
+single reads of keys and vehicles carry a name beside each account id
+(`checked_by_name`, `holder_member_name` and so on); it is null for an account without
+a name to show, and in the answer to a step.
+
 ## Phone requests
 
 Send a new UUID in `client_key` and a timestamp in `client_time` for each
@@ -53,18 +60,16 @@ changes the link, note or what the key opens. An unchanged patch adds no history
 Do not write what a key opens in its note. Anyone with `fleet.keys.write` can
 update `opens`. The response hides it unless the writer has the separate grant.
 
-Send the `loan_id` from the key when returning it, reporting a loss, handing
-it over at the desk or answering or withdrawing an offer. Send null for a loss
-from storage. A different loan returns 409. A holder can also include the loan
-ID when making an offer.
-
-A return also sends the `custody_id` the key showed: the movement that gave it to
-its present holder. When the key passed to somebody else within the same loan the
-return answers 409.
+A key shows a `custody_id`, which changes each time the key moves: sign-out,
+handover, return, loss and recovery. Send it back when returning the key (with the `loan_id`), handing
+it over at the desk, or reporting it lost or found. It is null in storage; send null for a
+loss from there. When the key moved meanwhile the answer is 409. A holder can also
+include it when making an offer. Answering or withdrawing an offer takes the
+`loan_id` and the `offer_id`.
 
 - `GET /keys` filters by `status`, `vehicle_id`, `overdue`, `left` and a literal
   number search in `q`. `left=true` includes outstanding keys of former members,
-  including deleted accounts. Account holders are identified by user ID alone.
+  including deleted accounts.
 - `GET /keys/mine` lists keys the caller holds and keys offered to them.
   Any active member can see this list and answer their own offers while the
   product is enabled. A member without a fleet role returns keys at the desk.
@@ -117,17 +122,23 @@ in service or blocked. `GET /vehicles/{vehicle_id}` shows the same advice.
 A block, retirement, expired licence or insurance, or a failed latest check
 today gives `no`. Otherwise a missing check gives `check_first`, and a pass
 or minor fault gives `yes`. An empty date has no effect. Overdue service
-is a separate flag. After release only a check both made and received
-after the release counts, whatever the earlier result. All checks stay in history.
+is a separate flag. A vehicle shows the `release_id` of its last release, and a
+check sends back the one it was made against (null when there is none). Only a check
+with the present `release_id` counts, whatever the clock of the phone says. All
+checks stay in history.
 
 Use `PATCH /vehicles/{vehicle_id}` to change `name`, `home_place`, `registration`,
 `asset_code` or the three dates. The first two must have a value when supplied.
 Use null to clear the others. The number and kind stay fixed. The `history`
-subroute records one `changed` event without values for detail edits, plus
-old and new values for each changed date, blocks, releases and retirement.
+subroute records one event for each changed detail or date, with its field and the old
+and new value, plus blocks, releases and retirement.
+An update of a vehicle or a key names in `seen` what the page showed of every field it
+changes. When one of them has another value by then the answer is 409, names the field
+and nothing is saved; other fields may have changed. For a caller who may not read what
+a key opens, `opens` is replaced without this comparison.
 
 Under `/vehicles/{vehicle_id}`, read `check-list` and post to `checks` with
-`list_version` and one answer per point. Send the point's `key` and an
+`list_version`, `release_id` and one answer per point. Send the point's `key` and an
 `answer` of `ok`, `fault` or `not_applicable`. The last two require a
 `remark`. Only optional points can be skipped. Version 1 includes the first-aid
 kit. Tractors and other vehicles may lack a windscreen, seat belts, mirrors
@@ -144,16 +155,21 @@ A fault opens one defect per vehicle and point until repaired. Post a manual
 report to `defects` with `safety` and `note`. Safety faults block immediately,
 even on a late check. If the same point already has an open minor defect,
 the safety finding upgrades it in place. The first block reason stands.
+`GET /vehicles/{vehicle_id}` of a blocked vehicle answers `release_stop` to somebody who
+may release: `open_fault`, `unfinished_order`, `own_repair` or null.
 Post to `block` or
 `retire` with a reason. Send the current `block_id` with `release`. It identifies
 the first blocking event and stays the same through further faults. A stale ID
 returns 409. All safety defects must be repaired. Anyone who recorded a repair
 of any defect since the last release, or was named as a repairer on its work
-order, must leave release to someone else.
+order, must leave release to someone else. While the work order of a fault repaired
+since the last release is not finished, or the news of it still waits, nobody can
+release the vehicle (409): complete or cancel the order first.
 
 ## Defects and messages
 
-`GET /defects` filters by `open`, `safety` and `vehicle_id`. Post a note to
+`GET /defects` filters by `open`, `safety` and `vehicle_id`, and gives the words of the
+point in `point_label`. Post a note to
 `/defects/{defect_id}/repair` to record a repair. The `work-order` subroute
 requests an order, including after a refusal or cancellation. Safety defects request one
 automatically. When work orders are unavailable a manual request returns
@@ -169,9 +185,9 @@ Replies must match the current request and advance its version. A refusal has
 no order or version and answers only a pending request. Finishing an
 order leaves the defect and vehicle for their own decisions.
 
-The readers for `tenancies.key_handed_out`, `tenancies.key_taken_back` and
-`workorders.order_changed` await their publishers' event declarations.
-Their registration lines are in `src/fleet/register.py`.
+An answer names everybody who completed the order and when
+(`work_order_repaired_by` and `work_order_repaired_at` show the present one), so the
+date is that of the work, in whatever order the messages arrive.
 
 ## Daily work
 

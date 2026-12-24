@@ -20,7 +20,9 @@ type StoresCreateBudgetRequestOptions = {
   body: BudgetRequestCreate;
   path?: never;
   query?: never;
-  headers?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
 };
 
 export const storesCreateBudgetRequestMutationKey = () =>
@@ -49,10 +51,11 @@ export function storesCreateBudgetRequestMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ body }) => {
+    mutationFn: async ({ body, headers }) => {
       return storesCreateBudgetRequest({
         ...config,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },
@@ -61,7 +64,7 @@ export function storesCreateBudgetRequestMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/stores/budget-requests`
- * @description Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.
+ * @description Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. The Idempotency-Key header is required: the same request sent again with the same key answers the first one, and the same key with other content is 409. Requires stores.budget_request.write.
  * @summary Ask for a budget item
  */
 export function useStoresCreateBudgetRequest<TContext>(

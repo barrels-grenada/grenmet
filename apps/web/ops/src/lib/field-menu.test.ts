@@ -4,9 +4,20 @@ import { beforeEach, expect, it, vi } from "vitest";
 const getSession = vi.hoisted(() => vi.fn());
 const membershipFor = vi.hoisted(() => vi.fn());
 const orgRequest = vi.hoisted(() => vi.fn());
+const rightsOf = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/session", () => ({ getSession }));
 vi.mock("@/lib/actions", () => ({ membershipFor }));
 vi.mock("@/lib/api", () => ({ orgRequest }));
+vi.mock("@/lib/fleet/data", () => ({ rightsOf }));
+
+const passMe = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/passes/data", () => ({ passMe }));
+
+const tenancyMe = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/tenancies/data", () => ({ tenancyMe }));
+
+const budgetAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/budget/data", () => ({ budgetAccess }));
 
 import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
 
@@ -14,17 +25,61 @@ beforeEach(() => {
   vi.resetAllMocks();
   getSession.mockResolvedValue({ accessToken: "tok" });
   membershipFor.mockResolvedValue({ organisation: { id: "org_1" } });
+  orgRequest.mockRejectedValue(new Error("403"));
+  rightsOf.mockRejectedValue(new Error("403"));
+  passMe.mockRejectedValue(new Error("403"));
+  tenancyMe.mockRejectedValue(new Error("403"));
+  budgetAccess.mockRejectedValue(new Error("403"));
 });
 
-it("offers what the person may read, also when the other product is off", async () => {
+it("offers what the person may read, also when the other products are off", async () => {
   orgRequest.mockImplementation((_token, _org, schema) =>
     schema === workOrderMeSchema
       ? Promise.resolve({ can: ["workorders.orders.read"] })
       : Promise.reject(new Error("403"))
   );
-  expect(await fieldMenu("gaa")).toEqual({ inspections: false, work: true });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, work: true });
   orgRequest.mockResolvedValue({ can: ["inspections.inspections.read"] });
-  expect(await fieldMenu("mbia")).toEqual({ inspections: true, work: false });
+  expect(await fieldMenu("mbia")).toEqual({
+    ...NO_FIELD_WORK,
+    inspections: true,
+  });
+});
+
+it("offers vehicles with the right, and keys to every member: anybody can hold one", async () => {
+  rightsOf.mockResolvedValue(new Set(["fleet.vehicles.read"]));
+  expect(await fieldMenu("gaa")).toEqual({
+    ...NO_FIELD_WORK,
+    keys: true,
+    vehicles: true,
+  });
+  rightsOf.mockResolvedValue(new Set());
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, keys: true });
+});
+
+it("offers passes to who can apply or works with them", async () => {
+  passMe.mockResolvedValue({ can: ["passes.applications.submit"] });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, passes: true });
+});
+
+it("offers tenants to everybody with a tenancy role", async () => {
+  tenancyMe.mockResolvedValue({ can: ["tenancies.templates.read"] });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, tenancies: true });
+});
+
+it("offers the budget to who may read requests", async () => {
+  budgetAccess.mockResolvedValue({ can_read_budget_requests: true });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, budget: true });
+  budgetAccess.mockResolvedValue({
+    can_manage_budget_deputy: true,
+    can_read_budget_requests: false,
+  });
+  expect(await fieldMenu("gaa-2")).toEqual({ ...NO_FIELD_WORK, budget: true });
+  budgetAccess.mockResolvedValue({
+    can_manage_budget_deputy: false,
+    can_read_budget_requests: false,
+  });
+  expect(await fieldMenu("mbia")).toEqual(NO_FIELD_WORK);
 });
 
 it("offers nothing to a member without the key", async () => {

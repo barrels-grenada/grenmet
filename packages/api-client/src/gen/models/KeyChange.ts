@@ -3,8 +3,14 @@
  * Do not edit manually.
  */
 
+import type { KeySeen } from "./KeySeen.js";
+
 export type KeyChange = {
   opens?: string | null;
   note?: string | null;
   vehicle_id?: string | null;
+  /**
+   * @description What the page showed of the fields you change. 409 when one of them changed since.
+   */
+  seen: KeySeen;
 };

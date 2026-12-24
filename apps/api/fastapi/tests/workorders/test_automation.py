@@ -105,6 +105,8 @@ async def test_open_delivery_and_status_feedback(
         "reason": None,
         "repaired_by": None,
         "assigned_to": None,
+        "repaired_at": None,
+        "completions": [],
     }
     assert opened.payload["data"] == {
         **shared,

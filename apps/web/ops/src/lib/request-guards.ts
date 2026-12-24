@@ -1,9 +1,13 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
+import { budgetFormPage } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
+import { fleetFormPage } from "@/lib/fleet/pages";
 import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { passFormPage } from "@/lib/passes/pages";
 import { reportFormPage } from "@/lib/report-pages";
+import { tenancyFormPage } from "@/lib/tenancies/pages";
 import { workFormPage } from "@/lib/work/pages";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
@@ -57,6 +61,10 @@ function formPage(pathname: string): string {
   return (
     reportFormPage(org, route) ??
     inspectionFormPage(org, route) ??
+    fleetFormPage(org, route) ??
+    passFormPage(org, route) ??
+    tenancyFormPage(org, route) ??
+    budgetFormPage(org, route) ??
     workFormPage(org, route) ??
     "/"
   );

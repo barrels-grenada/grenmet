@@ -1,5 +1,6 @@
 """Shared set-up for the budget request tests: people, grants and small API calls."""
 
+import uuid
 from datetime import timedelta
 from typing import Any
 
@@ -88,6 +89,11 @@ def auth(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def new_try(user: User) -> dict[str, str]:
+    """The headers of a new request: a key of its own for each try."""
+    return {**auth(user), "Idempotency-Key": str(uuid.uuid4())}
+
+
 async def grant(
     db: AsyncSession,
     user: User,
@@ -170,6 +176,19 @@ async def deputy_admin(db: AsyncSession, department: str = "dept_hq") -> User:
     return await person(db, department, DEPUTY_ADMIN, scope=ALL)
 
 
+async def put_deputy(
+    client: httpx.AsyncClient, admin: User, user_id: object
+) -> httpx.Response:
+    """Name somebody from a page that shows who the deputy is now."""
+    shown = await client.get(f"{API}/budget-deputy", headers=auth(admin))
+    replaces = shown.json().get("user_id") if shown.status_code == 200 else None
+    return await client.put(
+        f"{API}/budget-deputy",
+        headers=auth(admin),
+        json={"user_id": str(user_id), "replaces": replaces},
+    )
+
+
 async def name_deputy(
     db: AsyncSession,
     client: httpx.AsyncClient,
@@ -177,9 +196,7 @@ async def name_deputy(
     department: str = "dept_hq",
 ) -> None:
     admin = await deputy_admin(db, department)
-    response = await client.put(
-        f"{API}/budget-deputy", headers=auth(admin), json={"user_id": str(deputy.id)}
-    )
+    response = await put_deputy(client, admin, deputy.id)
     assert response.status_code == 200, response.text
 
 
@@ -192,7 +209,9 @@ async def ask(
 ) -> httpx.Response:
     """Save a draft; with ``submit`` also send it, and answer with the submit's reply."""
     created = await client.post(
-        f"{API}/budget-requests", headers=auth(user), json={**BODY, **changes}
+        f"{API}/budget-requests",
+        headers=new_try(user),
+        json={**BODY, **changes},
     )
     if not submit or created.status_code != 201:
         return created

@@ -20,6 +20,10 @@ export const storesAccessPublicSchema = z.object({
    */
   department_id: z.string(),
   /**
+   * Department Name
+   */
+  department_name: z.string(),
+  /**
    * Can View
    */
   can_view: z.boolean(),

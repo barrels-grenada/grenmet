@@ -7,10 +7,18 @@ import type { KeyEventPublicPropertiesActionEnum } from "./KeyEventPublicPropert
 
 export type KeyEventPublic = {
   holder_user_id: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  holder_member_name?: string | null;
   holder_name: string | null;
   holder_company: string | null;
   loan_id: string | null;
   offered_to: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  offered_to_name?: string | null;
   /**
    * Format: `uuid`
    */
@@ -28,6 +36,10 @@ export type KeyEventPublic = {
    * Format: `uuid`
    */
   recorded_by: string;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  recorded_by_name?: string | null;
   client_time: string | null;
   client_key: string | null;
   holder_removed_at: string | null;

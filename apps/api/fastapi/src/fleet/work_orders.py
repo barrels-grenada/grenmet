@@ -1,7 +1,6 @@
 """A reply describes an order. Only a repair changes the defect."""
 
-from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -15,21 +14,12 @@ from . import check_lists, messages, schemas, transitions
 from .models import Defect, Vehicle
 
 REQUESTABLE = ("not_asked", "refused", "cancelled")
-#: Only the completion itself says when a repair was done. "closed" names the same
-#: person later, which must not look like a second repair.
-REPORTED_DONE = "done"
+#: No work goes on, and nobody can complete it any more without a new message.
+SETTLED = (*REQUESTABLE, "done", "closed")
 
 
 def _title(vehicle: Vehicle, point: str | None) -> str:
-    label = next(
-        (
-            item.label
-            for version in reversed(check_lists.LISTS[vehicle.kind])
-            for item in version.points
-            if item.key == point
-        ),
-        "Defect",
-    )
+    label = check_lists.LABELS.get(point or "", "Defect")
     number = vehicle.number
     if not number.casefold().startswith("vehicle "):
         number = f"Vehicle {number}"
@@ -89,11 +79,15 @@ async def ask(
     await session.flush()
 
 
-def _repaired(row: Defect, by: UUID, at: datetime) -> None:
-    """Add who did a repair, and when. The same news again adds nothing."""
-    entry = {"by": str(by), "at": at.isoformat()}
-    if entry not in row.work_order_repairs:
-        row.work_order_repairs = [*row.work_order_repairs, entry]
+def _remember_repairers(row: Defect, reply: messages.OrderChanged) -> None:
+    """Add who completed the order, and when. The same news again adds nothing."""
+    known = list(row.work_order_repairs)
+    for done in reply.completions:
+        entry = {"by": str(done.by), "at": schemas.naive(done.at).isoformat()}
+        if entry not in known:
+            known.append(entry)
+    if known != row.work_order_repairs:
+        row.work_order_repairs = known
 
 
 async def receive(session: AsyncSession, event: IntegrationEvent) -> None:
@@ -136,16 +130,14 @@ async def receive(session: AsyncSession, event: IntegrationEvent) -> None:
     )
     if row is None:
         return
-    at = schemas.naive(event.occurred_at)
+    # Also late news of an earlier step or request names who did that repair: that
+    # person does not release the vehicle. It moves nothing else.
+    _remember_repairers(row, reply)
     if row.request_id != reply.request_id or (
         reply.version is not None
         and row.work_order_version is not None
         and row.work_order_version >= reply.version
     ):
-        # Late news of an earlier step or an earlier request moves nothing, but who
-        # did that repair still counts: that person does not release the vehicle.
-        if reply.repaired_by is not None and reply.status == REPORTED_DONE:
-            _repaired(row, reply.repaired_by, at)
         await session.flush()
         return
     if reply.version is None:
@@ -156,12 +148,10 @@ async def receive(session: AsyncSession, event: IntegrationEvent) -> None:
         return
     # An order sent back to work names nobody until it is done again; the list keeps
     # everybody who was named before.
-    if reply.repaired_by != row.work_order_repaired_by:
-        row.work_order_repaired_by = reply.repaired_by
-        row.work_order_repaired_at = None
-        if reply.repaired_by is not None:
-            row.work_order_repaired_at = at
-            _repaired(row, reply.repaired_by, at)
+    row.work_order_repaired_by = reply.repaired_by
+    row.work_order_repaired_at = (
+        schemas.naive(reply.repaired_at) if reply.repaired_at else None
+    )
     row.work_order_id = reply.order_id
     row.work_order_number = (
         str(reply.order_number) if reply.order_number is not None else None

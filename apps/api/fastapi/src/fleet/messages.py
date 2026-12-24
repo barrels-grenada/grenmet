@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-from src.models import BaseModel
+from src.models import BaseModel, UtcDateTime
 
 TOPIC = "workorders.open"
 SOURCE = "fleet.defect"
@@ -24,9 +24,16 @@ class WorkOrderOpen(BaseModel):
     priority: Literal["urgent", "normal"]
 
 
+class Completion(BaseModel):
+    by: UUID
+    at: UtcDateTime
+
+
 class OrderChanged(BaseModel):
     organisation_id: str
     repaired_by: UUID | None
+    repaired_at: UtcDateTime | None = None
+    completions: list[Completion] = Field(default_factory=list)
     source_kind: str
     source_id: UUID
     request_id: UUID

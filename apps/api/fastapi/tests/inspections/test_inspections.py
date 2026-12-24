@@ -1598,7 +1598,9 @@ async def test_a_known_fault_is_one_of_the_same_point(org: Org, other: str) -> N
         body = {"client_key": "lamp", "title": "Lamp broken", "severity": "low"}
         named = (await org.call("POST", "/findings", body))["id"]
     else:
-        place = {"location": "Hangar 9"} if other == "other_place" else {}
+        place: dict[str, Any] = (
+            {"location": "Hangar 9"} if other == "other_place" else {}
+        )
         first = await org.start(template, **place)
         depth = 9 if other == "other_point" else 1
         surface = "pass" if other == "other_point" else "fail"
@@ -1629,7 +1631,7 @@ async def test_a_known_fault_is_one_of_the_same_point(org: Org, other: str) -> N
 async def test_a_point_that_fails_again_after_its_finding_was_solved(org: Org) -> None:
     inspection = await org.start(await org.template())
     photos = [await org.photo()]
-    fail = {"result": "fail", "photo_ids": photos}
+    fail: dict[str, Any] = {"result": "fail", "photo_ids": photos}
     await org.answer(inspection, "surface", raise_now=True, **fail)
     (first,) = await _open_of(org)
     await org.call("POST", f"/findings/{first}/solve", {"note": "Swept"})
@@ -1703,7 +1705,7 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
     inspection = await org.start(await org.template(), subject=subject)
     said = "J. Example skipped it"
-    where = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
+    where: dict[str, Any] = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
     photos = [await org.photo()]
     for _ in range(2):  # the first one is replaced
         await org.answer(
@@ -1799,7 +1801,7 @@ async def test_solving_waits_for_the_end_of_a_request_nobody_answered(
     await _hear(org, finding, "in_progress", 3, request_id=old)
     await org.call("POST", f"{path}/solve", note, status=409)
     done = news == "done"
-    who = {"repaired_by": org.owner.id} if done else {}
+    who: dict[str, Any] = {"repaired_by": org.owner.id} if done else {}
     version = None if news == "refused" else 4
     await _hear(org, finding, news, version, request_id=old, **who)
     await org.call("POST", f"{path}/solve", note, status=403 if done else 200)

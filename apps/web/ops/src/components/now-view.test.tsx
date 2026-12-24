@@ -144,7 +144,13 @@ describe("NowView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Could not refresh, showing the picture from"
     );
-    expect(screen.getByText("No active aviation warnings")).toBeInTheDocument();
+    // The last picture had none, but nobody knows whether that is still true.
+    expect(screen.queryByText("No active aviation warnings")).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Aviation warnings" })
+    ).toHaveTextContent(
+      "Aviation warnings cannot be read right now. None was active at 08:00. There may be one now."
+    );
   });
 
   it("marks the picture stale after 60 s without a good answer, even if no poll fails", async () => {
@@ -391,5 +397,151 @@ describe("desk sections", () => {
       screen.queryByRole("link", { name: "Baggage belt 2 stopped" })
     ).toBeNull();
     expect(screen.getByText("Baggage belt 2 stopped")).toBeInTheDocument();
+  });
+});
+
+describe("two reads under way at once", () => {
+  const calm = picture();
+  const warned = picture({
+    sections: [{ key: "aviationmet", enabled: true, items: [warning] }],
+  });
+  /** Reads that answer when the test says so. */
+  const held = () => {
+    const reads: {
+      answer: (body: OpsPicture) => void;
+      fail: () => void;
+    }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            reads.push({
+              answer: (body) =>
+                resolve(new Response(JSON.stringify(body), { status: 200 })),
+              fail: () => reject(new Error("offline")),
+            });
+          })
+      )
+    );
+    return reads;
+  };
+  const settle = (act_: () => void) =>
+    act(async () => {
+      act_();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  const twoReads = async () => {
+    const reads = held();
+    render(<NowView initialPicture={calm} org="gaa" pollMs={1000} />);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(reads).toHaveLength(2);
+    return reads;
+  };
+
+  it.each([
+    ["last", [1, 0]],
+    ["first", [0, 1]],
+  ])(
+    "keep a new warning when the older, empty answer comes %s",
+    async (_, order) => {
+      const reads = await twoReads();
+      const bodies = [calm, warned];
+      for (const turn of order) {
+        await settle(() => reads[turn]?.answer(bodies[turn] ?? calm));
+      }
+      expect(screen.getByText(warning.title)).toBeInTheDocument();
+    }
+  );
+
+  it("drop the earlier answer whole when a later read has failed", async () => {
+    const reads = await twoReads();
+    await settle(() => reads[1]?.fail());
+    await settle(() =>
+      reads[0]?.answer(
+        picture({
+          generated_at: "2026-12-16T12:00:20Z",
+          sections: warned.sections,
+        })
+      )
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(warning.title)).not.toBeInTheDocument();
+  });
+
+  it("do not call a fresh screen stale when the older read fails after", async () => {
+    const reads = await twoReads();
+    await settle(() => reads[1]?.answer(warned));
+    await settle(() => reads[0]?.fail());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("a picture dated in the future", () => {
+  it("never says what was active at a time that has not come", () => {
+    render(
+      <NowView
+        initialPicture={picture({ generated_at: "2026-12-16T12:05:00Z" })}
+        org="gaa"
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("an unknown time");
+    const aviation = screen.getByRole("region", { name: "Aviation warnings" });
+    expect(aviation).toHaveTextContent(
+      "This does not mean that there are none."
+    );
+    expect(aviation).not.toHaveTextContent("None was active");
+  });
+});
+
+describe("answers that hold older news", () => {
+  const fresh = picture({
+    generated_at: "2026-12-16T12:00:20Z",
+    sections: [{ key: "aviationmet", enabled: true, items: [warning] }],
+  });
+  const cached = picture({ generated_at: "2026-12-16T12:00:05Z" });
+
+  it("never replace a newer picture, though a later read brought it", async () => {
+    const answers: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answers.push(resolve);
+          })
+      )
+    );
+    render(<NowView initialPicture={picture()} org="gaa" pollMs={1000} />);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    for (const [turn, body] of [fresh, cached].entries()) {
+      await act(async () => {
+        answers[turn]?.(new Response(JSON.stringify(body), { status: 200 }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+    expect(screen.getByText(warning.title)).toBeInTheDocument();
+  });
+});
+
+describe("what is said about the past", () => {
+  it("names when the picture was made, not when it arrived", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    render(
+      <NowView
+        initialPicture={picture({ generated_at: "2026-12-16T11:57:00Z" })}
+        org="gaa"
+        pollMs={1000}
+      />
+    );
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      formatTime("2026-12-16T11:57:00Z")
+    );
+    expect(
+      screen.getByRole("region", { name: "Aviation warnings" })
+    ).toHaveTextContent(
+      `None was active at ${formatTime("2026-12-16T11:57:00Z")}`
+    );
   });
 });

@@ -133,7 +133,7 @@ async def test_manual_structured_outlook_does_not_require_source_archive(monkeyp
     def unavailable():
         raise AssertionError("Manual guidance must not open the source archive")
 
-    monkeypatch.setattr(guidance.database, "create_session", unavailable)
+    monkeypatch.setattr(guidance.weather_archive, "create_session", unavailable)
     content = ProductGuidance(systems=[system("Manually assessed wave", None)])
     assert await guidance.validate(content) is content
 

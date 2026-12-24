@@ -1,8 +1,8 @@
-import type { CapSeverity } from "@barrelsgd/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gmsCatalogueFixture as catalogue } from "@/test/cap-gms-catalogue.fixture";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import {
+  answerReconsidered,
   blockingError,
   buildCreatePayload,
   buildUpdatePayload,
@@ -15,6 +15,7 @@ const PATTERN_1 = /Headline/u;
 const PATTERN_2 = /category/u;
 const PATTERN_3 = /product/u;
 const PATTERN_4 = /colour/u;
+const ALL_CLEAR_FIRST = /still an All Clear/u;
 
 describe("formFromAlert", () => {
   it("reads the product, colour and sectors back from the saved parameters", () => {
@@ -95,48 +96,59 @@ describe("formFromAlert", () => {
     );
   });
 
-  describe("over an All Clear, a mark that the form does not show", () => {
-    const saved = (severity: CapSeverity, importSource: string | null) => {
-      const clear = deskInfo({ response_types: ["AllClear", "Prepare"] });
-      const { carryOver, form } = formFromAlert(
+  describe("a text with the All Clear mark", () => {
+    const clear = deskInfo({ response_types: ["AllClear", "Prepare"] });
+    const opened = (importSource: string | null = null) =>
+      formFromAlert(
         deskAlert({
           import_source: importSource,
           info: [clear, { ...clear, id: "i2" }],
         }),
         catalogue
       );
-      form.fields.severity = severity;
-      const { info } = buildUpdatePayload(form, catalogue, carryOver);
+    const saved = (allClear: boolean, importSource: string | null) => {
+      const { carryOver, form } = opened(importSource);
+      const { info } = buildUpdatePayload(
+        { ...form, allClear },
+        catalogue,
+        carryOver
+      );
       return info?.map((block) => block.response_types);
     };
 
-    it.each(["Severe", "Minor"] as const)(
-      "an Update or a copy never keeps it (%s)",
-      (severity) => {
+    it.each([null, "partner-feed"])(
+      "is not saved before the forecaster says what it is (import source: %s)",
+      (importSource) => {
+        const { form } = opened(importSource);
+        expect(form.allClear).toBeNull();
+        expect(blockingError(form, catalogue)).toMatch(ALL_CLEAR_FIRST);
+        for (const allClear of [true, false]) {
+          expect(blockingError({ ...form, allClear }, catalogue)).toBeNull();
+        }
+      }
+    );
+
+    it.each([null, "partner-feed"])(
+      "keeps the mark or loses it as the forecaster says (import source: %s)",
+      (importSource) => {
         // The desk writes the first block only: the second still is an All Clear.
-        expect(saved(severity, null)).toEqual([
-          ["Prepare"],
-          ["AllClear", "Prepare"],
-        ]);
+        const rest = ["AllClear", "Prepare"];
+        expect(saved(true, importSource)).toEqual([rest, rest]);
+        expect(saved(false, importSource)).toEqual([["Prepare"], rest]);
       }
     );
 
-    it.each(["Extreme", "Severe", "Moderate"] as const)(
-      "the draft of another service loses it when it warns (%s)",
-      (severity) => {
-        expect(saved(severity, "partner-feed")?.[0]).toEqual(["Prepare"]);
-      }
-    );
-
-    it.each(["Minor", "Unknown"] as const)(
-      "the draft of another service stays an All Clear (%s)",
-      (severity) => {
-        expect(saved(severity, "partner-feed")?.[0]).toEqual([
-          "AllClear",
-          "Prepare",
-        ]);
-      }
-    );
+    it("is never asked about when the text has no such mark", () => {
+      const { form } = formFromAlert(
+        deskAlert({
+          info: [deskInfo({ response_types: ["Prepare"] }), clear],
+        }),
+        catalogue
+      );
+      expect(form.allClear).toBeUndefined();
+      expect(emptyForm().allClear).toBeUndefined();
+      expect(blockingError(form, catalogue)).toBeNull();
+    });
   });
 });
 
@@ -344,5 +356,46 @@ describe("default status per environment", () => {
     form.fields.status = "Actual";
     form.product = "Outlook";
     expect(buildCreatePayload(form, catalogue).status).toBe("Actual");
+  });
+});
+
+describe("a yes to the All Clear question", () => {
+  const { form } = formFromAlert(
+    deskAlert({ info: [deskInfo({ response_types: ["AllClear"] })] }),
+    catalogue
+  );
+  const yes = { ...form, allClear: true };
+
+  it.each(["headline", "event", "description", "instruction"] as const)(
+    "is taken back by a change of the %s",
+    (key) => {
+      const next = {
+        ...yes,
+        fields: { ...yes.fields, [key]: "Flood over the south" },
+      };
+      expect(answerReconsidered(yes, next).allClear).toBeNull();
+      // A no stays: the text warns already.
+      const no = { ...yes, allClear: false };
+      expect(
+        answerReconsidered(no, { ...next, allClear: false }).allClear
+      ).toBe(false);
+    }
+  );
+
+  it("is taken back by a change of the level", () => {
+    for (const next of [
+      { ...yes, colour: "red" as const },
+      { ...yes, product: "Watch" as const },
+      { ...yes, fields: { ...yes.fields, severity: "Extreme" as const } },
+    ]) {
+      expect(answerReconsidered(yes, next).allClear).toBeNull();
+    }
+  });
+
+  it("stays through a change that says nothing about the danger", () => {
+    const next = { ...yes, fields: { ...yes.fields, note: "Thank you" } };
+    expect(answerReconsidered(yes, next)).toBe(next);
+    // Giving the answer is such a change.
+    expect(answerReconsidered(form, yes).allClear).toBe(true);
   });
 });

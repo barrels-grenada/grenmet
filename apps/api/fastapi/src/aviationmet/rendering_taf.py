@@ -21,14 +21,21 @@ def _end_day_hour(moment: datetime) -> str:
     return _day_hour(moment)
 
 
+def _speed(knots: int) -> str:
+    """100 kt or more is written P99: more than 99."""
+    return "P99" if knots > 99 else f"{knots:02d}"
+
+
 def _wind(group: TafGroup) -> str | None:
     if group.wind_speed_kt is None:
         return None
+    if group.wind_speed_kt == 0:
+        return "00000KT"
     direction = (
         "VRB" if group.wind_direction_deg is None else f"{group.wind_direction_deg:03d}"
     )
-    gust = f"G{group.gust_kt:02d}" if group.gust_kt is not None else ""
-    return f"{direction}{group.wind_speed_kt:02d}{gust}KT"
+    gust = f"G{_speed(group.gust_kt)}" if group.gust_kt is not None else ""
+    return f"{direction}{_speed(group.wind_speed_kt)}{gust}KT"
 
 
 def _cloud(layer: CloudLayer) -> str:
@@ -42,7 +49,10 @@ def _group(group: TafGroup) -> list[str]:
         parts.append("CAVOK")
     elif group.visibility_m is not None:
         parts.append(f"{group.visibility_m:04d}")
-    parts.extend(group.weather)
+    # NSC is entered with the weather and speaks of the cloud, so it goes last.
+    parts.extend(sorted(group.weather, key=lambda code: code == "NSC"))
+    if group.vertical_visibility_ft is not None:
+        parts.append(f"VV{group.vertical_visibility_ft // 100:03d}")
     parts.extend(_cloud(layer) for layer in group.clouds)
     return [part for part in parts if part]
 

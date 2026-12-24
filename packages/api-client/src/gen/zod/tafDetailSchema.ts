@@ -65,9 +65,19 @@ export const tafDetailSchema = z.object({
   text: z.string(),
   /**
    * Findings
-   * What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
+   * What the TAF coding rules say about the text. A `warning` is advice; an `error` stops the check and the issue where `stopped` is true. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
    */
   findings: z.union([z.array(aviationIssueSchema), z.null().nullable()]),
+  /**
+   * Stopped
+   * A draft or checked TAF with a coding error: the check and the issue refuse it (422) until the error is corrected. Its drafter can discard it, also after the check.
+   */
+  stopped: z.boolean(),
+  /**
+   * Issue From
+   * A draft or checked routine TAF cannot be issued before this time (422). Null: no such limit, as for an amendment.
+   */
+  issue_from: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
    * The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
    */

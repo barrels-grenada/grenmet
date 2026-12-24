@@ -134436,7 +134436,7 @@
           "aviationmet"
         ],
         "summary": "Check a draft TAF",
-        "description": "Send the `revision` you read; an edit since answers 409. The drafter cannot check their own TAF (403).",
+        "description": "Send the `revision` you read; an edit since answers 409. The drafter cannot check their own TAF (403). A TAF with a coding error is refused (422) and the answer names it.",
         "operationId": "aviationmetCheckTaf",
         "security": [
           {
@@ -134562,7 +134562,7 @@
           "aviationmet"
         ],
         "summary": "Issue a checked TAF",
-        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period, or the next TAF has begun.",
+        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period, or the next TAF has begun. A coding error, or a routine TAF before `issue_from`, is refused (422).",
         "operationId": "aviationmetIssueTaf",
         "security": [
           {
@@ -134930,7 +134930,7 @@
           "aviationmet"
         ],
         "summary": "Discard a draft TAF",
-        "description": "Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409), or a checked amendment that can no longer be issued (`overtaken`).",
+        "description": "Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409), or a checked TAF that cannot be issued (`stopped`, or an amendment that is `overtaken`).",
         "operationId": "aviationmetDiscardTaf",
         "security": [
           {
@@ -166399,7 +166399,9 @@
           "TEMPO",
           "FM",
           "PROB30",
-          "PROB40"
+          "PROB40",
+          "PROB30 TEMPO",
+          "PROB40 TEMPO"
         ],
         "title": "ChangeIndicator"
       },
@@ -228758,6 +228760,20 @@
             "maxItems": 4,
             "title": "Clouds"
           },
+          "vertical_visibility_ft": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical Visibility Ft",
+            "description": "Written VV, instead of cloud, when the sky cannot be seen; in multiples of 100"
+          },
           "indicator": {
             "$ref": "#/components/schemas/ChangeIndicator"
           },
@@ -228969,7 +228985,25 @@
               }
             ],
             "title": "Findings",
-            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+            "description": "What the TAF coding rules say about the text. A `warning` is advice; an `error` stops the check and the issue where `stopped` is true. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "stopped": {
+            "type": "boolean",
+            "title": "Stopped",
+            "description": "A draft or checked TAF with a coding error: the check and the issue refuse it (422) until the error is corrected. Its drafter can discard it, also after the check."
+          },
+          "issue_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue From",
+            "description": "A draft or checked routine TAF cannot be issued before this time (422). Null: no such limit, as for an amendment."
           },
           "report_check": {
             "anyOf": [
@@ -229096,6 +229130,8 @@
           "revision",
           "text",
           "findings",
+          "stopped",
+          "issue_from",
           "report_check",
           "place",
           "drafted_by",
@@ -229287,6 +229323,20 @@
             "type": "array",
             "maxItems": 4,
             "title": "Clouds"
+          },
+          "vertical_visibility_ft": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical Visibility Ft",
+            "description": "Written VV, instead of cloud, when the sky cannot be seen; in multiples of 100"
           }
         },
         "type": "object",
@@ -229778,7 +229828,25 @@
               }
             ],
             "title": "Findings",
-            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+            "description": "What the TAF coding rules say about the text. A `warning` is advice; an `error` stops the check and the issue where `stopped` is true. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "stopped": {
+            "type": "boolean",
+            "title": "Stopped",
+            "description": "A draft or checked TAF with a coding error: the check and the issue refuse it (422) until the error is corrected. Its drafter can discard it, also after the check."
+          },
+          "issue_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue From",
+            "description": "A draft or checked routine TAF cannot be issued before this time (422). Null: no such limit, as for an amendment."
           },
           "report_check": {
             "anyOf": [
@@ -229887,6 +229955,8 @@
           "revision",
           "text",
           "findings",
+          "stopped",
+          "issue_from",
           "report_check",
           "place",
           "drafted_by",

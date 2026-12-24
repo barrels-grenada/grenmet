@@ -54,8 +54,21 @@ MET_SHIFT_PAGE = ReleaseSwitch(
     staging=True,
 )
 
+#: The TAF desk stops a TAF with a coding error, or one before its time, instead of only
+#: saying so.
+MET_TAF_CODE_RULES = ReleaseSwitch(
+    key="met-taf-code-rules",
+    issue=4980,
+    remove_by=date(2027, 3, 19),
+    staging=True,
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
-RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (EREGISTER_KEEPS_TYPED, MET_SHIFT_PAGE)
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
+    EREGISTER_KEEPS_TYPED,
+    MET_SHIFT_PAGE,
+    MET_TAF_CODE_RULES,
+)
 
 
 def find(key: str) -> ReleaseSwitch | None:

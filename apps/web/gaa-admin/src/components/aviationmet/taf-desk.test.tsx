@@ -40,6 +40,7 @@ const RE_TAKEN_IN =
   /Changes that were complete at 1037Z 23 Dec .* are now part of the base forecast\. A group that an FM ended is left out/u;
 const RE_OVERTAKEN = /This amendment can no longer be issued/u;
 const RE_ADVICE = /Findings are advice/u;
+const RE_STOPS = /An error stops the check and the issue/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NOT_AVAILABLE = /Coding check: not available/u;
 const RE_NEXT = /Next routine TAF/u;
@@ -350,6 +351,31 @@ describe("TafDesk check and issue", () => {
       (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
         .disabled
     ).toBe(false);
+  });
+
+  it("stops the check of a TAF with a coding error", async () => {
+    rows = [
+      taf({
+        findings: [
+          {
+            code: "wind_direction",
+            group: "09512KT",
+            message: "Wind direction is rounded to the nearest 10 degrees.",
+            rule: "ICAO Annex 3 App. 5",
+            severity: "error",
+          },
+        ],
+        stopped: true,
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_STOPS)).toBeTruthy();
+    expect(screen.queryByText(RE_ADVICE)).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
   });
 
   it("says when a draft has no findings, and shows none once issued", async () => {

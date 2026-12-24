@@ -840,3 +840,62 @@ def test_taf_fm_group_replaces_the_prevailing_forecast() -> None:
     assert "warning:taf_change_criteria" in taf("FM181200 08012KT 9999 FEW020")
     follow = taf(f"{complete} BECMG 1814/1816 24012KT")
     assert follow["warning:taf_change_criteria"] == "BECMG 1814/1816"
+
+
+# --- coding errors that stop a TAF (#4980) -------------------------------------------
+
+
+def _taf_errors(rest: str) -> list[tuple[str, str | None]]:
+    text = f"TAF TGPY 241600Z 2418/2518 {rest}="
+    return [
+        (issue.code, issue.group)
+        for issue in validate_aviation("TAF", "TGPY", text)
+        if issue.severity == "error"
+    ]
+
+
+@pytest.mark.parametrize("period", ["2500/ 2502", "2500 /2502", "2500 / 2502"])
+def test_a_space_inside_a_period_is_named_once_and_the_rest_is_read(
+    period: str,
+) -> None:
+    found = _taf_errors(f"12010KT 9999 FEW018 BECMG {period} 10015KT SCT025")
+    assert found == [("period_space", period)]
+
+
+def test_a_period_with_a_space_is_still_held_against_the_validity() -> None:
+    found = _taf_errors("12010KT 9999 FEW018 TEMPO 2520/ 2522 4000 SHRA")
+    assert found == [("period_space", "2520/ 2522"), ("change_outside", "2520/2522")]
+
+
+@pytest.mark.parametrize(
+    ("rest", "code"),
+    [
+        ("12012KT 9999 FEW020 TEMPO 2420/2422 NSW RA", "nsw_conflict"),
+        ("12012KT 9999 FEW020 TEMPO 2420/2422 CAVOK NSW", "nsw_conflict"),
+        ("12012KT 9999 RA RA FEW020", "weather_repeat"),
+        ("12012KT 9999 UP FEW020", "weather_unknown"),
+        ("120105KT 9999 FEW020", "wind_over_99"),
+        ("12080G105KT 9999 FEW020", "wind_over_99"),
+    ],
+)
+def test_more_errors_of_a_taf(rest: str, code: str) -> None:
+    assert code in [found for found, _ in _taf_errors(rest)]
+
+
+def test_a_broken_period_at_the_end_of_the_message_is_named() -> None:
+    found = _taf_errors("12010KT 9999 FEW018 TEMPO 2420/ 2422")
+    assert ("period_space", "2420/ 2422") in found
+
+
+@pytest.mark.parametrize("visibility", ["9999", "8000", "3000"])
+def test_volcanic_ash_is_forecast_at_any_visibility(visibility: str) -> None:
+    assert _taf_errors(f"09010KT {visibility} VA SCT018") == []
+
+
+@pytest.mark.parametrize("wind", ["120P99KT", "120P99GP99KT", "12080GP99KT"])
+def test_a_wind_of_100_kt_or_more(wind: str) -> None:
+    assert _taf_errors(f"{wind} 9999 FEW020") == []
+
+
+def test_cloud_steps_above_10000_ft_are_only_advice_in_a_taf() -> None:
+    assert _taf_errors("12012KT 9999 FEW020 SCT125") == []

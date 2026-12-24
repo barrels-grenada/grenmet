@@ -39,6 +39,7 @@ from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, User, UserImage
 from src.auth.models import Session as LoginSession
 from src.auth.utils import create_access_token
+from src.aviationmet import taf_schedule
 from src.bookings import external_calendar
 from src.bookings.models import (
     AvailabilityException,
@@ -1363,12 +1364,21 @@ def _taf_body() -> dict[str, Any]:
         "aerodrome": "TGPY",
         "valid_from": start.isoformat(),
         "valid_to": (start + timedelta(hours=24)).isoformat(),
-        "forecast": {"base": {"wind_speed_kt": 10, "visibility_m": 9999}},
+        "forecast": {
+            "base": {
+                "wind_direction_deg": 90,
+                "wind_speed_kt": 10,
+                "visibility_m": 9999,
+                "clouds": [{"amount": "FEW", "height_ft": 2000}],
+            }
+        },
     }
 
 
 async def taf_draft(w: World) -> Params:
     """A draft TAF of A, drafted by a forecaster (not the owner who acts on it)."""
+    # Whether it is refused must not depend on the hour at which the test runs.
+    w.monkeypatch.setattr(taf_schedule, "EARLIEST_ISSUE", timedelta(hours=24))
     forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
     taf = await _made(w, "/aviationmet/org/tafs", _taf_body(), by=forecaster)
     return {"taf_id": taf["id"]}

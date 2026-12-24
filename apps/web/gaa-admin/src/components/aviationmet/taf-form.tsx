@@ -180,7 +180,7 @@ function GroupFields({
         <TextField
           className="w-72"
           error={errors.clouds}
-          hint="Amount, height in hundreds of feet, type: SCT020 BKN030CB"
+          hint="Amount, height in hundreds of feet, type: SCT020 BKN030CB. Sky not visible: VV002"
           id={`${prefix}-cloud`}
           label="Cloud"
           onChange={(clouds) => onChange({ clouds })}

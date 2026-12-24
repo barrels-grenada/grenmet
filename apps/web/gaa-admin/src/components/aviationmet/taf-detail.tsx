@@ -163,7 +163,9 @@ function Summary({
           )}
           {taf.findings?.length ? (
             <p className="text-muted-foreground text-xs">
-              Findings are advice. You can still check and issue this TAF.
+              {taf.stopped
+                ? "An error stops the check and the issue. Notes are advice."
+                : "Findings are advice. You can still check and issue this TAF."}
             </p>
           ) : null}
         </section>
@@ -323,14 +325,14 @@ function ReviewControls({
             Issue
           </Button>
         ) : null}
-        {access.canWrite && mine ? (
+        {access.canWrite && canDiscard(taf, me) ? (
           <Button
             disabled={working}
             onClick={() => discard.mutate({ headers, path }, options)}
             type="button"
             variant="outline"
           >
-            Discard draft
+            {mine ? "Discard draft" : "Discard TAF"}
           </Button>
         ) : null}
       </div>

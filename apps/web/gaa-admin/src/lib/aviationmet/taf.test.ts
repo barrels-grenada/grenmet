@@ -21,6 +21,7 @@ import {
   tafAccess,
   tafActionError,
   validateTafForm,
+  valuesFromTaf,
 } from "./taf";
 
 const RE_BKN20 = /BKN20/u;
@@ -60,6 +61,7 @@ function taf(over: Partial<TafPublic> = {}): TafPublic {
     forecast: null,
     id: "t1",
     issued_at: null,
+    issue_from: null,
     issued_by: null,
     lead_time_minutes: null,
     message_type: "TAF",
@@ -68,6 +70,7 @@ function taf(over: Partial<TafPublic> = {}): TafPublic {
     report_check: null,
     revision: 2,
     status: "draft",
+    stopped: false,
     supersedes_id: null,
     text: "TAF TGPY",
     valid_from: "2026-12-17T12:00:00Z",
@@ -199,6 +202,23 @@ describe("validateTafForm", () => {
     );
     expect(r.errors.base?.gust).toBeTruthy();
     expect(r.errors.base?.weather).toBeTruthy();
+  });
+
+  it("sends a vertical visibility and shows it again", () => {
+    const base = { ...GOOD.base, clouds: "VV002", visibility: "0300" };
+    const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW);
+    expect(r.payload?.forecast.base).toMatchObject({
+      clouds: [],
+      vertical_visibility_ft: 200,
+    });
+    const stored = taf({ forecast: r.payload?.forecast as never });
+    expect(valuesFromTaf(stored).base.clouds).toBe("VV002");
+  });
+
+  it("asks for the wind of a gust, or the text would leave it out", () => {
+    const base = { ...GOOD.base, direction: "", gust: "30", speed: "" };
+    const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW);
+    expect(r.errors.base?.speed).toBe("A gust needs a wind speed");
   });
 
   it("accepts and refuses the weather groups the API does", () => {
@@ -349,6 +369,15 @@ describe("parseClouds", () => {
       ],
     });
   });
+  it("reads a vertical visibility, only alone", () => {
+    expect(parseClouds("vv002")).toEqual({
+      layers: [],
+      verticalVisibility: 200,
+    });
+    expect(parseClouds("VV002 BKN010").error).toContain("instead of cloud");
+    expect(parseClouds("VV2").error).toContain("not a cloud group");
+  });
+
   it("names the group it cannot read", () => {
     expect(parseClouds("BKN20")).toEqual({
       error: expect.stringMatching(RE_BKN20),
@@ -405,6 +434,33 @@ describe("rules", () => {
     expect(canDiscard({ ...checked, overtaken: true }, null)).toBe(false);
     const issued = { ...taf({ status: "issued" }), overtaken: true };
     expect(canDiscard(issued, "alice")).toBe(false);
+  });
+
+  it("a coding error stops the check and the issue, and frees the discard", () => {
+    const draft = taf({ stopped: true });
+    expect(checkRule(draft, "bob", NOW).allowed).toBe(false);
+    const checked = taf({
+      checked_by: "bob",
+      status: "checked",
+      stopped: true,
+    });
+    expect(issueRule(checked, "carol", NOW).reason).toContain("found an error");
+    expect(canDiscard(checked, checked.drafted_by)).toBe(true);
+    expect(canDiscard(checked, "carol")).toBe(false);
+  });
+
+  it("a TAF is not issued before its time", () => {
+    const at = NOW.getTime();
+    const from = (ms: number) =>
+      taf({
+        checked_by: "bob",
+        issue_from: new Date(at + ms).toISOString(),
+        status: "checked",
+      });
+    expect(issueRule(from(60_000), "carol", NOW).reason).toContain(
+      "can be issued from"
+    );
+    expect(issueRule(from(0), "carol", NOW).allowed).toBe(true);
   });
 
   it("amend and cancel follow the place the API gives", () => {

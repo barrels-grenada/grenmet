@@ -767,23 +767,6 @@ async def test_a_sound_draft_has_no_findings_and_a_weak_group_is_named(
     }
 
 
-async def test_findings_never_stop_a_check_or_an_issue(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    world = await _world(db_async)
-    body = _body()
-    body["forecast"]["base"]["wind_direction_deg"] = 95
-    draft = await _draft(async_client, world, forecast=body["forecast"])
-    assert [f["code"] for f in draft["findings"]] == ["wind_direction"]
-    checked = await _check(async_client, world, draft["id"])
-    assert checked.status_code == 200, checked.text
-    assert [f["code"] for f in checked.json()["findings"]] == ["wind_direction"]
-    issued = await _issue(async_client, world, draft["id"])
-    assert issued.status_code == 200, issued.text
-    # The text is out and cannot change: no findings, which is not "none found".
-    assert issued.json()["findings"] is None
-
-
 async def test_a_group_may_begin_in_the_hour_an_amendment_begins() -> None:
     """An amendment begins now, 1437 UTC; its text says hour 14, and so may a TEMPO."""
     begins = datetime(2026, 12, 18, 14, 37, tzinfo=UTC)

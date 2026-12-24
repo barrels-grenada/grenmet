@@ -58,6 +58,31 @@ with the same end of validity was issued later, or a TAF that ends later has beg
 of that TAF changes nothing: the older one does not come back. The next TAF, issued ahead, does not
 end the one in force before it begins.
 
+### What stops a TAF (`met-taf-code-rules`, #4980)
+
+With the release switch on, the check and the issue answer 422 for a TAF whose text has an `error`
+in `findings`. The answer names up to three: the group, what is wrong and the rule. `stopped` says so
+beforehand. A TAF that was checked before can then be discarded by its drafter. `warning` findings
+stay advice, and so does everything with the switch off.
+
+| Stopped | Rule |
+| --- | --- |
+| Wind direction not in steps of 10°, 000 with wind, a gust less than 10 kt above the mean, 100 kt or more not written `P99` | FM 51; Annex 3 App. 5, 1.2.1 |
+| Visibility between two steps; fog or mist that does not fit the visibility | App. 5, 1.2.2 |
+| `NSW` in the base forecast or beside other weather; a weather group twice; `UP` | App. 5, 1.2.3 |
+| No cloud, `VV`, `NSC` or `CAVOK`; `NSC` beside cloud; layers out of order | App. 5, 1.2.4 |
+| A BECMG of more than 4 hours; an FM that is not a whole forecast; a change that says nothing | App. 5, 1.3 |
+| A change outside the validity; a period with a space inside (`2500/ 2502`) | FM 51 |
+
+The desk writes its text from fields, so it cannot make a period with a space, and it refuses a change outside
+the validity when a draft is saved. Only the copy that an amendment starts from can hold one. The rule still names them, for the plain-text composer and for reports read from outside
+(`report_lookup.unreadable` uses the same pattern).
+
+A routine TAF cannot be issued before `issue_from` (`taf_schedule.EARLIEST_ISSUE`).
+
+Not written by the desk: `TX`/`TN` (only by regional agreement), `NIL`
+and `COR` (amend instead).
+
 ### Text form and IWXXM
 
 A period that ends at midnight ends at hour 24 (`1800/1824`). TEMPO, BECMG and PROB times are whole

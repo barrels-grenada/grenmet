@@ -23,6 +23,8 @@ from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.iwxxm.aviation_rules import BROKEN_PERIOD
+
 from .config import aviationmet_settings
 from .models import FoundReport, ReportKind, ReportLookup
 
@@ -52,9 +54,6 @@ _FORECAST = re.compile(
     r"^(?:TAF )?((?:(?:AMD|COR) )*)([A-Z]{4}) (?:\d{6}Z )?"
     r"(\d{2})(\d{2}) ?/ ?(\d{2})(\d{2}) (?!CNL\b|NIL\b)"
 )
-#: A period such as ``2500/2502`` with a space inside. Seen in our own TAFs: the site
-#: then drops the whole change, and so may everybody else who reads by machine.
-_BROKEN_PERIOD = re.compile(r"\b\d{4}(?: / ?|/ )\d{4}\b")
 #: A change without a period that can be read.
 _BROKEN_CHANGE = re.compile(
     r"\b(?:BECMG|TEMPO|PROB[34]0(?! TEMPO))(?! \d{4}/\d{4}\b)(?: \S+){0,2}"
@@ -126,7 +125,7 @@ def unreadable(kind: str, report: str) -> str | None:
         return None
     # Remarks are for people.
     report = f"{report} ".partition(" RMK ")[0].rstrip()
-    broken = _BROKEN_PERIOD.search(report) or _BROKEN_CHANGE.search(report)
+    broken = BROKEN_PERIOD.search(report) or _BROKEN_CHANGE.search(report)
     return broken[0] if broken else None
 
 

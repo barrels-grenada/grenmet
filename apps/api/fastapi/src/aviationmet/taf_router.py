@@ -65,13 +65,17 @@ async def _public(
         taf for taf in tafs if places.get(taf.id) is taf_in_force.TafPlace.IN_FORCE
     ]
     checks = await service_taf_watch.checks(running) if watch else {}
+    rules = await service_taf.code_rules_on(session)
     shown = []
     for taf in tafs:
         text = service_taf.text_of(taf)
+        findings = service_taf.findings_of(taf, text)
         worked_out = {
             "forecast": taf.forecast or None,
             "text": text,
-            "findings": service_taf.findings_of(taf, text),
+            "findings": findings,
+            "stopped": rules and bool(service_taf.errors_of(findings)),
+            "issue_from": service_taf.opens_at(taf) if rules else None,
             "report_check": checks.get(taf.id),
             "place": places.get(taf.id),
         }
@@ -251,7 +255,8 @@ async def update_taf(
     summary="Check a draft TAF",
     description=(
         "Send the `revision` you read; an edit since answers 409. The drafter "
-        "cannot check their own TAF (403)."
+        "cannot check their own TAF (403). A TAF with a coding error is refused (422) "
+        "and the answer names it."
     ),
     operation_id="aviationmetCheckTaf",
     responses=WRITE_ERRORS,
@@ -279,7 +284,8 @@ async def check_taf(
         "checker). Records the issue time and the lead time; issuing an AMD "
         "supersedes the TAF it amends and records the delta. An AMD is refused "
         "(409) once a newer TAF was issued for the same aerodrome and period, or the "
-        "next TAF has begun."
+        "next TAF has begun. A coding error, or a routine TAF before `issue_from`, is "
+        "refused (422)."
     ),
     operation_id="aviationmetIssueTaf",
     responses=WRITE_ERRORS,
@@ -359,7 +365,7 @@ async def cancel_taf(
     description=(
         "Sets a draft aside; the record is kept as `discarded`. Only its "
         "drafter may (403), and only while it is a draft (409), or a checked "
-        "amendment that can no longer be issued (`overtaken`)."
+        "TAF that cannot be issued (`stopped`, or an amendment that is `overtaken`)."
     ),
     operation_id="aviationmetDiscardTaf",
     responses=WRITE_ERRORS,

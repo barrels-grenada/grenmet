@@ -163,18 +163,18 @@ export function loadAerodromeWarnings(): Promise<Reading<WarningPublic[]>> {
   );
 }
 
-/** The newest shift handovers, newest first. */
-export function loadHandovers(): Promise<Reading<HandoverPage>> {
+/** A page of shift handovers, newest first. */
+export function loadHandovers(page = 1): Promise<Reading<HandoverPage>> {
   return readMet(
     "the shift handovers",
     async (organisationId) =>
       aviationmetListHandovers({
         client: await signedInClient(),
         headers: { "X-Barrels-Organisation": organisationId },
-        query: { size: HANDOVER_LIMIT },
+        query: { page, size: HANDOVER_LIMIT },
         throwOnError: false,
       }),
-    (page) => page
+    (found) => found
   );
 }
 

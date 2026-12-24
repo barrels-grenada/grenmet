@@ -19,6 +19,12 @@ export type HandoverCreate = {
    */
   correction?: boolean;
   /**
+   * @description For a correction: how many removals the writer saw on `previous_id`. More of them now is a 409, so that no removed words come back.
+   * @minimum 0
+   * @default 0
+   */
+  previous_removals?: number;
+  /**
    * @minLength 1
    * @maxLength 20
    */

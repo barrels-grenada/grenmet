@@ -10,8 +10,9 @@ there whether it is still open. The next person signs by accepting it.
 import logging
 import re
 import secrets
+import unicodedata
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Any
@@ -157,6 +158,14 @@ async def create_handover(
         )
     if payload.correction and previous and previous.created_by != author.id:
         raise HandoverAuthorError()
+    if payload.correction and payload.previous_removals != await session.scalar(
+        select(func.count())
+        .select_from(ShiftHandoverRemoval)
+        .where(ShiftHandoverRemoval.handover_id == payload.previous_id)
+    ):
+        raise WarningConflictError(
+            "A person's details were removed from this handover meanwhile."
+        )
     corrects_id = payload.previous_id if payload.correction else None
     corrected = select(ShiftHandover.corrects_id).where(
         ShiftHandover.organisation_id == organisation_id,
@@ -224,12 +233,17 @@ async def accept_handover(
 
 
 def _remover(words: str) -> Callable[[str], str]:
-    """Takes the words out of a text: whole words, any letter case, any spacing."""
-    pattern = re.compile(
-        r"(?<!\w)" + r"\s+".join(map(re.escape, words.split())) + r"(?!\w)",
-        re.IGNORECASE,
-    )
-    return lambda value: pattern.sub(REMOVED, value)
+    """Takes the words out of a text: whole words, however they are typed."""
+    pattern = re.escape(unicodedata.normalize("NFC", words)).replace(r"\ ", r"\s+")
+    for alike in ("'\u2019\u2018\u02bc", "-\u2010\u2011\u2013"):
+        pattern = re.sub(rf"\\?[{alike}]", f"[{alike}]", pattern)
+    found = re.compile(rf"(?<!\w){pattern}(?!\w)", re.IGNORECASE)
+
+    def clean(value: str) -> str:
+        cleaned, places = found.subn(REMOVED, unicodedata.normalize("NFC", value))
+        return cleaned if places else value
+
+    return clean
 
 
 def _clean(
@@ -253,6 +267,10 @@ def _clean_items(
         else item
         for item in row.items
     ]
+
+
+def _marks(value: Any) -> int:
+    return str(value).count(REMOVED)
 
 
 async def _versions(session: AsyncSession, row: ShiftHandover) -> list[ShiftHandover]:
@@ -292,6 +310,8 @@ async def remove_words(
     changes: list[tuple[ShiftHandover | ShiftHandoverAcceptance, str, Any]] = []
     for version in versions:
         changes += [
+            (version, "shift_code", clean(version.shift_code)),
+            (version, "shift_title", clean(version.shift_title)),
             (version, "lines", _clean(version.lines, {"text", "source"}, clean)),
             (version, "notes", _clean(version.notes, {"text"}, clean)),
             (version, "items", _clean_items(version, keys, clean)),
@@ -319,18 +339,22 @@ async def remove_words(
     ]
     if not changes:
         raise AppValidationError("These words are not in this handover")
+    places: Counter[str] = Counter()
+    for record, column, value in changes:
+        handover = (
+            record.id if isinstance(record, ShiftHandover) else record.handover_id
+        )
+        places[handover] += _marks(value) - _marks(getattr(record, column))
     # The database lets a text change only after the removal is on record.
     session.add_all(
         ShiftHandoverRemoval(
             handover_id=changed_id,
             reason=payload.reason.value,
+            places=count,
             removed_by=user.id,
             names_until=utc_now() + KEEP_NAMES,
         )
-        for changed_id in {
-            record.id if isinstance(record, ShiftHandover) else record.handover_id
-            for record, _, _ in changes
-        }
+        for changed_id, count in places.items()
     )
     await session.flush()
     for record, column, value in changes:
@@ -448,6 +472,7 @@ async def _public(
                 removals=[
                     HandoverRemovalPublic(
                         reason=RemovalReason(removal.reason),
+                        places=removal.places,
                         removed_at=removal.removed_at,
                         removed_by_name=names.get(removal.removed_by)
                         if removal.removed_by

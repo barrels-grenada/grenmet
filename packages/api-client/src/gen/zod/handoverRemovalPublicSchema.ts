@@ -16,6 +16,10 @@ export const handoverRemovalPublicSchema = z.object({
    */
   reason: removalReasonSchema,
   /**
+   * Places
+   */
+  places: z.int(),
+  /**
    * Removed At
    */
   removed_at: z.iso.datetime(),

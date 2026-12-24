@@ -525,6 +525,8 @@ class ShiftHandoverRemoval(Base):
     )
     #: A ``RemovalReason`` value: free text here could name the person again.
     reason: Mapped[str] = mapped_column(String(20))
+    #: In how many places of this handover the words stood.
+    places: Mapped[int]
     removed_by: Mapped[uuid.UUID | None]
     #: Set by the database: the trigger compares it with the transaction's start.
     removed_at: Mapped[datetime] = mapped_column(

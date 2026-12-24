@@ -36,6 +36,10 @@ export interface HandoverFormProps {
   lines: HandoverLine[];
   notes: HandoverNote[];
   previousId: string | null;
+  /** How many removals the handover to correct had when it was read. */
+  previousRemovals: number;
+  /** When the server filled in the lines. */
+  readAt: string;
   shift: { code: string; from: string; title: string; to: string };
 }
 
@@ -81,12 +85,19 @@ export function HandoverForm({
   lines: filled,
   notes: written,
   previousId,
+  previousRemovals,
+  readAt: filledAt,
   shift,
 }: HandoverFormProps) {
   const router = useRouter();
   const [lines, setLines] = useState(filled);
-  // By this computer's clock alone: it may differ from the server's.
-  const [readAt, setReadAt] = useState(() => Date.now());
+  // The earlier one: "Back" can show an old page as new, and the clock of this
+  // computer may differ from the server's.
+  const [readAt, setReadAt] = useState(() =>
+    Math.min(Date.now(), Date.parse(filledAt))
+  );
+  // Like the notes, as they were when the form opened: a later refresh changes neither.
+  const [removalsSeen] = useState(previousRemovals);
   const [notes, setNotes] = useState<Partial<Record<HandoverHeading, string>>>(
     () => Object.fromEntries(written.map((note) => [note.heading, note.text]))
   );
@@ -172,6 +183,7 @@ export function HandoverForm({
         period_from: shift.from,
         period_to: shift.to,
         previous_id: previousId,
+        previous_removals: removalsSeen,
         shift_code: shift.code,
         shift_title: shift.title,
       }).catch(() => NO_ANSWER);

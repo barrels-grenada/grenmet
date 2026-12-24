@@ -172768,6 +172768,13 @@
             "description": "True to replace `previous_id` instead of following it",
             "default": false
           },
+          "previous_removals": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Previous Removals",
+            "description": "For a correction: how many removals the writer saw on `previous_id`. More of them now is a 409, so that no removed words come back.",
+            "default": 0
+          },
           "shift_code": {
             "type": "string",
             "maxLength": 20,
@@ -173215,6 +173222,10 @@
           "reason": {
             "$ref": "#/components/schemas/RemovalReason"
           },
+          "places": {
+            "type": "integer",
+            "title": "Places"
+          },
           "removed_at": {
             "type": "string",
             "format": "date-time",
@@ -173235,6 +173246,7 @@
         "type": "object",
         "required": [
           "reason",
+          "places",
           "removed_at",
           "removed_by_name"
         ],

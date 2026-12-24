@@ -3,7 +3,7 @@
 from enum import Enum
 from typing import Annotated, Self
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from src.models import BaseModel, TextInput, UtcDateTime
 
@@ -92,6 +92,14 @@ class HandoverCreate(TextInput):
         default=False,
         description="True to replace `previous_id` instead of following it",
     )
+    previous_removals: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "For a correction: how many removals the writer saw on `previous_id`. More "
+            "of them now is a 409, so that no removed words come back."
+        ),
+    )
     shift_code: Annotated[str, Text, Field(max_length=20)]
     shift_title: Annotated[str, Text, Field(max_length=60)]
     period_from: UtcDateTime
@@ -135,9 +143,19 @@ class HandoverRemoval(TextInput):
     )
     reason: RemovalReason
 
+    @field_validator("words")
+    @classmethod
+    def _one_space(cls, value: str) -> str:
+        words = " ".join(value.split())
+        if len(words) < 3:
+            raise ValueError("Give at least three letters or digits")
+        return words
+
 
 class HandoverRemovalPublic(BaseModel):
     reason: RemovalReason
+    #: In how many places of this handover the words stood.
+    places: int
     removed_at: UtcDateTime
     #: Null once the name is removed, or for an account without one.
     removed_by_name: str | None

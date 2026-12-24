@@ -10,6 +10,7 @@ export type HandoverRemovalPublic = {
    * @description Why words about a person were removed. Fixed answers, so that none names them.
    */
   reason: RemovalReason;
+  places: number;
   /**
    * Format: `date-time`
    */

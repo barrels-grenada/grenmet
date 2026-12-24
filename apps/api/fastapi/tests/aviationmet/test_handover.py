@@ -371,10 +371,42 @@ async def test_an_administrator_takes_a_person_out_of_every_copy(
     assert shown[wrong["id"]]["created_by_name"] == "Test User"
     assert shown[second["id"]]["notes"][0]["text"] == "Jo Example is on call"
 
+    assert [shown[i]["removals"][0]["places"] for i in (wrong["id"], second["id"])] == [
+        4,
+        2,
+    ]
+
     again = await async_client.post(url, headers=owner, json=asked)
     assert again.status_code == 422, again.text
-    short = await async_client.post(url, headers=owner, json={**asked, "words": "Jo"})
-    assert short.status_code == 422, short.text
+    # The information separators count as space for Python.
+    for words in ("Jo", "\x1c\x1c\x1c", "a\x1c\x1c"):
+        short = await async_client.post(
+            url, headers=owner, json={**asked, "words": words}
+        )
+        assert short.status_code == 422, short.text
+
+
+async def test_removed_words_do_not_come_back_with_an_open_correction(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, observer, _ = await _staffed(db_async)
+    note = {"heading": "other", "text": "Ask Zoe\u0301 O\u2019Test-Person"}
+    body = _body(notes=[note], shift_title="Zo\u00e9 O'Test-Person's shift")
+    made = await _write(async_client, world, observer, body)
+    done = await async_client.post(
+        f"{HANDOVERS}/{made['id']}/removals",
+        headers=world.h(world.owner),
+        json={"words": "Zo\u00e9 O'Test\u2011Person", "reason": "requested"},
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["notes"][0]["text"] == "Ask […]"
+    assert done.json()["shift_title"] == "[…]'s shift"
+
+    correction = {**body, "previous_id": made["id"], "correction": True}
+    told = await _refused(async_client, world, observer, correction, 409)
+    assert "removed" in told
+    seen = {**correction, "previous_removals": 1, "notes": done.json()["notes"]}
+    await _write(async_client, world, observer, seen)
 
 
 async def test_the_database_wants_a_removal_on_record_first(

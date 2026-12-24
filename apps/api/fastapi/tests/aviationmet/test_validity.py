@@ -167,6 +167,7 @@ def test_the_job_is_in_the_manifest() -> None:
 
     assert [j.function for j in DOMAIN.jobs] == [
         "src.aviationmet.jobs:expire_warnings",
+        "src.aviationmet.jobs:remove_handover_names",
         "src.aviationmet.jobs:generate_summaries",
     ]
 

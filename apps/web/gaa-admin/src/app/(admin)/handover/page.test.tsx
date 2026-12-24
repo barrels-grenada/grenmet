@@ -57,7 +57,8 @@ const NOT_READ = /could not be filled in again/u;
 const CHOOSE = /Choose open or closed/u;
 const STILL_OPEN = /^Is it still open/u;
 const WRONG = /^What is wrong/u;
-const REMOVED_BY = /by Example Admin, 24 Dec 15:00/u;
+const REMOVED_BY =
+  /^Words removed in 2 places .* by Example Admin, 24 Dec 15:00/u;
 const CANNOT_UNDO = /cannot be undone/u;
 const WEATHER = /^Weather: your note/u;
 
@@ -109,8 +110,9 @@ const pageOf = (
   ok: true,
 });
 
-const open = async (search: { correct?: string; shift?: string } = {}) =>
-  render(await Page({ searchParams: Promise.resolve(search) }));
+const open = async (
+  search: { correct?: string; page?: string; shift?: string } = {}
+) => render(await Page({ searchParams: Promise.resolve(search) }));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -283,6 +285,7 @@ it("lets only an administrator remove a person, and shows who did", async () => 
 
   const removals = [
     {
+      places: 2,
       reason: "requested" as const,
       removed_at: "2026-12-24T19:00:00Z",
       removed_by_name: "Example Admin",
@@ -305,4 +308,43 @@ it("lets only an administrator remove a person, and shows who did", async () => 
     expect(mocks.remove).toHaveBeenCalledWith("avh_1", "Jo Example", "mistake")
   );
   await waitFor(() => expect(words.value).toBe(""));
+});
+
+it("sends with a correction which removals its texts already had", async () => {
+  const removals = [
+    {
+      places: 1,
+      reason: "requested" as const,
+      removed_at: "2026-12-24T19:00:00Z",
+      removed_by_name: null,
+    },
+  ];
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...NEWEST, created_by_me: true, items: [], removals }])
+  );
+  await open({ correct: "1" });
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  await waitFor(() =>
+    expect(mocks.write).toHaveBeenCalledWith(
+      expect.objectContaining({ previous_removals: 1 })
+    )
+  );
+});
+
+it("shows older pages without a form, for a removal long afterwards", async () => {
+  const found = pageOf([NEWEST], true, true);
+  mocks.handovers.mockResolvedValue({
+    ...found,
+    data: { ...found.data, page: 2, total_pages: 3 },
+  });
+  await open({ page: "2" });
+  expect(mocks.handovers).toHaveBeenCalledWith(2);
+  expect(screen.queryByText(SIGN)).toBeNull();
+  expect(screen.getByText("Remove these words")).toBeTruthy();
+  expect(screen.getByText("Older").closest("a")?.getAttribute("href")).toBe(
+    "/handover?page=3"
+  );
+  cleanup();
+  await open({ page: "none" });
+  expect(mocks.handovers).toHaveBeenLastCalledWith(1);
 });

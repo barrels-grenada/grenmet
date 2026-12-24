@@ -84,7 +84,8 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   about a person out (`POST …/removals`, key `aviationmet.handovers.remove`, organisation admins
   only). That covers every version of the handover, its remark, and the copies of its faults and
   actions elsewhere, and needs a `shift_handover_removal` row of the same transaction (who, when,
-  a fixed reason; never the words).
+  a fixed reason, in how many places; never the words). A correction says how many removals its
+  writer saw (`previous_removals`, else 409), so that removed words do not come back.
 
 ## TAF lifecycle (#4101)
 

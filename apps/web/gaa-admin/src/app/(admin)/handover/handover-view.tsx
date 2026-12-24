@@ -94,8 +94,9 @@ function Removals({ handover }: { handover: HandoverPublic }) {
     <ul className="text-muted-foreground space-y-1 text-xs">
       {handover.removals.map((removal) => (
         <li key={removal.removed_at}>
-          Personal details removed ([…]) by{" "}
-          {removal.removed_by_name ?? "Name not shown"},{" "}
+          Words removed in{" "}
+          {removal.places === 1 ? "1 place" : `${removal.places} places`} ([…])
+          by {removal.removed_by_name ?? "Name not shown"},{" "}
           {when(removal.removed_at)}. {REASONS[removal.reason]}.
         </li>
       ))}

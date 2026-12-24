@@ -304,6 +304,14 @@
       "audit_reads": false,
       "description": "Aviation met: read the Met Office shift handovers"
     },
+    "aviationmet.handovers.remove": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: remove a person's details from a Met Office shift handover"
+    },
     "aviationmet.handovers.write": {
       "binding": "organisation",
       "entitlement": "aviationmet",

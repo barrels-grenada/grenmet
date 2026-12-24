@@ -24,6 +24,11 @@ export const handoverCreateSchema = z.object({
    */
   correction: z.boolean().optional().default(false),
   /**
+   * Previous Removals
+   * For a correction: how many removals the writer saw on `previous_id`. More of them now is a 409, so that no removed words come back.
+   */
+  previous_removals: z.int().min(0).optional().default(0),
+  /**
    * Shift Code
    */
   shift_code: z.string().min(1).max(20),

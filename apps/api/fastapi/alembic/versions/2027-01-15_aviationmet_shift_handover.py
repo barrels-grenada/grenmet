@@ -23,7 +23,15 @@ SCHEMA = "aviationmet"
 #: Table to the trigger's arguments: the column that names who signed, then the
 #: column with the handover's id and the columns whose words may be removed.
 _KEPT = {
-    "shift_handover": ("created_by", "id", "lines", "notes", "items"),
+    "shift_handover": (
+        "created_by",
+        "id",
+        "shift_code",
+        "shift_title",
+        "lines",
+        "notes",
+        "items",
+    ),
     "shift_handover_acceptance": ("accepted_by", "handover_id", "remark"),
     "shift_handover_removal": ("removed_by",),
 }
@@ -89,6 +97,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column("handover_id", sa.String(100), nullable=False),
         sa.Column("reason", sa.String(20), nullable=False),
+        sa.Column("places", sa.Integer(), nullable=False),
         sa.Column("removed_by", sa.Uuid(), nullable=True),
         sa.Column(
             "removed_at",

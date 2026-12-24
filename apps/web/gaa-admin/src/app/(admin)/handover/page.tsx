@@ -36,9 +36,14 @@ export const metadata: Metadata = {
 interface Search {
   /** "1" to correct the newest handover. */
   correct?: string | string[];
+  /** Which page of the record, for the older ones; the forms are on the first. */
+  page?: string | string[];
   /** The start of the shift to hand over, instead of the one that ends now. */
   shift?: string | string[];
 }
+
+/** More than a century of shifts. */
+const MAX_PAGE = 10_000;
 
 const heading = (title: string, from: string, to: string) =>
   `${title}, ${when(from)} to ${grenadaClock(new Date(to))}`;
@@ -57,6 +62,8 @@ async function formOf(
       lines: newest.lines,
       notes: newest.notes,
       previousId: newest.id,
+      previousRemovals: newest.removals.length,
+      readAt: now.toISOString(),
       shift: {
         code: newest.shift_code,
         from: newest.period_from,
@@ -72,6 +79,8 @@ async function formOf(
     lines: await fillIn(shift, now),
     notes: [],
     previousId: newest?.id ?? null,
+    previousRemovals: 0,
+    readAt: now.toISOString(),
     shift: {
       code: shiftCode(shift),
       from: shift.start.toISOString(),
@@ -140,7 +149,7 @@ function Earlier({
 }) {
   if (rows.length === 0) return null;
   return (
-    <Panel description="The last week, newest first." title="Earlier handovers">
+    <Panel description="Newest first." title="Earlier handovers">
       <ul className="divide-y">
         {rows.map((row) => (
           <li className="py-2" key={row.id}>
@@ -186,6 +195,49 @@ function OtherShifts({ shifts }: { shifts: readonly ShiftWindow[] }) {
         </a>
       ))}
     </p>
+  );
+}
+
+/** To the older handovers and back. The record has no end date. */
+function Pages({ page, total_pages }: HandoverPage) {
+  if (total_pages <= 1) return null;
+  return (
+    <nav aria-label="Older and newer handovers" className="flex gap-3">
+      {page > 1 ? (
+        <Button
+          render={<a href={`/handover?page=${page - 1}`} />}
+          size="sm"
+          variant="outline"
+        >
+          Newer
+        </Button>
+      ) : null}
+      {page < total_pages ? (
+        <Button
+          render={<a href={`/handover?page=${page + 1}`} />}
+          size="sm"
+          variant="outline"
+        >
+          Older
+        </Button>
+      ) : null}
+    </nav>
+  );
+}
+
+function OlderHandovers({ found }: { found: HandoverPage }) {
+  return (
+    <>
+      {found.data.length === 0 ? (
+        <PanelEmpty>There are no handovers this old.</PanelEmpty>
+      ) : null}
+      <Earlier
+        canRemove={found.can_remove}
+        canWrite={found.can_write}
+        rows={found.data}
+      />
+      <Pages {...found} />
+    </>
   );
 }
 
@@ -246,6 +298,7 @@ async function handoverPanels(
         canWrite={page.can_write}
         rows={page.data.slice(1)}
       />
+      <Pages {...page} />
     </>
   );
 }
@@ -255,21 +308,23 @@ export default async function ShiftHandoverPage({
 }: {
   searchParams: Promise<Search>;
 }) {
-  const [search, handovers] = await Promise.all([
-    searchParams,
-    loadHandovers(),
-  ]);
+  const search = await searchParams;
+  const asked = Math.floor(Number(search.page));
+  const page = asked > 1 && asked <= MAX_PAGE ? asked : 1;
+  const handovers = await loadHandovers(page);
   return (
     <div className="space-y-6">
       <PageHeader
         description={`What one shift tells the next. Times are Grenada time. ${INSTRUMENT_CONTACT}`}
         title="Shift handover"
       />
-      {handovers.ok ? (
-        await handoverPanels(handovers.data, search)
-      ) : (
-        <PanelUnavailable message={handovers.message} />
-      )}
+      {handovers.ok ? null : <PanelUnavailable message={handovers.message} />}
+      {handovers.ok && page > 1 ? (
+        <OlderHandovers found={handovers.data} />
+      ) : null}
+      {handovers.ok && page === 1
+        ? await handoverPanels(handovers.data, search)
+        : null}
     </div>
   );
 }

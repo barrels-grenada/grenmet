@@ -52,17 +52,16 @@ def _words(info: CapInfoPublic) -> tuple[str | None, ...]:
 def _entries(parts: list[CapInfoPublic]) -> list[CapInfoPublic]:
     """Every part, the strongest first, each once.
 
-    A part is another's double when its level, areas and period are all the same and it
-    is a translation or says the same. Two dangers in one language both stay.
+    A part is another's double only when its level, areas, period, language and words
+    are all the same. A part in another language always stays: nothing in the alert
+    says whether it is a translation or another danger.
     """
     entries: list[CapInfoPublic] = []
     for part in strongest_first(parts):
         if not any(
             _level_areas_period(part) == _level_areas_period(other)
-            and (
-                main_language(part) != main_language(other)
-                or _words(part) == _words(other)
-            )
+            and main_language(part) == main_language(other)
+            and _words(part) == _words(other)
             for other in entries
         ):
             entries.append(part)

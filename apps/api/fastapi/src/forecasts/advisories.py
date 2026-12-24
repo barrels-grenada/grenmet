@@ -93,7 +93,11 @@ def _clip(text: str | None, limit: int = TEXT_LIMIT) -> str:
 
 
 def _iso(value: datetime | None) -> str:
-    return value.astimezone(UTC).isoformat() if value else ""
+    """In UTC. CAP keeps its times in UTC without a zone, so one without is UTC."""
+    if value is None:
+        return ""
+    known = value if value.tzinfo else value.replace(tzinfo=UTC)
+    return known.astimezone(UTC).isoformat()
 
 
 def _colour(value: str) -> str:

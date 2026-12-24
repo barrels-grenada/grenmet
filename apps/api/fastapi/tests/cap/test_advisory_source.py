@@ -49,7 +49,7 @@ def _info(
     )
 
 
-async def test_prefers_the_english_info_and_keeps_the_first_parameter(monkeypatch):
+async def test_puts_the_english_info_first_and_keeps_the_first_parameter(monkeypatch):
     alert = SimpleNamespace(
         identifier="gms-1",
         sent=SENT,
@@ -63,8 +63,8 @@ async def test_prefers_the_english_info_and_keeps_the_first_parameter(monkeypatc
         return SimpleNamespace(data=[alert, SimpleNamespace(info=[])])
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await active()
-    assert warning.event == "Heavy rain"
+    [warning, other] = await active()
+    assert (warning.event, other.event) == ("Heavy rain", "Pluie")
     assert warning.identifier == "gms-1"
     assert warning.parameters == {"a": "1", "b": "3"}
     assert warning.areas == ("St. George",)
@@ -271,7 +271,10 @@ def _block(event="Flood", language="en", severity="Extreme", **changes):
         ([_block(), _block(instruction="Move to high ground.")], 2),
         ([_block(), _block()], 1),
         ([_block(), _block(language="en-US")], 1),
-        ([_block("Inondation", "fr"), _block()], 1),
+        ([_block("Inondation", "fr"), _block()], 2),
+        ([_block(), _block("Inondation", "fr"), _block("Vent", "fr")], 3),
+        ([_block("Vent", "fr"), _block("Inondation", "fr"), _block()], 3),
+        ([_block(), _block(language="fr")], 2),
         (
             [
                 _block(areas=["St. George", "Carriacou"]),
@@ -299,12 +302,15 @@ def _block(event="Flood", language="en", severity="Extreme", **changes):
         "the same danger with other advice",
         "the same part twice",
         "the same part in another kind of English",
-        "a translation",
+        "a part in another language",
+        "another danger in another language, last",
+        "another danger in another language, first",
+        "the same words in another language",
         "the same areas in another order",
         "another language and another start",
     ],
 )
-async def test_parts_are_one_entry_only_when_level_areas_and_period_are_the_same(
+async def test_parts_are_one_entry_only_when_everything_they_say_is_the_same(
     monkeypatch, blocks, expected
 ):
     async def latest(**_):
@@ -315,6 +321,7 @@ async def test_parts_are_one_entry_only_when_level_areas_and_period_are_the_same
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
     found = await advisory_source.active_warnings(SESSION, NOW)
     assert len(found.warnings) == expected
+    assert {w.event for w in found.warnings} == {b.event for b in blocks}
     # English is what the sheets print.
     assert found.warnings[0].event == "Flood"
 

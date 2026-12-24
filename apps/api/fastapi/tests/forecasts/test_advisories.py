@@ -1,5 +1,6 @@
 import json
-from datetime import UTC, datetime, timedelta
+import time
+from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
@@ -71,6 +72,49 @@ async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
         "2026-09-24T09:00:00+00:00",
     )
     assert (bulletin["areas"], bulletin["issuedAt"]) == ("Grenada", "2026-09-24T05:00")
+
+
+@pytest.fixture
+def host_in_grenada(monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setenv("TZ", "America/Grenada")
+        time.tzset()
+        yield
+    time.tzset()
+
+
+@pytest.mark.usefixtures("host_in_grenada")
+async def test_warning_times_without_a_zone_are_utc_on_any_host(monkeypatch):
+    warning = ActiveWarning(
+        identifier="gms-1",
+        sent=datetime(2026, 9, 24, 9, tzinfo=UTC).replace(tzinfo=None),
+        areas=("Carriacou",),
+        event="Heavy rain",
+        certainty="Likely",
+        severity="Moderate",
+        description="d",
+        instruction="i",
+        onset=datetime(2026, 9, 24, 10, tzinfo=UTC).replace(tzinfo=None),
+        effective=None,
+        expires=datetime(2026, 9, 24, 18, tzinfo=timezone(timedelta(hours=-4))),
+        parameters={},
+    )
+
+    async def active(*_):
+        return ActiveWarnings([warning])
+
+    async def published(*_, **__):
+        return []
+
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
+    monkeypatch.setattr(advisories.published_products, "list_current", published)
+    session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
+    [item] = json.loads(await advisories.snapshot(session, session))["items"]
+    assert (item["issuedAt"], item["validFrom"], item["validTo"]) == (
+        "2026-09-24T09:00:00+00:00",
+        "2026-09-24T10:00:00+00:00",
+        "2026-09-24T22:00:00+00:00",
+    )
 
 
 async def test_snapshot_keeps_all_clear_out_of_the_advisory_limit(monkeypatch):

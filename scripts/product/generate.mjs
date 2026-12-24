@@ -22,7 +22,11 @@ const PLACEHOLDERS = {
   FIRST_SUPERUSER_PASSWORD: "changethis",
 };
 
-async function run(plan, [command, ...args], { cwd = ".", env = {} } = {}) {
+async function runCommand(
+  plan,
+  [command, ...args],
+  { cwd = ".", env = {} } = {}
+) {
   try {
     const { stdout } = await execute(command, args, {
       cwd: join(plan.root, cwd),
@@ -58,8 +62,11 @@ export function lockedLike(lockfile, app, reference) {
   return lockfile.slice(0, at) + copy + lockfile.slice(at);
 }
 
-/** `own` lists the product's own Python paths, while they exist. */
-export async function generate(plan, own = []) {
+/**
+ * `own` lists the product's own Python paths, while they exist. A test passes its own
+ * `run` to see the commands and their order.
+ */
+export async function generate(plan, own = [], run = runCommand) {
   const cwd = "apps/api/fastapi";
   const app = `apps/pwa/${plan.name}`;
   const paths = own.map((path) => path.slice(cwd.length + 1));
@@ -114,6 +121,10 @@ export async function generate(plan, own = []) {
     step("API client", () => run(plan, ["pnpm", "generate:api-client"])),
     step("API route list", () => run(plan, ["pnpm", "generate:api-routes"])),
   ]);
+  // The apps read the built client (its dist folder), not the generated source.
+  await step("API client build", () =>
+    run(plan, ["pnpm", "--filter", "@barrelsgd/api-client", "run", "build"])
+  );
   if (exists) {
     await step("app layout", () =>
       run(plan, ["pnpm", "exec", "biome", "check", "--write", app])

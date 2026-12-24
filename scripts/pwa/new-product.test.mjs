@@ -5,6 +5,7 @@ import {
   cpSync,
   existsSync,
   globSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -15,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { lockedLike } from "../product/generate.mjs";
+import { generate, lockedLike } from "../product/generate.mjs";
 import { createProduct, head, readOptions } from "../product/new-product.mjs";
 import { renamed } from "../product/phone-app.mjs";
 import { added, blocks } from "../product/registrations.mjs";
@@ -304,4 +305,29 @@ test("the new app is locked to the same packages as the app it copies", () => {
   assert.equal(next.match(COPIES).length, 3);
   assert.ok(next.includes("  apps/pwa/trial:\n    next: 1\n\n"));
   assert.equal(lockedLike(next, "apps/pwa/trial", "apps/pwa/salesbus"), next);
+});
+
+test("the API client is built after it is generated, for a new app and a removal", async (t) => {
+  t.mock.method(console, "log", () => undefined);
+  const root = fixture(t);
+  mkdirSync(join(root, API), { recursive: true });
+  writeFileSync(
+    join(root, "pnpm-lock.yaml"),
+    "importers:\n\n  apps/pwa/salesbus:\n    next: 1\n\npackages:\n"
+  );
+  const commands = async () => {
+    const seen = [];
+    await generate({ name: "trial", root }, [], (_, command) => {
+      seen.push(command.join(" "));
+      return Promise.resolve("");
+    });
+    return seen;
+  };
+  const afterRemoval = await commands();
+  createProduct(plan(root));
+  for (const seen of [await commands(), afterRemoval]) {
+    const generated = seen.indexOf("pnpm generate:api-client");
+    const built = seen.indexOf("pnpm --filter @barrelsgd/api-client run build");
+    assert.ok(generated >= 0 && built > generated, seen.join("\n"));
+  }
 });

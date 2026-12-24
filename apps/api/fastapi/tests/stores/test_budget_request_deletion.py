@@ -115,13 +115,13 @@ async def test_a_change_that_waited_for_the_deletion_is_refused(
     maria = await requester(db_async)
     draft = await asked(async_client, maria)
     url = f"{API}/budget-requests/{draft['id']}"
+    seen = {"revision": draft["revision"], "round": draft["round"]}
     _deleted_before_the_lock(monkeypatch, maria.id)
     if change == "edit":
         late = await async_client.patch(
-            url, headers=auth(maria), json={**BODY, "item": "Too late"}
+            url, headers=auth(maria), json={**BODY, "item": "Too late", **seen}
         )
     else:
-        seen = {"revision": draft["revision"], "round": draft["round"]}
         late = await async_client.post(
             f"{url}/{change}", headers=auth(maria), json=seen
         )

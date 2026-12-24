@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { OpsLogActionPublic } from "../models/OpsLogActionPublic.js";
+import type { OpsLogActionStart } from "../models/OpsLogActionStart.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type OpslogStartActionResponses = {
@@ -26,13 +27,13 @@ type OpslogStartActionResponses = {
 
 /**
  * `POST /api/v1/opslog/org/actions/{entry_id}/start`
- * @description Repeating the call changes nothing.
+ * @description Repeating the call changes nothing. With `expected_updated_at` an action that changed in between is refused with 409.
  * @summary Say that an action is started
  */
 export function opslogStartAction<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body?: OpsLogActionStart;
       path: {
         entry_id: string;
       };
@@ -51,6 +52,7 @@ export function opslogStartAction<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/opslog/org/actions/{entry_id}/start",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

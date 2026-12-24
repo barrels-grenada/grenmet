@@ -23,8 +23,8 @@ DISCARD_TOPIC = "workorders.discard_photo_copy"
 PURPOSE = "workorder-photo"
 #: A storage call that was given up may still finish in its thread, so wait for it.
 DISCARD_AFTER = timedelta(minutes=10)
-#: Storage that refused every try is asked again the next day.
-DISCARD_AGAIN_AFTER = timedelta(days=1)
+#: Storage that refused every try is asked again after a day, then after 2, 4, 8, ...
+DISCARD_AGAIN_AFTER_DAYS = 1
 
 
 async def request_copies(
@@ -92,6 +92,8 @@ async def _discard_later(
     message: outbox.OutboxMessage,
     copy_id: str,
     after: timedelta,
+    *,
+    next_days: int = DISCARD_AGAIN_AFTER_DAYS,
 ) -> None:
     now = utc_now()
     await outbox.enqueue(
@@ -100,7 +102,7 @@ async def _discard_later(
         organisation_id=message.organisation_id,
         # An operator may start the copy again, and it may be given up again.
         dedupe_key=f"{copy_id}:{now.isoformat()}",
-        payload={"copy_id": copy_id},
+        payload={"copy_id": copy_id, "next_days": next_days},
         run_at=now + after,
     )
 
@@ -108,8 +110,13 @@ async def _discard_later(
 async def _discard_tomorrow(
     session: AsyncSession, message: outbox.OutboxMessage, _error: Exception
 ) -> None:
+    days = message.payload["next_days"]
     await _discard_later(
-        session, message, message.payload["copy_id"], DISCARD_AGAIN_AFTER
+        session,
+        message,
+        message.payload["copy_id"],
+        timedelta(days=days),
+        next_days=min(days * 2, 365),
     )
 
 

@@ -33,8 +33,6 @@ MAX_PHOTOS = 50
 SOLVE_BEFORE_END = date(2200, 1, 1)
 #: Work order statuses that mean the job is reported done.
 DONE_STATUSES = frozenset({"done", "closed"})
-#: A closed order takes no news until it is opened again.
-CLOSED_STATUS = "closed"
 #: No work order was made: the product is off or would not take it.
 REFUSED_STATUS = "refused"
 #: The order was dropped: the finding is open again.

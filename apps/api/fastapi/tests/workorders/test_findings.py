@@ -26,7 +26,8 @@ OPEN = "workorders.open"
 NEWS = "event:inspections:workorders.order_changed"
 CHANGED = "event:workorders:inspections.finding_changed"
 ACCEPTED = "event:workorders:inspections.finding_accepted"
-ALL = (OPEN, NEWS, CHANGED, ACCEPTED)
+SOLVED = "event:workorders:inspections.finding_solved"
+ALL = (OPEN, NEWS, CHANGED, ACCEPTED, SOLVED)
 
 
 class Pair:
@@ -141,9 +142,8 @@ async def test_a_change_before_the_order_exists_is_not_lost(pair: Pair) -> None:
     assert _steps(order) == ["opened", "finding_changed"]
 
 
-async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopened(
-    org: Org, pair: Pair
-) -> None:
+async def _close(org: Org, pair: Pair) -> None:
+    """The owner does the work and somebody else confirms it."""
     await pair.drain()
     await pair.press("", assigned_to=str(org.owner.id))
     for step in ("/start", "/complete"):
@@ -157,11 +157,31 @@ async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopene
     )
     await org.db.commit()
     order = await pair.order()
-    closed = {"version": order["version"]}
-    await pair._ask("POST", f"/{order['id']}/close", closed, by=checker)
-    await pair.drain()
-    order = await pair.order()
-    assert order["status"] == "closed"
+    version = {"version": order["version"]}
+    await pair._ask("POST", f"/{order['id']}/close", version, by=checker)
+
+
+@pytest.mark.parametrize("closing_heard", [True, False])
+async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopened(
+    org: Org, pair: Pair, closing_heard: bool
+) -> None:
+    await _close(org, pair)
+    if closing_heard:
+        await pair.drain()
+    else:
+        news = await org.db.scalars(
+            select(outbox.Outbox)
+            .where(
+                outbox.Outbox.topic == NEWS,
+                outbox.Outbox.organisation_id == org.id,
+                outbox.Outbox.status == "pending",
+            )
+            .order_by(outbox.Outbox.created_at)
+        )
+        closed = news.all()[-1]
+        closed.next_attempt_at = utc_now() + timedelta(hours=1)
+        await org.db.commit()
+        await pair.drain()
     await pair.change(severity="critical")
     await pair.drain()
     assert (await pair.order())["priority"] == "normal"
@@ -169,6 +189,26 @@ async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopene
     await pair.drain()
     order = await pair.order()
     assert (order["priority"], _steps(order)[-1]) == ("urgent", "finding_changed")
+
+
+async def test_a_reopened_order_says_that_its_finding_was_solved(
+    org: Org, pair: Pair
+) -> None:
+    await grant(org.db, org.id, org.plain, "inspections-supervisor")
+    await _close(org, pair)
+    await pair.drain()
+    await org.call(
+        "POST",
+        f"/findings/{pair.finding}/solve",
+        {"note": "Dry"},
+        by=org.plain,
+    )
+    await pair.drain()
+    assert "finding_solved" not in _steps(await pair.order())
+    await pair.press("/reopen")
+    await pair.drain()
+    order = await pair.order()
+    assert (order["status"], _steps(order)[-1]) == ("open", "finding_solved")
 
 
 async def test_older_news_of_a_finding_changes_nothing(org: Org, pair: Pair) -> None:

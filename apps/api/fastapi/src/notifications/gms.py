@@ -34,6 +34,7 @@ from .config import notification_settings
 from .events import Audience, EventDef
 
 logger = logging.getLogger(__name__)
+_warned_kinds: set[str] = set()
 
 FORECAST_OVERDUE = "gms.forecast_overdue"
 REVIEW_REQUESTED = "gms.review_requested"
@@ -336,11 +337,12 @@ async def duty_forecasters(
     candidates = allowed or await permission_holders(
         session, (*REGISTER_REVIEW_PERMISSIONS, "cap.alert.approve")
     )
-    if not candidates:
+    if not candidates and kind not in _warned_kinds:
+        # Once per kind and process: the sweep runs every 5 minutes.
+        _warned_kinds.add(kind)
         logger.warning(
-            "Nobody can publish %s and nobody holds the fallback permissions",
-            kind,
-            extra={"kind": kind},
+            "Nobody can publish a forecast and nobody holds the fallback permissions",
+            extra={"area": f"gms.forecast_overdue.{kind}"},
         )
     on_duty, _covered = await duty_roster(session, now)
     return (candidates & on_duty) or candidates

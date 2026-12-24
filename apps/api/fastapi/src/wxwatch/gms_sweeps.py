@@ -68,7 +68,9 @@ async def nhc_products(
     snoozed = await notification_service.snoozed_entity_ids(
         session, gms.organisation_id(), gms.NHC_PRODUCT, "nhc_event", waiting
     )
-    rows = [row for row in rows if row["id"] in waiting - snoozed][:NHC_MAX_ROWS]
+    rows = [
+        row for row in rows if row["id"] in waiting and str(row["id"]) not in snoozed
+    ][:NHC_MAX_ROWS]
     batch = notification_service.NotificationBatch(variable="product")
     told = 0
     for row in rows:

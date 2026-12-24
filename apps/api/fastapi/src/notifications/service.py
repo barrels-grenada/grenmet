@@ -202,9 +202,11 @@ async def snoozed_entity_ids(
     organisation_id: str | None,
     event_key: str,
     entity_type: str,
-    entity_ids: Collection[str],
+    entity_ids: Collection[object],
 ) -> set[str]:
     """Which of ``entity_ids`` ``is_snoozed`` would silence, in one query.
+
+    Ids are compared as text, as the snooze stores them (a source may use uuids).
 
     For a sweep that must leave snoozed items out before it applies a limit.
     """
@@ -224,12 +226,13 @@ async def snoozed_entity_ids(
         )
     )
     snoozes = rows.all()
+    wanted = {str(entity_id) for entity_id in entity_ids}
     if any(snoozed_id is None for _type, snoozed_id in snoozes):
-        return set(entity_ids)
+        return wanted
     return {
         snoozed_id
         for snoozed_type, snoozed_id in snoozes
-        if snoozed_type == entity_type and snoozed_id in entity_ids
+        if snoozed_type == entity_type and snoozed_id in wanted
     }
 
 

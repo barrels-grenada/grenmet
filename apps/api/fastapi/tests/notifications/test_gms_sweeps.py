@@ -386,6 +386,7 @@ async def test_the_overdue_notice_falls_back_when_nobody_can_publish(
 async def test_a_department_only_publish_grant_is_not_told_and_nobody_logs_once(
     sources: AsyncSession, caplog: pytest.LogCaptureFixture
 ) -> None:
+    gms._warned_kinds.clear()
     staff = await _staff(sources, can_publish=False)
     role, _ = await make_role_with_permission(sources, PUBLISH_KEY)
     await assign_role(
@@ -398,10 +399,12 @@ async def test_a_department_only_publish_grant_is_not_told_and_nobody_logs_once(
 
     with caplog.at_level("WARNING", logger="src.notifications.gms"):
         told = await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
+        await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
 
     assert told == set()  # the route would refuse a department-only key
     warnings = [r for r in caplog.records if "Nobody can publish" in r.message]
-    assert len(warnings) == 1
+    assert len(warnings) == 1  # not repeated by the next sweep
+    assert warnings[0].area == "gms.forecast_overdue.morning"
     assert str(staff.id) not in warnings[0].getMessage()
 
 
@@ -994,17 +997,26 @@ async def test_snoozed_nhc_products_do_not_take_up_the_places(
 
     await _staff(sources)
     monkeypatch.setattr(wxwatch_sweeps, "NHC_MAX_ROWS", 2)
-    now = datetime.now(UTC)
+    # The real archive keys its products by uuid; the snooze stores text.
     await sources.execute(
-        text("INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"),
+        text("ALTER TABLE archive_nhc_events ALTER COLUMN id TYPE uuid USING id::uuid")
+    )
+    now = datetime.now(UTC)
+    snoozed = [str(uuid.uuid4()) for _ in range(2)]
+    opened = [str(uuid.uuid4()) for _ in range(2)]
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events VALUES"
+            " (cast(:id as uuid), :id, 'downloaded', :at)"
+        ),
         [
-            {"id": "snoozed-1", "at": now - timedelta(minutes=30)},
-            {"id": "snoozed-2", "at": now - timedelta(minutes=29)},
-            {"id": "open-1", "at": now - timedelta(minutes=2)},
-            {"id": "open-2", "at": now - timedelta(minutes=1)},
+            {"id": snoozed[0], "at": now - timedelta(minutes=30)},
+            {"id": snoozed[1], "at": now - timedelta(minutes=29)},
+            {"id": opened[0], "at": now - timedelta(minutes=2)},
+            {"id": opened[1], "at": now - timedelta(minutes=1)},
         ],
     )
-    for entity in ("snoozed-1", "snoozed-2"):
+    for entity in snoozed:
         sources.add(
             NotificationSnooze(
                 organisation_id=gms.organisation_id(),
@@ -1017,6 +1029,8 @@ async def test_snoozed_nhc_products_do_not_take_up_the_places(
     await sources.commit()
 
     assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 2
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
 
 
 async def test_announced_nhc_products_cost_one_query_not_one_each(

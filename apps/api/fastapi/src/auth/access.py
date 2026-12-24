@@ -147,7 +147,7 @@ async def users_holding_org_wide_key(
     The batched form of ``load_effective_roles`` plus ``has_permission`` for one key,
     for recipient lists: a live ALL assignment (or any live assignment for a
     scope-bounded key) of a role carrying the key, or an old role link with no
-    assignment history, unless the employment ended. A superuser is not added here
+    assignment history, unless the employment ended; active accounts only. A superuser is not added here
     (``has_permission`` passes them without a role); the caller decides.
     """
     from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
@@ -217,7 +217,13 @@ async def users_holding_org_wide_key(
             for user_id, role_id in legacy
             if user_id not in ended or roles[role_id] == ACCOUNT_APP_ROLE
         }
-    return holders
+    if not holders:
+        return set()
+    # An inactive account cannot sign in, so it holds nothing.
+    active = await session.scalars(
+        select(User.id).where(User.id.in_(holders), User.is_active.is_(True))
+    )
+    return set(active)
 
 
 async def load_effective_roles(session: AsyncSession, user: User) -> list[Role]:

@@ -2,10 +2,12 @@
 
 from datetime import timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import access, policy
 from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment, UserRoleLink
+from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
@@ -37,6 +39,10 @@ async def test_the_batched_lookup_agrees_with_the_route_check(
         "revoked_link_history",
         "nothing",
         "superuser",
+        "inactive",
+        "self_only",
+        "employment_ended",
+        "employment_ended_link",
     ):
         people[name] = await make_user(db_async)
         await make_employee(db_async, user=people[name], department_id="gms")
@@ -69,6 +75,34 @@ async def test_the_batched_lookup_agrees_with_the_route_check(
         effective_to=utc_now() - timedelta(days=1),
     )
     db_async.add(ended)
+    inactive = await assign_role(
+        db_async, user=people["inactive"], role=role, scope=RoleAssignmentScope.ALL
+    )
+    assert inactive.scope == RoleAssignmentScope.ALL
+    people["inactive"].is_active = False
+    db_async.add(people["inactive"])
+    await assign_role(
+        db_async, user=people["self_only"], role=role, scope=RoleAssignmentScope.SELF
+    )
+    await assign_role(
+        db_async,
+        user=people["employment_ended"],
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+    )
+    db_async.add(
+        UserRoleLink(user_id=people["employment_ended_link"].id, role_id=role.id)
+    )
+    for name in ("employment_ended", "employment_ended_link"):
+        record = (
+            await db_async.execute(
+                select(EmploymentRecord).where(
+                    EmploymentRecord.user_id == people[name].id
+                )
+            )
+        ).scalar_one()
+        record.status = EmploymentStatus.TERMINATED
+        db_async.add(record)
     people["superuser"].is_superuser = True
     db_async.add(people["superuser"])
     await db_async.commit()
@@ -78,11 +112,17 @@ async def test_the_batched_lookup_agrees_with_the_route_check(
 
     for name, user in people.items():
         accepted = await _route_accepts(db_async, user)
-        # The helper leaves superusers to the caller; the route passes them.
-        assert (user.id in batched) == (accepted and name != "superuser"), name
+        # The helper leaves superusers to the caller; the route passes them. An
+        # inactive account is refused earlier, at sign-in, not by has_permission.
+        expected = accepted and name not in ("superuser", "inactive")
+        assert (user.id in batched) == expected, name
     assert people["org_wide"].id in batched
     assert people["old_link"].id in batched
     assert people["department_only"].id not in batched
     assert people["expired"].id not in batched
     assert people["revoked_link_history"].id not in batched
     assert people["nothing"].id not in batched
+    assert people["inactive"].id not in batched
+    assert people["self_only"].id not in batched
+    assert people["employment_ended"].id not in batched
+    assert people["employment_ended_link"].id not in batched

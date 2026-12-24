@@ -304,6 +304,11 @@ def test_only_high_cloud_without_cumulonimbus_is_no_significant_cloud(
         {"low_cloud_type": "2"},
         {"low_cloud_type": "/"},
         {"low_cloud_type": ""},
+        # The amounts or the types disagree.
+        {"total_cloud": "1"},
+        {"total_cloud": "5", "low_cloud_amount": "0"},
+        {"low_cloud_amount": "7"},
+        {"s3_layer1_form": "8"},  # cumulus, but no low cloud (CL 0)
         # The total cloud was not observed or keyed.
         {"total_cloud": "/"},
         {"total_cloud": ""},

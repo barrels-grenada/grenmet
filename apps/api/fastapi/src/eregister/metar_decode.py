@@ -64,6 +64,8 @@ _NO_CEILING = frozenset({"CAVOK", "NSC", "NCD", "SKC", "CLR"})
 # BKN, OVC or VV without a height that can be read (BKN///, VV02, VV00O). VV needs a
 # digit, a slash or its end: VVTS is an aerodrome.
 _NO_HEIGHT = re.compile(r"^(?:BKN|OVC|VV(?:$|.*[\d/]))")
+# A ceiling typed onto the group before it: SCT030BKN008, FEW020///008.
+_JOINED_CEILING = re.compile(r"^(?:.+(?:BKN|OVC).*[\d/]|(?:FEW|SCT).+(?:VV|///\d))")
 # A layer whose amount was not observed: ///015, //////CB, ///.
 _NO_AMOUNT = re.compile(r"^///(?:(\d{3})|///)?(?:CB|TCU|///)?$")
 # A group that cannot be read but has a height, so it can be a ceiling: BNK008. Not a
@@ -71,6 +73,8 @@ _NO_AMOUNT = re.compile(r"^///(?:(\d{3})|///)?(?:CB|TCU|///)?$")
 _CAN_BE_CLOUD = re.compile(r"^(?!FEW|SCT).*[\d/]")
 # A wind speed without its direction, which was typed apart: /// 15KT.
 _WIND_SPEED = re.compile(r"^\d{1,3}(?:G\d{1,3})?(?:KTS?|MPS)$")
+# What stands before the wind: the time, AUTO or COR.
+_BEFORE_WIND = re.compile(r"^(?:\d+Z|AUTO|COR)$")
 _NOT_OBSERVED_WIND = re.compile(r"^/.*(?:KTS?|MPS)$")
 _NOT_OBSERVED_VISIBILITY = re.compile(r"^////(?:NDV|SM)?$")
 _NOT_OBSERVED_TEMPERATURE = "/////"
@@ -143,9 +147,14 @@ def _cloud_place(groups: list[str]) -> range:
 
 
 def _is_blank_in_wind(groups: list[str], at: int) -> bool:
-    """Whether /// is the direction of a wind that was typed apart: /// 15KT."""
-    return groups[at] == "///" and bool(
-        at + 1 < len(groups) and _WIND_SPEED.match(groups[at + 1])
+    """Whether /// is the direction of a wind that was typed apart: /// 15KT.
+
+    Only in the place of the wind: after the visibility it can be a cloud layer."""
+    return (
+        groups[at] == "///"
+        and 0 < at < len(groups) - 1
+        and bool(_BEFORE_WIND.match(groups[at - 1]))
+        and bool(_WIND_SPEED.match(groups[at + 1]))
     )
 
 
@@ -156,10 +165,10 @@ def _unknown_ceiling(groups: list[str], ceiling: int | None) -> bool:
         if _LAYER.match(group) or _VERTICAL.match(group):
             if group.startswith(("BKN///", "OVC///", "VV///")):
                 return True
-        elif _NO_HEIGHT.match(group):
+        elif _NO_HEIGHT.match(group) or _JOINED_CEILING.match(group):
             return True
         elif layer := _NO_AMOUNT.match(group):
-            if at < place.start and _is_blank_in_wind(groups, at):
+            if _is_blank_in_wind(groups, at):
                 continue
             base = None if layer[1] is None else int(layer[1]) * FEET_PER_HUNDRED
             if base is None or ceiling is None or base < ceiling:

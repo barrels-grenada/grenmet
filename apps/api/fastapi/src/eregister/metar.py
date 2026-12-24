@@ -46,6 +46,7 @@ OBSCURED = 9
 CUMULONIMBUS = 9
 # CL 3 and 9 are cumulonimbus, and CL 2 can be towering cumulus.
 LOW_TYPES_NOT_SIGNIFICANT = frozenset({0, 1, 4, 5, 6, 7, 8})
+LOW_GENERA = frozenset({6, 7, 8})  # Sc, St and Cu (Code table 0500)
 LOWEST_HEIGHTS_ABOVE_1500_M = frozenset({7, 8, 9})  # Code table 1600
 VISIBILITY_TEN_KM = 10_000
 VISIBILITY_METAR_TOP = 9999
@@ -379,6 +380,11 @@ def _no_significant_cloud(workbook: SynopWorkbook, want: Expected) -> bool:
     their absence: the layers have to be complete, and the total cloud, the low cloud
     amount Nh, type CL and lowest height h have to be keyed and agree with them.
     """
+    total = _digits(workbook.total_cloud, 1)
+    low_amount = _digits(workbook.low_cloud_amount, 1)
+    low_type = _digits(workbook.low_cloud_type, 1)
+    if total is None or not 0 < total < OBSCURED or low_amount not in range(total + 1):
+        return False
     keyed = 0
     for n in (1, 2, 3, 4):
         amount, form, height = (
@@ -387,15 +393,16 @@ def _no_significant_cloud(workbook: SynopWorkbook, want: Expected) -> bool:
         )
         if amount or form or height:
             keyed += 1
-            if _digits(form, 1) is None:
+            genus = _digits(form, 1)
+            if genus is None or (genus in LOW_GENERA and low_type == 0):
+                return False
+            if (_digits(amount, 1) or 0) > total:
                 return False
     return (
-        _digits(workbook.total_cloud, 1) in range(1, OBSCURED)
         # A layer that cannot be decoded is not among ``want.layers``.
-        and 0 < keyed == len(want.layers)
+        0 < keyed == len(want.layers)
         and all(layer.optional for layer in want.layers)
-        and _digits(workbook.low_cloud_amount, 1) in range(OBSCURED)
-        and _digits(workbook.low_cloud_type, 1) in LOW_TYPES_NOT_SIGNIFICANT
+        and low_type in LOW_TYPES_NOT_SIGNIFICANT
         and _digits(workbook.cloud_base, 1) in LOWEST_HEIGHTS_ABOVE_1500_M
     )
 

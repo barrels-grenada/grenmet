@@ -1,7 +1,9 @@
 """The budget roles are not in use yet: no other role may carry a budget permission.
 
-Budget requests stay off as long as nobody holds one of these roles. A budget key in
-any other role would switch them on for everyone who already holds that role.
+Budget requests stay off as long as nobody holds one of these roles, except for
+superusers of Barrels: one with an active employment record at the organisation can use
+them, and only superusers can give these roles. A budget key in any other role would
+switch them on for everyone who already holds that role.
 """
 
 from sqlalchemy import select

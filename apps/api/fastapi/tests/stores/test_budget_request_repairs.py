@@ -501,6 +501,44 @@ async def test_an_old_submit_does_not_start_the_next_round(
     assert right.status_code == 200, right.text
 
 
+async def test_a_request_changed_after_a_signature_is_signed_again(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """A signature counts for the content it was given for, and for no other."""
+    asker = await requester(db_async)
+    boss, head = await manager(db_async), await director(db_async)
+    sent = await asked(async_client, asker, submit=True, currency="USD")
+    request_id = sent["id"]
+    signed = await act(async_client, boss, request_id, "approve")
+    assert signed.json()["status"] == "waiting_director"
+    back = await act(async_client, head, request_id, "return", note="Ask for less")
+    draft = back.json()
+
+    # The body names no currency: the draft keeps its own and still counts as changed.
+    body = {key: value for key, value in BODY.items() if key != "currency"}
+    changed = await async_client.patch(
+        f"{API}/budget-requests/{request_id}",
+        headers=auth(asker),
+        json={**body, "requested_amount_minor": 1_00},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["currency"] == "USD"
+    assert changed.json()["revision"] == draft["revision"] + 1
+
+    again = await act(async_client, asker, request_id, "submit")
+    assert (again.json()["status"], again.json()["round"]) == ("waiting_manager", 2)
+    # The director cannot sign on the strength of the manager's earlier signature,
+    # and a decision on the earlier round is refused.
+    for signer, seen in (
+        (head, {"step": "director", "round": 2}),
+        (boss, {"step": "manager", "round": 1}),
+    ):
+        refused = await act(async_client, signer, request_id, "approve", **seen)
+        assert refused.status_code == 409, refused.text
+    now = await act(async_client, boss, request_id, "approve")
+    assert (now.status_code, now.json()["status"]) == (200, "waiting_director")
+
+
 async def test_a_submit_must_name_the_revision_and_the_round(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:

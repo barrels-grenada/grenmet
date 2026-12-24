@@ -678,8 +678,8 @@ test("staging gets the list of test recipients, and production never does", () =
     ["staging", " , ", ""],
     [
       "staging",
-      " Tester@example.test, team.example.test,",
-      "Tester@example.test,team.example.test",
+      " Tester@example.test, other@team.example.test,",
+      "Tester@example.test,other@team.example.test",
     ],
     ["production", "tester@example.test", ""],
     // Not even read there, so a mistake cannot stop a production deploy.
@@ -696,7 +696,7 @@ test("staging gets the list of test recipients, and production never does", () =
   }
 });
 
-test("a list of test recipients that is wrong or open to the public stops the deploy, unnamed", () => {
+test("a list of test recipients that is wrong or names a whole domain stops the deploy, unnamed", () => {
   for (const configured of [
     "*",
     "*@example.test",
@@ -704,8 +704,9 @@ test("a list of test recipients that is wrong or open to the public stops the de
     "tester@example.test; other@example.test",
     "Tester <tester@example.test>",
     "tester@example.test\nDO_NOT_ECHO=1",
-    "gmail.com",
-    "tester@example.test, Outlook.com",
+    "example.test",
+    "@example.test",
+    "tester@example.test, Example.test",
   ]) {
     const { result } = renderFor("staging", {
       NON_PRODUCTION_RECIPIENTS: configured,

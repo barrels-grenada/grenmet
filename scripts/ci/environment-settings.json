@@ -81,7 +81,7 @@
       "variables": {
         "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",
         "PUBLIC_CLIENT_EMAIL_CODE_ENABLED": "Phone apps' own email-code sign-in switch (ADR-0086 step 5, docs/env.md); set to false on staging. Production sets it on 22 Dec 2026 (owner); move to shared once both have it.",
-        "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS": "Staging email allowlist; render-env.py requires it on staging only.",
+        "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS": "Domain filter for notification mail in production (docs/env.md). Staging does not ask it any more: NON_PRODUCTION_RECIPIENTS decides there (#3041). Remove it from staging, and this line with it.",
         "MODELS_GUIDANCE_ENABLED": "Feature switch read by deploy.yml; on in staging only for now (models guidance rollout). Move to shared once production enables it.",
         "NASA_POWER_ENABLED": "Feature switch read by deploy.yml; on in staging only for now (NASA POWER rollout). Move to shared once production enables it."
       }

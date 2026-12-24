@@ -7,9 +7,15 @@ came. So a call that forgets the kind fails here.
 The other direction is worse: ``requested`` passes the list and can write to anybody. So
 the places that may say it are listed. Add one only for a mail that its receiver asked
 for, or cannot get in without, such as an invitation.
+
+It reads the source, so it does not see a name that is put together while the program
+runs (``getattr``, ``importlib``), nor what a listed library sends by itself, such as the
+receipt of a payment provider.
 """
 
 import ast
+import functools
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -54,6 +60,12 @@ ASKED_FOR = {
     "organisations/members.py": {"invite"},
     "subscriptions/service.py": {"subscribe"},
 }
+# These take the kind from what was stored or declared. Everywhere else it is a word that
+# can be read at the call, or the function's own parameter, which its callers fill.
+LOOKED_UP = {
+    "notifications/dispatch.py": {"_deliver"},  # the event says who asked for it
+    "notifications/outbox_handlers.py": {"deliver_email", "send_email"},  # stored
+}
 # Only these may talk to a provider, because only they ask ``recipients.held`` first.
 PROVIDERS = {
     "email.py": {"resend", "smtplib"},
@@ -84,6 +96,7 @@ WRITES_TO_NOBODY = {
     "cap/publish/push_channel.py",
     "cap/safe_fetch.py",
     "cap/service.py",
+    "cap/validation.py",
     "environmental/eonet_events.py",
     "environmental/nasa_power.py",
     "environmental/service.py",
@@ -101,27 +114,138 @@ WRITES_TO_NOBODY = {
     "operational_metrics.py",
     "payments/providers/stripe.py",
     "payments/providers/wipay.py",
+    "payments/return_urls.py",
     "push/schemas.py",
+    "storage/service.py",  # our own bucket; the one of wis2box asks the rule
     "subscriptions/newsletter.py",
     "turnstile.py",
     "webhooks_out/pinned_fetch.py",
+    "webhooks_out/ssrf.py",
+    "worker/main.py",
 }
 WEB_LIBRARIES = {
     "aiohttp",
     "aiosmtplib",
+    "boto3",
+    "ftplib",
     "http.client",
     "httpx",
     "requests",
+    "socket",
+    "subprocess",
     "telegram",
     "twilio",
     "urllib.request",
     "urllib3",
 }
+# How many calls in these modules can write to the outside. One more, also in a module
+# that is listed above, has to be looked at: does it ask the rule, or reach nobody?
+WRITING = {
+    "patch",
+    "post",
+    "post_pinned",
+    "put",
+    "put_object",
+    "request",
+    "send",
+    "send_message",
+    "SMTP",
+    "SMTP_SSL",
+    "webpush",
+}
+WRITES = {
+    "auth/modern_service.py": 1,  # Google checks a sign-in
+    "cap/publish/publishers.py": 1,
+    "cap/publish/push_channel.py": 1,
+    "content_distribution/meta_graph.py": 5,
+    "email.py": 7,
+    "flights/providers.py": 1,  # our own sign-in at the source
+    "payments/providers/stripe.py": 2,
+    "payments/providers/wipay.py": 1,
+    "push/service.py": 2,
+    "storage/service.py": 1,
+    "turnstile.py": 1,
+    "webhooks_out/delivery.py": 3,
+    "webhooks_out/pinned_post.py": 1,
+}
+# Every other package that ``src`` imports. None of them writes to people from here. A new
+# one fails until somebody has looked: can it send a mail, a text message or a post?
+OTHER_LIBRARIES = {
+    "PIL",
+    "alembic",
+    "anthropic",
+    "anyio",
+    "arq",
+    "astral",
+    "asyncpg",
+    "bcrypt",
+    "botocore",
+    "cdsapi",
+    "copernicusmarine",
+    "cryptography",
+    "defusedxml",
+    "ecmwf",
+    "fastapi",
+    "gms_ingest",
+    "jinja2",
+    "jwt",
+    "limits",
+    "lxml",
+    "markupsafe",
+    "numpy",
+    "pandas",
+    "py_vapid",
+    "pydantic",
+    "pydantic_core",
+    "pydantic_settings",
+    "pyotp",
+    "redis",
+    "saxonche",
+    "scalar_fastapi",
+    "sentry_sdk",
+    "shapely",
+    "signxml",
+    "slowapi",
+    "sqlalchemy",
+    "starlette",
+    "stripe",
+    "weasyprint",
+    "webauthn",
+    "xarray",
+    "xmlschema",
+}
+
+
+@functools.cache
+def _sources() -> dict[str, ast.Module]:
+    return {
+        path.relative_to(SRC).as_posix(): ast.parse(path.read_text())
+        for path in sorted(SRC.rglob("*.py"))
+    }
 
 
 def _modules() -> Iterator[tuple[str, ast.Module]]:
-    for path in sorted(SRC.rglob("*.py")):
-        yield path.relative_to(SRC).as_posix(), ast.parse(path.read_text())
+    yield from _sources().items()
+
+
+def _imports(tree: ast.Module) -> set[str]:
+    """Every name that a module imports, with the package in front."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return names
+
+
+def _uses(tree: ast.Module, libraries: set[str]) -> set[str]:
+    return {
+        library
+        for library in libraries
+        for name in _imports(tree)
+        if name == library or name.startswith(f"{library}.")
+    }
 
 
 def _name(call: ast.Call) -> str:
@@ -147,10 +271,11 @@ def _says_requested(node: ast.AST | None) -> bool:
     )
 
 
-def asked_for(tree: ast.Module) -> set[str]:
+def asked_for(tree: ast.Module) -> list[str]:
     """Functions that name ``requested``, in a call or as the default of ``kind``, or
-    that say who asked for a notice (``asked_for``)."""
-    found: set[str] = set()
+    that say who asked for a notice (``asked_for``). A function stands here once for each
+    time, so a second mail in a listed place is seen too."""
+    found: list[str] = []
     for function in ast.walk(tree):
         if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
@@ -169,11 +294,46 @@ def asked_for(tree: ast.Module) -> set[str]:
             for keyword in node.keywords
         ]
         kinds = [keyword.value for keyword in keywords if keyword.arg == "kind"]
-        if any(_says_requested(node) for node in [defaults.get("kind"), *kinds]) or any(
-            keyword.arg == "asked_for" for keyword in keywords
-        ):
-            found.add(function.name)
-    return found
+        times = sum(_says_requested(node) for node in [defaults.get("kind"), *kinds])
+        times += sum(keyword.arg == "asked_for" for keyword in keywords)
+        found += [function.name] * times
+    return sorted(found)
+
+
+def _takes_a_kind(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    return any(
+        argument.arg == "kind" and "EmailKind" in ast.unparse(argument.annotation)
+        for argument in [*function.args.args, *function.args.kwonlyargs]
+        if argument.annotation is not None
+    )
+
+
+def unclear(tree: ast.Module, takers: set[str]) -> set[str]:
+    """Functions that hand on a ``kind`` which cannot be read there: neither a word, nor a
+    choice between words, nor their own parameter."""
+
+    def clear(node: ast.AST, own: bool) -> bool:
+        if isinstance(node, ast.IfExp):
+            return clear(node.body, own) and clear(node.orelse, own)
+        return isinstance(node, ast.Constant) or (
+            own and isinstance(node, ast.Name) and node.id == "kind"
+        )
+
+    return {
+        function.name
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+        for call in ast.walk(function)
+        if isinstance(call, ast.Call) and _name(call) in takers
+        for keyword in call.keywords
+        if keyword.arg == "kind" and not clear(keyword.value, _takes_a_kind(function))
+    }
+
+
+def writes(tree: ast.Module) -> int:
+    return sum(
+        isinstance(node, ast.Call) and _name(node) in WRITING for node in ast.walk(tree)
+    )
 
 
 def test_the_guard_sees_a_call_without_a_kind() -> None:
@@ -188,7 +348,34 @@ def ticket(): EventDef(key="b", asked_for=own)
 """
     tree = ast.parse(source)
     assert unnamed(tree) == [3, 5]
-    assert asked_for(tree) == {"welcome", "later", "ticket"}
+    assert asked_for(tree) == ["later", "ticket", "welcome"]
+
+
+def test_the_guard_sees_a_second_mail_in_a_listed_place() -> None:
+    source = """
+def delete_user(session):
+    enqueue_email(session, to_email=a, kind="requested")
+    enqueue_email(session, to_email=b, kind="requested")
+"""
+    assert asked_for(ast.parse(source)) == ["delete_user", "delete_user"]
+
+
+def test_the_guard_sees_a_kind_that_cannot_be_read() -> None:
+    source = """
+def word(): enqueue_email(kind="broadcast")
+def choice(actor): enqueue_email(kind="requested" if actor is None else "broadcast")
+def handed_on(*, kind: EmailKind): enqueue_email(kind=kind)
+def variable():
+    kind = "requested"
+    enqueue_email(kind=kind)
+def another_kind(*, kind: str): enqueue_email(kind=kind)
+def half(actor): enqueue_email(kind=actor.kind if actor else "broadcast")
+"""
+    assert unclear(ast.parse(source), {"enqueue_email"}) == {
+        "another_kind",
+        "half",
+        "variable",
+    }
 
 
 def test_every_sending_place_names_its_kind() -> None:
@@ -198,48 +385,52 @@ def test_every_sending_place_names_its_kind() -> None:
 
 def test_only_listed_places_pass_the_test_list() -> None:
     found = {name: names for name, tree in _modules() if (names := asked_for(tree))}
-    assert found == ASKED_FOR, "Did the receiver ask for this mail? See the file above."
+    assert found == {name: sorted(places) for name, places in ASKED_FOR.items()}, (
+        "Did the receiver ask for this mail? See the file above."
+    )
+
+
+def test_every_kind_can_be_read_where_it_is_given() -> None:
+    takers = {"run_send"} | {
+        function.name
+        for _, tree in _modules()
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+        and _takes_a_kind(function)
+    }
+    assert takers >= SENDERS
+    found = {
+        name: names for name, tree in _modules() if (names := unclear(tree, takers))
+    }
+    assert found == LOOKED_UP, "Write the kind as a word, so a reader can see it."
 
 
 def test_only_the_guarded_modules_reach_a_provider() -> None:
-    found: dict[str, set[str]] = {}
-    for name, tree in _modules():
-        for node in ast.walk(tree):
-            roots = (
-                [alias.name for alias in node.names]
-                if isinstance(node, ast.Import)
-                else [node.module or ""]
-                if isinstance(node, ast.ImportFrom)
-                else []
-            )
-            used = {root.split(".")[0] for root in roots} & {
-                "pywebpush",
-                "resend",
-                "smtplib",
-            }
-            if used:
-                found.setdefault(name, set()).update(used)
+    mail = {library for used in PROVIDERS.values() for library in used}
+    found = {name: used for name, tree in _modules() if (used := _uses(tree, mail))}
     assert found == PROVIDERS
 
 
 def test_a_new_module_that_calls_the_web_is_looked_at() -> None:
-    found = set()
-    for name, tree in _modules():
-        for node in ast.walk(tree):
-            names = (
-                [alias.name for alias in node.names]
-                if isinstance(node, ast.Import)
-                else [f"{node.module}.{alias.name}" for alias in node.names]
-                if isinstance(node, ast.ImportFrom)
-                else []
-            )
-            if any(
-                used == library or used.startswith(f"{library}.")
-                for used in names
-                for library in WEB_LIBRARIES
-            ):
-                found.add(name)
+    found = {name for name, tree in _modules() if _uses(tree, WEB_LIBRARIES)}
     assert found == ASKS_THE_RULE | WRITES_TO_NOBODY, (
         "Does it send to people or partners? Then ask recipients.held first. "
         "List it above either way."
     )
+
+
+def test_a_new_call_that_writes_to_the_outside_is_looked_at() -> None:
+    known = ASKS_THE_RULE | WRITES_TO_NOBODY | set(PROVIDERS)
+    found = {
+        name: calls
+        for name, tree in _modules()
+        if name in known and (calls := writes(tree))
+    }
+    assert found == WRITES, "Does the new call ask recipients.held, or reach nobody?"
+
+
+def test_a_new_library_is_looked_at() -> None:
+    found = {name.split(".")[0] for _, tree in _modules() for name in _imports(tree)}
+    listed = WEB_LIBRARIES | {used for names in PROVIDERS.values() for used in names}
+    new = found - {"src"} - sys.stdlib_module_names - listed
+    assert new == OTHER_LIBRARIES, "Can it send to people? List it above either way."

@@ -44,14 +44,8 @@ REQUIRED_SECRETS += [f"{domain}_DB_PASSWORD" for domain in ["WXWATCH", "WXPRODUC
 # open anything there.
 STAGING_ONLY_SECRETS = ["ADMINER_BASIC_AUTH_USERS"]
 HTPASSWD_BCRYPT = re.compile(r"[^\s:,$]+:\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}")
-# As src/recipients.py reads them: a whole address, or a domain that stands for every mailbox on it.
-TEST_RECIPIENT = re.compile(r"([A-Za-z0-9._%+-]+@)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
-# As a domain, one of these would let a test environment write to the public.
-PUBLIC_MAIL = {
-    "aol.com", "gmail.com", "gmx.com", "googlemail.com", "hotmail.com", "icloud.com", "live.com",
-    "mail.com", "me.com", "msn.com", "outlook.com", "proton.me", "protonmail.com", "spiceisle.com",
-    "yahoo.com", "ymail.com",
-}
+# As src/recipients.py reads them: whole addresses. A domain would stand for everybody on it.
+TEST_RECIPIENT = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 
 
 def fernet_keys(environment, name):
@@ -341,9 +335,7 @@ def allowed_test_recipients(environment, deployment_environment, notices):
     entries = [entry.strip() for entry in environment.get("NON_PRODUCTION_RECIPIENTS", "").split(",")]
     entries = [entry for entry in entries if entry]
     if not all(TEST_RECIPIENT.fullmatch(entry) for entry in entries):
-        raise ValueError("NON_PRODUCTION_RECIPIENTS must be comma-separated email addresses or domain names")
-    if any(entry.lower() in PUBLIC_MAIL for entry in entries):
-        raise ValueError("NON_PRODUCTION_RECIPIENTS names a public mail provider as a domain: list the addresses instead")
+        raise ValueError("NON_PRODUCTION_RECIPIENTS must be whole email addresses separated by commas: no domain, no name")
     if not entries and notices is not None:
         notices.append((
             "No test recipients",

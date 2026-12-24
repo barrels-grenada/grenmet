@@ -268,9 +268,10 @@ def test_local_mail_capture_still_receives_broadcasts(
     assert provider == []
 
 
-def test_only_whole_addresses_and_domains_match(
+def test_only_a_whole_address_matches(
     monkeypatch: pytest.MonkeyPatch, provider: list[str]
 ) -> None:
+    """A domain in the list lets nobody in, also not an address that is only a domain."""
     monkeypatch.setattr(
         email_settings,
         "NON_PRODUCTION_RECIPIENTS",
@@ -278,7 +279,10 @@ def test_only_whole_addresses_and_domains_match(
     )
     _send(email_to="inbox@example.test")
     for address in (
-        "inbox@example.test",
+        " INBOX@example.test",
+        "inbox@example.test.invalid",
+        "Inbox <inbox@example.test>",
+        "inbox@example.test, other@example.test",
         "other@example.test",
         "list@team.test",
         "list@sub.team.test",
@@ -292,15 +296,18 @@ def test_only_whole_addresses_and_domains_match(
         "@team.test",
         "list@",
         "team.test",
+        " ",
     ):
         _send(email_to=address, kind="broadcast")
-    assert provider == ["inbox@example.test", "list@team.test"]
+    assert provider == [" INBOX@example.test"]
 
 
-async def test_untyped_mail_is_held_even_for_a_listed_domain(
+async def test_untyped_mail_is_held_even_for_a_listed_address(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, provider: list[str]
 ) -> None:
-    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "example.test")
+    monkeypatch.setattr(
+        email_settings, "NON_PRODUCTION_RECIPIENTS", "inbox@example.test"
+    )
     row = service.enqueue_email(
         session=db_async,
         to_email="inbox@example.test",

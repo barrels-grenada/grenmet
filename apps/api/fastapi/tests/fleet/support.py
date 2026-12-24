@@ -77,6 +77,11 @@ class World:
     async def loan(self, path: str, **fields: object) -> dict[str, Any]:
         return phone(loan_id=(await self.call(path))["loan_id"], **fields)
 
+    async def custody(self, path: str, **fields: object) -> dict[str, Any]:
+        """A return at the desk, from the person the page shows now."""
+        key = await self.call(path)
+        return phone(loan_id=key["loan_id"], custody_id=key["custody_id"], **fields)
+
     async def offer(self, path: str) -> dict[str, Any]:
         """An answer to the offer the page shows now (any id when it shows none)."""
         key = await self.call(path)

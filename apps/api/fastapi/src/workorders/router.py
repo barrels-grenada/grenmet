@@ -16,7 +16,7 @@ from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationDep
 
 from . import dependencies as deps
-from . import schedules, schemas, service
+from . import history, schedules, schemas, service
 from .models import (
     WorkOrder,
     WorkOrderAsset,
@@ -109,6 +109,7 @@ async def _detail(session: SessionDep, order: WorkOrder) -> schemas.WorkOrderDet
     )
     return schemas.WorkOrderDetail(
         **_order(order, names).model_dump(),
+        opening=history.opening(events),
         checks=[_check(c, names) for c in checks],
         lines=[_line(line, names) for line in lines],
         history=[_event(e, {line.id: line for line in lines}, names) for e in events],
@@ -651,10 +652,10 @@ async def cancel(
     status_code=status.HTTP_200_OK,
     summary="Tick or clear a checklist item",
     description=(
-        "Before the work is done. Does not raise the version. Setting what is set "
-        "already changes nothing. A change older than the newest one, or made before "
-        "the order was opened again, is not kept: the item in the answer says how it "
-        "stands."
+        "Before the work is done. Needs no version and does not raise it. Setting "
+        "what is set already changes nothing. With `opening` a tick made before the "
+        "order was opened again is refused with 409. A change older than the newest "
+        "one is not kept: the item in the answer says how it stands."
     ),
     operation_id="workordersUpdateCheck",
     responses=WRITE_ERRORS,

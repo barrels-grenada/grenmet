@@ -54,16 +54,16 @@ async def moment(
     return now if any(at is not None and phone < at for at in before) else phone
 
 
-async def last_opened(session: AsyncSession, order: WorkOrder) -> datetime:
-    """When it was opened again, by the server's clock."""
-    at = await session.scalar(
+async def last_opened(session: AsyncSession, order: WorkOrder) -> datetime | None:
+    """When it was opened again, by the server's clock; ``None`` if it never was."""
+    at: datetime | None = await session.scalar(
         select(func.max(WorkOrderEvent.created_at)).where(
             WorkOrderEvent.organisation_id == order.organisation_id,
             WorkOrderEvent.order_id == order.id,
             WorkOrderEvent.what == WorkOrderStep.REOPENED.value,
         )
     )
-    return at or order.created_at
+    return at
 
 
 def record(
@@ -91,6 +91,11 @@ def record(
             line_id=line_id,
         )
     )
+
+
+def opening(events: Sequence[WorkOrderEvent]) -> int:
+    """Which opening of the order this is: every reopening clears the checklist."""
+    return 1 + sum(event.what == WorkOrderStep.REOPENED.value for event in events)
 
 
 async def of(session: AsyncSession, order: WorkOrder) -> Sequence[WorkOrderEvent]:

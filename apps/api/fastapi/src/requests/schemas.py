@@ -266,6 +266,8 @@ class RequestPersonRecord(BaseModel):
     closed_at: UtcDateTime | None
     texts: list[str]
     collected_items: list[str]
+    #: Who took the collected items, as staff wrote it down.
+    collected_by: list[str]
 
 
 class RequestPersonExport(BaseModel):

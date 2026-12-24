@@ -244,7 +244,6 @@ class WorkOrderCheck(WorkOrderRow, Base):
     #: that arrives later is left out.
     changed_at: Mapped[datetime | None]
     #: The version of the order that cleared it, when the order was opened again.
-    cleared_version: Mapped[int | None]
 
 
 class WorkOrderLine(WorkOrderRow, Base):

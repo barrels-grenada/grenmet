@@ -121,7 +121,7 @@ async def test_former_member_still_holds_key(w: World) -> None:
     assert left["data"][0]["holder_user_id"] == str(w.driver.id)
     assert left["data"][0]["offered_to"] == str(w.manager.id)
     assert (await w.call(path))["left"]
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)), code=422)
 
 
@@ -134,7 +134,7 @@ async def test_account_leaves_with_key(w: World) -> None:
     result = await w.call("/keys?left=true")
     assert result["count"] == 1
     assert result["data"][0]["holder_user_id"] == str(w.driver.id)
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     assert (await w.call("/keys?left=true"))["count"] == 0
 
 

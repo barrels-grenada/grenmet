@@ -480,17 +480,16 @@ async def order_work(
         description = "\n\n".join(
             part for part in (description, finding.immediate_action) if part
         )
+    place, latitude, longitude = (
+        finding.location,
+        finding.latitude,
+        finding.longitude,
+    )
     if (label := await _person_work_label(session, finding)) is not None:
-        # Everybody who reads work orders reads these. The place is that of the round,
-        # which every reader of inspections sees, not the one written with the fault.
+        # Everybody who reads work orders reads these. No place, not even that of the
+        # round: where somebody works can say who it is.
         title, description, photo_ids = label, SEE_FINDING, []
-        place = (
-            await session.execute(
-                select(
-                    Inspection.location, Inspection.latitude, Inspection.longitude
-                ).where(Inspection.id == finding.inspection_id)
-            )
-        ).one()
+        place = latitude = longitude = None
         not_solved_note = not_solved_note and SEE_FINDING
     await outbox.enqueue(
         session,
@@ -506,12 +505,12 @@ async def order_work(
             change_number=finding.work_order_changes,
             title=title,
             description=description,
-            place=place.location,
+            place=place,
             priority=PRIORITIES[finding.severity],
             solve_before=due_date(finding).isoformat(),
             photo_ids=photo_ids,
-            latitude=place.latitude,
-            longitude=place.longitude,
+            latitude=latitude,
+            longitude=longitude,
             reason=not_solved_note,
         ).model_dump(),
     )

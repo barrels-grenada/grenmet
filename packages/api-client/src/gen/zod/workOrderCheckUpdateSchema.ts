@@ -18,10 +18,8 @@ export const workOrderCheckUpdateSchema = z.strictObject({
    */
   done: z.boolean(),
   /**
-   * Version
-   * The version of the order on the screen when the item was set. It tells a change made after the order was opened again from one made before, whatever the clock of the phone says.
+   * Opening
+   * `opening` of the order as the page showed it. A tick made before the order was opened again is refused with 409, whatever the clock of the phone says
    */
-  version: z
-    .union([z.int().min(1).max(2147483647), z.null().nullable()])
-    .optional(),
+  opening: z.union([z.int().min(1), z.null().nullable()]).optional(),
 });

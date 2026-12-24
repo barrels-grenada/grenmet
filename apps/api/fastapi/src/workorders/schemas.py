@@ -210,18 +210,15 @@ class WorkOrderAssignment(WorkOrderVersion):
         return self
 
 
-# A tick is never refused for its version: setting what is set already changes nothing.
+# A tick needs no version either: setting what is set already changes nothing.
 class WorkOrderCheckUpdate(PhoneTime):
     done: bool
-    version: int | None = Field(
+    opening: int | None = Field(
         default=None,
         ge=1,
-        le=2147483647,
-        description=(
-            "The version of the order on the screen when the item was set. It tells a "
-            "change made after the order was opened again from one made before, "
-            "whatever the clock of the phone says."
-        ),
+        description="`opening` of the order as the page showed it. A tick made before "
+        "the order was opened again is refused with 409, whatever the clock of the "
+        "phone says",
     )
 
 
@@ -377,6 +374,10 @@ class WorkOrderMe(BaseModel):
 
 
 class WorkOrderDetail(WorkOrderPublic):
+    opening: int = Field(
+        description="1, and one more each time the order is opened again, which clears "
+        "the checklist"
+    )
     checks: list[WorkOrderCheckPublic]
     lines: list[WorkOrderLinePublic]
     history: list[WorkOrderEventPublic]

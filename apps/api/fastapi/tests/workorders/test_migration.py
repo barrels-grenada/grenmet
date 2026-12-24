@@ -18,7 +18,6 @@ REVISIONS = (
     "workorders20270114",
     "wocheckchanged20270115",
     "wosourcechange20270115",
-    "wocheckcleared20270115",
 )
 
 SHAPE = text(

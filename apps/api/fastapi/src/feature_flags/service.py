@@ -19,7 +19,7 @@ from src.auth.models import User
 from src.config import settings
 from src.utils.datetime import utc_now
 
-from . import rules
+from . import releases, rules
 from .exceptions import (
     FeatureFlagKeyTakenError,
     FeatureFlagNotFoundError,
@@ -59,6 +59,22 @@ class _Snapshot:
 _cache = _Snapshot()
 
 
+def _declared() -> dict[str, FlagDefinition]:
+    """The release switches as they are without a row: never on in production."""
+    return {
+        switch.key: FlagDefinition(
+            key=switch.key,
+            enabled=True,
+            exposed=True,
+            audience=FeatureFlagAudience(
+                everyone=True, environments=switch.environments
+            ),
+            expires_at=None,
+        )
+        for switch in releases.RELEASE_SWITCHES
+    }
+
+
 def clear_cache() -> None:
     _cache.definitions = None
 
@@ -68,11 +84,13 @@ async def _definitions(session: AsyncSession) -> dict[str, FlagDefinition]:
     if _cache.definitions is not None and now - _cache.loaded_at < CACHE_TTL_SECONDS:
         return _cache.definitions
     rows = (await session.execute(select(FeatureFlag))).scalars().all()
-    loaded = {
+    declared = _declared()
+    loaded = declared | {
         row.key: FlagDefinition(
             key=row.key,
             enabled=row.enabled,
-            exposed=row.exposed,
+            # The screens of a release switch ask for it, whatever the row says.
+            exposed=row.exposed or row.key in declared,
             audience=FeatureFlagAudience.model_validate(row.audience or {}),
             expires_at=row.expires_at,
         )
@@ -109,7 +127,8 @@ async def is_enabled(
     organisation_id: str | None = None,
     user_id: uuid.UUID | None = None,
 ) -> bool:
-    """Whether ``key`` is on for the subject. An unknown flag is off."""
+    """Whether ``key`` is on for the subject. An unknown flag is off; a release
+    switch without a row is on only where ``releases.py`` says."""
     definition = (await _definitions(session)).get(key)
     if definition is None:
         return False
@@ -248,6 +267,11 @@ async def create_flag(
         raise FeatureFlagKeyTakenError()
     _check_enableable(payload.enabled, payload.success_metric)
     audit_service.set_actor(session, actor.id)
+    # Puts a release switch on the stale list when it should be gone.
+    release = releases.find(payload.key)
+    remove_by = (
+        datetime.combine(release.remove_by, datetime.min.time()) if release else None
+    )
     flag = FeatureFlag(
         key=payload.key,
         description=payload.description,
@@ -257,7 +281,7 @@ async def create_flag(
         success_metric=payload.success_metric,
         owner=payload.owner,
         expires_at=payload.expires_at,
-        review_by=payload.review_by,
+        review_by=payload.review_by or remove_by,
     )
     session.add(flag)
     await session.flush()

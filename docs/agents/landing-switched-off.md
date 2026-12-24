@@ -1,0 +1,83 @@
+# Landing unfinished work switched off
+
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-24
+
+A part of a feature lands in `dev` as soon as it is reviewed and green. It does not wait
+for the other parts: a release switch keeps it off until the whole works.
+
+## Which switch
+
+| Question | Use |
+| --- | --- |
+| Is it finished? | A **release switch**: `apps/api/fastapi/src/feature_flags/releases.py`. Temporary |
+| Which organisation has the product? | An entitlement (`src/organisations/entitlements.py`). Stays |
+| Does the customer want this part open? | A setting in the product's own table, such as `open_kinds` of the request forms. Stays |
+| A lasting flag: money, a pilot, an alert | `src/feature_flags/keys.py` ([ADR-0020](../adr/0020-feature-flags-with-success-metrics.md)) |
+| Is a key or outside service set up? | An environment variable. Never for unfinished work: changing one needs a deploy |
+
+A new product that no organisation has yet is already off, except its public routes and
+its jobs. Those still need a release switch. A bug fix or a change nobody can see needs none.
+
+## Land a part
+
+The first part declares the switch; later parts only use it.
+
+```python
+SHIFT_PAGE = ReleaseSwitch(key="met-shift-page", issue=1234, remove_by=date(2027, 2, 26))
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (SHIFT_PAGE,)
+```
+
+| Part | How it is off |
+| --- | --- |
+| API route | `Depends(require_flag(SHIFT_PAGE.key))`, after the sign-in and permission checks. It answers 404; put that in `responses`. A changed route asks `is_enabled` and keeps its old answer when off |
+| Job, sweep, outbox handler | First line: `if not await is_enabled(session, SHIFT_PAGE.key): return`. Off means no message, no email and no request to outside. What was queued while on is dropped, not kept for later |
+| Screen | Its API call answers 404, and the page calls `notFound()`. The page never decides by itself |
+| Menu item | Shown only when the API answered for its screen, like Safety in Ops (`hasSafety`). Without such a call, ask `GET /api/v1/feature-flags/public/evaluate?keys=…` on the server; an error or a missing key is off |
+| Migration | Not switched. It only adds, so the live version runs with it ([workflow](workflow.md)) |
+
+Test both sides: on, it works; off, the route is 404 and the old behaviour is unchanged.
+Tests run as `local`, where the switch is on. A read route that is off in production also
+needs its line in `scripts/monitoring/contract-checks.json`, as the passkey routes have;
+that file is protected, so the lead adds it.
+
+Do not switch off a security repair, or anything that decides whether a weather warning is
+issued or shown: a warning must never depend on a forgotten switch.
+
+## Switch it on
+
+| Where | How | Undo |
+| --- | --- | --- |
+| Local, tests | On from the start | |
+| Staging | The part that completes the feature sets `staging=True` in the same pull request | A row in the staging admin, switched off: within about a minute |
+| Live | After the release is live and the feature passed on staging, the owner creates the row in Admin, Flags: key, enabled, audience everyone, success metric | Switch the row off: within about a minute |
+
+No code can switch it on in production, only the row. A row always decides over the code.
+It can also start with one organisation, but only where the route uses `require_org_flag`.
+Data written while it was on stays when it is switched off.
+
+## Remove it
+
+`remove_by` is 90 days away at most. When the feature has been on live for two weeks:
+
+1. One pull request deletes the switch, its uses and the old way. Python then fails to
+   import wherever a use was forgotten. It closes the issue.
+2. After that release is live, the owner deletes the row. Not before: without its row the
+   old version switches the feature off.
+3. The key is never used again.
+
+If the feature is given up, the same pull request deletes its code instead.
+
+## What is checked
+
+`tests/feature_flags/test_releases.py` fails when a switch
+
+- would be on in production without a row, or on staging before `staging=True`;
+- has no issue, or ends more than 90 days from now;
+- is declared but guards nothing in the API;
+- has a key that a lasting flag also has.
+
+A date that has passed does not turn the checks red, because that would block everybody.
+A live row past the date is on the stale list in Admin. Not checked by a machine: that
+every route, job and menu item of the feature asks its switch. The reviewer checks that.

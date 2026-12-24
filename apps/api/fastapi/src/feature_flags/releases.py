@@ -1,0 +1,41 @@
+"""Release switches: unfinished work that is already in the code, switched off.
+
+How to use one: ``docs/agents/landing-switched-off.md``. A release switch is a
+feature flag that needs no database row to be on where the work is tried out. It is
+on in ``local``, on staging once ``staging`` is true, and never in production: there
+only a row that the owner creates in admin can switch it on. A row decides wherever
+there is one, so it can also switch the work off on staging.
+
+For a switch that stays (a paid feature, a pilot), use ``keys.py``. Who may use a
+finished product is an entitlement (``src/organisations/entitlements.py``).
+"""
+
+from dataclasses import dataclass
+from datetime import date
+
+from .schemas import Environment
+
+
+@dataclass(frozen=True)
+class ReleaseSwitch:
+    #: Kebab-case, like every flag key. A finished switch's key is never used again:
+    #: its old row in production could switch the new work on.
+    key: str
+    #: The GitHub issue that holds the whole feature and is closed by the removal.
+    issue: int
+    #: The day by which the switch and the code of the old way are gone.
+    remove_by: date
+    #: True once the parts that are in work together on staging.
+    staging: bool = False
+
+    @property
+    def environments(self) -> list[Environment]:
+        return ["local", "staging"] if self.staging else ["local"]
+
+
+#: Every switch of this file, one a line. Remove its constant with its line.
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = ()
+
+
+def find(key: str) -> ReleaseSwitch | None:
+    return next((switch for switch in RELEASE_SWITCHES if switch.key == key), None)

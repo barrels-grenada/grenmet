@@ -1680,3 +1680,17 @@ async def test_a_round_begun_before_the_plan_changed_is_taken(
     told = await org.call("GET", f"/inspections/{started}")
     assert datetime.fromisoformat(told["due_at"]).replace(tzinfo=None) == due
     assert told["plan_id"] == plan["id"]
+
+
+async def test_open_findings_follow_the_rule_of_the_subject(org: Org) -> None:
+    template = await org.template()
+    asset = {"kind": "asset", "reference": "S-104", "name": "Mower"}
+    first = await org.start(template, subject=asset)
+    await org.answer(first, "surface", result="fail", photo_ids=[await org.photo()])
+    await org.answer(first, "depth", number=1)
+    await org.finish(first)
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    path = f"/inspections/{await org.start(template, subject=subject)}"
+    assert (await org.call("GET", path, by=org.viewer))["open_findings"] == []
+    for reader in (org.inspector, org.owner):
+        assert len((await org.call("GET", path, by=reader))["open_findings"]) == 1

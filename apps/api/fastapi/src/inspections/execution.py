@@ -730,6 +730,17 @@ def correction_public(row: Correction) -> CorrectionPublic:
     )
 
 
+def _shows_person(
+    inspection: Inspection, *, viewer_id: uuid.UUID, sees_persons: bool
+) -> bool:
+    """The rule for everything an inspection says of a person's work."""
+    return (
+        inspection.subject_kind != SubjectKind.PERSON_WORK.value
+        or sees_persons
+        or inspection.started_by == viewer_id
+    )
+
+
 def public(
     inspection: Inspection,
     template_name: str,
@@ -740,14 +751,11 @@ def public(
 ) -> InspectionPublic:
     subject = None
     if inspection.subject_kind is not None:
-        kind = SubjectKind(inspection.subject_kind)
-        shown = (
-            kind is not SubjectKind.PERSON_WORK
-            or sees_persons
-            or inspection.started_by == viewer_id
+        shown = _shows_person(
+            inspection, viewer_id=viewer_id, sees_persons=sees_persons
         )
         subject = Subject(
-            kind=kind,
+            kind=SubjectKind(inspection.subject_kind),
             reference=inspection.subject_reference if shown else None,
             name=inspection.subject_name if shown else None,
         )
@@ -844,6 +852,8 @@ async def _open_findings(
 ) -> list[OpenFinding]:
     # Whose work was inspected: the faults of earlier rounds are of that person too,
     # so they follow the same rule as the subject.
+    if not _shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons):
+        return []
     whose: ColumnElement[bool] = true()
     if not sees_persons:
         whose = or_(

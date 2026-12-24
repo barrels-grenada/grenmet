@@ -174,8 +174,11 @@ re-reads the stored token under a Web Lock before it refreshes and follows
 end the session as a reuse. A pasted, used or foreign `?code=` or `?error=` while
 signed in is ignored: the session stays and the address is cleaned. A return this
 window started itself (its stored attempt matches) is redeemed even then: the person
-who just signed in takes over, the session they replace is revoked on the server, and
-a refused return is said at sign-in while the stored session stays as it was.
+who just signed in takes over and the session they replace is revoked on the server.
+Where an app keeps waiting work (Janitor), it is first sent as the person who made it,
+for at most ten seconds; if some is left the app asks, with the new session in memory
+only, and deletes nothing before the answer. A refused return signs nobody out: the
+sign-in screen says who is still signed in and offers to sign them out.
 
 ## Amendment, 14 Dec 2026 (owner decisions on #3630, after an industry-practice check)
 

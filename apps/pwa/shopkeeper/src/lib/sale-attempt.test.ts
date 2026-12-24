@@ -108,7 +108,7 @@ describe("clearSaleAttempts", () => {
     store.setItem("shopkeeper.sale.u-1.b-1", "{}");
     store.setItem(KEY, "{}");
     store.setItem("pwa-kit.install.shopkeeper", "{}");
-    clearSaleAttempts(store);
+    clearSaleAttempts(store, null);
     expect(Object.keys(store)).toEqual(["pwa-kit.install.shopkeeper"]);
   });
 });

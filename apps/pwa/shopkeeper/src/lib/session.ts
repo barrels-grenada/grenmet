@@ -250,6 +250,8 @@ export class ShopSession {
   async takeOver(login: SessionLoginResponse): Promise<void> {
     const before = await withRefreshLock(() => {
       const stored = this.readStoredToken();
+      // A call of the last person still under way must not try again as this one.
+      this.epoch += 1;
       this.adopt(login);
       return Promise.resolve(stored);
     });
@@ -266,6 +268,17 @@ export class ShopSession {
     }
   }
 
+  /** Asks the server whose session is stored: their email, or null when it cannot say. */
+  async whoIsSignedIn(): Promise<string | null> {
+    this.prepare();
+    try {
+      await this.renewIfNeeded();
+    } catch {
+      return null; // No connection, or the session has ended (`hasSession` tells).
+    }
+    return this.email;
+  }
+
   /**
    * Runs one call. Renews the access token first when it is near its end. On a
    * 401 it refreshes once and retries once; a second 401 ends the session.
@@ -273,6 +286,9 @@ export class ShopSession {
   async call<T>(run: () => Promise<T>): Promise<T> {
     this.prepare();
     await this.renewIfNeeded();
+    // The call belongs to the person signed in now; a retry must not run for
+    // whoever signs in while it is pending.
+    const epoch = this.epoch;
     const used = this.access?.token ?? null;
     try {
       return await run();
@@ -281,12 +297,15 @@ export class ShopSession {
         throw error;
       }
       await this.refresh(used);
+      if (epoch !== this.epoch) {
+        throw sessionEnded();
+      }
       this.prepare();
       try {
         return await run();
       } catch (retryError) {
         if (isUnauthorised(retryError)) {
-          this.end(this.epoch);
+          this.end(epoch);
           throw sessionEnded();
         }
         throw retryError;
@@ -302,6 +321,7 @@ export class ShopSession {
    */
   async signOut(): Promise<void> {
     this.prepare();
+    const user = this.user;
     this.epoch += 1;
     try {
       await withRefreshLock(async () => {
@@ -318,8 +338,8 @@ export class ShopSession {
       reportError(error, "shopkeeper-sign-out");
     } finally {
       this.clear();
-      // A shared phone keeps nothing of the last person's sale (#3778).
-      clearSaleAttempts(this.storage);
+      // A shared phone keeps nothing of the sale of the person who leaves (#3778).
+      clearSaleAttempts(this.storage, user);
       try {
         this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
       } catch (error) {

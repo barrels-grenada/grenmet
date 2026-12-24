@@ -27,7 +27,8 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   - **Shared phone:** a sign-in this window started wins over a stored session (`ShopSession.takeOver`:
     replaced under the refresh lock, then revoked on the server). The other window's next renewal
     answers for somebody else, so it goes to sign-in (`replaced`) and sends nothing. A sale it may
-    have sent stays stored under its own person. Tests: `second-sign-in.test.tsx`.
+    have sent stays stored under its own person for its 24 hours: sign-out sweeps only the sales of
+    the person who leaves. A failed sign-in signs nobody out and says who is still signed in. Tests: `second-sign-in.test.tsx`.
   - **Sign out** ends the app session, then (online) opens `auth.barrels.gd/signed-out?app=shopkeeper&device=1`
     so the person can end this phone's Barrels account session; `shopkeeper.fresh-sign-in`
     (a not-secret flag in `localStorage`) makes the next sign-in send `prompt=login` until a

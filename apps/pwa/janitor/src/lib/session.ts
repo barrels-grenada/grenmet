@@ -227,6 +227,8 @@ export class JanitorSession {
   async takeOver(login: SessionLoginResponse): Promise<void> {
     const before = await withRefreshLock(() => {
       const stored = this.readStoredToken();
+      // A call of the last person still under way must not try again as this one.
+      this.epoch += 1;
       this.adopt(login);
       return Promise.resolve(stored);
     });
@@ -238,6 +240,16 @@ export class JanitorSession {
       await requestLogout(before);
     } catch (error) {
       // As on sign-out: the phone no longer holds it, whatever the server said.
+      reportError(error, "janitor-sign-out");
+    }
+  }
+
+  /** Ends a sign-in on the server that this phone will not keep. */
+  async discard(login: SessionLoginResponse): Promise<void> {
+    this.prepare();
+    try {
+      await requestLogout(login.session_token);
+    } catch (error) {
       reportError(error, "janitor-sign-out");
     }
   }

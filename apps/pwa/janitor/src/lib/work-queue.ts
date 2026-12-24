@@ -428,3 +428,30 @@ export function purgeExpiredWork(
     // An unreadable key is wiped with the next sign-out.
   }
 }
+
+/** The keys of the jobs that wait on this phone for everyone `whose` accepts. */
+export function waitingKeys(
+  whose: (ownerId: string) => boolean,
+  storage = localStorageOrNull()
+): string[] {
+  try {
+    const owners: string[] = [];
+    for (let i = 0; i < (storage?.length ?? 0); i += 1) {
+      const key = storage?.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) {
+        owners.push(key.slice(STORAGE_PREFIX.length));
+      }
+    }
+    const now = new Date();
+    return owners.filter(whose).flatMap((ownerId) =>
+      workStore(ownerId, storage)
+        .load()
+        .filter(
+          (job) => job.status === "pending" && !isWorkJobExpired(job, now)
+        )
+        .map((job) => job.key)
+    );
+  } catch {
+    return []; // A phone that refuses storage has nothing waiting in it.
+  }
+}

@@ -32,6 +32,8 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
     loop. It reports cleaned reads and never decides what they mean. Words
     come from the app (`text`), with neutral defaults.
+  - `shared-phone.tsx`: the question before a new sign-in deletes the last person's waiting work, and
+    "still signed in" after a failed sign-in with the way to sign them out.
   - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
     shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
     `@barrelsgd/api-client`; a section with no loader says "Not available yet";

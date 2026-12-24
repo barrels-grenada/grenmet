@@ -271,12 +271,39 @@ function sweep(
   }
 }
 
+function belongsTo(key: string, userId: string | null): boolean {
+  return (
+    userId === null ||
+    key.startsWith(`${ATTEMPT_KEY_PREFIX}${userId}.`) ||
+    key.startsWith(`${VOID_KEY_PREFIX}${userId}.`)
+  );
+}
+
 /**
- * Removes every stored sale attempt and void (any person, any business). Run on
- * sign-out so a shared phone keeps nothing of the last person's sale.
+ * Removes the stored sale attempts and voids of the person who signs out, or
+ * everyone's when nobody is known. A sale of somebody whose session another
+ * sign-in replaced stays theirs until its 24 hours are over.
  */
-export function clearSaleAttempts(storage: SessionStorageLike | null): void {
-  sweep(storage, () => true);
+export function clearSaleAttempts(
+  storage: SessionStorageLike | null,
+  userId: string | null
+): void {
+  sweep(storage, (key) => belongsTo(key, userId));
+}
+
+/** The keys `clearSaleAttempts` would remove now. */
+export function unsettledKeys(
+  storage: SessionStorageLike | null,
+  userId: string | null
+): string[] {
+  const keys: string[] = [];
+  sweep(storage, (key) => {
+    if (belongsTo(key, userId)) {
+      keys.push(key);
+    }
+    return false;
+  });
+  return keys;
 }
 
 /**

@@ -1,10 +1,16 @@
 "use client";
 
+import type { SessionLoginResponse } from "@barrelsgd/api-client";
+import {
+  StillSignedIn,
+  WaitingWorkQuestion,
+} from "@barrelsgd/pwa-kit/components/shared-phone";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   readCallback,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
+import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { MeTab } from "@/components/me-tab";
 import { SignInScreen } from "@/components/sign-in-screen";
@@ -26,20 +32,29 @@ import {
   browserSessionStorage,
   JanitorSession,
 } from "@/lib/session";
+import { settleSignIn, waitingBefore } from "@/lib/take-over";
 import { usePunchOutbox } from "@/lib/use-punch-outbox";
 import { useWorkQueue } from "@/lib/use-work-queue";
-import { clearQueuedWork } from "@/lib/work-queue";
+import { clearQueuedWork, waitingKeys } from "@/lib/work-queue";
 
 type Tab = "today" | "me";
 
 /** What the one screen on the phone shows. Only one is ever on screen. */
 type Screen =
-  | { readonly name: "checking" }
+  | { readonly name: "checking"; readonly sending?: boolean }
+  /** `login` is held in memory until the question about the waiting work is answered. */
+  | {
+      readonly name: "ask";
+      readonly before: Person | null;
+      readonly login: SessionLoginResponse;
+    }
   | { readonly name: "not-connected" }
   | {
       readonly name: "sign-in";
       readonly notice: string | null;
       readonly problem?: Problem | null;
+      /** Set when a sign-in failed while this person's session is on the phone. */
+      readonly still?: { readonly person: Person | null };
     }
   | { readonly name: "resume-failed"; readonly problem: Problem }
   | { readonly name: "signed-in"; readonly person: Person };
@@ -137,7 +152,12 @@ export function JanitorApp({
     const next = sessionRef.current;
     setSession(next);
     const stopEnded = next.onEnded((reason) =>
-      setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })
+      // A sign-in that is held goes on without the session that ended.
+      setScreen((now) =>
+        now.name === "ask"
+          ? now
+          : { name: "sign-in", notice: ENDED_NOTICE[reason] }
+      )
     );
     const stopWatching = next.watchStorage(window);
     const stop = () => {
@@ -165,22 +185,16 @@ export function JanitorApp({
     }
     if (returned.kind === "code") {
       setScreen({ name: "checking" });
-      void redeemSignIn(next, origin, env.AUTH_URL, returned).then(
-        (outcome) => {
-          if (outcome.ok) {
-            setTab("today");
-            setScreen({ name: "signed-in", person: outcome.value });
-          } else {
-            setScreen({
-              name: "sign-in",
+      void redeemSignIn(origin, env.AUTH_URL, returned).then((outcome) =>
+        outcome.ok
+          ? settle(next, outcome.value, setScreen)
+          : showFailedSignIn(next, setScreen, {
               notice: null,
               problem: outcome.problem,
-            });
-          }
-        }
+            })
       );
     } else if (returned.kind === "invalid") {
-      setScreen({ name: "sign-in", notice: NOT_FINISHED_NOTICE });
+      void showFailedSignIn(next, setScreen, { notice: NOT_FINISHED_NOTICE });
     } else if (next.hasSession()) {
       void resume(next, setScreen);
     } else {
@@ -246,7 +260,9 @@ export function JanitorApp({
 
         {screen.name === "checking" ? (
           <p className="text-pwa-muted text-lg" role="status">
-            Loading…
+            {screen.sending
+              ? "Sending the work that still waits on this phone…"
+              : "Loading…"}
           </p>
         ) : null}
 
@@ -257,11 +273,21 @@ export function JanitorApp({
           </p>
         ) : null}
 
+        {screen.name === "ask" && session ? (
+          <WaitingWorkQuestion
+            before={screen.before && nameOf(screen.before)}
+            onGoOn={() => void takeOver(session, screen.login, setScreen)}
+            onStay={() => void stay(session, screen.login, setScreen)}
+            person={screen.login.user.full_name || screen.login.user.email}
+            waiting={() => waitingBefore(screen.before, screen.login)}
+          />
+        ) : null}
+
         {screen.name === "sign-in" && session ? (
-          <SignInScreen
-            notice={screen.notice}
+          <SignInArea
+            onSignOut={() => void signOut()}
             onStart={beginSignIn}
-            problem={screen.problem}
+            screen={screen}
           />
         ) : null}
 
@@ -324,7 +350,109 @@ export function JanitorApp({
   );
 }
 
-type Setter = (screen: Screen) => void;
+/** The sign-in screen, and after a failed sign-in whose session is still here. */
+function SignInArea({
+  onSignOut,
+  onStart,
+  screen,
+}: {
+  readonly onSignOut: () => void;
+  readonly onStart: () => Promise<void>;
+  readonly screen: Extract<Screen, { name: "sign-in" }>;
+}) {
+  const { notice, problem, still } = screen;
+  const id = still?.person?.id;
+  return (
+    <>
+      {still ? (
+        <StillSignedIn
+          key={id}
+          name={still.person && nameOf(still.person)}
+          onSignOut={onSignOut}
+          waiting={() =>
+            waitingKeys((owner) => id === undefined || owner === id)
+          }
+        />
+      ) : null}
+      <SignInScreen notice={notice} onStart={onStart} problem={problem} />
+    </>
+  );
+}
+
+type Setter = Dispatch<SetStateAction<Screen>>;
+
+const nameOf = (person: Person) => person.fullName || person.email;
+
+/** Opens the app as the person who just signed in, or asks about waiting work first. */
+async function settle(
+  session: JanitorSession,
+  login: SessionLoginResponse,
+  setScreen: Setter
+): Promise<void> {
+  if (session.hasSession() && waitingBefore(null, login).length > 0) {
+    setScreen({ name: "checking", sending: true });
+  }
+  const settled = await settleSignIn(session, login);
+  if (settled.kind === "ask") {
+    setScreen({ name: "ask", before: settled.before, login });
+  } else {
+    openAs(session, setScreen);
+  }
+}
+
+/** The answer "go on": the last person's waiting work is deleted with the new screen. */
+async function takeOver(
+  session: JanitorSession,
+  login: SessionLoginResponse,
+  setScreen: Setter
+): Promise<void> {
+  await session.takeOver(login);
+  openAs(session, setScreen);
+}
+
+/** The answer "stay": the new sign-in ends on the server and nothing else changes. */
+async function stay(
+  session: JanitorSession,
+  login: SessionLoginResponse,
+  setScreen: Setter
+): Promise<void> {
+  await session.discard(login);
+  if (session.hasSession()) {
+    await resume(session, setScreen);
+  } else {
+    setScreen({ name: "sign-in", notice: ENDED_NOTICE.expired });
+  }
+}
+
+function openAs(session: JanitorSession, setScreen: Setter): void {
+  const person = session.person();
+  setScreen(
+    person
+      ? { name: "signed-in", person }
+      : { name: "sign-in", notice: ENDED_NOTICE.expired }
+  );
+}
+
+/**
+ * A sign-in that failed signs nobody out, so where a session is still on the phone
+ * the screen says whose it is.
+ */
+async function showFailedSignIn(
+  session: JanitorSession,
+  setScreen: Setter,
+  why: { readonly notice: string | null; readonly problem?: Problem }
+): Promise<void> {
+  if (session.hasSession()) {
+    setScreen({ name: "sign-in", ...why, still: { person: null } });
+    await resumeSession(session);
+    if (session.hasSession()) {
+      const person = session.person();
+      setScreen({ name: "sign-in", ...why, still: { person } });
+      return;
+    }
+  }
+  setScreen({ name: "sign-in", ...why });
+}
 
 /**
  * Turns the session token kept in this tab into a signed-in person. A refused

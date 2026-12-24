@@ -1,5 +1,6 @@
 "use client";
 
+import { StillSignedIn } from "@barrelsgd/pwa-kit/components/shared-phone";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   readCallback,
@@ -30,6 +31,8 @@ type Screen =
       readonly name: "sign-in";
       readonly notice: string | null;
       readonly problem?: Problem | null;
+      /** Set when a sign-in failed while this person's session is on the phone. */
+      readonly still?: { readonly email: string | null };
     }
   | {
       readonly name: "businesses";
@@ -155,8 +158,7 @@ export function VanApp({
           if (outcome.ok) {
             void openBusinesses(next, setScreen, true);
           } else {
-            setScreen({
-              name: "sign-in",
+            void showFailedSignIn(next, setScreen, {
               notice: null,
               problem: outcome.problem,
             });
@@ -164,7 +166,7 @@ export function VanApp({
         }
       );
     } else if (returned.kind === "invalid") {
-      setScreen({ name: "sign-in", notice: NOT_FINISHED_NOTICE });
+      void showFailedSignIn(next, setScreen, { notice: NOT_FINISHED_NOTICE });
     } else if (next.hasSession()) {
       void openBusinesses(next, setScreen, true);
     } else {
@@ -256,6 +258,18 @@ export function VanApp({
         </p>
       ) : null}
 
+      {screen.name === "sign-in" && screen.still && session ? (
+        <StillSignedIn
+          key={screen.still.email}
+          name={screen.still.email}
+          onSignOut={() =>
+            void signOut().then(() =>
+              setScreen({ name: "sign-in", notice: null })
+            )
+          }
+        />
+      ) : null}
+
       {screen.name === "sign-in" && session ? (
         <SignInScreen
           notice={screen.notice}
@@ -295,6 +309,26 @@ function endedScreen(now: Screen): Screen {
   return now.name === "sign-in"
     ? now
     : { name: "sign-in", notice: ENDED_NOTICE.expired };
+}
+
+/**
+ * A sign-in that failed signs nobody out, so where a session is still on the phone
+ * the screen says whose it is.
+ */
+async function showFailedSignIn(
+  session: VanSession,
+  setScreen: Setter,
+  why: { readonly notice: string | null; readonly problem?: Problem }
+): Promise<void> {
+  if (session.hasSession()) {
+    setScreen({ name: "sign-in", ...why, still: { email: null } });
+    const email = await session.whoIsSignedIn();
+    if (session.hasSession()) {
+      setScreen({ name: "sign-in", ...why, still: { email } });
+      return;
+    }
+  }
+  setScreen({ name: "sign-in", ...why });
 }
 
 /**

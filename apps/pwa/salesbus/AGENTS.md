@@ -29,7 +29,7 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   `?code=` or `?error=` this window did not start is ignored and cleaned while signed in. One it
   did start wins over a stored session (`VanSession.takeOver`: replaced under the lock, then revoked
   on the server); the other window goes to sign-in at its next renewal (`replaced`,
-  `second-sign-in.test.tsx`). The business needs the Salesbus app switched on and the person the `salesbus-member` role.
+  `second-sign-in.test.tsx`). A failed sign-in signs nobody out and says who is still signed in. The business needs the Salesbus app switched on and the person the `salesbus-member` role.
   No registered-till device sign-in exists here (ADR-0063 till sign-in is Shop Keeper's).
 - **Today** (`today-screen.tsx`): the run's stops in order with Waiting, Done or
   Skipped; or the routes with "Start today's run" (the API returns the same run

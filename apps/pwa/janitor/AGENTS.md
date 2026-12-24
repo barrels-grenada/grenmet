@@ -29,7 +29,10 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     link (no attempt, wrong state) makes no request, signs nobody in or out and is only
     cleaned. Tests in `janitor-app.test.tsx` ("a crafted sign-in link").
   - **Shared phone:** a sign-in this window started wins over a stored session (`takeOver`:
-    replaced under the refresh lock, then revoked on the server). Tests: `second-sign-in.test.tsx`.
+    replaced under the refresh lock, then revoked on the server). `src/lib/take-over.ts` first sends the
+    stored person's waiting work as them (10 seconds at most), then asks if some is left; the new session
+    stays in memory until the answer. A failed sign-in signs nobody out and says who is still signed in
+    (kit `shared-phone.tsx`). Tests: `second-sign-in.test.tsx`.
   - **Sign out** ends the app session, then (online) opens
     `auth.barrels.gd/signed-out?app=janitor&device=1` so the person can end this phone's
     Barrels account session; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 // A second person signs in, in another window, while the first person's session
 // is still stored on the phone.
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShopApp } from "@/components/shop-app";
 import { BUSINESS_STORAGE_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
@@ -24,6 +30,9 @@ const ORGS = "GET /api/v1/commerce/me/organisations";
 const PENDING_KEY = "barrels:sign-in:pending";
 const STATE = "state-value-0123456789";
 const RE_BUSINESS = /Harbour Business/u;
+const RE_STILL = /organiser@example\.test is still signed in on this phone/u;
+const RE_SOMEBODY = /Somebody is still signed in on this phone/u;
+const RE_UNCONFIRMED = /1 not confirmed for organiser@example\.test/u;
 const RE_NOT_FINISHED = /did not finish/u;
 const RE_NO_CONNECTION = /No connection/u;
 const RE_REPLACED = /Someone else signed in on this phone/u;
@@ -123,8 +132,8 @@ describe("a second sign-in on a shared phone", () => {
         screen.getByRole("button", { name: "Sign in with Barrels" })
       ).toBeInTheDocument();
       // Nobody was signed out either: the first person's own window goes on.
-      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-1");
-      expect(countCalls(spy, REFRESH)).toBe(0);
+      expect(await screen.findByText(RE_STILL)).toBeInTheDocument();
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-2");
       expect(countCalls(spy, LOGOUT)).toBe(0);
     }
   );
@@ -135,7 +144,36 @@ describe("a second sign-in on a shared phone", () => {
     render(<ShopApp />);
 
     expect(await screen.findByText(RE_NOT_FINISHED)).toBeInTheDocument();
-    expect(spy).not.toHaveBeenCalled();
+    expect(await screen.findByText(RE_STILL)).toBeInTheDocument();
+    expect(countCalls(spy, REDEEM)).toBe(0);
+  });
+
+  it("offers to sign the first person out after a failed sign-in", async () => {
+    comeBack();
+    const spy = routes({ [REDEEM]: () => json(400, { detail: "no" }) });
+    render(<ShopApp navigate={vi.fn()} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Sign organiser@example.test out",
+      })
+    );
+    await waitFor(() => expect(screen.queryByText(RE_STILL)).toBeNull());
+    expect(countCalls(spy, LOGOUT)).toBe(1);
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("cannot name the first person without a connection, and still says so", async () => {
+    comeBack();
+    const offline = () => Promise.reject(new TypeError("offline"));
+    routes({ [REDEEM]: offline, [REFRESH]: offline });
+    render(<ShopApp />);
+
+    expect(
+      await screen.findByRole("button", { name: "Sign them out" })
+    ).toBeInTheDocument();
+    expect(screen.getByText(RE_SOMEBODY)).toBeInTheDocument();
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-1");
   });
 
   it("ignores the same address opened again", async () => {
@@ -177,5 +215,33 @@ describe("a second sign-in on a shared phone", () => {
     expect(askedAs).toEqual(["Bearer access-first"]);
     // The second person stays signed in in their own window.
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-second");
+  });
+
+  it("keeps a sale of the first person that is not confirmed, also when the second signs out", async () => {
+    comeBack();
+    const sale = `shopkeeper.sale.${FIRST.user.id}.${BUSINESS.id}`;
+    window.localStorage.setItem(
+      sale,
+      JSON.stringify({ savedAt: Date.now() - 1000 })
+    );
+    routes();
+    render(<ShopApp navigate={vi.fn()} />);
+    await screen.findByRole("button", { name: RE_BUSINESS });
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() =>
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
+    );
+    expect(window.localStorage.getItem(sale)).not.toBeNull();
+  });
+
+  it("says that signing the first person out deletes a sale that is not confirmed", async () => {
+    comeBack();
+    window.localStorage.setItem(
+      `shopkeeper.sale.${FIRST.user.id}.${BUSINESS.id}`,
+      JSON.stringify({ savedAt: Date.now() - 1000 })
+    );
+    routes({ [REDEEM]: () => json(400, { detail: "no" }) });
+    render(<ShopApp />);
+    expect(await screen.findByText(RE_UNCONFIRMED)).toBeInTheDocument();
   });
 });

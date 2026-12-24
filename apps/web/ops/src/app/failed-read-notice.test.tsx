@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const flash = vi.hoisted(() => ({ value: "" }));
 vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers()),
   cookies: () =>
     Promise.resolve({
       get: (name: string) =>

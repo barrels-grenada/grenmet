@@ -21,16 +21,21 @@ function answer(status: number, body: { id: string } | { message: string }) {
   });
 }
 
-/** Exactly the bytes that were declared: more are never kept in memory. */
-async function readExactly(request: Request, size: number) {
-  const bytes = new Uint8Array(size);
-  let filled = 0;
+/** The body, or null as soon as it passes the limit. */
+async function readCapped(request: Request) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
   for await (const chunk of request.body ?? []) {
-    if (filled + chunk.byteLength > size) throw new Error("Longer than said");
-    bytes.set(chunk, filled);
-    filled += chunk.byteLength;
+    size += chunk.byteLength;
+    if (size > PHOTO_MAX_BYTES) return null;
+    chunks.push(chunk);
   }
-  if (filled !== size) throw new Error("Shorter than said");
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
   return bytes;
 }
 
@@ -39,10 +44,12 @@ function refused(error: OpsApiError) {
   if (error.status === 401) {
     return answer(401, { message: "Your session ended. Sign in again." });
   }
+  // The limit of a day comes with its own words, the one of a minute without.
   const message =
-    error.status === 429
+    error.detail ??
+    (error.status === 429
       ? "Too many photos in a short time. Wait a minute, then try again."
-      : (error.detail ?? PHOTO_FAILED);
+      : PHOTO_FAILED);
   return answer(error.status, { message });
 }
 
@@ -64,22 +71,19 @@ export async function POST(
   }
   const product = new URL(request.url).searchParams.get("product") ?? "";
   const type = request.headers.get("content-type") ?? "";
-  const size = Number(request.headers.get("content-length"));
   if (!(Object.hasOwn(PHOTO_PURPOSES, product) && PHOTO_TYPES.includes(type))) {
     return answer(422, { message: PHOTO_WRONG_TYPE });
   }
-  if (!Number.isInteger(size) || size <= 0) {
-    return answer(411, { message: PHOTO_FAILED });
-  }
-  if (size > PHOTO_MAX_BYTES) return answer(413, { message: PHOTO_TOO_LARGE });
   const { org } = await params;
   try {
-    const id = await keepPhoto(
-      session.accessToken,
-      org,
-      { product: product as PhotoProduct, size, type },
-      () => readExactly(request, size)
-    );
+    const bytes = await readCapped(request);
+    if (!bytes) return answer(413, { message: PHOTO_TOO_LARGE });
+    if (bytes.byteLength === 0) return answer(422, { message: PHOTO_FAILED });
+    const id = await keepPhoto(session.accessToken, org, {
+      bytes,
+      product: product as PhotoProduct,
+      type,
+    });
     return answer(201, { id });
   } catch (error) {
     return error instanceof OpsApiError

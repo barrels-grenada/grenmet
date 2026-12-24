@@ -115,6 +115,17 @@ export const ANSWER_CONFLICT =
 const NEWER_COUNTS =
   "Saved, but somebody gave this point a later answer, and that one counts. Look at it as it is now.";
 
+/** How far ahead a device's time may be before the server's own time counts. */
+const AHEAD_MS = 5 * 60_000;
+
+/** The newest answer counts, so a time in the future would outlast every later one. */
+function answeredAt(at: string | undefined): string {
+  const now = Date.now();
+  return at && Date.parse(at) <= now + AHEAD_MS
+    ? at
+    : new Date(now).toISOString();
+}
+
 export function recordAnswer(
   token: string,
   slug: string,
@@ -138,7 +149,7 @@ export function recordAnswer(
     const body = {
       ...answerBody(criterion, input),
       client_key: input.request ?? crypto.randomUUID(),
-      client_time: input.at ?? new Date().toISOString(),
+      client_time: answeredAt(input.at),
     };
     try {
       const saved = await orgRequest(

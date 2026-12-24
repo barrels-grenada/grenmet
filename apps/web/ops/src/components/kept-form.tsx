@@ -5,6 +5,9 @@ import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 
+/** Longer than the server waits for FastAPI, twice. */
+const STAY_TIMEOUT_MS = 30_000;
+
 /** Forms on this page with text that is not saved yet. */
 const unsaved = new Set<HTMLFormElement>();
 
@@ -43,6 +46,16 @@ const NO_ANSWER: Said = {
   next: "look",
   text: "No answer came back, so we do not know whether this was saved. Your text is still here. Check your connection, then look at the page in a new tab before you send it again.",
 };
+
+function post(action: string, data: FormData, bounded: boolean) {
+  return fetch(action, {
+    body: JSON.stringify(Object.fromEntries(data)),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+    // The form is locked meanwhile, so the wait must end.
+    ...(bounded ? { signal: AbortSignal.timeout(STAY_TIMEOUT_MS) } : {}),
+  });
+}
 
 /** After these the page has changed or may have; reading it here would drop the text. */
 const LOOK_FIRST: ReadonlySet<string | undefined> = new Set([
@@ -186,7 +199,8 @@ export function KeptForm({
   // The answer stands under the button, which can be at the edge of the screen: the
   // focus brings it into view, as in the safety forms.
   useEffect(() => {
-    if (said && !said.good) words.current?.focus();
+    // Saved in place: the pressed button may be gone, but nothing should move.
+    if (said) words.current?.focus({ preventScroll: said.good });
   }, [said]);
 
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
@@ -202,11 +216,7 @@ export function KeptForm({
     const sent = typed();
     stay?.prepare(data);
     try {
-      const response = await fetch(action, {
-        body: JSON.stringify(Object.fromEntries(data)),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
+      const response = await post(action, data, stay !== undefined);
       const answer = (await response.json().catch(() => null)) as Answer | null;
       const same = typed() === sent;
       if (answer?.kind === "ok" && same && !stay) {
@@ -233,12 +243,18 @@ export function KeptForm({
       className={className}
       method="post"
       onInput={(event) => unsaved.add(event.currentTarget)}
+      onReset={(event) => {
+        // The form takes its own fields back; here only the warning goes.
+        if (!stay) return;
+        event.preventDefault();
+        unsaved.delete(event.currentTarget);
+      }}
       onSubmit={send}
       ref={own}
     >
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
-      <div className="space-y-4" inert={done}>
+      <div className="space-y-4" inert={done || (busy && stay !== undefined)}>
         {children}
       </div>
       {said ? (

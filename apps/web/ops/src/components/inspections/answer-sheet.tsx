@@ -50,7 +50,15 @@ export function AnswerSheet({
   // The order of answers is by time, and the clock of a phone can be wrong.
   const behind = useRef(0);
   useEffect(() => {
-    behind.current = now - Date.now();
+    // When the answer arrived, not when the scripts were ready: on a slow phone
+    // that is seconds later.
+    const [arrival] = performance.getEntriesByType(
+      "navigation"
+    ) as PerformanceNavigationTiming[];
+    const read = arrival?.responseStart
+      ? performance.timeOrigin + arrival.responseStart
+      : Date.now();
+    behind.current = now - read;
   }, [now]);
   const points = sections.flatMap((section) => section.criteria);
   const done = points.filter((point) => given[point.key]).length;

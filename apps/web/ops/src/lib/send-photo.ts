@@ -8,6 +8,7 @@ import {
 
 const LONG_SIDE = 1600;
 const QUALITY = 0.8;
+const PHOTO_TIMEOUT_MS = 60_000;
 
 /**
  * A camera photo made smaller (long side 1600 px, JPEG), so that it goes out
@@ -51,7 +52,10 @@ export async function sendPhoto(
       body: photo,
       headers: { "content-type": photo.type },
       method: "POST",
+      signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
     });
+    // The Worker entry refuses in plain text, before the route is asked.
+    if (response.status === 413) return { problem: PHOTO_TOO_LARGE };
     const said = (await response.json()) as { id?: string; message?: string };
     return said.id
       ? { id: said.id }

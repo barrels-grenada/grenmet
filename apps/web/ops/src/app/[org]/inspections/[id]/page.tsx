@@ -121,18 +121,18 @@ export default async function InspectionPage({
               <Outcome inspection={inspection} />
             ) : null}
             {filling ? (
-              <>
-                <Sheet inspection={inspection} org={org} />
-                <a
-                  className={BUTTON}
-                  href={`${base}/${encodeURIComponent(id)}/finish`}
-                >
-                  Look it over and finish
-                </a>
-              </>
+              <Sheet inspection={inspection} org={org} />
             ) : (
               <Points inspection={inspection} org={org} />
             )}
+            {inspection.status !== "finished" && (may.write || may.finish) ? (
+              <a
+                className={BUTTON}
+                href={`${base}/${encodeURIComponent(id)}/finish`}
+              >
+                Look it over and finish
+              </a>
+            ) : null}
             <Findings findings={inspection.findings} />
           </>
         );

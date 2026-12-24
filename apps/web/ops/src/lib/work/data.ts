@@ -213,11 +213,19 @@ export const WORK_CHANGES: {
     ),
   // Needs no key: the version lets it through once.
   take: ({ version }) =>
-    change("work-take", async (client, path, me) =>
-      workordersAssignOrder({
-        body: { assigned_to: await me(), version },
-        client,
-        path,
-      }).unwrap()
-    ),
+    change("work-take", async (client, path, me) => {
+      const assigned_to = await me();
+      try {
+        return await workordersAssignOrder({
+          body: { assigned_to, version },
+          client,
+          path,
+        }).unwrap();
+      } catch (error) {
+        // The first press may have gone in without an answer.
+        const order = await workordersGetOrder({ client, path }).unwrap();
+        if (order.assigned_to === assigned_to) return order;
+        throw error;
+      }
+    }),
 };

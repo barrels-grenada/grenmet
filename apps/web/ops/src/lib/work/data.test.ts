@@ -120,6 +120,20 @@ describe("a step on a work order", () => {
   });
 
   it.each([
+    ["u-me", "ok"],
+    ["u2", "conflict"],
+  ])("sees who has it when a take is refused: %s", async (holds, kind) => {
+    request.mockImplementation(({ method, path }) => {
+      if (path === "/me") return { can: [], user_id: "u-me" };
+      if (method === "GET") return { assigned_to: holds };
+      throw new OpsApiError(409, "Work order changed. Reload before editing");
+    });
+    await expect(
+      WORK_CHANGES.take(move)("tok", "gaa", ORDER)
+    ).resolves.toMatchObject({ kind });
+  });
+
+  it.each([
     ["Work order changed. Reload before editing", WORK_CONFLICT],
     ["The work order cannot make that change", WORK_CONFLICT],
     [

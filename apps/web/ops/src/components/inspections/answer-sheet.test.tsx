@@ -162,6 +162,55 @@ describe("answering a point", () => {
   });
 });
 
+describe("changing one's mind", () => {
+  it("takes the note of a cancelled fault away with it", async () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    fireEvent.change(lights.getByLabelText(NOTE), {
+      target: { value: "Broken" },
+    });
+    fireEvent.click(lights.getByRole("button", { name: "Cancel" }));
+    const leave = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(false);
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    await screen.findByText(COUNT);
+    expect(sent(0)).toMatchObject({ answer: "pass", note: "" });
+  });
+
+  it("shows the old reason before another answer is saved with it", async () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Not checked" }));
+    fireEvent.change(lights.getByLabelText("Why"), {
+      target: { value: "Aircraft on it" },
+    });
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "Save" }));
+    await screen.findByText(COUNT);
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(lights.getByLabelText(NOTE)).toHaveValue("Aircraft on it");
+  });
+
+  it("cannot change the form while it is on its way", async () => {
+    const { lights } = draw();
+    let answer: (response: Response) => void = () => undefined;
+    post.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      })
+    );
+    const button = lights.getByRole("button", { name: "In order" });
+    fireEvent.click(button);
+    const inert = () => button.closest("[inert]");
+    await waitFor(() => expect(inert()).not.toBeNull());
+    answer(Response.json({ kind: "ok" }));
+    await screen.findByText(COUNT);
+    expect(inert()).toBeNull();
+  });
+});
+
 describe("an answer that got no reply", () => {
   it("keeps its key and time when it goes again, and gets new ones when changed", async () => {
     const { lights } = draw();

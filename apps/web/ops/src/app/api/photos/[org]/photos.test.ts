@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
@@ -12,6 +14,7 @@ vi.mock("@/lib/photos", () => ({
 }));
 
 import { OpsApiError } from "@/lib/api";
+import { PHOTO_MAX_BYTES, photoBodyLimit } from "@/lib/photo-rules";
 import { config } from "@/proxy";
 import { GET } from "./[id]/route";
 import { POST } from "./route";
@@ -24,7 +27,6 @@ function send(headers: Record<string, string> = {}, body = "12345") {
     new Request(`${SITE}/api/photos/gaa?product=inspections`, {
       body,
       headers: {
-        "content-length": "5",
         "content-type": "image/jpeg",
         host: "ops.test",
         origin: SITE,
@@ -40,37 +42,55 @@ function send(headers: Record<string, string> = {}, body = "12345") {
 beforeEach(() => {
   vi.resetAllMocks();
   getSession.mockResolvedValue({ accessToken: "tok" });
-  keepPhoto.mockImplementation(async (_token, _slug, _photo, read) => {
-    await read();
-    return "f1";
-  });
+  keepPhoto.mockResolvedValue("f1");
 });
 
 describe("keeping a photo", () => {
-  it("passes on exactly the bytes that were declared", async () => {
-    const response = await send();
+  it("passes on the bytes, more than a form may have", async () => {
+    const response = await send({}, "x".repeat(300_000));
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toEqual({ id: "f1" });
-    expect(keepPhoto.mock.calls[0]?.[2]).toEqual({
-      product: "inspections",
-      size: 5,
-      type: "image/jpeg",
-    });
+    const [, , photo] = keepPhoto.mock.calls[0] ?? [];
+    expect(photo).toMatchObject({ product: "inspections", type: "image/jpeg" });
+    expect(photo.bytes.byteLength).toBe(300_000);
   });
 
   it.each([
     ["from another site", { origin: "https://evil.test" }, 403],
     ["of another type", { "content-type": "image/svg+xml" }, 422],
-    ["that is too large", { "content-length": "10485761" }, 413],
-    ["without a size", { "content-length": "" }, 411],
   ])("refuses one %s before anything is asked", async (_, headers, status) => {
     expect((await send(headers)).status).toBe(status);
     expect(keepPhoto).not.toHaveBeenCalled();
   });
 
-  it("never keeps more bytes than were declared", async () => {
-    expect((await send({}, "123456")).status).toBe(502);
-    expect((await send({}, "1234")).status).toBe(502);
+  it("stops at the limit, whatever size was declared", async () => {
+    const large = "x".repeat(PHOTO_MAX_BYTES + 1);
+    expect((await send({ "content-length": "5" }, large)).status).toBe(413);
+    expect((await send({}, "")).status).toBe(422);
+    expect(keepPhoto).not.toHaveBeenCalled();
+  });
+
+  it("gets room at the Worker entry only from this site with a session", () => {
+    const ask = (path: string, headers: object = {}, method = "POST") =>
+      photoBodyLimit(
+        new Request(`${SITE}${path}`, {
+          headers: { cookie: "a=1; ops_session=x", origin: SITE, ...headers },
+          method,
+        })
+      );
+    expect(ask("/api/photos/gaa?product=inspections")).toBe(PHOTO_MAX_BYTES);
+    expect(ask("/api/photos/gaa", { origin: "https://evil.test" })).toBeNull();
+    expect(ask("/api/photos/gaa", { cookie: "not_ops_session=x" })).toBeNull();
+    expect(ask("/api/photos/gaa/f1")).toBeNull();
+    expect(ask("/api/org/gaa/incident")).toBeNull();
+    expect(ask("/api/photos/gaa", {}, "PUT")).toBeNull();
+    const entry = readFileSync(
+      join(process.cwd(), "body-limit-worker.mjs"),
+      "utf8"
+    );
+    expect(entry).toContain(
+      "photoBodyLimit(request, env.OPS_SESSION_COOKIE_NAME) ?? LIMIT"
+    );
   });
 
   it("needs a session, and says what the API said", async () => {

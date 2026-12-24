@@ -1,15 +1,43 @@
-/** What a photo may be; `storage/uploads.py` has the same limits and the last word. */
+/** What a photo may be; `storage/uploads.py` checks it again and has the last word. */
 export const PHOTO_TYPES: readonly string[] = [
   "image/jpeg",
   "image/png",
   "image/webp",
 ];
-export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+/**
+ * Below the API's 10 MB: the browser makes a photo smaller first, and the server
+ * keeps the whole of it in memory, more than once, while it passes through.
+ */
+export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 /** The most photos one answer takes. */
 export const PHOTOS_MOST = 10;
 
 export const PHOTO_TOO_LARGE =
-  "This photo is larger than 10 MB. Take a smaller one.";
+  "This photo is too large (more than 2 MB). Take a smaller one.";
 export const PHOTO_WRONG_TYPE = "Choose a photo in JPEG, PNG or WebP.";
 export const PHOTO_FAILED =
   "The photo could not be saved. Check your connection and try again.";
+
+const PHOTO_ADDRESS = /^\/api\/photos\/[A-Za-z0-9-]{1,100}$/u;
+
+/**
+ * The body cap of the Worker entry for a photo on its way in, or null where the
+ * cap of the forms holds. The entry buffers a body before any route checks who
+ * sent it, so only a post from this site with a session cookie gets the room.
+ * That is a filter against strangers; the route checks the session itself.
+ */
+export function photoBodyLimit(
+  request: Request,
+  sessionCookie = "ops_session"
+): number | null {
+  const { origin, pathname } = new URL(request.url);
+  const names = (request.headers.get("cookie") ?? "")
+    .split(";")
+    .map((pair) => pair.split("=", 1)[0]?.trim());
+  return request.method === "POST" &&
+    PHOTO_ADDRESS.test(pathname) &&
+    request.headers.get("origin") === origin &&
+    names.includes(sessionCookie)
+    ? PHOTO_MAX_BYTES
+    : null;
+}

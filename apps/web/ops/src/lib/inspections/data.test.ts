@@ -135,6 +135,13 @@ describe("recording an answer", () => {
     });
   });
 
+  it("never takes a time in the future, which would outlast every answer", async () => {
+    api(() => ({ replaced: false }));
+    await record({ answer: "pass", at: "2099-01-01T00:00:00.000Z" });
+    const [call] = request.mock.lastCall ?? [];
+    expect(Date.parse(call.body.client_time)).toBeLessThanOrEqual(Date.now());
+  });
+
   it("does not claim an answer counts when a later one does", async () => {
     api(() => ({ replaced: true }));
     await expect(record({ answer: "pass" })).resolves.toMatchObject({

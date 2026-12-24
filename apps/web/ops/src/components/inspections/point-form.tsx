@@ -176,7 +176,7 @@ function SaveRow({
       >
         {words}
       </button>
-      <button className={LINK} onClick={onCancel} type="button">
+      <button className={LINK} onClick={onCancel} type="reset">
         Cancel
       </button>
     </div>
@@ -279,6 +279,8 @@ export function PointForm({
   );
   const [note, setNote] = useState(saved?.note ?? "");
   const [photos, setPhotos] = useState(own ? (saved?.photo_ids ?? []) : []);
+  /** Saved from this page, so its photos are this person's. */
+  const [answeredHere, setAnsweredHere] = useState(false);
   const [sending, setSending] = useState(false);
   const send = useSameSend(() => Date.now() + skew());
   const measured = criterion.kind === "number" || criterion.kind === "text";
@@ -288,7 +290,13 @@ export function PointForm({
 
   function choose(event: React.MouseEvent, answer: string) {
     const failing = fails(criterion, { answer, value });
+    // Words and photos of one answer must not slip along with another.
+    const changed =
+      saved !== undefined &&
+      answer !== answerOf(saved) &&
+      (note !== "" || photos.length > 0);
     const more =
+      changed ||
       failing ||
       noteNeeded(criterion, answer, failing) !== null ||
       photoNeeded(criterion, answer, failing);
@@ -296,6 +304,14 @@ export function PointForm({
       event.preventDefault();
       setDraft(answer);
     }
+  }
+
+  /** Back to what is saved: nothing of the answer that was given up stays. */
+  function cancel() {
+    setDraft(null);
+    setValue(String(saved?.number ?? saved?.text ?? ""));
+    setNote(saved?.note ?? "");
+    setPhotos(own || answeredHere ? (saved?.photo_ids ?? []) : []);
   }
 
   const stay = {
@@ -307,6 +323,7 @@ export function PointForm({
     saved(data: FormData) {
       send.wentIn();
       setDraft(null);
+      setAnsweredHere(true);
       const form = answerSchema.safeParse(Object.fromEntries(data));
       if (form.success) onSaved(answerShown(criterion, form.data));
       return "Saved.";
@@ -364,7 +381,7 @@ export function PointForm({
           <SaveRow
             answer={draft}
             disabled={sending}
-            onCancel={() => setDraft(null)}
+            onCancel={cancel}
             words={fault ? "Save the fault" : "Save"}
           />
         )}

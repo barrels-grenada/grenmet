@@ -27,16 +27,18 @@ async function organisationOf(token: string, slug: string) {
 }
 
 /**
- * Keeps one photo and returns its id. FastAPI decides first, from the size and
- * type that were declared, and only then is the body read. The bytes go through
- * this server, so the pages need no other address in their policy (`connect-src`)
+ * Keeps one photo and returns its id. FastAPI decides from its size and type
+ * before anything is stored. The bytes go through this server, so the pages need no other address in their policy (`connect-src`)
  * and the storage no rule for this site.
  */
 export async function keepPhoto(
   token: string,
   slug: string,
-  photo: { product: PhotoProduct; size: number; type: string },
-  read: () => Promise<Uint8Array<ArrayBuffer>>
+  photo: {
+    bytes: Uint8Array<ArrayBuffer>;
+    product: PhotoProduct;
+    type: string;
+  }
 ): Promise<string> {
   const orgId = await organisationOf(token, slug);
   const ticket = await orgRequest(token, orgId, uploadTicketSchema, (client) =>
@@ -45,13 +47,13 @@ export async function keepPhoto(
         app: photo.product,
         content_type: photo.type,
         purpose: PHOTO_PURPOSES[photo.product],
-        size_bytes: photo.size,
+        size_bytes: photo.bytes.byteLength,
       },
       client,
     }).unwrap()
   );
   const stored = await fetch(ticket.url, {
-    body: await read(),
+    body: photo.bytes,
     headers: ticket.headers,
     method: "PUT",
     signal: AbortSignal.timeout(STORE_TIMEOUT_MS),

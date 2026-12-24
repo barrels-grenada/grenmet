@@ -177,7 +177,7 @@ it waits for text that is not saved yet.
    - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser, and
      the answer carries its id. The bytes pass through `/api/photos/<org>`, so the page
      policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
-     would cut a body at the 64 KB of the forms; the route checks origin, session, type
+     would cut a body at the 64 KB of the forms, and the Worker entry gives it 2 MB; the route checks origin, session, type
      and size itself. A photo is read through the same address and never cached.
    - *Finishing (`/finish`):* first what is still needed, then faults, points not checked,
      and the rest, each a link to its point. The signature is never filled in. It covers

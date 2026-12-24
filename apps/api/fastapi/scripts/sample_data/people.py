@@ -1,17 +1,22 @@
 """Sample staff, duty rosters and HR forms, in a department of their own.
 
 Everything belongs to the ``sample-services`` department of GAA and to eight invented
-people called Sample, so no real employee, roster or balance is read or changed. The
-forms wait in the ordinary approval steps, for a tester who may approve them.
+people called Sample, so no real employee, roster or balance is read or changed.
 
-- Rosters: this month's published and next month's as a draft. A month that already has
-  a sample roster is left as it is, so a later run only adds the months that are new.
-- Leave in every state a tester needs (waiting, half approved, approved, refused,
+No form waits for a decision and no course is about to run out, on this day or a later
+one: HR's daily reminders would tell the real HR role holders. A tester who wants to
+approve something makes a form of their own.
+
+- Rosters: this month's published and next month's as a draft. A later run publishes
+  that draft, unless somebody else has worked on it, and adds the next one.
+- Leave in every state that needs no answer (approved, cancelled, refused,
   returned and draft), two absence reports, two daily status reports, three courses.
 
 The people have no role: a role holder is told by mail about real staff's forms. Their
-addresses are on the do-not-mail list too, because approving a sample form tells its
-author, and that happens after this run.
+addresses are on the do-not-mail list too, for what a tester does with their records.
+
+A run that broke off is completed by the next one: an empty roster is filled, and the
+made-up decisions that are missing are added, unless somebody else has decided.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ from typing import TYPE_CHECKING, Final
 from sqlalchemy import select
 
 from scripts.sample_data.common import (
+    SampleSeedRefusedError,
     acting_as,
     do_not_mail,
     notifications_off,
@@ -43,7 +49,13 @@ from src.hr.leave import service as leave_service
 from src.hr.leave.models import LeaveRequest, LeaveType
 from src.hr.leave.schemas import LeaveRequestCreate
 from src.hr.roster import service as roster_service
-from src.hr.roster.models import RosterPeriod, ShiftCatalog
+from src.hr.roster.models import (
+    RosterAssignment,
+    RosterPeriod,
+    RosterPeriodStatus,
+    RosterRevision,
+    ShiftCatalog,
+)
 from src.hr.roster.schemas import (
     RosterAssignmentBulkCreate,
     RosterAssignmentInput,
@@ -54,7 +66,7 @@ from src.hr.training.models import TrainingRecord
 from src.hr.training.schemas import TrainingRecordInput
 from src.hr.workflow import department_defaults
 from src.hr.workflow import service as workflow_service
-from src.hr.workflow.models import WorkflowAction, WorkflowType
+from src.hr.workflow.models import ApprovalActionLog, WorkflowAction, WorkflowType
 from src.hr.workflow.schemas import WorkflowActionRequest
 from src.staff.models import (
     Department,
@@ -141,6 +153,20 @@ def databases() -> list[Database | None]:
     return []
 
 
+async def check(session: AsyncSession) -> None:
+    """Refuse the run when somebody else has a department with this id."""
+    held = await session.get(Department, DEPARTMENT_ID)
+    if held is not None and (held.organisation_id, held.code, held.name) != (
+        ORGANISATION_ID,
+        DEPARTMENT_ID,
+        DEPARTMENT_NAME,
+    ):
+        raise SampleSeedRefusedError(
+            f"The department '{DEPARTMENT_ID}' is called '{held.name}': this tool did "
+            "not make it, or somebody has changed it since"
+        )
+
+
 async def seed(session: AsyncSession, result: SeedResult) -> None:
     if await session.get(Organisation, ORGANISATION_ID) is None:
         result.skipped.append(f"people: there is no organisation '{ORGANISATION_ID}'")
@@ -169,7 +195,8 @@ async def _department(session: AsyncSession, result: SeedResult) -> str | None:
     )
     if missing_codes := codes - set(known):
         return f"the shift catalogue lacks {', '.join(sorted(missing_codes))}"
-    if await session.get(Department, DEPARTMENT_ID) is None:
+    is_new = await session.get(Department, DEPARTMENT_ID) is None
+    if is_new:
         session.add(
             Department(
                 organisation_id=ORGANISATION_ID,
@@ -179,7 +206,6 @@ async def _department(session: AsyncSession, result: SeedResult) -> str | None:
             )
         )
         await session.flush()
-        result.created.append(f"department:{DEPARTMENT_ID}")
     for code, label, rank in GRADES:
         if await session.get(Grade, _grade_id(code)) is None:
             session.add(
@@ -202,6 +228,8 @@ async def _department(session: AsyncSession, result: SeedResult) -> str | None:
         if await session.get(ApprovalPolicy, key) is None:
             session.add(ApprovalPolicy(key=key))
     await session.commit()
+    if is_new:
+        result.created.append(f"department:{DEPARTMENT_ID}")
     return None
 
 
@@ -283,26 +311,68 @@ async def _roster(
     publish: bool,
 ) -> None:
     last_day = _month_end(first_day)
-    existing = await session.scalar(
-        select(RosterPeriod.id).where(
+    manager = acting_as(staff["alma"])
+    period = await session.scalar(
+        select(RosterPeriod)
+        .where(
             RosterPeriod.department_id == DEPARTMENT_ID,
             RosterPeriod.period_start <= last_day,
             RosterPeriod.period_end >= first_day,
         )
+        .limit(1)
     )
-    if existing is not None:
-        return
-    manager = acting_as(staff["alma"])
-    period = await roster_service.create_roster_period(
-        session=session,
-        current_user=manager,
-        period_in=RosterPeriodCreate(
-            department_id=DEPARTMENT_ID, period_start=first_day, period_end=last_day
-        ),
-    )
-    days = [
-        first_day + timedelta(days=n) for n in range((last_day - first_day).days + 1)
-    ]
+    filled = False
+    if period is not None:
+        filled = bool(
+            await session.scalar(
+                select(RosterAssignment.id)
+                .where(RosterAssignment.roster_period_id == period.id)
+                .limit(1)
+            )
+        )
+        unpublished = publish and period.status == RosterPeriodStatus.DRAFT
+        if filled and not unpublished:
+            return
+        # A draft of last month, or a run that broke off. It is finished only while
+        # nobody else has touched it.
+        touched_by = set(
+            await session.scalars(
+                select(RosterRevision.changed_by_user_id).where(
+                    RosterRevision.roster_period_id == period.id
+                )
+            )
+        ) | {period.created_by_user_id}
+        if not touched_by <= {user.id for user in staff.values()}:
+            result.skipped.append(
+                f"roster:{first_day:%Y-%m}: somebody else has worked on it"
+            )
+            return
+    else:
+        period = await roster_service.create_roster_period(
+            session=session,
+            current_user=manager,
+            period_in=RosterPeriodCreate(
+                department_id=DEPARTMENT_ID, period_start=first_day, period_end=last_day
+            ),
+        )
+    if not filled:
+        await _fill(session, staff, manager, period)
+    if publish:
+        await roster_service.publish_roster_period(
+            session=session,
+            current_user=manager,
+            period_id=period.id,
+            rule_override_reason=f"{MARK} a made-up roster",
+        )
+    state = "published" if publish else "draft"
+    result.created.append(f"roster:{first_day:%Y-%m} ({state})")
+
+
+async def _fill(
+    session: AsyncSession, staff: dict[str, User], manager: User, period: RosterPeriod
+) -> None:
+    length = (period.period_end - period.period_start).days + 1
+    days = [period.period_start + timedelta(days=n) for n in range(length)]
     await roster_service.bulk_upsert_roster_assignments(
         session=session,
         current_user=manager,
@@ -319,15 +389,6 @@ async def _roster(
             ],
         ),
     )
-    if publish:
-        await roster_service.publish_roster_period(
-            session=session,
-            current_user=manager,
-            period_id=period.id,
-            rule_override_reason=f"{MARK} a made-up roster",
-        )
-    state = "published" if publish else "draft"
-    result.created.append(f"roster:{first_day:%Y-%m} ({state})")
 
 
 # ── Leave ────────────────────────────────────────────────────────────────────
@@ -341,29 +402,23 @@ class Leave:
     starts_after: int
     days: int
     reason: str
-    #: Who decides, in order, and what. Empty leaves the request waiting.
+    #: Who decides, in order, and what. A request that was sent needs a last word here.
     decisions: tuple[tuple[str, WorkflowAction], ...] = ()
     draft: bool = False
 
 
+AGREED: Final = (("boris", WorkflowAction.APPROVE), ("alma", WorkflowAction.APPROVE))
 LEAVE: Final = (
-    Leave("cleo", LeaveType.VACATION, 5, 3, "a trip, not decided yet"),
+    Leave("cleo", LeaveType.CASUAL, 5, 1, "a family matter, approved", AGREED),
     Leave(
         "dario",
-        LeaveType.CASUAL,
-        9,
-        1,
-        "supervisor agreed, waiting for the manager",
-        (("boris", WorkflowAction.APPROVE),),
-    ),
-    Leave(
-        "edna",
         LeaveType.VACATION,
-        12,
-        4,
-        "approved by both",
-        (("boris", WorkflowAction.APPROVE), ("alma", WorkflowAction.APPROVE)),
+        9,
+        3,
+        "no longer needed, cancelled",
+        (("boris", WorkflowAction.CANCEL),),
     ),
+    Leave("edna", LeaveType.VACATION, 12, 4, "a trip, approved", AGREED),
     Leave(
         "felix",
         LeaveType.VACATION,
@@ -390,11 +445,15 @@ async def _leave(
     requester = acting_as(staff[leave.who])
     reason = f"{MARK} {leave.reason}"
     existing = await session.scalar(
-        select(LeaveRequest.id).where(
+        select(LeaveRequest).where(
             LeaveRequest.user_id == requester.id, LeaveRequest.reason == reason
         )
     )
     if existing is not None:
+        if await _decide(
+            session, staff, existing.workflow_instance_id, leave.decisions
+        ):
+            result.created.append(f"leave:{leave.who} (missing decisions)")
         return
     next_month = _months(local_today())[1][0]
     first_day = next_month + timedelta(days=leave.starts_after)
@@ -421,9 +480,25 @@ async def _decide(
     staff: dict[str, User],
     workflow_id: UUID | None,
     decisions: tuple[tuple[str, WorkflowAction], ...],
-) -> None:
-    for who, action in decisions:
-        assert workflow_id is not None, "a submitted form always has a workflow"
+) -> bool:
+    """Add the decisions that are missing. False when none is, or somebody else has
+    decided: nobody can sign in as the sample staff, so theirs are this tool's."""
+    if not decisions:
+        return False
+    assert workflow_id is not None, "a submitted form always has a workflow"
+    taken = await session.execute(
+        select(ApprovalActionLog.actor_user_id, ApprovalActionLog.action)
+        .where(
+            ApprovalActionLog.workflow_instance_id == workflow_id,
+            ApprovalActionLog.action != WorkflowAction.SUBMIT,
+        )
+        .order_by(ApprovalActionLog.created_at)
+    )
+    done = [(actor, action) for actor, action in taken]
+    expected = [(staff[who].id, action) for who, action in decisions]
+    if done != expected[: len(done)] or len(done) == len(expected):
+        return False
+    for who, action in decisions[len(done) :]:
         await workflow_service.apply_workflow_action(
             session=session,
             current_user=acting_as(staff[who]),
@@ -434,37 +509,68 @@ async def _decide(
                 rule_override_reason=f"{MARK} a made-up roster",
             ),
         )
+    return True
 
 
 # ── Absence and daily status ─────────────────────────────────────────────────
 
 
-def _on_shift(day: date, code: str) -> list[str]:
-    return [p.key for n, p in enumerate(PEOPLE) if shift_on(n, day) == code]
+async def _presence(
+    session: AsyncSession, staff: dict[str, User], day: date
+) -> tuple[str, list[StatusReportEntryInput]]:
+    """The first shift of the day with anybody on the roster, and whether each of them
+    came: a person with an absence report for that day did not."""
+    rostered = await session.execute(
+        select(RosterAssignment.user_id, RosterAssignment.shift_code).where(
+            RosterAssignment.user_id.in_([user.id for user in staff.values()]),
+            RosterAssignment.assignment_date == day,
+        )
+    )
+    shifts = dict(rostered.tuples().all()) or {
+        # The day before the first roster: what it would have been.
+        staff[person.key].id: shift_on(position, day)
+        for position, person in enumerate(PEOPLE)
+    }
+    shift = next((code for code in SHIFTS if code in shifts.values()), SHIFTS[0])
+    on_shift = [user_id for user_id, code in shifts.items() if code == shift]
+    absent = set(
+        await session.scalars(
+            select(AbsenteeReport.user_id).where(
+                AbsenteeReport.user_id.in_(on_shift), AbsenteeReport.report_date == day
+            )
+        )
+    )
+    return shift, [
+        StatusReportEntryInput(
+            user_id=user_id,
+            personnel_status=PersonnelStatus.ABSENT
+            if user_id in absent
+            else PersonnelStatus.PRESENT,
+        )
+        for user_id in sorted(on_shift)
+    ]
 
 
 async def _absences(
     session: AsyncSession, staff: dict[str, User], result: SeedResult
 ) -> None:
-    """Two people who missed a shift: one report agreed, one waiting."""
+    """Two people who missed a shift: one report agreed, one refused."""
     today = local_today()
     reports: tuple[tuple[str, str, tuple[tuple[str, WorkflowAction], ...]], ...] = (
-        ("cleo", "missed a shift, not decided yet", ()),
-        (
-            "hugo",
-            "missed a shift, agreed",
-            (("boris", WorkflowAction.APPROVE), ("alma", WorkflowAction.APPROVE)),
-        ),
+        ("cleo", "missed a shift, refused", (("boris", WorkflowAction.REJECT),)),
+        ("hugo", "missed a shift, agreed", AGREED),
     )
     positions = {person.key: n for n, person in enumerate(PEOPLE)}
     for who, text, decisions in reports:
         notes = f"{MARK} {text}"
         existing = await session.scalar(
-            select(AbsenteeReport.id).where(
+            select(AbsenteeReport).where(
                 AbsenteeReport.user_id == staff[who].id, AbsenteeReport.notes == notes
             )
         )
         if existing is not None:
+            if await _decide(session, staff, existing.workflow_instance_id, decisions):
+                result.created.append(f"absence:{who} (missing decisions)")
             continue
         day = next(
             day
@@ -492,26 +598,34 @@ async def _absences(
 async def _status_reports(
     session: AsyncSession, staff: dict[str, User], result: SeedResult
 ) -> None:
-    """Yesterday's morning shift, sent, and today's as a draft."""
+    """A shift of yesterday, approved, and one of today as a draft."""
     today = local_today()
     for day, draft in ((today - timedelta(days=1), False), (today, True)):
-        remarks = f"{MARK} {'a draft' if draft else 'a sent report'}"
+        remarks = f"{MARK} {'a draft' if draft else 'an approved report'}"
+        decisions = () if draft else AGREED
         existing = await session.scalar(
-            select(StatusReport.id).where(
+            select(StatusReport).where(
                 StatusReport.department_id == DEPARTMENT_ID,
                 StatusReport.general_remarks == remarks,
             )
         )
         if existing is not None:
+            if await _decide(session, staff, existing.workflow_instance_id, decisions):
+                result.created.append("status-report (missing decisions)")
             continue
-        await status_service.create_status_report(
+        shift, entries = await _presence(session, staff, day)
+        all_there = all(e.personnel_status == PersonnelStatus.PRESENT for e in entries)
+        report, _ = await status_service.create_status_report(
             session=session,
-            current_user=acting_as(staff["boris"]),
+            current_user=acting_as(staff["cleo"]),
             payload=StatusReportCreate(
                 department_id=DEPARTMENT_ID,
                 report_date=day,
-                shift_code="M",
-                all_personnel_reported_on_time=True,
+                shift_code=shift,
+                all_personnel_reported_on_time=all_there,
+                personnel_explanation=None
+                if all_there
+                else "Made-up absence: see the absence report",
                 affected_operations=False,
                 all_equipment_operational=False,
                 equipment_issue_reason="Made-up fault: the spare printer jams",
@@ -519,24 +633,22 @@ async def _status_reports(
                 incident_reports_submitted=True,
                 weather_summary="Made-up weather: fair",
                 general_remarks=remarks,
-                entries=[
-                    StatusReportEntryInput(
-                        user_id=staff[key].id, personnel_status=PersonnelStatus.PRESENT
-                    )
-                    for key in _on_shift(day, "M")
-                ],
+                entries=entries,
                 as_draft=draft,
             ),
         )
-        result.created.append(f"status-report:{day} ({'draft' if draft else 'sent'})")
+        await _decide(session, staff, report.workflow_instance_id, decisions)
+        state = "draft" if draft else "approved"
+        result.created.append(f"status-report:{day} ({state})")
 
 
 # ── Training ─────────────────────────────────────────────────────────────────
 
-#: Who, course, days since it ended, days until it runs out (None: it does not).
+#: Who, course, days since it ended, days since it ran out (None: it never does). A
+#: date still to come would one day be inside the reminder window.
 COURSES: Final[tuple[tuple[str, str, int, int | None], ...]] = (
-    ("cleo", "Sample first aid", 400, 330),
-    ("dario", "Sample fire safety", 700, 20),
+    ("cleo", "Sample first aid", 400, None),
+    ("dario", "Sample fire safety", 750, 20),
     ("edna", "Sample customer care", 90, None),
 )
 
@@ -545,7 +657,7 @@ async def _training(
     session: AsyncSession, staff: dict[str, User], result: SeedResult
 ) -> None:
     today = local_today()
-    for who, course, ended, lasts in COURSES:
+    for who, course, ended, expired in COURSES:
         existing = await session.scalar(
             select(TrainingRecord.id).where(
                 TrainingRecord.user_id == staff[who].id,
@@ -564,7 +676,7 @@ async def _training(
                 provider="Sample Training School",
                 completed_on=today - timedelta(days=ended),
                 result="completed",
-                expires_on=None if lasts is None else today + timedelta(days=lasts),
+                expires_on=None if expired is None else today - timedelta(days=expired),
                 notes=f"{MARK} a made-up course",
             ),
         )

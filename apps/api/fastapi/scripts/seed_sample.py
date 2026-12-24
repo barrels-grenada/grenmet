@@ -62,6 +62,8 @@ class Area:
     databases: Callable[[], list[Database | None]]
     #: Key and names of every account it uses, checked before any area writes.
     accounts: Sequence[Account] = ()
+    #: Refuses the run, before any area writes, when a record is not the tool's own.
+    check: Callable[[AsyncSession], Awaitable[None]] | None = None
 
 
 #: In the order they are loaded. A new area is one module and one line here.
@@ -69,7 +71,9 @@ AREAS: dict[str, Area] = {
     "weather": Area(
         weather.plan, weather.seed, weather.databases, [weather.FORECASTER]
     ),
-    "people": Area(people.plan, people.seed, people.databases, people.ACCOUNTS),
+    "people": Area(
+        people.plan, people.seed, people.databases, people.ACCOUNTS, people.check
+    ),
 }
 
 
@@ -102,6 +106,9 @@ async def run(*, apply: bool, only: Sequence[str], evening: str | None = None) -
                 session,
                 [account for area in chosen.values() for account in area.accounts],
             )
+            for area in chosen.values():
+                if area.check is not None:
+                    await area.check(session)
             # First: the sample evening forecasts make way for it while it runs.
             if forecast is not None:
                 done["evening-file"] = SeedResult()

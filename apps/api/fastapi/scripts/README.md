@@ -76,7 +76,7 @@ Staging only: `seed_staging_demo.py` creates a synthetic studio (bookings in eve
 
 ### Sample data for local and staging
 
-`seed_sample.py` loads the same made-up set into a local or a staging system. It previews by default, `--apply` writes and `--only <area>` picks one area. It only adds: a second run adds nothing twice, and a record that is already there is never changed or deleted.
+`seed_sample.py` loads the same made-up set into a local or a staging system. It previews by default, `--apply` writes and `--only <area>` picks one area. It only adds: a second run adds nothing twice, and a record that is already there is never changed or deleted. The one exception is a sample the tool has not finished itself, such as last month's draft roster, and only while nobody else has worked on it.
 
 ```bash
 # local, from apps/api/fastapi
@@ -89,7 +89,7 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 | Area | What it adds |
 | --- | --- |
 | `weather` | Seven past UTC days of hourly readings as `historical` (archive) rows, which are never sent and never the current reading; published forecasts marked SAMPLE; one outlook and two bulletins as drafts; three CAP Exercise warnings as drafts |
-| `people` | A department of its own, `sample-services`, with eight invented staff; this month's duty roster published and next month's as a draft; leave requests in every state; absence, daily status and training records. A later run adds only the new month's roster |
+| `people` | A department of its own, `sample-services`, with eight invented staff; this month's duty roster published and next month's as a draft; leave requests in every state except waiting; absence, daily status and training records. A later run publishes that draft, adds the next month's roster, and finishes what a run that broke off left half done |
 
 - Readings go only into UTC days without any reading, and the newest two days stay empty. `rehearse_observation_day.py` needs an empty day: use one of those two, or one older than nine days.
 - The daily newsletter leaves out every forecast marked SAMPLE (`src/forecasts/newsletter_source.py`). A real forecast keeps its place: no sample land forecast is published for a day that has a real one of any kind, nor while a real evening forecast runs. A real one that is published after the samples is not protected: a later sample of the same day still replaces it at 12:00 and 18:00, so withdraw that sample first. The sample evening forecast also supplies the four following days until a real evening forecast is issued.
@@ -99,7 +99,7 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 - The samples are signed by accounts of the seed's own. When such an address or username belongs to an account it did not make, or that somebody has signed in to or given a role since, the run is refused.
 - Nothing may leave the system: the run stops with an error if a sample would queue mail, a notification, a warning delivery, a social post or a WMO send. The check watches the main database's session; it does not see SQL written as text, so a new area must not insert that way.
 - Locally every database must be on the same server and port, on this machine, with the server written the same way (`localhost` and `127.0.0.1` count as two). This stops a run when one address goes through a tunnel to a deployed database.
-- The sample staff have no role, and their addresses are on the do-not-mail list, because approving a sample form tells its author. To try approvals, use a tester's own account with an HR role.
+- The sample staff have no role, and their addresses are on the do-not-mail list. None of their forms waits for a decision and none of their courses is about to run out, because the daily HR reminders tell everyone with the `hr-admin` role. To try approvals, make a form with a tester's own account. As with any form, its final approval tells the `hr-admin` holders.
 - A new area is one module in `scripts/sample_data/` and one line in `AREAS`. Invented names and `example.com` addresses only, never an export of a real database.
 
 **Taking samples away.** There is no clean-up command, because most of these records are append-only.

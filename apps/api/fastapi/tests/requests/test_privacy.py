@@ -34,6 +34,7 @@ async def _stored(db: AsyncSession, request_id: str) -> SenderRequest:
 async def _assert_removed(db: AsyncSession, request_id: str) -> None:
     row = await _stored(db, request_id)
     assert (row.name, row.email, row.phone, row.details) == (None, None, None, None)
+    assert row.sender_hash is None
     assert row.contact_removed_at is not None
     texts = await db.scalars(
         select(RequestEvent.text).where(RequestEvent.request_id == request_id)

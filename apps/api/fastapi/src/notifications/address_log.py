@@ -17,7 +17,8 @@ Rules per row:
   ``skipped``, so it is never sent to the placeholder. Its ``email.deliver`` outbox
   row then finds nothing to send.
 - ``email.send`` outbox rows for the address lose their payload; a pending one is
-  marked done so it is never sent.
+  marked done so it is never sent. A key that ends in the address becomes
+  ``erased:<row id>`` too.
 
 Ordering and races. The ``email.send`` outbox rows are locked first. A drain that
 is sending one of them holds that row's lock until its handler commits, and that
@@ -38,7 +39,7 @@ file, not handled here.
 from datetime import datetime
 from typing import Final
 
-from sqlalchemy import String, cast, func, select
+from sqlalchemy import String, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.elements import ColumnElement
@@ -77,6 +78,17 @@ async def _clear_queued(session: AsyncSession, clean: str, now: datetime) -> int
     ).all()
     for message in queued:
         outbox.erase_payload(message, now)
+    # The key of a mail can end in the address too (``webhook-disabled:<endpoint>:<time>:
+    # <address>``). Only the exact address after the last colon counts.
+    await session.execute(
+        update(Outbox)
+        .where(
+            Outbox.topic == outbox_handlers.EMAIL_SEND,
+            func.lower(func.right(Outbox.dedupe_key, len(clean) + 1)) == f":{clean}",
+        )
+        .values(dedupe_key=func.concat("erased:", cast(Outbox.id, String)))
+        .execution_options(synchronize_session=False)
+    )
     return len(queued)
 
 

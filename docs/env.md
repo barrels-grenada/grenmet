@@ -401,11 +401,14 @@ Set the list before the first deploy that reads it. Without a list the deploy go
 on and says so in one line, and staging holds everything that nobody asked for.
 
 Sign-in, confirmation, password, email change and two-step messages requested
-by the recipient bypass this list, as do invitations and order and booking
-confirmations. What an administrator does for somebody else uses the list: a new
-account, a password they set, a verification link sent again, a deletion. So does the
-copy of a ticket confirmation for staff roles that an organisation added. `tests/test_mail_kind_guard.py` names
-every place that bypasses the list. Mail without a declared kind is held even for
+by the recipient bypass this list, as do invitations, order confirmations and mail
+about a booking whose address is proven ([what counts](api/bookings-reference.md)).
+The list decides about other mail for a booking and about the answer to a data request
+without an account. It also decides about what an administrator does for somebody else:
+a new account, a password they set, a verification link sent again, a deletion. The same
+goes for the copy of a ticket confirmation for staff roles that an organisation added.
+`tests/test_mail_kind_guard.py` names every place that bypasses the list. Mail without
+a declared kind is held even for
 a listed address, and the same test fails when a sending place names none. The
 `transactional` flag governs suppression separately.
 Local SMTP capture on port 1025 still shows broadcast copies. A real mail

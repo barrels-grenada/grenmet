@@ -60,6 +60,7 @@ from src.auth.app_schemas import (
 )
 from src.auth.apps import (
     AppDefinition,
+    all_apps,
     authenticator_required_error,
     fresh_login_required_error,
     is_registered,
@@ -136,6 +137,14 @@ def new_code() -> str:
 def _challenge_key(purpose: str, target: str) -> str:
     """One outstanding code per purpose and address/number, user or not."""
     return modern_service.digest(f"{purpose}:{target.lower()}")
+
+
+def sign_up_code_keys(email: str) -> list[str]:
+    """The keys of the emailed sign-in and sign-up codes of one address, for every app.
+
+    A code row holds no address, only this key, and (for an address with no account) the
+    names typed at sign-up; account deletion finds the rows by it."""
+    return [_challenge_key(f"code:{app.key}", email) for app in all_apps()]
 
 
 def _code_hash(target: str, code: str) -> str:

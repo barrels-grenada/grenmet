@@ -3,7 +3,7 @@
 Additive: a new ``requests`` schema. Nothing existing changes.
 
 Revision ID: requests20270114
-Revises: rostersharedkeys20270113
+Revises: hrtrainingkeys20270114
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "requests20270114"
-down_revision = "rostersharedkeys20270113"
+down_revision = "hrtrainingkeys20270114"
 branch_labels = None
 depends_on = None
 

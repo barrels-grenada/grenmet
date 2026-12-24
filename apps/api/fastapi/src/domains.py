@@ -226,6 +226,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "hr.terminal",
     "hr.payroll",
     "hr.training",
+    "hr.read_sign",
     "hr.signatures",
     "hr.leave",
     "hr.absentee",

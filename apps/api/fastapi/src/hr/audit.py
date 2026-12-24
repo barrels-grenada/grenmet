@@ -7,7 +7,7 @@ action permission scoped to that subject, and anyone named on its approval chain
 
 import uuid
 
-from sqlalchemy import and_, not_, or_, select
+from sqlalchemy import Connection, and_, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import registry
@@ -59,9 +59,10 @@ from .payroll.models import (
     SocialInsuranceScheme,
     TaxTable,
 )
+from .read_sign.models import ReadSignDocument, ReadSignVersion
 from .roster.models import PublicHoliday, RosterPeriod, RosterRuleSet
 from .timesheet.models import DepartmentPolicy, Timesheet, TimesheetEntry
-from .training.models import TrainingRecord
+from .training.models import TrainingRecord, TrainingRequirement
 from .workflow.models import (
     WorkflowInstance,
     WorkflowStepInstance,
@@ -253,6 +254,25 @@ async def _document(session: AsyncSession, actor: User, entity_id: str) -> bool:
     except AppException:
         return False
     return True
+
+
+async def _read_sign_document(
+    session: AsyncSession, actor: User, entity_id: str
+) -> bool:
+    from .read_sign.service import may_read_history
+
+    return await may_read_history(session, actor, entity_id)
+
+
+def _read_sign_organisation(
+    connection: Connection, version: ReadSignVersion
+) -> str | None:
+    organisation_id: str | None = connection.scalar(
+        select(ReadSignDocument.organisation_id).where(
+            ReadSignDocument.id == version.document_id
+        )
+    )
+    return organisation_id
 
 
 #: Payroll history is organisation-wide data: department visibility never reads it.
@@ -551,6 +571,36 @@ def register() -> None:
         record_type="training_record",
         label="Training record",
         sensitive=("notes",),
+    )
+
+    registry.register_entity(
+        "training_requirement",
+        _department_permission(
+            TrainingRequirement, "hr.training.read.department", uuid_id=True
+        ),
+    )
+    registry.track(
+        TrainingRequirement,
+        record_type="training_requirement",
+        label="Required training",
+        exclude=("position_key", "course_key"),
+    )
+
+    registry.register_entity("read_sign_document", _read_sign_document)
+    registry.track(
+        ReadSignDocument,
+        record_type="read_sign_document",
+        label="Read and sign document",
+        exclude=("title",),
+    )
+    registry.track(
+        ReadSignVersion,
+        record_type="read_sign_version",
+        entity_type="read_sign_document",
+        entity_id_attr="document_id",
+        label="Read and sign version",
+        exclude=("change_note",),
+        organisation_of=_read_sign_organisation,
     )
 
     registry.register_entity("employee_document", _document)

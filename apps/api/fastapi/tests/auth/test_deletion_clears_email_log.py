@@ -646,6 +646,43 @@ async def test_dedupe_keys_that_carry_the_address_are_erased(
     assert keys[0] != queue_keys[0]
 
 
+async def test_a_key_that_ends_in_the_address_is_erased_after_the_mail_went_out(
+    db_async: AsyncSession,
+) -> None:
+    """A sent mail has no payload to find it by. Its key ends in the address, and only the
+    whole address after the last colon counts."""
+    user = await make_user(db_async)
+    address = user.email
+    keys = {
+        "own": f"webhook-disabled:hook:1:{address.upper()}",
+        "longer": f"webhook-disabled:hook:1:x{address}",
+        "inside": f"webhook-disabled:{address}:hook",
+    }
+    rows = {
+        name: Outbox(
+            topic=outbox_handlers.EMAIL_SEND,
+            payload={},
+            status=OutboxStatus.DONE.value,
+            dedupe_key=key,
+        )
+        for name, key in keys.items()
+    }
+    db_async.add_all(rows.values())
+    await db_async.commit()
+    ids = {name: row.id for name, row in rows.items()}
+
+    await service.delete_user(session=db_async, user=user)
+    db_async.expire_all()
+
+    left = {
+        name: await db_async.scalar(
+            select(Outbox.dedupe_key).where(Outbox.id == row_id)
+        )
+        for name, row_id in ids.items()
+    }
+    assert left == keys | {"own": f"erased:{ids['own']}"}
+
+
 @pytest.mark.usefixtures("mail_configured")
 @pytest.mark.parametrize("outcome", ["sent", "dead"])
 async def test_the_deletion_notice_leaves_no_address_once_handled(

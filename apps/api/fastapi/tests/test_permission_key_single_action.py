@@ -317,6 +317,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "photos",
             "post-event-reviews",
             "prices",
+            "reminders",
             "requests",
             "resources",
             "reviews",

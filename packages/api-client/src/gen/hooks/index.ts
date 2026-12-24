@@ -245,6 +245,11 @@ export {
   useAuthBrowserSession,
 } from "./useAuthBrowserSession.js";
 export {
+  authCheckDeletedAccountsMutationKey,
+  authCheckDeletedAccountsMutationOptions,
+  useAuthCheckDeletedAccounts,
+} from "./useAuthCheckDeletedAccounts.js";
+export {
   authChooseMyUsernameMutationKey,
   authChooseMyUsernameMutationOptions,
   useAuthChooseMyUsername,
@@ -3038,6 +3043,11 @@ export {
   useHrConfirmMyDeduction,
 } from "./useHrConfirmMyDeduction.js";
 export {
+  hrConfirmMyReadSignDocumentMutationKey,
+  hrConfirmMyReadSignDocumentMutationOptions,
+  useHrConfirmMyReadSignDocument,
+} from "./useHrConfirmMyReadSignDocument.js";
+export {
   hrCreateAbsenteeReportMutationKey,
   hrCreateAbsenteeReportMutationOptions,
   useHrCreateAbsenteeReport,
@@ -3128,6 +3138,21 @@ export {
   useHrCreatePeriod,
 } from "./useHrCreatePeriod.js";
 export {
+  hrCreateReadSignDocumentMutationKey,
+  hrCreateReadSignDocumentMutationOptions,
+  useHrCreateReadSignDocument,
+} from "./useHrCreateReadSignDocument.js";
+export {
+  hrCreateReadSignRemindersMutationKey,
+  hrCreateReadSignRemindersMutationOptions,
+  useHrCreateReadSignReminders,
+} from "./useHrCreateReadSignReminders.js";
+export {
+  hrCreateReadSignVersionMutationKey,
+  hrCreateReadSignVersionMutationOptions,
+  useHrCreateReadSignVersion,
+} from "./useHrCreateReadSignVersion.js";
+export {
   hrCreateShiftMutationKey,
   hrCreateShiftMutationOptions,
   useHrCreateShift,
@@ -3172,6 +3197,11 @@ export {
   hrCreateTrainingRecordMutationOptions,
   useHrCreateTrainingRecord,
 } from "./useHrCreateTrainingRecord.js";
+export {
+  hrCreateTrainingRequirementMutationKey,
+  hrCreateTrainingRequirementMutationOptions,
+  useHrCreateTrainingRequirement,
+} from "./useHrCreateTrainingRequirement.js";
 export {
   hrDeleteAbsenteeReportMutationKey,
   hrDeleteAbsenteeReportMutationOptions,
@@ -3218,6 +3248,18 @@ export {
   hrDownloadDocumentQueryOptions,
   useHrDownloadDocument,
 } from "./useHrDownloadDocument.js";
+export type { HrDownloadMyReadSignDocumentQueryKey } from "./useHrDownloadMyReadSignDocument.js";
+export {
+  hrDownloadMyReadSignDocumentQueryKey,
+  hrDownloadMyReadSignDocumentQueryOptions,
+  useHrDownloadMyReadSignDocument,
+} from "./useHrDownloadMyReadSignDocument.js";
+export type { HrDownloadReadSignDocumentQueryKey } from "./useHrDownloadReadSignDocument.js";
+export {
+  hrDownloadReadSignDocumentQueryKey,
+  hrDownloadReadSignDocumentQueryOptions,
+  useHrDownloadReadSignDocument,
+} from "./useHrDownloadReadSignDocument.js";
 export type { HrDownloadSignedDocumentQueryKey } from "./useHrDownloadSignedDocument.js";
 export {
   hrDownloadSignedDocumentQueryKey,
@@ -3353,6 +3395,12 @@ export {
   hrGetMyOrganisationsQueryOptions,
   useHrGetMyOrganisations,
 } from "./useHrGetMyOrganisations.js";
+export type { HrGetMyReadSignDocumentsQueryKey } from "./useHrGetMyReadSignDocuments.js";
+export {
+  hrGetMyReadSignDocumentsQueryKey,
+  hrGetMyReadSignDocumentsQueryOptions,
+  useHrGetMyReadSignDocuments,
+} from "./useHrGetMyReadSignDocuments.js";
 export type { HrGetMySignatureQueryKey } from "./useHrGetMySignature.js";
 export {
   hrGetMySignatureQueryKey,
@@ -3455,6 +3503,30 @@ export {
   hrGetProductPoliciesQueryOptions,
   useHrGetProductPolicies,
 } from "./useHrGetProductPolicies.js";
+export type { HrGetReadSignConfirmationsQueryKey } from "./useHrGetReadSignConfirmations.js";
+export {
+  hrGetReadSignConfirmationsQueryKey,
+  hrGetReadSignConfirmationsQueryOptions,
+  useHrGetReadSignConfirmations,
+} from "./useHrGetReadSignConfirmations.js";
+export type { HrGetReadSignDocumentQueryKey } from "./useHrGetReadSignDocument.js";
+export {
+  hrGetReadSignDocumentQueryKey,
+  hrGetReadSignDocumentQueryOptions,
+  useHrGetReadSignDocument,
+} from "./useHrGetReadSignDocument.js";
+export type { HrGetReadSignDocumentsQueryKey } from "./useHrGetReadSignDocuments.js";
+export {
+  hrGetReadSignDocumentsQueryKey,
+  hrGetReadSignDocumentsQueryOptions,
+  useHrGetReadSignDocuments,
+} from "./useHrGetReadSignDocuments.js";
+export type { HrGetReadSignReadersQueryKey } from "./useHrGetReadSignReaders.js";
+export {
+  hrGetReadSignReadersQueryKey,
+  hrGetReadSignReadersQueryOptions,
+  useHrGetReadSignReaders,
+} from "./useHrGetReadSignReaders.js";
 export type { HrGetRoleConfigurationQueryKey } from "./useHrGetRoleConfiguration.js";
 export {
   hrGetRoleConfigurationQueryKey,
@@ -3539,12 +3611,24 @@ export {
   hrGetTrainingEmployeesQueryOptions,
   useHrGetTrainingEmployees,
 } from "./useHrGetTrainingEmployees.js";
+export type { HrGetTrainingMatrixQueryKey } from "./useHrGetTrainingMatrix.js";
+export {
+  hrGetTrainingMatrixQueryKey,
+  hrGetTrainingMatrixQueryOptions,
+  useHrGetTrainingMatrix,
+} from "./useHrGetTrainingMatrix.js";
 export type { HrGetTrainingRecordsQueryKey } from "./useHrGetTrainingRecords.js";
 export {
   hrGetTrainingRecordsQueryKey,
   hrGetTrainingRecordsQueryOptions,
   useHrGetTrainingRecords,
 } from "./useHrGetTrainingRecords.js";
+export type { HrGetTrainingRequirementsQueryKey } from "./useHrGetTrainingRequirements.js";
+export {
+  hrGetTrainingRequirementsQueryKey,
+  hrGetTrainingRequirementsQueryOptions,
+  useHrGetTrainingRequirements,
+} from "./useHrGetTrainingRequirements.js";
 export type { HrGetWorkflowConfigurationQueryKey } from "./useHrGetWorkflowConfiguration.js";
 export {
   hrGetWorkflowConfigurationQueryKey,
@@ -3863,6 +3947,11 @@ export {
   useHrRemoveTerminalUser,
 } from "./useHrRemoveTerminalUser.js";
 export {
+  hrRemoveTrainingRequirementMutationKey,
+  hrRemoveTrainingRequirementMutationOptions,
+  useHrRemoveTrainingRequirement,
+} from "./useHrRemoveTrainingRequirement.js";
+export {
   hrRenameOrganisationMutationKey,
   hrRenameOrganisationMutationOptions,
   useHrRenameOrganisation,
@@ -4067,6 +4156,11 @@ export {
   hrValidateGridMutationOptions,
   useHrValidateGrid,
 } from "./useHrValidateGrid.js";
+export {
+  hrWithdrawReadSignDocumentMutationKey,
+  hrWithdrawReadSignDocumentMutationOptions,
+  useHrWithdrawReadSignDocument,
+} from "./useHrWithdrawReadSignDocument.js";
 export {
   incidentsCloseIncidentMutationKey,
   incidentsCloseIncidentMutationOptions,

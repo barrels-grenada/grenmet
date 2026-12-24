@@ -225,7 +225,7 @@ reporting. New-issue intake remains capped at ten per run.
 Systemd starts a WSL login shell to select the host Node runtime. Isolated checks
 invoke pnpm through corepack in that runtime, avoiding a home-dependent wrapper
 hidden by `ProtectHome`. Separate HOME/cache and credential isolation remain.
-Runner changes get a clean `security-reviewer` pass before an agent merges them; any that touch enforcement files (hooks, settings, CI) are owner-merge. Host validation does not merge the PR.
+Runner changes get a clean `security-reviewer` pass before an agent merges them; any that touch enforcement files (hooks, settings, rulesets) are owner-merge. Host validation does not merge the PR.
 
 Turbo checks explicitly select the disposable checkout and its `.turbo/cache`.
 Git worktree discovery can otherwise resolve the main checkout as the cache

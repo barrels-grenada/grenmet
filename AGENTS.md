@@ -11,7 +11,6 @@ pnpm/Turborepo monorepo holds Next.js 16 / React 19 web apps, a FastAPI
 (Python 3.14) modular-monolith API, shared packages, and GMS operational
 tooling.
 
-
 ## Instruction map — read the nested file before editing its directory
 
 | Path | Covers |
@@ -21,13 +20,12 @@ tooling.
 | `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: Barrels Events Scanner (ADR-0076) |
 | `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa-admin, games, gms, gmsdash, hr, mbia, ops, signal |
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
-| `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website (Next.js, Cloudflare Pages) |
-| `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release; static, Cloudflare Pages) |
+| `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website |
+| `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release) |
 | `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): Events Scanner (ticket scanner, directory `printix` until renamed to `events-scanner`, ADR-0076; 3064), shopkeeper, salesbus, janitor |
 | `packages/bookings-web/AGENTS.md` | Public booking flow (slot picker, booking form, manage-booking, Turnstile) used by the bookings app; host owns server calls |
 | `packages/<pkg>/AGENTS.md`, `tests/kit/AGENTS.md` | api-client, auth, bookings-web, email-templates, gms, pwa-kit, theme, ui; shared Playwright kit |
 | `docs/playbooks/full-stack-feature.md` | End-to-end: model → migration → route → OpenAPI → client → UI → tests |
-
 
 ## Commands
 
@@ -76,7 +74,7 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 
 ## Git, parallel agents and handoff
 
-- **Factory flow:** agents automate everything through the merge into `dev`; the owner's first approval is production. Work in a worktree per task, push the task branch, open a PR into `dev` and merge it yourself once CI is green on its head and a fresh-context review has no open blocking finding (procedure: `docs/agents/workflow.md`; merge: `node scripts/agents/land.mjs <num> --merge --head <full reviewed sha>`). Every PR needs a clean `security-reviewer` pass (owner, 11 Dec 2026); `risk:high` and agent-rules PRs also name that `security-reviewer` pass in the body. Skills, role briefs, `docs/agents`, guardrail tests and this file also merge once the body has `Security review: no open findings (<reviewer>, <sha>)`, then a phone alert to the owner, also for a PR left unmerged, naming the blocker. Enforcement files (hooks, settings, `.codex`, Codex rules, `.github`, rulesets, `.husky`, `package.json`, guardrail scripts) are owner-merge; agents never edit hooks, settings or Codex rules. The hook enforces this. `promote-staging.yml` cuts `dev → staging` on a schedule (times that run today: `docs/agents/workflow.md` → Staging and production); agents never open or merge that PR by hand nor arm auto-merge; production ships on the owner's one approval per window (two a day), asked in a release summary (`docs/scrum.md` → Release). Scheduled build routines are not connected (`docs/agents/routines.md`); the advisory review and audit workers do run on a timer (`docs/agents/review-worker.md`).
+- **Factory flow:** agents automate everything through the merge into `dev`; the owner's first approval is production. Work in a worktree per task, push the task branch, open a PR into `dev` and merge it yourself once CI is green on its head and a fresh-context review has no open blocking finding (procedure: `docs/agents/workflow.md`; merge: `node scripts/agents/land.mjs <num> --merge --head <full reviewed sha>`). Every PR needs a clean `security-reviewer` pass (owner, 11 Dec 2026); `risk:high` and agent-rules PRs also name that `security-reviewer` pass in the body. Skills, role briefs, `docs/agents`, `.github`, `infra`, scripts, dependencies and this file also merge once the body has `Security review: no open findings (<reviewer>, <sha>)`, then a phone alert to the owner, also for a PR left unmerged, naming the blocker. Enforcement files (hooks, settings, `.codex`, Codex rules, `.mcp.json`, `.husky`, rulesets, CODEOWNERS) are owner-merge; agents never edit hooks, settings or Codex rules. The hook enforces this. `promote-staging.yml` cuts `dev → staging` on a schedule (times that run today: `docs/agents/workflow.md` → Staging and production); agents never open or merge that PR by hand nor arm auto-merge; production ships on the owner's one approval per window (two a day), asked in a release summary (`docs/scrum.md` → Release). Scheduled build routines are not connected (`docs/agents/routines.md`); the advisory review and audit workers do run on a timer (`docs/agents/review-worker.md`).
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`; regenerate both.
 - No `Co-Authored-By` trailer on commits (owner rule).
 - Read the newest `SESSION_LOG.md` entries (the SessionStart hook shows them) before assuming a task is untouched; append one entry after meaningful work. Read-only reviewers write nothing, including session logs (this overrides `docs/agents/workflow.md`); the author records the review outcome. Run the `file-friction` skill if you worked around anything. Tools, MCP servers, plugins: `docs/agents/tool-usage.md`.
@@ -95,4 +93,4 @@ Design: read the lane spec `docs/design/<lane>.md` before building UI; style wit
 | Frontend / FastAPI development and testing | `docs/web/development.md`, `docs/api/development.md` |
 | Code conventions (frontend, backend, errors, telemetry) | `docs/agents/code-conventions.md` |
 | Agent workflow, git, blast radius, hooks | `docs/agents/workflow.md` |
-| Everything else (env, ports, deployment, security, ADRs, design, HR, agent docs) | `docs/agents/where-to-look.md` |
+| Everything else | `docs/agents/where-to-look.md` |

@@ -58,7 +58,14 @@ from src.events.models import ScanJob
 from src.events.service import scan_jobs, scan_volunteers
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
+from src.hr.documents import service as hr_documents_service
+from src.hr.documents.models import DocumentCategory, EmployeeDocument
 from src.hr.models import Organisation
+from src.hr.read_sign.models import (
+    ReadSignDocument,
+    ReadSignReceipt,
+    ReadSignVersion,
+)
 from src.main import app
 from src.organisations import service as org_service
 from src.organisations.config import organisations_settings
@@ -708,6 +715,65 @@ async def hr_staff_record(w: World) -> Params:
             organisation_id = hr_org.id
     assert employed is not None
     return {"user_id": str(employed.id), "hr_organisation_id": organisation_id}
+
+
+async def hr_read_sign(w: World) -> Params:
+    """A's person must read a document of A's HR organisation and has opened it; B's
+    person is employed in another HR organisation."""
+    suffix = uuid.uuid4().hex[:8]
+    version_id = ""
+    for tenant, label in ((w.a, "a"), (w.b, "b")):
+        hr_org = Organisation(
+            id=f"hr_read_{label}_{suffix}",
+            code=f"hrr{label}{suffix}",
+            name=f"HR read {label}",
+        )
+        w.db.add(hr_org)
+        await w.db.flush()
+        department = await make_department(
+            w.db, f"dept_read_{label}_{suffix}", organisation_id=hr_org.id
+        )
+        person = await make_db_user(w.db)
+        await make_employee(w.db, user=person, department_id=department.id)
+        tenant.app_headers = await payroll_setup.headers_for(w.db, person)
+        if label == "b":
+            continue
+        file = EmployeeDocument(
+            organisation_id=hr_org.id,
+            user_id=None,
+            category=DocumentCategory.OTHER,
+            title="Matrix",
+            object_key=f"hr/documents/organisations/{hr_org.id}/{suffix}.pdf",
+            original_filename="matrix.pdf",
+            content_type="application/pdf",
+            size_bytes=8,
+            entity_type="read_sign_version",
+        )
+        document = ReadSignDocument(
+            organisation_id=hr_org.id, title="Matrix", created_by=person.id
+        )
+        w.db.add_all([file, document])
+        await w.db.flush()
+        version = ReadSignVersion(
+            document_id=document.id,
+            number=1,
+            employee_document_id=file.id,
+            file_sha256="0" * 64,
+            due_on=datetime.now(UTC).date(),
+            everyone=True,
+            published_by=person.id,
+        )
+        w.db.add(version)
+        await w.db.flush()
+        w.db.add(ReadSignReceipt(version_id=version.id, user_id=person.id))
+        await w.db.commit()
+        version_id = str(version.id)
+    w.monkeypatch.setattr(
+        hr_documents_service.storage_service,
+        "presigned_download_url",
+        lambda *_args, **_kwargs: "https://storage.example.test/file",
+    )
+    return {"version_id": version_id}
 
 
 async def hr_deduction(w: World) -> Params:
@@ -1682,6 +1748,14 @@ CASES: list[Case] = [
         hr_deduction,
         auth="hr",
     ),
+    Case(
+        "GET",
+        "/hr/me/read-sign/{version_id}/download",
+        hr_read_sign,
+        auth="hr",
+        control_status=307,
+    ),
+    Case("POST", "/hr/me/read-sign/{version_id}/confirm", hr_read_sign, auth="hr"),
     Case(
         "GET",
         "/hr/org/staff/{user_id}",

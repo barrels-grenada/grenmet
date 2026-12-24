@@ -4,6 +4,7 @@
     "source_kind": "inspections.finding",
     "source_id": "finding_example",
     "request_id": "r1",
+    "request_number": 1,
     "title": "Cracked sign",
     "description": "The sign at the stand is cracked",
     "place": "Stand 7",

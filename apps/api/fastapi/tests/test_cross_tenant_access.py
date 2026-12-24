@@ -1543,14 +1543,18 @@ async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
     entry = await _made(
         w, path + "/sign-out", fleet_phone(holder_user_id=str(holder.id))
     )
-    await _made(
+    offer = await _made(
         w, path + "/hand-over", fleet_phone(holder_user_id=str(recipient.id)), by=holder
     )
-    return params | {"loan_id": entry["loan_id"]}
+    return params | {"loan_id": entry["loan_id"], "offer_id": offer["id"]}
 
 
 def fleet_loan(params: Params) -> dict[str, Any]:
     return fleet_phone(loan_id=params["loan_id"])
+
+
+def fleet_answer(params: Params) -> dict[str, Any]:
+    return fleet_loan(params) | {"offer_id": params["offer_id"]}
 
 
 async def fleet_outgoing(w: World) -> Params:
@@ -2347,9 +2351,9 @@ CASES: list[Case] = [
             fleet_loan(p) | {"holder_name": "Visitor", "holder_company": "Example"}
         ),
     ),
-    Case("POST", "/fleet/org/keys/{key_id}/accept", fleet_offer, fleet_loan),
-    Case("POST", "/fleet/org/keys/{key_id}/decline", fleet_offer, fleet_loan),
-    Case("POST", "/fleet/org/keys/{key_id}/withdraw", fleet_outgoing, fleet_loan),
+    Case("POST", "/fleet/org/keys/{key_id}/accept", fleet_offer, fleet_answer),
+    Case("POST", "/fleet/org/keys/{key_id}/decline", fleet_offer, fleet_answer),
+    Case("POST", "/fleet/org/keys/{key_id}/withdraw", fleet_outgoing, fleet_answer),
     Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_loan),
     Case(
         "POST",

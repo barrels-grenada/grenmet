@@ -61,6 +61,7 @@ async def search(
         Key.holder_company,
         case((visible, Key.offered_to)).label("offered_to"),
         case((visible, Key.offered_at)).label("offered_at"),
+        case((visible, Key.offer_id)).label("offer_id"),
         func.coalesce(incoming, False).label("offered_to_me"),
         case((Key.status == "out", Key.loan_id)).label("loan_id"),
         Key.out_since,
@@ -171,6 +172,7 @@ async def _lock_key(
                     Key.holder_company,
                     Key.offered_to,
                     Key.offered_at,
+                    Key.offer_id,
                 ).where(Key.organisation_id == org.organisation_id, Key.id == key_id)
             )
         ).one_or_none()
@@ -182,6 +184,7 @@ async def _lock_key(
         key.holder_company,
         key.offered_to,
         key.offered_at,
+        key.offer_id,
     ):
         raise Conflict(
             "This key changed hands a moment ago. Open it again before you go on."
@@ -200,7 +203,12 @@ async def _member(session: AsyncSession, key: Key, user_id: UUID) -> Membership 
 
 
 async def _issue(
-    session: AsyncSession, org: OrgContext, key: Key, action: str, body: s.Issue
+    session: AsyncSession,
+    org: OrgContext,
+    key: Key,
+    action: str,
+    body: s.Issue,
+    event_id: UUID,
 ) -> str:
     if isinstance(body, s.HandOver):
         offering = key.holder_user_id == org.user.id and body.holder_user_id is not None
@@ -242,6 +250,7 @@ async def _issue(
             transitions.move_key(key, action)
             key.offered_to = body.holder_user_id
             key.offered_at = utc_now()
+            key.offer_id = event_id
             return action
 
     transitions.move_key(key, action)
@@ -301,10 +310,19 @@ async def move(
         and body.loan_id != key.loan_id
     ):
         raise Conflict("This loan has ended meanwhile. Open the key again.")
+    if (
+        isinstance(body, s.OfferReply)
+        and key.offer_id is not None
+        and body.offer_id != key.offer_id
+    ):
+        raise Conflict(
+            "This key was offered again meanwhile. Open the key to see the new offer."
+        )
     previous = key.holder_user_id
     recipient = key.offered_to
     if isinstance(body, s.Issue):
-        action = await _issue(session, org, key, action, body)
+        assert receipt is not None
+        action = await _issue(session, org, key, action, body, receipt.result_id)
     elif isinstance(body, s.OfferReply):
         action = await _reply(session, key, actor, action)
     else:

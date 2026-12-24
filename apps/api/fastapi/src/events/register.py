@@ -1,7 +1,5 @@
 """What the events module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
-are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -21,7 +19,11 @@ DOMAIN = Domain(
         Mount("events.account_tickets", "src.events.account_tickets_router:router"),
     ),
     # Its reward source and badges (rewards imports no Events code, #2873).
-    registrations=("src.events.rewards_sources", "src.events.organisation_hooks"),
+    registrations=(
+        "src.events.notifications",
+        "src.events.rewards_sources",
+        "src.events.organisation_hooks",
+    ),
     # Account deletion step (src/auth/account_deletion.py): the member profile and
     # social rows go, shared messages keep a placeholder (#1318).
     account_deletion=("src.events.account_deletion:on_account_deleted",),

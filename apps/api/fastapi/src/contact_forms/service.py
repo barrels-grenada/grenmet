@@ -5,6 +5,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
+from src import recipients
 from src.notifications import service as notification_service
 from src.organisations.sites import ResolvedSite
 from src.utils.datetime import utc_now
@@ -29,10 +30,13 @@ def _queue(
     to_email: str,
     card: layout.EmailCard,
     organisation_id: str | None = None,
+    *,
+    kind: recipients.EmailKind,
 ) -> None:
     notification_service.enqueue_email(
         session=session,
         to_email=to_email,
+        kind=kind,
         subject=card.subject,
         transactional=True,
         template=layout.CARD_TEMPLATE,
@@ -71,6 +75,7 @@ async def submit_message(
                 subject=message.subject,
                 message=message.message,
             ),
+            kind="broadcast",
             # Only the site's own inbox belongs to the business; the deprecated
             # environment recipient is a platform address.
             organisation_id=(
@@ -129,12 +134,22 @@ async def store_data_request(
 
     recipient = contact_settings.GMS_DATA_REQUEST_RECIPIENT
     if recipient:
-        _queue(session, recipient, email_cards.data_request_for_staff(item))
+        _queue(
+            session,
+            recipient,
+            email_cards.data_request_for_staff(item),
+            kind="broadcast",
+        )
     else:
         logger.info(
             "Data request stored; recipient unset, not emailed",
             extra={"request_id": str(item.id)},
         )
-    _queue(session, item.email, email_cards.data_request_received(item.name))
+    _queue(
+        session,
+        item.email,
+        email_cards.data_request_received(item.name),
+        kind="requested",
+    )
     await session.commit()
     return item

@@ -65,7 +65,11 @@ async def test_offer_keeps_loan_and_deadline(w: World) -> None:
             Notification.recipient_user_id == w.driver.id,
         )
     )
-    reply = {"client_key": str(uuid4()), "loan_id": before["loan_id"]}
+    reply = {
+        "client_key": str(uuid4()),
+        "loan_id": before["loan_id"],
+        "offer_id": before["offer_id"],
+    }
     accepted = await w.call(path + "/accept", reply, by=w.manager)
     assert accepted["action"] == "handed_over"
     assert accepted["holder_user_id"] == str(w.manager.id)
@@ -98,22 +102,24 @@ async def test_replace_decline_withdraw(w: World) -> None:
         ("decline", w.driver),
         ("withdraw", w.manager),
     ):
-        error = await w.call(path + "/" + action, await w.loan(path), by=user, code=409)
+        error = await w.call(
+            path + "/" + action, await w.offer(path), by=user, code=409
+        )
         assert str(w.manager.id) not in str(error)
     for action, actor in (("decline", w.owner), ("withdraw", w.driver)):
         await w.call(
             path + "/hand-over", phone(holder_user_id=str(w.owner.id)), by=w.driver
         )
         assert (await w.call("/keys/mine", by=w.manager))["count"] == 0
-        await w.call(path + "/accept", await w.loan(path), by=w.manager, code=409)
-        body = await w.loan(path)
+        await w.call(path + "/accept", await w.offer(path), by=w.manager, code=409)
+        body = await w.offer(path)
         result = await w.call(path + "/" + action, body, by=actor)
         assert result == await w.call(path + "/" + action, body, by=actor)
         assert result["action"] == ("declined" if action == "decline" else "withdrawn")
         assert result["offered_to"] == str(w.owner.id)
         assert result["holder_user_id"] == str(w.driver.id)
         assert (await w.call(path))["offered_to"] is None
-        await w.call(path + "/accept", await w.loan(path), code=409)
+        await w.call(path + "/accept", await w.offer(path), code=409)
     assert (
         await w.db.scalars(
             select(Notification.recipient_user_id).where(
@@ -130,7 +136,7 @@ async def test_office_and_contractor(w: World) -> None:
     )
     assert immediate["action"] == "handed_over"
     assert (await w.call(path))["offered_to"] is None
-    await w.call(path + "/accept", await w.loan(path), by=w.manager, code=409)
+    await w.call(path + "/accept", await w.offer(path), by=w.manager, code=409)
     await w.call(path + "/hand-over", phone(holder_user_id=str(w.driver.id)))
     incoming = (await w.call("/keys/mine", by=w.driver))["data"][0]
     assert incoming["offered_to_me"]
@@ -138,7 +144,7 @@ async def test_office_and_contractor(w: World) -> None:
     assert incoming["holder_user_id"] == str(w.owner.id)
     event = await w.call(path + "/hand-over", await w.loan(path, **GUEST))
     assert event["action"] == "handed_over"
-    await w.call(path + "/accept", await w.loan(path), by=w.driver, code=409)
+    await w.call(path + "/accept", await w.offer(path), by=w.driver, code=409)
 
 
 async def test_member_without_role_and_departed_recipient(w: World) -> None:
@@ -148,8 +154,8 @@ async def test_member_without_role_and_departed_recipient(w: World) -> None:
         w.db, organisation_id=w.org, user_id=user.id, role=MembershipRole.MEMBER
     )
     await w.db.commit()
-    await w.call(path + "/accept", await w.loan(path), by=user, code=409)
-    await w.call(path + "/decline", await w.loan(path), by=user, code=409)
+    await w.call(path + "/accept", await w.offer(path), by=user, code=409)
+    await w.call(path + "/decline", await w.offer(path), by=user, code=409)
     assert (await w.call("/keys/mine", by=user))["count"] == 0
     await w.call(path + "/hand-over", phone(holder_user_id=str(user.id)), by=w.driver)
     mine = await w.call("/keys/mine", by=user)
@@ -157,8 +163,8 @@ async def test_member_without_role_and_departed_recipient(w: World) -> None:
     assert mine["data"][0]["offered_to_me"]
     assert mine["data"][0]["opens"] is None
     await w.call("/keys", by=user, code=403)
-    await w.call(path + "/withdraw", await w.loan(path), by=user, code=403)
-    await w.call(path + "/decline", await w.loan(path), by=user)
+    await w.call(path + "/withdraw", await w.offer(path), by=user, code=403)
+    await w.call(path + "/decline", await w.offer(path), by=user)
     assert (await w.call("/keys/mine", by=user))["count"] == 0
     await w.call(
         path + "/hand-over", phone(holder_user_id=str(w.manager.id)), by=w.driver
@@ -173,10 +179,10 @@ async def test_member_without_role_and_departed_recipient(w: World) -> None:
         headers=headers_for(w.owner, w.org),
     )
     assert response.status_code == 204
-    await w.call(path + "/accept", await w.loan(path), by=w.manager, code=404)
+    await w.call(path + "/accept", await w.offer(path), by=w.manager, code=404)
     assert (await w.call(path))["holder_user_id"] == str(w.driver.id)
     await w.call(path + "/hand-over", phone(holder_user_id=str(user.id)), by=w.driver)
-    await w.call(path + "/accept", await w.loan(path), by=user)
+    await w.call(path + "/accept", await w.offer(path), by=user)
     held = (await w.call("/keys/mine", by=user))["data"][0]
     assert not held["offered_to_me"]
     assert held["loan_id"] == mine["data"][0]["loan_id"]
@@ -191,7 +197,7 @@ async def test_member_without_role_and_departed_recipient(w: World) -> None:
 async def test_recipient_deactivated_while_acceptance_waits(w: World) -> None:
     path = await offer(w)
     await w.db.scalar(select(Key).where(Key.organisation_id == w.org).with_for_update())
-    reply = await w.loan(path)
+    reply = await w.offer(path)
     pending = asyncio.create_task(
         w.client.post(
             API + path + "/accept", headers=headers_for(w.manager, w.org), json=reply
@@ -210,20 +216,18 @@ async def test_recipient_deactivated_while_acceptance_waits(w: World) -> None:
 
 async def test_loss_cancels_offer(w: World) -> None:
     path = await offer(w)
-    request = await w.loan(path, reason="Missing.")
-    await w.call(path + "/lost", request)
+    seen = await w.offer(path)
+    await w.call(path + "/lost", await w.loan(path, reason="Missing."))
     row = await w.call(path)
     assert row["offered_to"] is row["offered_at"] is None
-    await w.call(
-        path + "/accept", phone(loan_id=request["loan_id"]), by=w.manager, code=409
-    )
+    await w.call(path + "/accept", seen, by=w.manager, code=409)
 
 
 @pytest.mark.parametrize("other", ["replay", "accept", "withdraw", "take-back"])
 async def test_competing_responses(w: World, other: str) -> None:
     path = await offer(w)
     await w.db.scalar(select(Key).where(Key.organisation_id == w.org).with_for_update())
-    reply = await w.loan(path)
+    reply = await w.offer(path)
     actor = (
         w.driver
         if other == "withdraw"
@@ -231,6 +235,9 @@ async def test_competing_responses(w: World, other: str) -> None:
         if other == "take-back"
         else w.manager
     )
+    rival = phone(loan_id=reply["loan_id"])
+    if other != "take-back":
+        rival["offer_id"] = reply["offer_id"]
     pending = asyncio.gather(
         w.client.post(
             API + path + "/accept", headers=headers_for(w.manager, w.org), json=reply
@@ -238,7 +245,7 @@ async def test_competing_responses(w: World, other: str) -> None:
         w.client.post(
             API + path + "/" + ("accept" if other == "replay" else other),
             headers=headers_for(actor, w.org),
-            json=reply if other == "replay" else phone(loan_id=reply["loan_id"]),
+            json=reply if other == "replay" else rival,
         ),
     )
     try:
@@ -266,3 +273,28 @@ async def test_competing_responses(w: World, other: str) -> None:
         )
     ).all()
     assert len(notices) == int(winner["action"] == "handed_over")
+
+
+@pytest.mark.parametrize("action", ["withdraw", "accept", "decline"])
+async def test_an_old_answer_leaves_a_newer_offer_alone(w: World, action: str) -> None:
+    """The same loan, the same two people, a second offer: an answer that was on its
+    way since the first one is about the first one."""
+    path = await offer(w)
+    old = await w.offer(path)
+    by = w.driver if action == "withdraw" else w.manager
+    await w.call(path + "/withdraw", await w.offer(path), by=w.driver)
+    second = await w.call(
+        path + "/hand-over", phone(holder_user_id=str(w.manager.id)), by=w.driver
+    )
+    shown = await w.call(path)
+    assert shown["offer_id"] == second["id"]
+    refused = await w.call(path + "/" + action, old, by=by, code=409)
+    assert "offer" in refused["detail"]
+    now = await w.call(path)
+    assert (now["offered_to"], now["offer_id"], now["holder_user_id"]) == (
+        str(w.manager.id),
+        second["id"],
+        str(w.driver.id),
+    )
+    await w.call(path + "/" + action, await w.offer(path), by=by)
+    assert (await w.call(path))["offer_id"] is None

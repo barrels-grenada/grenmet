@@ -44,6 +44,7 @@ from .schemas import (
     CaseConflictPublic,
     CaseCreate,
     CaseCurrentRisk,
+    CaseDecisionVersion,
     CaseDetail,
     CaseMemberListPublic,
     CaseMemberPublic,
@@ -61,7 +62,6 @@ from .schemas import (
     CaseSourcePublic,
     CaseStatusChange,
     CaseUpdate,
-    CaseVersion,
     CaseWaitingGroup,
     CaseWaitingItem,
     CaseWaitingKind,
@@ -92,7 +92,9 @@ CaseSettings = Annotated[
 ]
 
 #: Submit and approve took no body before, so an empty request still passes.
-OptionalVersion = Annotated[CaseVersion, Body(default_factory=CaseVersion)]
+OptionalVersion = Annotated[
+    CaseDecisionVersion, Body(default_factory=CaseDecisionVersion)
+]
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {

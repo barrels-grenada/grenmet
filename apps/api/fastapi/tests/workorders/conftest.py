@@ -8,6 +8,7 @@ from src import integration_events
 from src.domain_manifest import Domain, EventConsumer
 from src.domains import DOMAINS
 from src.integration_events import EventCatalogue, IntegrationEvent
+from src.workorders import outbox_handlers  # noqa: F401  (registers the topic)
 
 EVENT = "workorders.order_changed"
 TOPIC = f"event:orderspy:{EVENT}"

@@ -477,13 +477,26 @@ async def answer_again(
     if order.status == WorkOrderStatus.DONE.value:
         at = await history.moment(session, order, None)
         transitions.move_order(order, WorkOrderStatus.IN_PROGRESS, actor_id=None, at=at)
+        # Words of a person go in a line, as in ``send_back``: as long as they wrote
+        # them, and hidden everywhere when a manager hides the line.
+        line = None
+        if reason is not None:
+            line = WorkOrderLine(
+                organisation_id=order.organisation_id,
+                order_id=order.id,
+                text=reason,
+                returned=True,
+            )
+            session.add(line)
+            await session.flush()
         history.record(
             session,
             order,
             WorkOrderStep.SENT_BACK,
             None,
             at=at,
-            reason=reason or ASKED_AGAIN,
+            reason=None if line else ASKED_AGAIN,
+            line_id=line.id if line else None,
         )
         order.version += 1
     await _announce(session, order, answering=request_id)

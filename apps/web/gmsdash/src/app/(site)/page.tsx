@@ -2,64 +2,64 @@ import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
 import type { GuidanceOrganisationPublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BasicHome } from "@/components/basic-home";
 import { NoOrganisationNotice } from "@/components/no-access-notice";
 import { Overview } from "@/components/overview";
 import { PageAge } from "@/components/page-age";
 import { listMyOrganisations } from "@/lib/api";
+import { loadBasicHome } from "@/lib/load-basic-home";
 import { loadOverview } from "@/lib/load-overview";
 import { chooseOrganisation } from "@/lib/organisations";
 import { getSession } from "@/lib/session";
+import { ALERTS_URL } from "@/lib/weather-links";
 
 export const metadata: Metadata = {
   // Absolute: the layout's "%s | GMS Pro" template would repeat the name.
   title: { absolute: "GMS Pro" },
   description:
-    "Raw numerical weather model guidance for Grenada, Carriacou and Petite Martinique, from the Grenada Meteorological Service.",
+    "Warnings, forecasts and model guidance for Grenada, Carriacou and Petite Martinique.",
 };
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const session = await getSession();
-  const organisations = session
-    ? await listMyOrganisations(session.accessToken)
-    : [];
+  if (!session) return <SignInWelcome />;
+  const organisations = await listMyOrganisations(session.accessToken);
   const organisation = chooseOrganisation(organisations, null);
-  const overview =
-    session && organisation?.entitled
-      ? await loadOverview(session.accessToken, organisation.id)
-      : null;
-
-  if (session && overview) {
-    return (
-      <>
-        <PageHeader
-          description={`${organisation?.name} · ${overview.run?.pointName ?? "GMS Pro"}`}
-          title="Overview"
-        />
-        <Overview {...overview} />
-        <OrganisationList organisations={organisations} />
-        <PageAge readAt={overview.now} />
-      </>
-    );
+  if (!organisation?.entitled) {
+    const weather = await loadBasicHome();
+    return <BasicHome {...weather} />;
   }
 
+  const overview = await loadOverview(session.accessToken, organisation.id);
+  return (
+    <>
+      <PageHeader
+        description={`${organisation.name} · ${overview.run?.pointName ?? "GMS Pro"}`}
+        title="Overview"
+      />
+      <Overview {...overview} />
+      <OrganisationList organisations={organisations} />
+      <PageAge readAt={overview.now} />
+    </>
+  );
+}
+
+function SignInWelcome() {
   return (
     <>
       <section className="space-y-3">
         <h1 className="text-3xl font-semibold">GMS Pro</h1>
         <p className="text-muted-foreground max-w-2xl">
-          Point forecasts straight from the global weather models, for the
-          places that matter to Grenada: Maurice Bishop International Airport,
-          Lauriston (Carriacou) and Petite Martinique. Compare ECMWF IFS, ECMWF
-          AIFS and NOAA GFS out to ten days.
+          Sign in to read GMS warnings and the official forecast.
         </p>
         <p
           className="bg-muted max-w-2xl rounded-md border px-3 py-2 text-sm"
           role="note"
         >
-          This is raw model guidance, not an official GMS forecast. For official
-          forecasts and warnings, see the Grenada Meteorological Service.
+          Pro also shows weather models. This is raw model guidance, not an
+          official GMS forecast.
         </p>
       </section>
 
@@ -68,8 +68,7 @@ export default async function Home() {
         <ol className="max-w-2xl list-decimal space-y-1 pl-5 text-sm">
           <li>Sign in with your Barrels account.</li>
           <li>
-            An owner or admin of your organisation asks GMS to enable the
-            dashboard for it.
+            An owner or admin can ask GMS for Pro access for your organisation.
           </li>
           <li>
             GMS reviews the request. Once approved, every member of the
@@ -78,16 +77,17 @@ export default async function Home() {
         </ol>
       </section>
 
-      {session ? (
-        <OrganisationList organisations={organisations} />
-      ) : (
+      <div className="flex flex-wrap items-center gap-4">
         <a
           className="bg-primary text-primary-foreground inline-block rounded-md px-4 py-2 text-sm"
           href="/auth/start"
         >
           Sign in to get started
         </a>
-      )}
+        <a className="text-sm underline underline-offset-4" href={ALERTS_URL}>
+          Read warnings without signing in
+        </a>
+      </div>
     </>
   );
 }

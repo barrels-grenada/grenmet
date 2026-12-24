@@ -241,3 +241,69 @@ async def test_stale_grid_and_factor_cannot_replace_settings(
         is_active=False,
     )
     assert factor in (await async_client.get(factors, headers=headers)).json()
+
+
+async def test_a_correction_of_the_case_stops_every_decision_about_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The row that is decided did not change, but what the case says did."""
+    world = await _world(db_async)
+    case_id = await _case(async_client, world)
+    await _to_investigating(async_client, world, case_id)
+    path = f"{API}/cases/{case_id}"
+    officer, manager = world.h(world.officer), world.h(world.manager)
+
+    async def made(url: str, **body: object) -> dict[str, str]:
+        response = await async_client.post(url, headers=officer, json=body)
+        assert response.status_code in (200, 201), response.text
+        return response.json()
+
+    risk = {"kind": "residual", "severity": "C", "likelihood": 3}
+    rated = await made(f"{path}/risk-assessments", **risk)
+    action = await made(
+        f"{path}/actions",
+        title="Repair",
+        owner_user_id=str(world.officer.id),
+        due_date="2030-05-01",
+    )
+
+    async def refused(headers: dict[str, str], url: str, **body: object) -> None:
+        read = (await async_client.get(path, headers=officer)).json()
+        corrected = await async_client.patch(
+            path,
+            headers=officer,
+            json={
+                "title": f"Corrected after {read['updated_at']}",
+                "expected_updated_at": read["updated_at"],
+            },
+        )
+        assert corrected.status_code == 200, corrected.text
+        before = (await async_client.get(path, headers=officer)).json()
+        response = await async_client.post(
+            url,
+            headers=headers,
+            json=body | {"expected_case_updated_at": read["updated_at"]},
+        )
+        assert response.status_code == 409, (url, response.text)
+        assert response.json()["updated_at"] == before["updated_at"]
+        assert (await async_client.get(path, headers=officer)).json() == before
+
+    await refused(officer, f"{path}/risk-assessments", **risk)
+    await refused(
+        manager, f"{path}/risk-assessments/{rated['id']}/acceptance", note="Seen"
+    )
+    await refused(officer, f"{path}/actions/{action['id']}/status", status="done")
+    work = f"{path}/investigation"
+    await refused(manager, f"{work}/waiver", reason="Known issue")
+    await _fill(async_client, world, world.officer, case_id)
+    await refused(officer, f"{work}/submit")
+    await made(f"{work}/submit")
+    await refused(manager, f"{work}/approve")
+    await refused(manager, f"{work}/return", reason="More detail")
+
+    # With the case as it is now, the same decision goes through.
+    now = (await async_client.get(path, headers=officer)).json()["updated_at"]
+    approved = await async_client.post(
+        f"{work}/approve", headers=manager, json={"expected_case_updated_at": now}
+    )
+    assert approved.status_code == 200, approved.text

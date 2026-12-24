@@ -199,8 +199,13 @@ async def ask(
     return await client.post(
         f"{API}/budget-requests/{created.json()['id']}/submit",
         headers=auth(user),
-        json={},
+        json=seen_draft(created.json()),
     )
+
+
+def seen_draft(draft: dict[str, Any]) -> dict[str, Any]:
+    """What a submit says about the draft the person was looking at."""
+    return {"revision": draft.get("revision", 1), "round": draft["round"]}
 
 
 async def asked(
@@ -218,8 +223,16 @@ async def act(
     verb: str,
     **body: Any,
 ) -> httpx.Response:
-    """Post a verb. A decision names the step and round the caller is looking at: unless
-    the test names them, they are read from the request first, like a screen does."""
+    """Post a verb. A decision names the step and round the caller is looking at, and a
+    submit the draft: unless the test names them, they are read from the request first,
+    like a screen does."""
+    if verb == "submit" and not body:
+        seen = await read(client, user, request_id)
+        body = (
+            seen_draft(seen.json())
+            if seen.status_code == 200
+            else {"revision": 1, "round": 1}
+        )
     if verb in ("approve", "reject", "return") and "step" not in body:
         seen = await read(client, user, request_id)
         if seen.status_code == 200:

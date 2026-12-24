@@ -16,6 +16,8 @@ class WorkOrderOpen(BaseModel):
     source_kind: Literal["fleet.defect"] = "fleet.defect"
     source_id: UUID
     request_id: UUID
+    #: Rises with every request for this defect, so one that arrives late is known.
+    request_number: int
     title: str
     description: str
     place: str | None = None

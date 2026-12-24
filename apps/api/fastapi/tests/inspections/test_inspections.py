@@ -18,6 +18,7 @@ from src.organisations.models import Membership, MembershipRole, OrganisationApp
 from src.storage import uploads
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, utc_to_local
+from src.workorders import outbox_handlers  # noqa: F401  (registers the topic)
 from src.workorders import service as work_orders
 from src.workorders.models import WorkOrder, WorkOrderStatus
 from tests.factories import make_user
@@ -1445,8 +1446,13 @@ async def test_text_the_database_cannot_keep_is_refused(org: Org) -> None:
     await org.call("POST", "/findings", body, status=422)
 
 
-async def test_a_repair_that_did_not_help_goes_back_to_work(org: Org) -> None:
+@pytest.mark.parametrize("note", ["Still broken", "x" * 2000])
+async def test_a_repair_that_did_not_help_goes_back_to_work(
+    org: Org, note: str
+) -> None:
     """Through both modules: the same order, and the finding waits for new work."""
+    # The worker does this at its start; the topics are not there without it.
+    integration_events.install()
 
     async def deliver() -> None:
         await outbox.drain(
@@ -1484,14 +1490,16 @@ async def test_a_repair_that_did_not_help_goes_back_to_work(org: Org) -> None:
     await finish()
     assert (await org.call("GET", path))["awaiting_check"] is True
 
-    await org.call("POST", f"{path}/not-solved", {"note": "Still broken"})
+    await org.call("POST", f"{path}/not-solved", {"note": note})
     await org.call("POST", f"{path}/work-order")
     await deliver()
     await deliver()
     row = await order()
     assert (row.status, row.completed_by) == ("in_progress", None)
-    _, _, steps = await work_orders.details(org.db, row)
-    assert (steps[-1].what, steps[-1].reason) == ("sent_back", "Still broken")
+    _, lines, steps = await work_orders.details(org.db, row)
+    line = next(line for line in lines if line.id == steps[-1].line_id)
+    assert (steps[-1].what, steps[-1].reason) == ("sent_back", None)
+    assert (line.text, line.returned, line.author_id) == (note, True, None)
     told = await org.call("GET", path)
     assert (told["status"], told["work_order_status"]) == (
         "work_ordered",
@@ -1502,3 +1510,73 @@ async def test_a_repair_that_did_not_help_goes_back_to_work(org: Org) -> None:
     await finish()
     done = await org.call("POST", f"{path}/solve", {"note": "Checked"})
     assert done["status"] == "solved"
+
+
+@pytest.mark.parametrize("closed", ["solve", "accept"])
+async def test_a_solved_finding_does_not_hide_a_new_fault(
+    org: Org, closed: str
+) -> None:
+    """The phone had no signal and still names the fault that was closed meanwhile."""
+    known = await org.failed_finding()
+    template = (await org.call("GET", "/templates"))["data"][0]["id"]
+    inspection = await org.start(template)
+    if closed == "solve":
+        await org.call("POST", f"/findings/{known}/solve", {"note": "Filled"})
+    else:
+        await org.call("POST", f"/findings/{known}/accept", {"reason": "Hairline"})
+    fault = {
+        "result": "fail",
+        "known_finding_id": known,
+        "severity": "critical",
+        "immediate_action": "Runway closed",
+        "photo_ids": [await org.photo()],
+    }
+    await org.answer(inspection, "surface", **fault)
+    # An urgent fault is there at once, not when the round is finished.
+    [new] = (await org.call("GET", "/findings?open_only=true"))["data"]
+    assert new["id"] != known
+    assert (new["severity"], new["status"]) == ("critical", "open")
+    await org.answer(inspection, "depth", number=1)
+    done = await org.finish(inspection)
+    assert [f["id"] for f in done["findings"]] == [new["id"]]
+
+
+async def test_an_accepted_fault_at_the_same_level_stays_accepted(org: Org) -> None:
+    known = await org.failed_finding()
+    template = (await org.call("GET", "/templates"))["data"][0]["id"]
+    inspection = await org.start(template)
+    await org.call("POST", f"/findings/{known}/accept", {"reason": "Hairline"})
+    photos = [await org.photo()]
+    await org.answer(
+        inspection, "surface", result="fail", known_finding_id=known, photo_ids=photos
+    )
+    await org.answer(inspection, "depth", number=1)
+    assert (await org.finish(inspection))["findings"] == []
+
+
+async def test_a_finding_solved_before_the_finish_is_raised_at_the_finish(
+    org: Org,
+) -> None:
+    known = await org.failed_finding()
+    template = (await org.call("GET", "/templates"))["data"][0]["id"]
+    inspection = await org.start(template)
+    photos = [await org.photo()]
+    await org.answer(
+        inspection, "surface", result="fail", known_finding_id=known, photo_ids=photos
+    )
+    await org.answer(inspection, "depth", number=1)
+    await org.call("POST", f"/findings/{known}/solve", {"note": "Filled"})
+    [new] = (await org.finish(inspection))["findings"]
+    assert new["id"] != known
+
+
+async def test_each_request_for_a_finding_has_a_higher_number(org: Org) -> None:
+    finding, path = await _asked(org)
+    for _ in range(2):
+        await _hear(org, finding, "refused", None)
+        await org.call("POST", f"{path}/work-order")
+    queued = await org.db.scalars(
+        select(outbox.Outbox.payload).where(outbox.Outbox.topic == "workorders.open")
+    )
+    numbers = [m["request_number"] for m in queued if m["source_id"] == finding]
+    assert sorted(numbers) == [1, 2, 3]

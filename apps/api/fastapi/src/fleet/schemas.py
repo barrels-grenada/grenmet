@@ -87,6 +87,9 @@ class Phone(Input):
 
 class OfferReply(Input):
     loan_id: UUID
+    #: ``offer_id`` of the key as the page showed it: the same loan can be offered to
+    #: the same person twice, and an old answer is about the old offer.
+    offer_id: UUID
     client_key: UUID
     client_time: ClientTime | None = None
 
@@ -165,6 +168,7 @@ class KeyPublic(Holder):
     loan_id: UUID | None
     offered_to: UUID | None
     offered_at: UtcDateTime | None
+    offer_id: UUID | None
     offered_to_me: bool
     out_since: UtcDateTime | None
     due_back_at: UtcDateTime | None

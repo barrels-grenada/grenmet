@@ -125,8 +125,8 @@ The organisation audit retains actor ids and status changes, excluding free text
 Enqueue the outbox message `workorders.open`, which only this module reads, with the organisation id on the envelope and
 `organisation_id`, `source_kind`, `source_id`, `request_id`, `title`,
 `description`, `place`, `priority` and optional `solve_before` (a Grenada day; the
-order is due at its end), `latitude`, `longitude`, `photo_ids` and `reason` in the payload. A new request for an order that is
-done but not closed sends it back to work, with `reason` in its history. `place` may be empty or null (the order then says
+order is due at its end), `request_number`, `latitude`, `longitude`, `photo_ids` and `reason` in the payload. A new request for an order that is
+done but not closed sends it back to work; `reason` becomes a returned line of the order, which a manager can hide like any other line. `place` may be empty or null (the order then says
 "Not given"). Unknown fields are ignored. A mismatched organisation or invalid payload is
 dead-lettered. Repeat deliveries use the
 same organisation, kind and id as a single source. Automatic orders have no
@@ -158,6 +158,9 @@ The asking module makes a new `request_id` for every request:
 - A new one while the order of that source is neither closed nor cancelled is answered
   with that order, at its present status and version. From then on the order's
   messages carry the new id.
+- `request_number` rises with every request of one source. A request with a lower
+  number than one already dealt with arrived late: it is remembered and changes nothing.
+  Without a number the order of arrival counts.
 - A new one after `refused`, `cancelled` or `closed` opens a new order.
 - Without a `request_id` a source gets one order ever. After a refusal a new message
   opens it.

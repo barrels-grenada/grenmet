@@ -6,7 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { caseConflictPublicSchema } from "./caseConflictPublicSchema.js";
-import { caseVersionSchema } from "./caseVersionSchema.js";
+import { caseDecisionVersionSchema } from "./caseDecisionVersionSchema.js";
 import { investigationPublicSchema } from "./investigationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -90,9 +90,11 @@ export const casesApproveInvestigationErrorSchema = z.union([
 ]);
 
 /**
- * CaseVersion
+ * CaseDecisionVersion
+ * The version of the row that is decided, and of its case.
  */
-export const casesApproveInvestigationBodySchema = caseVersionSchema.optional();
+export const casesApproveInvestigationBodySchema =
+  caseDecisionVersionSchema.optional();
 
 export const casesApproveInvestigationPathSchema = z.object({
   case_id: casesApproveInvestigationPathCaseIdSchema,

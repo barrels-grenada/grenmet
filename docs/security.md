@@ -2,9 +2,36 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-23
 
 This guide records the current Barrels Grenada security posture and the rules that keep docs and code aligned. It is not a full organizational security policy; it is the repo-level baseline for engineers. Anonymous write paths and the account-required rule: `docs/security/account-required-audit.md`.
+
+## What we protect, and from whom
+
+This section states priorities, so that a design or a review knows what to weigh. It says nothing about how well anything is protected today.
+
+What matters most, in this order:
+
+1. **Warnings.** A false, altered, late or missing warning can cost lives.
+2. **Staff and personal data.** HR, attendance, contact and account records.
+3. **Sign-in and sessions.** Nobody acts as somebody else.
+4. **Separation of organisations.** One organisation never sees or changes another's data.
+5. **The publishing chain.** What reaches the public and partners, and the path from a code change to a release.
+6. **Backups.** Data can be restored, and a copy is as private as the original.
+
+Who we expect to face:
+
+- the curious public, trying addresses and forms;
+- a real account with more access than its job needs;
+- a former employee;
+- whoever holds a lost or stolen phone;
+- an automated scanner;
+- a poisoned dependency;
+- an instruction hidden in outside text (an issue, a comment, an email, a web page or a data feed) that a person or an agent is asked to obey.
+
+**Serious** means someone could issue, change or suppress a warning or official product; read personal data that is not theirs to read; act as another person or organisation; change what is released without its checks; or destroy data beyond recovery. A serious finding comes before other work, and its detail is kept out of this public repository.
+
+**What we knowingly accept:** public weather data and pages will be copied and republished, and the source code is public, so no protection may depend on the code being secret.
 
 ## Implemented Controls
 
@@ -130,7 +157,7 @@ The [secure development gap check](archive/ssdf-gap-check.md) compares the repos
 | Secret scan (`secret-scan.yml`) | gitleaks over only the commits a pull request or `dev` push adds; fails the run on a finding. The binary is a release download checked against a pinned SHA-256. `.gitleaks.toml` allowlists reviewed placeholders.                                                                                        | Workflow log (redacted)                                                                 |
 | Image scan                      | Trivy before publishing; see [Image vulnerability policy](#image-vulnerability-policy).                                                                                                                                                                                                                    | Security tab → Code scanning (`trivy-*`) and run artifacts                              |
 | Provenance and SBOM             | Published API, web and weather images carry BuildKit provenance and SPDX SBOM attestations in their image index. Web and weather use max-mode provenance, which records build arguments; never pass a secret as a build argument.                                                                          | `docker buildx imagetools inspect <image> --format '{{json .SBOM}}'` (or `.Provenance`) |
-| `CODEOWNERS`                    | Requests the owner's review on `.github/`, `infra/`, `scripts/production/`, auth, payments, Alembic and `packages/auth`.                                                                                                                                                                                   | Pull request reviewers                                                                  |
+| `CODEOWNERS`                    | Requests the owner's review on the locks (agent hooks and settings, rulesets, `CODEOWNERS`), the backup key list and the accepted-skip lists; the file itself is the list.                                                                                                                                 | Pull request reviewers                                                                  |
 
 Attestations are unsigned (no cosign) and nothing verifies them at deploy time
 yet. Deploys still pin the image index digest and check revision and

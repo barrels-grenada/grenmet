@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AT,
   aGrid,
   anAction,
   anInvestigation,
@@ -8,6 +9,7 @@ import {
   EVERY_KEY,
   LATER,
   ME,
+  OTHER,
 } from "@/test/safety-fixtures";
 import { seenPrint } from "./seen";
 import { standing } from "./standing";
@@ -223,6 +225,27 @@ describe("seenPrint", () => {
     expect(seenPrint(none, "whys")).toBe(seenPrint(first, "whys"));
     expect(seenPrint(none, "factors")).toBe(seenPrint(first, "factors"));
     expect(seenPrint(none, "happened")).not.toBe(seenPrint(first, "happened"));
+  });
+
+  it("tells work that was opened again and done again from the first time", () => {
+    const done = (done_at: string) =>
+      anIssue({
+        actions: [anAction({ done_at, done_by: OTHER, status: "done" })],
+        status: "actions",
+      });
+    for (const part of ["action", "stage"] as const) {
+      expect(seenPrint(done(AT), part, "caa_1")).not.toBe(
+        seenPrint(done(LATER), part, "caa_1")
+      );
+    }
+  });
+
+  it("tells an investigation that was sent in twice from the first time", () => {
+    const sent = (submitted_at: string) =>
+      investigating({ status: "submitted", submitted_at, submitted_by: OTHER });
+    for (const part of ["review", "stage"] as const) {
+      expect(seenPrint(sent(AT), part)).not.toBe(seenPrint(sent(LATER), part));
+    }
   });
 
   it("follows one action, not its neighbours", () => {

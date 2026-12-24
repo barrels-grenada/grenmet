@@ -21,6 +21,7 @@ from src.cap.leading import note_on_other_parts, part_to_tell
 from src.cap.models import CapJobEvent, CapStatus
 from src.cap.public_queries import public_latest_active
 from src.cap.schemas import CapAlertPublic
+from src.db_io import end_transaction
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils.datetime import utc_now
 
@@ -117,6 +118,8 @@ async def publish_last_known_good(
     )
     payload = json.dumps(snapshot, indent=2).encode()
     page = render_html(snapshot).encode()
+    # The alerts are read: no transaction while the two objects are written (#2842).
+    await end_transaction(session)
     try:
         await run_in_threadpool(
             storage_service.put_object,

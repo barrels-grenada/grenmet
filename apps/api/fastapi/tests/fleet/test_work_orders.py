@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from src.fleet import messages, work_orders
+from src.fleet.models import Defect
 from src.integration_events import IntegrationEvent
 from src.organisations import entitlements, service
 from src.outbox import Outbox
@@ -186,3 +187,60 @@ async def test_everybody_who_repaired_is_kept_from_releasing(
 async def test_text_the_database_cannot_keep_is_refused(w: World) -> None:
     path = await w.vehicle()
     await w.call(path + "/defects", phone(safety=False, note="Bad\x00"), code=422)
+
+
+@pytest.mark.parametrize("asked_again", [False, True])
+async def test_news_that_arrives_late_still_names_the_first_repairer(
+    w: World, monkeypatch: pytest.MonkeyPatch, asked_again: bool
+) -> None:
+    """The first completion is delivered after the send-back, or after the order was
+    cancelled and asked for again. Whoever did that repair does not release."""
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    route = "/defects/" + defect["id"]
+    first = asked = await w.call(route + "/work-order", {})
+    await reply(w, asked, 3, "cancelled" if asked_again else "in_progress")
+    if asked_again:
+        asked = await w.call(route + "/work-order", {})
+    await reply(w, first, 2, "done", repaired_by=w.owner.id)
+    row = (await w.call("/defects"))["data"][0]
+    # It names a person and moves nothing else.
+    assert row["work_order_status"] == ("requested" if asked_again else "in_progress")
+    assert row["work_order_repaired_by"] is None
+    await reply(w, asked, 4, "done", repaired_by=w.driver.id)
+    stored = await w.db.scalar(select(Defect).where(Defect.id == UUID(defect["id"])))
+    assert stored is not None
+    await w.db.refresh(stored)
+    assert sorted(entry["by"] for entry in stored.work_order_repairs) == sorted(
+        [str(w.owner.id), str(w.driver.id)]
+    )
+    await w.grant(w.driver, "workshop")
+    await w.call(route + "/repair", {"note": "Fixed"}, by=w.driver)
+    refused = await w.call(path + "/release", await w.release(path), code=409)
+    assert "You repaired this vehicle" in refused["detail"]
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+
+
+async def test_each_request_for_a_defect_has_a_higher_number(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    for _ in range(3):
+        asked = await w.call("/defects/" + defect["id"] + "/work-order", {})
+        await reply(w, asked, None, "refused")
+    queued = await w.db.scalars(
+        select(Outbox.payload).where(Outbox.topic == messages.TOPIC)
+    )
+    assert sorted(message["request_number"] for message in queued) == [1, 2, 3]

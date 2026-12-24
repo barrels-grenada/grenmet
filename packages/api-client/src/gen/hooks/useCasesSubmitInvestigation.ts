@@ -13,12 +13,12 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesSubmitInvestigation } from "../clients/casesSubmitInvestigation.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
-import type { CaseVersion } from "../models/CaseVersion.js";
+import type { CaseDecisionVersion } from "../models/CaseDecisionVersion.js";
 import type { InvestigationPublic } from "../models/InvestigationPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesSubmitInvestigationOptions = {
-  body?: CaseVersion;
+  body?: CaseDecisionVersion;
   path: {
     case_id: string;
     programme: string;

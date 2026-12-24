@@ -8,6 +8,10 @@ import type { CaseRiskKind } from "./CaseRiskKind.js";
 
 export type CaseRiskAssessmentCreate = {
   /**
+   * @description Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check.
+   */
+  expected_case_updated_at?: string | null;
+  /**
    * @description ``initial`` is before controls; ``residual`` is after them.
    */
   kind: CaseRiskKind;

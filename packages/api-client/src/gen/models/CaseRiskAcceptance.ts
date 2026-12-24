@@ -9,6 +9,10 @@ export type CaseRiskAcceptance = {
    */
   expected_updated_at?: string | null;
   /**
+   * @description Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check.
+   */
+  expected_case_updated_at?: string | null;
+  /**
    * @minLength 1
    * @maxLength 1000
    */

@@ -37,8 +37,8 @@ also need this named grant to see what keys open.
 
 Send a new UUID in `client_key` and a timestamp in `client_time` for each
 custody step except retirement, each vehicle check or defect report, and each
-block or release. For `accept`, `decline` and `withdraw`, send `client_key` and
-`loan_id`. The `client_time` is optional for these three actions. Phone times
+block or release. For `accept`, `decline` and `withdraw`, send `client_key`,
+`loan_id` and the `offer_id` the key showed. The `client_time` is optional for these three actions. Phone times
 must fall in 2020 through 2100. For 60 days after receipt, repeating
 the same request returns its original event, check or defect report. A different
 actor, action, target or payload under the same key in the organisation returns
@@ -86,7 +86,9 @@ ID when making an offer.
   clear the offer and notify the first holder. History records the intended
   recipient on `offered`, `declined` and `withdrawn` events.
 - The holder can `POST /keys/{key_id}/withdraw` to record `withdrawn` or
-  make another offer to replace the current one. A stale reply returns 409.
+  make another offer to replace the current one. Every offer has its own
+  `offer_id`, also a second one to the same colleague, so an answer to an
+  earlier offer returns 409.
 - With `fleet.keys.sign_out`, an officer acts immediately for another holder
   or when handing a key to a contractor. For a direct handover the officer
   can set or clear the deadline. A member receiving the key at the desk

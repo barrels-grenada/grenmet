@@ -13,6 +13,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 
@@ -119,6 +120,7 @@ class SendOutcome:
     #: No answer came: counted only against a browser that never had a message.
     unreached: bool = False
     error: str | None = None
+    held: bool = False
 
 
 class NoRedirectSession(requests.Session):
@@ -195,16 +197,21 @@ async def send(
     subscription: PushTarget | PushSubscription, payload: dict[str, str]
 ) -> SendOutcome:
     """Send one notification; the outcome says what happened."""
+    if recipients.held("push"):
+        return SendOutcome(ok=False, held=True, error=recipients.HELD)
     return await run_in_threadpool(_send_blocking, subscription, payload)
 
 
 async def record_outcome(
     *, session: AsyncSession, subscription: PushTarget, outcome: SendOutcome
-) -> Literal["sent", "removed", "failed"]:
+) -> Literal["sent", "removed", "failed", "held"]:
     """Update delivery state, only while the browser still has the keys the send
     used. A browser that renewed them during the send counts as failed, so the retry
     reaches it with the new keys; one that ended its subscription counts as removed.
-    A failure that does not count never removes a browser. The caller commits."""
+    A failure that does not count never removes a browser. A held send changes
+    nothing. The caller commits."""
+    if outcome.held:
+        return "held"
     target = (
         PushSubscription.id == subscription.id,
         PushSubscription.p256dh == subscription.p256dh,

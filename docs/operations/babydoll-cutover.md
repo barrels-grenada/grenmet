@@ -106,7 +106,7 @@ after the seed.
      python scripts/seed_staging_demo.py --apply --member-email <your staging account>
    ```
    The script refuses unless `ENVIRONMENT=staging`, `DEMO_SEED_ENABLED=true` and the database name ends with `_staging`,
-   is safe to repeat, writes only `demo-*@example.com` data and marks its own outbox rows done before each commit, so no mail is meant to leave (see the script docstring for the one caveat and the `drain_outbox` cadence of every 30 seconds). Bookings are found by their `[demo] <key>` notes; do not edit those notes in the studio.
+   is safe to repeat, writes only `demo-*@example.com` data and queues nothing in the outbox while it runs, so no mail leaves. The later reminders and expiry notices of the demo bookings are closed in advance. Bookings are found by their `[demo] <key>` notes; do not edit those notes in the studio.
    Run the section 3 tests against `demo-glow-studio` (storefront
    `/api/v1/bookings/public/demo-glow-studio`, studio host `bookings.staging.barrels.gd`). The demo studio has a
    deposit service (Stripe stays off in the seed; use a staging Stripe **test**
@@ -278,4 +278,4 @@ Still open:
 - **Q8.** Partly answered: staging has the bookings host
   (`bookings.staging.barrels.gd`), used for the 14 Nov 2026 test booking. Whether
   its emails reached a real inbox was not recorded (the demo seed
-  uses unreachable `example.com` addresses and silences its own outbox rows).
+  uses unreachable `example.com` addresses and queues no mail).

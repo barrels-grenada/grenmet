@@ -255,6 +255,9 @@ def test_a_layer_that_cannot_be_decoded_is_not_called_no_significant_cloud() -> 
     high = {"s3_layer1_amount": "4", "s3_layer1_form": "1", "s3_layer1_height": "57"}
     for second in (
         {"s3_layer2_amount": "3", "s3_layer2_form": "6"},  # no height
+        {"s3_layer2_form": "6", "s3_layer2_height": "13"},  # low, no amount
+        {"s3_layer2_height": "13"},
+        {"s3_layer2_form": "6"},
         # An unused height code.
         {"s3_layer2_amount": "3", "s3_layer2_form": "6", "s3_layer2_height": "52"},
     ):

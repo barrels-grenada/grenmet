@@ -370,8 +370,12 @@ def _layers(
 
 
 def _keyed_layers(workbook: SynopWorkbook) -> int:
+    """How many layers have anything keyed, complete or not."""
     return sum(
-        bool((getattr(workbook, f"s3_layer{n}_amount") or "").strip())
+        any(
+            (getattr(workbook, f"s3_layer{n}_{part}") or "").strip()
+            for part in ("amount", "form", "height")
+        )
         for n in (1, 2, 3, 4)
     )
 

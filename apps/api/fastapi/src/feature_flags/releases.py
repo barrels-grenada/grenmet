@@ -46,8 +46,15 @@ EREGISTER_KEEPS_TYPED = ReleaseSwitch(
     screen_only=True,
 )
 
+#: The Met Office's shift page, its handover and the record of what was sent (GMS Admin).
+MET_SHIFT_PAGE = ReleaseSwitch(
+    key="met-shift-page",
+    issue=4977,
+    remove_by=date(2027, 3, 19),
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
-RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (EREGISTER_KEEPS_TYPED,)
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (EREGISTER_KEEPS_TYPED, MET_SHIFT_PAGE)
 
 
 def find(key: str) -> ReleaseSwitch | None:

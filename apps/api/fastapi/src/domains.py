@@ -324,6 +324,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "aviationmet.org",
     "forecast_verification.org",
     "aviationmet.briefing_org",
+    "aviationmet.handover_org",
     "opspicture.org",
     "approvals.org",
     "inspections.org",

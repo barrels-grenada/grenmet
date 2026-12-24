@@ -70,6 +70,26 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   only, kept two years (`retain_until`, 731 days after the event); triggers refuse
   UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
   `recipient_name` is personal data GMS owns (ADR-0033).
+- **Met Office shift handover** (`handover_router.py`, `service_handover.py`,
+  `schemas_handover.py`; keys `aviationmet.handovers.{read,write,accept}`, held only by the role
+  `aviationmet-shift` and organisation admins). Separate from the ops log's handover on
+  purpose: the Met Office shares its organisation with the airport's log readers. An
+  organisation's handovers form one line under one advisory lock: a new one names the newest
+  it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no
+  fault gets lost. A correction is a new row (`corrects_id`), by the same writer, and is accepted again. Someone
+  else than the writer accepts, once. `lines` are what the web app filled in, as the signer
+  saw them; the API does not check them against the records. The facts have no end date; the
+  trigger refuses every UPDATE and DELETE with two exceptions: emptying who signed after
+  `names_until` (731 days), which the daily job `remove_handover_names` does, and taking words
+  about a person out (`POST …/removals`, key `aviationmet.handovers.remove`, organisation admins
+  only). That covers every version of the handover, its remark, and the copies of its faults and
+  actions elsewhere, and needs a `shift_handover_removal` row of the same transaction (who, when,
+  a fixed reason, in how many places; never the words). A correction says how many removals its
+  writer saw (`previous_removals`, else 409), so that removed words do not come back. The answer names the other handovers that
+  hold the same words.
+- **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): the handover's routes
+  are 404 while it is off, but not `…/removals` and not the daily `remove_handover_names`: what
+  was written while it was on can still name somebody.
 
 ## TAF lifecycle (#4101)
 

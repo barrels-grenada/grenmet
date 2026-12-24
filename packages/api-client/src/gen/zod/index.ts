@@ -131,6 +131,7 @@ export {
   analyticsOrgSetDashboardSwitchStatus422Schema,
 } from "./analyticsOrgSetDashboardSwitchSchema.js";
 export { announcementPublicSchema } from "./announcementPublicSchema.js";
+export { answeredTimeSchema } from "./answeredTimeSchema.js";
 export { answerKindSchema } from "./answerKindSchema.js";
 export { answerPropertiesAnswerEnumSchema } from "./answerPropertiesAnswerEnumSchema.js";
 export { answerPublicSchema } from "./answerPublicSchema.js";
@@ -2184,6 +2185,18 @@ export {
   aviationmetListHandoversStatus422Schema,
 } from "./aviationmetListHandoversSchema.js";
 export {
+  aviationmetListSentReportsErrorSchema,
+  aviationmetListSentReportsHeadersSchema,
+  aviationmetListSentReportsHeaderXBarrelsOrganisationSchema,
+  aviationmetListSentReportsResponseSchema,
+  aviationmetListSentReportsStatus200Schema,
+  aviationmetListSentReportsStatus400Schema,
+  aviationmetListSentReportsStatus401Schema,
+  aviationmetListSentReportsStatus403Schema,
+  aviationmetListSentReportsStatus404Schema,
+  aviationmetListSentReportsStatus422Schema,
+} from "./aviationmetListSentReportsSchema.js";
+export {
   aviationmetListSigmetCoordinationErrorSchema,
   aviationmetListSigmetCoordinationHeadersSchema,
   aviationmetListSigmetCoordinationHeaderXBarrelsOrganisationSchema,
@@ -2257,6 +2270,20 @@ export {
   aviationmetPublicAerodromeWeatherStatus422Schema,
   aviationmetPublicAerodromeWeatherStatus429Schema,
 } from "./aviationmetPublicAerodromeWeatherSchema.js";
+export {
+  aviationmetRecordSentReportBodySchema,
+  aviationmetRecordSentReportErrorSchema,
+  aviationmetRecordSentReportHeadersSchema,
+  aviationmetRecordSentReportHeaderXBarrelsOrganisationSchema,
+  aviationmetRecordSentReportResponseSchema,
+  aviationmetRecordSentReportStatus201Schema,
+  aviationmetRecordSentReportStatus400Schema,
+  aviationmetRecordSentReportStatus401Schema,
+  aviationmetRecordSentReportStatus403Schema,
+  aviationmetRecordSentReportStatus404Schema,
+  aviationmetRecordSentReportStatus409Schema,
+  aviationmetRecordSentReportStatus422Schema,
+} from "./aviationmetRecordSentReportSchema.js";
 export {
   aviationmetRemoveFromHandoverBodySchema,
   aviationmetRemoveFromHandoverErrorSchema,
@@ -8596,6 +8623,7 @@ export { foundItemPageSchema } from "./foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./foundItemPublicSchema.js";
 export { foundItemStateSchema } from "./foundItemStateSchema.js";
 export { foundItemUpdateSchema } from "./foundItemUpdateSchema.js";
+export { foundReportPublicSchema } from "./foundReportPublicSchema.js";
 export { frequencySchema } from "./frequencySchema.js";
 export { freshnessReportSchema } from "./freshnessReportSchema.js";
 export { genderSchema } from "./genderSchema.js";
@@ -15579,11 +15607,13 @@ export { registerObservationReadSchema } from "./registerObservationReadSchema.j
 export { releaseSchema } from "./releaseSchema.js";
 export { removalReasonSchema } from "./removalReasonSchema.js";
 export { repairSchema } from "./repairSchema.js";
+export { reportChannelSchema } from "./reportChannelSchema.js";
 export { reportContactSchema } from "./reportContactSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./reportCreateSchema.js";
 export { reportErasedSchema } from "./reportErasedSchema.js";
 export { reportEraseSchema } from "./reportEraseSchema.js";
+export { reportKindSchema } from "./reportKindSchema.js";
 export { reportOutcomeSchema } from "./reportOutcomeSchema.js";
 export { reportPageSchema } from "./reportPageSchema.js";
 export { reportPartStateSchema } from "./reportPartStateSchema.js";
@@ -16763,6 +16793,8 @@ export { senderRequestReceivedSchema } from "./senderRequestReceivedSchema.js";
 export { senderRequestSummarySchema } from "./senderRequestSummarySchema.js";
 export { sendObservationBodySchema } from "./sendObservationBodySchema.js";
 export { sendObservationRequestSchema } from "./sendObservationRequestSchema.js";
+export { sentReportCreateSchema } from "./sentReportCreateSchema.js";
+export { sentReportPublicSchema } from "./sentReportPublicSchema.js";
 export { serviceCalendarViewSchema } from "./serviceCalendarViewSchema.js";
 export { sessionAccessTokenResponseSchema } from "./sessionAccessTokenResponseSchema.js";
 export { sessionLoginRequestSchema } from "./sessionLoginRequestSchema.js";
@@ -16800,6 +16832,7 @@ export { shiftPatternUpdateSchema } from "./shiftPatternUpdateSchema.js";
 export { shiftPeriodSchema } from "./shiftPeriodSchema.js";
 export { shiftProductSchema } from "./shiftProductSchema.js";
 export { shiftRecordsSchema } from "./shiftRecordsSchema.js";
+export { shiftReportsPageSchema } from "./shiftReportsPageSchema.js";
 export { shiftSwapActionSchema } from "./shiftSwapActionSchema.js";
 export { shiftSwapRequestCreateSchema } from "./shiftSwapRequestCreateSchema.js";
 export { shiftSwapRequestPublicSchema } from "./shiftSwapRequestPublicSchema.js";

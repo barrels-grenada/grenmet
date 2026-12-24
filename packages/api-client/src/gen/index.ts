@@ -189,11 +189,13 @@ export { aviationmetIssueTaf } from "./clients/aviationmetIssueTaf.js";
 export { aviationmetIssueWarning } from "./clients/aviationmetIssueWarning.js";
 export { aviationmetListBriefings } from "./clients/aviationmetListBriefings.js";
 export { aviationmetListHandovers } from "./clients/aviationmetListHandovers.js";
+export { aviationmetListSentReports } from "./clients/aviationmetListSentReports.js";
 export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigmetCoordination.js";
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
 export { aviationmetPublicAerodromeWeather } from "./clients/aviationmetPublicAerodromeWeather.js";
+export { aviationmetRecordSentReport } from "./clients/aviationmetRecordSentReport.js";
 export { aviationmetRemoveFromHandover } from "./clients/aviationmetRemoveFromHandover.js";
 export { aviationmetUpdateSettings } from "./clients/aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
@@ -2362,6 +2364,12 @@ export {
   aviationmetListHandoversQueryOptions,
   useAviationmetListHandovers,
 } from "./hooks/useAviationmetListHandovers.js";
+export type { AviationmetListSentReportsQueryKey } from "./hooks/useAviationmetListSentReports.js";
+export {
+  aviationmetListSentReportsQueryKey,
+  aviationmetListSentReportsQueryOptions,
+  useAviationmetListSentReports,
+} from "./hooks/useAviationmetListSentReports.js";
 export type { AviationmetListSigmetCoordinationQueryKey } from "./hooks/useAviationmetListSigmetCoordination.js";
 export {
   aviationmetListSigmetCoordinationQueryKey,
@@ -2392,6 +2400,11 @@ export {
   aviationmetPublicAerodromeWeatherQueryOptions,
   useAviationmetPublicAerodromeWeather,
 } from "./hooks/useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetRecordSentReportMutationKey,
+  aviationmetRecordSentReportMutationOptions,
+  useAviationmetRecordSentReport,
+} from "./hooks/useAviationmetRecordSentReport.js";
 export {
   aviationmetRemoveFromHandoverMutationKey,
   aviationmetRemoveFromHandoverMutationOptions,
@@ -9112,6 +9125,7 @@ export type { AnalyticsDayCount } from "./models/AnalyticsDayCount.js";
 export type { AnalyticsEventTotal } from "./models/AnalyticsEventTotal.js";
 export type { AnnouncementPublic } from "./models/AnnouncementPublic.js";
 export type { Answer } from "./models/Answer.js";
+export type { AnsweredTime } from "./models/AnsweredTime.js";
 export type { AnswerKind } from "./models/AnswerKind.js";
 export { answerKind } from "./models/AnswerKind.js";
 export type { AnswerPropertiesAnswerEnum } from "./models/AnswerPropertiesAnswerEnum.js";
@@ -9898,6 +9912,7 @@ export type { FoundItemPublic } from "./models/FoundItemPublic.js";
 export type { FoundItemState } from "./models/FoundItemState.js";
 export { foundItemState } from "./models/FoundItemState.js";
 export type { FoundItemUpdate } from "./models/FoundItemUpdate.js";
+export type { FoundReportPublic } from "./models/FoundReportPublic.js";
 export type { Frequency } from "./models/Frequency.js";
 export type { FreshnessReport } from "./models/FreshnessReport.js";
 export type { Gender } from "./models/Gender.js";
@@ -10806,12 +10821,16 @@ export type { RemovalReason } from "./models/RemovalReason.js";
 export { removalReason } from "./models/RemovalReason.js";
 export type { Repair } from "./models/Repair.js";
 export type { Report } from "./models/Report.js";
+export type { ReportChannel } from "./models/ReportChannel.js";
+export { reportChannel } from "./models/ReportChannel.js";
 export type { ReportContact } from "./models/ReportContact.js";
 export type { ReportCreate } from "./models/ReportCreate.js";
 export type { ReportCreatePropertiesSubjectTypeEnum } from "./models/ReportCreatePropertiesSubjectTypeEnum.js";
 export { reportCreatePropertiesSubjectTypeEnum } from "./models/ReportCreatePropertiesSubjectTypeEnum.js";
 export type { ReportErase } from "./models/ReportErase.js";
 export type { ReportErased } from "./models/ReportErased.js";
+export type { ReportKind } from "./models/ReportKind.js";
+export { reportKind } from "./models/ReportKind.js";
 export type { ReportOutcome } from "./models/ReportOutcome.js";
 export { reportOutcome } from "./models/ReportOutcome.js";
 export type { ReportPage } from "./models/ReportPage.js";
@@ -11049,6 +11068,8 @@ export type { SenderRequestReceived } from "./models/SenderRequestReceived.js";
 export type { SenderRequestSummary } from "./models/SenderRequestSummary.js";
 export type { SendObservationBody } from "./models/SendObservationBody.js";
 export type { SendObservationRequest } from "./models/SendObservationRequest.js";
+export type { SentReportCreate } from "./models/SentReportCreate.js";
+export type { SentReportPublic } from "./models/SentReportPublic.js";
 export type { ServiceCalendarView } from "./models/ServiceCalendarView.js";
 export type { SessionAccessTokenResponse } from "./models/SessionAccessTokenResponse.js";
 export type { SessionLoginRequest } from "./models/SessionLoginRequest.js";
@@ -11092,6 +11113,7 @@ export type { ShiftPeriod } from "./models/ShiftPeriod.js";
 export { shiftPeriod } from "./models/ShiftPeriod.js";
 export type { ShiftProduct } from "./models/ShiftProduct.js";
 export type { ShiftRecords } from "./models/ShiftRecords.js";
+export type { ShiftReportsPage } from "./models/ShiftReportsPage.js";
 export type { ShiftSwapAction } from "./models/ShiftSwapAction.js";
 export type { ShiftSwapRequestCreate } from "./models/ShiftSwapRequestCreate.js";
 export type { ShiftSwapRequestPublic } from "./models/ShiftSwapRequestPublic.js";
@@ -11820,6 +11842,7 @@ export {
   analyticsOrgSetDashboardSwitchStatus422Schema,
 } from "./zod/analyticsOrgSetDashboardSwitchSchema.js";
 export { announcementPublicSchema } from "./zod/announcementPublicSchema.js";
+export { answeredTimeSchema } from "./zod/answeredTimeSchema.js";
 export { answerKindSchema } from "./zod/answerKindSchema.js";
 export { answerPropertiesAnswerEnumSchema } from "./zod/answerPropertiesAnswerEnumSchema.js";
 export { answerPublicSchema } from "./zod/answerPublicSchema.js";
@@ -13873,6 +13896,18 @@ export {
   aviationmetListHandoversStatus422Schema,
 } from "./zod/aviationmetListHandoversSchema.js";
 export {
+  aviationmetListSentReportsErrorSchema,
+  aviationmetListSentReportsHeadersSchema,
+  aviationmetListSentReportsHeaderXBarrelsOrganisationSchema,
+  aviationmetListSentReportsResponseSchema,
+  aviationmetListSentReportsStatus200Schema,
+  aviationmetListSentReportsStatus400Schema,
+  aviationmetListSentReportsStatus401Schema,
+  aviationmetListSentReportsStatus403Schema,
+  aviationmetListSentReportsStatus404Schema,
+  aviationmetListSentReportsStatus422Schema,
+} from "./zod/aviationmetListSentReportsSchema.js";
+export {
   aviationmetListSigmetCoordinationErrorSchema,
   aviationmetListSigmetCoordinationHeadersSchema,
   aviationmetListSigmetCoordinationHeaderXBarrelsOrganisationSchema,
@@ -13946,6 +13981,20 @@ export {
   aviationmetPublicAerodromeWeatherStatus422Schema,
   aviationmetPublicAerodromeWeatherStatus429Schema,
 } from "./zod/aviationmetPublicAerodromeWeatherSchema.js";
+export {
+  aviationmetRecordSentReportBodySchema,
+  aviationmetRecordSentReportErrorSchema,
+  aviationmetRecordSentReportHeadersSchema,
+  aviationmetRecordSentReportHeaderXBarrelsOrganisationSchema,
+  aviationmetRecordSentReportResponseSchema,
+  aviationmetRecordSentReportStatus201Schema,
+  aviationmetRecordSentReportStatus400Schema,
+  aviationmetRecordSentReportStatus401Schema,
+  aviationmetRecordSentReportStatus403Schema,
+  aviationmetRecordSentReportStatus404Schema,
+  aviationmetRecordSentReportStatus409Schema,
+  aviationmetRecordSentReportStatus422Schema,
+} from "./zod/aviationmetRecordSentReportSchema.js";
 export {
   aviationmetRemoveFromHandoverBodySchema,
   aviationmetRemoveFromHandoverErrorSchema,
@@ -20285,6 +20334,7 @@ export { foundItemPageSchema } from "./zod/foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./zod/foundItemPublicSchema.js";
 export { foundItemStateSchema } from "./zod/foundItemStateSchema.js";
 export { foundItemUpdateSchema } from "./zod/foundItemUpdateSchema.js";
+export { foundReportPublicSchema } from "./zod/foundReportPublicSchema.js";
 export { frequencySchema } from "./zod/frequencySchema.js";
 export { freshnessReportSchema } from "./zod/freshnessReportSchema.js";
 export { genderSchema } from "./zod/genderSchema.js";
@@ -27268,11 +27318,13 @@ export { registerObservationReadSchema } from "./zod/registerObservationReadSche
 export { releaseSchema } from "./zod/releaseSchema.js";
 export { removalReasonSchema } from "./zod/removalReasonSchema.js";
 export { repairSchema } from "./zod/repairSchema.js";
+export { reportChannelSchema } from "./zod/reportChannelSchema.js";
 export { reportContactSchema } from "./zod/reportContactSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./zod/reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./zod/reportCreateSchema.js";
 export { reportErasedSchema } from "./zod/reportErasedSchema.js";
 export { reportEraseSchema } from "./zod/reportEraseSchema.js";
+export { reportKindSchema } from "./zod/reportKindSchema.js";
 export { reportOutcomeSchema } from "./zod/reportOutcomeSchema.js";
 export { reportPageSchema } from "./zod/reportPageSchema.js";
 export { reportPartStateSchema } from "./zod/reportPartStateSchema.js";
@@ -28452,6 +28504,8 @@ export { senderRequestReceivedSchema } from "./zod/senderRequestReceivedSchema.j
 export { senderRequestSummarySchema } from "./zod/senderRequestSummarySchema.js";
 export { sendObservationBodySchema } from "./zod/sendObservationBodySchema.js";
 export { sendObservationRequestSchema } from "./zod/sendObservationRequestSchema.js";
+export { sentReportCreateSchema } from "./zod/sentReportCreateSchema.js";
+export { sentReportPublicSchema } from "./zod/sentReportPublicSchema.js";
 export { serviceCalendarViewSchema } from "./zod/serviceCalendarViewSchema.js";
 export { sessionAccessTokenResponseSchema } from "./zod/sessionAccessTokenResponseSchema.js";
 export { sessionLoginRequestSchema } from "./zod/sessionLoginRequestSchema.js";
@@ -28489,6 +28543,7 @@ export { shiftPatternUpdateSchema } from "./zod/shiftPatternUpdateSchema.js";
 export { shiftPeriodSchema } from "./zod/shiftPeriodSchema.js";
 export { shiftProductSchema } from "./zod/shiftProductSchema.js";
 export { shiftRecordsSchema } from "./zod/shiftRecordsSchema.js";
+export { shiftReportsPageSchema } from "./zod/shiftReportsPageSchema.js";
 export { shiftSwapActionSchema } from "./zod/shiftSwapActionSchema.js";
 export { shiftSwapRequestCreateSchema } from "./zod/shiftSwapRequestCreateSchema.js";
 export { shiftSwapRequestPublicSchema } from "./zod/shiftSwapRequestPublicSchema.js";

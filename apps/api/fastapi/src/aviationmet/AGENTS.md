@@ -87,13 +87,22 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   a fixed reason, in how many places; never the words). A correction says how many removals its
   writer saw (`previous_removals`, else 409), so that removed words do not come back. The answer names the other handovers that
   hold the same words.
+- **What left the office** (`sent_router.py`, `service_sent.py`, `report_lookup.py`; read with
+  `aviationmet.handovers.read`, recorded with `aviationmet.sent_reports.record`). METARs, SPECIs
+  and TAFs still leave by hand through another system. A job asks aviationweather.gov every
+  ten minutes what it holds of our aerodrome (`found_report`), and staff record a sending by
+  hand (`sent_report`). Neither overwrites the other, and nothing here sends a report. A wrong
+  entry gets a newer one that names it (`replaces_id`); without `sent_at` it means "not sent
+  after all". `report_lookup` holds the times in which each list answered: "not found" means nothing
+  outside of them. The TAF desk's own issue record is separate and stays so.
 - **What a handover fills in** (`GET …/shift-records`, `service_shift_records.py`, key
   `aviationmet.handovers.read`): shift staff hold no key to the products, the register or the
   roster, so this gives them states only, never a draft's text or a name. Those sources meet in
   the kernel hook `src/shift_records.py`; they are the Met Service's, so only its organisation
   (`NOTIFICATIONS_GMS_ORGANISATION_ID`) gets them. Null is "could not be read", never "nothing".
-- **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): the routes of the
-  handover and `shift-records` are 404 while it is off, but not `…/removals` and not the daily `remove_handover_names`: what
+- **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): while it is off, the
+  routes of the handover, `shift-records` and `sent-reports` are 404 and `look_for_reports`
+  asks nothing. Not behind it: `…/removals` and the daily `remove_handover_names`, because what
   was written while it was on can still name somebody.
 
 ## TAF lifecycle (#4101)

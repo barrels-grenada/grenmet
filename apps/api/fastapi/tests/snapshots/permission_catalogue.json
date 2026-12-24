@@ -328,6 +328,14 @@
       "audit_reads": false,
       "description": "Aviation met: write and correct a Met Office shift handover"
     },
+    "aviationmet.sent_reports.record": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: record that a METAR, SPECI or TAF was sent"
+    },
     "aviationmet.settings.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",

@@ -137129,6 +137129,218 @@
         }
       }
     },
+    "/api/v1/aviationmet/org/sent-reports": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Which METARs, SPECIs and TAFs left the office",
+        "description": "The last two days: what aviationweather.gov showed of our aerodrome, and what staff recorded as sent. Not found means something only where the site answered: a METAR or SPECI in the day before a time in `metar_answered`, a TAF inside one in `taf_answered`.",
+        "operationId": "aviationmetListSentReports",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftReportsPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Record that a report was sent",
+        "description": "Says when a METAR, SPECI or TAF was sent, and how. It sends nothing. A wrong entry is not edited: a new one names it in `replaces_id`, with the right time or with none when the report was not sent after all.",
+        "operationId": "aviationmetRecordSentReport",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentReportCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentReportPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/opspicture/org/picture": {
       "get": {
         "tags": [
@@ -147194,6 +147406,27 @@
           "client_time"
         ],
         "title": "AnswerSend"
+      },
+      "AnsweredTime": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last"
+        ],
+        "title": "AnsweredTime",
+        "description": "A time without a pause in which the public site answered."
       },
       "ApiError": {
         "properties": {
@@ -175868,6 +176101,60 @@
         "type": "object",
         "title": "FoundItemUpdate",
         "description": "Only the fields sent are changed; none may be null."
+      },
+      "FoundReportPublic": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "for_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "For At"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "found_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Found At"
+          },
+          "unreadable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreadable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "for_at",
+          "text",
+          "received_at",
+          "found_at",
+          "unreadable"
+        ],
+        "title": "FoundReportPublic"
       },
       "Frequency": {
         "properties": {
@@ -211666,6 +211953,15 @@
         ],
         "title": "Report"
       },
+      "ReportChannel": {
+        "type": "string",
+        "enum": [
+          "edis",
+          "atc",
+          "other"
+        ],
+        "title": "ReportChannel"
+      },
       "ReportContact": {
         "properties": {
           "name": {
@@ -211801,6 +212097,16 @@
         ],
         "title": "ReportErased",
         "description": "What removal did, and nothing of the report: the key to delete is not the key to\nread. ``case_text_removed`` is null without a case, true when nothing of the report\nis left in the case, false when the case's text is no longer what sorting wrote: it\nstays, so look at it."
+      },
+      "ReportKind": {
+        "type": "string",
+        "enum": [
+          "METAR",
+          "SPECI",
+          "TAF"
+        ],
+        "title": "ReportKind",
+        "description": "The aviation reports that the Met Office sends out by hand."
       },
       "ReportOutcome": {
         "type": "string",
@@ -219925,6 +220231,127 @@
         ],
         "title": "SenderRequestSummary"
       },
+      "SentReportCreate": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "for_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "For At",
+            "description": "Which report: the hour of a METAR, the time of a SPECI, or the start of a TAF's validity"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/ReportChannel",
+            "default": "edis"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At",
+            "description": "Null only in a correction: it was not sent after all"
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id",
+            "description": "The newest entry for this report and channel that the writer saw, or null when there was none. A newer one is a 409."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "for_at",
+          "sent_at",
+          "replaces_id"
+        ],
+        "title": "SentReportCreate"
+      },
+      "SentReportPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          },
+          "for_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "For At"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/ReportChannel"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "for_at",
+          "channel",
+          "sent_at",
+          "created_at",
+          "created_by_name",
+          "replaces_id"
+        ],
+        "title": "SentReportPublic"
+      },
       "ServiceCalendarView": {
         "properties": {
           "id": {
@@ -221538,6 +221965,51 @@
         ],
         "title": "ShiftRecords",
         "description": "What the handover fills in: where each record stands, never a draft's text or a\nname. Null: that source could not be read, or belongs to another organisation."
+      },
+      "ShiftReportsPage": {
+        "properties": {
+          "metar_answered": {
+            "items": {
+              "$ref": "#/components/schemas/AnsweredTime"
+            },
+            "type": "array",
+            "title": "Metar Answered"
+          },
+          "taf_answered": {
+            "items": {
+              "$ref": "#/components/schemas/AnsweredTime"
+            },
+            "type": "array",
+            "title": "Taf Answered"
+          },
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/FoundReportPublic"
+            },
+            "type": "array",
+            "title": "Found"
+          },
+          "sent": {
+            "items": {
+              "$ref": "#/components/schemas/SentReportPublic"
+            },
+            "type": "array",
+            "title": "Sent"
+          },
+          "can_record": {
+            "type": "boolean",
+            "title": "Can Record"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metar_answered",
+          "taf_answered",
+          "found",
+          "sent",
+          "can_record"
+        ],
+        "title": "ShiftReportsPage"
       },
       "ShiftSwapAction": {
         "properties": {

@@ -536,6 +536,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "aviationmet.handovers.read",
                 "aviationmet.handovers.write",
                 "aviationmet.handovers.accept",
+                "aviationmet.sent_reports.record",
             }
         ),
         # Ops picture (ADR-0079). Readers see the organisation's current picture.

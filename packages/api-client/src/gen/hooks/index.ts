@@ -943,6 +943,12 @@ export {
   aviationmetListHandoversQueryOptions,
   useAviationmetListHandovers,
 } from "./useAviationmetListHandovers.js";
+export type { AviationmetListSentReportsQueryKey } from "./useAviationmetListSentReports.js";
+export {
+  aviationmetListSentReportsQueryKey,
+  aviationmetListSentReportsQueryOptions,
+  useAviationmetListSentReports,
+} from "./useAviationmetListSentReports.js";
 export type { AviationmetListSigmetCoordinationQueryKey } from "./useAviationmetListSigmetCoordination.js";
 export {
   aviationmetListSigmetCoordinationQueryKey,
@@ -973,6 +979,11 @@ export {
   aviationmetPublicAerodromeWeatherQueryOptions,
   useAviationmetPublicAerodromeWeather,
 } from "./useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetRecordSentReportMutationKey,
+  aviationmetRecordSentReportMutationOptions,
+  useAviationmetRecordSentReport,
+} from "./useAviationmetRecordSentReport.js";
 export {
   aviationmetRemoveFromHandoverMutationKey,
   aviationmetRemoveFromHandoverMutationOptions,

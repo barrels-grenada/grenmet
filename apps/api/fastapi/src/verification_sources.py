@@ -40,7 +40,7 @@ class PeriodRefused(AppException):
 @dataclass(frozen=True)
 class ForecastDay:
     """The forecast for one day as it stood before that day began. The day runs from
-    07:00 to 07:00, so its minimum is that of the night after it."""
+    07:00 to 07:00, and its minimum is the lowest in those 24 hours."""
 
     day: date
     product_id: str
@@ -68,7 +68,7 @@ class ObservedDay:
 
     day: date
     max_c: Decimal | None
-    #: Of the night that ends on the day.
+    #: The lowest of the night that ends on the day, 18:00 to 07:00.
     min_c: Decimal | None
     #: The rainfall in millimetres from 08:00 of the day to 08:00 of the next;
     #: ``None`` when none was reported.
@@ -81,6 +81,8 @@ class ObservedDay:
     wind_hours: int = 0
     #: ``None`` when no gust was keyed: that is not a day without gusts.
     gust_kt: Decimal | None = None
+    #: The lowest from 07:00 of the day to 07:00 of the next.
+    day_min_c: Decimal | None = None
 
 
 @dataclass(frozen=True)

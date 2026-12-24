@@ -16,7 +16,7 @@ const RE_DAILY = /^Daily forecast/u;
 const RE_MAXIMUM = /^Maximum/u;
 const RE_TONIGHT = /^Minimum, Tonight/u;
 const ONLY_40 = /^40$/u;
-const RE_NIGHT = /^Minimum, night after/u;
+const RE_NIGHT = /^Minimum, 7 AM/u;
 const RE_SHARED = /share 23 of 24/u;
 const RE_WINDOW = /Window/u;
 const BASE = "http://localhost";
@@ -236,7 +236,7 @@ describe("VerificationDesk", () => {
       "Day",
       "Max °C (forecast / observed)",
       "Max error (°C)",
-      "Min °C, night after (forecast / observed)",
+      "Min °C, 7 AM to 7 AM (forecast / observed)",
       "Min error (°C)",
       "Tonight min °C (forecast / observed)",
       "Highest wind kt (forecast / observed)",

@@ -23,8 +23,8 @@ RAIN_DAY_MM = Decimal("0.2")
 #: Number of the rules a row is scored with. Raise it when what is compared changes:
 #: the nightly job then scores every older day again. 1: rain counted for the day it
 #: was read, and the minimum was that of the night before the day. 2: rain counted for
-#: the 24 hours before the reading, the minimum of the night after the day, the night
-#: before it scored by itself; wind and persistence stored.
+#: the 24 hours before the reading, the minimum is the lowest of the day's own 24
+#: hours, the night before it scored by itself; wind and persistence stored.
 METHOD = 2
 #: Temperature within this of the observation counts as right (WMO/TD-No. 1023, 4.3.1).
 TEMPERATURE_WITHIN_C = 2.0
@@ -65,13 +65,12 @@ def _error(forecast: Decimal | None, observed: Decimal | None) -> Decimal | None
     return None if forecast is None or observed is None else abs(forecast - observed)
 
 
-def score_day(
-    forecast: ForecastDay, observed: ObservedDay | None, night_after: Decimal | None
-) -> DayScore:
-    """``night_after`` is the minimum of the night that follows the day."""
+def score_day(forecast: ForecastDay, observed: ObservedDay | None) -> DayScore:
     return DayScore(
         max_abs_error_c=_error(forecast.max_c, observed.max_c if observed else None),
-        min_abs_error_c=_error(forecast.min_c, night_after),
+        min_abs_error_c=_error(
+            forecast.min_c, observed.day_min_c if observed else None
+        ),
         rain_outcome=rain_outcome(
             forecast.rain_expected, observed.rain_mm if observed else None
         ),

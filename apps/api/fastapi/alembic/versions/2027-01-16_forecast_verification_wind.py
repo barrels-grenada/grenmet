@@ -33,6 +33,7 @@ COLUMNS: tuple[tuple[str, sa.types.TypeEngine[object]], ...] = (
     ("observed_gust_kt", _KNOTS),
     ("persistence_max_c", _CELSIUS),
     ("persistence_min_c", _CELSIUS),
+    ("persistence_tonight_min_c", _CELSIUS),
     ("persistence_rain", sa.Boolean()),
     ("persistence_wind_max_kt", _KNOTS),
 )

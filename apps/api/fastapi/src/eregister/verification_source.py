@@ -6,9 +6,20 @@ verification module reads the register without importing eRegister.
 Only ``accepted`` SYNOP readings count: a draft, pending, rejected or
 superseded reading is not an approved record. The day is the Grenada calendar
 day of the reading. The extremes are the recorded section 3 maximum and
-minimum (items 39-42), read from 14:00 and 08:00 on: the groups of the earlier
-main hours repeat those of the day before. An hourly air temperature never stands
-in for them, and a day with no recorded extreme has none, not a guess. Rainfall is the 24 hour
+minimum (items 39-42). The maximum is read from 14:00 on: the groups of the earlier
+main hours repeat that of the day before. A day with no recorded extreme has none:
+an hourly air temperature never stands in for it. Two minima are given:
+
+- Of the night that ends on the day, 18:00 to 07:00: the minimum in the report of 08:00
+  (12 UTC), or a lower hourly temperature of the night.
+- Of the 24 hours that begin on the day, 07:00 to 07:00: the minimum in the report of
+  08:00 the next morning, or a lower value of those hours: an hourly temperature, or
+  the minimum of the reports of 20:00 and 02:00. These look back 18 and 24 hours, so
+  they count only when they are below that of 08:00 the same morning, which means
+  that they came after it.
+
+The periods of the reports are those of WMO Region IV: 12 hours at 12 UTC, 18 at 00
+UTC, 24 at 06 UTC. Rainfall is the 24 hour
 total of the section 3 group, reported once a day at 12 UTC (08:00 in Grenada). It
 covers the 24 hours before, so it belongs to the day before the report: 08:00 of that
 day to 08:00 of the next. A total in a report of another hour has no known period and
@@ -84,13 +95,25 @@ def _decimal(value: float | None) -> Decimal | None:
 
 #: The reading of 08:00 is the first of a day that begins at 07:00: a reading tells of
 #: the ten minutes before it.
-WIND_DAY_FROM = timedelta(hours=8)
+DAY_FROM = timedelta(hours=8)
+#: The local hours of the reports that carry a minimum: 12, 00 and 06 UTC.
+MORNING_REPORT = 8
+EVENING_REPORT = 20
+NIGHT_REPORT = 2
+#: The first reading of a night that begins at 18:00, and the last of one that ends at 07:00.
+NIGHT_FROM = 19
+NIGHT_TO = 7
 
 
 @dataclass
 class _Day:
     highest: list[float] = field(default_factory=list)
-    lowest: list[float] = field(default_factory=list)
+    #: The minimum in the report of 08:00, and in those of 20:00 and 02:00 after it.
+    morning_low: float | None = None
+    later_lows: list[float] = field(default_factory=list)
+    #: Hourly temperatures of the night that ends on the day, and of the 24 hours from 07:00.
+    night_air: list[float] = field(default_factory=list)
+    day_air: list[float] = field(default_factory=list)
     rain: list[float] = field(default_factory=list)
     #: Hour to its wind: direction (none when calm or variable), knots.
     winds: dict[int, tuple[int | None, int]] = field(default_factory=dict)
@@ -107,13 +130,29 @@ def _direction(winds: list[tuple[int | None, int]]) -> int | None:
     return round(math.degrees(math.atan2(east, north))) % 360 or 360
 
 
-def _observed(day: date, seen: _Day) -> ObservedDay:
+def _night_low(night: _Day) -> float | None:
+    if night.morning_low is None:
+        return None
+    return min([night.morning_low, *night.night_air])
+
+
+def _day_low(seen: _Day, following: _Day) -> float | None:
+    """The lowest from 07:00 to 07:00; ``None`` without the report of the next morning."""
+    if following.morning_low is None:
+        return None
+    before = seen.morning_low
+    later = [low for low in seen.later_lows if before is not None and low < before]
+    return min([following.morning_low, *seen.day_air, *later])
+
+
+def _observed(day: date, seen: _Day, following: _Day) -> ObservedDay:
     winds = list(seen.winds.values())
     speeds = [speed for _, speed in winds]
     return ObservedDay(
         day=day,
         max_c=_decimal(max(seen.highest, default=None)),
-        min_c=_decimal(min(seen.lowest, default=None)),
+        min_c=_decimal(_night_low(seen)),
+        day_min_c=_decimal(_day_low(seen, following)),
         rain_mm=_decimal(max(seen.rain, default=None)),
         wind_max_kt=_decimal(max(speeds, default=None)),
         wind_mean_kt=_decimal(sum(speeds) / len(speeds)) if speeds else None,
@@ -134,8 +173,9 @@ async def observed_days(station: str, first: date, last: date) -> list[ObservedD
     if session is None:
         await cron_monitor.missing_database("score_forecasts", "EREGISTER_DATABASE_URL")
         return []
-    start = _local_midnight(first) - public.EARLY
-    # The rain of the last day is in the report of the next morning.
+    # The night that ends on the first day begins the evening before.
+    start = _local_midnight(first) - timedelta(hours=6) - public.EARLY
+    # The rain and the minimum of the last day are in the report of the next morning.
     stop = _local_midnight(last + timedelta(days=2))
     days: dict[date, _Day] = defaultdict(_Day)
     async with session:
@@ -144,7 +184,11 @@ async def observed_days(station: str, first: date, last: date) -> list[ObservedD
         )
         for row in rows.mappings():
             _add(days, row["observed_at"], _workbook(row["wb"]))
-    return [_observed(day, days[day]) for day in sorted(days) if first <= day <= last]
+    return [
+        _observed(day, days[day], days.get(day + timedelta(days=1), _Day()))
+        for day in sorted(days)
+        if first <= day <= last
+    ]
 
 
 def _add(days: dict[date, _Day], at: datetime, workbook: dict[str, Any]) -> None:
@@ -153,22 +197,39 @@ def _add(days: dict[date, _Day], at: datetime, workbook: dict[str, Any]) -> None
     highest = public.temperature(_text(workbook, "s3_max_temp"))
     if highest is not None and public.is_todays(at, midnight, public.HIGHEST_FROM):
         today.highest.append(highest)
-    lowest = public.temperature(_text(workbook, "s3_min_temp"))
-    if lowest is not None and public.is_todays(at, midnight, public.LOWEST_FROM):
-        today.lowest.append(lowest)
     rain = public.rain_24h_mm(_text(workbook, "s3_rainfall_24h"))
     rain_day = _rain_day(at)
     if rain is not None and rain_day is not None:
         days[rain_day].rain.append(rain)
     # The report of an hour can be stored a few minutes before it.
     hour = at.astimezone(UTC) + public.EARLY + public.GRENADA_OFFSET
-    wind_day = days[(hour - WIND_DAY_FROM).date()]
+    from_seven = days[(hour - DAY_FROM).date()]
+    _add_temperatures(days, from_seven, hour, workbook)
     _, direction, speed = public.wind(workbook)
     if speed is not None:
-        wind_day.winds[hour.hour] = (direction, speed)
+        from_seven.winds[hour.hour] = (direction, speed)
     gust, _ = public.gust(workbook)
     if gust is not None:
-        wind_day.gusts.append(gust)
+        from_seven.gusts.append(gust)
+
+
+def _add_temperatures(
+    days: dict[date, _Day], from_seven: _Day, hour: datetime, workbook: dict[str, Any]
+) -> None:
+    lowest = public.temperature(_text(workbook, "s3_min_temp"))
+    if lowest is not None:
+        if hour.hour == MORNING_REPORT:
+            days[hour.date()].morning_low = lowest
+        elif hour.hour in {EVENING_REPORT, NIGHT_REPORT}:
+            from_seven.later_lows.append(lowest)
+    air = public.temperature(_text(workbook, "air_temp"))
+    if air is None:
+        return
+    from_seven.day_air.append(air)
+    if hour.hour >= NIGHT_FROM:
+        days[hour.date() + timedelta(days=1)].night_air.append(air)
+    elif hour.hour <= NIGHT_TO:
+        days[hour.date()].night_air.append(air)
 
 
 def register() -> None:

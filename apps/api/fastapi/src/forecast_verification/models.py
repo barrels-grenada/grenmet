@@ -58,7 +58,7 @@ class DailyScore(Base):
     min_abs_error_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     rain_outcome: Mapped[str | None] = mapped_column(String(20))
     # The night before the day (the block Tonight of the same issue). ``observed_min_c``
-    # is the night after it, as a forecast day runs from 07:00 to 07:00.
+    # is the lowest of the day's own 24 hours, 07:00 to 07:00.
     forecast_tonight_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     observed_tonight_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     # Wind as forecast and as observed (knots, degrees it comes from).
@@ -75,6 +75,7 @@ class DailyScore(Base):
     # Persistence: what was last observed when the forecast was made.
     persistence_max_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     persistence_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
+    persistence_tonight_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     persistence_rain: Mapped[bool | None]
     persistence_wind_max_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
     #: The rules the row was scored with (``scoring.METHOD``).

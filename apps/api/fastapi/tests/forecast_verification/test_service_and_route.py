@@ -101,18 +101,19 @@ async def test_scoring_stores_errors_and_leaves_unobserved_days_open(
         _forecast(d3, "31", "24", True),
     ]
     sources.observed = [
-        _obs(TODAY, None, "24.9", None),  # the night after d1
-        _obs(d1, "30.5", None, "0"),  # rain called, none fell: false alarm
-        _obs(d2, "30", "20", "3.0"),  # rain missed; no minimum the night after
+        _obs(
+            d1, "30.5", None, "0", day_min_c=Decimal("24.9")
+        ),  # rain called, none fell: false alarm
+        _obs(d2, "30", "20", "3.0"),  # rain missed; no minimum of its 24 hours
     ]  # d3: nothing approved yet
     written = await service.score_recent(db_async, today=TODAY)
     await db_async.commit()
     assert written == 3
-    # Today is left out; its night, and two days more for persistence, are read.
+    # Today is left out; two days more are read for persistence.
     first = TODAY - timedelta(days=service.RESCORE_DAYS)
     assert sources.asked == [
         ("forecast", first, d1),
-        ("78958", first - timedelta(days=2), TODAY),
+        ("78958", first - timedelta(days=2), d1),
     ]
     stored = await _stored(db_async)
     assert stored[d1].max_abs_error_c == Decimal("0.5")
@@ -135,7 +136,7 @@ async def test_a_rerun_fills_in_a_late_approval_and_adds_no_rows(
     await service.score_recent(db_async, today=TODAY)
     await db_async.commit()
     assert (await _stored(db_async))[day].max_abs_error_c is None
-    sources.observed = [_obs(day, "29", "23", "5"), _obs(TODAY, None, "25", None)]
+    sources.observed = [_obs(day, "29", "23", "5")]
     await service.score_recent(db_async, today=TODAY)
     await db_async.commit()
     stored = await _stored(db_async)
@@ -192,9 +193,8 @@ async def _seed(db: AsyncSession, sources: Sources) -> list[date]:
         _forecast(days[3], "31", "24", False),  # not yet approved
     ]
     sources.observed = [
-        _obs(TODAY, None, "24", None),
-        _obs(days[0], "30", "26", "2"),
-        _obs(days[1], "32", None, "0"),
+        _obs(days[0], "30", "26", "2", day_min_c=Decimal(24)),
+        _obs(days[1], "32", None, "0", day_min_c=Decimal(26)),
         _obs(days[2], "31", None, "1"),
     ]
     await service.score_recent(db, today=TODAY)
@@ -318,7 +318,15 @@ async def test_a_row_keeps_wind_both_nights_and_persistence(
         )
     ]
     sources.observed = [
-        _obs(day - 2 * one, "28", "21", "0.2", wind_max_kt=Decimal(9), wind_hours=24),
+        _obs(
+            day - 2 * one,
+            "28",
+            "21",
+            "0.2",
+            wind_max_kt=Decimal(9),
+            wind_hours=24,
+            day_min_c=Decimal("20.5"),
+        ),
         _obs(day - one, "29", "22", "0", wind_max_kt=Decimal(99), wind_hours=24),
         _obs(
             day,
@@ -330,8 +338,8 @@ async def test_a_row_keeps_wind_both_nights_and_persistence(
             wind_dir_deg=100,
             wind_hours=20,
             gust_kt=Decimal(27),
+            day_min_c=Decimal(25),
         ),
-        _obs(day + one, "30", "25", None),
     ]
     await service.score_recent(db_async, today=TODAY)
     row = (await _stored(db_async))[day]
@@ -340,9 +348,10 @@ async def test_a_row_keeps_wind_both_nights_and_persistence(
         Decimal("25.0"),
     )
     assert row.min_abs_error_c == Decimal("1.0")
-    # Known in the evening before: that day's extremes, and the 24 hours of rain and
-    # wind that ended that morning.
-    assert (row.persistence_max_c, row.persistence_min_c) == (29, 22)
+    # Known in the evening before: that day's maximum and its night, and the 24 hours of
+    # minimum, rain and wind that ended that morning.
+    assert (row.persistence_max_c, row.persistence_tonight_min_c) == (29, 22)
+    assert row.persistence_min_c == Decimal("20.5")
     assert (row.persistence_rain, row.persistence_wind_max_kt) == (True, 9)
     assert (row.observed_wind_max_kt, row.observed_wind_hours) == (18, 20)
     assert (row.forecast_rain, row.rain_outcome) == (None, None)
@@ -399,14 +408,25 @@ async def test_the_measures_name_their_days(
         for day, rain in zip(days, (True, False, True, False, None), strict=True)
     ]
     seen = {"wind_mean_kt": Decimal(8), "wind_dir_deg": 100}
+    lowest = (Decimal(24), Decimal(24), Decimal(24), Decimal(24), None)
     sources.observed = [
-        _obs(day, max_c, "24", rain, wind_max_kt=Decimal(kt), wind_hours=hours, **seen)
-        for day, max_c, rain, kt, hours in zip(
+        _obs(
+            day,
+            max_c,
+            "24",
+            rain,
+            wind_max_kt=Decimal(kt),
+            wind_hours=hours,
+            day_min_c=low,
+            **seen,
+        )
+        for day, max_c, rain, kt, hours, low in zip(
             days,
             ("30", "34", "31", "30", None),
             ("1", "1", "0", "0", "3"),
             (12, 21, 15, 15, 15),
             (24, 24, 24, 24, 17),
+            lowest,
             strict=True,
         )
     ]

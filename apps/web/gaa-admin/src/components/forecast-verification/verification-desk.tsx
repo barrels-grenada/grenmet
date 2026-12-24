@@ -178,7 +178,7 @@ function Measures({ report }: { report: ForecastVerification }) {
           <tbody className="divide-y">
             <ValueRow name="Maximum" scores={m.maximum_c} unit=" °C" />
             <ValueRow
-              name="Minimum, night after the day"
+              name="Minimum, 7 AM to 7 AM"
               scores={m.minimum_c}
               unit=" °C"
             />
@@ -302,7 +302,7 @@ function Days({ days }: { days: VerificationDay[] }) {
               Max error (°C)
             </th>
             <th className="px-3 py-2 text-right" scope="col">
-              Min °C, night after (forecast / observed)
+              Min °C, 7 AM to 7 AM (forecast / observed)
             </th>
             <th className="px-3 py-2 text-right" scope="col">
               Min error (°C)

@@ -337,9 +337,53 @@ async def test_the_extremes_of_the_day_before_do_not_count(
     assert await recorded() == (None, None)
     await _reading(register, at(10, 12), s3_max_temp="330", s3_min_temp="243")
     assert await recorded() == (None, Decimal("24.3"))
-    # The report of 14:00, stored five minutes early.
-    await _reading(register, at(10, 17, 55), s3_max_temp="315", s3_min_temp="243")
+    # The report of 14:00, stored five minutes early. Its minimum is not the night's.
+    await _reading(register, at(10, 17, 55), s3_max_temp="315", s3_min_temp="220")
     assert await recorded() == (Decimal("31.5"), Decimal("24.3"))
+
+
+async def _lows(day: date = DAY) -> tuple[Decimal | None, Decimal | None]:
+    """The lowest of the night that ends on the day, and of its 24 hours from 07:00."""
+    (found,) = await register_source.observed_days("78958", day, day)
+    return found.min_c, found.day_min_c
+
+
+async def test_the_minima_of_a_night_and_of_a_day(register: AsyncSession) -> None:
+    """The night runs from 18:00 to 07:00, the day from 07:00 to 07:00."""
+    # 18:00 the evening before and 08:00: outside the night.
+    await _reading(register, at(9, 22), air_temp="200")
+    await _reading(register, at(10, 12), air_temp="245", s3_min_temp="241")
+    assert await _lows() == (Decimal("24.1"), None)
+    # 02:00 and 07:00 of the night, the second lower than the thermometer's minimum.
+    await _reading(register, at(10, 6), air_temp="244", s3_min_temp="190")
+    await _reading(register, at(10, 11), air_temp="240")
+    # The next morning closes the 24 hours.
+    await _reading(register, at(11, 12), air_temp="210", s3_min_temp="238")
+    assert await _lows() == (Decimal("24.0"), Decimal("23.8"))
+
+
+async def test_a_cold_shower_by_day_is_the_minimum_of_the_day(
+    register: AsyncSession,
+) -> None:
+    await _reading(register, at(10, 12), s3_min_temp="241")
+    await _reading(register, at(11, 12), s3_min_temp="238")
+    # The report of 02:00 looks back 24 hours: 24.1 can be that of the night before.
+    await _reading(register, at(11, 6), s3_min_temp="241")
+    assert await _lows() == (Decimal("24.1"), Decimal("23.8"))
+    # 15:00 in Grenada.
+    await _reading(register, at(10, 19), air_temp="232")
+    assert await _lows() == (Decimal("24.1"), Decimal("23.2"))
+    # The report of 20:00: lower than that morning's, so it came after it.
+    await _reading(register, at(11, 0), s3_min_temp="227")
+    assert await _lows() == (Decimal("24.1"), Decimal("22.7"))
+
+
+async def test_a_later_minimum_needs_that_of_the_morning_beside_it(
+    register: AsyncSession,
+) -> None:
+    await _reading(register, at(11, 0), s3_min_temp="227")
+    await _reading(register, at(11, 12), s3_min_temp="238")
+    assert await _lows() == (None, Decimal("23.8"))
 
 
 async def test_a_stored_value_that_is_not_text_does_not_count(

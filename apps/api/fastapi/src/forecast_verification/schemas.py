@@ -62,7 +62,7 @@ class VerificationDay(BaseModel):
     min_abs_error_c: float | None
     rain_outcome: RainOutcome | None
     #: The night before the day, from the block Tonight of the same issue. The other
-    #: minimum is that of the night after the day.
+    #: minimum is the lowest of the day's own 24 hours.
     forecast_tonight_min_c: float | None = None
     observed_tonight_min_c: float | None = None
     wind: DayWind | None = None

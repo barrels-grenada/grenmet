@@ -106,8 +106,8 @@ before midnight. A forecast day runs from 07:00 to 07:00.
 | Element | Forecast | Observation (`accepted` readings only) |
 | --- | --- | --- |
 | Maximum | `day1Max` | Recorded maximum of the day, from the 14:00 report on; an earlier one repeats the day before |
-| Minimum | `day1Min` | Recorded minimum of the night after the day: read from 08:00 the next morning |
-| Minimum of Tonight | `minTemperature` | Recorded minimum of the night before the day |
+| Minimum | `day1Min` | Lowest from 07:00 to 07:00: the minimum recorded at 08:00 the next morning, or a lower value of those hours (below) |
+| Minimum of Tonight | `minTemperature` | Lowest from 18:00 to 07:00 before the day: the minimum recorded at 08:00, or a lower hourly temperature of the night |
 | Rain, yes or no | `day1RainChance`: Medium or High, or 50 % and over, is yes | 24 hour total read at 08:00 the next morning, yes from 0.2 mm. It covers 08:00 to 08:00 and shares 23 of 24 hours with the forecast |
 | Wind speed | Upper end of the range, or the single value | Highest of the hourly readings (ten minute means) after 07:00 up to 07:00 |
 | Wind direction | `day1WindDirFrom` to `day1WindDirTo` | Mean direction of those readings, weighted by speed |
@@ -115,10 +115,15 @@ before midnight. A forecast day runs from 07:00 to 07:00.
 The range describes the stronger wind of the day and the nights are calmer, so a
 mean of 24 hours would make a good forecast look too strong. Wind counts on days
 with at least 18 approved hours, direction only above 5 knots. "Variable" and gusts
-are not scored: a gust that was not keyed is not a day without gusts. An hourly
-temperature never stands in for a recorded extreme. A side that is missing gives no
-score, never zero. The later days (2 to 4) are not scored yet; day N's minimum would
-be that of the night after day N.
+are not scored: a gust that was not keyed is not a day without gusts. 
+
+The minimum recorded at 08:00 covers 12 hours, so it does not show a cold shower of the
+afternoon. The hourly temperatures of the day count too, and so do the minima recorded
+at 20:00 (18 hours back) and 02:00 (24 hours back) when they are below that of 08:00 the
+same morning: they then came after it. Without the minimum of 08:00 there is no score:
+an hourly temperature never stands in for a recorded extreme. A side that is missing gives no
+score, never zero. The later days (2 to 4) are not scored yet; day N's
+minimum would be the lowest of day N's own 24 hours.
 
 | Measure | Definition | Source |
 | --- | --- | --- |
@@ -129,8 +134,9 @@ be that of the night after day N.
 | False alarm rate, Peirce score (Hanssen and Kuipers) | False alarms of dry days; hit rate minus that | WMO joint working group |
 | Skill against persistence | 1 minus our mean absolute error over that of persistence | ECMWF, Nurmi 2003 |
 
-Persistence is the newest that was complete in the evening of the issue: the extremes
-of that date, as the register has them in the end, and the 24 hours of rain and wind that ended that morning. Both are compared
+Persistence is the newest that was complete in the evening of the issue: the maximum
+of that date and the minimum of the night that ended on it, as the register has them in
+the end, and the 24 hours of minimum, rain and wind that ended that morning. Both are compared
 over the days that have both. Climatology needs the official normals. Each measure
 carries its number of days and is marked below 30.
 

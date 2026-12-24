@@ -34,13 +34,14 @@ def observed(
         max_c=None if max_c is None else Decimal(max_c),
         min_c=None if min_c is None else Decimal(min_c),
         rain_mm=None if rain is None else Decimal(rain),
+        day_min_c=Decimal("25.5"),
     )
 
 
 def test_errors_are_absolute_and_in_tenths() -> None:
-    scored = scoring.score_day(forecast(), observed(), Decimal("25.5"))
+    scored = scoring.score_day(forecast(), observed())
     assert scored.max_abs_error_c == Decimal("0.8")
-    # Against the night after the day, never the one before it.
+    # Against the lowest of the day's own 24 hours, never the night before it.
     assert scored.min_abs_error_c == Decimal("1.5")
     assert scored.rain_outcome is RainOutcome.HIT
 
@@ -65,13 +66,13 @@ def test_an_unknown_side_is_not_scored() -> None:
     # No reported total is not a dry day; no forecast call is not a "no".
     assert scoring.rain_outcome(True, None) is None
     assert scoring.rain_outcome(None, Decimal("5")) is None
-    gap = scoring.score_day(forecast(max_c=None), observed(rain=None), None)
+    gap = scoring.score_day(forecast(max_c=None), None)
     assert gap == scoring.DayScore(None, None, None)
 
 
 def test_no_observation_scores_nothing() -> None:
     none = scoring.DayScore(None, None, None)
-    assert scoring.score_day(forecast(), None, None) == none
+    assert scoring.score_day(forecast(), None) == none
 
 
 def test_rates_and_their_empty_denominators() -> None:

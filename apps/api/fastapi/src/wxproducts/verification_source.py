@@ -3,9 +3,9 @@
 Registered with ``src.verification_sources`` from this module's manifest, so
 the verification module reads forecasts without importing wxproducts.
 
-A forecast day runs from 07:00 to 07:00 (``validation.normalize``), so the minimum of
-Day 1 is that of the night after it. The minimum of the block Tonight
-(``minTemperature``) is that of the night before.
+A forecast day runs from 07:00 to 07:00 (``validation.normalize``), and the minimum of
+Day 1 is the lowest in those 24 hours. The minimum of the block Tonight
+(``minTemperature``) is the lowest from 18:00 to 07:00 before it (GMS, 24 December 2026).
 
 What is matched: the forecast for a Grenada day as the evening outlook of the
 day before gave it (``day1Max``, ``day1Min``, ``day1RainChance``, ``day1Wind...``). Only the

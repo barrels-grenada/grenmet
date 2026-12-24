@@ -15,8 +15,8 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 ## Invariants
 
 - The forecast matched is the evening outlook of the day before, newest revision saved before the day began (Grenada midnight); a late revision or a withdrawn product never counts.
-- Approved (`accepted`) SYNOP readings only; recorded section 3 extremes only (an hourly air temperature never stands in); a missing value is `null`, never zero and never a correct forecast.
-- A forecast day runs from 07:00 to 07:00: `min_c` is compared with the night after the day, `tonight_min_c` with the night before. The 24 hour rain of the 12 UTC report belongs to the day before the report. The register source gives the night that ends on a day; `service._row` shifts it.
+- Approved (`accepted`) SYNOP readings only; recorded section 3 extremes only (an hourly air temperature never stands in for a missing one, but a lower one of the same hours counts for a minimum); a missing value is `null`, never zero and never a correct forecast.
+- A forecast day runs from 07:00 to 07:00: `min_c` is compared with the lowest in those 24 hours (`day_min_c`), `tonight_min_c` with the lowest from 18:00 to 07:00 before it (GMS, 24 December 2026). The 24 hour rain of the 12 UTC report belongs to the day before the report.
 - No result by forecaster, and no single day outside the staff route.
 - The forecast is national, the observation one station: say so (`BASIS`), never present it as national accuracy.
 - Rain definitions are provisional until GMS approves them (`scoring.RAIN_DAY_MM`, `wxproducts/verification_source.RAIN_EXPECTED`); change them there only, with the doc.

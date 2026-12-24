@@ -52,8 +52,8 @@ BASIS = (
     "record at MBIA (78958). Scores show how the national forecast fared at the "
     "airport, not how accurate it is across Grenada. The forecast matched is the "
     "evening outlook of the day before, as last published before midnight in Grenada. "
-    "A forecast day runs from 7 AM to 7 AM: its minimum is that of the night after "
-    "it, and the minimum of Tonight that of the night before. "
+    "A forecast day runs from 7 AM to 7 AM: its minimum is the lowest in those 24 "
+    "hours, and the minimum of Tonight the lowest from 6 PM to 7 AM before it. "
     "Rain is a 24 hour total of 0.2 mm or more, read at 8 AM the next day, so it "
     "covers 8 AM to 8 AM and shares 23 of its 24 hours with the forecast; the "
     "forecast calls for rain on Medium or High, or 50 % and over (provisional until "
@@ -77,14 +77,14 @@ def _row(
     """The stored row of a day: both sides, their score and persistence.
 
     Persistence is the newest that was complete in the evening before the day: the
-    extremes of that date, as the register has them in the end, and the newest whole 24 hours of rain and wind."""
+    maximum of that date and the minimum of the night that ended on it, as the register
+    has them in the end, and the newest whole 24 hours of minimum, rain and wind."""
     none = ObservedDay(day=day.day, max_c=None, min_c=None, rain_mm=None)
     one = timedelta(days=1)
     seen = observed.get(day.day, none)
     before = observed.get(day.day - one, none)
     last_whole = observed.get(day.day - 2 * one, none)
-    night_after = observed.get(day.day + one, none).min_c
-    scored = scoring.score_day(day, seen, night_after)
+    scored = scoring.score_day(day, seen)
     # The night after yesterday is not over: its winds would be those of a part.
     wind = seen if day.day + one < today else none
     return {
@@ -102,7 +102,7 @@ def _row(
         "forecast_wind_max_kt": day.wind_max_kt,
         "forecast_gust_kt": day.gust_kt,
         "observed_max_c": seen.max_c,
-        "observed_min_c": night_after,
+        "observed_min_c": seen.day_min_c,
         "forecast_tonight_min_c": day.tonight_min_c,
         "observed_tonight_min_c": seen.min_c,
         "observed_rain_mm": seen.rain_mm,
@@ -112,7 +112,8 @@ def _row(
         "observed_wind_hours": wind.wind_hours,
         "observed_gust_kt": wind.gust_kt,
         "persistence_max_c": before.max_c,
-        "persistence_min_c": before.min_c,
+        "persistence_min_c": last_whole.day_min_c,
+        "persistence_tonight_min_c": before.min_c,
         "persistence_rain": None
         if last_whole.rain_mm is None
         else last_whole.rain_mm >= scoring.RAIN_DAY_MM,
@@ -149,11 +150,11 @@ async def score_recent(session: AsyncSession, *, today: date) -> int:
     # Both sources read other databases: no transaction stays open for them.
     await end_transaction(session)
     forecasts = await verification_sources.forecast_days(first, last)
-    # Two days more before for persistence, one more after for the night after.
+    # Two days more before, for persistence.
     observed = {
         row.day: row
         for row in await verification_sources.observed_days(
-            MBIA_STATION, first - timedelta(days=2), last + timedelta(days=1)
+            MBIA_STATION, first - timedelta(days=2), last
         )
     }
     values = [_row(forecast, observed, today=today) for forecast in forecasts]
@@ -442,7 +443,7 @@ def _measures(rows: list[DailyScore]) -> VerificationMeasures:
                 (
                     r.forecast_tonight_min_c,
                     r.observed_tonight_min_c,
-                    r.persistence_min_c,
+                    r.persistence_tonight_min_c,
                 )
                 for r in rows
             ),
@@ -506,7 +507,7 @@ async def verification(
 ) -> ForecastVerification:
     """The scored days ending ``end`` and their summary (aggregated in SQL)."""
     start = end - timedelta(days=days - 1)
-    # A row of older rules is about another night: left out until it is scored again.
+    # A row of older rules is about another period: left out until it is scored again.
     window = (
         DailyScore.station_id == MBIA_STATION,
         DailyScore.day.between(start, end),

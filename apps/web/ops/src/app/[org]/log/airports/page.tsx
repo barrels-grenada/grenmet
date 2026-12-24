@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AirportChoice } from "@/components/airport-choice";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import { airportChoices, loadLogAirports, REPORTED } from "@/lib/log-airports";
@@ -24,7 +25,7 @@ export default async function LogAirportsPage({
       what="The logs"
       words={{ "log-airport": { conflict: REPORTED } }}
     >
-      {(logs) => (
+      {({ logs, mayChange }) => (
         <>
           <a className={LINK} href={`${base}/log`}>
             Back to the ops log
@@ -35,10 +36,16 @@ export default async function LogAirportsPage({
               A log stands in the daily report of its airport. Set the airport
               before the first daily report is sent.
             </p>
+            {mayChange ? null : (
+              <p>
+                Your role can read this but not change it. A log supervisor or
+                an administrator can.
+              </p>
+            )}
           </header>
           {logs.length === 0 ? (
             <p className="text-muted-foreground">
-              There is no ops log yet. Ask an administrator.
+              There is no ops log yet. Contact Barrels support to start one.
             </p>
           ) : (
             <ul className="divide-y border-y">
@@ -47,47 +54,32 @@ export default async function LogAirportsPage({
                   <h2 className="text-lg font-semibold break-words">
                     {log.name}
                   </h2>
-                  <KeptForm
-                    action={`/api/org/${encodeURIComponent(org)}/log/${encodeURIComponent(log.id)}/airport`}
-                    className="max-w-xl space-y-3"
-                  >
-                    <input
-                      name="seen"
-                      type="hidden"
-                      value={log.airport ?? ""}
-                    />
-                    <label className="block">
-                      Airport<span className="sr-only"> of {log.name}</span>
-                      <select
-                        className={FIELD}
-                        defaultValue={log.airport ?? ""}
-                        name="airport"
-                      >
-                        {airportChoices(log.airport).map((code) => (
-                          <option key={code ?? ""} value={code ?? ""}>
-                            {airportName(code)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="flex min-h-12 items-center gap-3">
+                  {mayChange ? (
+                    <KeptForm
+                      action={`/api/org/${encodeURIComponent(org)}/log/${encodeURIComponent(log.id)}/airport`}
+                      className="max-w-xl space-y-3"
+                    >
                       <input
-                        className="size-5 shrink-0"
-                        name="confirmed"
-                        required
-                        type="checkbox"
-                        value="yes"
+                        name="seen"
+                        type="hidden"
+                        value={log.airport ?? ""}
                       />
-                      <span>
-                        This is the right airport
-                        <span className="sr-only"> for {log.name}</span>. It
-                        can’t be changed once a daily report of it is sent.
-                      </span>
-                    </label>
-                    <button className={BUTTON} type="submit">
-                      Save<span className="sr-only"> for {log.name}</span>
-                    </button>
-                  </KeptForm>
+                      <AirportChoice
+                        choices={airportChoices(log.airport).map((code) => ({
+                          code: code ?? "",
+                          name: airportName(code),
+                        }))}
+                        className={FIELD}
+                        current={log.airport ?? ""}
+                        log={log.name}
+                      />
+                      <button className={BUTTON} type="submit">
+                        Save<span className="sr-only"> for {log.name}</span>
+                      </button>
+                    </KeptForm>
+                  ) : (
+                    <p>{airportName(log.airport)}</p>
+                  )}
                 </li>
               ))}
             </ul>

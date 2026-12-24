@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+// A small load test of the staging weather site, to learn how many page views a
+// second it carries (docs/operations/storm-load-test.md). Reads only, no
+// dependencies, staging only: the address is fixed below on purpose.
+//
+//   node scripts/ops/staging-load.mjs          prints the plan, sends nothing
+//   node scripts/ops/staging-load.mjs --run    runs it (CF_ACCESS_CLIENT_ID and
+//                                              CF_ACCESS_CLIENT_SECRET must be set)
+//
+// It stops by itself: see LIMITS. Ctrl+C stops it at once. Exit code 0: every step
+// was carried; 1: a limit stopped it (a result too); 2: it could not start.
+
+import { writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import { accessHeaders } from "./staging-smoke.mjs";
+
+const SITE = "https://weather.staging.barrels.gd";
+const STAFF_PROBE = "https://api.staging.barrels.gd/api/v1/utils/ready/";
+// Staging has its own server. This only proves that live does not feel the test.
+const LIVE_PROBE = "https://weather.barrels.gd/api/health";
+
+/** What a storm visitor opens; the last one is what an open page asks by itself. */
+export const PATHS = ["/", "/alerts", "/", "/weather", "/api/alerts/version"];
+export const STEPS = [2, 5, 10, 20].map((perSecond) => ({
+  perSecond,
+  seconds: 180,
+}));
+
+export const LIMITS = {
+  /** In all. Few on purpose: each can send an error report, and staging and live share that allowance. */
+  failures: 20,
+  /** Requests waiting at the same time: the site no longer keeps up. */
+  inFlight: 60,
+  /** 95 of 100 answers in one step must be faster. Judged from 40 answers on. */
+  p95Ms: 4000,
+  /** Two slow or failed probes in a row, staff side or live. */
+  probeMs: 3000,
+  requestMs: 10_000,
+  /** The end, whatever happens. */
+  totalSeconds: 780,
+};
+
+export function percentile(values, share) {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[
+    Math.min(sorted.length - 1, Math.ceil(sorted.length * share) - 1)
+  ];
+}
+
+/** Why the test must stop now, or null. */
+export function stopReason(state) {
+  if (state.interrupted) return "stopped by hand";
+  if (state.elapsedSeconds >= LIMITS.totalSeconds) return "time is up";
+  if (state.failures >= LIMITS.failures)
+    return `${state.failures} failed requests`;
+  if (state.inFlight >= LIMITS.inFlight)
+    return `${state.inFlight} requests waiting at once`;
+  if (state.slowStaffProbes >= 2) return "the staff side of staging is slow";
+  if (state.slowLiveProbes >= 2) return "the live site is slow";
+  if (state.times.length >= 40) {
+    const p95 = percentile(state.times, 0.95);
+    if (p95 > LIMITS.p95Ms) return `95 of 100 answers took up to ${p95} ms`;
+  }
+  return null;
+}
+
+export function plan() {
+  const views = STEPS.reduce((sum, s) => sum + s.perSecond * s.seconds, 0);
+  return [
+    `Site: ${SITE}`,
+    `Steps: ${STEPS.map((s) => `${s.perSecond}/s for ${s.seconds} s`).join(", ")} (${views} requests at most)`,
+    `Stops at: ${LIMITS.failures} failures, ${LIMITS.inFlight} waiting, 95 of 100 slower than ${LIMITS.p95Ms} ms, two slow probes (staff side or live), ${LIMITS.totalSeconds} s in all`,
+  ].join("\n");
+}
+
+async function timed(url, { fetcher, headers = {} }) {
+  const started = performance.now();
+  try {
+    // A redirect is the sign-in gate: following it would send the pass elsewhere.
+    const response = await fetcher(url, {
+      headers,
+      redirect: "manual",
+      signal: AbortSignal.timeout(LIMITS.requestMs),
+    });
+    await response.arrayBuffer();
+    return {
+      ms: Math.round(performance.now() - started),
+      ok: response.status === 200,
+      status: response.status,
+    };
+  } catch (error) {
+    return {
+      ms: Math.round(performance.now() - started),
+      ok: false,
+      status: error.name,
+    };
+  }
+}
+
+export async function run({
+  fetcher = fetch,
+  headers = {},
+  log = console.log,
+  signal,
+  steps = STEPS,
+  probeEverySeconds = 10,
+} = {}) {
+  for (const path of new Set(PATHS)) {
+    const first = await timed(`${SITE}${path}`, { fetcher, headers });
+    if (!first.ok)
+      return {
+        started: false,
+        stopped: `${path} answered ${first.status}`,
+        steps: [],
+      };
+  }
+
+  const begun = performance.now();
+  const state = {
+    failures: 0,
+    inFlight: 0,
+    slowLiveProbes: 0,
+    slowStaffProbes: 0,
+    times: [],
+  };
+  const reason = () =>
+    stopReason({
+      ...state,
+      elapsedSeconds: (performance.now() - begun) / 1000,
+      interrupted: signal?.aborted ?? false,
+    });
+  const probe = async () => {
+    const [staff, live] = await Promise.all([
+      timed(STAFF_PROBE, { fetcher, headers }),
+      // Never the staging pass on a live address.
+      timed(LIVE_PROBE, { fetcher }),
+    ]);
+    const slow = ({ ms, ok }) => !ok || ms > LIMITS.probeMs;
+    state.slowStaffProbes = slow(staff) ? state.slowStaffProbes + 1 : 0;
+    state.slowLiveProbes = slow(live) ? state.slowLiveProbes + 1 : 0;
+  };
+  const view = async (path) => {
+    state.inFlight += 1;
+    const { times } = state;
+    const answer = await timed(`${SITE}${path}`, { fetcher, headers });
+    state.inFlight -= 1;
+    times.push(answer.ms);
+    if (!answer.ok) state.failures += 1;
+  };
+
+  const done = [];
+  let sent = 0;
+  let stopped = null;
+  const waiting = new Set();
+  const track = (promise) => {
+    waiting.add(promise);
+    promise.finally(() => waiting.delete(promise));
+  };
+  for (const { perSecond, seconds } of steps) {
+    state.times = [];
+    const failuresBefore = state.failures;
+    const stepBegun = performance.now();
+    let nextProbe = 0;
+    for (let index = 0; index < perSecond * seconds; index += 1) {
+      stopped = reason();
+      if (stopped) break;
+      const second = index / perSecond;
+      if (second >= nextProbe) {
+        track(probe());
+        nextProbe += probeEverySeconds;
+      }
+      track(view(PATHS[sent % PATHS.length]));
+      sent += 1;
+      const due = stepBegun + ((index + 1) / perSecond) * 1000;
+      await sleep(Math.max(0, due - performance.now()));
+    }
+    const { times } = state;
+    const step = {
+      perSecond,
+      answers: times.length,
+      failures: state.failures - failuresBefore,
+      medianMs: percentile(times, 0.5),
+      p95Ms: percentile(times, 0.95),
+      carried: stopped === null,
+    };
+    done.push(step);
+    log(JSON.stringify(step));
+    if (stopped) break;
+  }
+  await Promise.all(waiting);
+  return { started: true, stopped, sent, steps: done };
+}
+
+async function main() {
+  console.log(plan());
+  if (!process.argv.includes("--run")) {
+    console.log("Nothing was sent. Add --run to start.");
+    return;
+  }
+  const headers = accessHeaders(
+    process.env.CF_ACCESS_CLIENT_ID,
+    process.env.CF_ACCESS_CLIENT_SECRET
+  );
+  if (Object.keys(headers).length === 0) {
+    console.error("The staging pass is not set. Nothing was sent.");
+    process.exitCode = 2;
+    return;
+  }
+  const stop = new AbortController();
+  process.once("SIGINT", () => stop.abort());
+  const result = await run({ headers, signal: stop.signal });
+  const file = `staging-load-${new Date().toISOString().slice(0, 16).replace(":", "")}.json`;
+  writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+  console.log(
+    result.stopped ? `Stopped: ${result.stopped}.` : "Every step was carried."
+  );
+  console.log(`Written to ${file}`);
+  if (!result.started) process.exitCode = 2;
+  else if (result.stopped) process.exitCode = 1;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

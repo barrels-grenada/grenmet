@@ -4181,8 +4181,9 @@ private entry for a member without `opslog.entries.private`.
 ### Actions, daily report and projects (issue #1873)
 
 Same organisation header and `opslog` entitlement; one key for each step. Bundle
-`opslog-supervisor` holds them all; `opslog-report-reader` holds `opslog.entries.read`
-and `opslog.reports.read`.
+`opslog-report-writer` holds them all with `opslog.entries.read`, and is given by hand;
+`opslog-supervisor` holds none of them. `opslog-report-reader` holds
+`opslog.entries.read` and `opslog.reports.read`.
 
 - Actions are the log's open items with an owner and a last day, not a second list:
   `GET /actions` (`opslog.entries.read`; `show=unfinished|finished`, `mine`, `airport`,

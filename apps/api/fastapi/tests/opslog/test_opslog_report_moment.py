@@ -339,7 +339,7 @@ async def test_an_automatic_entry_keeps_the_key_and_airport_of_its_record(
     assert "1 line is not shown" in page
 
     # Left out while gathering, and said, when the one who prepares may not read it.
-    await _grant(db_async, world.org_id, world.writer, "opslog-supervisor")
+    await _grant(db_async, world.org_id, world.writer, "opslog-report-writer")
     third = await _start(async_client, world, airport="TGPZ", user=world.writer)
     assert "Broken fence" not in str(third)
     assert "about incidents left out" in str(_part(third, "log")["gaps"])
@@ -394,7 +394,7 @@ async def test_a_new_version_does_not_lose_a_part_unseen(
 ) -> None:
     world = await _world(db_async, apps=("opslog", "incidents"))
     await _log(async_client, world)
-    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-writer")
     draft = await _start(async_client, world)
     assert draft["cannot_send"] is None
     assert (await _send(async_client, world, draft)).status_code == 200
@@ -546,7 +546,7 @@ async def test_the_sender_is_the_last_editor(
 ) -> None:
     world = await _world(db_async)
     await _log(async_client, world)
-    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    await _grant(db_async, world.org_id, world.plain, "opslog-report-writer")
     # Made people share one name; this one must be told apart.
     world.plain.first_name = "Kim"
     await db_async.commit()

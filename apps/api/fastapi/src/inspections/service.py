@@ -4,11 +4,14 @@ import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.exceptions import AppValidationError
+from src.organisations import grants
 from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, utc_to_local
@@ -30,6 +33,8 @@ from .schemas import (
     AdHocInspection,
     Occurrence,
     OccurrenceState,
+    PlanAssignee,
+    PlanAssigneeRole,
     PlanCreate,
     PlanPublic,
     PlanUpdate,
@@ -48,6 +53,8 @@ MAX_PLANS = 200
 MAX_RANGE_DAYS = 62
 MAX_STARTED = 500
 MAX_PLACES = 100
+_INSPECT_KEY = "inspections.inspections.write"
+_PLAN_KEY = "inspections.plans.write"
 
 
 # Templates
@@ -173,6 +180,19 @@ async def create_template(
     return template.id
 
 
+def _is_saved(
+    template: Template,
+    draft: TemplateVersion,
+    body: TemplateDraftUpdate,
+    sections: list[dict[str, Any]],
+) -> bool:
+    return (
+        draft.sections == sections
+        and body.name in (None, template.name)
+        and body.description in (None, template.description)
+    )
+
+
 async def save_draft(
     session: AsyncSession,
     organisation_id: str,
@@ -180,12 +200,27 @@ async def save_draft(
     body: TemplateDraftUpdate,
 ) -> None:
     template = await get_template(session, organisation_id, template_id, lock=True)
+    sections = [s.model_dump(mode="json") for s in body.sections]
+    draft = await version_of(session, template.id, VersionStatus.DRAFT)
+    if body.based_on is not None:
+        there = draft or await version_of(session, template.id, VersionStatus.PUBLISHED)
+        assert there is not None  # a template has a draft or a published version
+        if (there.number, there.revision) != (
+            body.based_on.version,
+            body.based_on.revision,
+        ):
+            if draft is not None and _is_saved(template, draft, body, sections):
+                return  # the same save again, its answer was lost
+            raise InspectionConflictError(
+                "Somebody else saved this checklist since you opened it",
+                "draft_changed",
+                version=there.number,
+                revision=there.revision,
+            )
     if body.name is not None:
         template.name = body.name
     if body.description is not None:
         template.description = body.description
-    sections = [s.model_dump(mode="json") for s in body.sections]
-    draft = await version_of(session, template.id, VersionStatus.DRAFT)
     if draft is None:
         newest = await session.scalar(
             select(func.max(TemplateVersion.number)).where(
@@ -241,6 +276,32 @@ async def publish(
 
 
 # Plans
+
+
+async def plan_assignees(
+    session: AsyncSession, organisation_id: str
+) -> list[PlanAssignee]:
+    """The members who may do an inspection, by name."""
+    held = await grants.holders(
+        session,
+        organisation_id=organisation_id,
+        permission_keys=[_INSPECT_KEY, _PLAN_KEY],
+    )
+    people = {user_id: keys for user_id, keys in held.items() if _INSPECT_KEY in keys}
+    names = await shown_names.names_of(session, people)
+    found = [
+        PlanAssignee(
+            user_id=user_id,
+            name=names.get(user_id),
+            role=PlanAssigneeRole.SUPERVISOR
+            if _PLAN_KEY in keys
+            else PlanAssigneeRole.INSPECTOR,
+        )
+        for user_id, keys in people.items()
+    ]
+    return sorted(
+        found, key=lambda p: (p.name is None, (p.name or "").casefold(), str(p.user_id))
+    )
 
 
 def plan_public(plan: Plan) -> PlanPublic:

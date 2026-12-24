@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { sectionSchema } from "./sectionSchema.js";
+import { templateEditedSchema } from "./templateEditedSchema.js";
 
 /**
  * TemplateDraftUpdate
@@ -22,4 +23,8 @@ export const templateDraftUpdateSchema = z.object({
    * Sections
    */
   sections: z.array(sectionSchema).min(1).max(30),
+  /**
+   * Refuses the save (409 `draft_changed`) when somebody saved or published since. Without it the save replaces whatever is there.
+   */
+  based_on: z.union([templateEditedSchema, z.null().nullable()]).optional(),
 });

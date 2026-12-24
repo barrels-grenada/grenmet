@@ -15,6 +15,7 @@ export type InspectionConflict = {
   started_by?: string | null;
   needed?: Needed[] | null;
   version?: number | null;
+  revision?: number | null;
   points_added?: number | null;
   points_removed?: number | null;
 };

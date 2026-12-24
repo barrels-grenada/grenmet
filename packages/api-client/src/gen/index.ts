@@ -853,6 +853,7 @@ export { inspectionsListFindings } from "./clients/inspectionsListFindings.js";
 export { inspectionsListInspections } from "./clients/inspectionsListInspections.js";
 export { inspectionsListOccurrences } from "./clients/inspectionsListOccurrences.js";
 export { inspectionsListPlaces } from "./clients/inspectionsListPlaces.js";
+export { inspectionsListPlanAssignees } from "./clients/inspectionsListPlanAssignees.js";
 export { inspectionsListPlans } from "./clients/inspectionsListPlans.js";
 export { inspectionsListTemplates } from "./clients/inspectionsListTemplates.js";
 export { inspectionsOrderWork } from "./clients/inspectionsOrderWork.js";
@@ -5935,6 +5936,12 @@ export {
   inspectionsListPlacesQueryOptions,
   useInspectionsListPlaces,
 } from "./hooks/useInspectionsListPlaces.js";
+export type { InspectionsListPlanAssigneesQueryKey } from "./hooks/useInspectionsListPlanAssignees.js";
+export {
+  inspectionsListPlanAssigneesQueryKey,
+  inspectionsListPlanAssigneesQueryOptions,
+  useInspectionsListPlanAssignees,
+} from "./hooks/useInspectionsListPlanAssignees.js";
 export type { InspectionsListPlansQueryKey } from "./hooks/useInspectionsListPlans.js";
 export {
   inspectionsListPlansQueryKey,
@@ -10331,6 +10338,10 @@ export type { PictureSection } from "./models/PictureSection.js";
 export type { PlaceList } from "./models/PlaceList.js";
 export type { PlaceSearch } from "./models/PlaceSearch.js";
 export type { PlainSummary } from "./models/PlainSummary.js";
+export type { PlanAssignee } from "./models/PlanAssignee.js";
+export type { PlanAssigneeList } from "./models/PlanAssigneeList.js";
+export type { PlanAssigneeRole } from "./models/PlanAssigneeRole.js";
+export { planAssigneeRole } from "./models/PlanAssigneeRole.js";
 export type { PlanCreate } from "./models/PlanCreate.js";
 export type { PlanFrequency } from "./models/PlanFrequency.js";
 export { planFrequency } from "./models/PlanFrequency.js";
@@ -10963,6 +10974,7 @@ export type { TeamMemberPublic } from "./models/TeamMemberPublic.js";
 export type { TemplateCreate } from "./models/TemplateCreate.js";
 export type { TemplateDetail } from "./models/TemplateDetail.js";
 export type { TemplateDraftUpdate } from "./models/TemplateDraftUpdate.js";
+export type { TemplateEdited } from "./models/TemplateEdited.js";
 export type { TemplateList } from "./models/TemplateList.js";
 export type { TemplatePublic } from "./models/TemplatePublic.js";
 export type { TemplatePublish } from "./models/TemplatePublish.js";
@@ -22773,6 +22785,17 @@ export {
   inspectionsListPlacesStatus422Schema,
 } from "./zod/inspectionsListPlacesSchema.js";
 export {
+  inspectionsListPlanAssigneesErrorSchema,
+  inspectionsListPlanAssigneesHeadersSchema,
+  inspectionsListPlanAssigneesHeaderXBarrelsOrganisationSchema,
+  inspectionsListPlanAssigneesResponseSchema,
+  inspectionsListPlanAssigneesStatus200Schema,
+  inspectionsListPlanAssigneesStatus400Schema,
+  inspectionsListPlanAssigneesStatus401Schema,
+  inspectionsListPlanAssigneesStatus403Schema,
+  inspectionsListPlanAssigneesStatus422Schema,
+} from "./zod/inspectionsListPlanAssigneesSchema.js";
+export {
   inspectionsListPlansErrorSchema,
   inspectionsListPlansHeadersSchema,
   inspectionsListPlansHeaderXBarrelsOrganisationSchema,
@@ -26042,6 +26065,9 @@ export { pictureSectionSchema } from "./zod/pictureSectionSchema.js";
 export { placeListSchema } from "./zod/placeListSchema.js";
 export { placeSearchSchema } from "./zod/placeSearchSchema.js";
 export { plainSummarySchema } from "./zod/plainSummarySchema.js";
+export { planAssigneeListSchema } from "./zod/planAssigneeListSchema.js";
+export { planAssigneeRoleSchema } from "./zod/planAssigneeRoleSchema.js";
+export { planAssigneeSchema } from "./zod/planAssigneeSchema.js";
 export { planCreateSchema } from "./zod/planCreateSchema.js";
 export { planFrequencySchema } from "./zod/planFrequencySchema.js";
 export { planListSchema } from "./zod/planListSchema.js";
@@ -28249,6 +28275,7 @@ export { teamMemberPublicSchema } from "./zod/teamMemberPublicSchema.js";
 export { templateCreateSchema } from "./zod/templateCreateSchema.js";
 export { templateDetailSchema } from "./zod/templateDetailSchema.js";
 export { templateDraftUpdateSchema } from "./zod/templateDraftUpdateSchema.js";
+export { templateEditedSchema } from "./zod/templateEditedSchema.js";
 export { templateListSchema } from "./zod/templateListSchema.js";
 export { templatePublicSchema } from "./zod/templatePublicSchema.js";
 export { templatePublishSchema } from "./zod/templatePublishSchema.js";

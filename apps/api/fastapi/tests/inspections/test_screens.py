@@ -270,3 +270,88 @@ async def test_a_photo_follows_the_rule_of_its_inspection(
         by=raiser,
     )
     assert await opens(own, org.owner, raiser, org.viewer) == [True, True, False]
+
+
+async def test_a_draft_is_not_saved_over_somebody_elses(org: Org) -> None:
+    template = await org.template()
+    path = f"/templates/{template}"
+
+    def seen(content: dict[str, Any]) -> dict[str, int]:
+        return {"version": content["version"], "revision": content["revision"]}
+
+    async def save(name: str, based_on: Any, status: int = 200) -> dict[str, Any]:
+        body = {**DRAFT, "name": name, "based_on": based_on}
+        found = await org.call("PUT", f"{path}/draft", body, status=status)
+        return dict(found)
+
+    published = seen((await org.call("GET", path))["published"])
+    # Two people open the published checklist, which has no draft.
+    first = seen((await save("One", published))["draft"])
+    assert first["version"] == published["version"] + 1
+    refused = await save("Two", published, status=409)
+    assert (refused["code"], seen(refused)) == ("draft_changed", first)
+    # The same save again, after its answer was lost, changes nothing.
+    assert seen((await save("One", published))["draft"]) == first
+    second = seen((await save("Two", first))["draft"])
+    assert second["revision"] == first["revision"] + 1
+    refused = await save("Three", first, status=409)
+    assert (await org.call("GET", path))["name"] == "Two"
+    # Published in between, so the draft that was opened is gone.
+    await org.call("POST", f"{path}/publish", second)
+    refused = await save("Three", first, status=409)
+    assert seen(refused) == second
+    assert (await org.call("GET", path))["draft"] is None
+    # Without the field a save replaces what is there, as before.
+    await org.call("PUT", f"{path}/draft", DRAFT)
+    await org.call("PUT", f"{path}/draft", DRAFT)
+
+
+async def test_who_may_be_named_on_a_plan(org: Org) -> None:
+    supervisor = org.plain
+    supervisor.first_name, supervisor.last_name = "Another", "Name"
+    await org.db.commit()
+    await grant(org.db, org.id, supervisor, "inspections-supervisor")
+    listed = (await org.call("GET", "/plans/assignees", by=supervisor))["data"]
+    # By name; whoever only reads inspections is not in it.
+    assert listed == [
+        {"user_id": str(user.id), "name": name_of(user), "role": role}
+        for user, role in (
+            (supervisor, "supervisor"),
+            (org.owner, "supervisor"),
+            (org.inspector, "inspector"),
+        )
+    ]
+    for reader in (org.inspector, org.viewer):
+        await org.call("GET", "/plans/assignees", by=reader, status=403)
+
+
+async def test_whoever_raised_a_finding_of_a_persons_work_sees_only_their_own_photos(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(storage, "storage_service", FakeStore())
+    starter, colleague = org.inspector, org.plain
+    await grant(org.db, org.id, colleague, "inspections-inspector")
+    work = await org.start(
+        await org.template(), subject={"kind": "person_work", "name": "J. Example"}
+    )
+    org.inspector = colleague
+    own = await org.photo()
+    failing: dict[str, Any] = {"result": "fail", "raise_now": True}
+    await org.answer(work, "surface", photo_ids=[own], **failing)
+    org.inspector = starter
+    other = await org.photo()
+    await org.answer(work, "surface", photo_ids=[other], **failing)
+
+    for reader, photos in ((colleague, {own}), (starter, {own, other})):
+        (listed,) = (await org.call("GET", "/findings", by=reader))["data"]
+        (inside,) = (await org.call("GET", f"/inspections/{work}", by=reader))[
+            "findings"
+        ]
+        read = await org.call("GET", f"/findings/{listed['id']}", by=reader)
+        for finding in (listed, inside, read):
+            assert set(finding["photo_ids"]) == photos
+        for photo in (own, other):
+            answer = await org.client.get(
+                f"/api/v1/storage/files/{photo}", headers=headers_for(reader, org.id)
+            )
+            assert (answer.status_code == 200) == (photo in photos)

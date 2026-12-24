@@ -937,7 +937,9 @@ async def change_action_status(
     response_model=CaseActionPublic,
     summary="Record that an earlier owner had the action by mistake",
     description=(
-        "With a reason and by somebody else, while the action is open. The person may then verify it. Refused for the present owner and for "
+        "With a reason, while the action is open. Whoever ever owned the action or "
+        "marked it done can't say it (403); an administrator without a part in it can. "
+        "The person may then verify it. Refused for the present owner and for "
         "whoever marked the action done or owned it when it was (409)."
     ),
     operation_id="casesCorrectActionOwner",

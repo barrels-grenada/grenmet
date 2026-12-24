@@ -796,6 +796,90 @@ async def test_a_copy_given_up_leaves_no_object(
     assert set(store.objects) == {copy.object_key}
 
 
+@pytest.mark.parametrize("ended", ["hidden", "refused"])
+async def test_a_later_try_without_a_copy_removes_what_an_earlier_one_wrote(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+    ended: str,
+) -> None:
+    w = await world(db_async, async_client)
+    officer = w.owner.id
+    order_id, message_id = await _one_photo(db_async, w, store)
+    write = store.put_object
+
+    def stored_then_lost(key: str, data: bytes, **more: Any) -> None:
+        write(key, data, **more)
+        raise RuntimeError("the answer was lost")
+
+    with monkeypatch.context() as failing:
+        failing.setattr(store, "put_object", stored_then_lost)
+        await outbox.drain(db_async, only_topics=[COPY])
+    assert len(store.objects) == 1
+    line = await db_async.scalar(
+        select(WorkOrderLine).where(WorkOrderLine.order_id == order_id)
+    )
+    assert line is not None
+    if ended == "hidden":
+        await service.hide_line(
+            db_async, w.org, order_id, line.id, officer, "Wrong photo"
+        )
+    else:
+        source = await db_async.get(OrgUpload, line.source_file_id)
+        assert source is not None
+        source.status = "pending"
+    await db_async.commit()
+    later = utc_now() + timedelta(hours=2)
+    await outbox.drain(db_async, only_topics=[COPY], now=later)
+    copy = await db_async.get(outbox.Outbox, message_id, populate_existing=True)
+    assert copy is not None
+    assert copy.status == "done"
+    assert len(store.objects) == 1
+    await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=later)
+    assert store.objects == {}
+
+
+async def test_a_clean_up_that_storage_refuses_is_tried_again_the_next_day(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    _, message_id = await _one_photo(db_async, w, store)
+    # Retention has deleted the message of the copy: nobody can start it again.
+    copy = await db_async.get(outbox.Outbox, message_id)
+    assert copy is not None
+    await db_async.delete(copy)
+    _, key = uploads.object_key(
+        w.org, "workorders", photos.PURPOSE, "jpg", upload_id=message_id
+    )
+    store.put_object(key, b"x")
+    await outbox.enqueue(
+        db_async,
+        topic=photos.DISCARD_TOPIC,
+        organisation_id=w.org,
+        dedupe_key=str(message_id),
+        payload={"copy_id": str(message_id)},
+    )
+    await db_async.commit()
+
+    def down(_key: str) -> None:
+        raise RuntimeError("storage is down")
+
+    now = utc_now()
+    with monkeypatch.context() as failing:
+        failing.setattr(store, "delete_object", down)
+        for _ in range(outbox.MAX_ATTEMPTS):
+            now += timedelta(hours=2)
+            await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=now)
+    assert set(store.objects) == {key}
+    now += timedelta(days=2)
+    await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=now)
+    assert store.objects == {}
+
+
 async def test_a_copy_cut_off_by_the_end_of_the_run_is_tried_again(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,

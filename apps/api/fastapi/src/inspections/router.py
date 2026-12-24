@@ -44,6 +44,7 @@ from .schemas import (
     OccurrenceState,
     PauseChange,
     PlaceList,
+    PlanAssigneeList,
     PlanCreate,
     PlanList,
     PlanPublic,
@@ -169,8 +170,15 @@ async def _detail(
     return found
 
 
-async def _finding(session: SessionDep, finding: Finding) -> FindingPublic:
-    found = findings.public(finding)
+async def _finding(
+    session: SessionDep, context: OrgContext, finding: Finding
+) -> FindingPublic:
+    (found,) = await findings.shown(
+        session,
+        [finding],
+        viewer_id=context.user.id,
+        sees_persons=await _persons_visible(session, context),
+    )
     await fill_names(session, (found,))
     return found
 
@@ -278,7 +286,10 @@ async def read_template(
     response_model=TemplateDetail,
     status_code=status.HTTP_200_OK,
     summary="Save a template's draft",
-    description="Replaces the draft checklist; running inspections keep their version.",
+    description=(
+        "Replaces the draft checklist; running inspections keep their version. With "
+        "`based_on` a save over somebody else's is refused (409 `draft_changed`)."
+    ),
     responses=WRITE_ERRORS,
 )
 async def save_template_draft(
@@ -330,6 +341,22 @@ async def list_plans(
         session, context.organisation_id, skip=page.skip, limit=page.size
     )
     return PlanList(data=[service.plan_public(p) for p in plans], count=count)
+
+
+@router.get(
+    "/plans/assignees",
+    response_model=PlanAssigneeList,
+    status_code=status.HTTP_200_OK,
+    summary="Who may be named on a plan",
+    description="The members who may do an inspection, with name and role only.",
+    responses=READ_ERRORS,
+)
+async def list_plan_assignees(
+    *, session: SessionDep, context: PlanWriter
+) -> PlanAssigneeList:
+    return PlanAssigneeList(
+        data=await service.plan_assignees(session, context.organisation_id)
+    )
 
 
 @router.post(
@@ -632,7 +659,7 @@ async def create_finding(
         session, context.organisation_id, context.user.id, body
     )
     await session.commit()
-    return await _finding(session, finding)
+    return await _finding(session, context, finding)
 
 
 @router.get(
@@ -646,7 +673,9 @@ async def create_finding(
 async def read_finding(
     *, session: SessionDep, context: FindingReader, finding_id: RecordId
 ) -> FindingPublic:
-    return await _finding(session, await _readable(session, context, finding_id))
+    return await _finding(
+        session, context, await _readable(session, context, finding_id)
+    )
 
 
 @router.patch(
@@ -669,7 +698,7 @@ async def update_finding(
         session, context.organisation_id, finding_id, context.user.id, body
     )
     await session.commit()
-    return await _finding(session, finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -686,7 +715,7 @@ async def order_work(
     await _readable(session, context, finding_id)
     finding = await findings.order_work(session, context.organisation_id, finding_id)
     await session.commit()
-    return await _finding(session, finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -710,7 +739,7 @@ async def solve_finding(
         body.note,
     )
     await session.commit()
-    return await _finding(session, finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -733,7 +762,7 @@ async def reopen_finding(
         session, context.organisation_id, finding_id, body.note
     )
     await session.commit()
-    return await _finding(session, finding)
+    return await _finding(session, context, finding)
 
 
 @router.post(
@@ -757,7 +786,7 @@ async def accept_finding(
         body.reason,
     )
     await session.commit()
-    return await _finding(session, finding)
+    return await _finding(session, context, finding)
 
 
 @router.get(

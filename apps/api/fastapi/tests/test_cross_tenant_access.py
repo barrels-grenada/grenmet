@@ -1794,10 +1794,11 @@ async def cases_assessed(w: World) -> Params:
 async def cases_handed_on(w: World) -> Params:
     """The action of ``cases_assessed`` after its first owner passed it on."""
     params = await cases_assessed(w)
+    next_owner = await _member_with(w, w.a, "safety-officer")
     given = await w.client.patch(
         f"{API}{SAFETY}/cases/{params['case_id']}/actions/{params['action_id']}",
         headers=headers_for(w.a.owner, w.a.org_id),
-        json={"owner_user_id": str(w.a.owner.id)},
+        json={"owner_user_id": str(next_owner.id)},
     )
     assert given.status_code == 200, given.text
     return {**params, "earlier_owner_id": params["member_id"]}

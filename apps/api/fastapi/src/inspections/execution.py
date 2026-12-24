@@ -849,14 +849,16 @@ async def detail(
     _, name, version = (
         await session.execute(_listing().where(Inspection.id == inspection.id))
     ).one()
-    raised = await session.scalars(
-        select(Finding)
-        .where(
-            Finding.inspection_id == inspection.id,
-            readable(viewer_id=viewer_id, sees_persons=sees_persons),
+    raised = (
+        await session.scalars(
+            select(Finding)
+            .where(
+                Finding.inspection_id == inspection.id,
+                readable(viewer_id=viewer_id, sees_persons=sees_persons),
+            )
+            .order_by(Finding.raised_at, Finding.id)
         )
-        .order_by(Finding.raised_at, Finding.id)
-    )
+    ).all()
     corrections = await session.scalars(
         select(Correction)
         .where(Correction.inspection_id == inspection.id)
@@ -881,7 +883,9 @@ async def detail(
         replaced_answers=[
             answer_public(a, replaced=True, words=shown) for a in replaced
         ],
-        findings=[findings.public(f) for f in raised],
+        findings=await findings.shown(
+            session, raised, viewer_id=viewer_id, sees_persons=sees_persons
+        ),
         corrections=[correction_public(c, words=shown) for c in corrections],
         open_findings=await _open_findings(
             session, inspection, viewer_id=viewer_id, sees_persons=sees_persons

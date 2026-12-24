@@ -14,4 +14,8 @@ export const requestAssigneesSchema = z.object({
    * Data
    */
   data: z.array(requestAssigneeSchema),
+  /**
+   * Teams
+   */
+  teams: z.array(z.string()),
 });

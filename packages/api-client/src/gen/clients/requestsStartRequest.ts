@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { SeenForm } from "../models/SeenForm.js";
 import type { SenderRequestDetail } from "../models/SenderRequestDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -32,7 +33,7 @@ type RequestsStartRequestResponses = {
 export function requestsStartRequest<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body?: SeenForm | null;
       path: {
         request_id: string;
       };
@@ -51,6 +52,7 @@ export function requestsStartRequest<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/requests/org/requests/{request_id}/start",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

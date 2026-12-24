@@ -8017,6 +8017,8 @@ export { foundItemMatchSchema } from "./foundItemMatchSchema.js";
 export { foundItemPageSchema } from "./foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./foundItemPublicSchema.js";
 export { foundItemStateSchema } from "./foundItemStateSchema.js";
+export { foundItemStepSchema } from "./foundItemStepSchema.js";
+export { foundItemUnmatchSchema } from "./foundItemUnmatchSchema.js";
 export { foundItemUpdateSchema } from "./foundItemUpdateSchema.js";
 export { frequencySchema } from "./frequencySchema.js";
 export { freshnessReportSchema } from "./freshnessReportSchema.js";
@@ -14893,18 +14895,21 @@ export { requestDecisionSchema } from "./requestDecisionSchema.js";
 export { requestFormsPublicSchema } from "./requestFormsPublicSchema.js";
 export { requestHistoryEntrySchema } from "./requestHistoryEntrySchema.js";
 export { requestKindSchema } from "./requestKindSchema.js";
+export { requestMailStateSchema } from "./requestMailStateSchema.js";
 export { requestNoteCreateSchema } from "./requestNoteCreateSchema.js";
 export { requestPersonErasedSchema } from "./requestPersonErasedSchema.js";
 export { requestPersonExportSchema } from "./requestPersonExportSchema.js";
 export { requestPersonLookupSchema } from "./requestPersonLookupSchema.js";
 export { requestPersonRecordSchema } from "./requestPersonRecordSchema.js";
 export { requestReopenSchema } from "./requestReopenSchema.js";
+export { requestSeenSchema } from "./requestSeenSchema.js";
 export { requestSettingsPublicSchema } from "./requestSettingsPublicSchema.js";
 export { requestSettingsUpdateSchema } from "./requestSettingsUpdateSchema.js";
 export { requestStateSchema } from "./requestStateSchema.js";
 export { requestStatusLookupSchema } from "./requestStatusLookupSchema.js";
 export { requestStatusPublicSchema } from "./requestStatusPublicSchema.js";
 export { requestStatusSchema } from "./requestStatusSchema.js";
+export { requestStepSchema } from "./requestStepSchema.js";
 export {
   requestsApproveRequestBodySchema,
   requestsApproveRequestErrorSchema,
@@ -14956,6 +14961,7 @@ export {
 export {
   requestsCreateFoundItemBodySchema,
   requestsCreateFoundItemErrorSchema,
+  requestsCreateFoundItemHeaderIdempotencyKeySchema,
   requestsCreateFoundItemHeadersSchema,
   requestsCreateFoundItemHeaderXBarrelsOrganisationSchema,
   requestsCreateFoundItemResponseSchema,
@@ -14963,6 +14969,8 @@ export {
   requestsCreateFoundItemStatus400Schema,
   requestsCreateFoundItemStatus401Schema,
   requestsCreateFoundItemStatus403Schema,
+  requestsCreateFoundItemStatus404Schema,
+  requestsCreateFoundItemStatus409Schema,
   requestsCreateFoundItemStatus422Schema,
 } from "./requestsCreateFoundItemSchema.js";
 export {
@@ -15242,6 +15250,7 @@ export {
   requestsSendRequestStatus503Schema,
 } from "./requestsSendRequestSchema.js";
 export {
+  requestsStartRequestBodySchema,
   requestsStartRequestErrorSchema,
   requestsStartRequestHeadersSchema,
   requestsStartRequestHeaderXBarrelsOrganisationSchema,
@@ -15257,6 +15266,7 @@ export {
   requestsStartRequestStatus422Schema,
 } from "./requestsStartRequestSchema.js";
 export {
+  requestsUnmatchFoundItemBodySchema,
   requestsUnmatchFoundItemErrorSchema,
   requestsUnmatchFoundItemHeadersSchema,
   requestsUnmatchFoundItemHeaderXBarrelsOrganisationSchema,
@@ -16040,6 +16050,7 @@ export { sectorOutlookItemSchema } from "./sectorOutlookItemSchema.js";
 export { sectorOutlookSchema } from "./sectorOutlookSchema.js";
 export { securityProofSchema } from "./securityProofSchema.js";
 export { securitySessionPublicSchema } from "./securitySessionPublicSchema.js";
+export { seenFormSchema } from "./seenFormSchema.js";
 export { senderRequestCreateSchema } from "./senderRequestCreateSchema.js";
 export { senderRequestDetailSchema } from "./senderRequestDetailSchema.js";
 export { senderRequestPageSchema } from "./senderRequestPageSchema.js";

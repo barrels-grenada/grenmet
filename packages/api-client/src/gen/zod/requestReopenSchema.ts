@@ -4,11 +4,13 @@
  */
 
 import * as z from "zod";
+import { requestSeenSchema } from "./requestSeenSchema.js";
 
 /**
  * RequestReopen
  */
 export const requestReopenSchema = z.strictObject({
+  seen: z.union([requestSeenSchema, z.null().nullable()]).optional(),
   /**
    * Reason
    */

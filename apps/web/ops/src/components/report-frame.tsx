@@ -27,6 +27,7 @@ type Outcome<T> =
 export async function ReportFrame<T>({
   children,
   load,
+  module = "the ops log",
   org,
   path,
   title,
@@ -35,6 +36,8 @@ export async function ReportFrame<T>({
 }: {
   children: (data: T, organisationName: string) => React.ReactNode;
   load: (accessToken: string) => Promise<Outcome<T>>;
+  /** What has to be switched on for this page, for example "the ops log". */
+  module?: string;
   org: string;
   /** The page's own address, without the query. */
   path: string;
@@ -70,7 +73,7 @@ export async function ReportFrame<T>({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? `${what} are not part of your role, or the ops log is not switched on for this organisation. Ask an administrator.`
+            ? `${what} are not part of your role, or ${module} is not switched on for this organisation. Ask an administrator.`
             : `${what} could not be loaded. Try again in a moment.`}
         </p>
       )}

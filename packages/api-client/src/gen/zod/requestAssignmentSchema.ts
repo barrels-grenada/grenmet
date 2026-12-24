@@ -4,12 +4,14 @@
  */
 
 import * as z from "zod";
+import { requestSeenSchema } from "./requestSeenSchema.js";
 
 /**
  * RequestAssignment
  * A person, a team, both, or neither to clear the assignment.
  */
 export const requestAssignmentSchema = z.strictObject({
+  seen: z.union([requestSeenSchema, z.null().nullable()]).optional(),
   /**
    * Assignee User Id
    */

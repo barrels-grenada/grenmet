@@ -160,6 +160,49 @@ it waits for text that is not saved yet.
    - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
      The Now card streams, and its waiting state is a working link.
 
+11. **Requests (`/<org>/requests`, `.../<id>`):** what the public sent with the website
+   forms. The list opens on "New", with a link for each state, a choice of kind and
+   "Only what is assigned to me". A row without a person or team says "Nobody has it
+   yet". One request shows what was sent, who sent it and the history. Under each step
+   that wrote to the sender stands what became of the mail; "not sent" is bold.
+   "What to do now" holds only the steps this person may take. "Take it" assigns the
+   request to oneself and starts the work in one press. The answer has one box and two
+   buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
+   filled in for the officer: an answer, a reason and a decision are always their own.
+
+12. **Found items (`/<org>/requests/found-items`, `.../<id>`):** what is in storage, with
+   a choice of state, kind and day, and a form to record one. The day is filled with
+   today and says so; the only airport is filled; the kind of item never is. From a lost
+   property request "Look for it in the found items" opens this list on the same kind,
+   from the day it was lost, and the item offers "This is the item of the request". After
+   the match the request opens, because the sender still has to be told. The name of the
+   person who collects and the look at their photo ID are never filled in.
+
+13. **Request settings (`/<org>/requests/settings`):** one form: which forms are open on
+   the website, the airports, the teams and the days until details are removed. The text
+   above the ticks says that a ticked form is public as soon as it is saved, and opening
+   one needs a second tick that somebody reads its requests every working day. A person
+   who may only read the settings gets them as text.
+
+**How the request pages work (#1892).** For whoever changes them:
+
+- Reads are in `src/lib/requests/load.ts` and `found.ts`. Every step on a request is one
+  row of `changeRequestSchema` (`inputs.ts`), sent by `change.ts`. Every code of FastAPI
+  has its words in `words.ts`, where a missing one fails the type check.
+- A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
+- A form that decides or mails carries `seen` (the length of the history) and `writer`.
+  When somebody else did something since, nothing is sent and the text stays. One's own
+  steps do not count. `items` does the same for its found items, and the forms of an item
+  carry the match that was shown. FastAPI compares them under its lock, so two people
+  who press in the same second cannot both go through. The settings carry a print of what was shown.
+- FastAPI leaves passenger assistance out for a person who may not read it. Never say
+  here how many are left out.
+- No name or text of a request in an address, browser title, cookie or log.
+- The pages read on the server for each request and keep no client cache, so one
+  organisation's requests cannot show in another.
+- An item is matched only with `?request=<id>`, on the way from a lost property request.
+- Saving the settings opens and closes the public forms: opening one needs `staffed`.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

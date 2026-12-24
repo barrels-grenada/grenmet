@@ -69,7 +69,7 @@ type Load<T> = Promise<
 >;
 
 /** Reads for one organisation; a slug the person is not in is "not-found". */
-async function load<T>(
+export async function load<T>(
   token: string,
   slug: string,
   read: (orgId: string) => Promise<T>
@@ -111,7 +111,7 @@ const UNSURE =
   "We could not confirm whether this was saved. Your text is still here. Look at the page in a new tab before you send it again.";
 
 /** A failed write never says "not saved" when that is not known. */
-async function write(
+export async function write(
   token: string,
   slug: string,
   conflict: string,

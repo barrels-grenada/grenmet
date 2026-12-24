@@ -4,6 +4,7 @@
  */
 
 import type { FoundItemState } from "./FoundItemState.js";
+import type { FoundItemStep } from "./FoundItemStep.js";
 import type { PropertyCategory } from "./PropertyCategory.js";
 
 export type FoundItemPublic = {
@@ -28,4 +29,5 @@ export type FoundItemPublic = {
    * Format: `date-time`
    */
   created_at: string;
+  steps: FoundItemStep[];
 };

@@ -44,6 +44,10 @@ export const senderRequestSummarySchema = z.object({
    */
   assignee_user_id: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Assignee Name
+   */
+  assignee_name: z.union([z.string(), z.null().nullable()]),
+  /**
    * Team
    */
   team: z.union([z.string(), z.null().nullable()]),

@@ -62,7 +62,7 @@ organisation is 404.
 | --- | --- |
 | `GET /org/requests` (`kind`, `state`, `team`, `mine`, `page`, `size`), `GET /org/requests/{id}` | `requests.requests.read`; assistance requests also need `requests.assistance.read` |
 | `POST /org/requests/{id}/start`, `/wait` (mails a question; for passenger assistance the question must say how to answer, because the mail does not point to the contact form) | `requests.requests.progress` |
-| `GET /org/requests/{id}/assignees` (id and name of members who may open it), `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
+| `GET /org/requests/{id}/assignees` (id and name of members who may open it, and the `teams`), `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
 | `POST /org/requests/{id}/notes` (never mailed) | `requests.notes.write` |
 | `POST /org/requests/{id}/complete`, `/decline` | `requests.requests.complete`, `.decline` |
 | `POST /org/requests/{id}/approve`, `/reject` | `requests.requests.approve` |
@@ -82,8 +82,34 @@ removed a request can still be closed: nothing is mailed and the text is not sto
 Nobody decides on a request sent from their own address (409). A request of an approval kind
 cannot be approved after that removal, only refused: nobody can tell any more whose it was.
 
+Each history line of `GET /org/requests/{id}` has `mail`: `waiting`, `sent` or `not_sent`
+(dropped for a later answer, refused, or not allowed to leave), read from the delivery log.
+It is null when the step sent no mail, or the log holds nothing about it any more.
+`sent_to_sender` only says that the text was put into a mail.
+
+`steps` of a request lists what the reader may do with it now (`start`, `wait`, `assign`,
+`note`, `complete`, `decline`, `approve`, `reject`, `reopen`, `match` a found item), from their keys, the state and
+whose request it is. A found item has its own `steps` (`edit`, `match`, `unmatch`,
+`hand_over`, `dispose`), the list of items `can_add` and the settings `can_change`. A screen
+offers those; each route still decides. `assignee_name` and
+`actor_name` are names only, never an address, and null for an account without a name.
+
 Notices to staff (the site's inbox, the bell) and the organisation's history never name the
-kind, because their readers may not have `requests.assistance.read`.
+kind, because their readers may not have `requests.assistance.read`. The mail to the site's
+inbox leaves the reference out for the same reason. A reader who finds nothing new after such a
+mail can still guess that it was about assistance: accepted, because staff have to be told.
+
+A step on a request (assign, `start`, `wait`, the four that close it, `reopen`) takes `seen`: the
+number of `history` lines, `found_item_ids` and `collected_item_ids` that were shown. It is
+compared under the lock of the request, and a colleague's later step answers
+409 with nothing done; one's own does not count. A later match or hand-over always does,
+one's own too, because the history does not hold it.
+
+`POST /org/found-items` takes an `Idempotency-Key`. `unmatch` and `hand-over` take the
+`matched_request_id` that was shown (null for none at a hand-over) and answer 409 when the
+item is matched to another request now. An item taken off a request is an ordinary item
+again, also when that request's contact details were removed: whoever collects it later is
+recorded, and that name goes with the retention period.
 
 Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
 `requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without
@@ -104,6 +130,9 @@ The export holds everything stored under the address, internal notes and request
 people sent with it included. Without `requests.assistance.read` it leaves assistance
 requests out and gives their number in `assistance_left_out`. `collected_by` can name
 somebody else, who came for the item: decide on that name before you pass the export on.
-Erasing covers every kind and
-the mail to the sender of the erased requests; the organisation's other mail stays, and so
-does a request that arrives at the same moment, with its confirmation.
+A matched item that is still held is left out, and so is the log of the mail sent to the
+person about these requests.
+
+Erasing covers every kind and the mail to the sender of the erased requests; the
+organisation's other mail stays, and so does a request that arrives at the same moment,
+with its confirmation.

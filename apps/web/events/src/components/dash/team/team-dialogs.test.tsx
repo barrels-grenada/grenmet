@@ -35,6 +35,8 @@ vi.mock("next/navigation", () => ({
 
 const RE_REVIEW = /Review/u;
 const RE_NOT_HELD = /you don't hold it yourself/u;
+const RE_TWO_STEP = /only when you signed in with two-step sign-in/u;
+const RE_PRIVACY = /Requests privacy/u;
 const RE_ALREADY = /already have this role/u;
 const RE_ENDS = /23:59 UTC on 2999-01-01/u;
 const RE_SCAN = /Scan and admit tickets at the door/u;
@@ -47,6 +49,14 @@ const bundles = [
     description: "Issue refunds to ticket buyers.",
     permissions: ["events.refunds.issue"],
     grantable: false,
+    needs_two_step: true,
+  }),
+  makeBundle({
+    role_key: "requests-privacy",
+    label: "Requests privacy",
+    description: "Export and erase one person's data.",
+    product: "requests",
+    needs_two_step: true,
   }),
 ];
 
@@ -88,6 +98,13 @@ describe("GrantRoleDialog", () => {
       "2026-10-22"
     );
     expect(screen.getByText(RE_T3)).toBeInTheDocument();
+  });
+
+  it("says which role needs two-step sign-in, once and only where it can be given", async () => {
+    renderGrant();
+    await openGrant();
+    expect(screen.getByRole("radio", { name: RE_PRIVACY })).toBeEnabled();
+    expect(screen.getAllByText(RE_TWO_STEP)).toHaveLength(1);
   });
 
   it("asks for a role before reviewing", async () => {

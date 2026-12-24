@@ -18,4 +18,8 @@ export const foundItemPageSchema = z.object({
    * Count
    */
   count: z.int(),
+  /**
+   * Can Add
+   */
+  can_add: z.boolean(),
 });

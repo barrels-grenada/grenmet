@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date
+from enum import Enum
 from typing import Annotated, Self
 
 from pydantic import AfterValidator, EmailStr, Field, model_validator
@@ -19,6 +20,7 @@ from .models import (
     RequestKind,
     RequestState,
 )
+from .steps import FoundItemStep, RequestStep
 
 Token = Annotated[str, Field(max_length=2048)]
 
@@ -97,11 +99,16 @@ class RequestSettingsUpdate(FormModel):
     retention_days: int = Field(ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS)
 
 
-class RequestSettingsPublic(BaseModel):
+class RequestSettingsState(BaseModel):
     open_kinds: list[RequestKind]
     airports: list[str]
     teams: list[str]
     retention_days: int
+
+
+class RequestSettingsPublic(RequestSettingsState):
+    #: The reader may save the settings.
+    can_change: bool
 
 
 class SenderRequestSummary(BaseModel):
@@ -114,6 +121,8 @@ class SenderRequestSummary(BaseModel):
     airport: str | None
     sender_name: str | None
     assignee_user_id: uuid.UUID | None
+    #: Null when nobody has it, or when the account has no name of its own.
+    assignee_name: str | None
     team: str | None
     created_at: UtcDateTime
     state_changed_at: UtcDateTime
@@ -132,13 +141,29 @@ class RequestAssignee(BaseModel):
 
 class RequestAssignees(BaseModel):
     data: list[RequestAssignee]
+    #: From the settings: somebody who assigns need not hold the key that reads those.
+    teams: list[str]
+
+
+class RequestMailState(str, Enum):
+    """What became of the mail one step sent."""
+
+    WAITING = "waiting"
+    SENT = "sent"
+    #: Dropped for a later answer, refused by the provider, or never allowed to leave.
+    NOT_SENT = "not_sent"
 
 
 class RequestHistoryEntry(BaseModel):
     action: RequestAction
     actor_user_id: uuid.UUID | None
+    #: Null when no member of staff did it, or the account has no name of its own.
+    actor_name: str | None
     text: str | None
+    #: The text went into a mail. ``mail`` says whether that mail left.
     sent_to_sender: bool
+    #: Null when the step sent no mail, or nothing is known about it any more.
+    mail: RequestMailState | None
     created_at: UtcDateTime
 
 
@@ -150,22 +175,41 @@ class SenderRequestDetail(SenderRequestSummary):
     closed_at: UtcDateTime | None
     contact_removed_at: UtcDateTime | None
     history: list[RequestHistoryEntry]
+    #: What the reader may do with the request now.
+    steps: list[RequestStep]
+    #: Every item matched to it, also those that were handed over.
     found_item_ids: list[str]
+    #: Those of ``found_item_ids`` that were handed over.
+    collected_item_ids: list[str]
 
 
-class RequestAnswer(FormModel):
+class RequestSeen(FormModel):
+    """What the page showed when the person decided."""
+
+    #: Lines in ``history``.
+    history: int = Field(ge=1)
+    found_item_ids: list[str] = Field(max_length=200)
+    collected_item_ids: list[str] = Field(max_length=200)
+
+
+class SeenForm(FormModel):
+    #: When it is sent and a colleague did something since, nothing is done (409).
+    seen: RequestSeen | None = None
+
+
+class RequestAnswer(SeenForm):
     """An optional answer; it is mailed to the sender."""
 
     answer: Text | None = Field(default=None, min_length=2, max_length=1000)
 
 
-class RequestAnswerRequired(FormModel):
+class RequestAnswerRequired(SeenForm):
     """A question or a reason; it is mailed to the sender."""
 
     answer: Text = Field(min_length=5, max_length=1000)
 
 
-class RequestReopen(FormModel):
+class RequestReopen(SeenForm):
     reason: Text = Field(min_length=5, max_length=1000)
 
 
@@ -175,7 +219,7 @@ class RequestNoteCreate(FormModel):
     text: Text = Field(min_length=2, max_length=1000)
 
 
-class RequestAssignment(FormModel):
+class RequestAssignment(SeenForm):
     """A person, a team, both, or neither to clear the assignment."""
 
     assignee_user_id: uuid.UUID | None = None
@@ -207,7 +251,15 @@ class FoundItemMatch(FormModel):
     request_id: str = Field(max_length=40)
 
 
+class FoundItemUnmatch(FormModel):
+    #: The request the person saw on the item; another match is then left alone.
+    matched_request_id: str = Field(max_length=40)
+
+
 class FoundItemHandOver(FormModel):
+    #: The request the person saw on the item, null for none. When it is sent and the
+    #: match is another one now, nothing is recorded.
+    matched_request_id: str | None = Field(default=None, max_length=40)
     handed_over_to: Line = Field(min_length=2, max_length=120)
     #: Staff looked at a photo ID. The ID's number is never recorded.
     identity_checked: bool
@@ -240,11 +292,15 @@ class FoundItemPublic(BaseModel):
     disposal_note: str | None
     released_at: UtcDateTime | None
     created_at: UtcDateTime
+    #: What the reader may do with the item now.
+    steps: list[FoundItemStep]
 
 
 class FoundItemPage(BaseModel):
     data: list[FoundItemPublic]
     count: int
+    #: The reader may record an item.
+    can_add: bool
 
 
 class RequestPersonLookup(FormModel):

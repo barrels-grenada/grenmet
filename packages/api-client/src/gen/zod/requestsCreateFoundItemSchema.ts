@@ -18,6 +18,14 @@ export const requestsCreateFoundItemHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const requestsCreateFoundItemHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * FoundItemPublic
  */
 export const requestsCreateFoundItemStatus201Schema = foundItemPublicSchema;
@@ -41,6 +49,18 @@ export const requestsCreateFoundItemStatus401Schema = apiErrorSchema;
 export const requestsCreateFoundItemStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsCreateFoundItemStatus404Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsCreateFoundItemStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -54,6 +74,8 @@ export const requestsCreateFoundItemErrorSchema = z.union([
   requestsCreateFoundItemStatus400Schema,
   requestsCreateFoundItemStatus401Schema,
   requestsCreateFoundItemStatus403Schema,
+  requestsCreateFoundItemStatus404Schema,
+  requestsCreateFoundItemStatus409Schema,
   requestsCreateFoundItemStatus422Schema,
 ]);
 
@@ -66,4 +88,5 @@ export const requestsCreateFoundItemBodySchema = foundItemCreateSchema;
 export const requestsCreateFoundItemHeadersSchema = z.object({
   "X-Barrels-Organisation":
     requestsCreateFoundItemHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": requestsCreateFoundItemHeaderIdempotencyKeySchema,
 });

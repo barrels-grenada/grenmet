@@ -10,6 +10,7 @@ import {
   Building2,
   ClipboardList,
   Gauge,
+  Inbox,
   ShieldCheck,
   Siren,
 } from "lucide-react";
@@ -72,6 +73,13 @@ function orgNavigation(org: string, safety: boolean): AdminNavGroup[] {
           tab: true,
         },
         ...reportNavigation(base),
+        {
+          id: "requests",
+          title: "Requests",
+          url: `${base}/requests`,
+          icon: <Inbox />,
+          requires: "org",
+        },
         ...(safety
           ? [
               {

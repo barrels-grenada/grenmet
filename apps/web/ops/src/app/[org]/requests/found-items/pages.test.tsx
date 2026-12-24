@@ -1,0 +1,168 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { detail, foundItem } from "@/test/request-fixtures";
+
+const loads = vi.hoisted(() => ({ loadItem: vi.fn(), loadItems: vi.fn() }));
+
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: vi.fn() }),
+}));
+vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
+vi.mock("@/components/shell", () => ({
+  Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}));
+vi.mock("@/lib/safety/load", () => ({ hasSafety: vi.fn() }));
+vi.mock("@/lib/session", () => ({
+  requireSession: () =>
+    Promise.resolve({
+      accessToken: "tok",
+      email: "a@example.com",
+      userId: "u",
+    }),
+}));
+vi.mock("@/lib/requests/found", () => ({
+  ...loads,
+  ITEM_CONFLICT: "",
+  ITEMS_ON_PAGE: 25,
+}));
+
+import { ReportFrame } from "@/components/report-frame";
+import { FoundItems } from "@/components/requests/request-parts";
+import FoundItemPage from "./[id]/page";
+import FoundItemsPage from "./page";
+
+const REQUEST = "req_00000000000000a1";
+const BACKPACK = /Bag or luggage, FND-/u;
+const NO_AIRPORTS = /The list of airports could not be read/u;
+const FROM_THERE = /open the lost property request/u;
+
+/** `ReportFrame` is async, which the test renderer cannot wait for. */
+async function show(page: Promise<React.ReactElement>) {
+  const element = await page;
+  render(await ReportFrame(element.props as Parameters<typeof ReportFrame>[0]));
+}
+const ok = (data: unknown) => ({
+  kind: "ok",
+  organisationName: "Example Airport",
+  data,
+});
+const list = (
+  asked: Record<string, string>,
+  canAdd = true,
+  airports = [""]
+) => {
+  const items = { can_add: canAdd, count: 1, data: [foundItem()] };
+  loads.loadItems.mockResolvedValue(
+    ok({ airports: airports.filter(Boolean), items })
+  );
+  return show(
+    FoundItemsPage({
+      params: Promise.resolve({ org: "gaa" }),
+      searchParams: Promise.resolve(asked),
+    })
+  );
+};
+const one = (item: ReturnType<typeof foundItem>, request?: string) => {
+  loads.loadItem.mockResolvedValue(ok(item));
+  return show(
+    FoundItemPage({
+      params: Promise.resolve({ org: "gaa", id: item.id }),
+      searchParams: Promise.resolve({ request }),
+    })
+  );
+};
+const button = (name: string) => screen.queryByRole("button", { name });
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
+
+describe("found items", () => {
+  it("are looked for from a request, which goes along to the item", async () => {
+    const request = detail({ steps: ["match"] });
+    render(<FoundItems base="/gaa/requests" request={request} />);
+    const link = screen.getByRole("link").getAttribute("href") ?? "";
+    expect(link).toBe(
+      `/gaa/requests/found-items?category=bag&from=2026-12-22&request=${REQUEST}`
+    );
+    cleanup();
+    await list(Object.fromEntries(new URLSearchParams(link.split("?")[1])));
+    expect(loads.loadItems).toHaveBeenCalledWith("tok", "gaa", {
+      category: "bag",
+      from: "2026-12-22",
+      page: 1,
+      state: "stored",
+    });
+    expect(screen.getByRole("link", { name: BACKPACK })).toHaveAttribute(
+      "href",
+      `/gaa/requests/found-items/${foundItem().id}?request=${REQUEST}`
+    );
+  });
+
+  it("fill in the only airport, and never the kind of item", async () => {
+    await list({}, true, ["North"]);
+    expect(screen.getByLabelText("Airport")).toHaveValue("North");
+    const [kind] = screen.getAllByLabelText("Kind of item");
+    expect(kind).toHaveDisplayValue("Choose…");
+    cleanup();
+    await list({}, true, ["North", "South"]);
+    expect(screen.getByLabelText("Airport")).toHaveValue("");
+    cleanup();
+    await list({}, false);
+    expect(button("Record the item")).toBeNull();
+  });
+
+  it("say when the airports could not be read", async () => {
+    const items = { can_add: true, count: 0, data: [] };
+    loads.loadItems.mockResolvedValue(ok({ airports: null, items }));
+    await show(
+      FoundItemsPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(screen.getByText(NO_AIRPORTS)).toBeInTheDocument();
+  });
+
+  it("ignore an address that asks for something unknown", async () => {
+    await list({
+      category: "x",
+      from: "2026-02-31",
+      request: "../x",
+      state: "y",
+    });
+    expect(loads.loadItems).toHaveBeenCalledWith("tok", "gaa", {
+      category: undefined,
+      from: undefined,
+      page: 1,
+      state: "stored",
+    });
+    expect(screen.getByRole("link", { name: "All requests" })).toBeVisible();
+  });
+});
+
+describe("one found item", () => {
+  it("is matched only on the way from a request", async () => {
+    await one(foundItem({ steps: ["match"] }));
+    expect(screen.getByText(FROM_THERE)).toBeVisible();
+    expect(button("This is the item of the request")).toBeNull();
+    cleanup();
+    await one(foundItem({ steps: ["match"] }), REQUEST);
+    expect(button("This is the item of the request")).toBeVisible();
+  });
+
+  it("starts a hand-over with an empty name and an empty tick", async () => {
+    await one(
+      foundItem({ request_id: REQUEST, state: "matched", steps: ["hand_over"] })
+    );
+    expect(screen.getByLabelText("Who collected it")).toHaveValue("");
+    expect(screen.getByRole("checkbox", { hidden: true })).not.toBeChecked();
+    expect(button("Record it")).toBeNull();
+  });
+
+  it("offers nothing once it left", async () => {
+    await one(foundItem({ description: null, state: "handed_over" }));
+    expect(screen.queryByText("What to do now")).toBeNull();
+    expect(screen.getByText("Removed after the item left")).toBeVisible();
+  });
+});

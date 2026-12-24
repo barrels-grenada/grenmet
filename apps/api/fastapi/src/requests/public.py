@@ -260,7 +260,7 @@ async def submit(
             session,
             request=request,
             to=inbox,
-            card=email_cards.for_staff(reference=request.reference),
+            card=email_cards.for_staff(),
             run_at=run_at,
         )
     else:

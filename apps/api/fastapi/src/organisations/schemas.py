@@ -388,6 +388,8 @@ class RoleBundlePublic(BaseModel):
     product: str
     permissions: list[str]
     grantable: bool  # the caller holds every key and the product's team-manage key
+    #: Giving or ending it is refused until the caller's session has two-step sign-in.
+    needs_two_step: bool
 
 
 class MembershipGrantCreate(BaseModel):

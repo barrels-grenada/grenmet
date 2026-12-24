@@ -7,4 +7,5 @@ import type { RequestAssignee } from "./RequestAssignee.js";
 
 export type RequestAssignees = {
   data: RequestAssignee[];
+  teams: string[];
 };

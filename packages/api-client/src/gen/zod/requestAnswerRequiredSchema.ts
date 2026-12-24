@@ -4,12 +4,14 @@
  */
 
 import * as z from "zod";
+import { requestSeenSchema } from "./requestSeenSchema.js";
 
 /**
  * RequestAnswerRequired
  * A question or a reason; it is mailed to the sender.
  */
 export const requestAnswerRequiredSchema = z.strictObject({
+  seen: z.union([requestSeenSchema, z.null().nullable()]).optional(),
   /**
    * Answer
    */

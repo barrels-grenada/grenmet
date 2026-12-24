@@ -3,6 +3,7 @@ export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 import { env } from "@/lib/env";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
+import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
@@ -58,6 +59,7 @@ const SUBJECT = {
   comment: "Update added.",
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
+  ...REQUEST_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",
   "issue-stage": "The issue moved to its next step.",
@@ -98,6 +100,7 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "reopen",
   "comment",
   ...REPORT_TYPED,
+  ...REQUEST_TYPED,
 ]);
 const REFUSED: ReadonlySet<string> = new Set([
   "conflict",

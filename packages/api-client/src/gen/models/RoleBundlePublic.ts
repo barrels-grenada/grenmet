@@ -13,4 +13,5 @@ export type RoleBundlePublic = {
   product: string;
   permissions: string[];
   grantable: boolean;
+  needs_two_step: boolean;
 };

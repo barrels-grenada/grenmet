@@ -157,6 +157,7 @@ async def list_bundles(
                 product=sorted(products)[0],
                 permissions=sorted(keys),
                 grantable=grants.may_change_bundle(context, keys, held),
+                needs_two_step=role_key in grants.GRANT_ONLY_ROLES,
             )
         )
     return result

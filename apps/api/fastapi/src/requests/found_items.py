@@ -1,16 +1,17 @@
 """Lost property that was found: storage, match, hand over, disposal (#1892)."""
 
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import service
+from . import service, steps
 from .exceptions import RequestConflictError, RequestNotFoundError
 from .models import (
     FoundItem,
@@ -19,12 +20,45 @@ from .models import (
     RequestKind,
     SenderRequest,
 )
-from .schemas import FoundItemCreate, FoundItemPublic, FoundItemUpdate
+from .schemas import (
+    FoundItemCreate,
+    FoundItemHandOver,
+    FoundItemPage,
+    FoundItemPublic,
+    FoundItemUnmatch,
+    FoundItemUpdate,
+)
 from .transitions import is_closed, move_found_item
 
+ADD_KEY = "requests.found_items.write"
 
-def to_public(item: FoundItem) -> FoundItemPublic:
-    return FoundItemPublic.model_validate(item, from_attributes=True)
+
+def _shown(item: FoundItem, held: frozenset[str]) -> FoundItemPublic:
+    return FoundItemPublic(
+        id=item.id,
+        reference=item.reference,
+        category=PropertyCategory(item.category),
+        description=item.description,
+        found_on=item.found_on,
+        place_found=item.place_found,
+        airport=item.airport,
+        storage_place=item.storage_place,
+        state=FoundItemState(item.state),
+        request_id=item.request_id,
+        handed_over_to=item.handed_over_to,
+        identity_checked=item.identity_checked,
+        disposal_note=item.disposal_note,
+        released_at=item.released_at,
+        created_at=item.created_at,
+        steps=steps.allowed_on_item(item, held),
+    )
+
+
+async def to_public(
+    session: AsyncSession, context: OrgContext, item: FoundItem
+) -> FoundItemPublic:
+    held = await grants.effective_keys(session, membership=context.membership)
+    return _shown(item, held)
 
 
 async def find(
@@ -46,15 +80,15 @@ async def find(
 
 async def list_items(
     session: AsyncSession,
-    organisation_id: str,
+    context: OrgContext,
     *,
     state: FoundItemState | None,
     category: PropertyCategory | None,
     found_from: date | None,
     skip: int,
     limit: int,
-) -> tuple[list[FoundItemPublic], int]:
-    where = [FoundItem.organisation_id == organisation_id]
+) -> FoundItemPage:
+    where = [FoundItem.organisation_id == context.organisation_id]
     if state is not None:
         where.append(FoundItem.state == state.value)
     if category is not None:
@@ -71,7 +105,12 @@ async def list_items(
         .offset(skip)
         .limit(limit)
     )
-    return [to_public(row) for row in rows], count or 0
+    held = await grants.effective_keys(session, membership=context.membership)
+    return FoundItemPage(
+        data=[_shown(row, held) for row in rows],
+        count=count or 0,
+        can_add=ADD_KEY in held,
+    )
 
 
 async def create(
@@ -130,20 +169,17 @@ async def match(
     return item
 
 
-async def unmatch(
-    session: AsyncSession, organisation_id: str, item_id: str
-) -> FoundItem:
-    item = await find(session, organisation_id, item_id, lock=True)
-    move_found_item(item, FoundItemState.STORED)
-    item.request_id = None
-    await session.flush()
-    return item
+def _require_match(item: FoundItem, shown: str | None) -> None:
+    if item.request_id != shown:
+        raise RequestConflictError("The match changed. Read the item again")
 
 
-async def hand_over(
-    session: AsyncSession, context: OrgContext, item_id: str, to: str
-) -> FoundItem:
-    # Request first, then item: the order privacy.py takes its locks in.
+async def _find_with_request(
+    session: AsyncSession, context: OrgContext, item_id: str
+) -> tuple[FoundItem, datetime | None]:
+    """The locked item, and when the details of the request it is matched to were removed.
+
+    Request first, then item: the order ``match`` and privacy.py take their locks in."""
     matched_id = (await find(session, context.organisation_id, item_id)).request_id
     removed_at = await session.scalar(
         select(SenderRequest.contact_removed_at)
@@ -154,11 +190,34 @@ async def hand_over(
         .with_for_update()
     )
     item = await find(session, context.organisation_id, item_id, lock=True)
-    if item.request_id != matched_id:
-        raise RequestConflictError("The match changed. Read the item again")
+    _require_match(item, matched_id)
+    return item, removed_at
+
+
+async def unmatch(
+    session: AsyncSession,
+    context: OrgContext,
+    item_id: str,
+    body: FoundItemUnmatch | None,
+) -> FoundItem:
+    item, _ = await _find_with_request(session, context, item_id)
+    if body is not None:
+        _require_match(item, body.matched_request_id)
+    move_found_item(item, FoundItemState.STORED)
+    item.request_id = None
+    await session.flush()
+    return item
+
+
+async def hand_over(
+    session: AsyncSession, context: OrgContext, item_id: str, body: FoundItemHandOver
+) -> FoundItem:
+    item, removed_at = await _find_with_request(session, context, item_id)
+    if "matched_request_id" in body.model_fields_set:
+        _require_match(item, body.matched_request_id)
     move_found_item(item, FoundItemState.HANDED_OVER)
     # The sender's details were removed: their name must not come back here.
-    item.handed_over_to = to if removed_at is None else None
+    item.handed_over_to = body.handed_over_to if removed_at is None else None
     item.identity_checked = True
     item.released_at = utc_now()
     item.released_by = context.user.id

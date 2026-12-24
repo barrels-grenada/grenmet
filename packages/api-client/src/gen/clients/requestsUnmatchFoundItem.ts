@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { FoundItemPublic } from "../models/FoundItemPublic.js";
+import type { FoundItemUnmatch } from "../models/FoundItemUnmatch.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type RequestsUnmatchFoundItemResponses = {
@@ -26,13 +27,13 @@ type RequestsUnmatchFoundItemResponses = {
 
 /**
  * `POST /api/v1/requests/org/found-items/{item_id}/unmatch`
- * @description The item goes back to storage.
+ * @description The item goes back to storage. With `matched_request_id`, only while it is still matched to that request.
  * @summary Undo a match
  */
 export function requestsUnmatchFoundItem<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body?: FoundItemUnmatch | null;
       path: {
         item_id: string;
       };
@@ -53,6 +54,7 @@ export function requestsUnmatchFoundItem<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/requests/org/found-items/{item_id}/unmatch",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

@@ -11,6 +11,7 @@ from src.auth.models import Role, RoleAssignmentScope, User
 from src.auth.permissions import DEFAULT_ROLES
 from src.auth.utils import create_access_token
 from src.notifications.models import Notification
+from src.staff.models import Organisation
 from tests.factories import (
     assign_role,
     make_department,
@@ -93,6 +94,7 @@ async def grant(
     *keys: str,
     scope: RoleAssignmentScope = DEPARTMENT,
     department: str | None = None,
+    organisation: str = "gaa",
 ) -> None:
     """Give ``user`` a role holding ``keys`` at ``scope`` (for DEPARTMENT: ``department``)."""
     role, _ = await make_role_with_permission(db, *keys)
@@ -102,6 +104,7 @@ async def grant(
         role=role,
         scope=scope,
         department_id=department if scope == DEPARTMENT else None,
+        organisation_id=organisation,
     )
 
 
@@ -111,17 +114,22 @@ async def person(
     *keys: str,
     scope: RoleAssignmentScope | None = None,
     held_for: str | None = None,
+    organisation: str = "gaa",
 ) -> User:
     """An active employee of ``department`` holding ``keys``.
 
     ``scope`` defaults to DEPARTMENT for the approval keys' own department and SELF
     for people who only ask; ``held_for`` is the department a DEPARTMENT grant covers
-    (default: the person's own).
+    (default: the person's own). ``organisation`` is the employer; department ids are
+    unique across organisations, so another employer needs a department of its own.
     """
     if WRITE in keys and SUBMIT not in keys:
         # Whoever may ask may also send the request: one grant, two keys.
         keys = (*keys, SUBMIT)
-    await make_department(db, department)
+    if await db.get(Organisation, organisation) is None:
+        db.add(Organisation(id=organisation, code=organisation, name=organisation))
+        await db.commit()
+    await make_department(db, department, organisation_id=organisation)
     if held_for:
         await make_department(db, held_for)
     user = await make_user(db)
@@ -133,6 +141,7 @@ async def person(
             *keys,
             scope=scope or DEPARTMENT,
             department=held_for or department,
+            organisation=organisation,
         )
     return user
 

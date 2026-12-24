@@ -17,6 +17,7 @@ from tests.stores.budget_support import (
     READ,
     SELF,
     WRITE,
+    accounts,
     act,
     ask,
     asked,
@@ -217,6 +218,71 @@ async def test_a_department_scoped_general_key_gives_no_reach(
         async_client, await requester(db_async, "dept_a"), submit=True
     )
     assert (await read(async_client, narrow, created["id"])).status_code == 404
+
+
+@pytest.mark.parametrize("returned", [False, True])
+async def test_a_cancelled_draft_stays_private(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, returned: bool
+) -> None:
+    user = await requester(db_async)
+    boss = await manager(db_async)
+    readers = (boss, await general_manager(db_async), await accounts(db_async))
+    draft = await asked(async_client, user, submit=returned)
+    if returned:
+        sent_back = await act(
+            async_client, boss, draft["id"], "return", note="Add a quotation"
+        )
+        assert sent_back.status_code == 200, sent_back.text
+        changed = await async_client.patch(
+            f"{API}/budget-requests/{draft['id']}",
+            headers=auth(user),
+            json={**BODY, "details": "Never sent"},
+        )
+        assert changed.status_code == 200, changed.text
+    cancelled = await act(async_client, user, draft["id"], "cancel")
+    assert cancelled.json()["status"] == "cancelled"
+
+    history = f"/api/v1/audit/stores_budget_request/{draft['id']}"
+    for reader in readers:
+        assert (await read(async_client, reader, draft["id"])).status_code == 404
+        listing = await async_client.get(f"{API}/budget-requests", headers=auth(reader))
+        assert listing.json()["count"] == 0
+        assert (
+            await async_client.get(history, headers=auth(reader))
+        ).status_code == 403
+    assert (await read(async_client, user, draft["id"])).status_code == 200
+
+
+async def test_a_request_cancelled_after_it_was_sent_stays_readable(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    user = await requester(db_async)
+    boss = await manager(db_async)
+    created = await asked(async_client, user, submit=True)
+    assert (await act(async_client, user, created["id"], "cancel")).status_code == 200
+    assert (await read(async_client, boss, created["id"])).status_code == 200
+    listing = await async_client.get(f"{API}/budget-requests", headers=auth(boss))
+    assert listing.json()["count"] == 1
+
+
+@pytest.mark.parametrize(("sent", "kept"), [(None, "USD"), ("EUR", "EUR")])
+async def test_a_change_without_a_currency_keeps_the_one_of_the_draft(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    sent: str | None,
+    kept: str,
+) -> None:
+    user = await requester(db_async)
+    draft = await asked(async_client, user, currency="USD")
+    body = {key: value for key, value in BODY.items() if key != "currency"}
+    if sent:
+        body["currency"] = sent
+    changed = await async_client.patch(
+        f"{API}/budget-requests/{draft['id']}", headers=auth(user), json=body
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["currency"] == kept
+    assert (await read(async_client, user, draft["id"])).json()["currency"] == kept
 
 
 # --- Change, submit, cancel ----------------------------------------------------

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.contact_forms import service as contact_service
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
 from src.organisations import service as organisation_service
@@ -105,6 +106,8 @@ async def _already_stored(
         request.organisation_id != site.organisation_id
         or request.email != normalise_email(str(body.email))
         or request.details != body.details.model_dump(mode="json")
+        or (request.name, request.phone, request.airport)
+        != (body.name, body.phone, body.airport)
     ):
         raise RequestConflictError("This form was already sent with other answers")
     return request
@@ -142,7 +145,10 @@ async def _pace(session: AsyncSession, request: SenderRequest) -> datetime | Non
     """When this request's mails go out: now (None), or later in a flood.
 
     A flood never closes a form: past ``BUSY_AN_HOUR`` the mails go one request a
-    minute and staff hear of it once in each clock hour."""
+    minute and staff hear of it once in each clock hour. One lock covers the count, the
+    minute taken and the notice: without it two requests at once would take the same
+    minute, and the second notice would fail on its unique key and undo its request."""
+    await _lock(session, f"requests-pace:{request.organisation_id}")
     now = utc_now()
     over = (
         await _saved_since(session, request, timedelta(hours=1), same_sender=False)
@@ -162,7 +168,13 @@ async def _pace(session: AsyncSession, request: SenderRequest) -> datetime | Non
         dedupe_key=f"requests-many:{request.organisation_id}:{now:%Y%m%d%H}",
         recipients_only=True,
     )
-    return now + timedelta(minutes=over)
+    last = await session.scalar(
+        select(func.max(SenderRequest.mails_at)).where(
+            SenderRequest.organisation_id == request.organisation_id
+        )
+    )
+    request.mails_at = max(now, last or now) + timedelta(minutes=1)
+    return request.mails_at
 
 
 async def submit(
@@ -186,7 +198,8 @@ async def submit(
         sender_hash=hash_email_variant(email),
         phone=body.phone,
         details=body.details.model_dump(mode="json"),
-        promised_days=open_forms.retention_days,
+        # The setting may have changed since the page was read: the shorter one holds.
+        promised_days=min(body.retention_days, open_forms.retention_days),
     )
     session.add(request)
     await session.flush()
@@ -198,11 +211,12 @@ async def submit(
         )
     )
     run_at = await _pace(session, request)
-    if site.contact_recipient:
+    inbox = contact_service.site_recipient(site.key, site)
+    if inbox:
         mail.queue(
             session,
             request=request,
-            to=site.contact_recipient,
+            to=inbox,
             card=email_cards.for_staff(reference=request.reference),
             run_at=run_at,
         )

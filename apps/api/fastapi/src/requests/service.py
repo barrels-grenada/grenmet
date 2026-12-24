@@ -8,7 +8,7 @@ request can say something about a person's health, so it needs a key of its own.
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,12 +16,10 @@ from src.auth import shown_names
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
-from src.organisations import grants, role_bundles
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.organisations.models import (
     Membership,
-    MembershipGrant,
-    MembershipRole,
     MembershipStatus,
 )
 from src.utils.datetime import utc_now
@@ -314,6 +312,12 @@ async def finish(
         )
     if decides and request.sender_hash == hash_email_variant(context.user.email):
         raise RequestConflictError("Somebody else must decide on your own request")
+    if action is RequestAction.APPROVED and request.contact_removed_at is not None:
+        # Whose request it was is gone, so nobody can tell whether it is the approver's
+        # own. It can still be refused, which closes it.
+        raise RequestConflictError(
+            "The sender's contact details were removed, so it can only be refused"
+        )
     granted = action in (RequestAction.APPROVED, RequestAction.COMPLETED)
     move_request(request, RequestState.DONE if granted else RequestState.DECLINED)
     sent = _mail_sender(session, request, context, action, answer)
@@ -358,35 +362,19 @@ def _reader_keys(kind: str) -> frozenset[str]:
 async def readers(
     session: AsyncSession, organisation_id: str, needed: frozenset[str]
 ) -> list[User]:
-    """Active members who hold every key in ``needed``, by name.
-
-    The query narrows it to people who could hold one; ``effective_keys`` decides."""
-    giving = [key for key, held in role_bundles.ROLE_BUNDLES.items() if held & needed]
-    rows = await session.execute(
-        select(Membership, User)
-        .join(User, User.id == Membership.user_id)
+    """Active members with a working account who hold every key in ``needed``."""
+    held = await grants.holders(
+        session, organisation_id=organisation_id, permission_keys=needed
+    )
+    people = await session.scalars(
+        select(User)
         .where(
-            Membership.organisation_id == organisation_id,
-            Membership.status == MembershipStatus.ACTIVE.value,
-            or_(
-                Membership.role.in_(
-                    (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
-                ),
-                Membership.id.in_(
-                    select(MembershipGrant.membership_id).where(
-                        MembershipGrant.organisation_id == organisation_id,
-                        MembershipGrant.role_key.in_(giving),
-                    )
-                ),
-            ),
+            User.id.in_([who for who, keys in held.items() if needed <= keys]),
+            User.is_active,
         )
         .order_by(User.first_name, User.last_name, User.id)
     )
-    return [
-        user
-        for membership, user in rows.all()
-        if needed <= await grants.effective_keys(session, membership=membership)
-    ]
+    return list(people)
 
 
 async def assignees(
@@ -405,10 +393,13 @@ async def _require_reader(
 ) -> None:
     """The person can open the request; the refusal does not say why not."""
     membership = await session.scalar(
-        select(Membership).where(
+        select(Membership)
+        .join(User, User.id == Membership.user_id)
+        .where(
             Membership.organisation_id == request.organisation_id,
             Membership.user_id == user_id,
             Membership.status == MembershipStatus.ACTIVE.value,
+            User.is_active,
         )
     )
     if membership is None or not _reader_keys(

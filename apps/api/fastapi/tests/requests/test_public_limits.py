@@ -1,5 +1,7 @@
 """How the public form holds up: sizes, limits, lost answers, floods and mail (#1892)."""
 
+import asyncio
+import itertools
 import json
 import logging
 import uuid
@@ -13,6 +15,7 @@ from sqlalchemy import String, cast, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import turnstile
+from src.contact_forms import service as contact_service
 from src.db_io import assert_no_open_transaction
 from src.notifications.models import EmailSuppression, Notification, OutboundEmail
 from src.organisations import sites
@@ -183,7 +186,13 @@ async def test_a_second_try_after_a_lost_answer_is_the_same_request(
     assert await _count(db_async, desk) == 1
     assert await _mails_to(db_async, desk, payload["email"]) == 1
     # Other answers under the same id are not taken for the first ones.
-    for change in ({"email": "other@example.com"}, {"details": form()["details"]}):
+    for change in (
+        {"email": "other@example.com"},
+        {"details": form()["details"]},
+        {"name": "Joan Reader"},
+        {"phone": "+1 473 555 0199"},
+        {"phone": None},
+    ):
         changed = await async_client.post(url, json={**payload, **change})
         assert changed.status_code == 409
     # The id is unique for one site only.
@@ -192,6 +201,42 @@ async def test_a_second_try_after_a_lost_answer_is_the_same_request(
     )
     assert elsewhere.status_code == 201
     assert elsewhere.json()["reference"] != first.json()["reference"]
+
+
+async def test_another_airport_under_the_same_id_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client, airports=("North", "South"))
+    payload = form("feedback", airport="North")
+    url = f"{API}/public/{desk.site_key}/requests"
+    assert (await async_client.post(url, json=payload)).status_code == 201
+    changed = await async_client.post(url, json={**payload, "airport": "South"})
+    assert changed.status_code == 409
+
+
+async def test_a_long_flood_still_mails_one_request_a_minute(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The count looks at one hour only, so it stops growing; the queue goes on."""
+    monkeypatch.setattr(public, "BUSY_AN_HOUR", 0)
+    desk = await open_desk(db_async, async_client)
+    assert (await desk.send("feedback")).status_code == 201
+    waiting = utc_now() + timedelta(minutes=90)
+    await db_async.execute(
+        update(SenderRequest)
+        .where(SenderRequest.organisation_id == desk.org_id)
+        .values(created_at=utc_now() - timedelta(minutes=61), mails_at=waiting)
+    )
+    await db_async.commit()
+    assert (await desk.send("feedback")).status_code == 201
+    last = await db_async.scalar(
+        select(func.max(SenderRequest.mails_at)).where(
+            SenderRequest.organisation_id == desk.org_id
+        )
+    )
+    assert last == waiting + timedelta(minutes=1)
 
 
 async def test_spellings_of_one_mailbox_share_the_confirmation_limit(
@@ -220,8 +265,8 @@ async def test_confirmations_are_counted_under_a_lock(
     await public.submit(
         db_async, site, SenderRequestCreate.model_validate(form("feedback"))
     )
-    # One for the form's own id, one for the mailbox.
-    assert await db_async.scalar(held) == (before or 0) + 2
+    # One for the form's own id, one for the pace of mails, one for the mailbox.
+    assert await db_async.scalar(held) == (before or 0) + 3
     await db_async.rollback()
 
 
@@ -274,6 +319,58 @@ async def test_a_flood_slows_the_mails_rings_staff_once_and_closes_nothing(
         )
     )
     assert sorted(rung.all()) == sorted([officer.id, desk.owner.id])
+
+
+async def test_requests_at_once_in_a_flood_are_all_stored(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each wants to write the hour's one notice; losing that race must cost nobody
+    their request."""
+    monkeypatch.setattr(public, "BUSY_AN_HOUR", 0)
+    desk = await open_desk(db_async, async_client)
+    answers = await asyncio.gather(*(desk.send("feedback") for _ in range(6)))
+    assert [answer.status_code for answer in answers] == [201] * 6
+    assert await _count(db_async, desk) == 6
+    minutes = await db_async.scalars(
+        select(SenderRequest.mails_at)
+        .where(SenderRequest.organisation_id == desk.org_id)
+        .order_by(SenderRequest.mails_at)
+    )
+    taken = [minute for minute in minutes if minute is not None]
+    assert len(taken) == 6
+    assert all(
+        later - earlier >= timedelta(minutes=1)
+        for earlier, later in itertools.pairwise(taken)
+    )
+    rung = await db_async.scalar(
+        select(func.count())
+        .select_from(Notification)
+        .where(
+            Notification.event_key == "requests.many_received",
+            Notification.recipient_user_id == desk.owner.id,
+        )
+    )
+    assert rung == 1
+
+
+async def test_a_site_without_an_inbox_uses_the_contact_forms_one(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    (await site_of(db_async, desk.site_key)).contact_recipient = None
+    await db_async.commit()
+    inbox = f"fallback-{desk.site_key}@example.com"
+    monkeypatch.setattr(
+        contact_service,
+        "recipient_for",
+        lambda key: inbox if key == desk.site_key else None,
+    )
+    assert (await desk.send("assistance")).status_code == 201
+    assert await _mails_to(db_async, desk, inbox) == 1
 
 
 async def test_a_site_without_an_inbox_is_logged(

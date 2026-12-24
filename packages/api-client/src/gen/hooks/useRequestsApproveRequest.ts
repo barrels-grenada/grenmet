@@ -67,7 +67,7 @@ export function requestsApproveRequestMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/approve`
- * @description Filming, late opening and cold storage only. Mails the answer. 409 for a request sent from your own email address.
+ * @description Filming, late opening and cold storage only. Mails the answer. 409 for a request sent from your own email address, and once the contact details are removed: such a request can only be refused.
  * @summary Approve a request
  */
 export function useRequestsApproveRequest<TContext>(

@@ -13,13 +13,13 @@ export const foundItemUpdateSchema = z.strictObject({
   /**
    * Description
    */
-  description: z.string().min(3).max(500).optional().default(""),
+  description: z.string().min(3).max(500).optional(),
   /**
    * Place Found
    */
-  place_found: z.string().min(2).max(200).optional().default(""),
+  place_found: z.string().min(2).max(200).optional(),
   /**
    * Storage Place
    */
-  storage_place: z.string().min(1).max(120).optional().default(""),
+  storage_place: z.string().min(1).max(120).optional(),
 });

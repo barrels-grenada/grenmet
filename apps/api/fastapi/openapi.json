@@ -112152,7 +112152,7 @@
           "requests"
         ],
         "summary": "Approve a request",
-        "description": "Filming, late opening and cold storage only. Mails the answer. 409 for a request sent from your own email address.",
+        "description": "Filming, late opening and cold storage only. Mails the answer. 409 for a request sent from your own email address, and once the contact details are removed: such a request can only be refused.",
         "operationId": "requestsApproveRequest",
         "security": [
           {
@@ -113531,7 +113531,7 @@
           "requests"
         ],
         "summary": "Export what is held about a sender",
-        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. It is audited.",
+        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. It is audited and needs an account session with two-step sign-in.",
         "operationId": "requestsExportRequestPerson",
         "security": [
           {
@@ -113628,7 +113628,7 @@
           "requests"
         ],
         "summary": "Erase a sender's details",
-        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, assistance included, and the request mail sent to it. Irreversible.",
+        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, assistance included, and the request mail sent to it. Irreversible. Needs an account session with two-step sign-in.",
         "operationId": "requestsEraseRequestPerson",
         "security": [
           {
@@ -141311,22 +141311,19 @@
             "type": "string",
             "maxLength": 500,
             "minLength": 3,
-            "title": "Description",
-            "default": ""
+            "title": "Description"
           },
           "place_found": {
             "type": "string",
             "maxLength": 200,
             "minLength": 2,
-            "title": "Place Found",
-            "default": ""
+            "title": "Place Found"
           },
           "storage_place": {
             "type": "string",
             "maxLength": 120,
             "minLength": 1,
-            "title": "Storage Place",
-            "default": ""
+            "title": "Storage Place"
           }
         },
         "additionalProperties": false,
@@ -174217,6 +174214,12 @@
               }
             }
           },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 730.0,
+            "minimum": 90.0,
+            "title": "Retention Days"
+          },
           "turnstile_token": {
             "anyOf": [
               {
@@ -174236,7 +174239,8 @@
           "request_key",
           "name",
           "email",
-          "details"
+          "details",
+          "retention_days"
         ],
         "title": "SenderRequestCreate"
       },

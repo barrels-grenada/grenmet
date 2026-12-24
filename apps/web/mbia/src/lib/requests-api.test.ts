@@ -23,6 +23,7 @@ const LOOKUP = {
 };
 const BODY = {
   request_key: "6f0c2f0e-6a0e-4a57-9d55-0d6a4c5b7a10",
+  retention_days: 180,
   name: "Jane Reader",
   email: "jane@example.test",
   details: {

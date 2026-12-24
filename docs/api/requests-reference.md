@@ -37,7 +37,7 @@ that key are a 409.
 Sending works in this order: size, fields, the limit a minute, the site and form, the bot
 check with no transaction open, the limit an hour, the site and form again, the write. The
 number of saved requests never closes a form. Past 30 an hour in one organisation its mails
-go out one request a minute and inbox readers get one notice an hour.
+go out one request a minute, each after the last one waiting, and inbox readers get one notice an hour.
 
 One mailbox gets at most 5 confirmations a day from an organisation, counted across dots
 and `+` tags. A suppressed address gets none.
@@ -65,13 +65,14 @@ organisation is 404.
 | `POST /org/found-items/{id}/hand-over` (after an identity check) | `requests.found_items.release` |
 | `POST /org/found-items/{id}/dispose` (not while matched) | `requests.found_items.dispose` |
 | `GET /org/settings`, `PUT /org/settings` | `requests.settings.read`, `.manage` |
-| `POST /org/people/export`, `/org/people/erase` (email in the body, audited) | `requests.people.export`, `.erase` |
+| `POST /org/people/export`, `/org/people/erase` (email in the body, audited, account session with two-step sign-in) | `requests.people.export`, `.erase` |
 
 A move the state refuses is 409. Answers of `wait`, `complete`, `decline`, `approve`
 and `reject` are mailed to the sender, and the subject names the decision. `reopen` mails
 that the request is looked at again, without the reason. After the contact details are
 removed a request can still be closed: nothing is mailed and the text is not stored.
-Nobody decides on a request sent from their own address (409).
+Nobody decides on a request sent from their own address (409). A request of an approval kind
+cannot be approved after that removal, only refused: nobody can tell any more whose it was.
 
 Notices to staff (the site's inbox, the bell) and the organisation's history never name the
 kind, because their readers may not have `requests.assistance.read`.
@@ -86,7 +87,8 @@ two-step sign-in gives by name.
 
 `open_kinds`, `airports`, `teams`, `retention_days` (90 to 730, default 180). With no
 settings saved, no form is open. A request keeps the period its form showed, or
-today's setting if that is shorter.
+today's setting if that is shorter. The page sends the period it showed as `retention_days`,
+so a setting raised while somebody fills in the form does not lengthen it.
 
 ## One person's data
 

@@ -47,6 +47,8 @@ class SenderRequestCreate(FormModel):
     #: One of the airports the forms route lists; needed when it lists any.
     airport: Line | None = Field(default=None, max_length=80)
     details: RequestDetails
+    #: The period the page showed, from the forms route. Removal never waits longer.
+    retention_days: int = Field(ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS)
     turnstile_token: Token | None = None
 
     @model_validator(mode="after")
@@ -199,9 +201,11 @@ class FoundItemCreate(FormModel):
 class FoundItemUpdate(FormModel):
     """Only the fields sent are changed; none may be null."""
 
-    description: Text = Field(default="", min_length=3, max_length=500)
-    place_found: Line = Field(default="", min_length=2, max_length=200)
-    storage_place: Line = Field(default="", min_length=1, max_length=120)
+    # A factory keeps the default out of the contract: the generated client would
+    # otherwise fill in an empty text, which the length rules refuse.
+    description: Text = Field(default_factory=str, min_length=3, max_length=500)
+    place_found: Line = Field(default_factory=str, min_length=2, max_length=200)
+    storage_place: Line = Field(default_factory=str, min_length=1, max_length=120)
 
 
 class FoundItemMatch(FormModel):

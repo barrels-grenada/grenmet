@@ -46,5 +46,10 @@ export type SenderRequestCreate = {
     | (ColdStorageDetails & {
         kind: "cold_storage";
       });
+  /**
+   * @minimum 90
+   * @maximum 730
+   */
+  retention_days: number;
   turnstile_token?: string | null;
 };

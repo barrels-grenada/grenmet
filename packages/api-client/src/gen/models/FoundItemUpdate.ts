@@ -10,19 +10,16 @@ export type FoundItemUpdate = {
   /**
    * @minLength 3
    * @maxLength 500
-   * @default ''
    */
   description?: string;
   /**
    * @minLength 2
    * @maxLength 200
-   * @default ''
    */
   place_found?: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @default ''
    */
   storage_place?: string;
 };

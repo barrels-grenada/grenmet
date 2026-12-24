@@ -146,12 +146,16 @@ function outOfOrder(values: Record<string, unknown>): string[] {
 const senderSchema = senderRequestCreateSchema.omit({
   details: true,
   request_key: true,
+  retention_days: true,
   turnstile_token: true,
 });
 
 export type ParsedRequest =
   | {
-      body: Omit<SenderRequestCreate, "request_key" | "turnstile_token">;
+      body: Omit<
+        SenderRequestCreate,
+        "request_key" | "retention_days" | "turnstile_token"
+      >;
       ok: true;
     }
   | { ok: false; problems: Problems };

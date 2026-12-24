@@ -21,6 +21,7 @@ from src.requests.models import (
 )
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+from tests.organisations.support import headers_for
 from tests.requests.support import API, PAST, Desk, open_desk
 
 
@@ -41,7 +42,7 @@ async def _assert_removed(db: AsyncSession, request_id: str) -> None:
 
 
 async def _erase(desk: Desk, address: str) -> None:
-    keeper = await desk.member("requests-privacy")
+    keeper = await desk.keeper()
     erased = await desk.post("/people/erase", keeper, {"email": address})
     assert erased.json() == {"requests": 1}, erased.text
 
@@ -86,7 +87,7 @@ async def test_export_then_erase_one_person(
     note = {"text": "Jane called twice"}
     await desk.post(f"/requests/{request_id}/notes", desk.owner_headers, note)
     item_id = await _collected(desk, request_id)
-    keeper = await desk.member("requests-privacy")
+    keeper = await desk.keeper()
     body = {"email": address.upper()}
 
     exported = await desk.post("/people/export", keeper, body)
@@ -261,7 +262,6 @@ async def test_the_lookup_stops_when_the_details_are_gone(
     [
         ("feedback", "complete"),
         ("feedback", "decline"),
-        ("filming", "approve"),
         ("filming", "reject"),
     ],
 )
@@ -311,6 +311,34 @@ async def test_a_name_does_not_come_back_through_a_hand_over(
     assert given.json()["handed_over_to"] is None
     # Still held when the details went, so staff could recognise it until now.
     assert given.json()["description"] == "Blue backpack"
+
+
+async def test_erasure_does_not_open_a_way_to_approve_ones_own_request(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The check compares addresses, and the sender's is gone. Refusing still closes."""
+    desk = await open_desk(db_async, async_client)
+    approver = await make_user(db_async)
+    await desk.join(approver, "requests-approver")
+    headers = headers_for(approver, desk.org_id)
+    request_id = await desk.request_id("filming", email=approver.email)
+    base = f"/requests/{request_id}"
+    assert (await desk.post(f"{base}/approve", headers, {})).status_code == 409
+    await _erase(desk, approver.email)
+    assert (await desk.post(f"{base}/approve", headers, {})).status_code == 409
+    refused = await desk.post(f"{base}/reject", headers, {"answer": "Not needed"})
+    assert refused.status_code == 200, refused.text
+    assert refused.json()["state"] == "declined"
+
+
+@pytest.mark.parametrize(("shown", "setting"), [(90, 730), (730, 90)])
+async def test_the_shorter_of_the_period_shown_and_todays_is_promised(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, shown: int, setting: int
+) -> None:
+    """The setting can change between reading the page and sending the form."""
+    desk = await open_desk(db_async, async_client, retention_days=setting)
+    request_id = await desk.request_id("feedback", retention_days=shown)
+    assert (await _stored(db_async, request_id)).promised_days == 90
 
 
 async def test_the_promised_period_holds_when_the_setting_grows(
@@ -394,11 +422,11 @@ async def test_an_export_says_how_many_assistance_requests_it_leaves_out(
     await desk.request_id("feedback", email=address)
     await desk.request_id("assistance", email=address)
     body = {"email": address}
-    keeper = await desk.member("requests-privacy")
+    keeper = await desk.keeper()
     partly = (await desk.post("/people/export", keeper, body)).json()
     assert [row["kind"] for row in partly["requests"]] == ["feedback"]
     assert partly["assistance_left_out"] == 1
-    both = await desk.member("requests-privacy", "requests-assistance")
+    both = await desk.keeper("requests-assistance")
     whole = (await desk.post("/people/export", both, body)).json()
     assert {row["kind"] for row in whole["requests"]} == {"feedback", "assistance"}
     assert whole["assistance_left_out"] == 0

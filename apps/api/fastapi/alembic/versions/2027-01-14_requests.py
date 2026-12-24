@@ -60,6 +60,7 @@ def upgrade() -> None:
         sa.Column("assignee_user_id", sa.Uuid(), nullable=True),
         sa.Column("team", sa.String(80), nullable=True),
         sa.Column("promised_days", sa.Integer(), nullable=False),
+        sa.Column("mails_at", sa.DateTime(), nullable=True),
         sa.Column("closed_at", sa.DateTime(), nullable=True),
         sa.Column("contact_removed_at", sa.DateTime(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -110,6 +111,13 @@ def upgrade() -> None:
         "request",
         ["organisation_id", "created_at"],
         schema=SCHEMA,
+    )
+    op.create_index(
+        "request_mails_idx",
+        "request",
+        ["organisation_id", "mails_at"],
+        schema=SCHEMA,
+        postgresql_where=sa.text("mails_at IS NOT NULL"),
     )
     op.create_index(
         "request_closed_idx",

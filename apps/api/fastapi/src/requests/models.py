@@ -153,6 +153,12 @@ class SenderRequest(Base):
         sa.UniqueConstraint("site_key", "request_key"),
         sa.Index("request_sender_idx", "organisation_id", "sender_hash", "created_at"),
         sa.Index("request_recent_idx", "organisation_id", "created_at"),
+        sa.Index(
+            "request_mails_idx",
+            "organisation_id",
+            "mails_at",
+            postgresql_where=sa.text("mails_at IS NOT NULL"),
+        ),
         # The daily removal reads only requests that still hold details.
         sa.Index(
             "request_closed_idx",
@@ -191,6 +197,8 @@ class SenderRequest(Base):
     team: Mapped[str | None] = mapped_column(String(80))
     #: The retention period the form showed. Removal never waits longer than this.
     promised_days: Mapped[int]
+    #: The minute its first mails were given in a flood; null when they went at once.
+    mails_at: Mapped[datetime | None]
     closed_at: Mapped[datetime | None]
     contact_removed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

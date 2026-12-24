@@ -68,6 +68,10 @@ export const senderRequestCreateSchema = z.strictObject({
     }),
   ]),
   /**
+   * Retention Days
+   */
+  retention_days: z.int().min(90).max(730),
+  /**
    * Turnstile Token
    */
   turnstile_token: z

@@ -9,6 +9,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import service as auth_service
 from src.auth.models import User
 from src.organisations.models import (
     Membership,
@@ -22,6 +23,7 @@ from src.organisations.models import (
 )
 from src.requests.models import RequestKind, RequestSettings
 from src.utils.datetime import utc_now
+from src.utils.secret_box import ENCRYPTED_PREFIX
 from src.utils.timezones import local_today
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
@@ -88,6 +90,28 @@ class Desk:
         await self.join(user, *roles)
         return headers_for(user, self.org_id)
 
+    async def keeper(self, *roles: str) -> dict[str, str]:
+        """Headers of a member who may export and erase one person's data, signed in
+        to an account session with two steps; ``roles`` come on top."""
+        user = await make_user(self.db)
+        user.totp_secret = f"{ENCRYPTED_PREFIX}never-opened-here"
+        user.totp_enabled = True
+        await self.join(user, "requests-privacy", *roles)
+        stored, _ = await auth_service.create_session(
+            session=self.db,
+            user=user,
+            app_name=None,
+            enforce_approval=False,
+            mfa_verified_at=utc_now(),
+        )
+        token, _ = auth_service.issue_access_token_for_user(
+            user=user, db_session=stored
+        )
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Barrels-Organisation": self.org_id,
+        }
+
     async def join(self, user: User, *roles: str) -> None:
         membership = Membership(
             id=new_membership_id(),
@@ -146,6 +170,7 @@ def form(kind: str = "lost_property", **overrides: Any) -> dict[str, Any]:
         "email": f"jane-{uuid.uuid4().hex[:10]}@example.com",
         "phone": "+1 473 555 0100",
         "details": {"kind": kind, **DETAILS[kind]},
+        "retention_days": 180,
         **overrides,
     }
 

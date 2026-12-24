@@ -47,12 +47,15 @@ async def test_a_member_without_a_role_reaches_nothing(
 async def test_owners_and_admins_do_not_hold_one_persons_data(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    """Both keys need a role given by name, in a bundle of their own."""
+    """Both keys need a role given by name, in a bundle of their own, and a session
+    that passed the second step."""
     desk = await open_desk(db_async, async_client)
-    keeper = await desk.member("requests-privacy")
+    keeper = await desk.keeper()
+    one_step = await desk.member("requests-privacy")
     for path in ("/people/export", "/people/erase"):
         body = {"email": "a@example.com"}
         assert (await desk.post(path, desk.owner_headers, body)).status_code == 403
+        assert (await desk.post(path, one_step, body)).status_code == 403
         assert (await desk.post(path, keeper, body)).status_code == 200
     answer = await async_client.get(f"{API}/org/requests", headers=keeper)
     assert answer.status_code == 403
@@ -78,16 +81,14 @@ async def test_lists_and_people_routes_show_one_organisation_only(
         seen = await async_client.get(f"{API}/org{path}", headers=theirs.owner_headers)
         assert seen.json() == {"data": [], "count": 0}
     exported = await theirs.post(
-        "/people/export", await theirs.member("requests-privacy"), {"email": address}
+        "/people/export", await theirs.keeper(), {"email": address}
     )
     assert exported.json() == {"requests": [], "assistance_left_out": 0}
     erased = await theirs.post(
-        "/people/erase", await theirs.member("requests-privacy"), {"email": address}
+        "/people/erase", await theirs.keeper(), {"email": address}
     )
     assert erased.json() == {"requests": 0}
-    kept = await ours.post(
-        "/people/export", await ours.member("requests-privacy"), {"email": address}
-    )
+    kept = await ours.post("/people/export", await ours.keeper(), {"email": address})
     assert len(kept.json()["requests"]) == 1
     await async_client.put(
         f"{API}/org/settings",
@@ -256,6 +257,26 @@ async def test_assignment_to_a_person_who_can_open_it_or_a_known_team(
     assert "ost property" not in notice.title + notice.body
     cleared = await put(url, {})
     assert cleared.json()["assignee_user_id"] is None
+
+
+async def test_a_disabled_account_is_not_offered_or_given_a_request(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """They keep their membership, but cannot sign in to do the work."""
+    desk = await open_desk(db_async, async_client)
+    officer = await make_user(db_async)
+    await desk.join(officer, "requests-officer")
+    officer.is_active = False
+    await db_async.commit()
+    base = f"{API}/org/requests/{await desk.request_id()}"
+    listed = await async_client.get(f"{base}/assignees", headers=desk.owner_headers)
+    assert [row["user_id"] for row in listed.json()["data"]] == [str(desk.owner.id)]
+    given = await async_client.put(
+        f"{base}/assignment",
+        headers=desk.owner_headers,
+        json={"assignee_user_id": str(officer.id)},
+    )
+    assert given.status_code == 422
 
 
 async def test_settings_open_the_forms(

@@ -257,8 +257,9 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
 - Public requests (additive, #1892): `GET /api/v1/requests/public/{site_key}/forms`,
   `POST /api/v1/requests/public/{site_key}/requests` and `POST /api/v1/requests/public/{site_key}/status`,
   with the staff inbox under `/api/v1/requests/org/`. Routes, keys and states: [requests reference](./requests-reference.md).
-  No route of this group was released before `request_key` became required and a found
-  item's `description` could be null, so no caller has to change.
+  The export and erase routes need an account session with two-step sign-in.
+  No route of this group was released before `request_key` and `retention_days` became
+  required and a found item's `description` could be null, so no caller has to change.
 
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).

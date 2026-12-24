@@ -100,6 +100,8 @@ function OpenForm({
       const result = await sendRequest(env.NEXT_PUBLIC_API_URL, {
         ...parsed.body,
         request_key: attempt.current.key,
+        // What this page shows: the API never keeps the answers longer.
+        retention_days: retentionDays,
         turnstile_token: turnstileToken ?? undefined,
       });
       if (result.ok) {

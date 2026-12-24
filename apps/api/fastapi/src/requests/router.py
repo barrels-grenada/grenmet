@@ -8,7 +8,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
-from src.dependencies import SessionDep
+from src.auth import privileged_mfa
+from src.dependencies import SessionDep, TokenDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
@@ -344,7 +345,8 @@ async def decline_request(
     summary="Approve a request",
     description=(
         "Filming, late opening and cold storage only. Mails the answer. 409 for a "
-        "request sent from your own email address."
+        "request sent from your own email address, and once the contact details are "
+        "removed: such a request can only be refused."
     ),
     responses=WRITE_ERRORS,
 )
@@ -581,13 +583,19 @@ async def dispose_found_item(
         "Every request sent with the email in the body, internal notes included. "
         "Without `requests.assistance.read` it leaves assistance requests out and says "
         "how many. Anybody can type an address, so requests others sent with it are in "
-        "it too. Check that the person asking owns the address first. It is audited."
+        "it too. Check that the person asking owns the address first. It is audited and "
+        "needs an account session with two-step sign-in."
     ),
     responses=READ_ERRORS,
 )
 async def export_request_person(
-    *, session: SessionDep, context: PersonExporter, body: RequestPersonLookup
+    *,
+    session: SessionDep,
+    context: PersonExporter,
+    token: TokenDep,
+    body: RequestPersonLookup,
 ) -> RequestPersonExport:
+    await privileged_mfa.require_mfa_session(session, context.user, token=token)
     found = await privacy.export_person(session, context, str(body.email))
     privacy.record_privacy_action(
         session,
@@ -608,13 +616,18 @@ async def export_request_person(
     description=(
         "Removes the contact details, answers and texts of every request sent with "
         "the email in the body, assistance included, and the request mail sent to it. "
-        "Irreversible."
+        "Irreversible. Needs an account session with two-step sign-in."
     ),
     responses=READ_ERRORS,
 )
 async def erase_request_person(
-    *, session: SessionDep, context: PersonEraser, body: RequestPersonLookup
+    *,
+    session: SessionDep,
+    context: PersonEraser,
+    token: TokenDep,
+    body: RequestPersonLookup,
 ) -> RequestPersonErased:
+    await privileged_mfa.require_mfa_session(session, context.user, token=token)
     count = await privacy.erase_person(
         session, context.organisation_id, str(body.email)
     )

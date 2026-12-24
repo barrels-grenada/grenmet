@@ -355,7 +355,7 @@ function issueHasOpenPr(issue) {
 function describeRelease(issue, result) {
   if (result.released) return `released #${issue}`;
   if (result.reason === "refused")
-    return `could not delete the lock for #${issue}: the remote refused. It expires after ${DEFAULT_STALE_HOURS}h, or a maintainer can run: pnpm agents:sweep`;
+    return `could not delete the lock for #${issue}: the remote refused. A later claim takes it over once it is stale, or a maintainer can run: pnpm agents:sweep`;
   if (result.reason === "other")
     return `kept the lock for #${issue}: another run holds it (${result.detail})`;
   return "no lock to release";

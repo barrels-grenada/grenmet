@@ -11,6 +11,7 @@ import { ArrowRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { docsCollections } from "@/lib/docs/chapters";
 import { docsHref } from "@/lib/docs/pages";
 
 // The components the MDX content may use. They take the place of the ones the
@@ -57,6 +58,15 @@ export function DocsButton({
   );
 }
 
+/** A wide table scrolls in its own box instead of widening the page. */
+export function Table(props: ComponentPropsWithoutRef<"table">) {
+  return (
+    <div className="overflow-x-auto print:overflow-visible">
+      <table {...props} />
+    </div>
+  );
+}
+
 /** Decorative band behind a page title. */
 export function HeroPattern() {
   return (
@@ -92,7 +102,7 @@ function Section({
       >
         {title}
       </h2>
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {children}
       </div>
     </section>
@@ -156,46 +166,43 @@ const guides = [
   },
 ];
 
-const documents = [
-  {
-    href: "/hurricane-plan",
-    name: "Tropical Cyclone Emergency Plan",
-    category: "Preparedness and response",
-    description:
-      "Department responsibilities, preparations and actions before, during and after a tropical cyclone.",
-  },
-  {
-    href: "/quickstart",
-    name: "GMS Staff Guide",
-    category: "Working with our tools",
-    description:
-      "Practical guidance for weather products, observations, alerts and staff administration.",
-  },
-];
+/** The front page's list of collections, each with its chapters. */
+function Collections() {
+  return (
+    <div className="not-prose my-8 grid gap-4 sm:grid-cols-2">
+      {docsCollections().map((collection) => (
+        <Card key={collection.title}>
+          <CardHeader>
+            <CardTitle className="text-base">{collection.title}</CardTitle>
+            <CardDescription>{collection.summary}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col items-start justify-between gap-3">
+            <ul className="text-sm">
+              {collection.chapters.map((chapter) => (
+                <li key={chapter.title}>
+                  <Link
+                    className="text-primary inline-block py-1.5 underline-offset-4 hover:underline"
+                    href={(chapter.items[0]?.href ?? collection.href) as Route}
+                  >
+                    {chapter.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <DocsButton arrow="right" href={collection.href} variant="link">
+              Read document
+              <span className="sr-only">: {collection.title}</span>
+            </DocsButton>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
 export function Guides({ catalogue = false }: { catalogue?: boolean }) {
   if (catalogue) {
-    return (
-      <div className="not-prose my-8 grid gap-4 sm:grid-cols-2">
-        {documents.map((document) => (
-          <Card key={document.href}>
-            <CardHeader>
-              <p className="text-muted-foreground text-xs">
-                {document.category}
-              </p>
-              <CardTitle className="text-base">{document.name}</CardTitle>
-              <CardDescription>{document.description}</CardDescription>
-            </CardHeader>
-            <CardContent className="mt-auto">
-              <DocsButton arrow="right" href={document.href} variant="link">
-                Read document
-                <span className="sr-only">: {document.name}</span>
-              </DocsButton>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    );
+    return <Collections />;
   }
   return (
     <Section id="plan-chapters" title="Plan chapters">

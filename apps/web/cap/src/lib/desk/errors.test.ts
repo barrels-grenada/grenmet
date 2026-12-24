@@ -102,7 +102,16 @@ describe("describeDeskError", () => {
         msg: "String should have at most 200 characters",
         type: "string_too_long",
       },
-      "Name (number 2): String should have at most 200 characters",
+      "Name (office 2): String should have at most 200 characters",
+    ],
+    [
+      "a value deep inside the warning with every number that finds it",
+      {
+        loc: ["body", "info", 0, "areas", 1, "geocodes", 0, "value"],
+        msg: "Field required",
+        type: "missing",
+      },
+      "Value (area 2, geocode 1): Field required",
     ],
     [
       "a rule that opens with the API's name",

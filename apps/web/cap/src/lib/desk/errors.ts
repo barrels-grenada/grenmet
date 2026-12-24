@@ -1,3 +1,5 @@
+import type { FieldLabels } from "@barrelsgd/ui/lib/field-label";
+import { fieldLabel } from "@barrelsgd/ui/lib/field-label";
 import { checkWords } from "@/lib/desk/check-words";
 
 /**
@@ -83,7 +85,7 @@ function splitList(text: string): string[] {
 const MAX_FIELD_PROBLEMS = 5;
 
 /** What the desk's forms call a field, where its API name does not read well. */
-const FIELD_LABELS: Record<string, string> = {
+const FIELD_LABELS: FieldLabels = {
   area_desc: "Area description",
   disseminated_at: "Time",
   sender: "Sender identifier",
@@ -91,26 +93,6 @@ const FIELD_LABELS: Record<string, string> = {
   web: "Website",
   wmo_oid: "WMO OID",
 };
-
-/** `feed_limit` as "Feed limit". Null for a problem of the whole request. */
-function fieldLabel(loc: unknown): { label: string; name: string } | null {
-  if (!Array.isArray(loc)) return null;
-  const sent = loc.filter((part) => part !== "body");
-  // The desk writes one info block, so its number would mean nothing.
-  const path = sent[0] === "info" ? sent.slice(2) : sent;
-  const at = path.findLastIndex((part) => typeof part === "string");
-  const name = path[at];
-  if (typeof name !== "string") return null;
-  const words = name.replaceAll("_", " ");
-  const label =
-    FIELD_LABELS[name] ?? words.charAt(0).toUpperCase() + words.slice(1);
-  // In a list, the number people count: the second office is number 2.
-  const index = path.find((part) => typeof part === "number");
-  return {
-    label: index === undefined ? label : `${label} (number ${index + 1})`,
-    name,
-  };
-}
 
 const PYDANTIC_PREFIX = /^Value error, /u;
 
@@ -120,7 +102,12 @@ const PYDANTIC_PREFIX = /^Value error, /u;
  */
 function fieldProblem(item: { loc?: unknown; msg: string; type?: unknown }) {
   const text = item.msg.replace(PYDANTIC_PREFIX, "");
-  const field = fieldLabel(item.loc);
+  // The desk writes one info block, so its number would mean nothing.
+  const loc = Array.isArray(item.loc)
+    ? item.loc.filter((part) => part !== "body")
+    : [];
+  const path = loc[0] === "info" ? loc.slice(2) : loc;
+  const field = fieldLabel(path, FIELD_LABELS);
   if (!field) return text;
   if (text.startsWith(`${field.name} `)) {
     return `${field.label}${text.slice(field.name.length)}`;

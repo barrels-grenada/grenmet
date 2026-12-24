@@ -49,13 +49,11 @@ def _status(
     closed = now > end + work_service.GRACE_AFTER
     done = any(visit.completed_at is not None for visit in visits)
     open_visit = any(visit.completed_at is None for visit in visits)
-    if closed:
-        if done:
-            return "done"
-        if open_visit:
-            return "unfinished"
-    elif open_visit:
-        return "under_way"
+    # First, so that an earlier finished round never hides one left open.
+    if open_visit:
+        return "unfinished" if closed else "under_way"
+    if closed and done:
+        return "done"
     if not planned:
         return "done" if done else "not_planned"
     if closed:

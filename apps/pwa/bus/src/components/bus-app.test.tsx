@@ -735,10 +735,13 @@ describe("two people in two windows of one phone", () => {
   it("shows new work as soon as the browser tells of it", async () => {
     const { work } = await replaced();
     storeForSecond(work, ["later"]);
-    act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: SECOND_WORK }));
+    // The screen is up a moment before it listens, so the browser tells it until then.
+    await waitFor(() => {
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key: SECOND_WORK }));
+      });
+      expect(screen.getByText(RE_SECOND_WAITS)).toBeInTheDocument();
     });
-    expect(screen.getByText(RE_SECOND_WAITS)).toBeInTheDocument();
   });
 });
 

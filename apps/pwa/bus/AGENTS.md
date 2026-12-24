@@ -52,7 +52,7 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
   What Me loads goes through the kit's `sideCall`, which never ends the session.
 - A check-in is "checked in" only with the server's own answer for that press
   (`madeAt`); a refused one is forgotten and shown as not accepted.
-- **My stop** (`use-my-stop.ts`): the picker offers stops where a bus to the airport calls. the choice counts on the phone at once and goes to
+- **My stop** (`use-my-stop.ts`): the picker offers stops where a bus to the airport calls. The choice counts on the phone at once and goes to
   `/me/saved-stop` as soon as it can. Without a new choice the account's stop wins.
 - **Without signal** (`public/sw.js`): the service worker keeps the page and its
   files, never an API answer. On in production builds only. The page is asked from

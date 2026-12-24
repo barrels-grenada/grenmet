@@ -343,6 +343,8 @@
       "/api/v1/rewards/org/venues",
       "/api/v1/rewards/programs",
       "/api/v1/stores/access",
+      "/api/v1/stores/budget-deputy",
+      "/api/v1/stores/budget-requests",
       "/api/v1/stores/items",
       "/api/v1/stores/locations",
       "/api/v1/stores/requisitions",

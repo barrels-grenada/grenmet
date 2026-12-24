@@ -96,6 +96,9 @@ from src.staff.models import StaffCredential
 from src.stores import audit as _stores_audit
 from src.stores import notifications as _stores_notifications
 from src.stores.models import (
+    BudgetDeputy,
+    BudgetRequest,
+    BudgetRequestDecision,
     Requisition,
     RequisitionLine,
     StockLevel,

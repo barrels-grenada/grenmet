@@ -256,6 +256,7 @@ INVENTORY: dict[str, Decision] = {
         "a challenge is active or paused by the organisation, either way round"
     ),
     "src/storage/models.py:OrgUpload.status": _table("src/storage/transitions.py"),
+    "src/stores/models.py:BudgetRequest.status": _table("src/stores/transitions.py"),
     "src/stores/models.py:Requisition.status": _table("src/stores/transitions.py"),
     "src/subscriptions/models.py:ListSubscription.status": _table(
         "src/subscriptions/transitions.py"

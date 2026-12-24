@@ -3451,6 +3451,58 @@ record; a client never supplies an organisation or department.
 | `POST …/{id}/approve`, `POST …/{id}/reject`                                                           | `stores.approve` for the requisition's department | Never the requester (403); approval may lower line quantities; rejection needs a note                                                                                                     |
 | `POST …/{id}/deliver`                                                                                 | `stores.manage` for the requisition's department  | Partial delivery allowed; stock is decremented in the same transaction; shortfall 409, over-delivery 422                                                                                  |
 
+### Stores budget requests
+
+A department asks to spend from its budget on one item (#1894, API only). Same
+tenancy as requisitions: organisation and department come from the asker's
+employment record, never from the client. A request is decided in three steps
+in a fixed order (department manager, director, general manager), then the
+accounts office receives it. All under `/stores`.
+
+- `GET /stores/budget-requests` (`stores.budget_request.read`): own requests plus the
+  non-draft ones of departments in scope. Filters: `status`, `department_id`,
+  `mine`, `waiting_for_me` (exactly the requests the caller can decide now, worked
+  out in the query before paging). A request outside the caller's reach, and another
+  person's draft, is 404 on `GET …/{id}`.
+- `POST /stores/budget-requests`, `PATCH …/{id}` (`stores.budget_request.write`,
+  asker only, draft only): amounts are minor units with a three-letter currency;
+  balance and `over_budget` are worked out in the answer. A `substitute` needs
+  `replaces_item` and `substitute_reason` (422).
+- `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
+  only, until the first yes of the round). A submit starts a round: a step the asker
+  holds for that department is recorded as `not_needed` and nobody signs it. When
+  the asker holds the last step, the organisation's deputy signs it; with no deputy
+  named, or the deputy being the asker, submit answers 409.
+- `POST …/{id}/approve`, `…/reject`, `…/return` (the key of the step the request
+  waits at: `approve_manager` and `approve_director` for the request's department,
+  `approve_general` for the whole organisation, or the named deputy): never the
+  asker's own request (403), never twice in one round (409), a caller who holds
+  another step of the request or arrives after it moved on gets 409. The body names
+  the `step` and `round` the caller was looking at (required); checked under the row
+  lock, a request that moved on since answers 409. When nobody else is left to sign,
+  the organisation gives the role to one more person, and the request goes on. A
+  deputy reads a request only while it waits for them or after deciding on it.
+  Submit and change need the asker's present department to equal the request's (409
+  otherwise; cancel stays possible), and submit checks the deputy again. Reject and
+  return need a note; a return makes the request a draft again and starts a new round.
+  Every decision is an inserted row, listed in `decisions` with names, every round.
+- `POST …/{id}/receive` (`stores.budget_request.receive`, whole organisation): the
+  accounts office takes over an approved request; optional `note` up to 100 characters.
+- `GET` and `PUT /stores/budget-deputy` (`stores.budget_deputy.manage`, whole
+  organisation): read and set the deputy, an active employee of the organisation who
+  already holds a role with `stores.budget_request.read` (the seeded role
+  `stores-budget-deputy`), else 422 with that role named. Nobody names themselves (422).
+  A deputy named by the person who asks does not count for that person's own requests
+  (submit answers 409; another administrator names the person again). A request keeps the deputy it reached the last step
+  with while that person can still sign; with none who can sign it says
+  `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
+  only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
+  carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
+  above zero and the currency is XCD, USD, EUR or GBP.
+- `GET /stores/access` also answers `can_read_budget_requests`,
+  `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
+  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+
 ## OpenAPI and generated-client rules
 
 FastAPI is the source of truth for the committed OpenAPI document. Regenerate it

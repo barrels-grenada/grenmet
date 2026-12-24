@@ -3144,6 +3144,70 @@
       "audit_reads": false,
       "description": "Approve or reject submitted requisitions of departments in scope (never own)"
     },
+    "stores.budget_deputy.manage": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See and set the deputy who signs the last budget step when its holder asks"
+    },
+    "stores.budget_request.approve_director": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign the director step of budget requests of a department (never own)"
+    },
+    "stores.budget_request.approve_general": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign the general manager step of budget requests of the organisation (never own)"
+    },
+    "stores.budget_request.approve_manager": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign the department manager step of budget requests of a department (never own)"
+    },
+    "stores.budget_request.read": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read own budget requests and those of departments in scope"
+    },
+    "stores.budget_request.receive": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Take over approved budget requests for the accounts office"
+    },
+    "stores.budget_request.submit": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send own budget request for decision"
+    },
+    "stores.budget_request.write": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Ask for a budget item and change own draft"
+    },
     "stores.manage": {
       "binding": "global",
       "entitlement": "stores",
@@ -4694,6 +4758,54 @@
         "stores.approve",
         "stores.request",
         "stores.view"
+      ]
+    },
+    "stores-budget-accounts": {
+      "description": "Accounts office: takes over approved budget requests",
+      "keys": [
+        "stores.budget_request.read",
+        "stores.budget_request.receive"
+      ]
+    },
+    "stores-budget-deputy": {
+      "description": "Deputy who signs the last budget step when its holder asks",
+      "keys": [
+        "stores.budget_request.read"
+      ]
+    },
+    "stores-budget-deputy-admin": {
+      "description": "Names the budget deputy of the organisation",
+      "keys": [
+        "stores.budget_deputy.manage"
+      ]
+    },
+    "stores-budget-director": {
+      "description": "Signs the director step of budget requests",
+      "keys": [
+        "stores.budget_request.approve_director",
+        "stores.budget_request.read"
+      ]
+    },
+    "stores-budget-general-manager": {
+      "description": "Signs the general manager step of budget requests",
+      "keys": [
+        "stores.budget_request.approve_general",
+        "stores.budget_request.read"
+      ]
+    },
+    "stores-budget-manager": {
+      "description": "Signs the department manager step of budget requests",
+      "keys": [
+        "stores.budget_request.approve_manager",
+        "stores.budget_request.read"
+      ]
+    },
+    "stores-budget-requester": {
+      "description": "Asks for budget items for own department",
+      "keys": [
+        "stores.budget_request.read",
+        "stores.budget_request.submit",
+        "stores.budget_request.write"
       ]
     },
     "stores-keeper": {

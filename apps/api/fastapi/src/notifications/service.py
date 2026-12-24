@@ -1,11 +1,12 @@
 import logging
 import uuid
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import String, any_, exists, func, literal, or_, select, update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -197,6 +198,45 @@ async def is_snoozed(
     return (await session.execute(statement.limit(1))).first() is not None
 
 
+async def snoozed_entity_ids(
+    session: AsyncSession,
+    organisation_id: str | None,
+    event_key: str,
+    entity_type: str,
+    entity_ids: Collection[object],
+) -> set[str]:
+    """Which of ``entity_ids`` ``is_snoozed`` would silence, in one query.
+
+    Ids are compared as text, as the snooze stores them (a source may use uuids).
+
+    For a sweep that must leave snoozed items out before it applies a limit.
+    """
+    if not entity_ids or _is_urgent(event_key):
+        return set()
+    rows = await session.execute(
+        select(NotificationSnooze.entity_type, NotificationSnooze.entity_id).where(
+            NotificationSnooze.event_key == event_key,
+            NotificationSnooze.until > utc_now(),
+            NotificationSnooze.created_at > utc_now() - MAX_SNOOZE,
+            NotificationSnooze.organisation_id.is_(None)
+            if organisation_id is None
+            else (
+                NotificationSnooze.organisation_id.is_(None)
+                | (NotificationSnooze.organisation_id == organisation_id)
+            ),
+        )
+    )
+    snoozes = rows.all()
+    wanted = {str(entity_id) for entity_id in entity_ids}
+    if any(snoozed_id is None for _type, snoozed_id in snoozes):
+        return wanted
+    return {
+        snoozed_id
+        for snoozed_type, snoozed_id in snoozes
+        if snoozed_type == entity_type and snoozed_id in wanted
+    }
+
+
 async def _active_targets(
     session: AsyncSession,
     *,
@@ -259,6 +299,25 @@ def _channels(
     return in_bell, email
 
 
+async def effective_recipients(
+    session: AsyncSession,
+    *,
+    event_key: str,
+    organisation_id: str | None,
+    recipients: Iterable[uuid.UUID],
+) -> set[uuid.UUID]:
+    """Everyone ``notify`` would tell: ``recipients`` plus the configured roles."""
+    setting = await effective_setting(session, organisation_id, event_key)
+    return await _active_targets(
+        session,
+        roles=setting.roles,
+        organisation_id=organisation_id,
+        recipients=recipients,
+        department_id=None,
+        exclude=(),
+    )
+
+
 async def count_reachable(
     session: AsyncSession,
     *,
@@ -289,6 +348,41 @@ async def count_reachable(
     return sum(
         any(_channels(event, setting, choices.get(user_id))) for user_id in active
     )
+
+
+# Room for the list inside the 1,000 character body, beside the template's words.
+_BATCH_LIST_MAX = 800
+
+
+@dataclass
+class NotificationBatch:
+    """One sweep of a grouped event. Collect only items new to each recipient."""
+
+    variable: str
+    created: dict[uuid.UUID, Notification] = field(default_factory=dict)
+    values: dict[uuid.UUID, list[str]] = field(default_factory=dict)
+
+    def add(self, user_id: uuid.UUID, value: str) -> str:
+        values = self.values.setdefault(user_id, [])
+        if value not in values:
+            values.append(value)
+        listed = ", ".join(values)
+        if len(listed) <= _BATCH_LIST_MAX:
+            return listed
+        # Name whole items only and count the rest; never cut one in half.
+        listed = listed[:_BATCH_LIST_MAX].rsplit(", ", 1)[0]
+        return f"{listed} and {len(values) - listed.count(', ') - 1} more"
+
+
+async def counted_keys(session: AsyncSession, keys: list[str]) -> set[str]:
+    """Which of a grouped event's ``dedupe_key:user_id`` keys are already counted,
+    in one query with one array parameter however many keys there are."""
+    rows = await session.scalars(
+        select(NotificationOccurrence.dedupe_key).where(
+            NotificationOccurrence.dedupe_key == any_(literal(keys, ARRAY(String)))
+        )
+    )
+    return set(rows)
 
 
 async def _deliveries(
@@ -339,6 +433,7 @@ async def notify(
     suppress_within: timedelta | None = None,
     exclude: Iterable[uuid.UUID] = (),
     group_key: str | None = None,
+    batch: NotificationBatch | None = None,
     recipients_only: bool = False,
 ) -> int:
     """Queue ``event_key`` for ``recipients`` plus the event's configured roles.
@@ -352,6 +447,8 @@ async def notify(
     A grouped event folds into the recipient's unread notification of the same
     ``group_key`` (count up, newest text, no second email). Each person's bell
     and email choice applies; an urgent event always reaches the bell.
+    Pass a fresh batch per sweep to list the items together and fold email-only
+    rows within that sweep, even though those rows can never be marked read.
     Returns how many people were notified.
     """
     event = events.get(event_key)
@@ -413,6 +510,7 @@ async def notify(
     choices = await _choices(session, active, event_key)
     title = events.render(setting.title, context)[:200]
     body = events.render(setting.body, context)[:1000]
+    rendered: dict[str, tuple[str, str]] = {}
     folded: dict[uuid.UUID, Notification] = {}
     if event.grouped:
         open_rows = (
@@ -421,9 +519,7 @@ async def notify(
                     Notification.recipient_user_id.in_(active),
                     Notification.event_key == event_key,
                     Notification.read_at.is_(None),
-                    # A hidden (bell-off) row is never read, so folding into it
-                    # would silence every later email: those recipients get a
-                    # fresh row and an email each time.
+                    # Never reuse a hidden row from an earlier sweep.
                     Notification.in_bell.is_(True),
                     Notification.group_key.is_(None)
                     if group_key is None
@@ -448,6 +544,16 @@ async def notify(
             continue
         queued += 1
         existing = folded.get(user_id)
+        if event.grouped and batch is not None:
+            existing = batch.created.get(user_id, existing if in_bell else None)
+            summary = batch.add(user_id, str(context[batch.variable]))
+            if summary not in rendered:
+                fields = {**context, batch.variable: summary}
+                rendered[summary] = (
+                    events.render(setting.title, fields)[:200],
+                    events.render(setting.body, fields)[:1000],
+                )
+            title, body = rendered[summary]
         if existing is not None:
             # SQL expression: concurrent folds each add one instead of
             # overwriting each other's count.
@@ -476,6 +582,8 @@ async def notify(
             group_key=group_key if event.grouped else None,
         )
         session.add(notification)
+        if event.grouped and batch is not None:
+            batch.created[user_id] = notification
         if event.grouped and keys.get(user_id):
             occurrences.append((keys[user_id], notification.id))
         if email:

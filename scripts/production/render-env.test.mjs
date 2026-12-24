@@ -353,9 +353,19 @@ test("staging and production pass integrations to the intended services", () => 
         api.BILLING_STRIPE_SECRET_KEY
       );
       assert.equal(worker.BILLING_STRIPE_PRICES, api.BILLING_STRIPE_PRICES);
-      // The WIS2 publisher reads each station's sending switch in the register (#4261).
-      assert.ok(api.EREGISTER_DATABASE_URL);
-      assert.equal(worker.EREGISTER_DATABASE_URL, api.EREGISTER_DATABASE_URL);
+      // Worker databases and links in reminders and payment confirmations.
+      for (const name of [
+        "EREGISTER_DATABASE_URL",
+        "WXPRODUCTS_DATABASE_URL",
+        "WXWATCH_DATABASE_URL",
+        "AUTH_FRONTEND_URL",
+        "BOOKINGS_APP_URL",
+        "EVENTS_APP_URL",
+      ]) {
+        assert.ok(api[name]);
+        assert.ok(worker[name] === api[name], `worker mismatch for ${name}`);
+      }
+      assert.equal(worker.JANITORIAL_DATABASE_URL, undefined);
       assert.equal(
         worker.BILLING_STRIPE_LIVE_ENABLED,
         api.BILLING_STRIPE_LIVE_ENABLED
@@ -2877,6 +2887,7 @@ test("the API reaches the weather database as the runtime login, prestart as its
         .find((block) => block.startsWith(`${name}:`));
     assert.match(service("prestart"), WX_OWNER_URL);
     assert.match(service("api"), WX_RUNTIME_URL);
+    assert.match(service("worker"), WX_RUNTIME_URL);
     assert.match(compose, WX_GRANT_MOUNT);
     assert.match(
       readFileSync("scripts/production/core.sh", "utf8"),

@@ -2,6 +2,7 @@
 
 import json
 import logging
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -14,6 +15,7 @@ from src.notifications.models import OutboundEmail
 from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.outbox import Outbox
 from src.requests.public import MAX_CONFIRMATIONS_A_DAY
+from src.utils.timezones import local_today
 from tests.requests.support import API, COMING, DETAILS, PAST, form, open_desk, site_of
 
 
@@ -172,6 +174,26 @@ async def test_a_wrong_answer_is_refused_and_not_stored(
     assert refused.status_code == 422, refused.text
     listed = await async_client.get(f"{API}/org/requests", headers=desk.owner_headers)
     assert listed.json()["count"] == 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "field", "sign"),
+    [("lost_property", "lost_on", -1), ("assistance", "travel_date", 1)],
+)
+async def test_a_date_is_at_most_a_year_away(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    kind: str,
+    field: str,
+    sign: int,
+) -> None:
+    """The site's page has the same limit (``apps/web/mbia/src/lib/requests.ts``)."""
+    desk = await open_desk(db_async, async_client)
+    for days, status in ((365, 201), (366, 422)):
+        day = (local_today() + timedelta(days=sign * days)).isoformat()
+        details = {"kind": kind, **DETAILS[kind], field: day}
+        answer = await desk.send(kind, details=details)
+        assert answer.status_code == status, answer.text
 
 
 async def test_lookup_answers_state_and_date_only(

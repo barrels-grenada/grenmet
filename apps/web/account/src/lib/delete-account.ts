@@ -59,6 +59,7 @@ export const KEPT = [
   "What an organisation keeps in its own files and notes stays as it was written, also where it names you: an uploaded list such as a roster, a log entry, a report, a note from a check on who has access, or the reason typed for an invitation to manage Barrels itself.",
   "Your name on what you wrote for the weather service: articles, also those that were not published, and older forecasts. Newer forecasts, and the entries you made in a log, no longer show who wrote them.",
   "A message or a data request you sent through a contact form, with the name and address you typed, for 24 months.",
+  "A request you sent through a form on an organisation's website, such as an airport's, if the address you typed is not the confirmed address of this account. Also what was written about a found item that was handed over without a request, or not yet. Each is removed when the time that organisation keeps it has passed.",
   "Your email address, if a mail to it came back or was reported as spam, so that we do not write to it again.",
   "A report you made on Events about a person or an event, with the words you wrote. It stays so that the report can still be checked. An event you suggested stays without your name.",
   "Copies that end by themselves: for a day in our record of recent requests; for up to 90 days in our list of sent mail, an address you used earlier and the subject of a mail to somebody else that names you; for 90 days an ended invitation to manage Barrels itself, with your address; and in our backups until each one expires.",

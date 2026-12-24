@@ -1,3 +1,4 @@
+import type { RequestKind } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import Link from "next/link";
 
@@ -12,8 +13,24 @@ export function ContactLink() {
   );
 }
 
+/**
+ * What to do without the form. Messages from the contact page can be read by staff who
+ * may not see assistance requests, so a passenger who needs help is not sent there. The
+ * words are those of the travel tips.
+ */
+export function OtherWay({ kind }: { kind?: RequestKind }) {
+  return kind === "assistance" ? (
+    <>
+      tell your airline, travel agent or tour organizer which help you need, at
+      least 48 hours before departure
+    </>
+  ) : (
+    <ContactLink />
+  );
+}
+
 /** Shown while the browser asks which forms are open, and with scripts off. */
-export function RequestsLoading() {
+export function RequestsLoading({ kind }: { kind?: RequestKind }) {
   return (
     <>
       <p className="text-gaa-muted" role="status">
@@ -21,19 +38,25 @@ export function RequestsLoading() {
       </p>
       <noscript>
         <p className="mt-2">
-          This form needs JavaScript. You can also phone or email us: see the
-          contact page.
+          This form needs JavaScript. Without it, please{" "}
+          <OtherWay kind={kind} />.
         </p>
       </noscript>
     </>
   );
 }
 
-export function RequestsFailed({ onRetry }: { onRetry: () => void }) {
+export function RequestsFailed({
+  kind,
+  onRetry,
+}: {
+  kind?: RequestKind;
+  onRetry: () => void;
+}) {
   return (
     <div className="space-y-4" role="alert">
       <p>
-        We could not load the form. Try again, or <ContactLink />.
+        We could not load the form. Try again, or <OtherWay kind={kind} />.
       </p>
       <Button className="h-11 px-5" onClick={onRetry} type="button">
         Try again

@@ -17,8 +17,9 @@ from src.utils.timezones import local_today
 
 from .models import PropertyCategory, RequestKind
 
-MAX_DAYS_AHEAD = 400
-MAX_DAYS_BACK = 400
+#: How far a date may be from today, either way. The site's page has the same limit
+#: (``apps/web/mbia/src/lib/requests.ts``).
+MAX_DAYS = 365
 
 
 def _plain(value: Any) -> Any:
@@ -49,11 +50,11 @@ def check_dates(details: BaseModel) -> None:
     today = local_today()
     for field in _PAST_DATES:
         value = getattr(details, field, None)
-        if value and not today - timedelta(days=MAX_DAYS_BACK) <= value <= today:
+        if value and not today - timedelta(days=MAX_DAYS) <= value <= today:
             raise ValueError(f"{field} must be today or in the past year")
     for field in _COMING_DATES:
         value = getattr(details, field, None)
-        if value and not today <= value <= today + timedelta(days=MAX_DAYS_AHEAD):
+        if value and not today <= value <= today + timedelta(days=MAX_DAYS):
             raise ValueError(f"{field} must be today or in the coming year")
 
 

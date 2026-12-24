@@ -30,6 +30,8 @@ vi.mock("@barrelsgd/ui/components/ui/turnstile", () => ({
 const FEEDBACK_LINK = /feedback or compliment/iu;
 const FILMING_LINK = /filming/iu;
 const CLOSED = /not available right now/u;
+const TELL_AIRLINE =
+  /tell your airline, travel agent or tour organizer which help you need/u;
 const EMAIL_PROBLEM = /Enter an email address/u;
 const NO_HEALTH = /do not describe a health condition/u;
 const REFERENCE = "REQ-2222-2222-2222";
@@ -93,6 +95,20 @@ describe("RequestForm", () => {
     render(<RequestForm slug="late-opening" />);
     expect(await screen.findByText(CLOSED)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("never sends a passenger who needs assistance to the contact page", async () => {
+    const slug = "passenger-assistance";
+    expect(renderToString(<RequestForm slug={slug} />)).toMatch(TELL_AIRLINE);
+    open(["feedback"]);
+    const closed = render(<RequestForm slug={slug} />);
+    expect(await screen.findByText(CLOSED)).toHaveTextContent(TELL_AIRLINE);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    closed.unmount();
+    api.loadRequestForms.mockRejectedValueOnce(new Error("down"));
+    render(<RequestForm slug={slug} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(TELL_AIRLINE);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("sends the answers and shows the reference", async () => {
@@ -349,6 +365,7 @@ describe("RequestStatus", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Reference")).toHaveFocus()
     );
+    expect(screen.getByText("Enter your reference.")).toBeInTheDocument();
     expect(api.lookUpRequest).not.toHaveBeenCalled();
   });
 });

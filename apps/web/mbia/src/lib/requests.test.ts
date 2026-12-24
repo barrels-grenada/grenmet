@@ -109,6 +109,19 @@ describe("parseRequest", () => {
     ]);
   });
 
+  // The API has the same limit (apps/api/fastapi/src/requests/kinds.py).
+  it("takes days up to 365 days away", () => {
+    const away = (days: number) => grenadaDay(NOW, days);
+    expect(parse("late-opening", { flight_date: away(365) }).ok).toBe(true);
+    expect(problems("late-opening", { flight_date: away(366) })).toEqual([
+      "flight_date",
+    ]);
+    expect(parse("lost-property", { lost_on: away(-365) }).ok).toBe(true);
+    expect(problems("lost-property", { lost_on: away(-366) })).toEqual([
+      "lost_on",
+    ]);
+  });
+
   it("holds no date against today for a second try", () => {
     const passed = { flight_date: "2027-02-09" };
     expect(parse("late-opening", passed, [], null).ok).toBe(true);

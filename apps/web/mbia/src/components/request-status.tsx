@@ -35,7 +35,7 @@ const REFERENCE: RequestField = {
   type: "text",
   required: true,
   hint: "It starts with REQ.",
-  problem: "Enter the reference from our email.",
+  problem: "Enter your reference.",
 };
 
 const EMAIL: RequestField = {

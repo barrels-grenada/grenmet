@@ -13311,6 +13311,7 @@ export {
   organisationsAcceptInvitationStatus401Schema,
   organisationsAcceptInvitationStatus403Schema,
   organisationsAcceptInvitationStatus422Schema,
+  organisationsAcceptInvitationStatus429Schema,
 } from "./organisationsAcceptInvitationSchema.js";
 export {
   organisationsAddMemberAdminBodySchema,

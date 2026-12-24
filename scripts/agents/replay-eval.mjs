@@ -65,13 +65,15 @@ export function candidates({
   if (log.status !== 0) throw new Error(`git log failed: ${log.stderr.trim()}`);
   const testFile = product ? PRODUCT_TEST : TOOLING_TEST;
   const seen = new Set(known.map((task) => task.solution));
+  // A task may start from a commit inside a pull request, so its number counts too.
+  const seenPulls = new Set(known.map((task) => task.pr));
   const found = [];
   for (const line of log.stdout.split("\n").filter(Boolean)) {
     const [head, subject] = line.split("|");
     const [merge, base] = head.split(" ");
     const match = MERGE_SUBJECT.exec(subject);
-    if (!(match && base) || [...seen].some((sha) => merge.startsWith(sha)))
-      continue;
+    if (!(match && base) || seenPulls.has(Number(match.groups.pr))) continue;
+    if ([...seen].some((sha) => merge.startsWith(sha))) continue;
     const diff = git("diff", "--name-only", "--end-of-options", base, merge);
     if (diff.status !== 0) continue;
     const files = diff.stdout.split("\n").filter(Boolean);

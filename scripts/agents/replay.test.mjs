@@ -144,8 +144,18 @@ test("with product, candidates are pull requests with API or web tests", {
     git("rev-parse", "--verify", "--quiet", "origin/dev").status === 0
       ? "origin/dev"
       : "HEAD";
-  for (const { hidden_tests } of candidates({ limit: 3, product: true, ref }))
+  const found = candidates({ limit: 3, product: true, ref });
+  assert.equal(found.length, 3);
+  for (const { hidden_tests } of found)
     assert.ok(hidden_tests.every((file) => PRODUCT_FILE.test(file)));
+  const [first] = found;
+  const again = candidates({
+    known: [{ pr: first.pr, solution: "0000000" }],
+    limit: 3,
+    product: true,
+    ref,
+  });
+  assert.ok(again.every((candidate) => candidate.pr !== first.pr));
 });
 
 test("the set grades product work, not only the factory's own scripts", () => {

@@ -595,3 +595,100 @@ async def test_a_restored_project_needs_a_free_place(
     await db_async.commit()
     await _log(async_client, world)
     assert "New apron lights" in _texts(await _start(async_client, world), "projects")
+
+
+async def test_a_new_version_does_not_lose_a_log_set_to_another_airport(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    log = await _log(async_client, world, name="Operations")
+    await _entry(
+        async_client, world, log["id"], world.writer, text="Closed", occurred_at=NOON
+    )
+    draft = await _start(async_client, world)
+    assert (await _send(async_client, world, draft)).status_code == 200
+    # Existing logs name no airport; somebody sets it after the report went out.
+    log_url = f"{API}/logs/{log['id']}"
+    moved = await async_client.patch(log_url, headers=owner, json={"airport": "TGPY"})
+    assert moved.status_code == 200, moved.text
+
+    fresh = await _draft(async_client, world, draft["id"])
+    assert "Operations (now TGPY)" in fresh["cannot_send"]
+    refused = await _send(async_client, world, fresh, reason="A typing error")
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == fresh["cannot_send"]
+    read = await async_client.get(f"{REPORTS}/{draft['id']}", headers=owner)
+    assert [v["number"] for v in read.json()["versions"]] == [1]
+    assert _texts(read.json(), "log") == ["Closed"]
+
+    # The way out that the sentence names: the other report, or the log set back.
+    assert _texts(await _start(async_client, world, airport="TGPY"), "log") == [
+        "Closed"
+    ]
+    await async_client.patch(log_url, headers=owner, json={"airport": None})
+    fresh = await _draft(async_client, world, draft["id"])
+    assert fresh["cannot_send"] is None
+    second = await _send(async_client, world, fresh, reason="A typing error")
+    assert second.status_code == 200, second.text
+    assert _texts(second.json(), "log") == ["Closed"]
+
+
+@pytest.mark.parametrize("held", ["action", "handover"])
+async def test_an_action_or_handover_also_holds_a_moved_log(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, held: str
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    if held == "action":
+        made = await _action(async_client, world, log_id, "Repair the fence")
+        await _set(
+            db_async,
+            made["id"],
+            occurred_at=START - HOUR,
+            follow_up_at=START - HOUR,
+        )
+    else:
+        shift = await async_client.post(
+            f"{API}/logs/{log_id}/handovers",
+            headers=world.h(world.owner),
+            json={
+                "period_from": "2026-11-24T10:00:00Z",
+                "period_to": "2026-11-24T18:00:00Z",
+            },
+        )
+        assert shift.status_code == 201, shift.text
+    draft = await _start(async_client, world)
+    assert _texts(draft, "log") == []
+    assert (await _send(async_client, world, draft)).status_code == 200
+    await async_client.patch(
+        f"{API}/logs/{log_id}",
+        headers=world.h(world.owner),
+        json={"airport": "TGPY"},
+    )
+    fresh = await _draft(async_client, world, draft["id"])
+    assert "now TGPY" in fresh["cannot_send"]
+
+
+async def test_an_incident_set_to_its_airport_later_leaves_the_report(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """A corrected record is a reason for a new version, not against one."""
+    world = await _world(db_async, apps=("opslog", "incidents"))
+    # The log takes every automatic entry, also of the other airport.
+    await _log(async_client, world, airport="TGPY")
+    entry = await _opened_through_the_log(
+        async_client, db_async, world, "Fuel spill", "TGPZ"
+    )
+    draft = await _start(async_client, world, airport="TGPZ")
+    assert (await _send(async_client, world, draft)).status_code == 200
+    await db_async.execute(
+        update(Incident).where(Incident.id == entry.source_id).values(airport="TGPY")
+    )
+    await db_async.commit()
+    await _log(async_client, world, airport="TGPZ")
+    fresh = await _draft(async_client, world, draft["id"])
+    assert fresh["cannot_send"] is None
+    sent = await _send(async_client, world, fresh, reason="It was at the other one")
+    assert sent.status_code == 200, sent.text
+    assert _texts(sent.json(), "log") == []

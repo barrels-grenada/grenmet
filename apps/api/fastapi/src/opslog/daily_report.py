@@ -15,7 +15,8 @@ empty log does not prove a quiet day. And the sender vouches for what is sent, s
 part the sender may not read is left out and says so; a part with another module's
 free text is also hidden from a reader who lacks that module's read key, and so is
 an automatic log entry with that module's words (``report_scope.py``). A new version
-is refused when its sender may not read a part that the last one holds.
+is refused when its sender may not read a part that the last one holds, and when a
+log it was made from was set to another airport since: both would lose lines unseen.
 
 Private entries never enter a report. People are stored as ids and named at read.
 Service functions flush; routers commit.
@@ -852,6 +853,43 @@ async def _would_lose(
     )
 
 
+async def _moved_away(
+    session: AsyncSession, report: OpsLogDailyReport, number: int, last: StoredContent
+) -> str | None:
+    """Why nobody can send the next version: the airport of a log was changed, so what
+    the last version holds from it stands in another airport's report now."""
+    ids: dict[str, set[str]] = {"opslog.entry": set(), "opslog.handover": set()}
+    in_log: set[str] = set()
+    for part in last.parts:
+        for line in part.lines:
+            if line.id is None or line.kind not in ids:
+                continue
+            (in_log if part.key == "log" else ids[line.kind]).add(line.id)
+    # An entry moved to another day left this report by its own change of time.
+    at = _day_of(report, utc_now())
+    still = await session.scalars(
+        select(OpsLogEntry.id).where(OpsLogEntry.id.in_(in_log), *_day_entries(at))
+    )
+    moved = await report_scope.moved_with_their_log(
+        session,
+        organisation_id=report.organisation_id,
+        airport=report.airport,
+        entry_ids=sorted(ids["opslog.entry"].union(still)),
+        handover_ids=sorted(ids["opslog.handover"]),
+    )
+    if not moved:
+        return None
+    logs = "; ".join(
+        f"{name} (now {airport or 'without an airport'})"
+        for name, airport in sorted(moved, key=lambda log: (log[0], log[1] or ""))
+    )
+    return (
+        f"Version {number} holds lines from a log whose airport was changed since: "
+        f"{logs}. A new version would lose them. Report the change in the daily "
+        "report of that airport, or have the log set back first."
+    )
+
+
 async def _draft(
     session: AsyncSession, report: OpsLogDailyReport, membership: Membership
 ) -> OpsLogReportDraft:
@@ -860,12 +898,17 @@ async def _draft(
     names = await service.user_names(session, {editor})
     gathered = await _gather(session, report, membership)
     last = await _last_content(session, report.id)
+    cannot_send = None
+    if last is not None:
+        cannot_send = await _would_lose(
+            session, membership, *last
+        ) or await _moved_away(session, report, *last)
     return OpsLogReportDraft(
         **_summary(report, versions).model_dump(),
         revision=report.revision,
         updated_at=report.updated_at,
         updated_by_name=names.get(editor),
-        cannot_send=await _would_lose(session, membership, *last) if last else None,
+        cannot_send=cannot_send,
         content=await _content(session, gathered, membership),
     )
 
@@ -981,6 +1024,11 @@ async def submit_report(
     # Taken before the gathering, so an entry written meanwhile counts as "since".
     now = utc_now()
     content = await _gather(session, report, membership)
+    # Asked after the gathering, so a log changed meanwhile is seen.
+    if last is not None:
+        moved = await _moved_away(session, report, *last)
+        if moved is not None:
+            raise OpsLogConflictError(moved)
     session.add(
         OpsLogDailyReportVersion(
             report_id=report.id,

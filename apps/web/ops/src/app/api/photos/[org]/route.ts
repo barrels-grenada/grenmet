@@ -6,8 +6,10 @@ import {
   PHOTO_FAILED,
   PHOTO_MAX_BYTES,
   PHOTO_NO_SESSION,
+  PHOTO_OTHER_PERSON,
   PHOTO_TOO_LARGE,
   PHOTO_TYPES,
+  PHOTO_WRITER_HEADER,
   PHOTO_WRONG_TYPE,
 } from "@/lib/photo-rules";
 import type { PhotoProduct } from "@/lib/photos";
@@ -71,6 +73,11 @@ export async function POST(
   const session = await getSession();
   if (!session) {
     return answer(401, { message: PHOTO_NO_SESSION });
+  }
+  // As `handleAction` does for a form: nothing is saved in another person's name.
+  const writer = request.headers.get(PHOTO_WRITER_HEADER);
+  if (writer !== null && writer !== session.userId) {
+    return answer(403, { message: PHOTO_OTHER_PERSON });
   }
   const product = new URL(request.url).searchParams.get("product") ?? "";
   const type = request.headers.get("content-type") ?? "";

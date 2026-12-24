@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import { LINK } from "@/components/controls";
 import { useUnsentPhoto } from "@/components/use-unsent-photo";
+import { useWriter } from "@/components/writer";
 import { PHOTOS_MOST } from "@/lib/photo-rules";
 import { readyPhoto, sendPhoto } from "@/lib/send-photo";
 
@@ -98,6 +99,7 @@ export function PhotoField({
   onUnsent?: (waits: boolean) => void;
   product: "inspections" | "workorders";
 }>) {
+  const writer = useWriter();
   const [problem, setProblem] = useState<string | null>(null);
   /** Not sent yet. The camera keeps no copy, so it stays here to try again. */
   const [unsent, setUnsent] = useState<Unsent | null>(null);
@@ -121,7 +123,8 @@ export function PhotoField({
       hold({ photo: ready.photo, ready: true });
       const sent = await sendPhoto(
         `${address}?product=${product}`,
-        ready.photo
+        ready.photo,
+        writer
       );
       if ("problem" in sent) {
         setProblem(sent.problem);

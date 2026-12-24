@@ -43,7 +43,7 @@ function send(headers: Record<string, string> = {}, body: BodyInit = "12345") {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  getSession.mockResolvedValue({ accessToken: "tok" });
+  getSession.mockResolvedValue({ accessToken: "tok", userId: "u-me" });
   keepPhoto.mockResolvedValue("f1");
 });
 
@@ -59,10 +59,15 @@ describe("keeping a photo", () => {
 
   it.each([
     ["from another site", { origin: "https://evil.test" }, 403],
+    ["of a page somebody else opened", { "x-ops-writer": "u-a" }, 403],
     ["of another type", { "content-type": "image/svg+xml" }, 422],
   ])("refuses one %s before anything is asked", async (_, headers, status) => {
     expect((await send(headers)).status).toBe(status);
     expect(keepPhoto).not.toHaveBeenCalled();
+  });
+
+  it("takes one from the person who opened the page", async () => {
+    expect((await send({ "x-ops-writer": "u-me" })).status).toBe(201);
   });
 
   it("stops at the limit, whatever size was declared", async () => {

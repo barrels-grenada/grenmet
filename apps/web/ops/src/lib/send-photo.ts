@@ -5,6 +5,7 @@ import {
   PHOTO_NO_SESSION,
   PHOTO_NOT_SMALLER,
   PHOTO_TYPES,
+  PHOTO_WRITER_HEADER,
   PHOTO_WRONG_TYPE,
 } from "@/lib/photo-rules";
 
@@ -85,12 +86,17 @@ export type SentPhoto = { id: string } | { problem: string };
 /** Sends one ready photo to `/api/photos/<org>`; the answer names it from then on. */
 export async function sendPhoto(
   address: string,
-  photo: Blob
+  photo: Blob,
+  /** Who opened the page: on a shared phone somebody else can sign in meanwhile. */
+  writer?: string
 ): Promise<SentPhoto> {
   try {
     const response = await fetch(address, {
       body: photo,
-      headers: { "content-type": photo.type },
+      headers: {
+        "content-type": photo.type,
+        ...(writer ? { [PHOTO_WRITER_HEADER]: writer } : {}),
+      },
       method: "POST",
       signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
     });

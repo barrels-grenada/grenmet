@@ -317,6 +317,9 @@ describe("one work order", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await screen.findByRole("img");
     await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    expect(post.mock.calls[0]?.[1].headers).toMatchObject({
+      "x-ops-writer": "u-me",
+    });
     const [, first, second] = post.mock.calls.map(([, init]) => init.body);
     expect(second).toBe(first);
     expect(JSON.parse(first as string)).toMatchObject({

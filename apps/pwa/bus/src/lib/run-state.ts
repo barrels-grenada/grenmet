@@ -138,6 +138,10 @@ function drivenOn(run: RunView, mark: WaitingMark): RunView {
   if (mark.step === "start") {
     return started;
   }
+  // As on the server: the first mark of a stop stands until it is taken back.
+  if (!started.stops.some((stop) => isMarked(stop, mark) && !stop.reachedAt)) {
+    return started;
+  }
   return {
     ...started,
     stops: started.stops.map((stop) =>

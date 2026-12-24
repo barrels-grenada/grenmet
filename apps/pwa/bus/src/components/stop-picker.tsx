@@ -71,6 +71,16 @@ export function StopPicker({
     () => (timetable ? stopsByRoute(timetable, search) : []),
     [timetable, search]
   );
+  // A stop saved earlier may have lost its bus to work since.
+  const offered = useMemo(
+    () =>
+      timetable && picked
+        ? stopsByRoute(timetable, "").some(({ stops }) =>
+            stops.some((stop) => stop.id === picked.id)
+          )
+        : false,
+    [timetable, picked]
+  );
 
   if (!timetable) {
     return (
@@ -164,9 +174,9 @@ export function StopPicker({
           </fieldset>
         ))}
       </Body>
-      {picked || onCancel ? (
+      {offered || onCancel ? (
         <Foot last={!onCancel}>
-          {picked ? (
+          {picked && offered ? (
             <Button look="primary" onPress={() => onChoose(picked)}>
               Use {picked.name}
             </Button>

@@ -131,6 +131,32 @@ describe("a run with the driver's own marks", () => {
     expect([open.undoStopKey, open.reopenKey]).toEqual([null, null]);
   });
 
+  it("leaves the mark that a stop has until that mark is taken back", () => {
+    const marked = driving(
+      { 1: "04:11" },
+      {
+        undoStopKey: "from the other phone",
+        undoStopSequence: 1,
+        undoStopUntil: at("04:16"),
+      }
+    );
+    const second = mark("stop", "04:13", 1);
+    expect(withMarks(marked, [second])).toEqual(marked);
+    // An undo of the mark that changed nothing changes nothing either.
+    const own = mark("undo", "04:14", 1, { corrects: second.key });
+    expect(withMarks(marked, [second, own])).toEqual(marked);
+    const again = withMarks(marked, [mark("undo", "04:12", 1), second]);
+    expect(again.stops[0]?.reachedAt).toBe(at("04:13"));
+    expect(again.undoStopKey).toBe(second.key);
+  });
+
+  it("offers no undo of a waiting mark whose stop is gone", () => {
+    const shown = withMarks(driving({ 1: "04:11" }), [
+      mark("stop", "04:25", 1, { stopId: 99 }),
+    ]);
+    expect(undoableStop(shown, momentOn(TUESDAY, "04:26"))).toBeNull();
+  });
+
   it("opens an ended run again where it was", () => {
     const ended = driving(
       { 4: "04:39" },

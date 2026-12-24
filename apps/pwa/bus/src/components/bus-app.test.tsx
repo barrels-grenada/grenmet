@@ -836,6 +836,47 @@ describe("a rider", () => {
     expect(window.localStorage.getItem(STOP_KEY)).toContain("Palm Row");
   });
 
+  it("does not offer the saved stop once no bus to work calls there", async () => {
+    setTime("04:05");
+    const plan = timetable();
+    const trips = plan.detail.trips.map((trip) => ({
+      ...trip,
+      stops: trip.stops.filter((stop) => stop.stopId !== 4),
+    }));
+    busServer({
+      board: () => board(),
+      timetable: { ...plan, detail: { ...plan.detail, trips } },
+    });
+    chooseStop();
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change my stop" })
+    );
+    expect(await screen.findByLabelText("Find your stop")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use Palm Row" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Coral Bay" }));
+    expect(
+      screen.getByRole("button", { name: "Use Coral Bay" })
+    ).toBeInTheDocument();
+  });
+
+  it("still offers the saved stop while another is searched", async () => {
+    setTime("04:05");
+    busServer({ board: () => board(), timetable: timetable() });
+    chooseStop();
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change my stop" })
+    );
+    fireEvent.change(await screen.findByLabelText("Find your stop"), {
+      target: { value: "coral" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Use Palm Row" })
+    ).toBeInTheDocument();
+  });
+
   it("states what a driver marked and checks in", async () => {
     setTime("04:27");
     chooseStop();

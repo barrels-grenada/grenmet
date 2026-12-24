@@ -194,6 +194,44 @@ async def same_buses(session: AsyncSession, old_id: int, new_id: int) -> SameBus
     return SameBuses(pairs=pairs, slots=frozenset(new))
 
 
+async def followed(
+    session: AsyncSession, old_id: int, new_id: int, day: date
+) -> dict[int, int]:
+    """Which trip of ``new_id`` is the same bus as a trip of ``old_id``, by the way
+    the runs of ``day`` went: from one timetable to the next. Only the first and the
+    last side by side could name another bus. A bus that was gone or in doubt on that
+    way is not in the answer."""
+    old = await session.get_one(TimetableVersion, old_id)
+    if old.published_at is None or old.effective_date is None:
+        # A draft has no runs.
+        return {}
+    later = await session.execute(
+        select(TimetableVersion.id, TimetableVersion.effective_date)
+        .where(
+            TimetableVersion.status == TimetableVersionStatus.PUBLISHED,
+            TimetableVersion.effective_date <= day,
+            TimetableVersion.published_at > old.published_at,
+        )
+        .order_by(TimetableVersion.published_at)
+    )
+    current, since = old_id, old.effective_date
+    pairs: dict[int, int] | None = None
+    for version_id, effective in later.tuples().all():
+        if effective is None or effective < since:
+            # Another one was in force on that day already, and stayed so.
+            continue
+        step = (await same_buses(session, current, version_id)).pairs
+        pairs = (
+            step
+            if pairs is None
+            else {bus: step[now] for bus, now in pairs.items() if now in step}
+        )
+        current, since = version_id, effective
+        if current == new_id:
+            return pairs
+    return {}
+
+
 async def _version_before(
     session: AsyncSession, version_id: int
 ) -> Callable[[date], int | None]:

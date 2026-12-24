@@ -241,28 +241,92 @@ def test_clear_sky_means_no_cloud_groups() -> None:
     )
 
 
-def test_high_cloud_without_cumulonimbus_is_not_reported() -> None:
-    wb = workbook(s3_layer1_amount="4", s3_layer1_form="1", s3_layer1_height="57")
-    layers = metar.expected(wb, decoded()).layers
-    assert [layer.optional for layer in layers] == [True]
-    text = metar.text(wb, decoded(wb=wb))
+# 6 oktas at 2100 m, with no low cloud: every entry says there is only high cloud.
+HIGH_CLOUD = {
+    "total_cloud": "6",
+    "low_cloud_amount": "6",
+    "low_cloud_type": "0",
+    "cloud_base": "8",
+    "s3_layer1_amount": "6",
+    "s3_layer1_form": "3",
+    "s3_layer1_height": "57",
+}
+
+
+def suggested(**changes: str) -> str:
+    wb = workbook(**{**HIGH_CLOUD, **changes})
+    return metar.text(wb, decoded(wb=wb)) or ""
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"cloud_base": "7"},
+        {"cloud_base": "9"},
+        {"cloud_base": "", "low_cloud_type": ""},  # not keyed: the layers decide
+        {
+            "total_cloud": "8",
+            "s3_layer2_amount": "8",
+            "s3_layer2_form": "1",
+            "s3_layer2_height": "80",
+        },
+    ],
+)
+def test_only_high_cloud_without_cumulonimbus_is_no_significant_cloud(
+    changes: dict[str, str],
+) -> None:
+    wb = workbook(**{**HIGH_CLOUD, **changes})
+    assert all(layer.optional for layer in metar.expected(wb, decoded()).layers)
+    text = suggested(**changes)
     assert text == "METAR TGPY 301200Z 07015KT 9999 NSC 28/21 Q1013="
     # GMS Pro then reads no ceiling, not an unknown one.
     assert not metar_decode.decode(text).ceiling_unknown
 
 
-def test_a_layer_that_cannot_be_decoded_is_not_called_no_significant_cloud() -> None:
-    high = {"s3_layer1_amount": "4", "s3_layer1_form": "1", "s3_layer1_height": "57"}
-    for second in (
-        {"s3_layer2_amount": "3", "s3_layer2_form": "6"},  # no height
-        {"s3_layer2_form": "6", "s3_layer2_height": "13"},  # low, no amount
+@pytest.mark.parametrize(
+    "changes",
+    [
+        # The lowest cloud is below 1500 m.
+        {"low_cloud_amount": "7", "cloud_base": "4"},
+        {"cloud_base": "0"},
+        {"cloud_base": "6"},
+        {"cloud_base": "/"},
+        # A cumulonimbus, or a low cloud that could not be seen.
+        {"low_cloud_type": "9"},
+        {"low_cloud_type": "3"},
+        {"low_cloud_type": "/"},
+        # The total cloud was not observed or keyed.
+        {"total_cloud": "/"},
+        {"total_cloud": ""},
+        # The type of the layer is not known: it can be a cumulonimbus.
+        {"s3_layer1_form": ""},
+        {"s3_layer1_form": "/"},
+        # A second layer that is not complete or cannot be decoded.
+        {"s3_layer2_amount": "3", "s3_layer2_form": "6"},
+        {"s3_layer2_form": "6", "s3_layer2_height": "13"},
+        {"s3_layer2_form": "9", "s3_layer2_height": "08"},
         {"s3_layer2_height": "13"},
         {"s3_layer2_form": "6"},
-        # An unused height code.
         {"s3_layer2_amount": "3", "s3_layer2_form": "6", "s3_layer2_height": "52"},
-    ):
-        wb = workbook(**high, **second)
-        assert "NSC" not in (metar.text(wb, decoded(wb=wb)) or "")
+        {"s3_layer2_amount": "/", "s3_layer2_form": "6", "s3_layer2_height": "57"},
+    ],
+)
+def test_entries_that_can_mean_low_cloud_leave_the_cloud_out(
+    changes: dict[str, str],
+) -> None:
+    text = suggested(**changes)
+    assert text == "METAR TGPY 301200Z 07015KT 9999 28/21 Q1013="
+    assert metar_decode.decode(text).ceiling_unknown
+
+
+def test_an_obscured_sky_is_vertical_visibility_also_with_high_cloud() -> None:
+    assert " 9999 VV/// 28/" in suggested(total_cloud="9")
+    # 01 = 30 to 60 m: the vertical visibility was keyed.
+    keyed = suggested(
+        total_cloud="9", s3_layer1_amount="9", s3_layer1_form="/", s3_layer1_height="01"
+    )
+    assert " VV001 " in keyed
 
 
 def test_a_low_layer_is_shown_without_nsc_beside_a_high_one() -> None:

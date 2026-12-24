@@ -121,19 +121,30 @@ def _possible_knots(typed: str | None) -> int | None:
 
 def _cloud_place(groups: list[str]) -> range:
     """Where the weather and cloud stand: after the wind and visibility, before the
-    temperature. Slashes elsewhere are another element that was not observed."""
+    temperature. A group that cannot be read is another element elsewhere."""
     start, end = 0, len(groups)
+    wind = visibility = temperature = False
     for at, group in enumerate(groups):
-        if (
-            _ANY_WIND.match(group)
-            or _NOT_OBSERVED_WIND.match(group)
-            or _VISIBILITY.match(group)
+        if _ANY_TEMPERATURE.match(group) or group == _NOT_OBSERVED_TEMPERATURE:
+            temperature, end = True, at
+        elif temperature:
+            continue  # a pressure without its Q is not a second visibility
+        elif not visibility and (
+            _VISIBILITY.match(group)
             or _NOT_OBSERVED_VISIBILITY.match(group)
+            or group == "CAVOK"
         ):
-            start = at + 1
-        elif _ANY_TEMPERATURE.match(group) or group == _NOT_OBSERVED_TEMPERATURE:
-            end = at
+            visibility, start = True, at + 1
+        elif not wind and (_ANY_WIND.match(group) or _NOT_OBSERVED_WIND.match(group)):
+            wind, start = True, at + 1
     return range(start, end)
+
+
+def _is_blank_in_wind(groups: list[str], at: int) -> bool:
+    """Whether /// is the direction of a wind that was typed apart: /// 15KT."""
+    return groups[at] == "///" and bool(
+        at + 1 < len(groups) and _ANY_WIND.match(groups[at + 1])
+    )
 
 
 def _unknown_ceiling(groups: list[str], ceiling: int | None) -> bool:
@@ -145,13 +156,13 @@ def _unknown_ceiling(groups: list[str], ceiling: int | None) -> bool:
                 return True
         elif _NO_HEIGHT.match(group):
             return True
-        elif at not in place:
-            continue
         elif layer := _NO_AMOUNT.match(group):
+            if at < place.start and _is_blank_in_wind(groups, at):
+                continue
             base = None if layer[1] is None else int(layer[1]) * FEET_PER_HUNDRED
             if base is None or ceiling is None or base < ceiling:
                 return True
-        elif _CAN_BE_CLOUD.match(group) and not is_readable(groups, at):
+        elif at in place and _CAN_BE_CLOUD.match(group) and not is_readable(groups, at):
             return True
     return False
 

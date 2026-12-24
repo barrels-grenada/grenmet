@@ -271,3 +271,30 @@ def test_a_fault_outside_the_cloud_is_not_an_unknown_ceiling(report: str) -> Non
     result = decode(report)
     assert (result.ceiling_ft, result.ceiling_unknown) == (None, False)
     assert result.flight_category == "VFR"
+
+
+@pytest.mark.parametrize("cloud", ["///008", "BNK008", "//////CB"])
+@pytest.mark.parametrize("start", ["07015KT 9999", "07015KT ////", "07015KT"])
+@pytest.mark.parametrize("end", ["1013", "////", "/////KT", "15KT"])
+def test_a_group_after_the_temperature_does_not_hide_the_cloud(
+    start: str, cloud: str, end: str
+) -> None:
+    result = decode(f"METAR TGPY 221400Z {start} FEW020 {cloud} 27/23 {end}")
+    assert (result.ceiling_ft, result.ceiling_unknown) == (None, True)
+
+
+@pytest.mark.parametrize(
+    "groups",
+    [
+        "9999 FEW020 ///008 27/23 1014",  # a pressure without its Q
+        "9999 FEW020 //////CB 27/23 1014",
+        "9999 FEW020 /// 27/23 1014",
+        "9999 FEW020 ///008 27/23 ////",
+        "9999 27/23 FEW020 ///008 Q1014",
+        "9999 ///008 5000 FEW020 27/23 Q1014",
+    ],
+)
+def test_an_unknown_layer_counts_wherever_it_stands(groups: str) -> None:
+    result = decode(f"METAR TGPY 221400Z 07015KT {groups}")
+    assert (result.ceiling_ft, result.ceiling_unknown) == (None, True)
+    assert result.flight_category is None

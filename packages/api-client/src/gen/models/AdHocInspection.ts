@@ -8,7 +8,14 @@ import type { OccurrenceState } from "./OccurrenceState.js";
 export type AdHocInspection = {
   inspection_id: string;
   template_id: string;
+  template_name: string;
+  location: string | null;
   state: OccurrenceState;
+  /**
+   * Format: `uuid`
+   */
+  started_by: string;
+  started_by_name?: string | null;
   /**
    * Format: `date-time`
    */

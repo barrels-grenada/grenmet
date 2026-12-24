@@ -19,9 +19,25 @@ export const adHocInspectionSchema = z.object({
    */
   template_id: z.string(),
   /**
+   * Template Name
+   */
+  template_name: z.string(),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]),
+  /**
    * OccurrenceState
    */
   state: occurrenceStateSchema,
+  /**
+   * Started By
+   */
+  started_by: z.uuid(),
+  /**
+   * Started By Name
+   */
+  started_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Started At
    */

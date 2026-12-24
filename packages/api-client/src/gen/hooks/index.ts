@@ -4505,6 +4505,12 @@ export {
   inspectionsGetInspectionQueryOptions,
   useInspectionsGetInspection,
 } from "./useInspectionsGetInspection.js";
+export type { InspectionsGetMeQueryKey } from "./useInspectionsGetMe.js";
+export {
+  inspectionsGetMeQueryKey,
+  inspectionsGetMeQueryOptions,
+  useInspectionsGetMe,
+} from "./useInspectionsGetMe.js";
 export type { InspectionsGetTemplateQueryKey } from "./useInspectionsGetTemplate.js";
 export {
   inspectionsGetTemplateQueryKey,
@@ -4535,6 +4541,12 @@ export {
   inspectionsListOccurrencesQueryOptions,
   useInspectionsListOccurrences,
 } from "./useInspectionsListOccurrences.js";
+export type { InspectionsListPlacesQueryKey } from "./useInspectionsListPlaces.js";
+export {
+  inspectionsListPlacesQueryKey,
+  inspectionsListPlacesQueryOptions,
+  useInspectionsListPlaces,
+} from "./useInspectionsListPlaces.js";
 export type { InspectionsListPlansQueryKey } from "./useInspectionsListPlans.js";
 export {
   inspectionsListPlansQueryKey,

@@ -273,6 +273,8 @@
       "/api/v1/incidents/org/incidents",
       "/api/v1/inspections/org/findings",
       "/api/v1/inspections/org/inspections",
+      "/api/v1/inspections/org/me",
+      "/api/v1/inspections/org/places",
       "/api/v1/inspections/org/plans",
       "/api/v1/inspections/org/templates",
       "/api/v1/inspections/org/today",

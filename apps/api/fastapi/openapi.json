@@ -131902,6 +131902,180 @@
         }
       }
     },
+    "/api/v1/inspections/org/me": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The account id and the inspection keys held now. Needs at least one key.",
+        "operationId": "inspectionsGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspections/org/places": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "Places to suggest",
+        "description": "Places of the plans, then those inspected most often; at most 100.",
+        "operationId": "inspectionsListPlaces",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inspections/org/templates": {
       "get": {
         "tags": [
@@ -134137,7 +134311,7 @@
           "inspections"
         ],
         "summary": "List findings",
-        "description": "Worst first, then oldest; with unsolved counts by severity.",
+        "description": "Worst first, then oldest; with unsolved counts by severity. `awaiting_check` keeps those whose repair is reported done.",
         "operationId": "inspectionsListFindings",
         "security": [
           {
@@ -134185,6 +134359,16 @@
               "type": "boolean",
               "default": false,
               "title": "Open Only"
+            }
+          },
+          {
+            "name": "awaiting_check",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Awaiting Check"
             }
           },
           {
@@ -140031,8 +140215,39 @@
             "type": "string",
             "title": "Template Id"
           },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
           "state": {
             "$ref": "#/components/schemas/OccurrenceState"
+          },
+          "started_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Started By"
+          },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
           },
           "started_at": {
             "type": "string",
@@ -140044,7 +140259,10 @@
         "required": [
           "inspection_id",
           "template_id",
+          "template_name",
+          "location",
           "state",
+          "started_by",
           "started_at"
         ],
         "title": "AdHocInspection"
@@ -141549,6 +141767,17 @@
             "type": "string",
             "format": "uuid",
             "title": "Answered By"
+          },
+          "answered_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By Name"
           },
           "client_time": {
             "type": "string",
@@ -163712,6 +163941,17 @@
             "format": "uuid",
             "title": "Created By"
           },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -169228,6 +169468,17 @@
             "format": "uuid",
             "title": "Raised By"
           },
+          "raised_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By Name"
+          },
           "raised_at": {
             "type": "string",
             "format": "date-time",
@@ -169297,6 +169548,17 @@
               }
             ],
             "title": "Work Order Repaired By"
+          },
+          "work_order_repaired_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired By Name"
           },
           "awaiting_check": {
             "type": "boolean",
@@ -169380,6 +169642,17 @@
               }
             ],
             "title": "Closed By"
+          },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
           },
           "closed_at": {
             "anyOf": [
@@ -174809,6 +175082,17 @@
             "format": "uuid",
             "title": "Started By"
           },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -174837,6 +175121,17 @@
               }
             ],
             "title": "Finished By"
+          },
+          "finished_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished By Name"
           },
           "finished_at": {
             "anyOf": [
@@ -175009,6 +175304,29 @@
         ],
         "title": "InspectionDetail"
       },
+      "InspectionMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can",
+            "description": "The permission keys of this product you hold"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can"
+        ],
+        "title": "InspectionMe"
+      },
       "InspectionPage": {
         "properties": {
           "data": {
@@ -175122,6 +175440,17 @@
             "format": "uuid",
             "title": "Started By"
           },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -175150,6 +175479,17 @@
               }
             ],
             "title": "Finished By"
+          },
+          "finished_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished By Name"
           },
           "finished_at": {
             "anyOf": [
@@ -184559,6 +184899,10 @@
             "type": "string",
             "title": "Template Id"
           },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          },
           "location": {
             "anyOf": [
               {
@@ -184581,6 +184925,17 @@
               }
             ],
             "title": "Assignee User Id"
+          },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
           },
           "due_at": {
             "type": "string",
@@ -184633,6 +184988,7 @@
           "plan_id",
           "name",
           "template_id",
+          "template_name",
           "location",
           "assignee_user_id",
           "due_at",
@@ -196202,6 +196558,22 @@
         ],
         "title": "PictureSection",
         "description": "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
+      },
+      "PlaceList": {
+        "properties": {
+          "data": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PlaceList"
       },
       "PlaceSearch": {
         "properties": {

@@ -121,7 +121,14 @@ async def keep_photos(
 
 def public(finding: Finding) -> FindingPublic:
     until = finding.closed_at or utc_now()
-    computed = ("age_days", "awaiting_check", "solve_before")
+    computed = (
+        "age_days",
+        "awaiting_check",
+        "solve_before",
+        "raised_by_name",
+        "closed_by_name",
+        "work_order_repaired_by_name",
+    )
     return FindingPublic.model_validate(
         {
             **{
@@ -451,6 +458,7 @@ async def page(
     status: FindingStatus | None,
     severity: Severity | None,
     open_only: bool,
+    awaiting_check: bool,
     viewer_id: uuid.UUID,
     sees_persons: bool,
     skip: int,
@@ -468,6 +476,11 @@ async def page(
         where.append(Finding.severity == severity.value)
     if open_only:
         where.append(Finding.status.in_(UNSOLVED))
+    if awaiting_check:
+        where += [
+            Finding.status == FindingStatus.WORK_ORDERED.value,
+            Finding.work_order_status.in_(DONE_STATUSES),
+        ]
     count = await session.scalar(
         select(func.count()).select_from(Finding).where(*where)
     )

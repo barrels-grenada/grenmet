@@ -11148,6 +11148,7 @@ export { incidentWeatherSchema } from "./incidentWeatherSchema.js";
 export { incidentWeatherSetSchema } from "./incidentWeatherSetSchema.js";
 export { inspectionConflictSchema } from "./inspectionConflictSchema.js";
 export { inspectionDetailSchema } from "./inspectionDetailSchema.js";
+export { inspectionMeSchema } from "./inspectionMeSchema.js";
 export { inspectionPageSchema } from "./inspectionPageSchema.js";
 export { inspectionPublicSchema } from "./inspectionPublicSchema.js";
 export { inspectionStartSchema } from "./inspectionStartSchema.js";
@@ -11279,6 +11280,17 @@ export {
   inspectionsGetInspectionStatus422Schema,
 } from "./inspectionsGetInspectionSchema.js";
 export {
+  inspectionsGetMeErrorSchema,
+  inspectionsGetMeHeadersSchema,
+  inspectionsGetMeHeaderXBarrelsOrganisationSchema,
+  inspectionsGetMeResponseSchema,
+  inspectionsGetMeStatus200Schema,
+  inspectionsGetMeStatus400Schema,
+  inspectionsGetMeStatus401Schema,
+  inspectionsGetMeStatus403Schema,
+  inspectionsGetMeStatus422Schema,
+} from "./inspectionsGetMeSchema.js";
+export {
   inspectionsGetTemplateErrorSchema,
   inspectionsGetTemplateHeadersSchema,
   inspectionsGetTemplateHeaderXBarrelsOrganisationSchema,
@@ -11307,6 +11319,7 @@ export {
   inspectionsListFindingsErrorSchema,
   inspectionsListFindingsHeadersSchema,
   inspectionsListFindingsHeaderXBarrelsOrganisationSchema,
+  inspectionsListFindingsQueryAwaitingCheckSchema,
   inspectionsListFindingsQueryOpenOnlySchema,
   inspectionsListFindingsQueryPageSchema,
   inspectionsListFindingsQuerySchema,
@@ -11358,6 +11371,17 @@ export {
   inspectionsListOccurrencesStatus403Schema,
   inspectionsListOccurrencesStatus422Schema,
 } from "./inspectionsListOccurrencesSchema.js";
+export {
+  inspectionsListPlacesErrorSchema,
+  inspectionsListPlacesHeadersSchema,
+  inspectionsListPlacesHeaderXBarrelsOrganisationSchema,
+  inspectionsListPlacesResponseSchema,
+  inspectionsListPlacesStatus200Schema,
+  inspectionsListPlacesStatus400Schema,
+  inspectionsListPlacesStatus401Schema,
+  inspectionsListPlacesStatus403Schema,
+  inspectionsListPlacesStatus422Schema,
+} from "./inspectionsListPlacesSchema.js";
 export {
   inspectionsListPlansErrorSchema,
   inspectionsListPlansHeadersSchema,
@@ -14625,6 +14649,7 @@ export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./pictureSectionSchema.js";
+export { placeListSchema } from "./placeListSchema.js";
 export { placeSearchSchema } from "./placeSearchSchema.js";
 export { plainSummarySchema } from "./plainSummarySchema.js";
 export { planCreateSchema } from "./planCreateSchema.js";

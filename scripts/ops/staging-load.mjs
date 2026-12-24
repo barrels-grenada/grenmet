@@ -110,7 +110,9 @@ export async function run({
   probeEverySeconds = 10,
 } = {}) {
   for (const path of new Set(PATHS)) {
-    const first = await timed(`${SITE}${path}`, { fetcher, headers });
+    const first = await timed(`${SITE}${path}`, { fetcher, headers, signal });
+    if (signal?.aborted)
+      return { started: false, stopped: "stopped by hand", steps: [] };
     if (!first.ok)
       return {
         started: false,

@@ -52,16 +52,23 @@ def has_warning(alerts: Iterable[CapAlertPublic], now: datetime) -> bool:
     )
 
 
-def first_expiry(alerts: Iterable[CapAlertPublic], now: datetime) -> datetime | None:
-    """When the first part that is not over ends; None when no end is stated."""
+def first_change(
+    alerts: Iterable[CapAlertPublic], now: datetime, *, starts: bool
+) -> datetime | None:
+    """When the first part ends or, with ``starts``, takes effect; None if never.
+
+    ``starts`` is for a feed that shows only what is in effect: its copy would
+    leave out a warning that has begun since.
+    """
     instant = _as_naive(now)
-    ends = (
-        _as_naive(info.expires)
+    moments = (
+        _as_naive(moment)
         for alert in alerts
         for info in alert.info
-        if info.expires is not None
+        for moment in (info.expires, info.effective if starts else None)
+        if moment is not None
     )
-    return min((end for end in ends if end > instant), default=None)
+    return min((moment for moment in moments if moment > instant), default=None)
 
 
 def seconds_until(end: datetime | None, now: datetime, *, limit: int) -> int:

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SHARED_FOR_MS, sharedRead } from "@/lib/shared-read";
+import { ONE_WARNING, SHARED_FOR_MS, sharedRead } from "@/lib/shared-read";
 
 const worker = vi.hoisted(() => ({ value: false }));
 vi.mock("@/lib/runtime", () => ({ isCloudflareWorker: () => worker.value }));
@@ -91,6 +91,14 @@ describe("sharedRead", () => {
       await sharedRead(`other-${index}`, async () => index, good);
     expect(await sharedRead("other-7", read, good)).toBe(7);
     expect(await sharedRead("first", read, good)).toBe(2);
+  });
+
+  it("never lets made-up warnings push out the shared answers", async () => {
+    const read = counter();
+    await sharedRead("cap:warnings", read, good);
+    for (let index = 0; index < 300; index += 1)
+      await sharedRead(`${ONE_WARNING}${index}`, async () => index, good);
+    expect(await sharedRead("cap:warnings", read, good)).toBe(1);
   });
 
   it("shares nothing between requests of a Cloudflare Worker", async () => {

@@ -10,7 +10,7 @@ import { cache } from "react";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { nextWarningChange } from "@/lib/cap-alerts";
 import { env } from "@/lib/env";
-import { sharedRead } from "@/lib/shared-read";
+import { ONE_WARNING, sharedRead } from "@/lib/shared-read";
 
 // The pure helpers moved to cap-alerts.ts so Client Components can use them
 // without bundling this server-only fetching module.
@@ -101,9 +101,13 @@ export type PublicAlertResult =
  */
 export const fetchPublicAlert = cache(
   (identifier: string): Promise<PublicAlertResult> =>
-    sharedRead(`cap:alert:${identifier}`, () => readPublicAlert(identifier), {
-      isGood: isRead,
-    })
+    sharedRead(
+      `${ONE_WARNING}${identifier}`,
+      () => readPublicAlert(identifier),
+      {
+        isGood: isRead,
+      }
+    )
 );
 
 async function readPublicAlert(identifier: string): Promise<PublicAlertResult> {

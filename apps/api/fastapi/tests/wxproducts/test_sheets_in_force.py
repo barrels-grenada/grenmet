@@ -113,12 +113,11 @@ def test_every_part_of_a_warning_prints_its_own_level_area_and_period():
             validFrom=f"2026-09-24T{begins}",
             validTo=f"2026-09-24T{ends}",
             areas=area,
-            **more,
         )
-        for colour, begins, ends, area, more in (
-            ("red", "05:00", "06:58", "St. George", {"otherParts": "yes"}),
-            ("orange", "15:00", "20:00", "Carriacou", {}),
-            ("yellow", "06:57", "12:00", "St. John", {}),
+        for colour, begins, ends, area in (
+            ("red", "05:00", "06:58", "St. George"),
+            ("orange", "15:00", "20:00", "Carriacou"),
+            ("yellow", "06:57", "12:00", "St. John"),
         )
     ]
     values = sheet_values("morning", long=False, items=parts)
@@ -127,13 +126,65 @@ def test_every_part_of_a_warning_prints_its_own_level_area_and_period():
         assert area in text
     assert "until 6:58 a.m." in text
     assert text.count("Starts later") == 1
-    assert text.count("Other parts have their own area, level or time.") == 1
     public = json.loads(advisory_snapshot.public(values["advisories"]))["items"]
     assert [(i["colour"], i["validTo"]) for i in public] == [
         ("red", "2026-09-24T06:58"),
         ("orange", "2026-09-24T20:00"),
         ("yellow", "2026-09-24T12:00"),
     ]
+
+
+@pytest.mark.parametrize("kind", ["morning", "marine-forecast"])
+def test_the_strongest_warning_is_number_one_whatever_its_kind(kind):
+    items = [
+        alert("Small craft"),
+        alert("Flood"),
+        alert("Wind", "orange", validFrom="2026-09-24T18:00"),
+        alert("High surf", "orange", validFrom="2026-09-24T10:00"),
+        alert("Landslide", "red", validFrom="2026-09-25T06:00"),
+    ]
+    page = html(kind, sheet_values(kind, long=False, items=items))
+    places = [
+        page.index(f"CAP {title}") for title in ("Landslide", "High surf", "Wind")
+    ]
+    weaker = [page.index(f"CAP {title}") for title in ("Flood", "Small craft")]
+    assert [*places, min(weaker)] == sorted([*places, min(weaker)])
+
+
+MARINE_ENDS = {"validFrom": "2026-09-24T12:00", "validTo": "2026-09-24T17:00"}
+MARINE_LATER = {"validFrom": "2026-09-24T20:00", "validTo": "2026-09-25T17:00"}
+
+
+@pytest.mark.parametrize(
+    ("alerts", "expected"),
+    [
+        (
+            [MARINE_ENDS],
+            "Small craft: a marine alert ends at 5:00 p.m., Thu 24 Sep, before the "
+            "time of issue. Check weather.gd.",
+        ),
+        (
+            [MARINE_ENDS, MARINE_LATER],
+            "Small craft: a marine alert ends at 5:00 p.m., Thu 24 Sep, before the "
+            "time of issue, and another starts later. Check weather.gd.",
+        ),
+        ([MARINE_LATER], "a marine alert has been issued and starts later."),
+        ([MARINE_ENDS, {}], "a marine alert is in force."),
+    ],
+    ids=["over by then", "over by then, another later", "later", "one in force"],
+)
+def test_small_craft_speaks_of_the_time_of_issue(alerts, expected):
+    """Saved at 3:00 p.m. for 6:00 p.m."""
+    items = [alert("Small craft", **changes) for changes in alerts]
+    values = sheet_values("marine-forecast", long=False, items=[]) | {
+        "issuedAt": "2026-09-24T18:00",
+        "advisories": snapshot_at("2026-09-24T19:00:00+00:00", items),
+    }
+    page = html("marine-forecast", values)
+    assert expected in page
+    in_force = "exercise caution" in page
+    assert in_force is ("in force" in expected)
+    assert not any(words in page for words in NONE_SAID)
 
 
 @pytest.mark.parametrize(

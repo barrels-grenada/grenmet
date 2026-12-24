@@ -18,7 +18,6 @@
               <span class="chip risk-{{ item.colour or 'grey' }}">{{ item.level }}</span>
               {% if item.starts_later %}<span class="later">Starts later</span>{% endif %}
               {% if item.heading != row.name %}<p class="hz-title">{{ item.heading }}</p>{% endif %}
-              {% if item.otherParts %}<p>Other parts have their own area, level or time.</p>{% endif %}
             </div>
             <div class="hz-body">
               <p class="period"><b>Warning period</b> {{ item.period }}</p>

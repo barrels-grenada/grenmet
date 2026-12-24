@@ -145,6 +145,13 @@ async def test_database_selection_sorting_and_snapshot_privacy(
     ]
     assert await service.list_published_products(weather_db, "cyclone", now=now) == []
     assert "PRIVATE" not in str([product.model_dump() for product in products])
+    # In force at any of the moments, judged on one read: the third was over at noon.
+    earlier = datetime(2026, 9, 8, 9, 30, tzinfo=UTC)
+    both = await service.list_published_products(
+        weather_db, None, now=now, also_at=[earlier]
+    )
+    assert [product in both for product in (marine, morning)] == [True, True]
+    assert len(both) == 3
 
 
 async def test_public_route_and_withdrawal(

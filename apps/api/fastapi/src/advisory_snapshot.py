@@ -11,13 +11,16 @@ forecast is saved without an `advisories` value, like one saved before it existe
 """
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-#: Newest items kept per list (in force, and "All clear" information).
+from src.sheet_format import local
+from src.utils.timezones import GRENADA
+
+#: Most items kept per list (in force, and "All clear" information).
 ITEM_LIMIT = 8
 
 #: The snapshot is stored as one product value, and a value holds this many
@@ -25,7 +28,10 @@ ITEM_LIMIT = 8
 SIZE_LIMIT = 12_000
 
 #: Item keys the sheets print that public product responses do not carry.
-SHEET_ONLY_KEYS = ("areas", "issuedAt", "otherParts")
+SHEET_ONLY_KEYS = ("areas", "issuedAt")
+
+#: The strongest first. Colour names follow CAP `awareness_level`.
+COLOUR_RANK = {"red": 0, "orange": 1, "yellow": 2, "green": 3, "": 4}
 
 #: ``(CAP session, weather session, time of issue)`` to the JSON summary.
 CaptureSource = Callable[
@@ -64,6 +70,39 @@ def is_all_clear(item: dict[str, Any]) -> bool:
         and isinstance(notice, str)
         and notice.strip() == "All clear"
     )
+
+
+def item_time(value: str) -> datetime | None:
+    """A stored time as an aware datetime. Bulletin times are Grenada local."""
+    parsed = local(value)
+    if parsed is None or parsed.tzinfo:
+        return parsed
+    return parsed.replace(tzinfo=GRENADA)
+
+
+def order(item: dict[str, Any]) -> tuple[int, float]:
+    """The strongest first, then the one that starts first."""
+    begins = item_time(item.get("validFrom", ""))
+    return (
+        COLOUR_RANK.get(item.get("colour", ""), len(COLOUR_RANK)),
+        begins.timestamp() if begins else float("-inf"),
+    )
+
+
+def most_needed_first[Item: dict[str, Any]](items: Iterable[Item]) -> list[Item]:
+    """The order in which a list with too little room takes its items.
+
+    Every red one, then the strongest part of each warning, so that none disappears
+    because another has many parts, then the other parts by level.
+    """
+    seen: set[str] = set()
+    ranked = []
+    for item in sorted(items, key=order):
+        warning = item.get("identifier") or item.get("productId") or ""
+        another_part = bool(warning) and warning in seen
+        seen.add(warning)
+        ranked.append((item.get("colour") != "red", another_part, *order(item), item))
+    return [entry[-1] for entry in sorted(ranked, key=lambda entry: entry[:-1])]
 
 
 def _well_formed(item: object) -> bool:

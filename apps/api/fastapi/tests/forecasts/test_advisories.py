@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
@@ -125,7 +125,6 @@ async def test_snapshot_counts_what_it_leaves_out(monkeypatch):
             onset=None,
             effective=None,
             expires=None,
-            more_parts=True,
         )
 
     asked = []
@@ -147,14 +146,12 @@ async def test_snapshot_counts_what_it_leaves_out(monkeypatch):
     data = json.loads(stored)
     # The time of the choice is the time of the capture.
     captured = datetime.fromisoformat(data["capturedAt"])
-    assert asked == [(captured, None, issue)]
+    assert asked == [(captured, None)]
     assert data["complete"] is True
     assert (len(data["items"]), data["omitted"]) == (advisory_snapshot.ITEM_LIMIT, 2)
-    assert data["items"][0]["otherParts"] == "yes"
     public = json.loads(advisory_snapshot.public(stored))
     assert "omitted" not in public
     assert public["complete"] is False
-    assert "otherParts" not in public["items"][0]
 
 
 async def test_one_moment_decides_for_both_reads(monkeypatch):
@@ -172,7 +169,7 @@ async def test_one_moment_decides_for_both_reads(monkeypatch):
         asked.append(now)
         return ActiveWarnings([], complete=False)
 
-    async def published(_session, *, now):
+    async def published(_session, *, now, **_):
         asked.append(now)
         return []
 
@@ -216,8 +213,8 @@ async def test_an_all_clear_never_looks_valid_before_its_start(
     async def active(*_):
         return ActiveWarnings([])
 
-    async def published(_session, *, now):
-        return [cleared] if now > NOW or kept else []
+    async def published(_session, *, also_at, **_):
+        return [cleared] if issue in also_at or kept else []
 
     monkeypatch.setattr(advisories, "datetime", Fixed)
     monkeypatch.setattr(advisory_sources, "active_warnings", active)
@@ -232,3 +229,120 @@ async def test_an_all_clear_never_looks_valid_before_its_start(
 @pytest.mark.parametrize("value", ["0001-01-01T00:00", "9999-12-31T23:00:00+00:00"])
 def test_a_time_at_the_end_of_the_calendar_is_unreadable(value):
     assert advisories._moment(value) is None
+
+
+def _warning(identifier, level, hours=0, words=""):
+    """An entry of a warning; ``level`` is a word of `awareness_level`."""
+    return ActiveWarning(
+        identifier=identifier,
+        sent=NOW,
+        event=f"{level} {identifier}",
+        certainty="Likely",
+        severity="Severe",
+        description=words,
+        instruction=words,
+        onset=NOW + timedelta(hours=hours),
+        effective=None,
+        expires=None,
+        parameters={"awareness_level": f"3; {level}; Severe"},
+    )
+
+
+async def _taken(monkeypatch, warnings, *, published=()):
+    async def active(*_):
+        return ActiveWarnings(warnings)
+
+    async def bulletins(*_, **__):
+        return list(published)
+
+    monkeypatch.setattr(advisories, "datetime", Fixed)
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
+    monkeypatch.setattr(advisories.published_products, "list_current", bulletins)
+    session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
+    stored = await advisories.snapshot(session, session)
+    data = json.loads(stored)
+    assert len(data["items"]) + data.get("omitted", 0) == len(warnings) + len(published)
+    # What does not fit is counted, and then the public list is not complete.
+    public = json.loads(advisory_snapshot.public(stored))
+    assert public["complete"] is ("omitted" not in data)
+    return [(item["colour"], item["identifier"]) for item in data["items"]]
+
+
+async def test_the_strongest_is_first_and_then_the_earliest(monkeypatch):
+    warnings = [
+        _warning("a", "yellow"),
+        _warning("b", "red", 9),
+        _warning("c", "amber", 3),
+        _warning("d", "red", 2),
+        _warning("e", "orange", 1),
+    ]
+    assert await _taken(monkeypatch, warnings) == [
+        ("red", "d"),
+        ("red", "b"),
+        ("orange", "e"),
+        ("orange", "c"),
+        ("yellow", "a"),
+    ]
+
+
+async def test_a_red_entry_at_the_end_of_ten_is_first(monkeypatch):
+    warnings = [_warning(f"y{n}", "yellow", n) for n in range(9)]
+    taken = await _taken(monkeypatch, [*warnings, _warning("r", "red", 30)])
+    assert taken == [("red", "r")] + [("yellow", f"y{n}") for n in range(7)]
+
+
+async def test_a_warning_of_many_parts_drives_no_other_out(monkeypatch):
+    parts = [_warning("many", "orange", n) for n in range(9)]
+    others = [_warning(name, "yellow", 5) for name in ("b", "c")]
+    taken = await _taken(monkeypatch, [*parts, *others])
+    assert taken == [("orange", "many")] * 6 + [("yellow", "b"), ("yellow", "c")]
+
+
+async def test_a_second_red_part_stays_before_the_only_part_of_a_weaker_warning(
+    monkeypatch,
+):
+    warnings = [
+        *(_warning(f"y{n}", "yellow", n) for n in range(8)),
+        _warning("r", "red", 1),
+        _warning("r", "red", 20),
+        _warning("r", "yellow", 0),
+    ]
+    taken = await _taken(monkeypatch, warnings)
+    assert taken == [("red", "r"), ("red", "r")] + [
+        ("yellow", f"y{n}") for n in range(6)
+    ]
+
+
+async def test_what_is_too_long_drops_the_weakest_and_never_a_red_entry(monkeypatch):
+    # Every character is stored as six, so eight entries do not fit.
+    odd = "\x01" * 400
+    warnings = [
+        *(_warning(f"y{n}" + "\x01" * 250, "yellow", n) for n in range(3)),
+        *(_warning("r" + "\x01" * 250, "red", 20 + n, odd) for n in range(5)),
+    ]
+    taken = await _taken(monkeypatch, warnings)
+    assert 0 < len(taken) < len(warnings)
+    reds = [colour for colour, _ in taken].count("red")
+    assert reds == min(len(taken), 5)
+
+
+async def test_the_bulletins_are_read_once_for_both_times(monkeypatch):
+    """Between two reads a bulletin can be replaced, and neither would show one."""
+    reads = []
+
+    async def active(*_):
+        return ActiveWarnings([])
+
+    async def published(_session, *, now, also_at):
+        reads.append((now, also_at))
+        return []
+
+    monkeypatch.setattr(advisories, "datetime", Fixed)
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
+    monkeypatch.setattr(advisories.published_products, "list_current", published)
+    session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
+    issue = datetime(2026, 12, 24, 22, tzinfo=UTC)
+    await advisories.snapshot(session, session, issue)
+    [(now, also_at)] = reads
+    assert now == NOW
+    assert issue in also_at

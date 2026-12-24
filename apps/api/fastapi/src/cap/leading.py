@@ -50,7 +50,7 @@ def is_all_clear(info: CapInfo | CapInfoPublic) -> bool:
     return "AllClear" in (info.response_types or ())
 
 
-def _strongest_first[Info: (CapInfo, CapInfoPublic)](
+def strongest_first[Info: (CapInfo, CapInfoPublic)](
     infos: Iterable[Info],
 ) -> list[Info]:
     """Parts that warn before an All Clear, then English, then the most severe."""
@@ -70,7 +70,7 @@ def parts_in_effect[Info: (CapInfo, CapInfoPublic)](
     infos: Iterable[Info], instant: datetime
 ) -> list[Info]:
     """The parts that have started and are not over, the strongest first."""
-    return _strongest_first(
+    return strongest_first(
         info
         for info in infos
         if has_started(info, instant) and not has_ended(info, instant)
@@ -90,7 +90,7 @@ def part_to_tell[Info: (CapInfo, CapInfoPublic)](
     """The strongest part that is not over, started or not; of a warning that is over,
     the strongest of all."""
     left = [info for info in infos if not has_ended(info, instant)]
-    return next(iter(_strongest_first(left or infos)), None)
+    return next(iter(strongest_first(left or infos)), None)
 
 
 def part_withdrawn[Info: (CapInfo, CapInfoPublic)](
@@ -111,7 +111,7 @@ def other_parts[Info: (CapInfo, CapInfoPublic)](
     known = [shown] if shown else []
     others: list[Info] = []
     left = [i for i in infos if i is not shown and not has_ended(i, instant)]
-    for info in _strongest_first(left):
+    for info in strongest_first(left):
         if not any(_translates(info, part) for part in known):
             known.append(info)
             others.append(info)

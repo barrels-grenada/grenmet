@@ -18,9 +18,16 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources, published_products
-from src.advisory_snapshot import ITEM_LIMIT, SIZE_LIMIT, is_all_clear
+from src.advisory_snapshot import (
+    COLOUR_RANK,
+    ITEM_LIMIT,
+    SIZE_LIMIT,
+    is_all_clear,
+    most_needed_first,
+    order,
+)
+from src.advisory_snapshot import item_time as _moment
 from src.sectors import SECTORS_PARAMETER, parse_sectors
-from src.sheet_format import local
 from src.utils.timezones import GRENADA
 
 from .schemas import BulletinNoticeType, SectorOutlook, SectorOutlookItem
@@ -40,7 +47,6 @@ BULLETIN_TITLES = {
 }
 # Colour names follow CAP `awareness_level`; bulletins say "Amber".
 COLOURS = {"green", "yellow", "orange", "red"}
-COLOUR_RANK = {"red": 0, "orange": 1, "yellow": 2, "green": 3, "": 4}
 NOTICE_TYPES: tuple[str, ...] = get_args(BulletinNoticeType)
 # CAP certainty/severity mapped onto the IBF matrix axes. The colour a source
 # declares is authoritative; the mapping only positions the matrix mark.
@@ -108,11 +114,10 @@ async def _cap_items(
     session: AsyncSession,
     now: datetime,
     until: datetime | None = None,
-    at: datetime | None = None,
 ) -> tuple[list[dict[str, str]], bool]:
     """The warnings in force, and whether these are all of them."""
     items = []
-    found = await advisory_sources.active_warnings(session, now, until, at)
+    found = await advisory_sources.active_warnings(session, now, until)
     for alert in found.warnings:
         awareness = alert.parameters.get("awareness_level", "").split(";")
         product = alert.parameters.get("GMS:product") or "Alert"
@@ -132,7 +137,6 @@ async def _cap_items(
                 "identifier": alert.identifier,
                 "areas": ", ".join(alert.areas),
                 "issuedAt": _iso(alert.sent),
-                **({"otherParts": "yes"} if alert.more_parts else {}),
                 "sectors": ",".join(
                     parse_sectors(alert.parameters.get(SECTORS_PARAMETER))
                 ),
@@ -144,15 +148,16 @@ async def _cap_items(
 async def _bulletin_items(
     session: AsyncSession, now: datetime, at: datetime | None = None
 ) -> tuple[list[dict[str, str]], bool]:
-    """The bulletins in force now and, for a product issued later, at its issue."""
+    """The bulletins in force now and, for a product issued later, at its issue.
+
+    One read judges every time, so a bulletin replaced meanwhile is never missed by
+    both. One published since ``now`` is judged at the read.
+    """
     items = []
-    products = {
-        p.id: p for p in await published_products.list_current(session, now=now)
-    }
-    if at and at > now:
-        later = await published_products.list_current(session, now=at)
-        products |= {p.id: p for p in later}
-    for product in products.values():
+    also_at = [time for time in (datetime.now(UTC), at) if time and time > now]
+    for product in await published_products.list_current(
+        session, now=now, also_at=also_at
+    ):
         if product.kind not in BULLETIN_TITLES:
             continue
         values = product.values
@@ -195,7 +200,7 @@ async def snapshot(
     items: list[dict[str, str]] = []
     complete = True
     for loader, session in (
-        (partial(_cap_items, now=now, at=at), cap_session),
+        (partial(_cap_items, now=now), cap_session),
         (partial(_bulletin_items, now=now, at=at), weather_session),
     ):
         if session is None:
@@ -213,7 +218,7 @@ async def snapshot(
             # session for `session.begin()` (write_product).
             if session.in_transaction():
                 await session.rollback()
-    items.sort(key=lambda item: COLOUR_RANK[item["colour"]])
+    items.sort(key=order)
     # All clear bulletins are recorded as information and never take one of
     # the advisory places.
     in_force = [item for item in items if not is_all_clear(item)]
@@ -232,9 +237,10 @@ def _document(
 
     It is measured as stored, so quotes and escapes count. Too long, the advice
     and areas are shortened; then All Clear lines are dropped, and last of all
-    alerts, lowest colour first, which the sheet counts as left out.
+    alerts, the least needed first (`most_needed_first`), which the sheet counts as
+    left out. What stays is listed the strongest first.
     """
-    kept = [_stored(item) for item in in_force[:ITEM_LIMIT]]
+    kept = [_stored(item) for item in most_needed_first(in_force)[:ITEM_LIMIT]]
     # An All clear is one line on a sheet: its advice and areas are not printed.
     cleared = [
         _stored(item) | {"impacts": "", "response": "", "areas": ""}
@@ -247,7 +253,7 @@ def _document(
             {
                 "capturedAt": captured_at.isoformat(),
                 "complete": complete,
-                "items": kept + cleared,
+                "items": sorted(kept, key=order) + cleared,
                 **({"omitted": omitted} if omitted else {}),
             },
             ensure_ascii=False,
@@ -269,14 +275,6 @@ def _document(
             cleared.pop()
         else:
             kept.pop()
-
-
-def _moment(value: str) -> datetime | None:
-    """A stored time as an aware datetime. Bulletin times are Grenada local."""
-    parsed = local(value)
-    if parsed is None or parsed.tzinfo:
-        return parsed
-    return parsed.replace(tzinfo=GRENADA)
 
 
 def _began(item: dict[str, str], instant: datetime) -> bool:

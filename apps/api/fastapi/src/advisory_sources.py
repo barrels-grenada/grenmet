@@ -34,9 +34,6 @@ class ActiveWarning:
     parameters: dict[str, str] = field(default_factory=dict)
     #: ``areaDesc`` of every area of that info block.
     areas: tuple[str, ...] = ()
-    #: The warning has parts that are not over and not in this list. Said once for each
-    #: warning.
-    more_parts: bool = False
 
 
 @dataclass(frozen=True)
@@ -48,8 +45,7 @@ class ActiveWarnings:
 
 
 ActiveWarningSource = Callable[
-    [AsyncSession, datetime, datetime | None, datetime | None],
-    Awaitable[ActiveWarnings],
+    [AsyncSession, datetime, datetime | None], Awaitable[ActiveWarnings]
 ]
 
 _source: ActiveWarningSource | None = None
@@ -67,17 +63,11 @@ async def active_warnings(
     session: AsyncSession,
     now: datetime,
     until: datetime | None = None,
-    at: datetime | None = None,
 ) -> ActiveWarnings:
     """The warnings in force at ``now`` or to come.
 
     With ``until``, those that begin by then, one entry for each warning. Without it,
-    for a product issued at ``at``, a warning with several parts has up to three: the
-    strongest in force now, the strongest in force at the issue and the strongest of all.
-    A warning over by the issue is still given.
+    every part that is not over at ``now`` is an entry, with its own level, areas and
+    period.
     """
-    return (
-        ActiveWarnings([])
-        if _source is None
-        else await _source(session, now, until, at)
-    )
+    return ActiveWarnings([]) if _source is None else await _source(session, now, until)

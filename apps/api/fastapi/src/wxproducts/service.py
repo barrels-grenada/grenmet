@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -120,8 +120,13 @@ async def stored_products(rows: list[AuthoredProduct]) -> list[StoredProduct]:
 
 
 async def list_published_products(
-    session: AsyncSession, kind: ProductKind | None, *, now: datetime | None = None
+    session: AsyncSession,
+    kind: ProductKind | None,
+    *,
+    now: datetime | None = None,
+    also_at: Sequence[datetime] = (),
 ) -> list[PublishedProduct]:
+    """What is in force at ``now``, or at one of ``also_at``, judged on one read."""
     # Public snapshots only; all authoring is owned by this module.
     # Never register weather tables in the main database's Alembic metadata.
     query = "SELECT published FROM authored_products WHERE published IS NOT NULL"
@@ -130,7 +135,7 @@ async def list_published_products(
         query += " AND kind = :kind"
         parameters["kind"] = kind
     rows = await session.execute(text(query), parameters)
-    instant = now if now is not None else datetime.now(UTC)
+    instants = [now if now is not None else datetime.now(UTC), *also_at]
     products: list[PublishedProduct] = []
     for row in await name_forecasters(
         [row for row in rows.scalars() if row is not None]
@@ -140,7 +145,7 @@ async def list_published_products(
         except ValidationError:
             logger.warning("Ignoring invalid published weather product row")
     return sorted(
-        (product for product in products if is_current(product, instant)),
+        (p for p in products if any(is_current(p, instant) for instant in instants)),
         key=lambda product: values_as_dict(product.values).get("issuedAt", ""),
         reverse=True,
     )

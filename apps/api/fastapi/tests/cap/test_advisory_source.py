@@ -12,8 +12,8 @@ SENT = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
 SESSION = cast("AsyncSession", SimpleNamespace())
 
 
-async def active(until=None, at=None):
-    found = await advisory_source.active_warnings(SESSION, datetime.now(UTC), until, at)
+async def active(until=None):
+    found = await advisory_source.active_warnings(SESSION, datetime.now(UTC), until)
     assert found.complete
     return found.warnings
 
@@ -70,7 +70,7 @@ async def test_prefers_the_english_info_and_keeps_the_first_parameter(monkeypatc
     assert warning.areas == ("St. George",)
 
 
-async def test_gives_the_most_severe_block_of_a_warning(monkeypatch):
+async def test_gives_every_block_of_a_warning_the_most_severe_first(monkeypatch):
     blocks = [
         _info("en", "Yellow part", severity="Moderate"),
         _info("en", "Red part", sequence=1, severity="Extreme"),
@@ -82,7 +82,12 @@ async def test_gives_the_most_severe_block_of_a_warning(monkeypatch):
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await active()
+    assert [(w.event, w.severity) for w in await active()] == [
+        ("Red part", "Extreme"),
+        ("Yellow part", "Moderate"),
+    ]
+    # The sector outlook has one entry for each warning.
+    [warning] = await active(SENT)
     assert (warning.event, warning.severity) == ("Red part", "Extreme")
 
 
@@ -107,7 +112,7 @@ async def test_a_part_beyond_the_days_asked_for_hides_none_within_them(monkeypat
 
     assert await first(SENT + timedelta(days=1)) == "Yellow today"
     assert await first(SENT + timedelta(days=7)) == "Red next week"
-    assert await first(None) == "Red next week"
+    assert [w.event for w in await active()] == ["Red next week", "Yellow today"]
 
 
 @pytest.mark.parametrize(
@@ -160,9 +165,8 @@ def test_a_second_source_is_refused(monkeypatch):
         advisory_sources.register_source(other)
 
 
-#: Captured at 15:00 in Grenada, issued at 18:00.
+#: Captured at 15:00 in Grenada, for the 18:00 issue.
 NOW = datetime(2026, 12, 24, 19, 0, tzinfo=UTC)
-ISSUE = NOW + timedelta(hours=3)
 
 
 def _hour(hours: float | None) -> datetime | None:
@@ -182,25 +186,23 @@ def _part(name, sequence, begins, ends):
 
 
 @pytest.mark.parametrize(
-    ("parts", "expected", "more"),
+    ("parts", "expected"),
     [
-        ([("Red", -1, 2), ("Yellow", -1, 20)], ["Red", "Yellow"], False),
-        ([("Red", -1, 2), ("Yellow", 2, 20)], ["Red", "Yellow"], False),
-        ([("Yellow", -1, 20), ("Red", 9, 20)], ["Red", "Yellow"], False),
-        ([("Red", 1, 2)], ["Red"], False),
-        ([("Red", -1, 2)], ["Red"], False),
-        ([("Red", -1, 2), ("Yellow", 9, 20)], ["Red"], True),
+        ([("Red", -1, 2), ("Yellow", -1, 20)], ["Red", "Yellow"]),
+        ([("Red", -1, 2), ("Yellow", 2, 20)], ["Red", "Yellow"]),
+        ([("Yellow", -1, 20), ("Red", 9, 20)], ["Red", "Yellow"]),
+        ([("Red", 1, 2)], ["Red"]),
+        ([("Red", -1, 2)], ["Red"]),
+        ([("Red", -1, 2), ("Yellow", 9, 20)], ["Red", "Yellow"]),
         (
             [("Yellow", -1, 2), ("Orange", 2, 20), ("Red", 9, 20)],
-            ["Red", "Yellow", "Orange"],
-            False,
+            ["Red", "Orange", "Yellow"],
         ),
         (
             [("Yellow", -1, 2), ("Orange", 2, 20), ("Red", 9, 20), ("Yellow 2", 9, 20)],
-            ["Red", "Yellow", "Orange"],
-            True,
+            ["Red", "Orange", "Yellow", "Yellow 2"],
         ),
-        ([("Red", -3, 0), ("Yellow", -1, 20)], ["Yellow"], False),
+        ([("Red", -3, 0), ("Yellow", -1, 20)], ["Yellow"]),
     ],
     ids=[
         "red now and over before the issue, yellow now",
@@ -214,9 +216,7 @@ def _part(name, sequence, begins, ends):
         "over at the capture",
     ],
 )
-async def test_no_part_of_a_warning_hides_another_moment(
-    monkeypatch, parts, expected, more
-):
+async def test_no_part_of_a_warning_hides_another_moment(monkeypatch, parts, expected):
     blocks = [_part(name, n, *times) for n, (name, *times) in enumerate(parts)]
 
     async def latest(**asked):
@@ -226,30 +226,105 @@ async def test_no_part_of_a_warning_hides_another_moment(
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    found = await advisory_source.active_warnings(SESSION, NOW, None, ISSUE)
+    found = await advisory_source.active_warnings(SESSION, NOW)
     assert [warning.event for warning in found.warnings] == expected
-    # Said once for the warning, not on every entry.
-    assert [w.more_parts for w in found.warnings] == [more] + [False] * (
-        len(expected) - 1
-    )
     # The sector outlook keeps one entry for each warning.
-    one = await advisory_source.active_warnings(
-        SESSION, NOW, NOW + timedelta(days=7), None
-    )
+    one = await advisory_source.active_warnings(SESSION, NOW, NOW + timedelta(days=7))
     assert [warning.event for warning in one.warnings] == expected[:1]
 
 
-async def test_a_warning_of_one_part_has_no_more_parts(monkeypatch):
+def _block(event="Flood", language="en", severity="Extreme", **changes):
+    """A part from now until 20 hours on, for St. George, unless ``changes`` say so."""
+    times = {"onset": NOW, "expires": _hour(20)}
+    areas = changes.pop("areas", None)
+    effective = changes.pop("effective", None)
+    level = changes.pop("level", None)
+    parameters = [("awareness_level", level)] if level else []
+    info = _info(language, event, parameters, severity=severity, **times | changes)
+    info.effective = effective
+    if areas:
+        info.areas = [SimpleNamespace(area_desc=area) for area in areas]
+    return info
+
+
+@pytest.mark.parametrize(
+    ("blocks", "expected"),
+    [
+        ([_block(), _block(areas=["Carriacou"])], 2),
+        ([_block(), _block(expires=NOW + timedelta(hours=9))], 2),
+        ([_block(), _block(onset=NOW + timedelta(hours=9))], 2),
+        ([_block(), _block(severity="Severe")], 2),
+        (
+            [_block(level="3; orange; Severe"), _block(level="4; red; Extreme")],
+            2,
+        ),
+        ([_block(), _block("Wind")], 2),
+        ([_block(), _block()], 1),
+        ([_block("Inondation", "fr"), _block()], 1),
+        (
+            [
+                _block(areas=["St. George", "Carriacou"]),
+                _block(areas=["carriacou ", "St. George"]),
+            ],
+            1,
+        ),
+        (
+            [
+                _block("Inondation", "fr", onset=NOW + timedelta(hours=9)),
+                _block(),
+            ],
+            2,
+        ),
+    ],
+    ids=[
+        "red for another area",
+        "another end",
+        "another start",
+        "another severity",
+        "another level",
+        "another danger",
+        "the same part twice",
+        "a translation",
+        "the same areas in another order",
+        "another language and another start",
+    ],
+)
+async def test_parts_are_one_entry_only_when_level_areas_and_period_are_the_same(
+    monkeypatch, blocks, expected
+):
     async def latest(**_):
         return SimpleNamespace(
-            data=[
-                SimpleNamespace(identifier="gms-1", sent=SENT, info=[_info("en", "A")])
-            ]
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=blocks)]
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await active()
-    assert warning.more_parts is False
+    found = await advisory_source.active_warnings(SESSION, NOW)
+    assert len(found.warnings) == expected
+    # English is what the sheets print.
+    assert found.warnings[0].event == "Flood"
+
+
+async def test_a_part_in_effect_whose_weather_starts_later_is_an_entry(monkeypatch):
+    blocks = [
+        _block(expires=NOW + timedelta(hours=1)),
+        _block(
+            severity="Moderate",
+            effective=NOW - timedelta(hours=1),
+            onset=NOW + timedelta(hours=9),
+        ),
+        _block(severity="Severe", onset=NOW + timedelta(hours=2)),
+    ]
+
+    async def latest(**_):
+        return SimpleNamespace(
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=blocks)]
+        )
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    found = await advisory_source.active_warnings(SESSION, NOW)
+    assert [w.severity for w in found.warnings] == ["Extreme", "Severe", "Moderate"]
+    # The sheets say "Starts later" from its own start.
+    assert found.warnings[-1].onset == NOW + timedelta(hours=9)
 
 
 @pytest.mark.parametrize(("count", "complete"), [(100, True), (101, False)])

@@ -11,12 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import advisory_sources
 from src.advisory_sources import ActiveWarning, ActiveWarnings
 from src.cap.common import _as_naive
-from src.cap.leading import (
-    has_ended,
-    is_all_clear,
-    other_parts,
-    part_to_tell,
-)
+from src.cap.leading import has_ended, is_all_clear, part_to_tell, strongest_first
 from src.cap.schemas import CapAlertPublic, CapInfoPublic
 
 
@@ -30,40 +25,38 @@ def _begins_by(info: CapInfoPublic, until: datetime | None) -> bool:
     return until is None or start is None or _as_naive(start) <= _as_naive(until)
 
 
-def _started(info: CapInfoPublic, instant: datetime) -> bool:
-    start = _start(info)
-    return start is None or _as_naive(start) <= instant
+def _level_areas_period(info: CapInfoPublic) -> tuple[object, ...]:
+    """What makes two parts one entry: level, areas and period."""
+    awareness = next(
+        (p.value for p in info.parameters if p.value_name == "awareness_level"), ""
+    )
+    return (
+        info.severity,
+        str(awareness).lower().split(";")[:2],
+        {area.area_desc.strip().casefold() for area in info.areas},
+        _start(info),
+        info.expires,
+    )
 
 
-def _parts_for_snapshot(
-    parts: list[CapInfoPublic], captured: datetime, issue: datetime
-) -> list[CapInfoPublic]:
-    """The parts a product captured now and issued at ``issue`` tells of: at most three.
+def _entries(parts: list[CapInfoPublic]) -> list[CapInfoPublic]:
+    """Every part, the strongest first, each once.
 
-    The strongest in force at the capture, the strongest in force at the issue and the
-    strongest of all that are not over, each once. No part hides a danger of another
-    moment.
+    A part is another's double when its level, areas and period are all the same and it
+    is a translation or has the same event. Two dangers in one language both stay.
     """
-    in_force = [
-        [
-            part
-            for part in parts
-            if _started(part, moment) and not has_ended(part, moment)
-        ]
-        for moment in (captured, issue)
-    ]
-    chosen: list[CapInfoPublic] = []
-    for group in (parts, *in_force):
-        # ``part_to_tell`` measures "over" at the capture; every part here outlasts it.
-        part = part_to_tell(group, captured)
-        if part is not None and not any(part is other for other in chosen):
-            chosen.append(part)
-    return chosen
+    entries: list[CapInfoPublic] = []
+    for part in strongest_first(parts):
+        if not any(
+            _level_areas_period(part) == _level_areas_period(other)
+            and (part.event == other.event or part.language != other.language)
+            for other in entries
+        ):
+            entries.append(part)
+    return entries
 
 
-def _warning(
-    alert: CapAlertPublic, info: CapInfoPublic, *, more_parts: bool
-) -> ActiveWarning:
+def _warning(alert: CapAlertPublic, info: CapInfoPublic) -> ActiveWarning:
     parameters: dict[str, str] = {}
     for parameter in info.parameters:
         parameters.setdefault(parameter.value_name, str(parameter.value))
@@ -80,7 +73,6 @@ def _warning(
         expires=info.expires,
         parameters=parameters,
         areas=tuple(area.area_desc for area in info.areas),
-        more_parts=more_parts,
     )
 
 
@@ -88,12 +80,10 @@ async def active_warnings(
     session: AsyncSession,
     now: datetime,
     until: datetime | None = None,
-    at: datetime | None = None,
 ) -> ActiveWarnings:
     from . import public_queries
 
     captured = _as_naive(now)
-    issue = max(captured, _as_naive(at)) if at else captured
     # One more than the lists give, to know when there are more.
     limit = public_queries.ACTIVE_LIMIT
     alerts = await public_queries.public_latest_active(
@@ -112,17 +102,11 @@ async def active_warnings(
             and not is_all_clear(info)
         ]
         if until is None:
-            chosen = _parts_for_snapshot(warns, captured, issue)
+            chosen = _entries(warns)
         else:
             strongest = part_to_tell(warns, captured)
             chosen = [strongest] if strongest else []
-        for info in chosen:
-            unlisted = [part for part in warns if not any(part is c for c in chosen)]
-            # Said once, with the strongest part.
-            more = info is chosen[0] and bool(
-                other_parts([info, *unlisted], info, captured)
-            )
-            warnings.append(_warning(alert, info, more_parts=more))
+        warnings += [_warning(alert, info) for info in chosen]
     return ActiveWarnings(warnings, complete=len(alerts.data) <= limit)
 
 

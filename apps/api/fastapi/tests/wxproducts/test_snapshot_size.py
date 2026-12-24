@@ -54,14 +54,17 @@ def sources(monkeypatch, text: str, *, identifier: int) -> None:
         )
         for number in range(8)
     ]
-    keys = ("area", "impacts", "response", "likelihood", "impact", "validFrom")
+    keys = ("area", "impacts", "response", "likelihood", "impact")
+    start = datetime.now(validation.GRENADA) - timedelta(days=1)
     all_clears = [
         SimpleNamespace(
             id=uuid4(),
             kind="marine",
             revision=1,
             values={key: full(text, 12_000) for key in keys}
-            | {"level": "Green", "notice": "All clear", "validTo": ""},
+            | {"level": "Green", "notice": "All clear", "validTo": ""}
+            # In force, so that they reach the snapshot.
+            | {"validFrom": f"{start:%Y-%m-%dT%H:%M}"},
         )
         for _ in range(8)
     ]
@@ -117,6 +120,9 @@ async def test_the_largest_snapshot_can_be_previewed_and_published(
     assert len(in_force) + data.get("omitted", 0) == 8
     if text == PLAIN:
         assert len(in_force) == 8
+        cleared = data["items"][len(in_force) :]
+        assert cleared
+        assert all(item["areas"] == item["impacts"] == "" for item in cleared)
     for item in in_force:
         assert len(item["areas"]) <= 200
         assert item["areas"].endswith("…")

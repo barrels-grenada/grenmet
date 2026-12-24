@@ -352,6 +352,7 @@ def _sheet_item(item: dict[str, str], as_of: datetime | None) -> dict[str, Any]:
         "level": LEVELS.get(item.get("colour", ""), "Level not given"),
         "period": warning_period(item.get("validFrom", ""), item.get("validTo", "")),
         "starts_later": bool(as_of and begins and begins > as_of),
+        "over_by_issue": _ended(item, as_of),
         "sent": moment(sent) if sent else "",
         "clipped": any(
             str(item.get(key, "")).endswith("…")
@@ -366,7 +367,7 @@ def _ended(item: dict[str, str], as_of: datetime | None) -> bool:
 
 
 def _advisory_context(
-    values: dict[str, str], *, order: tuple[str, ...] = ("weather", "wind", "sea")
+    values: dict[str, str], *, rows_first: tuple[str, ...] = ("weather", "wind", "sea")
 ) -> dict[str, Any]:
     """The imported alerts and warnings in force, as the sheets print them."""
     snapshot = advisory_snapshot.parse(values.get("advisories", ""))
@@ -383,23 +384,29 @@ def _advisory_context(
     in_force = [item for item in items if not advisory_snapshot.is_all_clear(item)]
     omitted = int(snapshot.get("omitted") or 0)
     omitted += max(0, len(in_force) - advisory_snapshot.ITEM_LIMIT)
-    in_force = in_force[: advisory_snapshot.ITEM_LIMIT]
+    in_force = advisory_snapshot.most_needed_first(in_force)[
+        : advisory_snapshot.ITEM_LIMIT
+    ]
     all_clear = [item for item in items if advisory_snapshot.is_all_clear(item)]
     captured, complete = bool(snapshot), bool(snapshot.get("complete"))
 
-    found: dict[str, list[dict[str, Any]]] = {}
-    for item in in_force:
-        title = str(item.get("title", ""))
-        found.setdefault(_hazard_row(title) or title, []).append(item)
-    rows: list[dict[str, Any]] = [
-        {"name": HAZARD_ROWS[row], "items": found.pop(row, [])} for row in order
-    ] + [{"name": name, "items": group} for name, group in found.items()]
+    # The strongest first, then by start; the sheet's own hazards only break a tie.
+    def place(item: dict[str, Any]) -> tuple[int, float, int]:
+        row = _hazard_row(str(item.get("title", "")))
+        tie = rows_first.index(row) if row in rows_first else len(rows_first)
+        return (*advisory_snapshot.order(item), tie)
+
+    numbered = sorted(in_force, key=place)
     # A row is only for alerts: the words of a title do not tell which hazards
     # have none, so no row ever says that of itself.
-    rows = [row for row in rows if row["items"]]
-    numbered = [item for row in rows for item in row["items"]]
+    rows: list[dict[str, Any]] = []
     for number, item in enumerate(numbered, start=1):
         item["number"] = number
+        title = str(item.get("title", ""))
+        name = HAZARD_ROWS.get(_hazard_row(title), title)
+        if not rows or rows[-1]["name"] != name:
+            rows.append({"name": name, "items": []})
+        rows[-1]["items"].append(item)
     # A saved snapshot can hold one part of a warning. When the last alert was over at
     # the capture, or the time of the capture is not known, another part may have been
     # in force: then the sheet says that it is not known.
@@ -601,19 +608,29 @@ def small_craft_statement(imported: dict[str, Any]) -> str:
     """The small-craft line, composed from the alerts in force (never typed)."""
     if not imported["captured"] or imported["not_known"]:
         return "Small craft: check the alerts in force at weather.gd."
-    in_force = [
+    marine = [
         item
         for item in imported["advisories"]
         if any(
             word in str(item.get("title", "")).lower() for word in SMALL_CRAFT_TITLES
         )
     ]
-    if in_force and all(item["starts_later"] for item in in_force):
-        return "Small craft: a marine alert has been issued and starts later."
-    if in_force:
+    later = [item for item in marine if item["starts_later"]]
+    # A sheet can be public before its hour, so an alert that ends in between is listed.
+    # The line speaks of the hour of issue, and says when that alert ends.
+    over = [_grenada(i.get("validTo", "")) for i in marine if i["over_by_issue"]]
+    if len(marine) > len(later) + len(over):
         return (
             "Small craft operators should exercise caution: a marine alert is in force."
         )
+    if ends := max((end for end in over if end), default=None):
+        another = ", and another starts later" if later else ""
+        return (
+            f"Small craft: a marine alert ends at {period_end(ends)}, before the time "
+            f"of issue{another}. Check weather.gd."
+        )
+    if later:
+        return "Small craft: a marine alert has been issued and starts later."
     if not imported["complete"]:
         return "Small craft: some warning sources were unavailable; check weather.gd."
     # A title without those words can still be a danger at sea.
@@ -649,7 +666,7 @@ def marine_forecast_context(
         {"icon": i, "value": v, "label": label}
         for i, v, label in _conditions(values, marine=True)
     ]
-    imported = _advisory_context(values, order=("sea", "wind", "weather"))
+    imported = _advisory_context(values, rows_first=("sea", "wind", "weather"))
     by = _labelled(tiles)
     height, _, feet = by.get("Wave height", "").partition(" (")
     visibility, _, term = values.get("visibility", "").partition(" (")

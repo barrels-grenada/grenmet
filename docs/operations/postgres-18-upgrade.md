@@ -206,6 +206,10 @@ them; run directories stay 700) carry the state between runs:
 | `<env>.verified` | When the restored data matches the old server | At the next upgrade's switch | A rerun only restarts the services and runs the smoke checks |
 | `<env>.completed` | When the restart and smoke checks pass | Never | A rerun does nothing |
 
+After a [restore](restore-live.md) there is a fourth file, `<env>.restored-volume`: `core.sh`
+deploys on no other volume than the one it names. The upgrade writes its new volume there when
+it finishes, and a rollback puts the old name back. Nobody edits it.
+
 While the data moves, the stopped services' restart policy is `no`, so a host reboot
 cannot start them on an unchecked database. Their policies come back before they start
 again, and `clear-marker` restores them too.
@@ -256,7 +260,9 @@ failed run is removed on exit.
   by switching back to the old volume. Do not decide this alone: stop and ask the owner.
   `clear-marker` refuses this rollback once the services have restarted on 18; only
   `clear-marker-accept-data-loss` (`--accept-data-loss`), on the owner's decision, does it.
-  Once the services reopen, prefer fixing forward.
+  Once the services reopen, prefer fixing forward. If the upgrade had finished and there was a
+  [restore](restore-live.md) before it, run that mode as well, after setting the variables back:
+  it allows deploys on the old volume again.
 - Application rollback ([release runbook](release-runbook.md)) does not touch the
   database and is independent of this.
 

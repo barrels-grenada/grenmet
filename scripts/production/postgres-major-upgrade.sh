@@ -19,6 +19,9 @@
 #   <env>.verified     the restored data matched the old server; a rerun then only
 #                      restarts the services and runs the smoke checks.
 #   <env>.completed    everything passed; a rerun does nothing.
+#   <env>.restored-volume  only there after restore-live.sh: core.sh deploys on no other
+#                      volume. It gets the new volume when the upgrade completes, and its
+#                      old text back when a completed upgrade is rolled back.
 #
 # The old volume is never written or deleted. Until the services reopen, rollback is
 # setting both variables back, --clear-marker, and Deploy.
@@ -74,6 +77,7 @@ work_root=${PG_UPGRADE_DIR:-/var/backups/grenmet/pg-major-upgrade}
 in_progress="$work_root/$environment.in-progress"
 verified_marker="$work_root/$environment.verified"
 completed_marker="$work_root/$environment.completed"
+restored_pin="$work_root/$environment.restored-volume"
 
 cd "$(dirname "$0")/../../infra/docker"
 config_file="$environment.env"
@@ -156,6 +160,18 @@ remove_role_dumps() {
 write_marker() {
   printf 'phase=%s\nvolume=%s\nrun=%s\nsource_image=%s\nsource_volume=%s\nstarted=%s\n' \
     "$1" "$target_volume" "$run_dir" "$source_image" "$source_volume" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$in_progress"
+}
+
+# move_pin <run directory> <old volume>: after a restore core.sh deploys only on the volume
+# in this file, which is $target_volume from now on. The old text stays in the run directory.
+# "upgraded" also tells restore-live.sh that it has nothing to go back from.
+move_pin() {
+  [[ -e "$restored_pin" && "$(marker_value "$restored_pin" volume)" != "$target_volume" ]] || return 0
+  cp "$restored_pin" "$1/restored-volume.before"
+  printf 'volume=%s\nprevious=%s\nstate=upgraded\nrun=%s\n' "$target_volume" "$2" "$1" > "$restored_pin.new"
+  chmod 644 "$restored_pin.new"
+  mv -f "$restored_pin.new" "$restored_pin"
+  echo "Deploys run only on $target_volume from now on ($restored_pin)."
 }
 
 # Dumps are staged in the database containers' /tmp (never in a data volume); remove any
@@ -317,6 +333,8 @@ reopen_and_smoke() {
   else
     node ../../scripts/production/smoke.mjs "$(config_value BASE_DOMAIN)"
   fi
+  # Before the marker goes: until then no deploy runs.
+  move_pin "$run_dir" "$source_volume"
   printf 'volume=%s\nimage=%s\nrun=%s\ncompleted=%s\n' "$target_volume" "$target_image" "$run_dir" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$completed_marker"
   rm -f "$in_progress"
   # The dumps stay as a second copy for the rollback window (no off-host write key on
@@ -355,6 +373,19 @@ fi
 
 # ── Clear the in-progress marker (after a rollback, or to accept verified data) ─────
 if [[ "$mode" == clear-marker ]]; then
+  pin_before=""
+  [[ ! -e "$restored_pin" || -n "$marked_volume" ]] || pin_before="$(marker_value "$restored_pin" run)/restored-volume.before"
+  if [[ -f "$pin_before" && "$(marker_value "$restored_pin" state)" == upgraded ]] &&
+    [[ "$target_volume" == "$(marker_value "$pin_before" volume)" ]]; then
+    # A finished upgrade of a restored database, and the variables name the old volume again.
+    $accept_data_loss ||
+      fail "The upgrade to $(marker_value "$restored_pin" volume) finished, so that volume may hold writes that $target_volume does not have. Going back drops them. Ask the owner and run clear-marker with --accept-data-loss (workflow mode clear-marker-accept-data-loss)."
+    cp "$pin_before" "$restored_pin.new"
+    chmod 644 "$restored_pin.new"
+    mv -f "$restored_pin.new" "$restored_pin"
+    echo "Deploys run only on $target_volume again ($restored_pin). Next: run Deploy for $environment."
+    exit 0
+  fi
   if [[ -z "$marked_volume" ]]; then
     echo "No unfinished upgrade is recorded for $environment ($in_progress): nothing to clear."
     exit 0
@@ -374,6 +405,9 @@ if [[ "$mode" == clear-marker ]]; then
   writers_file="$marked_run/stopped-containers"
   restore_policies || fail "Restoring the restart policies of the stopped services failed; the marker was kept"
   remove_role_dumps "$marked_run"
+  if [[ "$marked_phase" != writers-stopped && "$target_volume" == "$marked_volume" ]]; then
+    move_pin "$marked_run" "$(marker_value "$in_progress" source_volume)"
+  fi
   rm -f "$in_progress"
   echo "Cleared $in_progress. Next: run Deploy for $environment; it starts the services on $target_volume (PostgreSQL $target_major)."
   exit 0

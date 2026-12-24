@@ -407,6 +407,8 @@ test("an upgrade holds the writers, dumps, marks, switches, restores, checks and
   assert.ok(output.includes("Every database matches"));
   assert.ok(output.includes("app_staging: 1 tables, Alembic head1"));
   assert.equal(output.includes(SECRET), false);
+  // Without a restore before it, no volume is named for the deploys.
+  assert.equal(has(work, "staging.restored-volume"), false);
   // Complete: deploys run again, and the roles dump with password hashes is gone.
   assert.ok(has(work, "staging.completed"));
   assert.ok(has(work, "staging.verified"));
@@ -415,6 +417,66 @@ test("an upgrade holds the writers, dumps, marks, switches, restores, checks and
   assert.ok(has(work, `${run_dir}/dumps/app_staging.dump`), "dumps are kept");
   assert.equal(has(work, `${run_dir}/globals.sql`), false);
   assert.ok(output.includes(`rm -rf '`));
+});
+
+test("after a restore the volume that deploys may use follows the upgrade, and a rollback", () => {
+  const root = sandbox();
+  const pin = join(root, "work/staging.restored-volume");
+  const before =
+    "volume=grenmet-staging_pgdata-staging\nprevious=older\nstate=restored\nrun=/r\n";
+  const read = () => readFileSync(pin, "utf8");
+  try {
+    writeFileSync(pin, before);
+    // Until it completes, the file keeps the volume that a rollback deploys.
+    assert.equal(run(UPGRADE, { TEST_FAIL_AT: "smoke" }, root).status, 1);
+    assert.equal(read(), before);
+
+    const done = run(UPGRADE, ON_NEW_VOLUME, root);
+    assert.equal(done.status, 0, done.output);
+    assert.ok(
+      read().startsWith(
+        `volume=${NEW_VOLUME}\nprevious=grenmet-staging_pgdata-staging\nstate=upgraded\n`
+      )
+    );
+    assert.equal(permissions(pin), "644");
+
+    // Rolled back after it completed: only with the owner's consent.
+    const back = {
+      ...ROLLED_BACK,
+      CORE_PGDATA_VOLUME: "grenmet-staging_pgdata-staging",
+    };
+    const refused = run(CLEAR, back, root);
+    assert.equal(refused.status, 1);
+    assert.ok(refused.output.includes("--accept-data-loss"));
+    assert.ok(read().includes(NEW_VOLUME));
+    const accepted = run([...CLEAR, "--accept-data-loss"], back, root);
+    assert.equal(accepted.status, 0, accepted.output);
+    assert.equal(read(), before);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a rollback before the end keeps the restored volume, accepting the data moves it", () => {
+  for (const [env, volume] of [
+    [ROLLED_BACK, "grenmet-staging_pgdata-staging"],
+    [ON_NEW_VOLUME, NEW_VOLUME],
+  ]) {
+    const root = sandbox();
+    const pin = join(root, "work/staging.restored-volume");
+    try {
+      writeFileSync(
+        pin,
+        "volume=grenmet-staging_pgdata-staging\nstate=restored\n"
+      );
+      run(UPGRADE, { TEST_FAIL_AT: "smoke" }, root);
+      const cleared = run([...CLEAR, "--accept-data-loss"], env, root);
+      assert.equal(cleared.status, 0, cleared.output);
+      assert.ok(readFileSync(pin, "utf8").startsWith(`volume=${volume}\n`));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });
 
 test("a finished upgrade is recognised, an unverified one is refused", () => {

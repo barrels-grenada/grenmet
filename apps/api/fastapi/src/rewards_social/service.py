@@ -192,6 +192,11 @@ async def opt_in(
 ) -> LeaderboardOptIn:
     """Consent to appear on one board. Re-opting after withdrawal reactivates the row."""
     moment = now or utc_now()
+    # The account lock first, as account deletion takes it: an opt-in that waited while
+    # the deletion ran is refused, not saved after the alias was deleted.
+    from src.organisations import grants
+
+    await grants.refuse_deleted_account(session, user.id)
     row = await session.scalar(
         select(LeaderboardOptIn).where(
             LeaderboardOptIn.user_id == user.id,

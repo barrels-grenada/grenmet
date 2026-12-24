@@ -142,6 +142,21 @@ HR_RECEIVERS = events.Audience(
     employees=True, permissions=("workflow.instance.action",)
 )
 RETURNED_VARIABLES = (*REQUEST_VARIABLES, "reason")
+# The events that can name who made the request, in our words or in an organisation's own
+# (``variables``). Roles that an organisation adds get them too. The words of these notices
+# go when that person deletes the account (``account_deletion.py``).
+NAME_THE_REQUESTER = (
+    "workflow.step_awaiting",
+    "workflow.approved",
+    "workflow.rejected",
+    "workflow.returned",
+    "workflow.cancelled",
+    "workflow.final_approved_hr",
+    "workflow.step_overdue",
+    "workflow.step_escalated",
+    "exchange.requested",
+    "leave.acting_appointment",
+)
 
 
 # A person hears of changes to one roster period at most this often.
@@ -342,8 +357,21 @@ async def _organisation_id(session: AsyncSession, department_id: str) -> str | N
 
 
 async def _name(session: AsyncSession, user_id: uuid.UUID | None) -> str:
-    user = await session.get(User, user_id) if user_id else None
-    return (user.full_name or user.email) if user else "A staff member"
+    """As the database has it now: a loaded ``User`` can be older than a deletion that the
+    caller has waited for (``grants.hold_accounts``, ``named_people.hold_for_a_sweep``).
+    Without a name the address says whose request it is."""
+    row = (
+        await session.execute(
+            select(User.first_name, User.last_name, User.email).where(
+                User.id == user_id
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        return "A staff member"
+    return " ".join(part for part in (row.first_name, row.last_name) if part) or str(
+        row.email
+    )
 
 
 async def _summary(session: AsyncSession, instance: WorkflowInstance) -> str:

@@ -23,6 +23,7 @@ from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from . import roster_effects
@@ -119,6 +120,7 @@ async def create_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
+    await grants.refuse_deleted_account(session, current_user.id)
     request = ShiftSwapRequest(
         requesting_user_id=current_user.id,
         counterpart_user_id=payload.counterpart_user_id,
@@ -170,6 +172,7 @@ async def create_shift_swap_request(
 async def _own_request_to_change(
     session: AsyncSession, current_user: User, shift_swap_id: uuid.UUID
 ) -> ShiftSwapRequest:
+    await grants.refuse_deleted_account(session, current_user.id)
     request = await lock_form(
         session, ShiftSwapRequest, shift_swap_id, ShiftSwapNotFoundError
     )

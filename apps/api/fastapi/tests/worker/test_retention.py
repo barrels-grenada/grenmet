@@ -334,3 +334,48 @@ async def test_final_mail_log_rows_are_deleted_after_90_days(
     }
     again = await retention.purge_expired(session=db_async, now=NOW)
     assert again.outbound_emails == 0
+
+
+async def test_sign_in_tokens_are_purged_seven_days_after_they_ended(
+    db_async: AsyncSession,
+) -> None:
+    """A link or code that ended over 7 days ago is deleted, with or without an account.
+
+    Nothing reads an ended row for a decision: every reader refuses an expired token the
+    same way as a missing one, so the purge changes no answer."""
+    from src.auth.modern_models import AuthChallenge
+
+    tag = _tag()
+    cutoff = NOW - timedelta(days=retention.AUTH_CHALLENGE_RETENTION_DAYS)
+
+    def token(name: str, ended: datetime) -> AuthChallenge:
+        return AuthChallenge(
+            token_hash=f"{name}-{tag}",
+            purpose="email",
+            user_id=None,
+            expires_at=ended,
+            data={"email": f"{name}{tag}@example.com"},
+        )
+
+    db_async.add_all(
+        [
+            token("old", cutoff - timedelta(seconds=1)),
+            token("edge", cutoff),
+            token("live", NOW + timedelta(hours=1)),
+        ]
+    )
+    await db_async.commit()
+
+    first = await retention.purge_expired(session=db_async, now=NOW)
+    left = set(
+        await db_async.scalars(
+            select(AuthChallenge.token_hash).where(
+                AuthChallenge.token_hash.like(f"%-{tag}")
+            )
+        )
+    )
+    assert left == {f"edge-{tag}", f"live-{tag}"}
+    assert first.auth_challenges >= 1
+
+    again = await retention.purge_expired(session=db_async, now=NOW)
+    assert again.auth_challenges == 0

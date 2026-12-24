@@ -1,0 +1,111 @@
+"""The check questions of a lesson and what people answered (#1890).
+
+The answers leave the API only after somebody has answered every question. A result
+says how many were right; it gives no level, because a trainer decides on that.
+"""
+
+import hashlib
+import json
+import logging
+import uuid
+from collections.abc import Iterable
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.exceptions import AppException
+
+from . import lessons
+from .lesson_schemas import (
+    CheckAnswersInput,
+    CheckedAnswer,
+    CheckedAnswers,
+    CheckQuestion,
+    CheckResult,
+)
+from .models import TrainingCheckResult
+
+logger = logging.getLogger(__name__)
+
+
+def questions_version(questions: Iterable[dict[str, Any]]) -> str:
+    """Changes with what the learner sees. The answers are left out: from a version made
+    of them somebody could try out which one is right."""
+    seen = [[item[key] for key in ("id", "question", "options")] for item in questions]
+    return hashlib.sha256(json.dumps(seen).encode()).hexdigest()
+
+
+async def newest_results(
+    session: AsyncSession,
+    *,
+    user_ids: Iterable[uuid.UUID],
+    lesson_ids: Iterable[uuid.UUID],
+) -> dict[tuple[uuid.UUID, uuid.UUID], CheckResult]:
+    """By person and lesson."""
+    each = (TrainingCheckResult.user_id, TrainingCheckResult.lesson_id)
+    rows = await session.execute(
+        select(TrainingCheckResult, func.count().over(partition_by=each))
+        .where(
+            TrainingCheckResult.user_id.in_(user_ids),
+            TrainingCheckResult.lesson_id.in_(lesson_ids),
+        )
+        .distinct(*each)
+        .order_by(*each, TrainingCheckResult.taken_at.desc(), TrainingCheckResult.id)
+    )
+    return {
+        (row.user_id, row.lesson_id): CheckResult(
+            correct=row.correct, total=row.total, taken_at=row.taken_at, tries=tries
+        )
+        for row, tries in rows
+    }
+
+
+async def answer(
+    *,
+    session: AsyncSession,
+    actor: User,
+    lesson_id: uuid.UUID,
+    payload: CheckAnswersInput,
+) -> CheckedAnswers:
+    opened = await lessons.open_lesson(session, actor, lesson_id)
+    lesson = opened.lesson
+    if not opened.works_there:
+        raise AppException("Only people of this department answer the questions", 403)
+    questions = [CheckQuestion.model_validate(item) for item in lesson.questions]
+    chosen = {item.question_id: item.option for item in payload.answers}
+    if (
+        payload.questions_version != questions_version(lesson.questions)
+        or len(chosen) != len(payload.answers)
+        or set(chosen) != {question.id for question in questions}
+        or any(chosen[item.id] >= len(item.options) for item in questions)
+    ):
+        raise AppException(
+            "The questions have changed. Refresh the page and answer them again", 409
+        )
+    checked = [
+        CheckedAnswer(
+            question_id=question.id,
+            right=chosen[question.id] == question.correct_index,
+            correct_index=question.correct_index,
+            why=question.why,
+        )
+        for question in questions
+    ]
+    session.add(
+        TrainingCheckResult(
+            organisation_id=lesson.organisation_id,
+            lesson_id=lesson.id,
+            user_id=actor.id,
+            correct=sum(item.right for item in checked),
+            total=len(checked),
+        )
+    )
+    await session.flush()
+    logger.info(
+        "Training check answered",
+        extra={"actor_id": str(actor.id), "target_id": str(lesson.id)},
+    )
+    newest = await newest_results(session, user_ids={actor.id}, lesson_ids={lesson.id})
+    return CheckedAnswers(result=newest[actor.id, lesson.id], answers=checked)

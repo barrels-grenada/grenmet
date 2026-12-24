@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  answerLesson,
   endLesson,
   endPath,
   loadCourse,
+  loadCourseFile,
   recordLevel,
   saveLesson,
   savePath,
@@ -10,7 +12,9 @@ import {
 } from "@/lib/hr-lessons";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import {
+  answerLessonAction,
   endCourseItemAction,
+  loadCourseFileAction,
   recordLevelAction,
   saveLessonAction,
   savePathAction,
@@ -28,6 +32,8 @@ vi.mock("@/lib/organisation-access", () => ({
   })),
 }));
 vi.mock("@/lib/hr-lessons", () => ({
+  answerLesson: vi.fn(),
+  loadCourseFile: vi.fn(),
   endLesson: vi.fn(async () => ({ ok: true, value: null })),
   endPath: vi.fn(async () => ({ ok: true, value: null })),
   loadCourse: vi.fn(),
@@ -71,6 +77,7 @@ beforeEach(() => {
         {
           id: ONE,
           has_text: false,
+          question_count: 0,
           recording_url: null,
           link_url: null,
           minutes: null,
@@ -80,6 +87,7 @@ beforeEach(() => {
         {
           id: TWO,
           has_text: false,
+          question_count: 0,
           recording_url: null,
           link_url: null,
           minutes: null,
@@ -196,6 +204,101 @@ describe("saving the course", () => {
       form({ item_id: ELSEWHERE, sure: "on" })
     );
     expect(state.status).toBe("error");
+  });
+});
+
+describe("answering the questions", () => {
+  it("sends each chosen option and gives the answers back", async () => {
+    const checked = {
+      answers: [],
+      result: {
+        correct: 1,
+        taken_at: "2027-01-05T12:00:00Z",
+        total: 2,
+        tries: 1,
+      },
+    };
+    vi.mocked(answerLesson).mockResolvedValue({ ok: true, value: checked });
+    const state = await answerLessonAction(
+      SETUP_FORM_IDLE,
+      form({
+        "answer:L01-Q1": "0",
+        "answer:L01-Q2": "2",
+        questions_version: "v1",
+        lesson_id: ONE,
+      })
+    );
+    expect(answerLesson).toHaveBeenCalledWith("tok-1", ONE, {
+      answers: [
+        { option: 0, question_id: "L01-Q1" },
+        { option: 2, question_id: "L01-Q2" },
+      ],
+      questions_version: "v1",
+    });
+    expect(state).toEqual({
+      checked,
+      message: "1 of 2 right.",
+      status: "done",
+    });
+  });
+});
+
+describe("loading a course file", () => {
+  const REPORT = {
+    added: ["1. Made-up"],
+    changed: [],
+    drafts: [],
+    problems: [],
+    questions: 0,
+    saved: false,
+    unchanged: 0,
+  };
+  const file = (text: string) => new File([text], "course.json");
+  const send = (content: File, intent: string) => {
+    const data = form({ intent });
+    data.set("file", content);
+    return loadCourseFileAction(SETUP_FORM_IDLE, data);
+  };
+
+  it("only looks first, and loads for this department", async () => {
+    vi.mocked(loadCourseFile).mockResolvedValue({ ok: true, value: REPORT });
+    const lessons = [{ number: 1, title: "Made-up" }];
+    const content = JSON.stringify({ department_id: "other", lessons });
+    const looked = await send(file(content), "check");
+    expect(loadCourseFile).toHaveBeenLastCalledWith("tok-1", {
+      department_id: "met",
+      lessons,
+      organisation_id: "gaa",
+      questions: undefined,
+      save: false,
+    });
+    expect(looked.status).toBe("idle");
+    expect(looked.report).toEqual(REPORT);
+    vi.mocked(loadCourseFile).mockResolvedValue({
+      ok: true,
+      value: { ...REPORT, saved: true },
+    });
+    expect((await send(file(content), "save")).status).toBe("done");
+    expect(loadCourseFile).toHaveBeenLastCalledWith(
+      "tok-1",
+      expect.objectContaining({ save: true })
+    );
+  });
+
+  it("shows what to repair", async () => {
+    vi.mocked(loadCourseFile).mockResolvedValue({
+      ok: true,
+      value: { ...REPORT, problems: ["Lesson 1 is in the file twice."] },
+    });
+    const state = await send(file("{}"), "save");
+    expect(state.status).toBe("error");
+    expect(state.report?.problems).toHaveLength(1);
+  });
+
+  it.each(["not json", "[]", ""])("refuses %j", async (content) => {
+    const state = await send(file(content), "save");
+    expect(state.status).toBe("error");
+    expect(loadCourseFile).not.toHaveBeenCalled();
   });
 });
 

@@ -25,8 +25,9 @@ from src.hr.read_sign.audience import works_here_now
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import service
+from . import checks, service
 from .lesson_schemas import (
+    CheckQuestionPublic,
     TrainingCoursePublic,
     TrainingLessonChange,
     TrainingLessonDepartment,
@@ -124,17 +125,21 @@ async def choose_department(
     return by_id.get(own or "", first), departments
 
 
-async def load_course(session: AsyncSession, department_id: str) -> Course:
-    lessons = list(
-        await session.scalars(
-            select(TrainingLesson)
-            .where(
-                TrainingLesson.department_id == department_id,
-                TrainingLesson.ended_at.is_(None),
-            )
-            .order_by(TrainingLesson.number)
+async def load_course(
+    session: AsyncSession, department_id: str, *, hold: bool = False
+) -> Course:
+    """``hold`` keeps the lessons from being changed by somebody else until the end."""
+    query = (
+        select(TrainingLesson)
+        .where(
+            TrainingLesson.department_id == department_id,
+            TrainingLesson.ended_at.is_(None),
         )
+        .order_by(TrainingLesson.number)
     )
+    if hold:
+        query = query.with_for_update()
+    lessons = list(await session.scalars(query))
     paths = {
         row.id: Path(row)
         for row in await session.scalars(
@@ -222,7 +227,7 @@ async def read_course(
     )
 
 
-async def _organisation_to_set(
+async def organisation_to_set(
     session: AsyncSession, actor: User, organisation_id: str, department_id: str
 ) -> str:
     access = await service.resolve_access(session, actor, organisation_id)
@@ -234,7 +239,7 @@ async def _organisation_to_set(
     return access.organisation_id
 
 
-async def _flush(session: AsyncSession, message: str) -> None:
+async def flush_or_conflict(session: AsyncSession, message: str) -> None:
     try:
         await session.flush()
     except IntegrityError as error:
@@ -271,7 +276,7 @@ NAME_TAKEN = "Another path of this department has this name"
 async def add_lesson(
     *, session: AsyncSession, actor: User, payload: TrainingLessonInput
 ) -> TrainingLessonPublic:
-    organisation_id = await _organisation_to_set(
+    organisation_id = await organisation_to_set(
         session, actor, payload.organisation_id, payload.department_id
     )
     lesson = TrainingLesson(
@@ -280,7 +285,7 @@ async def add_lesson(
         created_by=actor.id,
     )
     session.add(lesson)
-    await _flush(session, NUMBER_TAKEN)
+    await flush_or_conflict(session, NUMBER_TAKEN)
     _log("Training lesson added", actor, lesson.id)
     return lesson_public(lesson)
 
@@ -296,36 +301,22 @@ async def change_lesson(
     for name, value in payload.model_dump().items():
         setattr(lesson, name, value)
     lesson.updated_at = utc_now()
-    await _flush(session, NUMBER_TAKEN)
+    await flush_or_conflict(session, NUMBER_TAKEN)
     _log("Training lesson changed", actor, lesson.id)
     return lesson_public(lesson)
 
 
-def _detail(
-    lesson: TrainingLesson, department_name: str, can_set: bool
-) -> TrainingLessonDetail:
-    return TrainingLessonDetail(
-        **lesson_public(lesson).model_dump(),
-        body=lesson.body,
-        department=TrainingLessonDepartment(
-            id=lesson.department_id, name=department_name
-        ),
-        can_set=can_set,
-    )
+@dataclass
+class OpenLesson:
+    lesson: TrainingLesson
+    works_there: bool
+    can_set: bool
 
 
-async def _department_name(session: AsyncSession, department_id: str) -> str:
-    return (
-        await session.scalars(
-            select(Department.name).where(Department.id == department_id)
-        )
-    ).one()
-
-
-async def read_lesson(
-    *, session: AsyncSession, actor: User, lesson_id: uuid.UUID
-) -> TrainingLessonDetail:
-    """One lesson with its text, for whoever may open its department's course."""
+async def open_lesson(
+    session: AsyncSession, actor: User, lesson_id: uuid.UUID
+) -> OpenLesson:
+    """A lesson, for whoever may open the course of its department."""
     lesson = await session.scalar(
         select(TrainingLesson).where(
             TrainingLesson.id == lesson_id, TrainingLesson.ended_at.is_(None)
@@ -333,20 +324,39 @@ async def read_lesson(
     )
     if lesson is None:
         raise NotFoundError("Lesson not found")
-    may_set, may_remove, may_read, may_manage = [
-        await permitted_departments(session, actor, lesson.organisation_id, key)
+    department, organisation_id = lesson.department_id, lesson.organisation_id
+    can_set, *others = [
+        department in await permitted_departments(session, actor, organisation_id, key)
         for key in (COURSE_SET_KEY, COURSE_REMOVE_KEY, *READ_KEYS)
     ]
-    own = await own_department(session, actor.id, lesson.organisation_id)
-    if lesson.department_id != own and lesson.department_id not in (
-        may_set | may_remove | may_read | may_manage
-    ):
+    works_there = department == await own_department(session, actor.id, organisation_id)
+    if not (works_there or can_set or any(others)):
         # The same answer as for a lesson that does not exist.
         raise NotFoundError("Lesson not found")
-    return _detail(
-        lesson,
-        await _department_name(session, lesson.department_id),
-        lesson.department_id in may_set,
+    return OpenLesson(lesson, works_there, can_set)
+
+
+async def read_lesson(
+    *, session: AsyncSession, actor: User, lesson_id: uuid.UUID
+) -> TrainingLessonDetail:
+    """One lesson with its text and its questions, never with their answers."""
+    opened = await open_lesson(session, actor, lesson_id)
+    lesson = opened.lesson
+    results = await checks.newest_results(
+        session, user_ids={actor.id}, lesson_ids={lesson.id}
+    )
+    name = await session.scalars(
+        select(Department.name).where(Department.id == lesson.department_id)
+    )
+    return TrainingLessonDetail(
+        **lesson_public(lesson).model_dump(),
+        body=lesson.body,
+        questions=[CheckQuestionPublic.model_validate(q) for q in lesson.questions],
+        questions_version=checks.questions_version(lesson.questions),
+        can_answer=opened.works_there,
+        my_check=results.get((actor.id, lesson.id)),
+        department=TrainingLessonDepartment(id=lesson.department_id, name=name.one()),
+        can_set=opened.can_set,
     )
 
 
@@ -362,9 +372,7 @@ async def write_text(
     lesson.updated_at = utc_now()
     await session.flush()
     _log("Training lesson text changed", actor, lesson.id)
-    return _detail(
-        lesson, await _department_name(session, lesson.department_id), can_set=True
-    )
+    return await read_lesson(session=session, actor=actor, lesson_id=lesson.id)
 
 
 def _ids(ids: Iterable[uuid.UUID]) -> list[str]:
@@ -444,7 +452,7 @@ async def _fill_path(
 async def add_path(
     *, session: AsyncSession, actor: User, payload: TrainingPathInput
 ) -> TrainingPathPublic:
-    organisation_id = await _organisation_to_set(
+    organisation_id = await organisation_to_set(
         session, actor, payload.organisation_id, payload.department_id
     )
     path = TrainingPath(
@@ -456,7 +464,7 @@ async def add_path(
         created_by=actor.id,
     )
     session.add(path)
-    await _flush(session, NAME_TAKEN)
+    await flush_or_conflict(session, NAME_TAKEN)
     saved = await _fill_path(session, path, payload)
     _log("Training path added", actor, path.id)
     return saved
@@ -473,7 +481,7 @@ async def change_path(
     path.name, path.name_key = payload.name, text_key(payload.name)
     path.everyone = payload.everyone
     path.updated_at = utc_now()
-    await _flush(session, NAME_TAKEN)
+    await flush_or_conflict(session, NAME_TAKEN)
     saved = await _fill_path(session, path, payload)
     _log("Training path changed", actor, path.id)
     return saved

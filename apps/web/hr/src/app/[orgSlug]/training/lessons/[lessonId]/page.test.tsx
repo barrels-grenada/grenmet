@@ -1,7 +1,10 @@
 import type { TrainingLessonDetail } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { writeLessonTextAction } from "@/app/[orgSlug]/training/lessons/actions";
+import {
+  answerLessonAction,
+  writeLessonTextAction,
+} from "@/app/[orgSlug]/training/lessons/actions";
 import { loadLesson } from "@/lib/hr-lessons";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { lessonsOn } from "@/lib/lessons-switch";
@@ -20,6 +23,7 @@ vi.mock("@/lib/lessons-switch", () => ({ lessonsOn: vi.fn(async () => true) }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-lessons", () => ({ loadLesson: vi.fn() }));
 vi.mock("@/app/[orgSlug]/training/lessons/actions", () => ({
+  answerLessonAction: vi.fn(),
   endCourseItemAction: vi.fn(),
   saveLessonAction: vi.fn(),
   savePathAction: vi.fn(),
@@ -28,16 +32,22 @@ vi.mock("@/app/[orgSlug]/training/lessons/actions", () => ({
 
 const LESSON: TrainingLessonDetail = {
   body: "## Steps\n1. Press **Save**.\n2. <img src=x onerror=alert(1)>",
+  can_answer: true,
   can_set: false,
   department: { id: "met", name: "Met" },
   has_text: true,
   id: "33333333-3333-4333-8333-333333333333",
   link_url: null,
   minutes: 5,
+  my_check: null,
   number: 3,
+  question_count: 1,
+  questions: [{ id: "Q1", options: ["No", "Yes"], question: "Is it made up?" }],
+  questions_version: "v1",
   recording_url: "https://recordings.example.org/3",
   title: "Made-up lesson",
 };
+const REASON = /Nothing here is real/u;
 const RECORDING = /^Watch the recording/u;
 
 async function open(changes: Partial<TrainingLessonDetail> = {}) {
@@ -71,7 +81,7 @@ describe("Lesson (/<orgSlug>/training/lessons/<lessonId>)", () => {
   it("shows the text as elements and never reads HTML in it", async () => {
     await open();
     expect(screen.getByRole("heading", { name: "Steps" })).toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByText("Save").tagName).toBe("STRONG");
     expect(
       screen.getByText("<img src=x onerror=alert(1)>")
@@ -82,6 +92,48 @@ describe("Lesson (/<orgSlug>/training/lessons/<lessonId>)", () => {
       "https://recordings.example.org/3"
     );
     expect(screen.queryByLabelText("Text")).not.toBeInTheDocument();
+  });
+
+  it("shows the answers after answering and keeps what was chosen", async () => {
+    vi.mocked(answerLessonAction).mockResolvedValue({
+      checked: {
+        answers: [
+          {
+            correct_index: 1,
+            question_id: "Q1",
+            right: false,
+            why: "Nothing here is real.",
+          },
+        ],
+        result: {
+          correct: 0,
+          taken_at: "2027-01-05T12:00:00Z",
+          total: 1,
+          tries: 1,
+        },
+      },
+      message: "0 of 1 right.",
+      status: "done",
+    });
+    await open();
+    expect(screen.queryByText(REASON)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("No"));
+    fireEvent.click(screen.getByRole("button", { name: "Check my answers" }));
+    expect(await screen.findByText(REASON)).toHaveTextContent(
+      "Not right. The answer is: Yes. Nothing here is real."
+    );
+    expect(screen.getByLabelText("No")).toBeChecked();
+    const sent = vi.mocked(answerLessonAction).mock.calls[0]?.[1];
+    expect(sent?.get("answer:Q1")).toBe("0");
+    expect(sent?.get("questions_version")).toBe("v1");
+  });
+
+  it("does not let somebody of another department answer", async () => {
+    await open({ can_answer: false });
+    expect(screen.getByLabelText("Yes")).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Check my answers" })
+    ).not.toBeInTheDocument();
   });
 
   it("keeps what was typed when saving fails", async () => {

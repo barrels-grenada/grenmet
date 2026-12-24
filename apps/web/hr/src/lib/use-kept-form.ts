@@ -2,16 +2,21 @@
 
 import type { FormEvent, RefObject } from "react";
 import { startTransition, useActionState, useEffect, useRef } from "react";
-import type { SetupFormState } from "@/lib/setup-form-state";
-import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
+
+interface FormState {
+  status: "idle" | "done" | "error";
+}
 
 /**
- * A setup form that keeps what was typed when saving fails. React empties a form
- * after every action, a refused one too; here only a saved one goes back to the
- * values it is given. With scripts off the action still runs as a plain form.
+ * A form that keeps what was typed when saving fails. React empties a form after
+ * every action, a refused one too; here only a saved one goes back to the values it
+ * is given, and with `keep` not even that one. With scripts off the action still runs
+ * as a plain form.
  */
-export function useKeptForm(
-  save: (state: SetupFormState, data: FormData) => Promise<SetupFormState>
+export function useKeptForm<State extends FormState>(
+  save: (state: Awaited<State>, data: FormData) => Promise<State>,
+  idle: Awaited<State>,
+  { keep = false }: { keep?: boolean } = {}
 ): {
   form: {
     action: (data: FormData) => void;
@@ -19,20 +24,25 @@ export function useKeptForm(
     ref: RefObject<HTMLFormElement | null>;
   };
   pending: boolean;
-  state: SetupFormState;
+  state: Awaited<State>;
 } {
   const ref = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState(save, SETUP_FORM_IDLE);
+  const [state, action, pending] = useActionState(save, idle);
 
   useEffect(() => {
-    if (state.status === "done") {
+    if (!keep && state.status === "done") {
       ref.current?.reset();
     }
-  }, [state]);
+  }, [keep, state]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    // The button that was pressed, which FormData leaves out.
+    const { submitter } = event.nativeEvent as SubmitEvent;
+    if (submitter instanceof HTMLButtonElement && submitter.name) {
+      data.set(submitter.name, submitter.value);
+    }
     startTransition(() => action(data));
   };
   return { form: { action, onSubmit, ref }, pending, state };

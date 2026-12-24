@@ -22,6 +22,7 @@ import {
   HiddenFields,
   SetupMessage,
 } from "@/components/setup-field";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import { useKeptForm } from "@/lib/use-kept-form";
 
 interface Place {
@@ -67,7 +68,10 @@ export function LessonForm({
   place: Place;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(saveLessonAction);
+  const { form, pending, state } = useKeptForm(
+    saveLessonAction,
+    SETUP_FORM_IDLE
+  );
   return (
     <form
       {...form}
@@ -159,7 +163,10 @@ export function LessonTextForm({
   orgSlug: string;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(writeLessonTextAction);
+  const { form, pending, state } = useKeptForm(
+    writeLessonTextAction,
+    SETUP_FORM_IDLE
+  );
   return (
     <form
       {...form}
@@ -214,7 +221,7 @@ export function PathForm({
   place: Place;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(savePathAction);
+  const { form, pending, state } = useKeptForm(savePathAction, SETUP_FORM_IDLE);
   return (
     <form
       {...form}
@@ -304,7 +311,10 @@ export function EndCourseItem({
   place: Place;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(endCourseItemAction);
+  const { form, pending, state } = useKeptForm(
+    endCourseItemAction,
+    SETUP_FORM_IDLE
+  );
   return (
     <form {...form} className="pt-3 text-sm">
       <HiddenFields values={{ ...placeFields(place), item_id: itemId }} />

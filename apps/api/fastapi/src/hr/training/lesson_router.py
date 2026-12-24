@@ -12,8 +12,12 @@ from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 from src.pagination import PaginationDep
 
-from . import lessons, levels
+from . import checks, course_file, lessons, levels
 from .lesson_schemas import (
+    CheckAnswersInput,
+    CheckedAnswers,
+    CourseFileInput,
+    CourseFileReport,
     TrainingCoursePublic,
     TrainingLessonChange,
     TrainingLessonDetail,
@@ -73,6 +77,29 @@ async def read_training_course(
         organisation_id=organisation_id,
         department_id=department_id,
     )
+
+
+@router.post(
+    "/training-course/load",
+    response_model=CourseFileReport,
+    status_code=200,
+    summary="Load lessons and check questions from a file",
+    description="Requires hr.training_course.set for the department. Lessons are matched by number; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
+    responses={**NOT_FOUND, **REFUSED, **TAKEN},
+)
+async def load_training_course(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: CourseFileInput,
+    _on: CourseOn,
+) -> Any:
+    report = await course_file.load(
+        session=session, actor=current_user, payload=payload
+    )
+    if report.saved:
+        await session.commit()
+    return report
 
 
 @router.post(
@@ -161,6 +188,33 @@ async def write_training_lesson_text(
     )
     await session.commit()
     return saved
+
+
+@router.post(
+    "/training-lessons/{lesson_id}/answers",
+    response_model=CheckedAnswers,
+    status_code=200,
+    summary="Answer the check questions of a lesson",
+    description="For people who work in the lesson's department. Every question once. Keeps how many were right for the caller, their trainers and whoever may read their training, and then shows the answers. It gives no level.",
+    responses={
+        **REFUSED,
+        **NOT_FOUND,
+        409: {"model": ApiError, "description": "The questions have changed"},
+    },
+)
+async def answer_training_lesson(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    lesson_id: uuid.UUID,
+    payload: CheckAnswersInput,
+    _on: CourseOn,
+) -> Any:
+    checked = await checks.answer(
+        session=session, actor=current_user, lesson_id=lesson_id, payload=payload
+    )
+    await session.commit()
+    return checked
 
 
 @router.delete(

@@ -27,7 +27,7 @@ from src.hr.organisations import permitted_departments
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import lessons, service
+from . import checks, lessons, service
 from .lesson_schemas import (
     TrainingLevel,
     TrainingLevelInput,
@@ -267,6 +267,11 @@ async def read_progress(
         user_ids={person.id for person in people} | {actor.id},
         lesson_ids=[lesson.id for lesson in course.lessons],
     )
+    results = await checks.newest_results(
+        session,
+        user_ids=[person.id for person in people],
+        lesson_ids=[lesson.id for lesson in course.lessons],
+    )
     teaches = (
         {
             lesson_id
@@ -297,6 +302,7 @@ async def read_progress(
             cells.append(
                 TrainingProgressCell(
                     lesson_id=lesson_id,
+                    check=results.get((person.id, lesson_id)),
                     level=_level(entry),
                     entry_id=entry.id if entry else None,
                     taught_on=entry.taught_on if entry else None,

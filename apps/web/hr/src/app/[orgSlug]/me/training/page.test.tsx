@@ -60,6 +60,7 @@ beforeEach(() => {
         {
           id: LESSON,
           has_text: false,
+          question_count: 0,
           recording_url: null,
           link_url: "https://lessons.example.org/1",
           minutes: 5,

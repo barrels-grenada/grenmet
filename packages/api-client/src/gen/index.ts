@@ -595,6 +595,7 @@ export { hrActionLeaveRequest } from "./clients/hrActionLeaveRequest.js";
 export { hrActionShiftSwap } from "./clients/hrActionShiftSwap.js";
 export { hrAddStaffMember } from "./clients/hrAddStaffMember.js";
 export { hrAddTerminalUser } from "./clients/hrAddTerminalUser.js";
+export { hrAnswerTrainingLesson } from "./clients/hrAnswerTrainingLesson.js";
 export { hrApproveClockPunch } from "./clients/hrApproveClockPunch.js";
 export { hrApprovePayPeriod } from "./clients/hrApprovePayPeriod.js";
 export { hrApprovePayPeriodForIssue } from "./clients/hrApprovePayPeriodForIssue.js";
@@ -759,6 +760,7 @@ export { hrListStatutoryTables } from "./clients/hrListStatutoryTables.js";
 export { hrListTerminalPunches } from "./clients/hrListTerminalPunches.js";
 export { hrListTerminalUsers } from "./clients/hrListTerminalUsers.js";
 export { hrLoadProvisionalHolidays } from "./clients/hrLoadProvisionalHolidays.js";
+export { hrLoadTrainingCourse } from "./clients/hrLoadTrainingCourse.js";
 export { hrOffboardStaff } from "./clients/hrOffboardStaff.js";
 export { hrPatchDocument } from "./clients/hrPatchDocument.js";
 export { hrPreviewAbsenteeReportPdf } from "./clients/hrPreviewAbsenteeReportPdf.js";
@@ -4546,6 +4548,11 @@ export {
   useHrAddTerminalUser,
 } from "./hooks/useHrAddTerminalUser.js";
 export {
+  hrAnswerTrainingLessonMutationKey,
+  hrAnswerTrainingLessonMutationOptions,
+  useHrAnswerTrainingLesson,
+} from "./hooks/useHrAnswerTrainingLesson.js";
+export {
   hrApproveClockPunchMutationKey,
   hrApproveClockPunchMutationOptions,
   useHrApproveClockPunch,
@@ -5462,6 +5469,11 @@ export {
   hrLoadProvisionalHolidaysMutationOptions,
   useHrLoadProvisionalHolidays,
 } from "./hooks/useHrLoadProvisionalHolidays.js";
+export {
+  hrLoadTrainingCourseMutationKey,
+  hrLoadTrainingCourseMutationOptions,
+  useHrLoadTrainingCourse,
+} from "./hooks/useHrLoadTrainingCourse.js";
 export {
   hrOffboardStaffMutationKey,
   hrOffboardStaffMutationOptions,
@@ -9430,6 +9442,10 @@ export type { ChallengeStatus } from "./models/ChallengeStatus.js";
 export { challengeStatus } from "./models/ChallengeStatus.js";
 export type { ChangeIndicator } from "./models/ChangeIndicator.js";
 export { changeIndicator } from "./models/ChangeIndicator.js";
+export type { CheckAnswer } from "./models/CheckAnswer.js";
+export type { CheckAnswersInput } from "./models/CheckAnswersInput.js";
+export type { CheckedAnswer } from "./models/CheckedAnswer.js";
+export type { CheckedAnswers } from "./models/CheckedAnswers.js";
 export type { CheckInCreate } from "./models/CheckInCreate.js";
 export type { CheckInInput } from "./models/CheckInInput.js";
 export type { CheckInPublic } from "./models/CheckInPublic.js";
@@ -9439,6 +9455,8 @@ export type { CheckInView } from "./models/CheckInView.js";
 export type { CheckList } from "./models/CheckList.js";
 export type { CheckoutSessionPublic } from "./models/CheckoutSessionPublic.js";
 export type { CheckPublic } from "./models/CheckPublic.js";
+export type { CheckQuestionPublic } from "./models/CheckQuestionPublic.js";
+export type { CheckResult } from "./models/CheckResult.js";
 export type { CheckSend } from "./models/CheckSend.js";
 export type { Choice } from "./models/Choice.js";
 export type { CleanerArea } from "./models/CleanerArea.js";
@@ -9529,6 +9547,10 @@ export type { CoordinationPage } from "./models/CoordinationPage.js";
 export type { CoordinationPublic } from "./models/CoordinationPublic.js";
 export type { CorrectionCreate } from "./models/CorrectionCreate.js";
 export type { CorrectionPublic } from "./models/CorrectionPublic.js";
+export type { CourseFileInput } from "./models/CourseFileInput.js";
+export type { CourseFileLesson } from "./models/CourseFileLesson.js";
+export type { CourseFileQuestion } from "./models/CourseFileQuestion.js";
+export type { CourseFileReport } from "./models/CourseFileReport.js";
 export type { Criterion } from "./models/Criterion.js";
 export type { CriterionResult } from "./models/CriterionResult.js";
 export type { CriterionResults } from "./models/CriterionResults.js";
@@ -16411,6 +16433,10 @@ export { cataloguePreviewSchema } from "./zod/cataloguePreviewSchema.js";
 export { challengeMetricSchema } from "./zod/challengeMetricSchema.js";
 export { challengeStatusSchema } from "./zod/challengeStatusSchema.js";
 export { changeIndicatorSchema } from "./zod/changeIndicatorSchema.js";
+export { checkAnswerSchema } from "./zod/checkAnswerSchema.js";
+export { checkAnswersInputSchema } from "./zod/checkAnswersInputSchema.js";
+export { checkedAnswerSchema } from "./zod/checkedAnswerSchema.js";
+export { checkedAnswersSchema } from "./zod/checkedAnswersSchema.js";
 export { checkInCreateSchema } from "./zod/checkInCreateSchema.js";
 export { checkInInputSchema } from "./zod/checkInInputSchema.js";
 export { checkInPublicSchema } from "./zod/checkInPublicSchema.js";
@@ -16420,6 +16446,8 @@ export { checkInViewSchema } from "./zod/checkInViewSchema.js";
 export { checkListSchema } from "./zod/checkListSchema.js";
 export { checkoutSessionPublicSchema } from "./zod/checkoutSessionPublicSchema.js";
 export { checkPublicSchema } from "./zod/checkPublicSchema.js";
+export { checkQuestionPublicSchema } from "./zod/checkQuestionPublicSchema.js";
+export { checkResultSchema } from "./zod/checkResultSchema.js";
 export { checkSendSchema } from "./zod/checkSendSchema.js";
 export { choiceSchema } from "./zod/choiceSchema.js";
 export { cleanerAreaSchema } from "./zod/cleanerAreaSchema.js";
@@ -17094,6 +17122,10 @@ export { coordinationPageSchema } from "./zod/coordinationPageSchema.js";
 export { coordinationPublicSchema } from "./zod/coordinationPublicSchema.js";
 export { correctionCreateSchema } from "./zod/correctionCreateSchema.js";
 export { correctionPublicSchema } from "./zod/correctionPublicSchema.js";
+export { courseFileInputSchema } from "./zod/courseFileInputSchema.js";
+export { courseFileLessonSchema } from "./zod/courseFileLessonSchema.js";
+export { courseFileQuestionSchema } from "./zod/courseFileQuestionSchema.js";
+export { courseFileReportSchema } from "./zod/courseFileReportSchema.js";
 export { criterionResultSchema } from "./zod/criterionResultSchema.js";
 export { criterionResultsSchema } from "./zod/criterionResultsSchema.js";
 export { criterionSchema } from "./zod/criterionSchema.js";
@@ -19549,6 +19581,19 @@ export {
   hrAddTerminalUserStatus422Schema,
 } from "./zod/hrAddTerminalUserSchema.js";
 export {
+  hrAnswerTrainingLessonBodySchema,
+  hrAnswerTrainingLessonErrorSchema,
+  hrAnswerTrainingLessonPathLessonIdSchema,
+  hrAnswerTrainingLessonPathSchema,
+  hrAnswerTrainingLessonResponseSchema,
+  hrAnswerTrainingLessonStatus200Schema,
+  hrAnswerTrainingLessonStatus401Schema,
+  hrAnswerTrainingLessonStatus403Schema,
+  hrAnswerTrainingLessonStatus404Schema,
+  hrAnswerTrainingLessonStatus409Schema,
+  hrAnswerTrainingLessonStatus422Schema,
+} from "./zod/hrAnswerTrainingLessonSchema.js";
+export {
   hrApproveClockPunchBodySchema,
   hrApproveClockPunchErrorSchema,
   hrApproveClockPunchPathPunchIdSchema,
@@ -21504,6 +21549,17 @@ export {
   hrLoadProvisionalHolidaysStatus403Schema,
   hrLoadProvisionalHolidaysStatus422Schema,
 } from "./zod/hrLoadProvisionalHolidaysSchema.js";
+export {
+  hrLoadTrainingCourseBodySchema,
+  hrLoadTrainingCourseErrorSchema,
+  hrLoadTrainingCourseResponseSchema,
+  hrLoadTrainingCourseStatus200Schema,
+  hrLoadTrainingCourseStatus401Schema,
+  hrLoadTrainingCourseStatus403Schema,
+  hrLoadTrainingCourseStatus404Schema,
+  hrLoadTrainingCourseStatus409Schema,
+  hrLoadTrainingCourseStatus422Schema,
+} from "./zod/hrLoadTrainingCourseSchema.js";
 export { hrMeEmploymentPublicSchema } from "./zod/hrMeEmploymentPublicSchema.js";
 export { hrMeLeaveBalancePublicSchema } from "./zod/hrMeLeaveBalancePublicSchema.js";
 export { hrMeOrganisationPublicSchema } from "./zod/hrMeOrganisationPublicSchema.js";

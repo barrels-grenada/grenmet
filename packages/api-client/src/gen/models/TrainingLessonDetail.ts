@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { CheckQuestionPublic } from "./CheckQuestionPublic.js";
+import type { CheckResult } from "./CheckResult.js";
 import type { TrainingLessonDepartment } from "./TrainingLessonDepartment.js";
 
 export type TrainingLessonDetail = {
@@ -33,7 +35,21 @@ export type TrainingLessonDetail = {
    * @description Whether the lesson can be read in the app.
    */
   has_text: boolean;
+  question_count: number;
   body: string | null;
+  questions: CheckQuestionPublic[];
+  /**
+   * @description Sent back with the answers.
+   */
+  questions_version: string;
+  /**
+   * @description Whether the caller works in the department, so their result is kept.
+   */
+  can_answer: boolean;
+  /**
+   * @description The caller's own newest result.
+   */
+  my_check: CheckResult | null;
   department: TrainingLessonDepartment;
   can_set: boolean;
 };

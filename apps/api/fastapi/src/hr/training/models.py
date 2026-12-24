@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String
@@ -149,6 +150,11 @@ class TrainingLesson(Base):
     link_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     recording_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     body: Mapped[str | None] = mapped_column(sa.Text(), nullable=True)
+    #: Check questions with their answers, as ``CheckQuestion`` writes them. Read only
+    #: with the lesson and replaced as a whole, so they are not rows of their own.
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(
+        sa.JSON(), default=list, server_default="[]"
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
@@ -160,6 +166,10 @@ class TrainingLesson(Base):
     @property
     def has_text(self) -> bool:
         return bool(self.body)
+
+    @property
+    def question_count(self) -> int:
+        return len(self.questions)
 
 
 class TrainingPath(Base):
@@ -267,3 +277,30 @@ class TrainingLevelEntry(Base):
         ForeignKey("user.id"), nullable=True, index=True
     )
     withdraw_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class TrainingCheckResult(Base):
+    """One time somebody answered the check questions of a lesson.
+
+    Only how many were right, never which: a trainer decides on the level.
+    """
+
+    __tablename__ = "training_check_result"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "total > 0 AND correct BETWEEN 0 AND total",
+            name="ck_training_check_result_correct",
+        ),
+        sa.Index("ix_training_check_result_lesson_user", "lesson_id", "user_id"),
+        {"schema": "hr"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("hr.organisation.id"), index=True
+    )
+    lesson_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("hr.training_lesson.id"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), index=True)
+    correct: Mapped[int]
+    total: Mapped[int]
+    taken_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -31,4 +31,5 @@ export type TrainingLessonPublic = {
    * @description Whether the lesson can be read in the app.
    */
   has_text: boolean;
+  question_count: number;
 };

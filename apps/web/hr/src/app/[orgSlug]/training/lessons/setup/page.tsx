@@ -1,8 +1,12 @@
-import type { TrainingCoursePublic } from "@barrelsgd/api-client";
+import type {
+  TrainingCoursePublic,
+  TrainingLessonPublic,
+} from "@barrelsgd/api-client";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { CourseFileForm } from "@/components/course-file-form";
 import { EndCourseItem, LessonForm, PathForm } from "@/components/course-forms";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -174,13 +178,7 @@ function Course({
           <ul className="divide-border divide-y rounded-lg border">
             {course.lessons.map((lesson) => (
               <Item
-                detail={[
-                  lesson.minutes ? `${lesson.minutes} minutes` : null,
-                  lesson.has_text ? "with text" : "no text yet",
-                  lesson.recording_url ? "with a recording" : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                detail={lessonWords(lesson)}
                 key={lesson.id}
                 title={lessonTitle(lesson)}
               >
@@ -211,6 +209,11 @@ function Course({
         {course.can_set ? (
           <More label="Add a lesson">
             <LessonForm nextNumber={last + 1} place={place} />
+          </More>
+        ) : null}
+        {course.can_set ? (
+          <More label="Load lessons and questions from a file">
+            <CourseFileForm departmentId={departmentId} orgSlug={orgSlug} />
           </More>
         ) : null}
       </section>
@@ -260,6 +263,17 @@ function Course({
       </section>
     </>
   );
+}
+
+function lessonWords(lesson: TrainingLessonPublic): string {
+  return [
+    lesson.minutes ? `${lesson.minutes} minutes` : null,
+    lesson.has_text ? "with text" : "no text yet",
+    lesson.recording_url ? "with a recording" : null,
+    lesson.question_count > 0 ? `${lesson.question_count} questions` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function peopleWords(count: number): string {

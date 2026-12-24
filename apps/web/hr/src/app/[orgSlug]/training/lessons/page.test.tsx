@@ -29,6 +29,7 @@ vi.mock("@/lib/hr-lessons", () => ({
 }));
 vi.mock("@/app/[orgSlug]/training/lessons/actions", () => ({
   endCourseItemAction: vi.fn(),
+  loadCourseFileAction: vi.fn(),
   recordLevelAction: vi.fn(),
   saveLessonAction: vi.fn(),
   savePathAction: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock("@/app/[orgSlug]/training/lessons/actions", () => ({
 const LESSON = {
   id: "33333333-3333-4333-8333-333333333333",
   has_text: false,
+  question_count: 0,
   recording_url: null,
   link_url: null,
   minutes: 10,

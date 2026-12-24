@@ -17,6 +17,7 @@ import {
   SetupMessage,
 } from "@/components/setup-field";
 import { LESSON_LEVEL, lessonTitle } from "@/lib/lesson-level";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import { useKeptForm } from "@/lib/use-kept-form";
 
 export interface Colleague {
@@ -40,7 +41,10 @@ export function RecordLevel({
   trainers: Colleague[];
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(recordLevelAction);
+  const { form, pending, state } = useKeptForm(
+    recordLevelAction,
+    SETUP_FORM_IDLE
+  );
   const open = new Map(
     person.cells.flatMap((cell) =>
       cell.may_give.length > 0 ? [[cell.lesson_id, cell] as const] : []
@@ -158,7 +162,10 @@ export function WithdrawLevel({
   personName: string;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(withdrawLevelAction);
+  const { form, pending, state } = useKeptForm(
+    withdrawLevelAction,
+    SETUP_FORM_IDLE
+  );
   // The answer stays on the page when it was the last one.
   if (entries.length === 0) {
     return (

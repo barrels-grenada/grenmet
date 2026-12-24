@@ -30,7 +30,7 @@ export const trainingLessonPublicSchema = z.object({
       z
         .string()
         .max(2000)
-        .regex(/^https:\/\/[^\s/]+\.[^\s]+$/),
+        .regex(/^https:\/\/[^\s/.]+\.\S+$/),
       z.null().nullable(),
     ])
     .optional(),
@@ -43,7 +43,7 @@ export const trainingLessonPublicSchema = z.object({
       z
         .string()
         .max(2000)
-        .regex(/^https:\/\/[^\s/]+\.[^\s]+$/),
+        .regex(/^https:\/\/[^\s/.]+\.\S+$/),
       z.null().nullable(),
     ])
     .optional(),
@@ -56,4 +56,8 @@ export const trainingLessonPublicSchema = z.object({
    * Whether the lesson can be read in the app.
    */
   has_text: z.boolean(),
+  /**
+   * Question Count
+   */
+  question_count: z.int(),
 });

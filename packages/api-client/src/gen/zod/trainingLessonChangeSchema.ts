@@ -30,7 +30,7 @@ export const trainingLessonChangeSchema = z.object({
       z
         .string()
         .max(2000)
-        .regex(/^https:\/\/[^\s/]+\.[^\s]+$/),
+        .regex(/^https:\/\/[^\s/.]+\.\S+$/),
       z.null().nullable(),
     ])
     .optional(),
@@ -43,7 +43,7 @@ export const trainingLessonChangeSchema = z.object({
       z
         .string()
         .max(2000)
-        .regex(/^https:\/\/[^\s/]+\.[^\s]+$/),
+        .regex(/^https:\/\/[^\s/.]+\.\S+$/),
       z.null().nullable(),
     ])
     .optional(),

@@ -35384,6 +35384,93 @@
         }
       }
     },
+    "/api/v1/hr/training-course/load": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Load lessons and check questions from a file",
+        "description": "Requires hr.training_course.set for the department. Lessons are matched by number; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
+        "operationId": "hrLoadTrainingCourse",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseFileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseFileReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Number or name already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/hr/training-lessons": {
       "post": {
         "tags": [
@@ -35795,6 +35882,105 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-lessons/{lesson_id}/answers": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Answer the check questions of a lesson",
+        "description": "For people who work in the lesson's department. Every question once. Keeps how many were right for the caller, their trainers and whoever may read their training, and then shows the answers. It gives no level.",
+        "operationId": "hrAnswerTrainingLesson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckAnswersInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckedAnswers"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The questions have changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
             "content": {
               "application/json": {
                 "schema": {
@@ -161803,6 +161989,52 @@
         ],
         "title": "ChangeIndicator"
       },
+      "CheckAnswer": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$",
+            "title": "Question Id"
+          },
+          "option": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Option",
+            "description": "The chosen option, counted from 0."
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "option"
+        ],
+        "title": "CheckAnswer"
+      },
+      "CheckAnswersInput": {
+        "properties": {
+          "questions_version": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Questions Version"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/CheckAnswer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questions_version",
+          "answers"
+        ],
+        "title": "CheckAnswersInput"
+      },
       "CheckInCreate": {
         "properties": {
           "token": {
@@ -162122,6 +162354,64 @@
         ],
         "title": "CheckPublic"
       },
+      "CheckQuestionPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "options"
+        ],
+        "title": "CheckQuestionPublic",
+        "description": "A question as the learner sees it, without its answer."
+      },
+      "CheckResult": {
+        "properties": {
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "taken_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Taken At"
+          },
+          "tries": {
+            "type": "integer",
+            "title": "Tries",
+            "description": "How often they answered, this time included."
+          }
+        },
+        "type": "object",
+        "required": [
+          "correct",
+          "total",
+          "taken_at",
+          "tries"
+        ],
+        "title": "CheckResult",
+        "description": "The newest time somebody answered the questions of a lesson."
+      },
       "CheckSend": {
         "properties": {
           "client_key": {
@@ -162190,6 +162480,54 @@
           "answers"
         ],
         "title": "CheckSend"
+      },
+      "CheckedAnswer": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "right": {
+            "type": "boolean",
+            "title": "Right"
+          },
+          "correct_index": {
+            "type": "integer",
+            "title": "Correct Index"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "right",
+          "correct_index",
+          "why"
+        ],
+        "title": "CheckedAnswer"
+      },
+      "CheckedAnswers": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/CheckResult"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedAnswer"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "answers"
+        ],
+        "title": "CheckedAnswers"
       },
       "CheckoutSessionPublic": {
         "properties": {
@@ -164865,6 +165203,248 @@
           "created_at"
         ],
         "title": "CorrectionPublic"
+      },
+      "CourseFileInput": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
+          "department_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Department Id"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/CourseFileLesson"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Lessons"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CourseFileQuestion"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Questions"
+          },
+          "save": {
+            "type": "boolean",
+            "title": "Save",
+            "description": "False only reports what would change.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "department_id",
+          "lessons"
+        ],
+        "title": "CourseFileInput"
+      },
+      "CourseFileLesson": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft",
+            "description": "Not ready: this lesson and its questions are left out.",
+            "default": false
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "link_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Url"
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title"
+        ],
+        "title": "CourseFileLesson",
+        "description": "What is left out stays as it is; ``null`` clears it."
+      },
+      "CourseFileQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "options": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Options"
+          },
+          "correct_index": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Correct Index",
+            "description": "Counted from 0."
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Why",
+            "description": "Shown with the answer."
+          },
+          "lesson": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Lesson",
+            "description": "The number of its lesson."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "options",
+          "correct_index",
+          "why",
+          "lesson"
+        ],
+        "title": "CourseFileQuestion"
+      },
+      "CourseFileReport": {
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Nothing is saved while there is one."
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added",
+            "description": "Lessons as '3. Title'."
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed"
+          },
+          "unchanged": {
+            "type": "integer",
+            "title": "Unchanged"
+          },
+          "drafts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Drafts",
+            "description": "Left out because they are marked as draft."
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions",
+            "description": "Questions in the lessons that are taken over."
+          }
+        },
+        "type": "object",
+        "required": [
+          "saved",
+          "problems",
+          "added",
+          "changed",
+          "unchanged",
+          "drafts",
+          "questions"
+        ],
+        "title": "CourseFileReport"
       },
       "Criterion": {
         "properties": {
@@ -228311,7 +228891,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228325,7 +228905,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228392,7 +228972,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228406,7 +228986,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228425,6 +229005,10 @@
             "title": "Has Text",
             "description": "Whether the lesson can be read in the app."
           },
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          },
           "body": {
             "anyOf": [
               {
@@ -228435,6 +229019,34 @@
               }
             ],
             "title": "Body"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CheckQuestionPublic"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "questions_version": {
+            "type": "string",
+            "title": "Questions Version",
+            "description": "Sent back with the answers."
+          },
+          "can_answer": {
+            "type": "boolean",
+            "title": "Can Answer",
+            "description": "Whether the caller works in the department, so their result is kept."
+          },
+          "my_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own newest result."
           },
           "department": {
             "$ref": "#/components/schemas/TrainingLessonDepartment"
@@ -228450,7 +229062,12 @@
           "title",
           "id",
           "has_text",
+          "question_count",
           "body",
+          "questions",
+          "questions_version",
+          "can_answer",
+          "my_check",
           "department",
           "can_set"
         ],
@@ -228488,7 +229105,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228502,7 +229119,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228584,7 +229201,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228598,7 +229215,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/]+\\.[^\\s]+$"
+                "pattern": "^https://[^\\s/.]+\\.\\S+$"
               },
               {
                 "type": "null"
@@ -228616,6 +229233,10 @@
             "type": "boolean",
             "title": "Has Text",
             "description": "Whether the lesson can be read in the app."
+          },
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
           }
         },
         "type": "object",
@@ -228623,7 +229244,8 @@
           "number",
           "title",
           "id",
-          "has_text"
+          "has_text",
+          "question_count"
         ],
         "title": "TrainingLessonPublic"
       },
@@ -229175,6 +229797,17 @@
             "type": "boolean",
             "title": "Can Withdraw",
             "default": false
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest result of the check questions."
           }
         },
         "type": "object",

@@ -1,10 +1,15 @@
 import "server-only";
 import type {
+  CheckedAnswers,
+  CourseFileReport,
   TrainingCoursePublic,
   TrainingLessonDetail,
   TrainingProgressPublic,
 } from "@barrelsgd/api-client";
 import {
+  courseFileInputSchema,
+  hrAnswerTrainingLesson,
+  hrAnswerTrainingLessonStatus200Schema,
   hrCreateTrainingLesson,
   hrCreateTrainingLessonBodySchema,
   hrCreateTrainingLessonStatus201Schema,
@@ -20,6 +25,8 @@ import {
   hrGetTrainingLessonStatus200Schema,
   hrGetTrainingProgress,
   hrGetTrainingProgressStatus200Schema,
+  hrLoadTrainingCourse,
+  hrLoadTrainingCourseStatus200Schema,
   hrRemoveTrainingLesson,
   hrRemoveTrainingPath,
   hrUpdateTrainingLesson,
@@ -155,6 +162,59 @@ export async function writeLessonText(
       }).unwrap()
     )
   );
+}
+
+/** Answer every check question of a lesson; the API keeps how many were right. */
+export function answerLesson(
+  accessToken: string,
+  lessonId: string,
+  body: {
+    answers: { option: number; question_id: string }[];
+    questions_version: string;
+  }
+): Promise<WriteOutcome<CheckedAnswers>> {
+  const path = { lesson_id: lessonId };
+  return sendHr("hr-training-lesson-answer", accessToken, async (client) =>
+    hrAnswerTrainingLessonStatus200Schema.parse(
+      await hrAnswerTrainingLesson({
+        body,
+        client,
+        path,
+      }).unwrap()
+    )
+  );
+}
+
+/**
+ * Load a course file, or only see what it would change. A file of another shape comes
+ * back as the first places that are wrong, so that somebody can repair it.
+ */
+export async function loadCourseFile(
+  accessToken: string,
+  input: unknown
+): Promise<WriteOutcome<CourseFileReport> | { ok: false; wrong: string[] }> {
+  const parsed = courseFileInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      wrong: parsed.error.issues
+        .slice(0, 5)
+        .map((issue) => `${placeWords(issue.path)}: ${issue.message}`),
+    };
+  }
+  return await sendHr("hr-training-course-load", accessToken, async (client) =>
+    hrLoadTrainingCourseStatus200Schema.parse(
+      await hrLoadTrainingCourse({ body: parsed.data, client }).unwrap()
+    )
+  );
+}
+
+/** "questions 5, correct_index": lists are counted from 1, as people do. */
+function placeWords(path: readonly PropertyKey[]): string {
+  const [list, place, ...field] = path;
+  return typeof place === "number"
+    ? [`${String(list)} ${place + 1}`, ...field.map(String)].join(", ")
+    : String(list);
 }
 
 export function endLesson(

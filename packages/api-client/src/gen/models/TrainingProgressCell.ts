@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { CheckResult } from "./CheckResult.js";
 import type { TrainingLevel } from "./TrainingLevel.js";
 
 export type TrainingProgressCell = {
@@ -25,4 +26,8 @@ export type TrainingProgressCell = {
    * @default false
    */
   can_withdraw?: boolean;
+  /**
+   * @description The newest result of the check questions.
+   */
+  check?: CheckResult | null;
 };

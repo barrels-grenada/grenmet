@@ -1,0 +1,280 @@
+"""Check questions of a lesson, and loading a course from a file (#1890)."""
+
+import copy
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit.models import AuditEntry
+from tests.hr.test_training_lessons import Office, cell, office
+
+__all__ = ["office"]
+
+FILE: dict[str, Any] = {
+    "lessons": [
+        {"number": 1, "title": "Made-up one", "body": "Read this."},
+        {"number": 2, "title": "Made-up two", "draft": True},
+    ],
+    "questions": [
+        {
+            "id": f"L01-Q{n}",
+            "lesson": 1,
+            "question": f"Made-up question {n}?",
+            "options": ["No", "Yes", "Maybe"],
+            "correct_index": 1,
+            "why": "It is made up.",
+        }
+        for n in (1, 2)
+    ],
+}
+
+
+async def load(
+    office: Office, content: dict[str, Any], *, save: bool = True, expect: int = 200
+) -> Any:
+    return await office.send(
+        "POST",
+        "/training-course/load",
+        office.manager,
+        expect,
+        json={
+            "organisation_id": "gaa",
+            "department_id": office.department.id,
+            "save": save,
+            **content,
+        },
+    )
+
+
+async def course(office: Office) -> Any:
+    return await office.send(
+        "GET",
+        "/training-course",
+        office.manager,
+        200,
+        params={"organisation_id": "gaa"},
+    )
+
+
+async def answer(
+    office: Office, lesson: Any, *options: int, expect: int = 200, by: Any = None
+) -> Any:
+    url = f"/training-lessons/{lesson['id']}"
+    read = await office.send("GET", url, office.learner, 200)
+    return await office.send(
+        "POST",
+        f"{url}/answers",
+        by or office.learner,
+        expect,
+        json={
+            "questions_version": read["questions_version"],
+            "answers": [
+                {"question_id": f"L01-Q{n}", "option": option}
+                for n, option in enumerate(options, 1)
+            ],
+        },
+    )
+
+
+async def test_a_file_is_reported_first_and_then_saved(office: Office) -> None:
+    report = await load(office, FILE, save=False)
+    assert report == {
+        "saved": False,
+        "problems": [],
+        "added": ["1. Made-up one"],
+        "changed": [],
+        "unchanged": 0,
+        "drafts": ["2. Made-up two"],
+        "questions": 2,
+    }
+    assert (await course(office))["lessons"] == []
+    assert (await load(office, FILE))["saved"] is True
+    [lesson] = (await course(office))["lessons"]
+    assert (lesson["number"], lesson["has_text"], lesson["question_count"]) == (
+        1,
+        True,
+        2,
+    )
+    again = await load(office, FILE)
+    assert (again["added"], again["changed"], again["unchanged"]) == ([], [], 1)
+
+
+async def test_what_a_file_leaves_out_stays(office: Office) -> None:
+    kept = await office.lesson(
+        1, minutes=5, recording_url="https://recordings.example.org/1"
+    )
+    other = await office.lesson(7)
+    await load(office, FILE)
+    lessons = {item["id"]: item for item in (await course(office))["lessons"]}
+    assert set(lessons) == {kept["id"], other["id"]}
+    assert lessons[kept["id"]]["title"] == "Made-up one"
+    assert lessons[kept["id"]]["minutes"] == 5
+    assert lessons[kept["id"]]["recording_url"] == kept["recording_url"]
+    # A file without questions or text does not take them away.
+    report = await load(
+        office, {"lessons": [{"number": 1, "title": "Made-up one"}], "questions": []}
+    )
+    assert report["unchanged"] == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"lesson": 9}, "lesson 9, which is not in the file"),
+        ({"correct_index": 3}, "has no option 3"),
+        ({"id": "L01-Q2"}, "Question L01-Q2 is in the file twice"),
+        ({"options": ["Yes", "Yes"]}, "the same option twice"),
+    ],
+)
+async def test_a_file_with_a_problem_saves_nothing(
+    office: Office, change: dict[str, Any], problem: str
+) -> None:
+    content = copy.deepcopy(FILE)
+    content["questions"][0].update(change)
+    report = await load(office, content)
+    assert report["saved"] is False
+    assert problem in " ".join(report["problems"])
+    assert (await course(office))["lessons"] == []
+
+
+async def test_only_the_key_holder_loads_a_file(office: Office) -> None:
+    payload = {"organisation_id": "gaa", "save": True, **FILE}
+    for user, department in (
+        (office.trainer, office.department),
+        (office.manager, office.elsewhere),
+    ):
+        await office.send(
+            "POST",
+            "/training-course/load",
+            user,
+            403,
+            json={**payload, "department_id": department.id},
+        )
+
+
+async def test_answers_are_shown_only_after_answering(office: Office) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    url = f"/training-lessons/{lesson['id']}"
+    read = await office.send("GET", url, office.learner, 200)
+    assert read["questions"][0] == {
+        "id": "L01-Q1",
+        "question": "Made-up question 1?",
+        "options": ["No", "Yes", "Maybe"],
+    }
+    assert (read["my_check"], read["can_answer"]) == (None, True)
+    checked = await answer(office, lesson, 1, 0)
+    assert (checked["result"]["correct"], checked["result"]["total"]) == (1, 2)
+    assert checked["answers"][1] == {
+        "question_id": "L01-Q2",
+        "right": False,
+        "correct_index": 1,
+        "why": "It is made up.",
+    }
+    await answer(office, lesson, 1, 1)
+    mine = (await office.send("GET", url, office.learner, 200))["my_check"]
+    assert (mine["correct"], mine["total"], mine["tries"]) == (2, 2, 2)
+
+
+async def test_a_result_reaches_the_trainer_but_gives_no_level(office: Office) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    await office.path(lesson_ids=[lesson["id"]])
+    await answer(office, lesson, 1, 1)
+    # A colleague who does not teach the lesson sees nobody's result.
+    others = await office.progress(office.trainer)
+    assert [person["user_id"] for person in others["data"]] == [str(office.trainer.id)]
+    await office.level(office.manager, office.trainer, lesson["id"], "can_teach")
+    seen = cell(await office.progress(office.trainer), office.learner, lesson["id"])
+    assert (seen["check"]["correct"], seen["level"]) == (2, None)
+
+
+@pytest.mark.parametrize("options", [(1,), (1, 5), (1, 1, 1)])
+async def test_every_question_is_answered_once(
+    office: Office, options: tuple[int, ...]
+) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    await answer(office, lesson, *options, expect=409)
+
+
+async def test_another_department_answers_nothing(office: Office) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    await answer(office, lesson, 1, 1, expect=404, by=office.stranger)
+
+
+async def test_reordered_options_are_not_graded_against_the_old_page(
+    office: Office,
+) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    url = f"/training-lessons/{lesson['id']}"
+    old = await office.send("GET", url, office.learner, 200)
+    content = copy.deepcopy(FILE)
+    content["questions"][0].update(options=["Yes", "No", "Maybe"], correct_index=0)
+    await load(office, content)
+    await office.send(
+        "POST",
+        f"{url}/answers",
+        office.learner,
+        409,
+        json={
+            "questions_version": old["questions_version"],
+            "answers": [{"question_id": f"L01-Q{n}", "option": 1} for n in (1, 2)],
+        },
+    )
+
+
+async def test_only_a_changed_answer_leaves_a_trace_and_no_hint(
+    office: Office, db_async: AsyncSession
+) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    url = f"/training-lessons/{lesson['id']}"
+    old = await office.send("GET", url, office.learner, 200)
+    content = copy.deepcopy(FILE)
+    content["questions"][1]["correct_index"] = 2
+    await load(office, content)
+    # A version that followed the answers would let somebody try out which is right.
+    new = await office.send("GET", url, office.learner, 200)
+    assert new["questions_version"] == old["questions_version"]
+    changes = [
+        item["new"]
+        for entry in await db_async.scalars(
+            select(AuditEntry)
+            .where(AuditEntry.entity_id == lesson["id"])
+            .order_by(AuditEntry.created_at)
+        )
+        for item in entry.changes
+        if item["field"] == "changed_question_ids"
+    ]
+    assert changes == [["L01-Q1", "L01-Q2"], ["L01-Q2"]]
+
+
+async def test_the_change_history_does_not_give_the_answers_away(
+    office: Office, db_async: AsyncSession
+) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    entries = list(
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.entity_type == "training_lesson",
+                AuditEntry.entity_id == lesson["id"],
+            )
+        )
+    )
+    assert entries
+    assert "It is made up." not in str([entry.changes for entry in entries])
+
+
+async def test_a_character_that_cannot_be_stored_is_refused(office: Office) -> None:
+    content = copy.deepcopy(FILE)
+    content["lessons"][0]["body"] = "Made\u0000up"
+    await load(office, content, expect=422)
+    content = copy.deepcopy(FILE)
+    content["questions"][0]["options"][0] = "No\u0000"
+    await load(office, content, expect=422)

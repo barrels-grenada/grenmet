@@ -4,6 +4,8 @@
  */
 
 import * as z from "zod";
+import { checkQuestionPublicSchema } from "./checkQuestionPublicSchema.js";
+import { checkResultSchema } from "./checkResultSchema.js";
 import { trainingLessonDepartmentSchema } from "./trainingLessonDepartmentSchema.js";
 
 /**
@@ -31,7 +33,7 @@ export const trainingLessonDetailSchema = z.object({
       z
         .string()
         .max(2000)
-        .regex(/^https:\/\/[^\s/]+\.[^\s]+$/),
+        .regex(/^https:\/\/[^\s/.]+\.\S+$/),
       z.null().nullable(),
     ])
     .optional(),
@@ -44,7 +46,7 @@ export const trainingLessonDetailSchema = z.object({
       z
         .string()
         .max(2000)
-        .regex(/^https:\/\/[^\s/]+\.[^\s]+$/),
+        .regex(/^https:\/\/[^\s/.]+\.\S+$/),
       z.null().nullable(),
     ])
     .optional(),
@@ -58,9 +60,31 @@ export const trainingLessonDetailSchema = z.object({
    */
   has_text: z.boolean(),
   /**
+   * Question Count
+   */
+  question_count: z.int(),
+  /**
    * Body
    */
   body: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Questions
+   */
+  questions: z.array(checkQuestionPublicSchema),
+  /**
+   * Questions Version
+   * Sent back with the answers.
+   */
+  questions_version: z.string(),
+  /**
+   * Can Answer
+   * Whether the caller works in the department, so their result is kept.
+   */
+  can_answer: z.boolean(),
+  /**
+   * The caller's own newest result.
+   */
+  my_check: z.union([checkResultSchema, z.null().nullable()]),
   /**
    * TrainingLessonDepartment
    */

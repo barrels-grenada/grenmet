@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { checkResultSchema } from "./checkResultSchema.js";
 import { trainingLevelSchema } from "./trainingLevelSchema.js";
 
 /**
@@ -39,4 +40,8 @@ export const trainingProgressCellSchema = z.object({
    * Can Withdraw
    */
   can_withdraw: z.boolean().optional().default(false),
+  /**
+   * The newest result of the check questions.
+   */
+  check: z.union([checkResultSchema, z.null().nullable()]).optional(),
 });

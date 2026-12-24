@@ -4,9 +4,11 @@ import type { TrainingCoursePublic } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { formText } from "@/lib/form-text";
 import {
+  answerLesson,
   endLesson,
   endPath,
   loadCourse,
+  loadCourseFile,
   recordLevel,
   saveLesson,
   savePath,
@@ -15,6 +17,8 @@ import {
 } from "@/lib/hr-lessons";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
+import type { CheckState, CourseFileState } from "@/lib/lesson-check-state";
+import { ANSWER_PREFIX } from "@/lib/lesson-check-state";
 import { isLevel, LESSON_LEVEL, lessonsByNumber } from "@/lib/lesson-level";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { isUuid } from "@/lib/page-query";
@@ -22,6 +26,7 @@ import { requireSession } from "@/lib/session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+const FILE_LIMIT_BYTES = 2_000_000;
 const NO_ACCESS = "You cannot change lessons in this organisation.";
 
 const failed = (message: string): SetupFormState => ({
@@ -150,6 +155,104 @@ export async function writeLessonTextAction(
     "lesson",
     "The text is saved."
   );
+}
+
+export async function answerLessonAction(
+  _previous: CheckState,
+  data: FormData
+): Promise<CheckState> {
+  const orgSlug = formText(data, "org_slug");
+  const lessonId = formText(data, "lesson_id");
+  const open = await openOrganisation(orgSlug);
+  if (!(open && isUuid(lessonId))) {
+    return failed("You cannot open lessons in this organisation.");
+  }
+  const answers = [...data.keys()]
+    .filter((name) => name.startsWith(ANSWER_PREFIX))
+    .map((name) => ({
+      option: Number(formText(data, name)),
+      question_id: name.slice(ANSWER_PREFIX.length),
+    }));
+  const outcome = await answerLesson(open.accessToken, lessonId, {
+    answers,
+    questions_version: formText(data, "questions_version"),
+  });
+  if (!outcome.ok) {
+    return failed(
+      outcome.reason === "invalid"
+        ? "Answer every question first."
+        : writeFailureMessage(outcome, "answer")
+    );
+  }
+  const { correct, total } = outcome.value.result;
+  return {
+    ...finish(orgSlug, outcome, "answer", `${correct} of ${total} right.`),
+    checked: outcome.value,
+  };
+}
+
+async function readCourseFile(
+  data: FormData
+): Promise<{ content: Record<string, unknown> } | { problem: string }> {
+  const file = data.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { problem: "Choose a course file." };
+  }
+  if (file.size > FILE_LIMIT_BYTES) {
+    return { problem: "That file is too large. The limit is 2 MB." };
+  }
+  try {
+    const content: unknown = JSON.parse(await file.text());
+    if (content && typeof content === "object" && !Array.isArray(content)) {
+      return { content: content as Record<string, unknown> };
+    }
+  } catch {
+    // Not JSON: the same answer as JSON of another shape.
+  }
+  return { problem: "This is not a course file. It must be a JSON file." };
+}
+
+export async function loadCourseFileAction(
+  _previous: CourseFileState,
+  data: FormData
+): Promise<CourseFileState> {
+  const orgSlug = formText(data, "org_slug");
+  const open = await openOrganisation(orgSlug);
+  if (!open) {
+    return failed(NO_ACCESS);
+  }
+  const file = await readCourseFile(data);
+  if ("problem" in file) {
+    return failed(file.problem);
+  }
+  const outcome = await loadCourseFile(open.accessToken, {
+    department_id: formText(data, "department_id"),
+    lessons: file.content.lessons,
+    organisation_id: open.organisation.id,
+    questions: file.content.questions,
+    save: formText(data, "intent") === "save",
+  });
+  if (!outcome.ok) {
+    return failed(
+      "wrong" in outcome
+        ? `Nothing is loaded. ${outcome.wrong.join("; ")}`
+        : writeFailureMessage(outcome, "course file")
+    );
+  }
+  const report = outcome.value;
+  if (report.problems.length > 0) {
+    return { ...failed("Nothing is loaded. Repair the file first."), report };
+  }
+  return report.saved
+    ? {
+        ...finish(orgSlug, outcome, "course file", "The file is loaded."),
+        report,
+      }
+    : {
+        message: "The file is in order. Nothing is loaded yet.",
+        report,
+        status: "idle",
+      };
 }
 
 export async function savePathAction(

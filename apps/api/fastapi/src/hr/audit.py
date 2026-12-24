@@ -617,7 +617,13 @@ def register() -> None:
             TrainingLesson, "hr.training.read.department", uuid_id=True
         ),
     )
-    registry.track(TrainingLesson, record_type="training_lesson", label="Lesson")
+    # The questions hold their right answers, which nobody reads before answering.
+    registry.track(
+        TrainingLesson,
+        record_type="training_lesson",
+        label="Lesson",
+        exclude=("questions",),
+    )
     registry.register_entity(
         "training_path",
         _department_permission(

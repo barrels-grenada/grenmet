@@ -3,11 +3,12 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LessonTextForm } from "@/components/course-forms";
+import { LessonCheck } from "@/components/lesson-check";
 import { LessonText } from "@/components/lesson-text";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { loadLesson } from "@/lib/hr-lessons";
-import { lessonTitle } from "@/lib/lesson-level";
+import { checkWords, lessonTitle } from "@/lib/lesson-level";
 import { lessonsOn } from "@/lib/lessons-switch";
 import { isUuid } from "@/lib/page-query";
 
@@ -123,6 +124,27 @@ function Lesson({
       ) : (
         <p className="text-muted-foreground">This lesson has no text yet.</p>
       )}
+      {lesson.questions.length > 0 ? (
+        <section aria-labelledby="check-heading" className="space-y-4">
+          <h2 className="text-lg font-semibold" id="check-heading">
+            Quick check
+          </h2>
+          <p className="text-muted-foreground max-w-prose text-sm">
+            {lesson.can_answer
+              ? "Your trainers, your managers and supervisors, and HR see how many you had right and how often you tried, never which."
+              : "Only people of this department answer the questions."}
+            {lesson.my_check
+              ? ` Last time: ${checkWords(lesson.my_check)}.`
+              : ""}
+          </p>
+          {/* New questions start empty: an old choice may mean something else. */}
+          <LessonCheck
+            key={lesson.questions_version}
+            lesson={lesson}
+            orgSlug={orgSlug}
+          />
+        </section>
+      ) : null}
       {lesson.can_set ? (
         <details>
           <summary className={LINK_CLASS}>

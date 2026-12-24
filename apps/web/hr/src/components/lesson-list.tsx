@@ -5,7 +5,7 @@ import type {
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Route } from "next";
 import Link from "next/link";
-import { LESSON_LEVEL, lessonTitle } from "@/lib/lesson-level";
+import { checkWords, LESSON_LEVEL, lessonTitle } from "@/lib/lesson-level";
 import { shortDate } from "@/lib/training-status";
 
 function detail(
@@ -15,7 +15,8 @@ function detail(
   const taught =
     cell.taught_on &&
     `${shortDate(cell.taught_on)}${cell.trained_by_name ? `, taught by ${cell.trained_by_name}` : ""}`;
-  return [taught, lesson.minutes ? `${lesson.minutes} minutes` : null]
+  const check = cell.check ? `check: ${checkWords(cell.check)}` : null;
+  return [taught, check, lesson.minutes ? `${lesson.minutes} minutes` : null]
     .filter(Boolean)
     .join(" · ");
 }
@@ -31,7 +32,7 @@ function LessonName({
   lesson: TrainingLessonPublic;
   orgSlug: string;
 }) {
-  if (lesson.has_text || lesson.recording_url) {
+  if (lesson.has_text || lesson.recording_url || lesson.question_count > 0) {
     return (
       <Link
         className={LINK_CLASS}

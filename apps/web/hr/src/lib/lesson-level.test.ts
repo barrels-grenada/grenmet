@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { leftWords, lessonsByNumber } from "@/lib/lesson-level";
+import { checkWords, leftWords, lessonsByNumber } from "@/lib/lesson-level";
 
 const lesson = (number: number) => ({
   id: `id-${number}`,
   has_text: false,
+  question_count: 0,
   recording_url: null,
   link_url: null,
   minutes: null,
@@ -26,6 +27,14 @@ describe("lessonsByNumber", () => {
       wrong: ["7", "3", "four"],
     });
   });
+});
+
+it("gives a check its day in Grenada, not the server's", () => {
+  const check = { correct: 2, taken_at: "2027-01-06T02:00:00Z", total: 3 };
+  expect(checkWords({ ...check, tries: 1 })).toBe("2 of 3 right on 5 Jan 2027");
+  expect(checkWords({ ...check, tries: 2 })).toBe(
+    "2 of 3 right on 5 Jan 2027, 2 tries"
+  );
 });
 
 it("says how many lessons are left", () => {

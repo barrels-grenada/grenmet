@@ -1,7 +1,10 @@
 import type {
+  CheckResult,
   TrainingLessonPublic,
   TrainingLevel,
 } from "@barrelsgd/api-client";
+import { grenadaToday } from "@/lib/read-sign-format";
+import { shortDate } from "@/lib/training-status";
 
 /** Each level in words with its badge tone: the word carries the meaning. */
 export const LESSON_LEVEL: Record<
@@ -48,6 +51,13 @@ export function lessonsByNumber(
     }
   }
   return { ids, wrong };
+}
+
+/** "2 of 3 right on 5 Jan 2027, 2 tries". */
+export function checkWords(check: CheckResult): string {
+  const day = grenadaToday(new Date(check.taken_at));
+  const tries = check.tries > 1 ? `, ${check.tries} tries` : "";
+  return `${check.correct} of ${check.total} right on ${shortDate(day)}${tries}`;
 }
 
 /** "2 lessons left", or that everything is done. */

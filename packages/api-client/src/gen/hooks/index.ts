@@ -3155,6 +3155,11 @@ export {
   useHrAddTerminalUser,
 } from "./useHrAddTerminalUser.js";
 export {
+  hrAnswerTrainingLessonMutationKey,
+  hrAnswerTrainingLessonMutationOptions,
+  useHrAnswerTrainingLesson,
+} from "./useHrAnswerTrainingLesson.js";
+export {
   hrApproveClockPunchMutationKey,
   hrApproveClockPunchMutationOptions,
   useHrApproveClockPunch,
@@ -4071,6 +4076,11 @@ export {
   hrLoadProvisionalHolidaysMutationOptions,
   useHrLoadProvisionalHolidays,
 } from "./useHrLoadProvisionalHolidays.js";
+export {
+  hrLoadTrainingCourseMutationKey,
+  hrLoadTrainingCourseMutationOptions,
+  useHrLoadTrainingCourse,
+} from "./useHrLoadTrainingCourse.js";
 export {
   hrOffboardStaffMutationKey,
   hrOffboardStaffMutationOptions,

@@ -5,7 +5,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, StringConstraints, model_validator
 
-from src.models import BaseModel
+from src.models import BaseModel, TextInput, UtcDateTime
 
 
 class TrainingLevel(str, Enum):
@@ -30,12 +30,31 @@ LessonText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=
 HttpsLink = Annotated[
     str,
     StringConstraints(
-        strip_whitespace=True, max_length=2000, pattern=r"^https://[^\s/]+\.[^\s]+$"
+        strip_whitespace=True, max_length=2000, pattern=r"^https://[^\s/.]+\.\S+$"
     ),
 ]
 
 
-class TrainingLessonChange(BaseModel):
+QuestionId = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$"
+    ),
+]
+Sentence = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+]
+
+
+class CheckQuestion(TextInput):
+    id: QuestionId
+    question: Sentence
+    options: list[Sentence] = Field(min_length=2, max_length=6)
+    correct_index: int = Field(ge=0, le=5, description="Counted from 0.")
+    why: Sentence = Field(description="Shown with the answer.")
+
+
+class TrainingLessonChange(TextInput):
     number: int = Field(ge=1, le=999)
     title: Title
     minutes: int | None = Field(default=None, ge=1, le=480)
@@ -55,21 +74,45 @@ class TrainingLessonInput(TrainingLessonChange):
 class TrainingLessonPublic(TrainingLessonChange):
     id: uuid.UUID
     has_text: bool = Field(description="Whether the lesson can be read in the app.")
+    question_count: int
 
 
-class TrainingLessonTextInput(BaseModel):
+class TrainingLessonTextInput(TextInput):
     body: LessonText | None = Field(
         description="Plain text with simple marks for headings, lists, bold and italics; never HTML. Empty takes the text away."
     )
 
 
+class CheckQuestionPublic(BaseModel):
+    """A question as the learner sees it, without its answer."""
+
+    id: str
+    question: str
+    options: list[str]
+
+
+class CheckResult(BaseModel):
+    """The newest time somebody answered the questions of a lesson."""
+
+    correct: int
+    total: int
+    taken_at: UtcDateTime
+    tries: int = Field(description="How often they answered, this time included.")
+
+
 class TrainingLessonDetail(TrainingLessonPublic):
     body: str | None
+    questions: list[CheckQuestionPublic]
+    questions_version: str = Field(description="Sent back with the answers.")
+    can_answer: bool = Field(
+        description="Whether the caller works in the department, so their result is kept."
+    )
+    my_check: CheckResult | None = Field(description="The caller's own newest result.")
     department: TrainingLessonDepartment
     can_set: bool
 
 
-class TrainingPathChange(BaseModel):
+class TrainingPathChange(TextInput):
     """The whole path: what is left out is taken off it."""
 
     name: PathName
@@ -150,7 +193,7 @@ class TrainingLevelPublic(BaseModel):
     recorded_by: uuid.UUID
 
 
-class TrainingLevelWithdrawInput(BaseModel):
+class TrainingLevelWithdrawInput(TextInput):
     reason: Reason
 
 
@@ -164,6 +207,70 @@ class TrainingProgressCell(BaseModel):
         description="Levels the caller may record for this person in this lesson."
     )
     can_withdraw: bool = False
+    check: CheckResult | None = Field(
+        default=None, description="The newest result of the check questions."
+    )
+
+
+class CheckAnswer(BaseModel):
+    question_id: QuestionId
+    option: int = Field(ge=0, le=5, description="The chosen option, counted from 0.")
+
+
+class CheckAnswersInput(BaseModel):
+    questions_version: str = Field(max_length=64)
+    answers: list[CheckAnswer] = Field(min_length=1, max_length=20)
+
+
+class CheckedAnswer(BaseModel):
+    question_id: str
+    right: bool
+    correct_index: int
+    why: str
+
+
+class CheckedAnswers(BaseModel):
+    result: CheckResult
+    answers: list[CheckedAnswer]
+
+
+class CourseFileLesson(TextInput):
+    """What is left out stays as it is; ``null`` clears it."""
+
+    number: int = Field(ge=1, le=999)
+    title: Title
+    draft: bool = Field(
+        default=False,
+        description="Not ready: this lesson and its questions are left out.",
+    )
+    minutes: int | None = Field(default=None, ge=1, le=480)
+    body: LessonText | None = None
+    link_url: HttpsLink | None = None
+    recording_url: HttpsLink | None = None
+
+
+class CourseFileQuestion(CheckQuestion):
+    lesson: int = Field(ge=1, le=999, description="The number of its lesson.")
+
+
+class CourseFileInput(BaseModel):
+    organisation_id: str = Field(min_length=1, max_length=100)
+    department_id: str = Field(min_length=1, max_length=100)
+    lessons: list[CourseFileLesson] = Field(min_length=1, max_length=200)
+    questions: list[CourseFileQuestion] = Field(default_factory=list, max_length=1000)
+    save: bool = Field(
+        default=False, description="False only reports what would change."
+    )
+
+
+class CourseFileReport(BaseModel):
+    saved: bool
+    problems: list[str] = Field(description="Nothing is saved while there is one.")
+    added: list[str] = Field(description="Lessons as '3. Title'.")
+    changed: list[str]
+    unchanged: int
+    drafts: list[str] = Field(description="Left out because they are marked as draft.")
+    questions: int = Field(description="Questions in the lessons that are taken over.")
 
 
 class TrainingProgressPerson(BaseModel):

@@ -28,7 +28,7 @@ from src.utils.datetime import utc_now
 
 from . import events as incident_events
 from . import notifications as incident_notifications
-from . import transitions
+from . import reporting, transitions
 from .exceptions import (
     IncidentCategoryNotFoundError,
     IncidentChecklistItemNotFoundError,
@@ -42,7 +42,10 @@ from .models import (
     IncidentCheck,
     IncidentChecklistItem,
     IncidentCounter,
+    IncidentKind,
     IncidentNote,
+    IncidentNoteKind,
+    IncidentSeverity,
     IncidentStatus,
     IncidentTimelineEntry,
     IncidentTimelineKind,
@@ -66,6 +69,17 @@ def naive_utc(moment: datetime) -> datetime:
     if moment.tzinfo is None:
         return moment
     return moment.astimezone(UTC).replace(tzinfo=None)
+
+
+def _occurrence(moment: datetime) -> datetime:
+    """When it happened, as stored; 422 for a time no due time can be worked out from."""
+    try:
+        stored = naive_utc(moment)
+    except OverflowError:
+        raise AppValidationError("The time of the incident is not usable") from None
+    if stored > reporting.LATEST_OCCURRENCE:
+        raise AppValidationError("The time of the incident is not usable")
+    return stored
 
 
 def _text(value: str | None, message: str) -> str:
@@ -366,8 +380,18 @@ async def list_incidents(
     exercise: bool | None,
     q: str | None,
     pagination: PaginationParams,
+    kind: IncidentKind | None = None,
+    severity: IncidentSeverity | None = None,
+    report_overdue: bool | None = None,
 ) -> tuple[Sequence[Incident], int]:
     query = select(Incident).where(Incident.organisation_id == organisation_id)
+    if kind is not None:
+        query = query.where(Incident.kind == kind.value)
+    if severity is not None:
+        query = query.where(Incident.severity == severity.value)
+    if report_overdue is not None:
+        overdue = reporting.overdue_clause(utc_now())
+        query = query.where(overdue if report_overdue else ~overdue)
     if status is not None:
         query = query.where(Incident.status == status.value)
     if category_id is not None:
@@ -399,7 +423,7 @@ async def create_incident(
     category_id = await _active_category(
         session, organisation_id=organisation_id, category_id=payload.category_id
     )
-    occurred_at = naive_utc(payload.occurred_at) if payload.occurred_at else utc_now()
+    occurred_at = _occurrence(payload.occurred_at) if payload.occurred_at else utc_now()
     incident = Incident(
         organisation_id=organisation_id,
         reference=await _next_reference(
@@ -414,6 +438,10 @@ async def create_incident(
         exercise=payload.exercise,
         status=IncidentStatus.DRAFT.value,
         reported_by=reporter.id,
+        kind=payload.kind.value if payload.kind else None,
+        severity=payload.severity.value if payload.severity else None,
+        immediate_causes=payload.immediate_causes,
+        recurrence=payload.recurrence.value if payload.recurrence else None,
     )
     session.add(incident)
     await session.flush()
@@ -437,9 +465,17 @@ async def update_incident(
     if "occurred_at" in sent:
         if payload.occurred_at is None:
             raise AppValidationError("An incident needs a time")
-        incident.occurred_at = naive_utc(payload.occurred_at)
+        incident.occurred_at = _occurrence(payload.occurred_at)
     if "summary" in sent:
         incident.summary = payload.summary
+    if "kind" in sent:
+        incident.kind = payload.kind.value if payload.kind else None
+    if "severity" in sent:
+        incident.severity = payload.severity.value if payload.severity else None
+    if "immediate_causes" in sent:
+        incident.immediate_causes = payload.immediate_causes
+    if "recurrence" in sent:
+        incident.recurrence = payload.recurrence.value if payload.recurrence else None
     if "airport" in sent:
         incident.airport = payload.airport
     location_changed = False
@@ -707,7 +743,10 @@ async def add_note(
     author: User,
     text: str,
     private: bool,
+    kind: IncidentNoteKind = IncidentNoteKind.NOTE,
 ) -> IncidentNote:
+    """Insert only. ``kind`` is ``note``, or the department's or safety office's
+    comment (never private): a later comment stands above the earlier one."""
     incident = await get_incident(
         session, organisation_id=organisation_id, incident_id=incident_id, lock=True
     )
@@ -718,6 +757,7 @@ async def add_note(
         author_id=author.id,
         text=text,
         private=private,
+        kind=kind.value,
     )
     session.add(note)
     await session.flush()

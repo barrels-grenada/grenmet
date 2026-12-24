@@ -10,7 +10,8 @@ Barrels Grenada owns this organisation module (ADR-0067, #1880). Read the
   commit. Use transitions.move_order for every status change. Service functions
   flush. The router, job or outbox drain commits.
 - Every order POST runs once per person, order and Idempotency-Key (router._once).
-  Store only the order id for a replay, never content. Lines and ticks take no version.
+  Store only the order id for a replay, never content. Lines and ticks take no version;
+  a tick names the `opening` it was made on, because a reopening clears the checklist.
 - history.record writes every step in the same transaction. The reason for sending
   work back lives in its line only, so hiding the line hides it.
 - Copy a photo of another module through photos.request_copies. Never let an order

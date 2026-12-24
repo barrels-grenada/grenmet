@@ -130,6 +130,39 @@ async def test_start_done_open_again_and_drop(
     assert dropped.json()["closed_by_name"]
 
 
+async def test_a_start_is_of_the_action_as_it_was_read(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    action = await _action(async_client, world, log_id, "Repair the fence")
+    url = f"{API}/actions/{action['id']}"
+    headers = world.h(world.writer)
+    seen = {"expected_updated_at": action["updated_at"]}
+
+    given = await async_client.patch(
+        url, headers=world.h(world.owner), json={"team": "Grounds"}
+    )
+    stale = await async_client.post(f"{url}/start", headers=headers, json=seen)
+    assert stale.status_code == 409
+    [row] = (await _list(async_client, world, world.writer))["data"]
+    assert row["state"] == "open"
+
+    seen = {"expected_updated_at": given.json()["updated_at"]}
+    started = await async_client.post(f"{url}/start", headers=headers, json=seen)
+    assert started.json()["state"] == "in_progress"
+    # The answer was lost and the phone sends it again.
+    again = await async_client.post(f"{url}/start", headers=headers, json=seen)
+    assert again.json() == started.json()
+
+    # Closed and opened again: the old start does not start it a second time.
+    entry_id = str(action["id"])
+    await _follow_up(async_client, world, entry_id, world.writer, False)
+    await _follow_up(async_client, world, entry_id, world.writer, True)
+    late = await async_client.post(f"{url}/start", headers=headers, json=seen)
+    assert late.status_code == 409
+
+
 async def test_an_action_stands_in_the_next_handover_until_it_is_closed(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

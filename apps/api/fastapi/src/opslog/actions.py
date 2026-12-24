@@ -409,6 +409,7 @@ async def set_started(
     membership: Membership,
     entry_id: str,
     can_read_private: bool,
+    expected_updated_at: datetime | None = None,
 ) -> OpsLogActionPublic:
     entry = await _locked(
         session,
@@ -417,7 +418,9 @@ async def set_started(
         can_read_private=can_read_private,
     )
     _require_action(entry)
+    # A repeat finds it started and changes nothing, whatever version it names.
     if entry.follow_up_started_at is None:
+        service.require_version(entry, expected_updated_at)
         entry.follow_up_started_at = utc_now()
     await session.flush()
     return await _one(session, entry, membership=membership)

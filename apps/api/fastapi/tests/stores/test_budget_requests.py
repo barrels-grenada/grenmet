@@ -22,6 +22,7 @@ from tests.stores.budget_support import (
     ask,
     asked,
     auth,
+    change,
     general_manager,
     grant,
     manager,
@@ -233,10 +234,11 @@ async def test_a_cancelled_draft_stays_private(
             async_client, boss, draft["id"], "return", note="Add a quotation"
         )
         assert sent_back.status_code == 200, sent_back.text
-        changed = await async_client.patch(
-            f"{API}/budget-requests/{draft['id']}",
-            headers=auth(user),
-            json={**BODY, "details": "Never sent"},
+        changed = await change(
+            async_client,
+            user,
+            draft["id"],
+            {**BODY, "details": "Never sent"},
         )
         assert changed.status_code == 200, changed.text
     cancelled = await act(async_client, user, draft["id"], "cancel")
@@ -277,9 +279,7 @@ async def test_a_change_without_a_currency_keeps_the_one_of_the_draft(
     body = {key: value for key, value in BODY.items() if key != "currency"}
     if sent:
         body["currency"] = sent
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{draft['id']}", headers=auth(user), json=body
-    )
+    changed = await change(async_client, user, draft["id"], body)
     assert changed.status_code == 200, changed.text
     assert changed.json()["currency"] == kept
     assert (await read(async_client, user, draft["id"])).json()["currency"] == kept
@@ -293,19 +293,18 @@ async def test_a_draft_can_be_changed_and_a_submitted_request_cannot(
 ) -> None:
     user = await requester(db_async)
     draft = await asked(async_client, user)
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{draft['id']}",
-        headers=auth(user),
-        json={**BODY, "item": "Stacking chairs", "requested_amount_minor": 90_00},
+    changed = await change(
+        async_client,
+        user,
+        draft["id"],
+        {**BODY, "item": "Stacking chairs", "requested_amount_minor": 90_00},
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["item"] == "Stacking chairs"
     assert changed.json()["balance_minor"] == 410_00
 
     assert (await act(async_client, user, draft["id"], "submit")).status_code == 200
-    again = await async_client.patch(
-        f"{API}/budget-requests/{draft['id']}", headers=auth(user), json=BODY
-    )
+    again = await change(async_client, user, draft["id"], BODY)
     assert again.status_code == 409
 
 
@@ -317,9 +316,7 @@ async def test_only_the_person_who_asks_can_change_submit_or_cancel(
     created = await asked(async_client, user, submit=True)
     draft = await asked(async_client, user)
 
-    patch = await async_client.patch(
-        f"{API}/budget-requests/{draft['id']}", headers=auth(colleague), json=BODY
-    )
+    patch = await change(async_client, colleague, draft["id"], BODY)
     # A colleague cannot even see another person's draft.
     assert patch.status_code == 404
     assert (

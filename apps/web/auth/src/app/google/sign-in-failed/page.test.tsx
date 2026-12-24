@@ -58,10 +58,10 @@ describe("Google sign-in failed page", () => {
     await renderReason("no-account");
     expect(
       screen.getByRole("link", { name: "Create an account with email" })
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/?ask=1");
     expect(
       screen.getByRole("link", { name: "Sign in with email" })
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/?ask=1");
     expect(
       screen.getByRole("link", { name: "Try Google again" })
     ).toHaveAttribute("href", "/google/start");

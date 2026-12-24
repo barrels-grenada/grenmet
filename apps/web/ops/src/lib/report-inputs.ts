@@ -69,7 +69,7 @@ export const newActionSchema = z.object({
 export type NewAction = z.output<typeof newActionSchema>;
 
 export const changeActionSchema = z.discriminatedUnion("change", [
-  z.object({ change: z.literal("start") }),
+  z.object({ change: z.literal("start"), version }),
   z.object({ change: z.literal("done"), version }),
   z.object({ change: z.literal("reopen"), version }),
   z.object({

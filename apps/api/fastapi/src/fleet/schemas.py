@@ -116,6 +116,9 @@ class KeyStep(Phone):
 
 class TakeBack(KeyStep):
     loan_id: UUID
+    #: ``custody_id`` of the key as the page showed it: within one loan the key can pass
+    #: to somebody else, and the desk takes it back from the person it saw.
+    custody_id: UUID
 
 
 class Issue(KeyStep):
@@ -166,6 +169,9 @@ class KeyPublic(Holder):
     vehicle_id: UUID | None
     status: KeyStatus
     loan_id: UUID | None
+    custody_id: UUID | None = Field(
+        description="The movement that gave the key to its present holder"
+    )
     offered_to: UUID | None
     offered_at: UtcDateTime | None
     offer_id: UUID | None

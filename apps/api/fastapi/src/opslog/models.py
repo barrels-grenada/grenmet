@@ -493,3 +493,21 @@ class OpsLogProjectNote(Base):
     risk: Mapped[str | None] = mapped_column(String(500))
     author_id: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class OpsLogCategoryFollower(Base):
+    """A member who wants to hear about new entries under a category."""
+
+    __tablename__ = "category_follower"
+    __table_args__ = ({"schema": SCHEMA},)
+
+    category_id: Mapped[str] = mapped_column(
+        String(100),
+        ForeignKey(f"{SCHEMA}.category.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

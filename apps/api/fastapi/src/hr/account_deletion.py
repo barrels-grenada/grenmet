@@ -11,7 +11,19 @@ from datetime import datetime
 from functools import partial
 from typing import Any
 
-from sqlalchemy import String, cast, delete, literal, select, update
+from sqlalchemy import (
+    ColumnElement,
+    String,
+    cast,
+    delete,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    tuple_,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.account_deletion import AccountDeletion, AfterAccessEnds
@@ -29,6 +41,42 @@ async def on_account_deleted(
     return clear
 
 
+def _about_requests_of(user_id: uuid.UUID) -> ColumnElement[bool]:
+    """The notices about what this person sent for approval.
+
+    A pay period can be sent by one person, returned, and sent again by another. Each
+    sending is a workflow instance of its own, and its notices are those from its start
+    until the next one of the same record starts."""
+    from src.hr.workflow.models import WorkflowInstance
+    from src.notifications.models import Notification
+
+    record = (WorkflowInstance.entity_type, WorkflowInstance.entity_id)
+    theirs = select(*record).where(WorkflowInstance.requested_by_user_id == user_id)
+    sent = (
+        select(
+            WorkflowInstance.entity_type,
+            cast(WorkflowInstance.entity_id, String).label("entity_id"),
+            WorkflowInstance.requested_by_user_id.label("sender"),
+            WorkflowInstance.created_at.label("since"),
+            func.lead(WorkflowInstance.created_at)
+            .over(
+                partition_by=record,
+                order_by=(WorkflowInstance.created_at, WorkflowInstance.id),
+            )
+            .label("until"),
+        )
+        .where(tuple_(*record).in_(theirs))
+        .subquery()
+    )
+    return exists().where(
+        sent.c.sender == user_id,
+        sent.c.entity_type == Notification.entity_type,
+        sent.c.entity_id == Notification.entity_id,
+        sent.c.since <= Notification.created_at,
+        or_(sent.c.until.is_(None), Notification.created_at < sent.c.until),
+    )
+
+
 async def _forget_in_notices(session: AsyncSession, user_id: uuid.UUID) -> None:
     """The notices that approvers, colleagues and HR officers got about the person's
     requests and papers name the person. They stay, and lose their words."""
@@ -36,15 +84,12 @@ async def _forget_in_notices(session: AsyncSession, user_id: uuid.UUID) -> None:
     from src.hr.documents.models import EmployeeDocument
     from src.hr.parking.models import ParkingPermit
     from src.hr.training.models import TrainingRecord
-    from src.hr.workflow.models import WorkflowInstance
-    from src.notifications.named_people import forget_person
+    from src.notifications.named_people import about_records, forget_person
 
     await forget_person(
         session,
         event_keys=notifications.NAME_THE_REQUESTER,
-        records=select(
-            WorkflowInstance.entity_type, cast(WorkflowInstance.entity_id, String)
-        ).where(WorkflowInstance.requested_by_user_id == user_id),
+        about=_about_requests_of(user_id),
     )
     owned: tuple[tuple[str, str, Any], ...] = (
         ("document.expiring", "employee_document", EmployeeDocument),
@@ -55,8 +100,10 @@ async def _forget_in_notices(session: AsyncSession, user_id: uuid.UUID) -> None:
         await forget_person(
             session,
             event_keys=(event_key,),
-            records=select(literal(entity_type), cast(model.id, String)).where(
-                model.user_id == user_id
+            about=about_records(
+                select(literal(entity_type), cast(model.id, String)).where(
+                    model.user_id == user_id
+                )
             ),
         )
 

@@ -125,17 +125,17 @@ async def test_a_merge_into_an_unlinked_contact_carries_the_handle(
 
 
 @pytest.mark.asyncio
-async def test_a_new_account_link_clears_the_former_handle(
+async def test_a_former_handle_is_never_beside_an_account_link(
     db_async: AsyncSession,
 ) -> None:
-    """A later verified account with the same email takes the contact. The deleted
-    account's handle must not stay beside the new link (CodeRabbit on #2092)."""
+    """The contact of a deleted account keeps its handle and is not linked to a later
+    account with the same email (#2092)."""
     org = (await make_org(db_async, f"Relink {uuid.uuid4().hex[:6]}")).id
     buyer = await make_user(db_async)
     contact = await contacts_service.upsert_contact(
         db_async, org, email=buyer.email, source="bookings"
     )
-    contact.former_user_id = uuid.uuid4()
+    handle = contact.former_user_id = uuid.uuid4()
     await db_async.commit()
 
     linked = await contacts_service.link_verified_account(
@@ -143,6 +143,6 @@ async def test_a_new_account_link_clears_the_former_handle(
     )
     await db_async.commit()
 
-    assert linked is True
-    assert contact.user_id == buyer.id
-    assert contact.former_user_id is None
+    assert linked is False
+    assert contact.user_id is None
+    assert contact.former_user_id == handle

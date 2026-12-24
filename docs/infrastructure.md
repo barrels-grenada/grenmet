@@ -227,7 +227,10 @@ docker exec -i grenmet-db-1 psql -U "$POSTGRES_USER" -d restore_test -c "\dt"
 docker exec -i grenmet-db-1 dropdb -U "$POSTGRES_USER" restore_test
 ```
 
-For a real production restore, stop dependent app containers first, restore to the exact target database, then run readiness checks and application smoke tests before reopening the service.
+### Restore a live database
+
+One order, with every command: [put a backup back into the live database](operations/restore-live.md).
+It restores into a new volume, never into the live one.
 
 ## Access Review
 

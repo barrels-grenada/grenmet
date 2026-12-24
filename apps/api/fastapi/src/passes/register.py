@@ -17,6 +17,7 @@ DOMAIN = Domain(
         "src.passes.expiry",
     ),
     account_deletion=("src.passes.account_deletion:on_account_deleted",),
+    personal_data="src.passes.personal_data:about",
     jobs=(WorkerJob("src.passes.jobs:process_pass_expiry", cron={"minute": {0}}),),
     permissions=(
         PermissionDef(

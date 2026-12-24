@@ -11,9 +11,10 @@ publishes it with ``private`` true, which tells a consumer to drop the entry.
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import integration_events
+from src import integration_events, outbox
 from src.models import BaseModel
 
+from .messages import CATEGORY_ENTRY_TOPIC
 from .models import OpsLogEntry
 from .register import ENTRY_POSTED, ENTRY_UPDATED, PUBLISHER
 
@@ -45,6 +46,14 @@ async def publish_entry_posted(session: AsyncSession, entry: OpsLogEntry) -> Non
         key=entry.id,
         organisation_id=entry.organisation_id,
     )
+    if entry.category_id is not None:
+        await outbox.enqueue(
+            session,
+            topic=CATEGORY_ENTRY_TOPIC,
+            organisation_id=entry.organisation_id,
+            dedupe_key=entry.id,
+            payload={"entry_id": entry.id, "category_id": entry.category_id},
+        )
 
 
 async def publish_entry_updated(session: AsyncSession, entry: OpsLogEntry) -> None:

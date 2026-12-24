@@ -111,6 +111,7 @@ def test_json_routes_declare_response_models_and_metadata() -> None:
 
 
 MAP_TYPE_EXEMPTIONS = {
+    "src.auth.schemas.PersonalExportSection.rows": "rows of plain values whose fields differ per section; each domain's personal_data.py names its own",
     "src.cap.schemas.CapAuditEventPublic.payload": "audit payload is versioned opaque event data",
     "src.cap.schemas.CapEventIconShape.attributes": "SVG attribute name to value for a vendored OCHA icon element; values are plain strings",
     "src.hr.payroll.schemas.PayrollExportSettingsPublic.gl_accounts": "GL account code per fixed journal key; keys validated against payslips.GL_KEYS",

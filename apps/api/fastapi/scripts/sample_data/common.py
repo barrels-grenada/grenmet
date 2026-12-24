@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.sql.dml import Insert
 
-from src.auth.models import User
+from src.auth.models import User, UserRoleAssignment
 from src.auth.schemas import UserCreate
 from src.auth.service import create_user
 from src.utils.datetime import utc_now
@@ -186,6 +186,32 @@ async def one_run_at_a_time(session: AsyncSession) -> AsyncIterator[None]:
             await connection.commit()
 
 
+async def _is_untouched(
+    session: AsyncSession, user: User, expected: tuple[str, str, str, str]
+) -> bool:
+    """Whether ``user`` is still the account ``sample_user`` made: nobody's, no rights.
+
+    Nobody receives mail at the address or knows the password, so a confirmed address
+    without any sign-in is what this seed leaves behind and a person does not.
+    """
+    held = (user.email, user.username, user.first_name, user.last_name)
+    granted = await session.scalar(
+        select(UserRoleAssignment.id).where(UserRoleAssignment.user_id == user.id)
+    )
+    return (
+        held == expected
+        and user.is_active
+        and user.email_verified_at is not None
+        and user.last_login_at is None
+        and user.phone_e164 is None
+        and not user.registration_pending
+        and not user.is_superuser
+        and user.cms_access == "none"
+        and not user.roles
+        and granted is None
+    )
+
+
 async def sample_user(
     session: AsyncSession, key: str, first_name: str, last_name: str, result: SeedResult
 ) -> User:
@@ -194,14 +220,29 @@ async def sample_user(
     It gets no role, so it never becomes a recipient of duty or staff mail.
     """
     email = f"sample-{key}@{EMAIL_DOMAIN}"
-    user = await session.scalar(select(User).where(func.lower(User.email) == email))
-    if user is not None:
-        return user
+    username = "sample_" + key.replace("-", "_")
+    held = list(
+        await session.scalars(
+            select(User).where(
+                (func.lower(User.email) == email)
+                | (func.lower(User.username) == username)
+            )
+        )
+    )
+    if held:
+        expected = (email, username, first_name, last_name)
+        if len(held) > 1 or not await _is_untouched(session, held[0], expected):
+            raise SampleSeedRefusedError(
+                f"The address {email} or the username {username} belongs to an account "
+                "this seed did not make, or somebody has changed that account since. "
+                "Look at it in the staff admin: samples are signed with its name"
+            )
+        return held[0]
     user = await create_user(
         session=session,
         user_create=UserCreate(
             email=email,
-            username="sample_" + key.replace("-", "_"),
+            username=username,
             password=secrets.token_urlsafe(24),
             first_name=first_name,
             last_name=last_name,

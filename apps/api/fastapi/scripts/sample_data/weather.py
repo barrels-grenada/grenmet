@@ -10,8 +10,8 @@ What keeps each kind inside the system:
 * **Forecasts** are published, so the public site and GMS Pro have something to show.
   The one mail that quotes a forecast is the daily newsletter, and it leaves out every
   forecast that starts with the SAMPLE mark (``src/forecasts/newsletter_source.py``). A
-  forecast somebody else published for the same day is left to stand alone. While
-  somebody else's evening forecast runs, no sample of today is published over it.
+  real forecast keeps its place: no sample is published for a day that has a real land
+  forecast, nor while a real evening forecast runs (``_makes_way``).
 * **Bulletins and the tropical outlook** are drafts.
 * **Warnings** are drafts with the CAP status Exercise. Publishing is what queues mail,
   push, webhook and WIS2 deliveries, and the seed never submits or publishes.
@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID, uuid5
 
 from pydantic import ValidationError
-from sqlalchemy import bindparam, select, text
+from sqlalchemy import select, text
 
 from scripts.rehearse_observation_day import STATION, made_up_hour
 from src import advisory_snapshot
@@ -41,10 +41,11 @@ from src.eregister.schemas import RegisterObservationCreate
 from src.exceptions import AppException
 from src.forecasts.newsletter_source import SAMPLE_MARK
 from src.hazard_library.levels import GmsColour, GmsProduct, severity_for
+from src.product_values import ISSUE_HOURS
 from src.utils.timezones import GRENADA
 from src.wxproducts import database as products_database
+from src.wxproducts import published_source, validation
 from src.wxproducts import service as products_service
-from src.wxproducts import validation
 from src.wxproducts.config import wxproducts_settings
 from src.wxproducts.exceptions import RevisionConflict
 from src.wxproducts.schemas import ProductWrite, ProductWriteAdapter
@@ -62,11 +63,14 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from src.auth.models import User
+    from src.published_products import PublishedIssue
 
 #: Fixed, so the same item has the same id on every run and every machine.
 NAMESPACE: Final = UUID("5e1a2f0c-7d1b-4c57-9a3e-0d6a5b7c1e24")
 MARK: Final = f"{SAMPLE_MARK}, not real weather."
 READING_NOTE: Final = "SAMPLE DATA: made-up values, not an observation."
+#: What ``seed_products`` publishes; the rest are drafts.
+FORECAST_KINDS: Final = (*ISSUE_HOURS, "marine-forecast")
 #: UTC days before today that get readings, oldest first; yesterday and the day before
 #: stay empty.
 READING_DAYS: Final = tuple(range(9, 2, -1))
@@ -337,7 +341,8 @@ def read_evening(raw: str) -> dict[str, str]:
     """The values of one evening forecast from a private JSON file, marked as a sample.
 
     Such a file may hold text the Met Service wrote, so it never enters the repository
-    and no message repeats it. It is checked in full here, before anything is written.
+    and no message repeats it. It is checked in full here, before anything is written, and
+    the checked values are the ones that are saved.
     """
     try:
         values = json.loads(raw)
@@ -347,9 +352,17 @@ def read_evening(raw: str) -> dict[str, str]:
         isinstance(value, str) for value in values.values()
     ):
         raise SampleSeedRefusedError("The evening file must hold one object of texts")
+    if not all(_storable(value) for value in values.values()):
+        raise SampleSeedRefusedError(
+            "The evening file is not a forecast that can be saved: it holds a "
+            "character the database refuses"
+        )
     for key in ("summary", *(f"day{number}Weather" for number in range(1, 5))):
         values[key] = f"{MARK} {values.get(key, '').removeprefix(MARK).strip()}"
+    complete: dict[str, str] = {}
     try:
+        # As given first: completing a value can replace one that is too long to save.
+        _product("evening-file", "evening", values)
         complete = validation.normalize("evening", values, forecaster="Sample")
         errors = validation.validate(_product("evening-file", "evening", complete))
     except (ValidationError, ValueError) as error:
@@ -358,7 +371,15 @@ def read_evening(raw: str) -> dict[str, str]:
         raise SampleSeedRefusedError(
             f"The evening file is not a forecast that can be saved: {'; '.join(errors)}"
         ) from None
-    return values
+    return complete
+
+
+def _storable(value: str) -> bool:
+    """PostgreSQL refuses a NUL in JSON, and half a surrogate pair is not UTF-8."""
+    try:
+        return b"\0" not in value.encode()
+    except UnicodeEncodeError:
+        return False
 
 
 async def seed_evening(
@@ -371,11 +392,24 @@ async def seed_evening(
     now = datetime.now(UTC)
     day = date.fromisoformat(values["issuedAt"][:10])
     async with weather:
-        if await _published_by_others(
-            weather, "evening", day, now, own=_evenings(now) | _evening_files(now)
-        ):
+        running = await _in_force(weather, now)
+        name = f"evening-file:{day}"
+        if any(issue.id == sample_id(name) for issue in running):
+            return
+        if _makes_way("evening", day, [i for i in running if not _is_sample(i, now)]):
+            result.skipped.append(f"{name}: a real forecast is already published")
+            return
+        newer = [
+            _day_of(issue)
+            for issue in running
+            if issue.kind == "evening" and _day_of(issue) > day.isoformat()
+        ]
+        if newer:
+            # Only another sample gets here. Publishing would leave the private text in
+            # the database for good, on a page nobody sees.
             result.skipped.append(
-                f"evening-file:{day}: another evening forecast is already published"
+                f"{name}: the sample evening forecast of {max(newer)} would hide it. "
+                "Withdraw that one at the forecast desk, then run this again"
             )
             return
         author = await _author(session, result)
@@ -384,25 +418,70 @@ async def seed_evening(
             author,
             result,
             kind="evening",
-            name=f"evening-file:{day}",
+            name=name,
             values=values,
             action="publish",
             advisories=await advisory_snapshot.capture(session, weather),
         )
 
 
-def _days(now: datetime) -> list[date]:
-    """The issue days whose evening forecast can still be running, and tomorrow."""
+def _is_sample(issue: PublishedIssue, now: datetime) -> bool:
+    """One of the seed's own forecasts, for as long as it still says so.
+
+    A forecaster who takes over a sample and removes the mark has made it a real one.
+    """
     today = now.astimezone(GRENADA).date()
-    return [today - timedelta(days=back) for back in range(-1, 7)]
+    own = {
+        sample_id(f"{name}:{today - timedelta(days=back)}")
+        for back in range(7)
+        for name in ("evening-file", *(f"forecast:{kind}" for kind in FORECAST_KINDS))
+    }
+    says = issue.values.get("summary") or issue.values.get("synopsis", "")
+    return issue.id in own and says.startswith(SAMPLE_MARK)
 
 
-def _evenings(now: datetime) -> set[UUID]:
-    return {sample_id(f"forecast:evening:{day}") for day in _days(now)}
+def _day_of(issue: PublishedIssue) -> str:
+    return issue.values.get("issuedAt", "")[:10]
 
 
-def _evening_files(now: datetime) -> set[UUID]:
-    return {sample_id(f"evening-file:{day}") for day in _days(now)}
+async def _in_force(weather: AsyncSession, now: datetime) -> list[PublishedIssue]:
+    """The forecasts the public pages can show between now and midnight.
+
+    The same rule as those pages decides it, so a stored forecast without an end time
+    counts here exactly when it counts there. The evening is asked for as well because a
+    forecast can be published before its issue hour.
+    """
+    tonight = datetime.combine(
+        now.astimezone(GRENADA).date(), time(23, 59), tzinfo=GRENADA
+    )
+    found = {
+        product.id: product
+        for at in (now, tonight)
+        for product in await products_service.list_published_products(
+            weather, None, now=at
+        )
+    }
+    await weather.rollback()
+    return [
+        published_source.issue(product)
+        for product in found.values()
+        if product.kind in FORECAST_KINDS
+    ]
+
+
+def _makes_way(kind: str, day: date, real: list[PublishedIssue]) -> bool:
+    """Whether a sample would take the place of one of the ``real`` forecasts.
+
+    The public page shows the newest land forecast of a day whatever its kind, and the
+    four days after it from the newest evening forecast, which runs until the fifth.
+    """
+    if kind not in ISSUE_HOURS:
+        return any(issue.kind == kind for issue in real)
+    return any(
+        issue.kind == "evening"
+        or (issue.kind in ISSUE_HOURS and _day_of(issue) == day.isoformat())
+        for issue in real
+    )
 
 
 async def seed_products(
@@ -419,24 +498,22 @@ async def seed_products(
     due += [(kind, today) for kind in ("marine-forecast", "morning", "midday")]
     due += [("evening", today)]
     async with weather:
-        real_evening = await _published_by_others(
-            weather, "evening", today, now, own=_evenings(now) | _evening_files(now)
-        )
+        running = await _in_force(weather, now)
+        real = [issue for issue in running if not _is_sample(issue, now)]
+        files = {
+            sample_id(f"evening-file:{today - timedelta(days=back)}")
+            for back in range(7)
+        }
+        file_runs = any(issue.id in files for issue in running)
         for kind, day in due:
-            if kind in ("morning", "midday") and real_evening:
+            if _makes_way(kind, day, real):
                 result.skipped.append(
-                    f"forecast:{kind}:{day}: it would replace today in the evening "
-                    "forecast that is running"
+                    f"forecast:{kind}:{day}: a real forecast would lose its place to it"
                 )
                 continue
-            own = (
-                _evenings(now)
-                if kind == "evening"
-                else {sample_id(f"forecast:{kind}:{day}")}
-            )
-            if await _published_by_others(weather, kind, day, now, own=own):
+            if kind == "evening" and file_runs:
                 result.skipped.append(
-                    f"forecast:{kind}:{day}: one is already published"
+                    f"forecast:{kind}:{day}: the one from the evening file is running"
                 )
                 continue
             await _write(
@@ -459,34 +536,6 @@ async def seed_products(
                 values=values,
                 action="draft",
             )
-
-
-async def _published_by_others(
-    weather: AsyncSession, kind: str, day: date, now: datetime, *, own: set[UUID]
-) -> bool:
-    """Whether a forecast that is not one of ``own`` already speaks for ``day``.
-
-    An evening forecast runs for five days and a newer one replaces it on the public
-    site, so any that is still running counts, whatever its day.
-    """
-    found = await weather.scalar(
-        text(
-            "SELECT 1 FROM authored_products WHERE kind = :kind"
-            " AND id NOT IN :own AND published IS NOT NULL"
-            " AND (left(published -> 'values' ->> 'issuedAt', 10) = :day"
-            " OR (kind = 'evening' AND published -> 'values' ->> 'validTo' > :now))"
-            " LIMIT 1"
-        ).bindparams(bindparam("own", expanding=True)),
-        {
-            "kind": kind,
-            "own": list(own),
-            "day": day.isoformat(),
-            # Stored times are Grenada wall-clock text of this one shape, so they sort.
-            "now": f"{now.astimezone(GRENADA):%Y-%m-%dT%H:%M}",
-        },
-    )
-    await weather.rollback()
-    return found is not None
 
 
 def _product(

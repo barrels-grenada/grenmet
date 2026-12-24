@@ -82,9 +82,7 @@ async def run(*, apply: bool, only: Sequence[str], evening: str | None = None) -
     if not apply:
         plan = {name: area.plan() for name, area in chosen.items()}
         if forecast is not None:
-            plan["evening-file"] = [
-                f"an evening forecast of {forecast.get('issuedAt')}"
-            ]
+            plan["evening-file"] = [f"an evening forecast of {forecast['issuedAt']}"]
         sys.stdout.write(json.dumps({"dry_run": True, "would_add": plan}, indent=2))
         sys.stdout.write("\n")
         return 0

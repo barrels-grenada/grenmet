@@ -292,6 +292,28 @@ async def test_a_form_somebody_else_decided_in_part_is_reported(
     assert "still waits for a decision" in line
 
 
+async def test_a_form_that_waits_after_both_decisions_is_reported(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As when the department has one approval step more: here the last one is lost."""
+    real = workflow_service.apply_workflow_action
+
+    async def lose_the_last(**kwargs: Any) -> object:
+        if kwargs["current_user"].username.endswith("alma"):
+            return None
+        return await real(**kwargs)
+
+    monkeypatch.setattr(workflow_service, "apply_workflow_action", lose_the_last)
+    result = await load(db_async)
+    waiting = await db_async.scalar(
+        select(func.count())
+        .select_from(WorkflowInstance)
+        .where(WorkflowInstance.status == WorkflowStatus.PENDING)
+    )
+    assert waiting
+    assert len(result.skipped) == waiting
+
+
 async def test_conflicting_approval_steps_are_reported_and_nothing_is_kept(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

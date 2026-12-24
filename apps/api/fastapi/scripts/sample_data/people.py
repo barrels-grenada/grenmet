@@ -489,6 +489,9 @@ async def _leave(
         ),
     )
     await _decide(session, staff, request.workflow_instance_id, leave.decisions)
+    await _report_waiting(
+        session, request.workflow_instance_id, f"leave:{leave.who}", result
+    )
     result.created.append(f"leave:{leave.who} ({leave.reason})")
 
 
@@ -503,14 +506,22 @@ async def _finish(
     """A form of an earlier run: add what is missing, or report that it waits."""
     if await _decide(session, staff, workflow_id, decisions):
         result.created.append(f"{name} (missing decisions)")
-    elif workflow_id is not None and await session.scalar(
+    await _report_waiting(session, workflow_id, name, result)
+
+
+async def _report_waiting(
+    session: AsyncSession, workflow_id: UUID | None, name: str, result: SeedResult
+) -> None:
+    """The daily reminders tell real HR staff about a form that waits."""
+    if workflow_id is not None and await session.scalar(
         select(WorkflowInstance.id).where(
             WorkflowInstance.id == workflow_id,
             WorkflowInstance.status == WorkflowStatus.PENDING,
         )
     ):
         result.skipped.append(
-            f"{name}: somebody else decided a part, and it still waits for a decision"
+            f"{name}: it still waits for a decision. Somebody else decided a part, or "
+            "the department has more approval steps than the samples know"
         )
 
 
@@ -637,6 +648,9 @@ async def _absences(
             ),
         )
         await _decide(session, staff, report.workflow_instance_id, decisions)
+        await _report_waiting(
+            session, report.workflow_instance_id, f"absence:{who}", result
+        )
         result.created.append(f"absence:{who} ({text})")
 
 
@@ -689,6 +703,9 @@ async def _status_reports(
             ),
         )
         await _decide(session, staff, report.workflow_instance_id, decisions)
+        await _report_waiting(
+            session, report.workflow_instance_id, "status-report", result
+        )
         state = "draft" if draft else "approved"
         result.created.append(f"status-report:{day} ({state})")
 

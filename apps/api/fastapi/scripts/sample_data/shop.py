@@ -28,7 +28,7 @@ from src.commerce.schemas import (
     SaleLineCreate,
 )
 from src.organisations import service as organisations
-from src.organisations.models import OrganisationApp, PlatformOrganisation
+from src.organisations.models import PlatformOrganisation
 from src.salesbus import service as salesbus
 from src.salesbus.constants import VisitOutcome
 from src.salesbus.models import SalesbusRoute
@@ -56,6 +56,8 @@ SHOPKEEPER: Final[Account] = ("shopkeeper", "Sample", "Shopkeeper")
 APP_KEYS: Final = (APP_KEY, "shopkeeper", "salesbus")
 SLUG: Final = "sample-corner-shop"
 ROUTE: Final = "Sample south route"
+#: Never driven by the seed: a tester with the driver role can start its run.
+FREE_ROUTE: Final = "Sample north route"
 STOPS: Final = ("Sample Mini Mart", "Sample Beach Bar", "Sample Bakery")
 #: Name, counted in, price in cents (EC$), units in a case or None.
 PRODUCTS: Final = (
@@ -75,6 +77,7 @@ def plan() -> list[str]:
         f"business '{NAME}' with {len(PRODUCTS)} priced products",
         f"today: {len(SALES)} cash sales, and a run of '{ROUTE}' with two of "
         f"{len(STOPS)} stops done",
+        f"'{FREE_ROUTE}', which a tester can drive",
     ]
 
 
@@ -212,26 +215,34 @@ async def _sales(
             result.created.append(f"sale:{today}:{number}")
 
 
-async def _route(
-    session: AsyncSession, keeper: UserId, units: list[ProductUnit], result: SeedResult
-) -> None:
+async def _route_id(
+    session: AsyncSession, keeper: UserId, name: str, result: SeedResult
+) -> UUID:
     held = await session.scalar(
         select(SalesbusRoute.id).where(
             SalesbusRoute.organisation_id == ORGANISATION_ID,
-            SalesbusRoute.name == ROUTE,
+            SalesbusRoute.name == name,
         )
     )
-    if held is None:
-        made = await salesbus.create_route(
-            session,
-            organisation_id=ORGANISATION_ID,
-            actor_id=keeper,
-            payload=SalesbusRouteCreate(
-                name=ROUTE, stops=[SalesbusStopCreate(label=label) for label in STOPS]
-            ),
-        )
-        held = made.route.id
-        result.created.append(f"route:{ROUTE}")
+    if held is not None:
+        return held
+    made = await salesbus.create_route(
+        session,
+        organisation_id=ORGANISATION_ID,
+        actor_id=keeper,
+        payload=SalesbusRouteCreate(
+            name=name, stops=[SalesbusStopCreate(label=label) for label in STOPS]
+        ),
+    )
+    result.created.append(f"route:{name}")
+    return made.route.id
+
+
+async def _route(
+    session: AsyncSession, keeper: UserId, units: list[ProductUnit], result: SeedResult
+) -> None:
+    await _route_id(session, keeper, FREE_ROUTE, result)
+    held = await _route_id(session, keeper, ROUTE, result)
     run, created = await salesbus.start_run(
         session, organisation_id=ORGANISATION_ID, actor_id=keeper, route_id=held
     )

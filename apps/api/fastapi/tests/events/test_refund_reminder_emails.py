@@ -426,8 +426,11 @@ async def test_reminder_and_order_confirmation_take_different_paths(
     db_async: AsyncSession,
     events_db: SessionFactory,
     monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
     environment: str,
 ) -> None:
+    """The buyers of the demo on staging are made-up people at example.com. They get the
+    receipt that they asked for, and no reminder, however often the job runs."""
     from src.notifications.models import OutboundEmail
 
     monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
@@ -435,13 +438,22 @@ async def test_reminder_and_order_confirmation_take_different_paths(
     monkeypatch.setattr(
         notification_settings, "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS", ""
     )
-    await _rsvp_shop(db_async, events_db, NOW + timedelta(hours=10))
+    _, buyer = await _rsvp_shop(db_async, events_db, NOW + timedelta(hours=10))
+    await db_async.execute(
+        update(User).where(User.id == buyer).values(email="demo-buyer1@example.com")
+    )
+    await db_async.commit()
     assert await _run(db_async) == 1
+    assert await _run(db_async, NOW + timedelta(hours=1)) == 0
     await outbox.drain(db_async, only_topics={"email.send"})
     rows = list(await db_async.scalars(select(OutboundEmail)))
     [reminder] = [row for row in rows if row.subject.startswith("Reminder:")]
     [receipt] = [row for row in rows if row.subject.startswith("Your tickets for")]
     assert receipt.status == "sent"
+    assert reminder.to_email == "demo-buyer1@example.com"
+    left = [mail["subject"] for mail in request.getfixturevalue("sent_emails")]
+    reminded = [subject for subject in left if subject.startswith("Reminder:")]
+    assert len(reminded) == (1 if environment == "production" else 0)
     if environment == "production":
         assert reminder.status == "sent"
     else:

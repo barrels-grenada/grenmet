@@ -64,6 +64,7 @@ from src.hr.read_sign.models import (
 from src.hr.signatures.models import SavedSignature, SignedDocument
 from src.hr.workflow.models import WorkflowInstance, WorkflowTemplate
 from src.idempotency import IdempotencyKey
+from src.inspections.models import Inspection, Template, TemplateVersion
 from src.notifications import notices, outbox_handlers
 from src.notifications.models import EmailSuppression, Notification, OutboundEmail
 from src.organisations.models import (
@@ -74,6 +75,7 @@ from src.organisations.models import (
     new_membership_id,
 )
 from src.outbox import Outbox
+from src.passes.models import AccessPass
 from src.requests.models import FoundItem, RequestEvent, SenderRequest
 from src.rewards_social.models import LeaderboardOptIn
 from src.staff.models import EmploymentRecord
@@ -240,6 +242,54 @@ async def _notices_of_others(
                 body=body,
             )
         )
+
+
+async def _airport_records(
+    session: AsyncSession, m: Marker, user_id: uuid.UUID, org_id: str
+) -> None:
+    """A request for an airport pass, and an inspection the person signed."""
+    now = utc_now()
+    template = Template(organisation_id=org_id, name="Apron walk", created_by=user_id)
+    session.add_all(
+        [
+            template,
+            AccessPass(
+                organisation_id=org_id,
+                applicant_id=user_id,
+                applicant_name=m.text("passes.access_pass.applicant_name"),
+                company=m.text("passes.access_pass.company"),
+                phone=m.phone("passes.access_pass.phone"),
+                note=m.text("passes.access_pass.note"),
+                reason=m.text("passes.access_pass.reason"),
+                action="new",
+                level_code="green",
+                level="Green",
+                agreed_at=now,
+            ),
+        ]
+    )
+    await session.flush()
+    version = TemplateVersion(
+        organisation_id=org_id, template_id=template.id, number=1, sections=[]
+    )
+    session.add(version)
+    await session.flush()
+    session.add(
+        Inspection(
+            organisation_id=org_id,
+            client_key=uuid.uuid4().hex,
+            template_id=template.id,
+            template_version_id=version.id,
+            status="finished",
+            started_by=user_id,
+            began_at=now,
+            finished_by=user_id,
+            finished_at=now,
+            ended_at=now,
+            signature_name=m.text("inspections.inspection.signature_name"),
+        )
+    )
+    await session.flush()
 
 
 async def seed_person(session: AsyncSession) -> Person:
@@ -860,6 +910,7 @@ async def seed_person(session: AsyncSession) -> Person:
     )
     await session.flush()
     await _notices_of_others(session, m, user, department.id)
+    await _airport_records(session, m, user_id, org_id)
 
     # Audit rows that copy a value of the person.
     audit_rows = [

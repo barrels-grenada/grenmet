@@ -214,6 +214,10 @@ ignore = [
 # Tests: hardcoded test secrets/URLs are expected.
 "tests/*.py" = ["S105", "S106", "S107", "S108"]
 
+[tool.ruff.lint.isort]
+# The HTTP library, not our domain `src/requests`: that one is imported as `src.requests`.
+known-third-party = ["requests"]
+
 [tool.ruff.lint.pyupgrade]
 # Preserve types, even if a file imports `from __future__ import annotations`.
 keep-runtime-typing = true

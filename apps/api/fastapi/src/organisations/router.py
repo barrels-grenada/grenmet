@@ -402,7 +402,8 @@ async def list_issued_grants(
     status_code=http_status.HTTP_201_CREATED,
     summary="Grant a role bundle to a member",
     description=(
-        "You must hold every permission in the bundle and its product's "
+        "Grant-only roles require an owner with two-step sign-in instead of the bundle. "
+        "Otherwise you must hold every permission in the bundle and its product's "
         "team-manage permission, you cannot change your own roles (403), and the "
         "grant cannot outlast your own access (422). `expires_at` is UTC and must "
         "be in the future. 409 when the member already holds the role or another "
@@ -416,6 +417,7 @@ async def grant_member_role(
     context: EventsOrgTeamManager,
     membership_id: str,
     payload: MembershipGrantCreate,
+    token: TokenDep,
 ) -> Any:
     return await team.run_and_commit(
         session,
@@ -425,6 +427,7 @@ async def grant_member_role(
             membership_id=membership_id,
             role_key=payload.role_key,
             expires_at=payload.expires_at,
+            token=token,
         ),
     )
 
@@ -434,7 +437,8 @@ async def grant_member_role(
     response_model=GrantRevokePublic,
     summary="Revoke a role grant",
     description=(
-        "Needs the bundle's permissions and its product's team-manage permission. "
+        "Grant-only roles require an owner with two-step sign-in. Otherwise "
+        "needs the bundle's permissions and its product's team-manage permission. "
         "Nobody can revoke their own grant (403). Revoking an already revoked grant "
         "returns it unchanged. Grants that depended on it, through the members it was "
         "granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a "
@@ -453,10 +457,14 @@ async def grant_member_role(
     },
 )
 async def revoke_member_grant(
-    *, session: SessionDep, context: EventsOrgTeamManager, grant_id: str
+    *,
+    session: SessionDep,
+    context: EventsOrgTeamManager,
+    grant_id: str,
+    token: TokenDep,
 ) -> Any:
     return await team.run_and_commit(
-        session, team.revoke(session, context, grant_id=grant_id)
+        session, team.revoke(session, context, grant_id=grant_id, token=token)
     )
 
 

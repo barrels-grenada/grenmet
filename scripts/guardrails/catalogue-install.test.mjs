@@ -20,6 +20,15 @@ const read = (path) => readFileSync(`${repo}${path}`, "utf8");
 
 // PWA directory -> catalogue id. Only shopkeeper differs (the registry key).
 const CATALOGUE_ID = new Map([["shopkeeper", "shop-keeper"]]);
+// Phone apps that stay out of the public catalogue on purpose, each with its
+// reason. They may also lack a public address in the service catalogue. Manifest,
+// icons and headers are still checked; delete the line when the app is listed.
+const UNLISTED = new Map([
+  [
+    "bus",
+    "for airport staff only, given out by the office; not listed on barrels.gd (owner, 24 December 2026)",
+  ],
+]);
 const NAME_FIELD = /\bname: "([^"]+)"/u;
 const START_URL_FIELD = /start_url: "([^"]+)"/u;
 const DISPLAY_FIELD = /display: "([^"]+)"/u;
@@ -65,6 +74,7 @@ export function installProblems({
   serviceCatalogue,
   appDirs,
   files,
+  unlisted = UNLISTED,
 }) {
   const problems = [];
   const details = parseDetails(catalogueTs);
@@ -74,20 +84,23 @@ export function installProblems({
     const entry = details.get(id);
     const manifest = readManifest(dir, files);
     const where = `${app} (catalogue id ${id})`;
-    if (!entry) {
+    if (!(entry || unlisted.has(app))) {
       problems.push(`${where}: apps/pwa/${app} has no catalogue entry`);
       continue;
+    }
+    if (entry && unlisted.has(app)) {
+      problems.push(`${where}: is unlisted but has a catalogue entry`);
     }
     if (!manifest) {
       problems.push(
         `${where}: no web manifest on disk, so install must not be "pwa"`
       );
-      if (entry.install === "pwa") {
+      if (entry?.install === "pwa") {
         problems.push(`${where}: install is "pwa" but the manifest is missing`);
       }
       continue;
     }
-    if (entry.install !== "pwa") {
+    if (entry && entry.install !== "pwa") {
       problems.push(
         `${where}: install is "${entry.install}" but ${dir} has a web manifest; business apps push installing, so it must be "pwa"`
       );
@@ -95,7 +108,7 @@ export function installProblems({
     const name = NAME_FIELD.exec(
       ENTRY_BLOCK(id).exec(catalogueTs)?.[1] ?? ""
     )?.[1];
-    if (manifest.name !== name) {
+    if (entry && manifest.name !== name) {
       problems.push(
         `${where}: display name is "${name}" in the catalogue but "${manifest.name}" in the manifest`
       );
@@ -127,7 +140,7 @@ export function installProblems({
     // production origin, which hosts.test.mjs ties to Pages and CORS.
     const service = serviceCatalogue.services.find((s) => s.id === app);
     const origin = service?.environments.production.origin;
-    if (!service) {
+    if (!(service || unlisted.has(app))) {
       problems.push(`${where}: no service catalogue entry with id ${app}`);
     }
     const url = URL_FIELD.exec(
@@ -315,6 +328,28 @@ const FIXTURES = [
     name: "a PWA app with no catalogue entry",
     edit: (s) => ({ ...s, appDirs: [...s.appDirs, "newapp"] }),
     expect: /newapp .*has no catalogue entry/u,
+  },
+  {
+    name: "an unlisted app that has a catalogue entry",
+    edit: (s) => ({ ...s, unlisted: new Map([["printix", "a reason"]]) }),
+    expect: /printix .*is unlisted but has a catalogue entry/u,
+  },
+  {
+    name: "an unlisted app whose headers name another API",
+    edit: (s) => {
+      const path = "apps/pwa/bus/public/_headers";
+      return {
+        ...s,
+        files: {
+          ...s.files,
+          [path]: s.files[path].replace(
+            "https://api.barrels.gd",
+            "https://api.staging.barrels.gd"
+          ),
+        },
+      };
+    },
+    expect: /bus .*connect-src must be the production API/u,
   },
 ];
 

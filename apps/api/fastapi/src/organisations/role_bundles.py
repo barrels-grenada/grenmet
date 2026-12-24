@@ -6,14 +6,30 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-``owner`` and ``admin`` need no grant: they hold every organisation key of every
-entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
-slice S4.
+Owners and admins need explicit grants for grant-only keys (see
+``grants.effective_keys``).
 """
 
 from types import MappingProxyType
 
 from src.auth.permissions import ENTITLEMENT_OF_KEY
+
+_MAINTENANCE_OFFICER = frozenset(
+    {
+        "workorders.orders.report",
+        "workorders.orders.read",
+        "workorders.assets.read",
+        "workorders.templates.read",
+        "workorders.schedules.read",
+        "workorders.orders.start",
+        "workorders.orders.pause",
+        "workorders.orders.complete",
+        "workorders.checks.tick",
+        "workorders.comments.create",
+        "workorders.lines.create",
+        "workorders.photos.attach",
+    }
+)
 
 ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
@@ -148,7 +164,226 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.settings.manage",
             }
         ),
-        # Incidents (ADR-0067). Responders report and work an incident; managers
+        "workorders-reporter": frozenset({"workorders.orders.report"}),
+        "workorders-officer": _MAINTENANCE_OFFICER,
+        "workorders-manager": _MAINTENANCE_OFFICER
+        | frozenset(
+            {
+                "workorders.orders.assign",
+                "workorders.orders.edit",
+                "workorders.lines.hide",
+                "workorders.orders.close",
+                "workorders.orders.reopen",
+                "workorders.orders.cancel",
+                "workorders.assets.create",
+                "workorders.assets.update",
+                "workorders.templates.create",
+                "workorders.schedules.create",
+                "workorders.schedules.update",
+            }
+        ),
+        # The daily report, its projects and the action list (#1873). Its own role, given
+        # by hand: people who were supervisors before did not get these keys unasked.
+        "opslog-report-writer": frozenset(
+            {
+                "opslog.entries.read",
+                "opslog.people.read",
+                "opslog.actions.assign",
+                "opslog.actions.drop",
+                "opslog.reports.read",
+                "opslog.reports.write",
+                "opslog.reports.submit",
+                "opslog.projects.manage",
+                "opslog.projects.write",
+            }
+        ),
+        # Management reads the daily report and the actions behind it, no more.
+        "opslog-report-reader": frozenset(
+            {"opslog.entries.read", "opslog.reports.read"}
+        ),
+        # Tenancies (ADR-0067, #1898): grant-only, also for owners and admins.
+        # Tenancies (#1898). Small grant-only roles; none contains another.
+        "tenancies-viewer": frozenset(
+            {
+                "tenancies.units.read",
+                "tenancies.tenants.read",
+                "tenancies.leases.read",
+            }
+        ),
+        "tenancies-register": frozenset(
+            {
+                "tenancies.units.read",
+                "tenancies.units.create",
+                "tenancies.units.update",
+                "tenancies.units.delete",
+                "tenancies.tenants.read",
+                "tenancies.tenants.create",
+                "tenancies.tenants.update",
+            }
+        ),
+        "tenancies-contacts": frozenset(
+            {
+                "tenancies.tenants.read",
+                "tenancies.contacts.read",
+                "tenancies.contacts.update",
+            }
+        ),
+        "tenancies-drafter": frozenset(
+            {
+                "tenancies.units.read",
+                "tenancies.tenants.read",
+                "tenancies.leases.create",
+            }
+        ),
+        "tenancies-decider": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.leases.activate",
+                "tenancies.leases.notice",
+                "tenancies.leases.end",
+            }
+        ),
+        "tenancies-documents": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.documents.read",
+                "tenancies.documents.attach",
+            }
+        ),
+        "tenancies-document-withdrawal": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.documents.read",
+                "tenancies.documents.withdraw",
+            }
+        ),
+        "tenancies-handovers": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.templates.read",
+                "tenancies.handovers.read",
+                "tenancies.handovers.create",
+                "tenancies.handovers.update",
+            }
+        ),
+        "tenancies-handover-confirmer": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.handovers.read",
+                "tenancies.handovers.confirm",
+            }
+        ),
+        "tenancies-handover-lists": frozenset(
+            {
+                "tenancies.templates.read",
+                "tenancies.templates.create",
+            }
+        ),
+        "tenancies-key-desk": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.items.read",
+                "tenancies.items.issue",
+                "tenancies.items.return",
+                "tenancies.items.lost",
+            }
+        ),
+        "tenancies-reminders": frozenset(
+            {
+                "tenancies.leases.read",
+                "tenancies.reminders.receive",
+            }
+        ),
+        "tenancies-person-export": frozenset(
+            {
+                "tenancies.people.export",
+            }
+        ),
+        # Passes (#1888). Applying is ordinary. The security team's roles are grant-only.
+        "passes-applicant": frozenset(
+            {
+                "passes.levels.read",
+                "passes.applications.submit",
+                "passes.applications.resubmit",
+                "passes.applications.export",
+            }
+        ),
+        "passes-security-manager": frozenset(
+            {
+                "passes.levels.save",
+                "passes.applications.read",
+                "passes.applications.approve",
+                "passes.applications.return",
+                "passes.applications.refuse",
+                "passes.cards.revoke",
+                "passes.history.read",
+            }
+        ),
+        "passes-security-desk": frozenset(
+            {
+                "passes.applications.read",
+                "passes.cards.issue",
+                "passes.cards.lost",
+                "passes.cards.check",
+                "passes.cards.return",
+                "passes.visitors.issue",
+                "passes.visitors.return",
+                "passes.visitors.read",
+            }
+        ),
+        # Keys and vehicles (#1873). Ordinary keys; only what a key opens is grant-only,
+        # so that role stands alone.
+        "fleet-driver": frozenset(
+            {
+                "fleet.vehicles.read",
+                "fleet.vehicles.check",
+                "fleet.defects.report",
+                "fleet.keys.hand_over",
+            }
+        ),
+        "fleet-key-places": frozenset({"fleet.key_places.read"}),
+        "fleet-keys-officer": frozenset(
+            {
+                "fleet.keys.read",
+                "fleet.keys.write",
+                "fleet.keys.sign_out",
+                "fleet.keys.hand_over",
+                "fleet.keys.take_back",
+                "fleet.keys.report_lost",
+                "fleet.keys.retire",
+            }
+        ),
+        "fleet-workshop": frozenset(
+            {
+                "fleet.vehicles.read",
+                "fleet.defects.read",
+                "fleet.defects.repair",
+                "fleet.defects.order",
+            }
+        ),
+        "fleet-manager": frozenset(
+            {
+                "fleet.keys.read",
+                "fleet.keys.write",
+                "fleet.keys.sign_out",
+                "fleet.keys.hand_over",
+                "fleet.keys.take_back",
+                "fleet.keys.report_lost",
+                "fleet.keys.retire",
+                "fleet.vehicles.read",
+                "fleet.vehicles.write",
+                "fleet.vehicles.check",
+                "fleet.vehicles.block",
+                "fleet.vehicles.release",
+                "fleet.vehicles.retire",
+                "fleet.defects.read",
+                "fleet.defects.report",
+                "fleet.defects.repair",
+                "fleet.defects.order",
+            }
+        ),
+        "fleet-team": frozenset({"fleet.team.manage"}),
+        # Incidents (ADR-0067). Responders report and work an incident. Managers
         # also close, reopen, read private notes and set up categories.
         "incidents-responder": frozenset(
             {"incidents.incidents.read", "incidents.incidents.write"}
@@ -164,6 +399,98 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.settings.manage",
             }
         ),
+        # Inspections (#1881). Inspectors do them; supervisors own the checklists and
+        # plans and decide on findings; viewers read.
+        "inspections-inspector": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.plans.read",
+                "inspections.inspections.read",
+                "inspections.inspections.write",
+                "inspections.inspections.finish",
+                "inspections.findings.read",
+                "inspections.findings.write",
+            }
+        ),
+        "inspections-supervisor": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.templates.write",
+                "inspections.templates.publish",
+                "inspections.plans.read",
+                "inspections.plans.write",
+                "inspections.inspections.read",
+                "inspections.inspections.write",
+                "inspections.inspections.finish",
+                "inspections.inspections.correct",
+                "inspections.persons.read",
+                "inspections.findings.read",
+                "inspections.findings.write",
+                "inspections.findings.order",
+                "inspections.findings.verify",
+                "inspections.findings.accept",
+                "inspections.results.read",
+            }
+        ),
+        "inspections-viewer": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.plans.read",
+                "inspections.inspections.read",
+                "inspections.findings.read",
+            }
+        ),
+        # Requests (#1892). The desk works the inbox; assistance, approval and one
+        # person's data are separate roles, so nobody gets them by accident.
+        "requests-officer": frozenset(
+            {
+                "requests.requests.read",
+                "requests.requests.progress",
+                "requests.requests.assign",
+                "requests.requests.complete",
+                "requests.requests.decline",
+                "requests.notes.write",
+                "requests.found_items.read",
+                "requests.found_items.write",
+                "requests.found_items.match",
+                "requests.found_items.release",
+                "requests.settings.read",
+            }
+        ),
+        "requests-assistance": frozenset(
+            {
+                "requests.requests.read",
+                "requests.assistance.read",
+                "requests.requests.progress",
+                "requests.requests.assign",
+                "requests.requests.complete",
+                "requests.requests.decline",
+                "requests.notes.write",
+            }
+        ),
+        "requests-approver": frozenset(
+            {
+                "requests.requests.read",
+                "requests.requests.approve",
+                "requests.notes.write",
+            }
+        ),
+        "requests-manager": frozenset(
+            {
+                "requests.requests.read",
+                "requests.requests.assign",
+                "requests.requests.reopen",
+                "requests.notes.write",
+                "requests.found_items.read",
+                "requests.found_items.dispose",
+                "requests.settings.read",
+                "requests.settings.manage",
+            }
+        ),
+        "requests-privacy": frozenset(
+            {"requests.people.export", "requests.people.erase"}
+        ),
+        "requests-team": frozenset({"requests.team.manage"}),
         # Aviation met (ADR-0079). Forecasters draft, issue, cancel and amend; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
@@ -487,6 +814,108 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Log supervisor",
             "Keep the logs, see private entries and set up logs and categories.",
         ),
+        "opslog-report-writer": (
+            "Daily report and actions",
+            "Read the logs (not private entries), give and drop actions, write and send the daily report and keep its projects.",
+        ),
+        "opslog-report-reader": (
+            "Daily report reader",
+            "Read the sent daily reports, the projects, the actions and the logs (not private entries).",
+        ),
+        "workorders-reporter": ("Maintenance reporter", "Report a maintenance need."),
+        "workorders-officer": (
+            "Maintenance officer",
+            "Read orders, perform work and record evidence.",
+        ),
+        "workorders-manager": (
+            "Maintenance manager",
+            "Assign, close, cancel and reopen work and maintain assets and schedules.",
+        ),
+        "tenancies-viewer": (
+            "Property viewer",
+            "See units, companies and tenancies. No contacts, documents, hand-overs or keys.",
+        ),
+        "tenancies-register": (
+            "Unit and company register",
+            "See, add and change units and companies, and remove a unit that was never rented. No contacts and no tenancies.",
+        ),
+        "tenancies-contacts": (
+            "Company contacts",
+            "See companies, and see and change their contact people.",
+        ),
+        "tenancies-drafter": (
+            "Tenancy drafter",
+            "See units and companies and draft a tenancy. Cannot start or end one.",
+        ),
+        "tenancies-decider": (
+            "Tenancy decisions",
+            "See tenancies, start them, record notice and end them. Cannot draft one.",
+        ),
+        "tenancies-documents": (
+            "Tenancy documents",
+            "See tenancies, and open and add their documents. Cannot withdraw one.",
+        ),
+        "tenancies-document-withdrawal": (
+            "Document withdrawal",
+            "See tenancies, open their documents and withdraw a wrong one with a reason.",
+        ),
+        "tenancies-handovers": (
+            "Hand-over checks",
+            "See tenancies, hand-over lists and hand-over checks, start a check and record the conditions. Cannot confirm one.",
+        ),
+        "tenancies-handover-confirmer": (
+            "Hand-over confirmation",
+            "See tenancies and hand-over checks, and confirm a check that somebody else recorded.",
+        ),
+        "tenancies-handover-lists": (
+            "Hand-over lists",
+            "See and make the lists of areas and items for hand-over checks.",
+        ),
+        "tenancies-key-desk": (
+            "Key desk",
+            "See tenancies and what is out, hand out and take back keys and equipment, and record a loss. No contacts or documents.",
+        ),
+        "tenancies-reminders": (
+            "Property reminders",
+            "See tenancies and get reminders before a tenancy or its insurance ends.",
+        ),
+        "tenancies-person-export": (
+            "Personal data export",
+            "Export what is held about one person. Needs two-step sign-in.",
+        ),
+        "passes-applicant": (
+            "Pass applicant",
+            "Apply, correct and export your own applications.",
+        ),
+        "passes-security-manager": (
+            "Security manager",
+            "Review applications, manage levels and revoke passes.",
+        ),
+        "passes-security-desk": (
+            "Security desk",
+            "Issue, check and receive passes and record losses and visits.",
+        ),
+        "fleet-driver": (
+            "Driver",
+            "Read and check vehicles, report faults and hand over your keys.",
+        ),
+        "fleet-key-places": ("Key places", "Sees what keys open"),
+        "fleet-keys-officer": (
+            "Keys officer",
+            "Register keys and manage holders and returns.",
+        ),
+        "fleet-workshop": (
+            "Workshop",
+            "Read vehicles and defects, record repairs and request work orders.",
+        ),
+        "fleet-manager": (
+            "Keys and vehicles manager",
+            "Manage keys, vehicles and repairs.",
+        ),
+        "fleet-team": (
+            "Team manager",
+            "Manage key and vehicle roles within your permissions.",
+        ),
         "incidents-responder": (
             "Responder",
             "Report incidents, record response actions and notes, tick checklists.",
@@ -494,6 +923,42 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "incidents-manager": (
             "Incident manager",
             "Respond, close and reopen incidents (separate keys), read private notes and set up categories.",
+        ),
+        "inspections-inspector": (
+            "Inspector",
+            "Do inspections, sign them and raise findings.",
+        ),
+        "inspections-supervisor": (
+            "Inspection supervisor",
+            "Set up checklists and plans, correct inspections, order work and close findings.",
+        ),
+        "inspections-viewer": (
+            "Inspection viewer",
+            "Read checklists, plans, inspections and findings.",
+        ),
+        "requests-officer": (
+            "Requests officer",
+            "Work the requests inbox and look after found items.",
+        ),
+        "requests-assistance": (
+            "Passenger assistance",
+            "See, assign and handle passenger assistance requests.",
+        ),
+        "requests-approver": (
+            "Requests approver",
+            "Decide on filming, late opening and cold storage requests.",
+        ),
+        "requests-manager": (
+            "Requests manager",
+            "Open forms, assign and reopen requests and dispose of found items.",
+        ),
+        "requests-privacy": (
+            "Requests privacy officer",
+            "Export or erase what is held about one sender.",
+        ),
+        "requests-team": (
+            "Requests team manager",
+            "Give members requests roles they hold themselves.",
         ),
         "aviationmet-forecaster": (
             "Met forecaster",

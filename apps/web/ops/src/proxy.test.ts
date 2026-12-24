@@ -72,6 +72,7 @@ describe("posts without a session cookie", () => {
     ["log/entries/e_1/comment", "/gaa/log/entries/e_1"],
     ["log/entries/e_1/follow-up", "/gaa/log/entries/e_1"],
     ["log/olg_1/handovers", "/gaa/log/handovers"],
+    ["log/olg_1/airport", "/gaa/log/airports"],
     ["handovers/h_1/acknowledge", "/gaa/log/handovers/h_1"],
     ["handovers/h_1/take-back", "/gaa/log/handovers/h_1"],
   ])("%s", (route, page) => {
@@ -208,6 +209,19 @@ describe("the incident notice", () => {
   });
 });
 
+describe("the safety notice", () => {
+  it.each(["/gaa/safety", "/gaa/safety/new", "/gaa/safety/safety/cas_1"])(
+    "is spent on %s as the page is served",
+    (path) => {
+      const cookies = "ops_session=abc; ops_flash=ok.issue-new";
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toContain(
+        `ops_flash=; Path=${path}; Max-Age=0`
+      );
+    }
+  );
+});
+
 describe("the handover notice", () => {
   const cookies = "ops_session=abc; ops_flash=conflict.entry";
 
@@ -215,6 +229,13 @@ describe("the handover notice", () => {
     const response = proxy(request("/gaa/log/handovers", cookies));
     expect(response.headers.get("set-cookie")).toContain(
       "ops_flash=; Path=/gaa/log/handovers; Max-Age=0"
+    );
+  });
+
+  it("is spent on the page of the logs' airports too", () => {
+    const response = proxy(request("/gaa/log/airports", cookies));
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/log/airports; Max-Age=0"
     );
   });
 

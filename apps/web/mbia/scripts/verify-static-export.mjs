@@ -39,6 +39,13 @@ const REQUIRED_PAGES = [
   "airports/lauriston.html",
   "airports/pearls.html",
   "contact.html",
+  "requests.html",
+  "requests/lost-property.html",
+  "requests/passenger-assistance.html",
+  "requests/feedback.html",
+  "requests/filming-photography.html",
+  "requests/late-opening.html",
+  "requests/cold-storage.html",
   "privacy.html",
   ...SECTIONS.map((section) => `${section}.html`),
 ];

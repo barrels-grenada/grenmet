@@ -4,8 +4,7 @@ import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { handleAction } from "@/lib/action-route";
 import type { ActionResult } from "@/lib/actions";
-import type { FLEET_SUBJECT } from "@/lib/fleet/pages";
-import { fleetFormPage } from "@/lib/fleet/pages";
+import type { FormKind } from "@/lib/notice";
 
 type Post = (
   request: Request,
@@ -18,7 +17,7 @@ type Post = (
 export const post =
   <S extends z.ZodType>(
     schema: S,
-    form: keyof typeof FLEET_SUBJECT,
+    form: FormKind,
     run: (
       token: string,
       slug: string,
@@ -38,14 +37,18 @@ export const post =
 
 /** The write route `/api/org/<org>/<part>/<id>/<step>` over a table of steps. */
 export const stepRoute =
-  (part: "keys" | "vehicles", steps: ReadonlyMap<string, Post>) =>
+  (
+    part: string,
+    steps: ReadonlyMap<string, Post>,
+    formPage: (org: string, route: string) => string | null
+  ) =>
   async (
     request: Request,
     { params }: { params: Promise<{ id: string; org: string; step: string }> }
   ) => {
     const { id, org, step } = await params;
     const run = steps.get(step);
-    const back = fleetFormPage(
+    const back = formPage(
       encodeURIComponent(org),
       `${part}/${encodeURIComponent(id)}/${step}`
     );

@@ -21,7 +21,8 @@ import {
   takeBack,
   withdraw,
 } from "@/lib/fleet/keys";
-import { post, stepRoute } from "@/lib/fleet/step-route";
+import { fleetFormPage } from "@/lib/fleet/pages";
+import { post, stepRoute } from "@/lib/step-route";
 
 export const dynamic = "force-dynamic";
 
@@ -40,4 +41,4 @@ const STEPS = new Map([
   ["withdraw", post(replySchema, "key-withdraw", withdraw)],
 ]);
 
-export const POST = stepRoute("keys", STEPS);
+export const POST = stepRoute("keys", STEPS, fleetFormPage);

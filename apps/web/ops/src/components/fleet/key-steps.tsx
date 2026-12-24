@@ -1,29 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { KeyPublic, VehiclePublic } from "@barrelsgd/api-client";
 import { BUTTON, FIELD, LINK } from "@/components/controls";
+import { CARD, Fold } from "@/components/fold";
 import { KeptForm } from "@/components/kept-form";
 import { SHOWN_FIELD } from "@/lib/fleet/inputs";
 import type { Colleagues } from "@/lib/fleet/keys";
 import { toLocalInput } from "@/lib/log-day";
 
 const LONGEST = 2000;
-const CARD = "bg-card mt-3 space-y-4 rounded-md border p-4";
-const SUMMARY =
-  "hover:bg-muted inline-flex min-h-12 cursor-pointer items-center rounded-md border px-4";
 
 type KeyForm = Readonly<{ api: string; item: KeyPublic }>;
-
-function Fold({
-  children,
-  title,
-}: Readonly<{ children: React.ReactNode; title: string }>) {
-  return (
-    <details>
-      <summary className={SUMMARY}>{title}</summary>
-      {children}
-    </details>
-  );
-}
 
 function Custody({ item }: Readonly<{ item: KeyPublic }>) {
   return (

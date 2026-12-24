@@ -498,6 +498,7 @@ def upgrade() -> None:
         sa.Column("reporter_name", sa.String(120), nullable=True),
         sa.Column("reporter_contact", sa.String(200), nullable=True),
         sa.Column("photo_file_id", sa.Uuid(), nullable=True),
+        sa.Column("photo_digest", sa.String(64), nullable=True),
         sa.Column("status", sa.String(15), nullable=False),
         sa.Column("case_id", sa.String(100), nullable=True),
         sa.Column("incident_id", sa.String(100), nullable=True),
@@ -585,7 +586,8 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "contact_removed_at IS NULL OR (reporter_name IS NULL "
-            "AND reporter_contact IS NULL AND photo_file_id IS NULL)",
+            "AND reporter_contact IS NULL AND photo_file_id IS NULL "
+            "AND photo_digest IS NULL)",
             name=op.f("public_report_removed_state_check"),
         ),
         sa.CheckConstraint(
@@ -649,11 +651,9 @@ def upgrade() -> None:
     op.create_index(
         "public_report_retention_idx",
         "public_report",
-        ["sorted_at"],
+        ["created_at"],
         schema=SCHEMA,
-        postgresql_where=sa.text(
-            "sorted_at IS NOT NULL AND contact_removed_at IS NULL"
-        ),
+        postgresql_where=sa.text("contact_removed_at IS NULL"),
     )
 
 

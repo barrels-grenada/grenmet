@@ -11,6 +11,7 @@ every refusal one and the same 404), Turnstile with no transaction open, the pho
 stored, then one short transaction that reads the place again and writes the report.
 """
 
+import hashlib
 import logging
 import re
 import unicodedata
@@ -27,6 +28,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.db_io import end_transaction
 from src.exceptions import AppValidationError
 from src.organisations import entitlements
 from src.organisations.models import (
@@ -94,6 +96,8 @@ class Submission:
     submission_id: uuid.UUID
     #: The number the form showed, when it sent it back.
     kept_months: int | None = None
+    #: ``photo_digest`` of the photo that came with it, null without one.
+    photo_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -106,7 +110,8 @@ class PlaceView:
     place_name: str
     organisation_name: str
     name_required: bool
-    #: Months name, contact and photo are kept after sorting, as told on the form.
+    #: Months name, contact and photo are kept after sorting (after arrival while nobody
+    #: has sorted it), as told on the form.
     kept_months: int
 
 
@@ -278,6 +283,11 @@ class StoredPhoto:
     size: int
 
 
+def photo_digest(raw: bytes) -> str:
+    """The photo as it was sent, before it is written anew."""
+    return hashlib.sha256(raw).hexdigest()
+
+
 async def store_photo(organisation_id: str, raw: bytes) -> StoredPhoto:
     """Check, re-encode and store the photo. Called only after Turnstile passed and the
     fields were valid, with no transaction open."""
@@ -299,7 +309,8 @@ async def discard_photo(
 ) -> None:
     """A report that was not saved leaves no file behind. When the storage does not
     answer, one outbox message (the object key only) deletes it later; the session holds
-    nothing else."""
+    nothing else: the caller has rolled back."""
+    await end_transaction(session)
     try:
         await run_in_threadpool(storage.storage_service.delete_object, photo.key)
     except BotoCoreError, ClientError, storage.StorageNotConfiguredError:
@@ -324,10 +335,10 @@ def same_content(
     name: str | None,
     contact: str | None,
 ) -> bool:
-    """Is a saved report what this form says? Words, where, when, name and contact as
-    they are kept (an anonymous form keeps none). A report whose words were removed
-    counts as the same, and so does one whose name and contact were removed after the
-    period: nothing is left to compare."""
+    """Is a saved report what this form says? Words, where, when, the photo, and name and
+    contact as they are kept (an anonymous form keeps none). A report whose words were
+    removed counts as the same, and so does one whose name, contact and photo were
+    removed after the period: nothing is left to compare."""
     if report.words_removed_at is not None:
         return True
     if (
@@ -338,7 +349,11 @@ def same_content(
         return False
     if report.contact_removed_at is not None:
         return True
-    return report.reporter_name == name and report.reporter_contact == contact
+    return (
+        report.reporter_name == name
+        and report.reporter_contact == contact
+        and report.photo_digest == submission.photo_digest
+    )
 
 
 async def save_report(
@@ -391,6 +406,7 @@ async def save_report(
         reporter_name=name,
         reporter_contact=contact,
         photo_file_id=photo.upload_id if photo else None,
+        photo_digest=submission.photo_digest if photo else None,
         contact_kept_months=(
             min(submission.kept_months, place.kept_months)
             if submission.kept_months
@@ -426,6 +442,26 @@ async def save_report(
     if int(in_hour or 0) > PLACE_BUSY_AFTER:
         await report_alerts.enqueue_place_busy(session, report, hour)
     return Saved.NEW
+
+
+async def photo_is_free(
+    *, place_id: str, submission_id: uuid.UUID, upload_id: uuid.UUID
+) -> bool:
+    """After a commit whose outcome is unknown: may the stored photo go? Only when a
+    connection of its own finds no report of this form that names it. When the look-up
+    fails the answer is no: a file too many is better than a report without its photo."""
+    from src.database import async_session_factory
+
+    try:
+        async with async_session_factory() as fresh:
+            report = await find_submission(fresh, place_id, submission_id)
+            return report is None or report.photo_file_id != upload_id
+    except Exception:
+        logger.exception(
+            "Could not tell whether a report was saved; its photo stays",
+            extra={"area": "cases"},
+        )
+        return False
 
 
 async def find_submission(

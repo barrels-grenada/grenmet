@@ -8,6 +8,10 @@ from pydantic import Field, field_validator
 
 from src.models import BaseModel, UtcDateTime
 
+#: The largest photo a report may carry: the storage limit of its purpose (a test holds
+#: the two together).
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+
 # --- settings and places (staff) ----------------------------------------------------
 
 
@@ -17,7 +21,7 @@ class ReportSettingsPublic(BaseModel):
     allow_public: bool
     allow_anonymous: bool
     #: Months after sorting that a report's name, contact and photo are kept (12 until
-    #: the organisation sets it).
+    #: the organisation sets it); counted from its arrival while nobody has sorted it.
     contact_kept_months: int
     updated_at: UtcDateTime | None
 
@@ -27,7 +31,8 @@ class ReportSettingsUpdate(BaseModel):
     allow_public: bool
     #: May they stay anonymous. When not, a name and a contact are required.
     allow_anonymous: bool
-    #: Not sent: unchanged (12 for a new row). 1 to 60 months after a report is sorted.
+    #: Not sent: unchanged (12 for a new row). 1 to 60 months after a report is sorted,
+    #: or after it arrived while nobody has sorted it.
     contact_kept_months: int | None = Field(default=None, ge=1, le=60)
 
 
@@ -98,14 +103,14 @@ class PublicReportInput(BaseModel):
 
 def _photo_schema(schema: dict[str, Any]) -> None:
     """The file part as FastAPI shows an ``UploadFile``: an octet-stream string, here
-    bounded and optional. The bound is the photo limit (about 8 MB)."""
+    bounded and optional. The bound is the photo limit (10 MiB)."""
     schema.pop("type", None)
     schema.pop("maxLength", None)
     schema["anyOf"] = [
         {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "maxLength": 8_000_000,
+            "maxLength": MAX_PHOTO_BYTES,
         },
         {"type": "null"},
     ]
@@ -147,7 +152,8 @@ class PublicReportPlaceInfo(BaseModel):
     name_required: bool
     #: Whether a photo is taken.
     photo_accepted: bool
-    #: Months after sorting that a name, contact and photo are kept.
+    #: Months a name, contact and photo are kept after the report is sorted, or after it
+    #: was sent if nobody has sorted it by then. The page says both.
     contact_kept_months: int
 
 

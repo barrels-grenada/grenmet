@@ -4,7 +4,8 @@
  */
 
 /**
- * @description A comment of the department or of the safety office (never private).
+ * @description A comment of the department or of the safety office (never private). The latest
+ * one stands on the report, so a comment of spaces only is refused.
  */
 export type IncidentCommentCreate = {
   /**

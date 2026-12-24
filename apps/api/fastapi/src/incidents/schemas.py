@@ -1,8 +1,9 @@
 """Request and response bodies of the incidents domain (ADR-0025 schema names)."""
 
 import uuid
+from typing import Annotated
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, StringConstraints
 
 from src.models import BaseModel, UtcDateTime
 
@@ -210,9 +211,12 @@ class IncidentNotePublic(BaseModel):
 
 
 class IncidentCommentCreate(BaseModel):
-    """A comment of the department or of the safety office (never private)."""
+    """A comment of the department or of the safety office (never private). The latest
+    one stands on the report, so a comment of spaces only is refused."""
 
-    text: str = Field(min_length=1, max_length=5000)
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
+    ]
 
 
 class IncidentReopen(BaseModel):

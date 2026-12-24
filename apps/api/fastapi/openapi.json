@@ -103659,7 +103659,7 @@
           "cases"
         ],
         "summary": "List overdue hazard reviews and control checks",
-        "description": "Reviews of open hazards and checks of controls in use whose date has passed, oldest first, with the responsible person. `days_overdue` counts whole days from the due date to today (UTC).",
+        "description": "Reviews of open hazards and checks of controls in use whose date has passed, oldest first, with the responsible person. `days_overdue` counts whole days from the due date to today (the date in Grenada).",
         "operationId": "casesListOverdueHazardWork",
         "security": [
           {
@@ -107511,7 +107511,7 @@
           "cases"
         ],
         "summary": "Send a report without signing in",
-        "description": "Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). submission_id (required) makes a repeat of the same form answer the same and save once; the same id with another content is a 409. contact_kept_months (optional, 1 to 60) is the number the form showed. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.",
+        "description": "Public, no sign-in, multipart form: words (required, up to 5000 characters, plain text), where, when, anonymous, name, contact, photo (one picture) and turnstile_token. The words are a stranger's text: HTML is refused. A person who chose anonymous keeps no name or contact. The answer is only {received: true}. Turnstile is checked; each address may try 20 a minute, and 60 an hour of those that passed the check (429). submission_id (required) makes a repeat of the same form answer the same and save once; the same id with another content or another photo is a 409. contact_kept_months (optional, 1 to 60) is the number the form showed. A photo that cannot be stored gives 503; send the report without it. The same 404 as the form's page for every unavailable place.",
         "operationId": "casesPublicReportSend",
         "parameters": [
           {
@@ -146521,7 +146521,7 @@
           "text"
         ],
         "title": "IncidentCommentCreate",
-        "description": "A comment of the department or of the safety office (never private)."
+        "description": "A comment of the department or of the safety office (never private). The latest\none stands on the report, so a comment of spaces only is refused."
       },
       "IncidentCreate": {
         "properties": {
@@ -199310,7 +199310,7 @@
             "anyOf": [
               {
                 "contentMediaType": "application/octet-stream",
-                "maxLength": 8000000,
+                "maxLength": 10485760,
                 "type": "string"
               },
               {

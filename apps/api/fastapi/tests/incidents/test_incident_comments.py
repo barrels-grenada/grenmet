@@ -156,3 +156,22 @@ async def test_no_bundle_that_existed_gains_a_comment_key() -> None:
         "incidents.incidents.read",
         SAFETY_KEY,
     }
+
+
+async def test_a_blank_comment_never_stands_above_a_real_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    team = await people(db_async)
+    base = await _incident(async_client, team)
+    for route, person in (("department", team.department), ("safety", team.safety)):
+        headers = headers_for(person, team.org_id)
+        said = await async_client.post(
+            f"{base}/{route}/comments", headers=headers, json={"text": "  A view\n"}
+        )
+        assert said.json()["text"] == "A view"
+        blank = await async_client.post(
+            f"{base}/{route}/comments", headers=headers, json={"text": " \n "}
+        )
+        assert blank.status_code == 422
+        detail = (await async_client.get(base, headers=headers)).json()
+        assert detail[f"{route}_comment"]["text"] == "A view"

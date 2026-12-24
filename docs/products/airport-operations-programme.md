@@ -157,7 +157,8 @@ One engine, several programmes, each its own entitlement and permissions.
   reviews, controls with checks, links to cases, overdue reviews and checks.
   Reports without sign-in come in through a place's printed code and wait to be
   sorted; those who sort get a bell, and the name, contact and photo are removed a
-  set number of months after sorting (12 unless the organisation sets another), or
+  set number of months after sorting (12 unless the organisation sets another;
+  counted from arrival while nobody has sorted it), or
   at once by staff. Not yet: the web screens.
 - Performance indicators as rates (for example per 100,000 aircraft
   movements) with alert levels; goals; audit templates whose answers create

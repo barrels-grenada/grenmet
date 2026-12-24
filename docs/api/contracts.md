@@ -237,16 +237,21 @@ suppressed addresses; transactional mail does not.
 (`casesPublicReportPlaceInfo`, 60 a minute per visitor) answers the organisation and place
 names, whether a name and contact are required, whether a photo is taken, and
 `contact_kept_months` (how long a name, contact and photo are kept after the report is
-sorted; the report stores it when it is saved).
+sorted, or after it was sent while nobody has sorted it; the report stores it when it is
+saved). The page must say, before anything is sent: "We do not store who you are unless you
+tell us." (never "nobody can know who you are"); "A bot check by Cloudflare runs on this page
+and sees your internet address."; and "We remove your name, contact and photo N months after
+we have dealt with your report, or N months after you sent it if nobody has by then." The
+first sentence is about the report only; the second is why it promises no more.
 `POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
 multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo` (a file,
 `Blob` in the client), `turnstile_token`, a **required** `submission_id`, and an optional
 `contact_kept_months`, 1 to 60: the number the form showed; the report keeps the smaller of it
 and the setting). A repeat of the same id with the same content at the same place is answered
 the same and saved once; the same id with another content passes the bot check and the limits
-and is then a 409. It answers 202 `{received: true}` and nothing else. A code no place can
+and is then a 409; another photo, or a photo added or left out, is another content. It answers 202 `{received: true}` and nothing else. A code no place can
 have is the same 404 as an unknown one and counts for the limit. The
-length of the request is required (411) and bounded (413). Each address may try 20 a minute
+length of the request is required (411) and bounded (413). A photo may be 10 MiB at most. Each address may try 20 a minute
 before the bot check, and 60 an hour counting only what passed it (429). The number of reports
 a place has saved never refuses one: the 61st in a clock hour rings one bell for the people
 who sort. A photo that cannot be stored is a 503 and nothing is saved. Every reason the form is unavailable (unknown code, place off,

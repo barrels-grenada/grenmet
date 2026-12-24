@@ -24,6 +24,7 @@ from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
 from . import risk, transitions
 from . import service as case_service
@@ -53,8 +54,9 @@ REFERENCE_PREFIX = "HAZ"
 
 
 def today() -> date:
-    """The same idea of "today" as ``overdue.py``: the UTC date."""
-    return utc_now().date()
+    """The calendar date in Grenada, as in the daily overdue job: never the UTC date,
+    which is already tomorrow from 20:00 local time (#797)."""
+    return local_today()
 
 
 def text(value: str | None, message: str) -> str:

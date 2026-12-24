@@ -2,6 +2,7 @@
 for a repeated form, the months a contact is kept, a busy-place bell, removal by staff,
 one case per report (#1878)."""
 
+import io
 import time
 import uuid
 from datetime import UTC, datetime
@@ -10,6 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from botocore.exceptions import EndpointConnectionError
+from PIL import Image
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -103,6 +105,14 @@ async def test_over_the_hour_gives_429_and_stores_nothing_and_the_photo_goes(
 # --- a form sent twice ------------------------------------------------------------
 
 
+def picture(colour: str | None) -> bytes | None:
+    if colour is None:
+        return None
+    out = io.BytesIO()
+    Image.new("RGB", (32, 24), colour).save(out, format="JPEG")
+    return out.getvalue()
+
+
 @pytest.fixture(autouse=True)
 def no_turnstile(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake(*_a: Any, **_k: Any) -> None:
@@ -117,21 +127,43 @@ async def test_the_same_submission_is_answered_alike_and_saved_once(
     crew = await make_crew(db_async)
     code = await open_place(async_client, crew)
     one = str(uuid.uuid4())
-    first = await send(async_client, code, good(submission_id=one))
-    second = await send(
-        async_client,
-        code,
-        good(submission_id=one),
-        photo=jpeg_with_camera_data(),
-    )
+    photo = jpeg_with_camera_data()
+    first = await send(async_client, code, good(submission_id=one), photo=photo)
+    second = await send(async_client, code, good(submission_id=one), photo=photo)
     assert (first.status_code, first.json()) == (202, {"received": True})
     assert (second.status_code, second.json()) == (202, {"received": True})
     assert len(await stored(db_async)) == 1
-    assert shelf.objects == {}  # the second photo was never kept
+    assert len(shelf.objects) == 1  # the photo is kept once
     # Another form is another report.
     other = await send(async_client, code, good(submission_id=str(uuid.uuid4())))
     assert other.status_code == 202
     assert len(await stored(db_async)) == 2
+
+
+@pytest.mark.parametrize(
+    ("before", "after"), [(None, "teal"), ("teal", "navy"), ("teal", None)]
+)
+async def test_the_same_id_with_another_photo_is_refused_and_not_dropped_in_silence(
+    before: str | None,
+    after: str | None,
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    shelf: Shelf,
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    one = str(uuid.uuid4())
+    first = await send(
+        async_client, code, good(submission_id=one), photo=picture(before)
+    )
+    assert first.status_code == 202, first.text
+    kept = dict(shelf.objects)
+    second = await send(
+        async_client, code, good(submission_id=one), photo=picture(after)
+    )
+    assert second.status_code == 409, second.text
+    assert len(await stored(db_async)) == 1
+    assert shelf.objects == kept
 
 
 async def test_the_same_id_at_another_place_is_a_new_report(
@@ -149,7 +181,10 @@ async def test_the_same_id_at_another_place_is_a_new_report(
     assert len(await stored(db_async)) == 2
 
 
+@pytest.mark.parametrize(("second_photo", "answer"), [("teal", 202), ("navy", 409)])
 async def test_two_at_the_same_moment_meet_at_the_unique_rule_and_one_is_kept(
+    second_photo: str,
+    answer: int,
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     shelf: Shelf,
@@ -158,7 +193,11 @@ async def test_two_at_the_same_moment_meet_at_the_unique_rule_and_one_is_kept(
     crew = await make_crew(db_async)
     code = await open_place(async_client, crew)
     one = str(uuid.uuid4())
-    assert (await send(async_client, code, good(submission_id=one))).status_code == 202
+    first = await send(
+        async_client, code, good(submission_id=one), photo=picture("teal")
+    )
+    assert first.status_code == 202
+    kept = dict(shelf.objects)
     real = report_public.find_submission
     calls = {"n": 0}
 
@@ -169,11 +208,11 @@ async def test_two_at_the_same_moment_meet_at_the_unique_rule_and_one_is_kept(
 
     monkeypatch.setattr(report_public, "find_submission", late)
     second = await send(
-        async_client, code, good(submission_id=one), photo=jpeg_with_camera_data()
+        async_client, code, good(submission_id=one), photo=picture(second_photo)
     )
-    assert second.status_code == 202, second.text
+    assert second.status_code == answer, second.text
     assert len(await stored(db_async)) == 1
-    assert shelf.objects == {}
+    assert shelf.objects == kept
 
 
 # --- the months a contact is kept -------------------------------------------------

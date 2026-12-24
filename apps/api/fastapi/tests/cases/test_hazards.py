@@ -11,6 +11,7 @@ from src.cases.exceptions import CaseNotFoundError
 from src.cases.hazard_models import Hazard
 from src.cases.models import Programme
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.cases.hazard_support import (
     HAZARDS,
     Crew,
@@ -481,7 +482,7 @@ async def test_another_programme_learns_nothing_about_a_hazard(
         reference="HAZ-2027-0001",
         title="Gate left open",
         owner_user_id=crew.owner.id,
-        review_date=utc_now().date(),
+        review_date=local_today(),
         created_by=crew.owner.id,
     )
     db_async.add(row)

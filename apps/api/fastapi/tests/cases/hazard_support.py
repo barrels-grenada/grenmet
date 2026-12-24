@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.organisations.models import MembershipRole
-from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.cases.test_cases_safety import API, _grant
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
@@ -18,7 +18,7 @@ HAZARDS = f"{API}/hazards"
 
 
 def today() -> date:
-    return utc_now().date()
+    return local_today()
 
 
 def in_days(days: int) -> str:

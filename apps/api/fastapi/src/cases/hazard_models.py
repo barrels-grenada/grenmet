@@ -471,7 +471,8 @@ class ReportSettings(Base):
     programme: Mapped[str] = mapped_column(String(30), primary_key=True)
     allow_public: Mapped[bool] = mapped_column(default=False)
     allow_anonymous: Mapped[bool] = mapped_column(default=False)
-    #: Months after sorting that a report's name, contact and photo are kept.
+    #: Months after sorting (after arrival while nobody has sorted it) that a report's
+    #: name, contact and photo are kept.
     contact_kept_months: Mapped[int] = mapped_column(default=12, server_default="12")
     updated_by: Mapped[uuid.UUID]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
@@ -584,16 +585,15 @@ class PublicReport(Base):
         ),
         sa.CheckConstraint(
             "contact_removed_at IS NULL OR (reporter_name IS NULL "
-            "AND reporter_contact IS NULL AND photo_file_id IS NULL)",
+            "AND reporter_contact IS NULL AND photo_file_id IS NULL "
+            "AND photo_digest IS NULL)",
             name="removed_state",
         ),
         sa.Index("public_report_photo_idx", "photo_file_id"),
         sa.Index(
             "public_report_retention_idx",
-            "sorted_at",
-            postgresql_where=sa.text(
-                "sorted_at IS NOT NULL AND contact_removed_at IS NULL"
-            ),
+            "created_at",
+            postgresql_where=sa.text("contact_removed_at IS NULL"),
         ),
         {"schema": SCHEMA},
     )
@@ -616,6 +616,9 @@ class PublicReport(Base):
     photo_file_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("org.upload.id", ondelete="SET NULL")
     )
+    #: SHA-256 (hex) of the photo as it was sent, before it was written anew: tells a
+    #: repeat of the same form from one with another photo. Goes with the photo.
+    photo_digest: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(15), default=ReportStatus.TO_SORT.value)
     case_id: Mapped[str | None] = mapped_column(String(100))
     #: The incident this report became, checked through ``record_links`` when sorted.
@@ -629,8 +632,9 @@ class PublicReport(Base):
     words_removed_at: Mapped[datetime | None]
     erased_by: Mapped[uuid.UUID | None]
     erase_reason: Mapped[str | None] = mapped_column(String(1000))
-    #: Months name, contact and photo are kept after sorting, as told on the form when the
-    #: report was saved. The job takes the smaller of this and the present setting.
+    #: Months name, contact and photo are kept after sorting (after arrival while nobody
+    #: has sorted it), as told on the form when the report was saved. The job takes the
+    #: smaller of this and the present setting.
     contact_kept_months: Mapped[int] = mapped_column(default=12, server_default="12")
     #: A random id the page made, so pressing twice saves once. Nobody's data.
     submission_id: Mapped[uuid.UUID | None]

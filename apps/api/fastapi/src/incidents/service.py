@@ -71,6 +71,17 @@ def naive_utc(moment: datetime) -> datetime:
     return moment.astimezone(UTC).replace(tzinfo=None)
 
 
+def _occurrence(moment: datetime) -> datetime:
+    """When it happened, as stored; 422 for a time no due time can be worked out from."""
+    try:
+        stored = naive_utc(moment)
+    except OverflowError:
+        raise AppValidationError("The time of the incident is not usable") from None
+    if stored > reporting.LATEST_OCCURRENCE:
+        raise AppValidationError("The time of the incident is not usable")
+    return stored
+
+
 def _text(value: str | None, message: str) -> str:
     """``value`` without surrounding spaces; 422 when nothing is left."""
     cleaned = (value or "").strip()
@@ -412,7 +423,7 @@ async def create_incident(
     category_id = await _active_category(
         session, organisation_id=organisation_id, category_id=payload.category_id
     )
-    occurred_at = naive_utc(payload.occurred_at) if payload.occurred_at else utc_now()
+    occurred_at = _occurrence(payload.occurred_at) if payload.occurred_at else utc_now()
     incident = Incident(
         organisation_id=organisation_id,
         reference=await _next_reference(
@@ -453,7 +464,7 @@ async def update_incident(
     if "occurred_at" in sent:
         if payload.occurred_at is None:
             raise AppValidationError("An incident needs a time")
-        incident.occurred_at = naive_utc(payload.occurred_at)
+        incident.occurred_at = _occurrence(payload.occurred_at)
     if "summary" in sent:
         incident.summary = payload.summary
     if "kind" in sent:

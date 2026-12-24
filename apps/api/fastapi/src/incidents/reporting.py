@@ -6,7 +6,7 @@ due time. Nothing is refused for being late: an incident entered after the time 
 simply marked late.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, and_
 
@@ -18,9 +18,16 @@ from .models import Incident, IncidentStatus
 REPORT_DUE_WITHIN = timedelta(hours=48)
 
 
+#: The latest occurrence that still has a due time a calendar can hold.
+LATEST_OCCURRENCE = datetime.max.replace(tzinfo=UTC).replace(tzinfo=None) - (
+    REPORT_DUE_WITHIN
+)
+
+
 def due_at(incident: Incident) -> datetime | None:
-    """The time the report is due, or ``None`` for an exercise."""
-    if incident.exercise:
+    """The time the report is due, or ``None`` for an exercise and for a time so far
+    ahead that nothing can be added to it (rows from before such times were refused)."""
+    if incident.exercise or incident.occurred_at > LATEST_OCCURRENCE:
         return None
     return incident.occurred_at + REPORT_DUE_WITHIN
 

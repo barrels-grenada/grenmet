@@ -2,10 +2,10 @@
 two callers.
 
 * The daily job removes name, contact and photo of a report sorted longer ago than it was
-  promised: the smaller of the months stored with the report when it was saved and the
+  promised (or, while nobody has sorted it, received longer ago): the smaller of the months stored with the report when it was saved and the
   organisation's present setting (1 to 60, 12 by default). A longer setting later never
   lengthens what somebody was told. The words, place, time, state and what became of the
-  report stay. A report nobody sorted keeps everything: it still waits for its answer.
+  report stay. A report nobody sorted still waits to be sorted, with its words.
   The job covers every organisation, also a suspended one, one without the product and one
   that has switched reports off.
 * Staff can remove the content at once (``erase``): name, contact, photo and words.
@@ -70,16 +70,18 @@ def _months() -> ColumnElement[int]:
 
 
 def _expired(now: datetime) -> ColumnElement[bool]:
-    """SQL: sorted longer ago than it was promised, and something is left."""
+    """SQL: sorted (or, unsorted, received) longer ago than promised, and something is
+    left."""
+    since = func.coalesce(PublicReport.sorted_at, PublicReport.created_at)
     return and_(
-        PublicReport.sorted_at.is_not(None),
         PublicReport.contact_removed_at.is_(None),
         or_(
             PublicReport.reporter_name.is_not(None),
             PublicReport.reporter_contact.is_not(None),
             PublicReport.photo_file_id.is_not(None),
+            PublicReport.photo_digest.is_not(None),
         ),
-        PublicReport.sorted_at + func.make_interval(0, _months()) < now,
+        since + func.make_interval(0, _months()) < now,
     )
 
 
@@ -131,6 +133,7 @@ async def clear_content(
     report.reporter_name = None
     report.reporter_contact = None
     report.photo_file_id = None
+    report.photo_digest = None
     report.contact_removed_at = now
     if with_words:
         report.words = None

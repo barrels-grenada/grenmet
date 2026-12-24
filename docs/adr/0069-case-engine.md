@@ -27,7 +27,8 @@ Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 buil
   Nothing asks who is signed in. An anonymous report keeps no name or contact. The
   words are a stranger's text: bounded, HTML refused, never put in a title or mail.
   Each opening of the form sends a required `submission_id`: a repeat of the same form is
-  answered as saved and saved once; the same id with another content goes through the
+  answered as saved and saved once; the same id with another content (another photo, too:
+  a digest of the photo as sent is kept with it and goes with it) goes through the
   bot check and the limits and is then a 409. The form sends back the months it showed
   and the report keeps the smaller of that and the setting. A code no place can have is
   the same 404 and counts for the limit. The limiter keys these routes on a keyed hash
@@ -43,7 +44,11 @@ Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 buil
   are kept for a number of months after it is sorted (1 to 60, 12 until the organisation
   sets it). The form shows the number, and the report stores it when it is saved: the job
   uses the smaller of that promise and the present setting, so a longer setting later
-  never lengthens what somebody was told. A report nobody sorted keeps everything. The
+  never lengthens what somebody was told. While nobody has sorted a report the months
+  count from its arrival, so nothing personal is kept without an end; the report itself
+  still waits to be sorted, and sorting it before then starts the months anew. The form
+  says so, promises no more than that who you are is not stored, and says that the bot
+  check (Cloudflare) sees the visitor's address. The
   words, place, time and state stay. A daily job does it; `safety.reports.delete` lets
   staff remove the whole content of one report at once (words and place detail too; the
   reason is kept, the text is not), and a report still waiting is closed in the same

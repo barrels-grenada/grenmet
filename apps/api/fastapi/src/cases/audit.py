@@ -117,6 +117,7 @@ def register() -> None:
             "reporter_name",
             "reporter_contact",
             "photo_file_id",
+            "photo_digest",
             "submission_id",
         ),
         record_create=False,

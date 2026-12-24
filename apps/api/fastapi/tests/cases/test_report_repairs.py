@@ -4,7 +4,7 @@ limiter, a photo that cannot be deleted, bells for sorters only (#1878)."""
 
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -15,8 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
 from src import outbox, rate_limit
+from src.audit.models import AuditEntry
 from src.auth.models import RoleAssignmentScope
-from src.cases import photo_discard, report_alerts, report_public, report_public_router
+from src.cases import (
+    photo_discard,
+    report_alerts,
+    report_public,
+    report_public_router,
+    report_retention,
+)
 from src.notifications.models import Notification, NotificationSetting
 from src.organisations.models import MembershipRole
 from src.organisations.service import add_member
@@ -25,6 +32,7 @@ from src.rate_limit import limiter
 from src.staff.models import Organisation
 from src.storage import service as storage
 from src.turnstile import VerificationFailedError
+from src.utils.datetime import utc_now
 from tests.cases.hazard_support import make_crew
 from tests.cases.test_cases_safety import API
 from tests.cases.test_public_reports import (
@@ -405,5 +413,79 @@ async def test_the_contract_gives_the_photo_as_a_file() -> None:
     photo = form["properties"]["photo"]
     file_part = photo["anyOf"][0]
     assert file_part["contentMediaType"] == "application/octet-stream"
-    assert file_part["maxLength"] == 8_000_000
+    assert file_part["maxLength"] == report_public.MAX_PHOTO_BYTES
     assert "submission_id" in form["required"]
+
+
+# --- a commit whose outcome is unknown ------------------------------------------------
+
+
+@pytest.mark.parametrize("case", ["saved", "not saved", "look-up fails"])
+async def test_after_an_unclear_commit_the_photo_goes_only_when_no_report_names_it(
+    case: str,
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    shelf: Shelf,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    fields, photo = good(), jpeg_with_camera_data()
+    real_save, real_find = report_public.save_report, report_public.find_submission
+
+    async def save(session: AsyncSession, **kwargs: Any) -> Any:
+        saved = await real_save(session, **kwargs)
+        real_commit = session.commit
+
+        async def commit() -> None:
+            monkeypatch.setattr(session, "commit", real_commit)
+            if case != "not saved":
+                await real_commit()
+            if case == "look-up fails":
+                monkeypatch.setattr(report_public, "find_submission", broken)
+            raise ConnectionResetError("the answer to the commit was lost")
+
+        monkeypatch.setattr(session, "commit", commit)
+        return saved
+
+    async def broken(*_a: Any, **_k: Any) -> Any:
+        raise ConnectionResetError("no connection")
+
+    monkeypatch.setattr(report_public, "save_report", save)
+    with pytest.raises(ConnectionResetError):
+        await send(async_client, code, fields, photo=photo)
+    rows = await stored(db_async)
+    if case == "not saved":
+        assert (rows, shelf.objects) == ([], {})
+        return
+    assert len(rows) == 1
+    assert rows[0].photo_file_id is not None
+    assert len(shelf.objects) == 1
+    # The person sends it again: it is there, once.
+    monkeypatch.setattr(report_public, "save_report", real_save)
+    monkeypatch.setattr(report_public, "find_submission", real_find)
+    again = await send(async_client, code, fields, photo=photo)
+    assert again.status_code == 202
+    assert len(await stored(db_async)) == 1
+    assert len(shelf.objects) == 1
+
+
+async def test_a_repeat_counts_as_saved_after_the_photo_was_removed(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, shelf: Shelf
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    fields, photo = good(), jpeg_with_camera_data()
+    assert (await send(async_client, code, fields, photo=photo)).status_code == 202
+    (row,) = await stored(db_async)
+    assert row.photo_digest is not None
+    row.created_at = utc_now() - timedelta(days=400)
+    await db_async.commit()
+    assert (await report_retention.remove_expired_contacts(db_async)).removed == 1
+    (row,) = await stored(db_async)
+    assert (row.photo_digest, row.photo_file_id, shelf.objects) == (None, None, {})
+    assert (await send(async_client, code, fields)).status_code == 202
+    trail = await db_async.scalars(
+        select(AuditEntry).where(AuditEntry.record_type == "public_report")
+    )
+    assert "photo_digest" not in str([entry.changes for entry in trail])

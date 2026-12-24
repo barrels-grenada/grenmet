@@ -136,6 +136,10 @@ async def test_a_report_sorted_longer_ago_than_the_period_loses_name_contact_and
     code = await open_place(async_client, crew)
     old = await report_sorted(async_client, db_async, crew, code, months_ago=13)
     recent = await report_sorted(async_client, db_async, crew, code, months_ago=11)
+    await db_async.execute(
+        text("UPDATE cases.public_report SET created_at = :t WHERE id = :i"),
+        {"t": utc_now() - timedelta(days=30.5 * 20), "i": recent},
+    )  # long on the way, but the months count from sorting
     waiting = await report_sorted(async_client, db_async, crew, code, months_ago=None)
     assert len(shelf.objects) == 3
 
@@ -266,6 +270,34 @@ async def test_a_photo_something_else_still_points_at_keeps_its_object_and_row(
     assert (await fresh(db_async, old)).photo_file_id is None
     assert (await fresh(db_async, young)).photo_file_id == photo
     assert await db_async.get(OrgUpload, photo) is not None
+
+
+@pytest.mark.parametrize(("months_ago", "goes"), [(13, True), (11, False)])
+async def test_a_report_nobody_sorted_counts_from_its_arrival_and_still_waits(
+    months_ago: int,
+    goes: bool,
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    shelf: Shelf,
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    waiting = await report_sorted(async_client, db_async, crew, code, months_ago=None)
+    await db_async.execute(
+        text("UPDATE cases.public_report SET created_at = :t WHERE id = :i"),
+        {"t": utc_now() - timedelta(days=30.5 * months_ago), "i": waiting},
+    )
+    await db_async.commit()
+    await report_retention.remove_expired_contacts(db_async)
+    row = await fresh(db_async, waiting)
+    assert (row.reporter_name is None, shelf.objects == {}) == (goes, goes)
+    assert (row.status, row.words) == ("to_sort", "Strange noise from the tug")
+    sorted_later = await async_client.post(
+        f"{REPORTS}/{waiting}/sort",
+        headers=crew.h(crew.owner),
+        json={"outcome": "case", "title": "Noise from a tug"},
+    )
+    assert sorted_later.status_code == 200, sorted_later.text
 
 
 @pytest.mark.usefixtures("shelf")

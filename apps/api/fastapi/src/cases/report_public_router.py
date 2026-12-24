@@ -12,6 +12,7 @@ again and writes the report.
 """
 
 import logging
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Request, status
@@ -142,7 +143,7 @@ async def place_info(
         "{received: true}. Turnstile is checked; each address may try 20 a minute, and "
         "60 an hour of those that passed the check (429). submission_id (required) "
         "makes a repeat of the same form answer the same and save once; the same id "
-        "with another content is a 409. contact_kept_months (optional, 1 to 60) is the "
+        "with another content or another photo is a 409. contact_kept_months (optional, 1 to 60) is the "
         "number the form showed. A photo that "
         "cannot be stored gives 503; send the report without it. "
         "The same 404 as the form's page for every unavailable place."
@@ -191,6 +192,10 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
                     status.HTTP_413_CONTENT_TOO_LARGE, "The photo is too large"
                 )
             raw = raw or None
+        if raw is not None:
+            submission = replace(
+                submission, photo_digest=report_public.photo_digest(raw)
+            )
         # Decide everything from one place row, then check what the visitor claims.
         place = await report_public.find_place(session, code)
         name, contact = report_public.identity(
@@ -232,6 +237,7 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
         stored = None
         if raw is not None:
             stored = await report_public.store_photo(place.organisation_id, raw)
+        committing = False
         try:
             # One short transaction. The place and settings are read again: a code
             # switched off meanwhile gives the same 404 and the photo goes.
@@ -248,6 +254,7 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
                 photo=stored,
             )
             if saved is report_public.Saved.NEW:
+                committing = True
                 await session.commit()
             else:
                 # The same form arrived at once from two sides: one is kept.
@@ -258,7 +265,15 @@ async def send_report(*, request: Request, session: SessionDep, code: CodePath) 
                     )
         except BaseException:
             await session.rollback()
-            if stored is not None:
+            # A commit that fails may have saved the report all the same.
+            if stored is not None and (
+                not committing
+                or await report_public.photo_is_free(
+                    place_id=place.place_id,
+                    submission_id=submission.submission_id,
+                    upload_id=stored.upload_id,
+                )
+            ):
                 await report_public.discard_photo(
                     session, stored, organisation_id=place.organisation_id
                 )

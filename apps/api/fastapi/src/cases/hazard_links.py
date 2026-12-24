@@ -3,7 +3,7 @@
 A hazard can have several cases and a case several hazards, only of the same
 organisation and programme (a composite key says so too). Linking needs an open hazard.
 Overdue lists the reviews and the control checks whose date has passed, oldest first,
-using the same "today" as ``overdue.py`` (the UTC date).
+using the same "today" as the daily overdue job (the date in Grenada).
 """
 
 from typing import Any

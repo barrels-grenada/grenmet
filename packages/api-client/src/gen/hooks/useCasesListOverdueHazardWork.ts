@@ -81,7 +81,7 @@ export function casesListOverdueHazardWorkQueryOptions(
 
 /**
  * `GET /api/v1/cases/org/{programme}/hazards/overdue`
- * @description Reviews of open hazards and checks of controls in use whose date has passed, oldest first, with the responsible person. `days_overdue` counts whole days from the due date to today (UTC).
+ * @description Reviews of open hazards and checks of controls in use whose date has passed, oldest first, with the responsible person. `days_overdue` counts whole days from the due date to today (the date in Grenada).
  * @summary List overdue hazard reviews and control checks
  */
 export function useCasesListOverdueHazardWork<

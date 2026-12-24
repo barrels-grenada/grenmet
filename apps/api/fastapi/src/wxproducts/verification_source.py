@@ -3,8 +3,12 @@
 Registered with ``src.verification_sources`` from this module's manifest, so
 the verification module reads forecasts without importing wxproducts.
 
+A forecast day runs from 07:00 to 07:00 (``validation.normalize``), so the minimum of
+Day 1 is that of the night after it. The minimum of the block Tonight
+(``minTemperature``) is that of the night before.
+
 What is matched: the forecast for a Grenada day as the evening outlook of the
-day before gave it (``day1Max``, ``day1Min``, ``day1RainChance``). Only the
+day before gave it (``day1Max``, ``day1Min``, ``day1RainChance``, ``day1Wind...``). Only the
 newest published revision saved before that day began counts, and a withdrawn
 product is not a forecast: a revision published late, or after the event, never
 creates skill. The public forecast is national; the station comparison says so
@@ -36,6 +40,12 @@ EVENING_KIND = "evening"
 RAIN_EXPECTED = {"low": False, "medium": True, "high": True}
 #: Older issues carry a percentage; this and above calls for rain.
 RAIN_PERCENT_MIN = Decimal(50)
+_POINTS = (
+    *("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE"),
+    *("S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"),
+)
+#: Above any wind; an older issue with more is a typing error.
+MAX_KT = 250
 
 _SQL = text(
     """
@@ -68,6 +78,34 @@ def rain_expected(value: object) -> bool | None:
     if number is None or not Decimal(0) <= number <= Decimal(100):
         return None
     return number >= RAIN_PERCENT_MIN
+
+
+def _direction(value: object) -> int | None:
+    """Degrees of a compass point, north as 360; ``None`` for Variable or blank."""
+    point = str(value or "").strip().upper()
+    return (_POINTS.index(point) * 45 // 2 or 360) if point in _POINTS else None
+
+
+def _knots(value: object) -> Decimal | None:
+    number = _number(value)
+    return number if number is not None and 0 <= number <= MAX_KT else None
+
+
+def _wind(values: dict[str, Any]) -> dict[str, Any]:
+    """The wind of Day 1. A sector with one end that is no point has no direction."""
+    ends = [
+        str(values.get(f"day1WindDir{end}") or "").strip() for end in ("From", "To")
+    ]
+    degrees = [_direction(end) for end in ends]
+    if any(end and found is None for end, found in zip(ends, degrees, strict=True)):
+        degrees = [None, None]
+    return {
+        "wind_from_deg": degrees[0],
+        "wind_to_deg": degrees[1],
+        "wind_min_kt": _knots(values.get("day1WindSpeedMin")),
+        "wind_max_kt": _knots(values.get("day1WindSpeedMax")),
+        "gust_kt": _knots(values.get("day1WindGust")),
+    }
 
 
 def _values(raw: Any) -> dict[str, Any]:
@@ -133,6 +171,8 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
                 max_c=_number(values.get("day1Max")),
                 min_c=_number(values.get("day1Min")),
                 rain_expected=rain_expected(values.get("day1RainChance")),
+                tonight_min_c=_number(values.get("minTemperature")),
+                **_wind(values),
             )
         )
     return days

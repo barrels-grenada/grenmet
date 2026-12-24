@@ -1,7 +1,10 @@
 "use client";
 
 import type {
+  DayWind,
   ForecastVerification,
+  RainScores,
+  ValueScores,
   VerificationDay,
 } from "@barrelsgd/api-client";
 import {
@@ -22,9 +25,9 @@ const OUTCOME_LABEL = {
 
 /** A missing value prints "No value", never zero: it was not recorded or not approved yet. */
 function num(value: number | null | undefined, unit = "", digits = 1): string {
-  return value === null || value === undefined
-    ? "No value"
-    : `${value.toFixed(digits)}${unit}`;
+  if (value === null || value === undefined) return "No value";
+  // A small negative number rounds to zero, never to "-0.0".
+  return `${(Number(value.toFixed(digits)) + 0).toFixed(digits)}${unit}`;
 }
 
 function rate(value: number | null | undefined): string {
@@ -84,6 +87,161 @@ function Summary({ report }: { report: ForecastVerification }) {
   );
 }
 
+const TH = "px-3 py-2";
+const TD = "px-3 py-2 text-right whitespace-nowrap tabular-nums";
+
+function ValueRow({
+  name,
+  scores,
+  unit,
+}: {
+  name: string;
+  scores: ValueScores;
+  unit: string;
+}) {
+  return (
+    <tr>
+      <th className="px-3 py-2 text-left font-medium" scope="row">
+        {name}
+      </th>
+      <td className={TD}>
+        {scores.days}
+        {scores.small_sample ? " (few)" : ""}
+      </td>
+      <td className={TD}>{num(scores.bias, unit)}</td>
+      <td className={TD}>{num(scores.mae, unit)}</td>
+      <td className={TD}>{num(scores.rmse, unit)}</td>
+      <td className={TD}>
+        {rate(scores.share_within)} within {scores.within}
+        {unit}
+      </td>
+      <td className={TD}>{num(scores.skill, "", 2)}</td>
+    </tr>
+  );
+}
+
+function RainRow({ name, scores }: { name: string; scores: RainScores }) {
+  return (
+    <tr>
+      <th className="px-3 py-2 text-left font-medium" scope="row">
+        {name}
+      </th>
+      <td className={TD}>
+        {scores.days}
+        {scores.small_sample ? " (few)" : ""}
+      </td>
+      <td className={TD}>{rate(scores.hit_rate)}</td>
+      <td className={TD}>{rate(scores.false_alarm_rate)}</td>
+      <td className={TD}>{num(scores.frequency_bias, "", 2)}</td>
+      <td className={TD}>{num(scores.peirce, "", 2)}</td>
+    </tr>
+  );
+}
+
+function Measures({ report }: { report: ForecastVerification }) {
+  const m = report.summary.measures;
+  return (
+    <section aria-labelledby="fv-measures" className="space-y-3">
+      <h2 className="text-xl font-semibold" id="fv-measures">
+        Measures
+      </h2>
+      <p className="text-muted-foreground text-sm">
+        Errors are forecast minus observed. Skill compares the mean absolute
+        error with persistence, the last value known when the forecast was made:
+        1 is perfect, 0 is no better, below 0 is worse. “Few” marks fewer than
+        30 days: the number can still change a lot.
+      </p>
+      <div className="overflow-x-auto rounded-md border">
+        <table className="w-full text-sm">
+          <caption className="sr-only">Temperature and wind</caption>
+          <thead className="bg-muted text-left">
+            <tr>
+              <th className={TH} scope="col">
+                Value
+              </th>
+              {[
+                "Days",
+                "Bias (ME)",
+                "MAE",
+                "RMSE",
+                "Right",
+                "Skill over persistence",
+              ].map((label) => (
+                <th className={`${TH} text-right`} key={label} scope="col">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            <ValueRow name="Maximum" scores={m.maximum_c} unit=" °C" />
+            <ValueRow
+              name="Minimum, night after the day"
+              scores={m.minimum_c}
+              unit=" °C"
+            />
+            <ValueRow
+              name="Minimum, Tonight"
+              scores={m.tonight_minimum_c}
+              unit=" °C"
+            />
+            <ValueRow name="Highest wind" scores={m.wind_kt} unit=" kt" />
+          </tbody>
+        </table>
+      </div>
+      <p className="text-sm">
+        Wind direction right (in the forecast sector or within{" "}
+        {m.wind_direction.within}°): {rate(m.wind_direction.share_right)} of{" "}
+        {m.wind_direction.days} days.
+      </p>
+      <div className="overflow-x-auto rounded-md border">
+        <table className="w-full text-sm">
+          <caption className="sr-only">Rain</caption>
+          <thead className="bg-muted text-left">
+            <tr>
+              <th className={TH} scope="col">
+                Rain
+              </th>
+              {[
+                "Days",
+                "Hit rate (POD)",
+                "False alarm rate (POFD)",
+                "Frequency bias",
+                "Peirce score",
+              ].map((label) => (
+                <th className={`${TH} text-right`} key={label} scope="col">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            <RainRow name="Forecast, all days" scores={m.rain} />
+            <RainRow
+              name="Forecast, days with both"
+              scores={m.rain_compared.published}
+            />
+            <RainRow
+              name="Persistence, days with both"
+              scores={m.rain_compared.persistence}
+            />
+          </tbody>
+        </table>
+      </div>
+      <p className="text-sm">
+        The rain reading and the forecast day share {m.rain_shared_hours} of 24
+        hours. Days without a chance of rain in the forecast:{" "}
+        {m.rain_not_given_days}.
+      </p>
+    </section>
+  );
+}
+
+/** The upper end of the forecast range against the highest hourly wind. */
+function windText(wind: DayWind | null | undefined): string {
+  return `${num(wind?.forecast_max_kt ?? wind?.forecast_min_kt, "", 0)} / ${num(wind?.observed_max_kt, "", 0)}`;
+}
+
 function DayRow({ day }: { day: VerificationDay }) {
   return (
     <tr>
@@ -105,6 +263,10 @@ function DayRow({ day }: { day: VerificationDay }) {
       <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
         {num(day.min_abs_error_c)}
       </td>
+      <td className={TD}>
+        {num(day.forecast_tonight_min_c)} / {num(day.observed_tonight_min_c)}
+      </td>
+      <td className={TD}>{windText(day.wind)}</td>
       <td className="px-3 py-2">
         {rainForecast(day.forecast_rain)}, observed{" "}
         {num(day.observed_rain_mm, " mm")}
@@ -138,10 +300,16 @@ function Days({ days }: { days: VerificationDay[] }) {
               Max error (°C)
             </th>
             <th className="px-3 py-2 text-right" scope="col">
-              Min °C (forecast / observed)
+              Min °C, night after (forecast / observed)
             </th>
             <th className="px-3 py-2 text-right" scope="col">
               Min error (°C)
+            </th>
+            <th className="px-3 py-2 text-right" scope="col">
+              Tonight min °C (forecast / observed)
+            </th>
+            <th className="px-3 py-2 text-right" scope="col">
+              Highest wind kt (forecast / observed)
             </th>
             <th className="px-3 py-2" scope="col">
               Rain (forecast, observed)
@@ -189,6 +357,7 @@ function Report({
   return (
     <div className="space-y-5">
       <Summary report={result.data} />
+      <Measures report={result.data} />
       <Days days={result.data.days} />
     </div>
   );

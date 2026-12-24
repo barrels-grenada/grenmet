@@ -190,6 +190,40 @@ async def test_blank_or_odd_values_are_none_not_zero(
     assert (day.max_c, day.min_c, day.rain_expected) == (None, None, None)
 
 
+@pytest.mark.parametrize(
+    ("wind", "degrees", "speeds"),
+    [
+        (("E", "", "10", "15", "25"), (90, None), ("10", "15", "25")),
+        (("NE", "ESE", "12", "", ""), (45, 112), ("12", None, None)),
+        (("N", "NNE", "5", "10", ""), (360, 22), ("5", "10", None)),
+        (("Variable", "", "5", "", ""), (None, None), ("5", None, None)),
+        (("E", "Variable", "5", "400", "-3"), (None, None), ("5", None, None)),
+    ],
+)
+async def test_the_wind_of_a_forecast(
+    weather: async_sessionmaker[AsyncSession],
+    wind: tuple[str, ...],
+    degrees: tuple[int | None, int | None],
+    speeds: tuple[str | None, ...],
+) -> None:
+    names = ("WindDirFrom", "WindDirTo", "WindSpeedMin", "WindSpeedMax", "WindGust")
+    values = {f"day1{name}": said for name, said in zip(names, wind, strict=True)}
+    await _revision(
+        weather,
+        product=uuid4(),
+        revision=1,
+        created=at(9, 22),
+        day1={**values, "minTemperature": "23"},
+    )
+    (day,) = await wx_source.forecast_days(DAY, DAY)
+    assert (day.wind_from_deg, day.wind_to_deg) == degrees
+    assert (day.wind_min_kt, day.wind_max_kt, day.gust_kt) == tuple(
+        None if speed is None else Decimal(speed) for speed in speeds
+    )
+    # The block Tonight has a minimum of its own.
+    assert (day.tonight_min_c, day.min_c) == (Decimal("23"), Decimal("24"))
+
+
 async def test_no_weather_database_means_no_forecasts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -197,6 +231,7 @@ async def test_no_weather_database_means_no_forecasts(
     assert await wx_source.forecast_days(DAY, DAY) == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize("domain", ["wxproducts", "eregister"])
 async def test_scoring_fails_on_a_missing_deployed_source(
     domain: str, monkeypatch: pytest.MonkeyPatch
@@ -267,15 +302,17 @@ async def test_only_approved_recorded_values_count(register: AsyncSession) -> No
         at(10, 12),
         s3_max_temp="312",
         s3_min_temp="241",
-        s3_rainfall_24h="0123",
+        s3_rainfall_24h="0777",
     )
+    # The total read at 08:00 the next morning is that of the 10th.
+    await _reading(register, at(11, 12), s3_rainfall_24h="0123")
     await _reading(register, at(10, 22), s3_max_temp="318", s3_min_temp="250")
     # Not approved, so ignored whatever it says.
     await _reading(register, at(10, 19), state="draft", s3_max_temp="400")
     await _reading(register, at(10, 13), state="rejected", s3_min_temp="100")
     # An hourly air temperature never stands in for a recorded extreme.
     await _reading(register, at(10, 14), air_temp="45.0")
-    # 02:00 UTC on 11 December is 22:00 on the 10th in Grenada.
+    # No total is due at another hour, so its period is not known.
     await _reading(register, at(11, 2), s3_rainfall_24h="0050")
     # 05:00 UTC on 11 December is 01:00 on the 11th: another day.
     await _reading(register, at(11, 5), s3_max_temp="299")
@@ -308,13 +345,12 @@ async def test_the_extremes_of_the_day_before_do_not_count(
 async def test_a_stored_value_that_is_not_text_does_not_count(
     register: AsyncSession,
 ) -> None:
-    await _reading(register, at(10, 18), s3_max_temp="312", s3_rainfall_24h="0123")
-    await _reading(
-        register, at(10, 22), s3_max_temp=450, s3_min_temp=100, s3_rainfall_24h=9998
-    )
+    await _reading(register, at(10, 18), s3_max_temp="312", wind_dir=90, wind_speed=12)
+    await _reading(register, at(10, 22), s3_max_temp=450, s3_min_temp=100)
+    await _reading(register, at(11, 12), s3_rainfall_24h=9998)
     (day,) = await register_source.observed_days("78958", DAY, DAY)
     assert (day.max_c, day.min_c) == (Decimal("31.2"), None)
-    assert day.rain_mm == Decimal("12.3")
+    assert (day.rain_mm, day.wind_max_kt, day.wind_hours) == (None, None, 0)
 
 
 async def test_a_superseded_reading_is_replaced_by_its_correction(
@@ -343,8 +379,38 @@ async def test_a_day_without_a_recorded_value_has_none(
 async def test_trace_rain_is_zero_and_no_register_database_is_empty(
     register: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await _reading(register, at(10, 10), s3_rainfall_24h="9999")
+    # Stored five minutes before its hour.
+    await _reading(register, at(11, 11, 55), s3_rainfall_24h="9999")
     (day,) = await register_source.observed_days("78958", DAY, DAY)
     assert day.rain_mm == Decimal("0.0")
     monkeypatch.setattr(register_database, "create_session", lambda: None)
     assert await register_source.observed_days("78958", DAY, DAY) == []
+
+
+async def test_the_wind_runs_from_seven_to_seven(register: AsyncSession) -> None:
+    knots = {"iw": "4"}
+    # 11:00 UTC is 07:00 in Grenada: the last reading of the day before.
+    await _reading(register, at(10, 11), wind_dir="09", wind_speed="40", **knots)
+    # Stored a few minutes early, still the reading of 08:00.
+    await _reading(register, at(10, 11, 50), wind_dir="35", wind_speed="10", **knots)
+    await _reading(
+        register, at(10, 18), wind_dir="01", wind_speed="20", wind_gust="31", **knots
+    )
+    await _reading(register, at(11, 3), wind_dir="00", wind_speed="00", **knots)
+    await _reading(register, at(11, 11), wind_dir="02", wind_speed="10", **knots)
+    await _reading(register, at(11, 12), wind_dir="18", wind_speed="50", **knots)
+    # Not approved.
+    await _reading(register, at(10, 20), state="draft", wind_dir="09", wind_speed="60")
+    (day,) = await register_source.observed_days("78958", DAY, DAY)
+    assert (day.wind_max_kt, day.wind_mean_kt) == (Decimal("20.0"), Decimal("10.0"))
+    # 350, 10 and 20 degrees, the middle one twice as strong: round the north.
+    assert (day.wind_dir_deg, day.wind_hours) == (8, 4)
+    assert day.gust_kt == Decimal("31.0")
+
+
+async def test_winds_that_cancel_out_have_no_direction(register: AsyncSession) -> None:
+    await _reading(register, at(10, 14), wind_dir="09", wind_speed="10", iw="4")
+    await _reading(register, at(10, 15), wind_dir="27", wind_speed="10", iw="4")
+    (day,) = await register_source.observed_days("78958", DAY, DAY)
+    assert (day.wind_dir_deg, day.wind_mean_kt) == (None, Decimal("10.0"))
+    assert day.gust_kt is None

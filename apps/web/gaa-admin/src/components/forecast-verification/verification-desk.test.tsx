@@ -1,11 +1,22 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { VerificationDesk } from "./verification-desk";
 
+const RE_DAILY = /^Daily forecast/u;
+const RE_MAXIMUM = /^Maximum/u;
+const RE_TONIGHT = /^Minimum, Tonight/u;
+const RE_NIGHT = /^Minimum, night after/u;
+const RE_SHARED = /share 23 of 24/u;
 const RE_WINDOW = /Window/u;
 const BASE = "http://localhost";
 const ORG = {
@@ -20,6 +31,43 @@ const ORG = {
   },
   role: "member",
   status: "active",
+};
+
+const value = {
+  bias: 1,
+  compared_days: 1,
+  compared_mae: 1,
+  days: 1,
+  mae: 1,
+  persistence_mae: 2,
+  rmse: 1,
+  share_within: 1,
+  skill: 0.5,
+  small_sample: true,
+  within: 2,
+};
+const rain = {
+  correct_negatives: 0,
+  csi: 1,
+  days: 1,
+  false_alarm_rate: null,
+  false_alarm_ratio: 0,
+  false_alarms: 0,
+  frequency_bias: 1,
+  hit_rate: 1,
+  hits: 1,
+  misses: 0,
+  peirce: null,
+  small_sample: true,
+};
+const none = {
+  ...value,
+  bias: null,
+  days: 0,
+  mae: null,
+  rmse: null,
+  share_within: null,
+  skill: null,
 };
 
 const report = {
@@ -39,7 +87,23 @@ const report = {
       observed_min_c: null,
       observed_rain_mm: 2.4,
       rain_outcome: "hit",
+      forecast_tonight_min_c: 23,
+      observed_tonight_min_c: 23.4,
       reference: null,
+      wind: {
+        direction_right: true,
+        error_kt: -3,
+        forecast_from_deg: 90,
+        forecast_gust_kt: null,
+        forecast_max_kt: null,
+        forecast_min_kt: 10,
+        forecast_to_deg: null,
+        observed_dir_deg: 100,
+        observed_gust_kt: null,
+        observed_hours: 24,
+        observed_max_kt: 13,
+        observed_mean_kt: 8,
+      },
     },
   ],
   end: "2026-12-20",
@@ -56,6 +120,22 @@ const report = {
     csi: 1,
     max_mae_c: 1,
     max_scored_days: 1,
+    measures: {
+      maximum_c: value,
+      minimum_c: none,
+      rain,
+      rain_compared: { persistence: rain, published: rain },
+      rain_not_given_days: 4,
+      rain_shared_hours: 23,
+      tonight_minimum_c: { ...value, bias: -0.04 },
+      wind_direction: {
+        days: 1,
+        share_right: 1,
+        small_sample: true,
+        within: 20,
+      },
+      wind_kt: { ...value, within: 5 },
+    },
     min_mae_c: null,
     min_scored_days: 0,
     misses: 0,
@@ -118,18 +198,37 @@ describe("VerificationDesk", () => {
     expect(lastDays).toBe("30");
   });
 
+  it("shows each measure with its days, and the wind of the day", async () => {
+    renderDesk();
+    const row = await screen.findByRole("row", { name: RE_MAXIMUM });
+    expect(row).toHaveTextContent("1 (few)");
+    expect(row).toHaveTextContent("100% within 2 °C");
+    expect(row).toHaveTextContent("0.50");
+    expect(screen.getByRole("row", { name: RE_NIGHT })).toHaveTextContent(
+      "No value"
+    );
+    const tonight = screen.getByRole("row", { name: RE_TONIGHT });
+    expect(tonight).toHaveTextContent("0.0 °C");
+    expect(tonight).not.toHaveTextContent("-0.0");
+    // A single forecast speed stands for the upper end of the range.
+    expect(screen.getByText("10 / 13")).toBeInTheDocument();
+    expect(screen.getByText(RE_SHARED)).toHaveTextContent("forecast: 4.");
+  });
+
   it("gives every column of numbers its unit", async () => {
     renderDesk();
     await screen.findByText("Hit");
-    const heads = screen
+    const heads = within(screen.getByRole("table", { name: RE_DAILY }))
       .getAllByRole("columnheader")
       .map((head) => head.textContent?.trim());
     expect(heads).toEqual([
       "Day",
       "Max °C (forecast / observed)",
       "Max error (°C)",
-      "Min °C (forecast / observed)",
+      "Min °C, night after (forecast / observed)",
       "Min error (°C)",
+      "Tonight min °C (forecast / observed)",
+      "Highest wind kt (forecast / observed)",
       "Rain (forecast, observed)",
       "Rain result",
     ]);

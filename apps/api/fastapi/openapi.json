@@ -168778,6 +168778,159 @@
         ],
         "title": "DateOfBirthStaffView"
       },
+      "DayWind": {
+        "properties": {
+          "forecast_from_deg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast From Deg"
+          },
+          "forecast_to_deg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast To Deg"
+          },
+          "forecast_min_kt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Min Kt"
+          },
+          "forecast_max_kt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Max Kt"
+          },
+          "forecast_gust_kt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Gust Kt"
+          },
+          "observed_max_kt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Max Kt"
+          },
+          "observed_mean_kt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Mean Kt"
+          },
+          "observed_dir_deg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Dir Deg"
+          },
+          "observed_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Hours"
+          },
+          "observed_gust_kt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Gust Kt"
+          },
+          "error_kt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Kt"
+          },
+          "direction_right": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Right"
+          }
+        },
+        "type": "object",
+        "required": [
+          "forecast_from_deg",
+          "forecast_to_deg",
+          "forecast_min_kt",
+          "forecast_max_kt",
+          "forecast_gust_kt",
+          "observed_max_kt",
+          "observed_mean_kt",
+          "observed_dir_deg",
+          "observed_hours",
+          "observed_gust_kt",
+          "error_kt",
+          "direction_right"
+        ],
+        "title": "DayWind",
+        "description": "Forecast and observed wind of a day: knots, and degrees it comes from.\n\nThe error is the upper end of the forecast range minus the highest hourly wind\n(ten minute means); null on a day with too few approved hours. Gusts are shown,\nnever scored: a day without a keyed gust is not a day without gusts."
+      },
       "DeductionCategory": {
         "type": "string",
         "enum": [
@@ -170070,6 +170223,41 @@
           "id"
         ],
         "title": "DerivationResult"
+      },
+      "DirectionScores": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample"
+          },
+          "within": {
+            "type": "integer",
+            "title": "Within"
+          },
+          "share_right": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Right"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "small_sample",
+          "within",
+          "share_right"
+        ],
+        "title": "DirectionScores"
       },
       "DisputeListPublic": {
         "properties": {
@@ -207916,6 +208104,23 @@
         ],
         "title": "QmsMetrics"
       },
+      "RainComparison": {
+        "properties": {
+          "published": {
+            "$ref": "#/components/schemas/RainScores"
+          },
+          "persistence": {
+            "$ref": "#/components/schemas/RainScores"
+          }
+        },
+        "type": "object",
+        "required": [
+          "published",
+          "persistence"
+        ],
+        "title": "RainComparison",
+        "description": "Our forecast and persistence (the last total known in the evening before),\nover the days both have."
+      },
       "RainOutcome": {
         "type": "string",
         "enum": [
@@ -207926,6 +208131,117 @@
         ],
         "title": "RainOutcome",
         "description": "The rain yes/no result of a day (a 2x2 contingency cell)."
+      },
+      "RainScores": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample"
+          },
+          "hits": {
+            "type": "integer",
+            "title": "Hits"
+          },
+          "misses": {
+            "type": "integer",
+            "title": "Misses"
+          },
+          "false_alarms": {
+            "type": "integer",
+            "title": "False Alarms"
+          },
+          "correct_negatives": {
+            "type": "integer",
+            "title": "Correct Negatives"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "false_alarm_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "False Alarm Ratio"
+          },
+          "csi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csi"
+          },
+          "frequency_bias": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency Bias"
+          },
+          "false_alarm_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "False Alarm Rate"
+          },
+          "peirce": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peirce"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "small_sample",
+          "hits",
+          "misses",
+          "false_alarms",
+          "correct_negatives",
+          "hit_rate",
+          "false_alarm_ratio",
+          "csi",
+          "frequency_bias",
+          "false_alarm_rate",
+          "peirce"
+        ],
+        "title": "RainScores",
+        "description": "The rain table of one forecast and its rates; a rate without days is null."
       },
       "RateKind": {
         "type": "string",
@@ -237150,6 +237466,119 @@
         "title": "ValidationErrorResponse",
         "description": "Validation error envelope returned for malformed requests."
       },
+      "ValueScores": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample"
+          },
+          "bias": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bias"
+          },
+          "mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mae"
+          },
+          "rmse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmse"
+          },
+          "within": {
+            "type": "number",
+            "title": "Within"
+          },
+          "share_within": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Within"
+          },
+          "compared_days": {
+            "type": "integer",
+            "title": "Compared Days"
+          },
+          "compared_mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compared Mae"
+          },
+          "persistence_mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persistence Mae"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "small_sample",
+          "bias",
+          "mae",
+          "rmse",
+          "within",
+          "share_within",
+          "compared_days",
+          "compared_mae",
+          "persistence_mae",
+          "skill"
+        ],
+        "title": "ValueScores",
+        "description": "Measures of a value over the days that have both sides; null when none has.\n\nErrors are forecast minus observed. ``skill`` is 1 minus our mean absolute error\nover that of persistence (the last value known when it was made), over the days both\nhave: 1 is perfect, 0 is no better than persistence."
+      },
       "VapidPublicKey": {
         "properties": {
           "enabled": {
@@ -238089,6 +238518,38 @@
               }
             ]
           },
+          "forecast_tonight_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Tonight Min C"
+          },
+          "observed_tonight_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Tonight Min C"
+          },
+          "wind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayWind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference": {
             "anyOf": [
               {
@@ -238142,6 +238603,53 @@
           "reason"
         ],
         "title": "VerificationDecision"
+      },
+      "VerificationMeasures": {
+        "properties": {
+          "maximum_c": {
+            "$ref": "#/components/schemas/ValueScores"
+          },
+          "minimum_c": {
+            "$ref": "#/components/schemas/ValueScores"
+          },
+          "tonight_minimum_c": {
+            "$ref": "#/components/schemas/ValueScores"
+          },
+          "wind_kt": {
+            "$ref": "#/components/schemas/ValueScores"
+          },
+          "wind_direction": {
+            "$ref": "#/components/schemas/DirectionScores"
+          },
+          "rain": {
+            "$ref": "#/components/schemas/RainScores"
+          },
+          "rain_compared": {
+            "$ref": "#/components/schemas/RainComparison"
+          },
+          "rain_shared_hours": {
+            "type": "integer",
+            "title": "Rain Shared Hours"
+          },
+          "rain_not_given_days": {
+            "type": "integer",
+            "title": "Rain Not Given Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "maximum_c",
+          "minimum_c",
+          "tonight_minimum_c",
+          "wind_kt",
+          "wind_direction",
+          "rain",
+          "rain_compared",
+          "rain_shared_hours",
+          "rain_not_given_days"
+        ],
+        "title": "VerificationMeasures",
+        "description": "All measures of the days asked for, each with its own number of days."
       },
       "VerificationRejection": {
         "properties": {
@@ -238293,6 +238801,9 @@
                 "type": "null"
               }
             ]
+          },
+          "measures": {
+            "$ref": "#/components/schemas/VerificationMeasures"
           }
         },
         "type": "object",
@@ -238309,7 +238820,8 @@
           "correct_negatives",
           "hit_rate",
           "false_alarm_ratio",
-          "csi"
+          "csi",
+          "measures"
         ],
         "title": "VerificationSummary",
         "description": "Scores over the days asked for; a rate is null when its denominator is zero."

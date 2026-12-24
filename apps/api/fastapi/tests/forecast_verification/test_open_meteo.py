@@ -284,9 +284,9 @@ async def test_the_read_shows_the_reference_beside_ours_at_the_same_lead(
 ) -> None:
     d1, d2, d3 = (TODAY - timedelta(days=n) for n in (1, 2, 3))
     sources.forecasts = [
-        _forecast(d1, "31", "24", True),
-        _forecast(d2, "31", "24", True),
-        _forecast(d3, "31", "24", True),
+        _forecast(d1, "31", "24", True, tonight_min_c=Decimal("24")),
+        _forecast(d2, "31", "24", True, tonight_min_c=Decimal("24")),
+        _forecast(d3, "31", "24", True, tonight_min_c=Decimal("24")),
     ]
     sources.observed = [_obs(d1, "30", "24", "2"), _obs(d2, "32", "26", "0")]
     await service.score_recent(db_async, today=TODAY)
@@ -472,8 +472,8 @@ async def test_the_read_shows_ecmwf_beside_open_meteo_and_ours(
 ) -> None:
     d1, d2 = (TODAY - timedelta(days=n) for n in (1, 2))
     sources.forecasts = [
-        _forecast(d1, "31", "24", True),
-        _forecast(d2, "31", "24", True),
+        _forecast(d1, "31", "24", True, tonight_min_c=Decimal("24")),
+        _forecast(d2, "31", "24", True, tonight_min_c=Decimal("24")),
     ]
     sources.observed = [_obs(d1, "30", "24", "2"), _obs(d2, "30", "24", "0")]
     await service.score_recent(db_async, today=TODAY)

@@ -39,7 +39,8 @@ class PeriodRefused(AppException):
 
 @dataclass(frozen=True)
 class ForecastDay:
-    """The forecast for one day as it stood before that day began."""
+    """The forecast for one day as it stood before that day began. The day runs from
+    07:00 to 07:00, so its minimum is that of the night after it."""
 
     day: date
     product_id: str
@@ -50,6 +51,15 @@ class ForecastDay:
     #: ``True`` when the forecaster called for rain, ``False`` when not, ``None``
     #: when the product does not say.
     rain_expected: bool | None
+    #: Where the wind comes from, degrees: one point, or the two ends of a sector.
+    wind_from_deg: int | None = None
+    wind_to_deg: int | None = None
+    #: The range of the sustained wind in knots; a single value stands in the first.
+    wind_min_kt: Decimal | None = None
+    wind_max_kt: Decimal | None = None
+    gust_kt: Decimal | None = None
+    #: The minimum of the night before the day, from the same issue ("Tonight").
+    tonight_min_c: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -58,9 +68,19 @@ class ObservedDay:
 
     day: date
     max_c: Decimal | None
+    #: Of the night that ends on the day.
     min_c: Decimal | None
-    #: The 24 hour rainfall total in millimetres; ``None`` when none was reported.
+    #: The rainfall in millimetres from 08:00 of the day to 08:00 of the next;
+    #: ``None`` when none was reported.
     rain_mm: Decimal | None
+    #: The winds after 07:00 of the day up to 07:00 of the next: highest and mean of
+    #: the hourly readings (ten minute means) in knots, the hours they come from, and their mean direction weighted by speed.
+    wind_max_kt: Decimal | None = None
+    wind_mean_kt: Decimal | None = None
+    wind_dir_deg: int | None = None
+    wind_hours: int = 0
+    #: ``None`` when no gust was keyed: that is not a day without gusts.
+    gust_kt: Decimal | None = None
 
 
 @dataclass(frozen=True)

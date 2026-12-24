@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { dayWindSchema } from "./dayWindSchema.js";
 import { rainOutcomeSchema } from "./rainOutcomeSchema.js";
 import { referenceDaySchema } from "./referenceDaySchema.js";
 
@@ -59,6 +60,15 @@ export const verificationDaySchema = z.object({
    */
   min_abs_error_c: z.union([z.number(), z.null().nullable()]),
   rain_outcome: z.union([rainOutcomeSchema, z.null().nullable()]),
+  /**
+   * Forecast Tonight Min C
+   */
+  forecast_tonight_min_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Observed Tonight Min C
+   */
+  observed_tonight_min_c: z.union([z.number(), z.null().nullable()]).optional(),
+  wind: z.union([dayWindSchema, z.null().nullable()]).optional(),
   reference: z.union([referenceDaySchema, z.null().nullable()]).optional(),
   ecmwf_reference: z
     .union([referenceDaySchema, z.null().nullable()])

@@ -57,6 +57,28 @@ class DailyScore(Base):
     max_abs_error_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     min_abs_error_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     rain_outcome: Mapped[str | None] = mapped_column(String(20))
+    # The night before the day (the block Tonight of the same issue). ``observed_min_c``
+    # is the night after it, as a forecast day runs from 07:00 to 07:00.
+    forecast_tonight_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
+    observed_tonight_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
+    # Wind as forecast and as observed (knots, degrees it comes from).
+    forecast_wind_from_deg: Mapped[int | None] = mapped_column(sa.SmallInteger)
+    forecast_wind_to_deg: Mapped[int | None] = mapped_column(sa.SmallInteger)
+    forecast_wind_min_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
+    forecast_wind_max_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
+    forecast_gust_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
+    observed_wind_max_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
+    observed_wind_mean_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
+    observed_wind_dir_deg: Mapped[int | None] = mapped_column(sa.SmallInteger)
+    observed_wind_hours: Mapped[int | None] = mapped_column(sa.SmallInteger)
+    observed_gust_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
+    # Persistence: what was last observed when the forecast was made.
+    persistence_max_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
+    persistence_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
+    persistence_rain: Mapped[bool | None]
+    persistence_wind_max_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
+    #: The rules the row was scored with (``scoring.METHOD``).
+    method: Mapped[int] = mapped_column(sa.SmallInteger, default=1, server_default="1")
     scored_at: Mapped[datetime] = mapped_column(sa.DateTime())
 
 

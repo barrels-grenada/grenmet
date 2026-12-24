@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { DayWind } from "./DayWind.js";
 import type { RainOutcome } from "./RainOutcome.js";
 import type { ReferenceDay } from "./ReferenceDay.js";
 
@@ -30,6 +31,9 @@ export type VerificationDay = {
   max_abs_error_c: number | null;
   min_abs_error_c: number | null;
   rain_outcome: RainOutcome | null;
+  forecast_tonight_min_c?: number | null;
+  observed_tonight_min_c?: number | null;
+  wind?: DayWind | null;
   reference?: ReferenceDay | null;
   ecmwf_reference?: ReferenceDay | null;
 };

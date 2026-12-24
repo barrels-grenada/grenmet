@@ -22,6 +22,27 @@ class ReferenceDay(BaseModel):
     min_abs_error_c: float | None
 
 
+class DayWind(BaseModel):
+    """Forecast and observed wind of a day: knots, and degrees it comes from.
+
+    The error is the upper end of the forecast range minus the highest hourly wind
+    (ten minute means); null on a day with too few approved hours. Gusts are shown,
+    never scored: a day without a keyed gust is not a day without gusts."""
+
+    forecast_from_deg: int | None
+    forecast_to_deg: int | None
+    forecast_min_kt: float | None
+    forecast_max_kt: float | None
+    forecast_gust_kt: float | None
+    observed_max_kt: float | None
+    observed_mean_kt: float | None
+    observed_dir_deg: int | None
+    observed_hours: int | None
+    observed_gust_kt: float | None
+    error_kt: float | None
+    direction_right: bool | None
+
+
 class VerificationDay(BaseModel):
     """One day: the forecast matched, the approved observation and the errors.
 
@@ -40,6 +61,11 @@ class VerificationDay(BaseModel):
     max_abs_error_c: float | None
     min_abs_error_c: float | None
     rain_outcome: RainOutcome | None
+    #: The night before the day, from the block Tonight of the same issue. The other
+    #: minimum is that of the night after the day.
+    forecast_tonight_min_c: float | None = None
+    observed_tonight_min_c: float | None = None
+    wind: DayWind | None = None
     #: The reference model for the same day; null when none was stored.
     reference: ReferenceDay | None = None
     #: ECMWF IFS for the same day, issued the day before; null when none was stored.
@@ -70,6 +96,75 @@ class ReferenceSummary(BaseModel):
     reference_min_rmse_c: float | None = None
 
 
+class ValueScores(BaseModel):
+    """Measures of a value over the days that have both sides; null when none has.
+
+    Errors are forecast minus observed. ``skill`` is 1 minus our mean absolute error
+    over that of persistence (the last value known when it was made), over the days both
+    have: 1 is perfect, 0 is no better than persistence."""
+
+    days: int
+    small_sample: bool
+    bias: float | None
+    mae: float | None
+    rmse: float | None
+    within: float
+    share_within: float | None
+    compared_days: int
+    compared_mae: float | None
+    persistence_mae: float | None
+    skill: float | None
+
+
+class RainScores(BaseModel):
+    """The rain table of one forecast and its rates; a rate without days is null."""
+
+    days: int
+    small_sample: bool
+    hits: int
+    misses: int
+    false_alarms: int
+    correct_negatives: int
+    hit_rate: float | None
+    false_alarm_ratio: float | None
+    csi: float | None
+    frequency_bias: float | None
+    false_alarm_rate: float | None
+    peirce: float | None
+
+
+class RainComparison(BaseModel):
+    """Our forecast and persistence (the last total known in the evening before),
+    over the days both have."""
+
+    published: RainScores
+    persistence: RainScores
+
+
+class DirectionScores(BaseModel):
+    days: int
+    small_sample: bool
+    #: Degrees outside the forecast sector that still count as right.
+    within: int
+    share_right: float | None
+
+
+class VerificationMeasures(BaseModel):
+    """All measures of the days asked for, each with its own number of days."""
+
+    maximum_c: ValueScores
+    minimum_c: ValueScores
+    tonight_minimum_c: ValueScores
+    wind_kt: ValueScores
+    wind_direction: DirectionScores
+    rain: RainScores
+    rain_compared: RainComparison
+    #: Hours the observed rain total shares with the 24 hours of the forecast.
+    rain_shared_hours: int
+    #: Days whose forecast gave no chance of rain: not scored for rain.
+    rain_not_given_days: int
+
+
 class VerificationSummary(BaseModel):
     """Scores over the days asked for; a rate is null when its denominator is zero."""
 
@@ -90,6 +185,7 @@ class VerificationSummary(BaseModel):
     reference: ReferenceSummary | None = None
     #: The same comparison against ECMWF IFS; null while none is stored.
     ecmwf_reference: ReferenceSummary | None = None
+    measures: VerificationMeasures
 
 
 class ForecastVerification(BaseModel):

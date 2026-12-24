@@ -2,16 +2,17 @@
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import verification_sources
 from src.auth.models import User
-from src.forecast_verification import jobs, service
+from src.forecast_verification import jobs, scoring, service
 from src.forecast_verification.models import DailyScore
 from src.organisations.models import MembershipRole, PlatformOrganisation
 from src.verification_sources import ForecastDay, ObservedDay
@@ -26,7 +27,12 @@ PRODUCT = uuid4()
 
 
 def _forecast(
-    day: date, max_c: str, min_c: str, rain: bool | None, revision: int = 1
+    day: date,
+    max_c: str,
+    min_c: str,
+    rain: bool | None,
+    revision: int = 1,
+    **more: Any,
 ) -> ForecastDay:
     return ForecastDay(
         day=day,
@@ -37,6 +43,7 @@ def _forecast(
         max_c=Decimal(max_c),
         min_c=Decimal(min_c),
         rain_expected=rain,
+        **more,
     )
 
 
@@ -68,13 +75,14 @@ def sources(monkeypatch: pytest.MonkeyPatch) -> Sources:
 
 
 def _obs(
-    day: date, max_c: str | None, min_c: str | None, rain: str | None
+    day: date, max_c: str | None, min_c: str | None, rain: str | None, **more: Any
 ) -> ObservedDay:
     return ObservedDay(
         day=day,
         max_c=None if max_c is None else Decimal(max_c),
         min_c=None if min_c is None else Decimal(min_c),
         rain_mm=None if rain is None else Decimal(rain),
+        **more,
     )
 
 
@@ -93,16 +101,19 @@ async def test_scoring_stores_errors_and_leaves_unobserved_days_open(
         _forecast(d3, "31", "24", True),
     ]
     sources.observed = [
-        _obs(d1, "30.5", "24.9", "0"),  # rain called, none fell: false alarm
-        _obs(d2, "30", None, "3.0"),  # rain missed; no minimum recorded
+        _obs(TODAY, None, "24.9", None),  # the night after d1
+        _obs(d1, "30.5", None, "0"),  # rain called, none fell: false alarm
+        _obs(d2, "30", "20", "3.0"),  # rain missed; no minimum the night after
     ]  # d3: nothing approved yet
     written = await service.score_recent(db_async, today=TODAY)
     await db_async.commit()
     assert written == 3
-    # Today is left out, the week before it is read.
-    assert ("78958", TODAY - timedelta(days=7), TODAY - timedelta(days=1)) in (
-        sources.asked
-    )
+    # Today is left out; its night, and two days more for persistence, are read.
+    first = TODAY - timedelta(days=service.RESCORE_DAYS)
+    assert sources.asked == [
+        ("forecast", first, d1),
+        ("78958", first - timedelta(days=2), TODAY),
+    ]
     stored = await _stored(db_async)
     assert stored[d1].max_abs_error_c == Decimal("0.5")
     assert stored[d1].min_abs_error_c == Decimal("0.9")
@@ -124,7 +135,7 @@ async def test_a_rerun_fills_in_a_late_approval_and_adds_no_rows(
     await service.score_recent(db_async, today=TODAY)
     await db_async.commit()
     assert (await _stored(db_async))[day].max_abs_error_c is None
-    sources.observed = [_obs(day, "29", "23", "5")]
+    sources.observed = [_obs(day, "29", "23", "5"), _obs(TODAY, None, "25", None)]
     await service.score_recent(db_async, today=TODAY)
     await db_async.commit()
     stored = await _stored(db_async)
@@ -181,8 +192,9 @@ async def _seed(db: AsyncSession, sources: Sources) -> list[date]:
         _forecast(days[3], "31", "24", False),  # not yet approved
     ]
     sources.observed = [
-        _obs(days[0], "30", "24", "2"),
-        _obs(days[1], "32", "26", "0"),
+        _obs(TODAY, None, "24", None),
+        _obs(days[0], "30", "26", "2"),
+        _obs(days[1], "32", None, "0"),
         _obs(days[2], "31", None, "1"),
     ]
     await service.score_recent(db, today=TODAY)
@@ -205,7 +217,7 @@ async def test_the_route_returns_days_and_a_summary(
     assert "national" in body["basis"]
     # The page names the register as the staff know it, and says what a day is.
     assert "wxRegister" in body["basis"]
-    assert "midnight in Grenada" in body["basis"]
+    assert "from 7 AM to 7 AM" in body["basis"]
     assert (body["start"], body["end"]) == (
         (TODAY - timedelta(days=30)).isoformat(),
         (TODAY - timedelta(days=1)).isoformat(),
@@ -284,3 +296,152 @@ async def test_access_needs_the_entitlement_and_the_key(
     assert (
         await async_client.get(URL, headers=headers_for(owner, bare.id))
     ).status_code in {403, 404}
+
+
+async def test_a_row_keeps_wind_both_nights_and_persistence(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    day = TODAY - timedelta(days=5)
+    one = timedelta(days=1)
+    sources.forecasts = [
+        _forecast(
+            day,
+            "31",
+            "24",
+            None,
+            tonight_min_c=Decimal("23"),
+            wind_from_deg=45,
+            wind_to_deg=90,
+            wind_min_kt=Decimal(10),
+            wind_max_kt=Decimal(15),
+            gust_kt=Decimal(25),
+        )
+    ]
+    sources.observed = [
+        _obs(day - 2 * one, "28", "21", "0.2", wind_max_kt=Decimal(9), wind_hours=24),
+        _obs(day - one, "29", "22", "0", wind_max_kt=Decimal(99), wind_hours=24),
+        _obs(
+            day,
+            "30",
+            "23.5",
+            "4",
+            wind_max_kt=Decimal(18),
+            wind_mean_kt=Decimal(11),
+            wind_dir_deg=100,
+            wind_hours=20,
+            gust_kt=Decimal(27),
+        ),
+        _obs(day + one, "30", "25", None),
+    ]
+    await service.score_recent(db_async, today=TODAY)
+    row = (await _stored(db_async))[day]
+    assert (row.observed_tonight_min_c, row.observed_min_c) == (
+        Decimal("23.5"),
+        Decimal("25.0"),
+    )
+    assert row.min_abs_error_c == Decimal("1.0")
+    # Known in the evening before: that day's extremes, and the 24 hours of rain and
+    # wind that ended that morning.
+    assert (row.persistence_max_c, row.persistence_min_c) == (29, 22)
+    assert (row.persistence_rain, row.persistence_wind_max_kt) == (True, 9)
+    assert (row.observed_wind_max_kt, row.observed_wind_hours) == (18, 20)
+    assert (row.forecast_rain, row.rain_outcome) == (None, None)
+    assert row.method == scoring.METHOD
+
+
+async def test_the_wind_of_yesterday_waits_for_the_end_of_its_night(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    day = TODAY - timedelta(days=1)
+    sources.forecasts = [_forecast(day, "31", "24", None, wind_min_kt=Decimal(10))]
+    sources.observed = [
+        _obs(day, "30", "23", None, wind_max_kt=Decimal(12), wind_hours=19)
+    ]
+    await service.score_recent(db_async, today=TODAY)
+    assert (await _stored(db_async))[day].observed_wind_max_kt is None
+    db_async.expire_all()
+    await service.score_recent(db_async, today=TODAY + timedelta(days=1))
+    assert (await _stored(db_async))[day].observed_wind_max_kt == 12
+
+
+async def test_older_days_are_scored_again_once_when_the_rules_change(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    old = TODAY - timedelta(days=200)
+    sources.forecasts = [_forecast(old, "31", "24", True)]
+    sources.observed = [_obs(old, "31", "24", "0")]
+    await service.score_recent(db_async, today=old + timedelta(days=1))
+    # As older rules left it.
+    await db_async.execute(update(DailyScore).values(method=1, rain_outcome="hit"))
+    await db_async.commit()
+    db_async.expire_all()
+    assert await service.score_recent(db_async, today=TODAY) == 1
+    assert (await _stored(db_async))[old].rain_outcome == "false_alarm"
+    # After that only the days of the look-back are read.
+    sources.asked.clear()
+    assert await service.score_recent(db_async, today=TODAY) == 0
+    first = TODAY - timedelta(days=service.RESCORE_DAYS)
+    assert sources.asked[0][1] == first
+
+
+@pytest.mark.usefixtures("today")
+async def test_the_measures_name_their_days(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, sources: Sources
+) -> None:
+    days = [TODAY - timedelta(days=n) for n in range(6, 1, -1)]
+    wind = {"wind_from_deg": 90, "wind_min_kt": Decimal(10), "wind_max_kt": Decimal(15)}
+    sources.forecasts = [
+        _forecast(day, "31", "24", rain, tonight_min_c=Decimal("24"), **wind)
+        for day, rain in zip(days, (True, False, True, False, None), strict=True)
+    ]
+    seen = {"wind_mean_kt": Decimal(8), "wind_dir_deg": 100}
+    sources.observed = [
+        _obs(day, max_c, "24", rain, wind_max_kt=Decimal(kt), wind_hours=hours, **seen)
+        for day, max_c, rain, kt, hours in zip(
+            days,
+            ("30", "34", "31", "30", None),
+            ("1", "1", "0", "0", "3"),
+            (12, 21, 15, 15, 15),
+            (24, 24, 24, 24, 17),
+            strict=True,
+        )
+    ]
+    await service.score_recent(db_async, today=TODAY)
+    await db_async.commit()
+    org, owner, _ = await _org(db_async)
+    response = await async_client.get(URL, headers=headers_for(owner, org.id))
+    assert response.status_code == 200, response.text
+    body = response.json()
+    measures = body["summary"]["measures"]
+    maximum = measures["maximum_c"]
+    # Errors 1, -3, 0 and 1.
+    assert (maximum["days"], maximum["bias"], maximum["mae"]) == (4, -0.25, 1.25)
+    assert (maximum["share_within"], maximum["within"]) == (0.75, 2.0)
+    assert maximum["small_sample"] is True
+    # Persistence has no value for the first day; its errors are 4, 3 and 1.
+    assert maximum["compared_days"] == 3
+    assert maximum["compared_mae"] == pytest.approx(1.333)
+    assert maximum["persistence_mae"] == pytest.approx(2.667)
+    assert maximum["skill"] == 0.5
+    speed = measures["wind_kt"]
+    # Errors 3, -6, 0 and 0; the last day has too few hours.
+    assert (speed["days"], speed["mae"], speed["share_within"]) == (4, 2.25, 0.75)
+    assert measures["wind_direction"]["days"] == 4
+    assert measures["wind_direction"]["share_right"] == 1.0
+    assert measures["tonight_minimum_c"]["days"] == 5
+    assert measures["minimum_c"]["days"] == 4
+    rain = measures["rain"]
+    assert [rain[c] for c in ("hits", "misses", "false_alarms")] == [1, 1, 1]
+    assert (rain["correct_negatives"], rain["frequency_bias"]) == (1, 1.0)
+    assert (rain["false_alarm_rate"], rain["peirce"]) == (0.5, 0.0)
+    assert measures["rain_not_given_days"] == 1
+    assert measures["rain_shared_hours"] == 23
+    # Persistence: the total two days earlier, so two days, both forecast wet.
+    compared = measures["rain_compared"]
+    assert compared["published"]["days"] == compared["persistence"]["days"] == 2
+    assert compared["persistence"]["false_alarms"] == 2
+    last = body["days"][0]
+    assert last["wind"]["error_kt"] is None
+    assert (last["wind"]["observed_max_kt"], last["wind"]["observed_hours"]) == (15, 17)
+    # Nobody is named anywhere in the answer.
+    assert "forecaster" not in response.text

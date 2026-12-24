@@ -4,6 +4,7 @@
  */
 
 import type { ReferenceSummary } from "./ReferenceSummary.js";
+import type { VerificationMeasures } from "./VerificationMeasures.js";
 
 /**
  * @description Scores over the days asked for; a rate is null when its denominator is zero.
@@ -24,4 +25,8 @@ export type VerificationSummary = {
   csi: number | null;
   reference?: ReferenceSummary | null;
   ecmwf_reference?: ReferenceSummary | null;
+  /**
+   * @description All measures of the days asked for, each with its own number of days.
+   */
+  measures: VerificationMeasures;
 };

@@ -35,6 +35,7 @@ import { OpsApiError } from "@/lib/api";
 import { answerSchema } from "@/lib/inspections/answer";
 import {
   addCorrection,
+  CORRECTION_SAVED_ALREADY,
   FINISH_CONFLICT,
   finishInspection,
   PAUSE_CONFLICT,
@@ -235,6 +236,14 @@ describe("a pause and a correction", () => {
     });
   });
 
+  it("goes on again", async () => {
+    request.mockResolvedValue({});
+    await expect(
+      setPaused("tok", "gaa", "ins_1", false)
+    ).resolves.toMatchObject({ kind: "ok" });
+    expect(request.mock.calls[0]?.[0].body).toEqual({ paused: false });
+  });
+
   it("goes under the key of its form, for a point or the whole", async () => {
     request.mockResolvedValue({});
     const form = { criterion: "", request: KEY, text: " Light 15 " };
@@ -256,7 +265,13 @@ describe("a pause and a correction", () => {
         "ins_1",
         correctionSchema.parse({ ...form, criterion: "lights" })
       )
-    ).resolves.toEqual({ kind: "conflict", message: SAVED_ALREADY });
+    ).resolves.toEqual({
+      kind: "conflict",
+      message: CORRECTION_SAVED_ALREADY,
+    });
+    expect(correctionSchema.parse({ ...form, text: "a\r\nb" }).text).toBe(
+      "a\nb"
+    );
     expect(correctionSchema.safeParse({ ...form, text: " " }).success).toBe(
       false
     );

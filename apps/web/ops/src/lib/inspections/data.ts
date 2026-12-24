@@ -253,6 +253,10 @@ const CORRECTION_SENT = "This client_key sent another correction";
 export const CORRECTION_CONFLICT =
   "The correction was not saved. Look at the inspection as it is now.";
 
+/** Unlike other records, a correction cannot be changed afterwards. */
+export const CORRECTION_SAVED_ALREADY =
+  "This correction was saved already, with the words you sent the first time. Look at it in a new tab. If more is wrong, add another correction there.";
+
 export function addCorrection(
   token: string,
   slug: string,
@@ -273,7 +277,7 @@ export function addCorrection(
       );
     } catch (error) {
       if (error instanceof OpsApiError && error.detail === CORRECTION_SENT) {
-        return { kind: "conflict", message: SAVED_ALREADY };
+        return { kind: "conflict", message: CORRECTION_SAVED_ALREADY };
       }
       throw error;
     }

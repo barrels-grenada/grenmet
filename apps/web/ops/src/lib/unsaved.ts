@@ -7,3 +7,6 @@ export const unsaved = new Set<object>();
 
 /** The photos among them: a form that ends the record waits for these. */
 export const unsentPhotos = new Set<object>();
+
+/** The forms that wait for an answer: one that ends the record waits for them. */
+export const underWay = new Set<object>();

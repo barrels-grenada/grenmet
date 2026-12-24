@@ -193,7 +193,7 @@ export default async function InspectionPage({
             ) : (
               <Points inspection={inspection} org={org} />
             )}
-            {status === "in_progress" && (may.write || may.finish) ? (
+            {status !== "finished" && (filling || may.finish) ? (
               <a
                 className={BUTTON}
                 href={`${base}/${encodeURIComponent(id)}/finish`}

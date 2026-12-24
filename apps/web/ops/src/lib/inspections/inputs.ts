@@ -59,8 +59,13 @@ export const correctionSchema = z.object({
   request: requestId.unwrap(),
   text: z
     .string("Write the correction first")
-    .trim()
-    .min(1, "Write the correction first")
-    .max(2000, "Keep it to 2000 characters"),
+    // A plain form post ends its lines with two characters.
+    .transform((text) => text.replace(/\r\n?/gu, "\n").trim())
+    .pipe(
+      z
+        .string()
+        .min(1, "Write the correction first")
+        .max(2000, "Keep it to 2000 characters")
+    ),
 });
 export type CorrectionInput = z.output<typeof correctionSchema>;

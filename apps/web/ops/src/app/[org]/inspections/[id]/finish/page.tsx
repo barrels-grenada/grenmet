@@ -235,6 +235,9 @@ export default async function FinishInspectionPage({
             </h1>
             {inspection.location ? <p>{inspection.location}</p> : null}
           </header>
+          {inspection.status === "paused" ? (
+            <p>This inspection is paused. It can be finished all the same.</p>
+          ) : null}
           {inspection.status === "finished" ? (
             <p>This inspection is finished already.</p>
           ) : (

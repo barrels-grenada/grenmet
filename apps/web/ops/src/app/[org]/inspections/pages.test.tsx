@@ -217,9 +217,10 @@ describe("a pause and a correction", () => {
     cleanup();
     await open({ status: "paused" });
     expect(screen.queryByRole("button", { name: "In order" })).toBeNull();
+    // FastAPI lets a paused one be finished, by somebody who may.
     expect(
-      screen.queryByRole("link", { name: "Look it over and finish" })
-    ).toBeNull();
+      screen.getByRole("link", { name: "Look it over and finish" })
+    ).toBeVisible();
     const again = screen.getByRole("button", {
       name: "Go on with the inspection",
     });
@@ -227,6 +228,11 @@ describe("a pause and a correction", () => {
     cleanup();
     await open({ status: "paused" }, { ...ALL, write: false });
     expect(screen.queryByRole("button")).toBeNull();
+    cleanup();
+    await open({ status: "paused" }, { ...ALL, finish: false });
+    expect(
+      screen.queryByRole("link", { name: "Look it over and finish" })
+    ).toBeNull();
   });
 
   const finished = {

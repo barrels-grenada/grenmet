@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
-import { unsaved, unsentPhotos } from "@/lib/unsaved";
+import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
 
 /** Longer than the server waits for FastAPI, twice. */
 const STAY_TIMEOUT_MS = 30_000;
@@ -40,6 +40,13 @@ const TYPED_SINCE_HERE: Said = {
 const OTHER_FORM: Said = {
   text: "Saved. Another part of this page has text or a photo that is not saved yet, so the page was not refreshed. Save that too, or copy the text if this record is closed now.",
 };
+const OTHER_FORM_LAST: Said = {
+  next: "reload",
+  text: "This went through. Another part of this page has text or a photo that is not saved: copy the text, then read the page again.",
+};
+const STILL_SENDING: Said = {
+  text: "Another part of this page is still being saved, so nothing was sent. Wait a moment, then press the button again.",
+};
 const PHOTO_WAITS: Said = {
   text: "A photo on this page did not go out yet, so nothing was sent. Wait for it, send it again or leave it out first.",
 };
@@ -56,6 +63,23 @@ function post(action: string, data: FormData, bounded: boolean) {
     // The form is locked meanwhile, so the wait must end.
     ...(bounded ? { signal: AbortSignal.timeout(STAY_TIMEOUT_MS) } : {}),
   });
+}
+
+/** Sends it, and counts it as under way until the answer is read. */
+async function ask(
+  form: HTMLFormElement,
+  action: string,
+  data: FormData,
+  bounded: boolean
+) {
+  underWay.add(form);
+  try {
+    const response = await post(action, data, bounded);
+    const answer = (await response.json().catch(() => null)) as Answer | null;
+    return { answer, status: response.status };
+  } finally {
+    underWay.delete(form);
+  }
 }
 
 /** After these the page has changed or may have; reading it here would drop the text. */
@@ -153,7 +177,7 @@ export function KeptForm({
   keep?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
   once?: string;
-  /** For a form that ends the record: a photo that still waits would be lost. */
+  /** For a form that ends or pauses the record: what still waits would be lost. */
   last?: boolean;
   stay?: Stay;
 }>) {
@@ -176,6 +200,7 @@ export function KeptForm({
     return () => {
       window.removeEventListener("beforeunload", warn);
       if (form) unsaved.delete(form);
+      if (form) underWay.delete(form);
     };
   }, []);
 
@@ -193,7 +218,7 @@ export function KeptForm({
     }
     setDone(true);
     setBusy(false);
-    setSaid(OTHER_FORM);
+    setSaid(last ? OTHER_FORM_LAST : OTHER_FORM);
   }
 
   useEffect(() => {
@@ -220,8 +245,12 @@ export function KeptForm({
     const sent = typed();
     stay?.prepare(data);
     try {
-      const response = await post(action, data, stay !== undefined);
-      const answer = (await response.json().catch(() => null)) as Answer | null;
+      const { answer, status } = await ask(
+        form,
+        action,
+        data,
+        stay !== undefined
+      );
       const same = typed() === sent;
       if (answer?.kind === "ok" && same && !stay) {
         wentIn(form, answer.to);
@@ -232,7 +261,7 @@ export function KeptForm({
       if (answer?.kind === "ok" && stay) savedHere(form, data, same);
       else if (answer?.kind === "ok") setSaid(TYPED_SINCE);
       else if (once && answer?.kind === "unsure") setSaid({ text: SEND_AGAIN });
-      else setSaid(refused(response.status, answer));
+      else setSaid(refused(status, answer));
     } catch {
       setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
     }
@@ -241,13 +270,15 @@ export function KeptForm({
   }
 
   function start(event: React.SubmitEvent<HTMLFormElement>) {
-    if (!(last && unsentPhotos.size > 0)) {
+    const others = [...underWay].some((form) => form !== event.currentTarget);
+    const waits = unsentPhotos.size > 0 ? PHOTO_WAITS : STILL_SENDING;
+    if (!(last && (unsentPhotos.size > 0 || others))) {
       send(event);
       return;
     }
     event.preventDefault();
     // A new object each time, so that the focus comes back to the words.
-    setSaid({ ...PHOTO_WAITS });
+    setSaid({ ...waits });
   }
 
   return (

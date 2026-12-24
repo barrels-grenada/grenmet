@@ -210,6 +210,66 @@ describe("KeptForm", () => {
     expect(goTo).not.toHaveBeenCalled();
   });
 
+  it("does not end the record while another form is on its way", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const fetchMock = vi.fn().mockReturnValue(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <>
+        <KeptForm
+          action="/answer"
+          stay={{ prepare: () => undefined, saved: () => "Kept" }}
+        >
+          <button type="submit">In order</button>
+        </KeptForm>
+        <KeptForm action="/pause" last>
+          <button type="submit">Pause</button>
+        </KeptForm>
+      </>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "In order" }));
+    const pause = screen.getByRole("button", { name: "Pause" });
+    fireEvent.click(pause);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    finish(Response.json({ kind: "ok" }));
+    await screen.findByText("Kept");
+    fireEvent.click(pause);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that a record has ended when other text keeps the page open", async () => {
+    goTo.mockClear();
+    answer(201, { kind: "ok" });
+    render(
+      <>
+        <KeptForm action="/other">
+          <input aria-label="Other" name="other" />
+        </KeptForm>
+        <KeptForm action="/pause" last>
+          <button type="submit">Pause</button>
+        </KeptForm>
+      </>
+    );
+    fireEvent.input(screen.getByLabelText("Other"), {
+      target: { value: "Not saved" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "This went through."
+    );
+    expect(
+      screen.getByRole("button", { name: "Read the page again" })
+    ).toBeVisible();
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
   it("sends once when pressed twice, and can be tried again", async () => {
     const fetchMock = answer(502, { kind: "failed", message: "Try again." });
     draw();

@@ -11,6 +11,10 @@ import { useSameSend } from "@/lib/same-send";
 /** While it is on its way nothing else can be done with the photo: it must end. */
 const ATTACH_TIMEOUT_MS = 30_000;
 
+/** The same send goes out again under its own key, so it cannot count twice. */
+const NOT_KNOWN =
+  "No answer came back, so we do not know whether the photo is on the work order. Send it again: it will not be added twice.";
+
 /** Photos of the work: taken, sent and put on the order in one go. */
 export function OrderPhotos({
   action,
@@ -58,7 +62,7 @@ export function OrderPhotos({
         setProblem(said.message ?? PHOTO_FAILED);
       }
     } catch {
-      setProblem(PHOTO_FAILED);
+      setProblem(NOT_KNOWN);
     }
     setBusy(false);
   }

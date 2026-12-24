@@ -8,6 +8,7 @@ apps/pwa/printix/node_modules
 apps/pwa/shopkeeper/node_modules
 apps/pwa/salesbus/node_modules
 apps/pwa/janitor/node_modules
+apps/pwa/bus/node_modules
 apps/web/bookings/node_modules
 apps/web/account/node_modules
 apps/web/cap/node_modules
@@ -44,6 +45,7 @@ apps/pwa/printix/.next
 apps/pwa/shopkeeper/.next
 apps/pwa/salesbus/.next
 apps/pwa/janitor/.next
+apps/pwa/bus/.next
 apps/web/bookings/.next
 apps/web/account/.next
 apps/web/cap/.next

@@ -8,7 +8,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import events
+from . import events, named_people
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +18,7 @@ async def run_sweeps(session: AsyncSession) -> int:
     total = 0
     for sweep in events.sweeps():
         try:
+            await named_people.hold_for_a_sweep(session)
             total += await sweep(session)
             await session.commit()
         except Exception:

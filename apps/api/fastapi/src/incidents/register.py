@@ -25,6 +25,7 @@ DOMAIN = Domain(
         "src.incidents.audit",
         "src.incidents.record_links",
         "src.incidents.notifications",
+        "src.incidents.day_section",
     ),
     # Columns holding a storage upload id; the upload sweep keeps what they name.
     upload_references=("src.incidents.models:IncidentAttachment.file_id",),

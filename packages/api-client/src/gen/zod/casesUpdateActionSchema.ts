@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { caseActionPublicSchema } from "./caseActionPublicSchema.js";
 import { caseActionUpdateSchema } from "./caseActionUpdateSchema.js";
+import { caseConflictPublicSchema } from "./caseConflictPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -66,10 +67,11 @@ export const casesUpdateActionStatus403Schema = apiErrorSchema;
 export const casesUpdateActionStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * CaseConflictPublic
+ * ``updated_at`` comes with a stale ``expected_updated_at``, ``current_band`` with
+ * a stale ``expected_band``; other conflicts carry ``detail`` only.
  */
-export const casesUpdateActionStatus409Schema = apiErrorSchema;
+export const casesUpdateActionStatus409Schema = caseConflictPublicSchema;
 
 /**
  * ValidationErrorResponse
@@ -90,8 +92,8 @@ export const casesUpdateActionErrorSchema = z.union([
 
 /**
  * CaseActionUpdate
- * Only the fields sent change. A verified action must be sent back to open
- * before it can change.
+ * Only the fields sent change. The title, description, owner and due date change
+ * only while the action is open; a verified action takes no change at all.
  */
 export const casesUpdateActionBodySchema = caseActionUpdateSchema;
 

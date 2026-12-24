@@ -94,6 +94,10 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: This app has a database of its own with the name and address of the people who
+    #: opened it (the CMS), so its server may ask which of them deleted their account
+    #: (``deleted_accounts.py``). No other app has a reason to ask.
+    keeps_account_copies: bool = False
     #: Whether this app's sign-in form shows the agreement line and sends the
     #: terms and privacy versions (#3695). Any other app ignores versions sent to
     #: its email-code start, so a request cannot write a consent record for a
@@ -310,6 +314,7 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset(),
         client_secret=auth_settings.CMS_SSO_CLIENT_SECRET.get_secret_value(),
         scope="app",
+        keeps_account_copies=True,
     )
     # Barrels control plane: staff-scope token (superuser routes keep working).
     # Superusers sign in; so do holders of ``app.barrels-admin.access`` (the console-*

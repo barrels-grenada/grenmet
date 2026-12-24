@@ -24,6 +24,8 @@ APPROVED = "stores.requisition_approved"
 REJECTED = "stores.requisition_rejected"
 PARTIALLY_DELIVERED = "stores.requisition_partially_delivered"
 DELIVERED = "stores.requisition_delivered"
+# What a notice points to, with the requisition's id.
+ENTITY = "stores_requisition"
 
 VARIABLES = ("reference", "requester_name", "department")
 # Who can receive stores events (#2362): requesters need an employment record;
@@ -118,7 +120,7 @@ async def _notify(
             "department": department.name if department else req.department_id,
         },
         link_path=link_path,
-        entity_type="stores_requisition",
+        entity_type=ENTITY,
         entity_id=str(req.id),
         department_id=req.department_id,
         dedupe_key=f"{event_key}:{req.id}{dedupe_suffix}",

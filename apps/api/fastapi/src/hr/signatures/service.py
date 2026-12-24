@@ -107,6 +107,11 @@ async def save_signature(
     session: AsyncSession, actor: User, data_url: str
 ) -> SavedSignature:
     image = await run_in_threadpool(normalize_image, data_url)
+    # The account lock first, as account deletion takes it: an upload that waited while
+    # the deletion ran is refused, not saved after the signature was deleted.
+    from src.organisations import grants
+
+    await grants.refuse_deleted_account(session, actor.id)
     # Lock the user even for first upload, so two first uploads cannot race.
     await session.execute(select(User.id).where(User.id == actor.id).with_for_update())
     saved = await session.get(SavedSignature, actor.id, populate_existing=True)

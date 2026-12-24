@@ -245,6 +245,11 @@ export {
   useAuthBrowserSession,
 } from "./useAuthBrowserSession.js";
 export {
+  authCheckDeletedAccountsMutationKey,
+  authCheckDeletedAccountsMutationOptions,
+  useAuthCheckDeletedAccounts,
+} from "./useAuthCheckDeletedAccounts.js";
+export {
   authChooseMyUsernameMutationKey,
   authChooseMyUsernameMutationOptions,
   useAuthChooseMyUsername,

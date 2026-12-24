@@ -99,3 +99,55 @@ async def test_deletion_clears_access_flags_written_after_the_read(
     assert gone.is_active is False
     assert gone.is_superuser is False
     assert gone.cms_access == "none"
+
+
+async def test_deletion_uses_the_address_read_after_the_wait_for_the_lock(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An address change committed while the deletion waited for the row lock is the
+    address the deletion cleans: the tokens sent to the new address go, not only the old."""
+    import uuid
+
+    from sqlalchemy import select
+
+    from src.auth.modern_models import AuthChallenge
+
+    user = await make_user(db_async)
+    user_id = user.id
+    new_address = f"late-{uuid.uuid4().hex[:10]}@example.com"
+    token_hash = uuid.uuid4().hex.ljust(64, "0")
+    db_async.add(
+        AuthChallenge(
+            token_hash=token_hash,
+            purpose="link",
+            user_id=None,
+            expires_at=utc_now() + timedelta(hours=1),
+            data={"email": new_address},
+        )
+    )
+    await db_async.commit()
+    real = usernames.lock_for_deletion
+
+    async def late_write(session: AsyncSession, target: User) -> None:
+        bind = session.bind
+        assert isinstance(bind, AsyncEngine)
+        async with bind.connect() as other:
+            await other.execute(
+                update(User).where(User.id == user_id).values(email=new_address)
+            )
+            await other.commit()
+        await real(session, target)
+
+    monkeypatch.setattr(usernames, "lock_for_deletion", late_write)
+
+    await service.delete_user(session=db_async, user=user)
+
+    db_async.expire_all()
+    assert (
+        await db_async.scalar(
+            select(AuthChallenge.token_hash).where(
+                AuthChallenge.token_hash == token_hash
+            )
+        )
+        is None
+    )

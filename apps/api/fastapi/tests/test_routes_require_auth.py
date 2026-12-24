@@ -188,6 +188,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the one-use handoff code and the app's client secret are the proof",
     (
         "POST",
+        "/auth/apps/{app}/deleted-accounts/check",
+    ): "server to server: the app's client secret in the body is the proof",
+    (
+        "POST",
         "/auth/account/apps",
     ): "the account session secret travels in the body, not a header; a wrong one is 401",
     (

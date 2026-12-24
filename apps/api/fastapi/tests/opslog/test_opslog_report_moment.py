@@ -990,12 +990,12 @@ async def test_an_entry_about_an_access_pass_needs_its_own_key(
             read = await async_client.get(path, headers=world.h(user))
             assert read.status_code == 200, read.text
             assert "P-0007" not in read.text
-            assert _part(read.json(), "log")["total"] == 0
+            assert _part(read.json(), "log")["state"] == "hidden"
         page = daily_report_pdf.render_report_html(
             OpsLogReportPublic.model_validate(read.json()), "Example Airport"
         )
         assert "P-0007" not in page
-        assert "1 line is not shown" in page
+        assert "Your role does not include this part." in page
     read = await async_client.get(url, headers=world.h(world.writer))
     assert "P-0007" in read.text
 

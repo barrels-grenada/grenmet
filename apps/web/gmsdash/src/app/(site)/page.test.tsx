@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listMyOrganisations } from "@/lib/api";
 import { loadOverview } from "@/lib/load-overview";
 import { getSession } from "@/lib/session";
+import SignIn from "../signin/page";
 import Home, { metadata } from "./page";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api", () => ({ listMyOrganisations: vi.fn() }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/load-overview", () => ({
   loadOverview: vi.fn().mockResolvedValue({
     guidanceNote: "No model run yet.",
@@ -27,8 +29,47 @@ const SIGNED_IN = {
   name: "Person",
 };
 const ENABLE = /can ask GMS to enable the dashboard/u;
-const NOT_A_MEMBER = /You are not a member of an organisation yet/u;
-const NO_ACCESS = "You do not have access yet";
+const PUBLIC_LINK = "Read warnings without signing in";
+const ALERTS_PAGE = /^https:\/\/.+\/alerts$/u;
+const NO_WARNINGS = "No warnings in effect";
+const NO_FORECAST = "Forecast unavailable.";
+const NO_FEED = "Warnings unavailable.";
+const EXPIRED = "This forecast has expired.";
+const SUMMARY = "Showers in the afternoon.";
+const AS_OF = "2026-12-23T12:15:00Z";
+const EMPTY = { as_of: AS_OF, groups: [], activeCount: 0 };
+const PERIOD = {
+  date: "2026-12-23",
+  valid_from: "2026-12-23T11:00:00Z",
+  valid_to: "2026-12-24T11:00:00Z",
+  source: {
+    product_id: "00000000-0000-4000-8000-000000000001",
+    revision: 1,
+    kind: "morning",
+    issued_at: "2026-12-23T11:00:00Z",
+    published_at: "2026-12-23T11:02:00Z",
+  },
+  details: { summary: SUMMARY },
+};
+const WARNING = {
+  identifier: "sample/1",
+  event: "Flood",
+  headline: "Flood warning",
+  areas: ["Grenada"],
+  expires: "2026-12-23T13:00:00Z",
+  severity: "Severe",
+  status: "Actual",
+};
+
+function forecast(first: unknown = PERIOD) {
+  const later = { ...PERIOD, source: null };
+  return {
+    as_of: AS_OF,
+    base_date: PERIOD.date,
+    periods: [first, later, later, later, later],
+  };
+}
+
 const ENTITLED = {
   id: "org-2",
   name: "Ready Org",
@@ -70,7 +111,7 @@ describe("home page metadata", () => {
 describe("home page states", () => {
   beforeEach(() => {
     router.refresh.mockClear();
-    ask.mockClear();
+    ask.mockReset();
     vi.stubGlobal("fetch", ask);
     vi.mocked(getSession).mockReset();
     vi.mocked(listMyOrganisations).mockReset();
@@ -94,7 +135,19 @@ describe("home page states", () => {
     expect(
       screen.getByRole("link", { name: "Sign in to get started" })
     ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: NO_ACCESS })).toBeNull();
+    expect(screen.getByRole("link", { name: PUBLIC_LINK })).toHaveAttribute(
+      "href",
+      expect.stringMatching(ALERTS_PAGE)
+    );
+    expect(listMyOrganisations).not.toHaveBeenCalled();
+  });
+
+  it("offers warnings after a failed sign-in without retrying it", async () => {
+    render(
+      await SignIn({ searchParams: Promise.resolve({ sign_in: "expired" }) })
+    );
+    expect(screen.getByRole("link", { name: PUBLIC_LINK })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Try again" })).toBeVisible();
   });
 
   it("asks nothing by itself and says when the open page was read", async () => {
@@ -124,38 +177,152 @@ describe("home page states", () => {
     expect(screen.getByText("Observed 16 min ago.")).toBeInTheDocument();
   });
 
-  it("signed in with no organisation: the no-organisation notice under Your organisations", async () => {
-    vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
-    vi.mocked(listMyOrganisations).mockResolvedValue([]);
-    render(await Home());
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Your organisations" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 3, name: NO_ACCESS })
-    ).toBeInTheDocument();
-    expect(screen.getByText(NOT_A_MEMBER)).toBeInTheDocument();
-    expect(screen.queryByText(ENABLE)).toBeNull();
-  });
-
-  it("signed in to an organisation without dashboard access: the request line, not the no-organisation notice", async () => {
+  it("keeps the overview when only a later membership is entitled", async () => {
     vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
     vi.mocked(listMyOrganisations).mockResolvedValue([
-      {
-        id: "org-1",
-        name: "Example Org",
-        role: "member",
-        entitled: false,
-        request_status: null,
-      },
+      { ...ENTITLED, id: "org-1", entitled: false },
+      ENTITLED,
     ]);
     render(await Home());
-    expect(loadOverview).not.toHaveBeenCalled();
+    expect(loadOverview).toHaveBeenCalledWith("token", "org-2");
+    expect(ask).not.toHaveBeenCalled();
     expect(screen.getByText(ENABLE)).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Request access" })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: NO_ACCESS })).toBeNull();
+  });
+
+  describe("basic home", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(AS_OF));
+      vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
+      vi.mocked(listMyOrganisations).mockResolvedValue([]);
+    });
+
+    it("uses only public weather reads with no organisation", async () => {
+      ask.mockResolvedValueOnce(Response.json(EMPTY));
+      ask.mockResolvedValueOnce(Response.json(forecast()));
+      render(await Home());
+      expect(loadOverview).not.toHaveBeenCalled();
+      const paths = ask.mock.calls.map(
+        ([url]) => new URL(String(url)).pathname
+      );
+      expect(paths).toEqual([
+        "/api/cap/warnings",
+        "/api/v1/wxproducts/public/forecast",
+      ]);
+      for (const [, options] of ask.mock.calls) {
+        expect(options).toMatchObject({
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error",
+          signal: expect.anything(),
+        });
+        expect(options?.headers).toBeUndefined();
+      }
+      expect(screen.getByText(NO_WARNINGS)).toBeVisible();
+      const product = screen.getByRole("region", {
+        name: "Forecast, issued by GMS",
+      });
+      expect(product).toHaveTextContent("Issued by GMS");
+      expect(product).toHaveTextContent("07:00 (Grenada)");
+      expect(product).toHaveTextContent("valid from");
+      expect(product).toHaveTextContent("valid until");
+      expect(product).toHaveTextContent(SUMMARY);
+      expect(screen.queryByRole("note")).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "Request access" })
+      ).toHaveAttribute("href", "/access");
+    });
+
+    it.each(["Actual", "Exercise", "Test"])(
+      "keeps the %s warning when the forecast times out",
+      async (status) => {
+        vi.mocked(listMyOrganisations).mockResolvedValue([
+          { ...ENTITLED, entitled: false },
+        ]);
+        const alerts = [{ ...WARNING, status }];
+        ask.mockResolvedValueOnce(
+          Response.json({
+            ...EMPTY,
+            activeCount: status === "Actual" ? 1 : 0,
+            groups: [{ name: "Flood", alerts }],
+          })
+        );
+        ask.mockRejectedValueOnce(new Error("timeout"));
+        render(await Home());
+        expect(loadOverview).not.toHaveBeenCalled();
+        const name =
+          status === "Actual"
+            ? WARNING.headline
+            : `${status} ${WARNING.headline}`;
+        expect(screen.getByRole("link", { name })).toHaveAttribute(
+          "href",
+          expect.stringContaining("/alerts/sample%2F1")
+        );
+        expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+        expect(screen.queryByText(NO_FEED)).toBeNull();
+        expect(screen.getByText(NO_FORECAST)).toBeVisible();
+        expect(
+          screen.getByRole("link", { name: "Check the forecast" })
+        ).toHaveAttribute("href", expect.stringContaining("/weather"));
+      }
+    );
+
+    it.each([{}, { ...EMPTY, activeCount: 1 }])(
+      "rejects an incomplete warning read %j",
+      async (body) => {
+        ask.mockResolvedValueOnce(Response.json(body));
+        ask.mockResolvedValueOnce(Response.json(forecast()));
+        render(await Home());
+        expect(screen.getByText(NO_FEED)).toBeVisible();
+        expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+        expect(screen.getByText(SUMMARY)).toBeVisible();
+      }
+    );
+
+    it("rejects a partial response and a forecast that starts later", async () => {
+      ask.mockResolvedValueOnce(Response.json(EMPTY, { status: 206 }));
+      const future = { ...PERIOD, valid_from: WARNING.expires };
+      ask.mockResolvedValueOnce(Response.json(forecast(future)));
+      render(await Home());
+      expect(screen.getByText(NO_FEED)).toBeVisible();
+      expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+      expect(screen.getByText(NO_FORECAST)).toBeVisible();
+      expect(screen.queryByText(SUMMARY)).toBeNull();
+    });
+
+    it("links to both public pages when both reads fail", async () => {
+      ask.mockRejectedValueOnce(new Error("timeout"));
+      ask.mockResolvedValueOnce(new Response(null, { status: 503 }));
+      render(await Home());
+      expect(screen.getByText(NO_FEED)).toBeVisible();
+      expect(screen.getByText(NO_FORECAST)).toBeVisible();
+      expect(screen.queryByText(NO_WARNINGS)).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "Check warnings" })
+      ).toHaveAttribute("href", expect.stringMatching(ALERTS_PAGE));
+      expect(
+        screen.getByRole("link", { name: "Check the forecast" })
+      ).toBeVisible();
+    });
+
+    it("hides an expired forecast on arrival and as the page ages", async () => {
+      ask.mockResolvedValueOnce(Response.json(EMPTY));
+      const ending = { ...PERIOD, valid_to: "2026-12-23T12:16:00Z" };
+      ask.mockResolvedValueOnce(Response.json(forecast(ending)));
+      const { rerender } = render(await Home());
+      expect(screen.getByText(SUMMARY)).toBeVisible();
+      await advance(60_000);
+      expect(screen.getByText(EXPIRED)).toBeVisible();
+      expect(screen.queryByText(SUMMARY)).toBeNull();
+      expect(ask).toHaveBeenCalledTimes(2);
+      ask.mockResolvedValueOnce(Response.json(EMPTY));
+      ask.mockResolvedValueOnce(
+        Response.json(forecast({ ...PERIOD, valid_to: AS_OF }))
+      );
+      rerender(await Home());
+      expect(screen.getByText(EXPIRED)).toBeVisible();
+      expect(screen.queryByText(SUMMARY)).toBeNull();
+    });
   });
 
   it("signed in to an entitled organisation: no request line", async () => {

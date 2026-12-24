@@ -1,8 +1,8 @@
 import {
   DASHBOARD_HEADING,
   ERROR_BOUNDARY,
-  ORGANISATIONS_HEADING,
   RAW_GUIDANCE_NOTE,
+  WARNINGS_HEADING,
 } from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import {
@@ -14,16 +14,14 @@ import {
 } from "./staging";
 
 /**
- * Read-only journey (#2902): a signed-in member of an organisation opens the
- * GMS Pro home and sees their organisations. Nothing is requested or
- * changed.
+ * Read-only journey (#2902) with the basic account.
  */
 
 test.describe("GMS Pro home", {
   // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
   tag: ["@journey-gmsdash-dashboard", "@staging-only"],
 }, () => {
-  test("a signed-in member opens the dashboard and sees the organisations section", async ({
+  test("a signed-in basic member sees warnings without a model disclaimer", async ({
     page,
     account,
     requireAccount,
@@ -52,9 +50,9 @@ test.describe("GMS Pro home", {
     ).toBeVisible();
     await expect(
       page.getByRole("note").filter({ hasText: RAW_GUIDANCE_NOTE })
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
-      page.getByRole("heading", { level: 2, name: ORGANISATIONS_HEADING })
+      page.getByRole("heading", { level: 2, name: WARNINGS_HEADING })
     ).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     expectNoPageErrors(errors);

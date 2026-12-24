@@ -130,6 +130,9 @@ The export holds everything stored under the address, internal notes and request
 people sent with it included. Without `requests.assistance.read` it leaves assistance
 requests out and gives their number in `assistance_left_out`. `collected_by` can name
 somebody else, who came for the item: decide on that name before you pass the export on.
-Erasing covers every kind and
-the mail to the sender of the erased requests; the organisation's other mail stays, and so
-does a request that arrives at the same moment, with its confirmation.
+A matched item that is still held is left out, and so is the log of the mail sent to the
+person about these requests.
+
+Erasing covers every kind and the mail to the sender of the erased requests; the
+organisation's other mail stays, and so does a request that arrives at the same moment,
+with its confirmation.

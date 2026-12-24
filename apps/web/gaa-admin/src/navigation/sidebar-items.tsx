@@ -42,7 +42,7 @@ export type NavGroup = AdminNavGroup;
 
 // Group order is deliberate: daily coordination and HR (the actively built
 // surface) sit ungrouped up top, then "Products" (every forecaster-facing
-// product and composer), then "Services" (quality pages), then station
+// product and composer), then "Services" (quality pages, documentation), then station
 // "Operations".
 const allSidebarItems: AdminNavGroup[] = [
   {
@@ -190,6 +190,14 @@ const allSidebarItems: AdminNavGroup[] = [
         url: "/quality-limits",
         icon: <SlidersHorizontal />,
       },
+      {
+        // Its own layout and way back, so it opens beside the work (owner, 23 Dec).
+        id: "docs",
+        title: "Documentation",
+        url: "/docs",
+        icon: <Library />,
+        newTab: true,
+      },
     ],
   },
   {
@@ -259,12 +267,6 @@ const allSidebarItems: AdminNavGroup[] = [
         url: "/resources",
         icon: <BookOpen />,
       },
-      {
-        id: "docs",
-        title: "Documentation",
-        url: "/docs",
-        icon: <Library />,
-      },
     ],
   },
 ];
@@ -281,7 +283,6 @@ export const HIDDEN_SIDEBAR_ITEM_IDS: ReadonlySet<string> = new Set([
   "stores",
   "it-tickets",
   "resources",
-  "docs",
 ]);
 
 /** Drops hidden items, and any group left with no items. */

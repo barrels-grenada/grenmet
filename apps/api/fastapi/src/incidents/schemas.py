@@ -76,7 +76,7 @@ class IncidentChecklistItemUpdate(BaseModel):
 # --- incidents ----------------------------------------------------------------------
 
 
-class IncidentCreate(BaseModel):
+class IncidentCreate(TextInput):
     title: str = Field(min_length=1, max_length=200)
     #: When it happened; now when left out. Naive values are read as UTC.
     occurred_at: UtcDateTime | None = None
@@ -95,7 +95,7 @@ class IncidentCreate(BaseModel):
     recurrence: IncidentRecurrence | None = None
 
 
-class IncidentUpdate(BaseModel):
+class IncidentUpdate(TextInput):
     """Only the fields sent change. The category can change only on a draft. Send
     ``null`` to clear ``kind``, ``severity``, ``immediate_causes`` or ``recurrence``."""
 
@@ -271,7 +271,7 @@ class IncidentAttachmentPublic(BaseModel):
 # --- persons, damage and resources (slice 2) ----------------------------------------
 
 
-class IncidentPartyCreate(BaseModel):
+class IncidentPartyCreate(TextInput):
     kind: IncidentPartyKind
     name: str = Field(min_length=1, max_length=120)
     affiliation: IncidentAffiliation = IncidentAffiliation.OTHER
@@ -285,7 +285,7 @@ class IncidentPartyCreate(BaseModel):
     statement: str | None = Field(default=None, max_length=20000)
 
 
-class IncidentPartyUpdate(BaseModel):
+class IncidentPartyUpdate(TextInput):
     """Only the fields sent change; the earlier values stay in the history."""
 
     name: str | None = Field(default=None, min_length=1, max_length=120)

@@ -21,6 +21,7 @@ from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.rate_limit import _parse_visitor_ip, limiter
 from src.storage import service as storage
 from src.storage.models import OrgUpload
+from src.storage.schemas import UploadRequest
 from tests.cases.hazard_support import Crew, make_crew
 from tests.cases.test_cases_safety import API
 
@@ -493,6 +494,20 @@ async def test_a_photo_is_written_anew_without_place_or_camera_data(
         "safety-report-photo",
     )
     assert upload.created_by_user_id is None
+
+
+async def test_no_member_can_upload_a_report_photo_through_the_upload_route() -> None:
+    with pytest.raises(
+        report_public.uploads.UploadRejectedError, match="cannot be uploaded here"
+    ):
+        report_public.uploads.validate_request(
+            UploadRequest(
+                app="safety",
+                purpose="safety-report-photo",
+                content_type="image/jpeg",
+                size_bytes=10,
+            )
+        )
 
 
 async def test_a_file_that_is_not_a_picture_is_refused_and_nothing_is_stored(

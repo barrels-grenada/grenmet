@@ -2,10 +2,18 @@
 
 import httpx
 import pytest
-from sqlalchemy import select
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.incidents.schemas import (
+    IncidentCommentCreate,
+    IncidentCreate,
+    IncidentPartyCreate,
+    IncidentPartyUpdate,
+    IncidentUpdate,
+)
 from tests.incidents.support import API, people
 from tests.organisations.support import headers_for
 
@@ -146,3 +154,71 @@ async def test_the_list_filters_by_kind_and_severity_inside_the_organisation(
     assert (
         await async_client.get(f"{API}/incidents?kind=nope", headers=r)
     ).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("body", "values"),
+    [
+        (IncidentCreate, {"title": "Slip", "immediate_causes": "Wet\x00floor"}),
+        (IncidentUpdate, {"immediate_causes": "Wet\x00floor"}),
+        (
+            IncidentPartyCreate,
+            {"kind": "involved", "name": "Test Person", "treatment": "First\x00aid"},
+        ),
+        (IncidentPartyUpdate, {"treated_by": "Test\x00Nurse"}),
+        (IncidentCommentCreate, {"text": "Seen\x00by us"}),
+    ],
+)
+async def test_a_text_the_database_cannot_store_is_refused(
+    body: type[BaseModel], values: dict[str, str]
+) -> None:
+    with pytest.raises(ValidationError, match="NUL character"):
+        body.model_validate(values)
+
+
+async def test_the_release_before_this_one_can_still_write(
+    db_async: AsyncSession,
+) -> None:
+    """During a deploy, and after going back, v1.28.1 writes to these tables. It names
+    only its own columns (all of them, below); the new ones must take that."""
+    team = await people(db_async)
+    values = {"org": team.org_id, "who": team.responder.id}
+    await db_async.execute(
+        text(
+            "INSERT INTO incidents.incident (id, organisation_id, reference, "
+            "category_id, title, summary, location, occurred_at, exercise, status, "
+            "reported_by, weather_station, weather_observed_at, weather_report, "
+            "weather_source, opened_at, closed_at, closed_by, created_at, updated_at) "
+            "VALUES ('old_incident', :org, 'OLD-1', NULL, 'Slip', NULL, NULL, now(), "
+            "false, 'draft', :who, NULL, NULL, NULL, NULL, NULL, NULL, NULL, now(), "
+            "now())"
+        ),
+        values,
+    )
+    await db_async.execute(
+        text(
+            "INSERT INTO incidents.party (id, incident_id, organisation_id, kind, name, "
+            "affiliation, company, contact_phone, contact_email, injured, injury_notes, "
+            "statement, added_by, created_at, updated_at) VALUES ('old_party', "
+            "'old_incident', :org, 'involved', 'Test Person', 'staff', NULL, NULL, "
+            "NULL, false, NULL, NULL, :who, now(), now())"
+        ),
+        values,
+    )
+    await db_async.execute(
+        text(
+            "INSERT INTO incidents.note (id, incident_id, organisation_id, author_id, "
+            "text, private, created_at) VALUES ('old_note', 'old_incident', :org, :who, "
+            "'Seen', false, now())"
+        ),
+        values,
+    )
+    new = await db_async.execute(
+        text(
+            "SELECT i.kind, i.severity, i.immediate_causes, i.recurrence, p.treatment, "
+            "p.treated_by, n.kind FROM incidents.incident i "
+            "JOIN incidents.party p ON p.incident_id = i.id "
+            "JOIN incidents.note n ON n.incident_id = i.id WHERE i.id = 'old_incident'"
+        )
+    )
+    assert tuple(new.one()) == (None, None, None, None, None, None, "note")

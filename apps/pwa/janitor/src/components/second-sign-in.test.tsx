@@ -46,6 +46,7 @@ const TICKET = {
 const RE_FIRSTS =
   /Test Cleaner|Report \d|Washroom 1|waiting to send|not accepted|Dismiss/u;
 const RE_NOBODY_OUT = /Nobody was signed out/u;
+const LABEL = "janitor.label";
 const RE_SAVED = /is saved as done/u;
 const RE_WAITS = /waiting to send/u;
 const RE_OPEN = /Washroom 1/u;
@@ -196,6 +197,105 @@ describe("work that waited too long", () => {
     await screen.findByText("Not sent");
     expectTold();
     expect(document.body).not.toHaveTextContent("Lobby");
+  });
+
+  const NOT_SENT = `janitor.not-sent.${FIRST.user.id}`;
+
+  /** The app opened on this phone by one person, who then closes it. */
+  async function opened(login: typeof FIRST, look: () => void) {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    routes({ [REFRESH]: () => json(200, login) });
+    const view = render(<JanitorApp />);
+    await screen.findByRole("heading", { name: "Today" });
+    look();
+    view.unmount();
+  }
+  function keepOld() {
+    const report = {
+      ...job(FIRST.user.id, "Washroom 1", 13),
+      key: "r",
+      payload: {
+        areaId: 7,
+        areaName: "Lobby",
+        category: "spill",
+        description: "Private words",
+        type: "report",
+      },
+    };
+    window.localStorage.setItem(
+      KEPT,
+      JSON.stringify([job(FIRST.user.id, "Washroom 1", 13), report])
+    );
+  }
+
+  it("tells the owner who signs in after their session ended", async () => {
+    keepOld();
+    routes();
+    const view = render(<JanitorApp />);
+    await screen.findByRole("button", { name: SIGN_IN });
+    expect(screen.queryByText("Not sent")).toBeNull();
+    view.unmount();
+    await opened(FIRST, expectTold);
+  });
+
+  it("tells the owner after another person opened the app first and saw nothing", async () => {
+    keepOld();
+    await opened(SECOND, () => {
+      expect(screen.queryByText("Not sent")).toBeNull();
+      expect(document.body).not.toHaveTextContent("Washroom 1");
+    });
+    await opened(FIRST, expectTold);
+  });
+
+  it("still tells after a reload before OK, and not after it", async () => {
+    keepOld();
+    await opened(FIRST, expectTold);
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain("Private");
+    await opened(FIRST, () => {
+      expectTold();
+      fireEvent.click(screen.getByRole("button", { name: "OK" }));
+      expect(screen.queryByText("Not sent")).toBeNull();
+    });
+    expect(window.localStorage.getItem(NOT_SENT)).toBeNull();
+    await opened(FIRST, () =>
+      expect(screen.queryByText("Not sent")).toBeNull()
+    );
+  });
+
+  it("forgets the notice of anybody after seven days", async () => {
+    keepOld();
+    await opened(SECOND, () => undefined);
+    expect(window.localStorage.getItem(NOT_SENT)).not.toBeNull();
+    vi.setSystemTime(Date.now() + 7 * 24 * HOUR);
+    await opened(SECOND, () => undefined);
+    expect(window.localStorage.getItem(NOT_SENT)).toBeNull();
+  });
+
+  it("does not call work unsent while its answer is on the way", async () => {
+    await saveWithoutSignal();
+    let answer: (response: Response) => void = () => undefined;
+    const spy = routes({
+      [`POST /api/v1/janitorial/me/visits/${visit.id}/complete`]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    fireEvent(window, new Event("online"));
+    await waitFor(() =>
+      expect(
+        countCalls(
+          spy,
+          `POST /api/v1/janitorial/me/visits/${visit.id}/complete`
+        )
+      ).toBe(1)
+    );
+    vi.setSystemTime(Date.now() + 13 * HOUR);
+    fireEvent(document, new Event("visibilitychange"));
+    answer(json(200, { ...visit, completedAt: new Date().toISOString() }));
+    await waitFor(() => expect(screen.queryByText(RE_WAITS)).toBeNull());
+    expect(screen.queryByText("Not sent")).toBeNull();
+    expect(window.localStorage.getItem(NOT_SENT)).toBeNull();
   });
 });
 
@@ -362,6 +462,31 @@ describe("a second sign-in on a shared phone", () => {
     expect(await screen.findByText(RE_STILL)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Today" })).toBeNull();
   });
+
+  it.each([
+    ["refused", () => json(400, { detail: "no" }), 1],
+    ["interrupted", () => new Promise<Response>(() => undefined), 2],
+  ] as const)(
+    "does not start the first person's visit from a label after a %s sign-in",
+    async (_name, redeem, opens) => {
+      comeBack();
+      keepLabelFromPath("/a/v1.a7.sig");
+      const spy = routes({ [REDEEM]: redeem });
+      const views = [render(<JanitorApp />)];
+      if (opens === 2) {
+        views[0]?.unmount();
+        views.push(render(<JanitorApp />));
+      }
+      await screen.findByText(RE_STILL);
+      expect(window.sessionStorage.getItem(LABEL)).toBeNull();
+      views.at(-1)?.unmount();
+      // Reloaded: the first person goes on.
+      render(<JanitorApp />);
+      await screen.findByRole("heading", { name: "Today" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(countCalls(spy, START)).toBe(0);
+    }
+  );
 
   describe("in the first person's own window, open meanwhile", () => {
     const KEPT = `janitor.work.${FIRST.user.id}`;
@@ -818,6 +943,7 @@ describe("a second sign-in on a shared phone", () => {
       fireEvent.click(
         await screen.findByRole("button", { name: "Go on as Test Cleaner" })
       );
+      expect(window.sessionStorage.getItem(LABEL)).toBeNull();
       await screen.findByRole("heading", { name: "Today" });
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(countCalls(spy, START)).toBe(0);
@@ -942,6 +1068,41 @@ describe("a second sign-in on a shared phone", () => {
         }
       }
     );
+
+    it("asks after ten seconds when another window is still sending, and sends nothing later", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let give: () => void = () => undefined;
+      const locks = {
+        request: async (name: string, task: () => Promise<unknown>) => {
+          if (name === KEPT) {
+            await new Promise<void>((resolve) => {
+              give = resolve;
+            });
+          }
+          return await task();
+        },
+      };
+      Object.defineProperty(navigator, "locks", {
+        configurable: true,
+        value: locks,
+      });
+      try {
+        comeBack();
+        keepReports(1);
+        const { spy } = signalFor(1);
+        render(<JanitorApp />);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+          "1 waiting to send"
+        );
+        give();
+        await vi.advanceTimersByTimeAsync(100);
+        expect(countCalls(spy, REPORT)).toBe(0);
+      } finally {
+        Reflect.deleteProperty(navigator, "locks");
+        vi.useRealTimers();
+      }
+    });
 
     it("asks after ten seconds when an answer does not come", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });

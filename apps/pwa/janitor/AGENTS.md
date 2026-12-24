@@ -60,7 +60,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     scan's key to learn its id. A waiting scan shows on the shift its own time picks (`areaOfLabel`, the
     server's rule; none when no shift was on). A new scan queues behind waiting work of its area (`visitWaitsAt`). An answer about one visit goes into the day before the list is asked again (`withVisit`). Only work sent from the queue carries `scannedAt`; sent at once, the server's clock counts. Calls run only as the
     person who made the work (the kit's `callerFor` and `ownedSender`). A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
-    refused, for anyone's work, when the app is opened (`purgeExpiredWork`; its owner is told, `DroppedWork`); Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
+    refused, for anyone's work, when the app is opened (`purgeExpiredWork`; its owner is told until OK, `DroppedNotice`); Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.
   - **Another person signed in** in a second window (`replaced-screen.tsx`, `onReplaced`): the first person's screens close at
     the next renewal. "Go on" deletes the work of everybody else; signing the new one out deletes theirs. Each says how much.
@@ -87,10 +87,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   attempt (verifier, state) for the round trip only, a mark until it ends and `janitor.label` for a moment. The access token stays in memory. The other
   `localStorage` keys are the install hint's
   record (`pwa-kit.install.janitor`), the waiting-work queue
-  (`janitor.work.<user id>`, ids only, no email) and the queued clock-in punches
+  (`janitor.work.<user id>`, ids only, no email), notices of unsent work (`janitor.not-sent.<user id>`: kind, area, time; 7 days) and the queued clock-in punches
   (`pwa-kit.punches.<user id>`, no token; they survive closing the app, #3822). Nothing else in
-  `localStorage`, IndexedDB, a service-worker cache or a URL
-  (`src/components/janitor-app.test.tsx` proves it). The work queue
+  `localStorage`, IndexedDB, a service-worker cache or a URL. The work queue
   survives closing the app and the end of a session. Waiting photo bytes live in IndexedDB database `janitor-photos`
   (`src/lib/photo-store.ts`), never in sessionStorage or localStorage (the job holds the blob's id): at most 15 photos and 30 MB on the phone, shrunk to 1600 px JPEG first; deleted after the server confirms, when a job is refused,
   dismissed, expires or is deleted. The upload is `POST /storage/uploads`

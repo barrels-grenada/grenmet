@@ -379,12 +379,16 @@ async function openBusinesses(
   resume: boolean
 ): Promise<void> {
   setScreen({ name: "businesses", businesses: null, problem: null });
+  const before = session.person();
   const outcome = await listBusinesses(session);
+  if (!outcome.ok && outcome.problem.kind === "session-ended") {
+    setScreen(endedScreen);
+    return;
+  }
+  if (!session.hasSession() || (before && session.person()?.id !== before.id)) {
+    return; // Too late: that person's screens have closed.
+  }
   if (!outcome.ok) {
-    if (outcome.problem.kind === "session-ended") {
-      setScreen(endedScreen);
-      return;
-    }
     setScreen({
       name: "businesses",
       businesses: null,

@@ -34,6 +34,7 @@ import {
   visitWaitsAt,
   withVisit,
 } from "@/lib/day";
+import type { DroppedWork } from "@/lib/dropped-work";
 import { labelAreaCode } from "@/lib/label";
 import { takePendingLabel } from "@/lib/pending-label";
 import { photoDepsFor, queuePhotos } from "@/lib/photo-queue";
@@ -353,7 +354,7 @@ function ProblemScreen(props: {
  */
 export function CleanerWork(props: {
   /** This person's waiting work that got too old and was deleted unsent. */
-  readonly dropped?: readonly WorkJobOf[];
+  readonly dropped?: readonly DroppedWork[];
   readonly now?: () => Date;
   /** Told when a screen takes the whole phone, so the tabs can step aside. */
   readonly onWholeScreen?: (whole: boolean) => void;

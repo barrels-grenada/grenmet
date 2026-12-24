@@ -50,8 +50,8 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   `SessionCaller` it gives `send` (never the session itself): the owner is checked before the
   job, before each call and again after a token renewal. `callerFor(session, ownerId)` does the
   same for a screen's own calls. `refusal()` must not read as a 401 to the app's session. The session needs `call` and `person()`. Used by Janitor.
-- `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
-  staff work other than punches: ordered, one run at a time, stops at the first job
+- `lib/work-outbox.ts`: an offline job queue (ADR-0079 offline amendment) for
+  staff work other than punches: ordered, one run at a time (`lockName`: over all windows), stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished
   step) and `retryAfterMs`; `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` (deletes the queue) or `close()` (keeps it) `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
   host injects `send` and a store (`webStorageWorkStore`, per person; the host picks session or local storage) and calls

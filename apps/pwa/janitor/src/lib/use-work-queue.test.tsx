@@ -145,7 +145,7 @@ describe("purgeExpiredWork on a shared phone", () => {
       KEY,
       JSON.stringify([{ ...job(at(13)), payload }])
     );
-    purgeExpiredWork(NOW, undefined, photos, false);
+    purgeExpiredWork(NOW, undefined, photos, { open: null });
     // A photo whose job is not written yet stays.
     await waitFor(async () =>
       expect((await photos.all()).map((photo) => photo.id)).toEqual(["coming"])

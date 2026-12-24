@@ -19,6 +19,7 @@ import {
   webStorageWorkStore,
 } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { completeVisit, reportProblem, startVisit } from "@/lib/cleaner-api";
+import { recordDropped, sweepDropped } from "@/lib/dropped-work";
 import type { PhotoStore } from "@/lib/photo-store";
 import { indexedDbPhotos, purgeUnreferencedPhotos } from "@/lib/photo-store";
 import { attachPhoto, uploadPhoto } from "@/lib/photo-upload";
@@ -166,6 +167,16 @@ export function workStore(ownerId: string, storage = localStorageOrNull()) {
   );
 }
 
+/** What an outbox of this person's queue is made with, in whichever window. */
+export function queueOf(ownerId: string) {
+  return {
+    lockName: `${STORAGE_PREFIX}${ownerId}`,
+    onExpired: (jobs: readonly WorkJobOf[]) => jobsExpired(jobs),
+    ownerId,
+    store: workStore(ownerId),
+  };
+}
+
 /** One stored job, as counted on a screen before a press deletes it. */
 export interface CountedJob {
   readonly key: string;
@@ -180,26 +191,33 @@ export const countedJob = (job: WorkJobOf): CountedJob => ({
   refused: job.status === "rejected",
 });
 
+/** Everybody who has a queue on this phone. */
+function ownersIn(storage: Storage | null): string[] {
+  const owners: string[] = [];
+  for (let i = 0; i < (storage?.length ?? 0); i += 1) {
+    const key = storage?.key(i);
+    if (key?.startsWith(STORAGE_PREFIX)) {
+      owners.push(key.slice(STORAGE_PREFIX.length));
+    }
+  }
+  return owners;
+}
+
 /** The jobs on this phone, waiting or refused, of everyone `whose` accepts. */
 export function jobsOf(
   whose: (ownerId: string) => boolean,
   storage = localStorageOrNull()
 ): CountedJob[] {
   try {
-    const owners: string[] = [];
-    for (let i = 0; i < (storage?.length ?? 0); i += 1) {
-      const key = storage?.key(i);
-      if (key?.startsWith(STORAGE_PREFIX)) {
-        owners.push(key.slice(STORAGE_PREFIX.length));
-      }
-    }
     const now = new Date();
-    return owners.filter(whose).flatMap((ownerId) =>
-      workStore(ownerId, storage)
-        .load()
-        .filter((job) => !isWorkJobExpired(job, now))
-        .map((job) => ({ ...countedJob(job), ownerId }))
-    );
+    return ownersIn(storage)
+      .filter(whose)
+      .flatMap((ownerId) =>
+        workStore(ownerId, storage)
+          .load()
+          .filter((job) => !isWorkJobExpired(job, now))
+          .map((job) => ({ ...countedJob(job), ownerId }))
+      );
   } catch {
     return []; // A phone that refuses storage has nothing waiting in it.
   }
@@ -530,7 +548,10 @@ async function sendPhoto(
 }
 
 /** What a waiting job is, in words a cleaner reads. */
-export function jobLabel(payload: WorkPayload): string {
+export function jobLabel(payload: {
+  readonly areaName?: string;
+  readonly type: WorkPayload["type"];
+}): string {
   switch (payload.type) {
     case "scan":
       return "Area visit";
@@ -599,6 +620,12 @@ function unexpired(text: string | null, now: Date): WorkJobOf[] | null {
   }
 }
 
+/** The jobs of one stored queue that waited too long. */
+const unsentIn = (ownerId: string, now: Date, storage: Storage): WorkJobOf[] =>
+  workStore(ownerId, storage)
+    .load()
+    .filter((job) => job.status === "pending" && isWorkJobExpired(job, now));
+
 const blobOf = (job: WorkJobOf): string | undefined =>
   job.payload?.type === "photo" ? job.payload.blobId : undefined;
 
@@ -606,38 +633,28 @@ const blobOf = (job: WorkJobOf): string | undefined =>
  * Drops the expired jobs of every person from this phone, with their photos, when the
  * app is opened: 12 hours for waiting work, 24 for refused. Nobody else can open or
  * send it, and it must not sit on a shared phone for good. A queue that cannot be read
- * goes at once. Unexpired jobs stay for their owner. Returns the dropped jobs that
- * still waited, so their owner, and nobody else, can be told. `starting` also drops photos
+ * goes at once. Unexpired jobs stay for their owner. What still waited is noted for
+ * its owner (`recordDropped`). `shownAgain`: the app was not started, only shown; the
+ * open queue has then dropped its own, and may be sending the rest. A start also drops photos
  * that no job names; not on a return to the app, when one may just be on its way in.
  */
 export function purgeExpiredWork(
   now: Date,
   storage = localStorageOrNull(),
   photos: PhotoStore = indexedDbPhotos,
-  starting = true
-): WorkJobOf[] {
-  const dropped: WorkJobOf[] = [];
+  shownAgain?: { readonly open: string | null }
+): void {
   if (!storage) {
-    return dropped;
+    return;
   }
+  const dropped: WorkJobOf[] = [];
   try {
-    const keys: string[] = [];
-    for (let i = 0; i < storage.length; i += 1) {
-      const key = storage.key(i);
-      if (key?.startsWith(STORAGE_PREFIX)) {
-        keys.push(key);
-      }
-    }
+    const owners = ownersIn(storage).filter((id) => id !== shownAgain?.open);
     const referenced = new Set<string>();
-    for (const key of keys) {
+    for (const ownerId of owners) {
+      const key = `${STORAGE_PREFIX}${ownerId}`;
       const text = storage.getItem(key);
-      dropped.push(
-        ...workStore(key.slice(STORAGE_PREFIX.length), storage)
-          .load()
-          .filter(
-            (job) => job.status === "pending" && isWorkJobExpired(job, now)
-          )
-      );
+      dropped.push(...unsentIn(ownerId, now, storage));
       const kept = unexpired(text, now) ?? [];
       const blobs = kept.flatMap((job) => blobOf(job) ?? []);
       for (const id of blobs) {
@@ -654,20 +671,25 @@ export function purgeExpiredWork(
         }
       }
     }
-    if (starting) {
+    recordDropped(dropped, storage);
+    sweepDropped(storage);
+    if (!shownAgain) {
       void purgeUnreferencedPhotos(photos, referenced).catch(() => undefined);
     }
   } catch {
     // A phone that refuses storage has nothing stored to drop.
   }
-  return dropped;
 }
 
-/** Deletes the photos of jobs that are gone. */
-export function forgetPhotos(
+/** For the outbox's `onExpired`: their photos go too, and their owner is told. */
+function jobsExpired(
   jobs: readonly WorkJobOf[],
   photos: PhotoStore = indexedDbPhotos
 ): void {
+  recordDropped(
+    jobs.filter((job) => job.status === "pending"),
+    localStorageOrNull()
+  );
   for (const id of jobs.flatMap((job) => blobOf(job) ?? [])) {
     void photos.remove(id).catch(() => undefined);
   }

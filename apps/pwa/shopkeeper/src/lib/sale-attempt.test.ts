@@ -125,8 +125,8 @@ describe("deleteRecords", () => {
   it("leaves a new sale that took the counted one's place", () => {
     const store = window.localStorage;
     const at = "shopkeeper.sale.u-1.b-1";
-    const sale = (id: string) =>
-      JSON.stringify({ body: { id }, savedAt: Date.now() });
+    const savedAt = Date.now();
+    const sale = (id: string) => JSON.stringify({ body: { id }, savedAt });
     store.setItem(at, sale("first"));
     store.setItem(KEY, JSON.stringify({ voidId: VOID_ID }));
     const counted = unsettledRecords(store, "u-1").map((key) => ({ key }));

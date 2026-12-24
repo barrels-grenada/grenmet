@@ -248,4 +248,27 @@ describe("a second sign-in on a shared phone", () => {
     // The second person stays signed in in their own window.
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-second");
   });
+
+  it("does not open the first person's screen when their list comes too late", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    let answer: (response: Response) => void = () => undefined;
+    let signedIn = FIRST;
+    const spy = routes({
+      [ORGS]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+      [REFRESH]: () => json(200, signedIn),
+    });
+    render(<VanApp navigate={vi.fn()} />);
+    await waitFor(() => expect(countCalls(spy, ORGS)).toBe(1));
+    signedIn = SECOND;
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByText(RE_REPLACED);
+    answer(json(200, [BUSINESS]));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText(RE_REPLACED)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: RE_BUSINESS })).toBeNull();
+  });
 });

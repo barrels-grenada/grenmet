@@ -59,6 +59,11 @@ export interface WorkStore<P> {
 
 export interface WorkOutboxOptions<P> {
   isOnline?: () => boolean;
+  /**
+   * Names one person's queue in one app. Windows that give the same name send one at a
+   * time (Web Locks), so a job of several steps is not begun twice.
+   */
+  lockName?: string;
   newKey?: () => string;
   now?: () => Date;
   /** Told of jobs dropped for their age, as they go, so the host can say so. */
@@ -184,6 +189,22 @@ function isJob<P>(
   );
 }
 
+/** Runs `task` once no other window holds `name`; at once where Web Locks are missing. */
+async function inTurn(
+  name: string | undefined,
+  task: () => Promise<void>
+): Promise<void> {
+  const locks =
+    typeof navigator === "undefined"
+      ? undefined
+      : (navigator as { locks?: LockManager }).locks;
+  if (name === undefined || !locks) {
+    await task();
+    return;
+  }
+  await locks.request(name, task);
+}
+
 export function createWorkOutbox<P>(
   options: WorkOutboxOptions<P>
 ): WorkOutbox<P> {
@@ -234,7 +255,10 @@ export function createWorkOutbox<P>(
     wake = { at, timer };
   }
 
-  const expired = (job: WorkJob<P>) => isWorkJobExpired(job, now());
+  /** The job whose answer is on the way: it is not dropped before that has come. */
+  let sending: string | null = null;
+  const expired = (job: WorkJob<P>) =>
+    job.key !== sending && isWorkJobExpired(job, now());
 
   function fresh(): WorkJob<P>[] {
     return options.store
@@ -267,13 +291,20 @@ export function createWorkOutbox<P>(
     if (job?.status !== "pending") {
       return true;
     }
-    let result: WorkResult<P>;
+    sending = key;
     try {
-      result = await options.send(job);
+      return settle(key, await options.send(job));
     } catch {
       return false;
+    } finally {
+      sending = null;
     }
+  }
+
+  /** Records what the server said about a job. Returns false when the run must stop. */
+  function settle(key: string, result: WorkResult<P>): boolean {
     if (result.outcome === "retry" || result.outcome === "skip") {
+      sending = null; // Undecided: its age counts again.
       const { payload } = result;
       if (result.retryAfterMs !== undefined) {
         wakeIn(result.retryAfterMs);
@@ -327,7 +358,7 @@ export function createWorkOutbox<P>(
     if (running) {
       rerun = true;
     } else {
-      running = drain().finally(() => {
+      running = inTurn(options.lockName, drain).finally(() => {
         running = null;
       });
     }

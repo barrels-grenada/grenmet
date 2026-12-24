@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkJob, WorkResult, WorkStore } from "./work-outbox";
 import {
   createWorkOutbox,
@@ -416,6 +416,50 @@ describe("web storage store", () => {
   });
 });
 
+describe("work outbox of one person in two windows", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends a job once, by whichever window comes first", async () => {
+    // One holder at a time for each name, as Web Locks do.
+    const held = new Map<string, Promise<unknown>>();
+    const request = (name: string, task: () => Promise<unknown>) => {
+      const mine = (held.get(name) ?? Promise.resolve()).then(task);
+      held.set(name, mine);
+      return mine;
+    };
+    vi.stubGlobal("navigator", { locks: { request }, onLine: true });
+    let online = false;
+    let answer: () => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise<WorkResult<Payload>>((resolve) => {
+          answer = () => resolve({ outcome: "sent" });
+        })
+    );
+    const store = memoryStore();
+    const open = () =>
+      createWorkOutbox<Payload>({
+        isOnline: () => online,
+        lockName: "work.user-1",
+        ownerId: "user-1",
+        send,
+        store,
+      });
+    const first = open();
+    await first.enqueue("photo", { step: 0 });
+    const second = open();
+    online = true;
+    const both = [first.flush(), second.flush()];
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(send).toHaveBeenCalledTimes(1);
+    answer();
+    await Promise.all(both);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(second.list()).toEqual([]);
+  });
+});
+
 describe("work outbox with jobs past their life", () => {
   it("names each dropped job once, on a refresh", async () => {
     let now = new Date("2026-12-10T06:00:00Z");
@@ -444,6 +488,42 @@ describe("work outbox with jobs past their life", () => {
     expect(store.saved()).toEqual([]);
     expect(listener).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["accepted", { outcome: "sent" }, [], 0],
+    ["refused", { code: "no", outcome: "rejected" }, ["rejected"], 0],
+    ["undecided", { outcome: "retry", payload: { step: 1 } }, [], 1],
+  ] as const)(
+    "does not drop a job whose answer is on the way, then %s",
+    async (_name, result, left, drops) => {
+      let now = new Date("2026-12-10T06:00:00Z");
+      let online = false;
+      let answer: (value: WorkResult<Payload>) => void = () => undefined;
+      const dropped = vi.fn();
+      const store = memoryStore();
+      const outbox = createWorkOutbox<Payload>({
+        isOnline: () => online,
+        now: () => now,
+        onExpired: dropped,
+        ownerId: "user-1",
+        send: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        store,
+      });
+      await outbox.enqueue("visit", { step: 0 });
+      online = true;
+      const sent = outbox.flush();
+      now = new Date("2026-12-10T19:00:00Z");
+      outbox.refresh();
+      expect(store.saved()).toHaveLength(1);
+      answer(result);
+      await sent;
+      expect(store.saved().map((job) => job.status)).toEqual(left);
+      expect(dropped).toHaveBeenCalledTimes(drops);
+    }
+  );
 });
 
 describe("isWorkJobExpired", () => {

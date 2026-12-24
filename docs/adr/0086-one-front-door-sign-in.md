@@ -186,11 +186,13 @@ The rules on a shared phone:
 - **What is deleted is what was counted.** A press deletes exactly the pieces the screen
   counted, per person. Work that arrives later stays under its own person, and the end of a
   session deletes none. Nobody else can see, open or send it, and it goes when the app is
-  opened after 12 hours (24 for work the server refused).
+  opened after 12 hours (24 for work the server refused). Janitor tells its owner, and only
+  them, what was not sent, until they have read it or for 7 days.
 - **A sign-out ends only the person it names.** It first checks that they are still the one
-  signed in. If not, or if the phone gets no answer, nobody is signed out. The exception is
-  Janitor's "Sign them out" for a person the phone cannot name: it shows the full count
-  without a name, and deletes that work once the person confirms.
+  signed in. If not, or if the phone gets no answer, nobody is signed out. The exception,
+  in all three apps, is "Sign them out" for a person the phone cannot name. Janitor then
+  shows the full count without a name, and deletes that work once the person confirms.
+  Shop Keeper deletes no sale record then, and Salesbus keeps no work.
 - **A window whose person was replaced is finished.** Its open calls and later steps fail and
   never run as the new person, until a sign-in finishes in it. Janitor also offers "Go on
   as" the new person there, which starts afresh as them.

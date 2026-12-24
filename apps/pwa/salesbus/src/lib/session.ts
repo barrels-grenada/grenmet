@@ -426,6 +426,9 @@ export class VanSession {
         return await this.whoLeaves(named); // Asks about what is stored now.
       }
       this.settle(login);
+      if (named === null && this.over) {
+        return "ended"; // Somebody else's now: "nobody named" does not mean them.
+      }
     }
     return (this.user ?? null) === named ? "signed-out" : "somebody-else";
   }

@@ -514,6 +514,19 @@ describe("ShopSession after another person signed in", () => {
     expect(told).toEqual([["replaced", "second@example.test"]]);
   });
 
+  it("signs nobody out when an unknown person turns out to be replaced", async () => {
+    const { session, storage } = replaced();
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, theirs("s-other-2")),
+      [LOGOUT]: () => json(200, {}),
+    });
+    const sure = vi.fn();
+    expect(await session.signOut(null, sure)).toBe("ended");
+    expect(sure).not.toHaveBeenCalled();
+    expect(countCalls(spy, LOGOUT)).toBe(0);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other-2");
+  });
+
   it("signs nobody out when it cannot ask who is here", async () => {
     const { first, session, storage } = replaced();
     routeFetch({ [REFRESH]: () => Promise.reject(new TypeError("offline")) });

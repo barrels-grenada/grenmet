@@ -12,9 +12,9 @@ import {
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import type { Dispatch, SetStateAction } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CleanerWork } from "@/components/cleaner-work";
-import { DroppedWork } from "@/components/dropped-work";
+import { DroppedNotice, useDropped } from "@/components/dropped-work";
 import { MeTab } from "@/components/me-tab";
 import { ReplacedScreen } from "@/components/replaced-screen";
 import { SignInScreen } from "@/components/sign-in-screen";
@@ -38,7 +38,7 @@ import {
 import { settleSignIn, workOfOthers } from "@/lib/take-over";
 import { clearPunchesOf, usePunchOutbox } from "@/lib/use-punch-outbox";
 import { useWorkQueue } from "@/lib/use-work-queue";
-import type { CountedJob, WorkJobOf } from "@/lib/work-queue";
+import type { CountedJob } from "@/lib/work-queue";
 import { deleteJobs } from "@/lib/work-queue";
 
 type Tab = "today" | "reports" | "me";
@@ -153,18 +153,8 @@ export function JanitorApp({
   const sessionRef = useRef<JanitorSession | null>(null);
   const personId = screen.name === "signed-in" ? screen.person.id : null;
   const outbox = usePunchOutbox(session, personId);
-  // Kept for whoever made it; the screen shows only the signed-in person's.
-  const [dropped, setDropped] = useState<readonly WorkJobOf[]>([]);
-  const onDropped = useCallback((jobs: readonly WorkJobOf[]) => {
-    if (jobs.length > 0) {
-      setDropped((before) => [...before, ...jobs]);
-    }
-  }, []);
-  const droppedHere = useMemo(
-    () => dropped.filter((job) => job.ownerId === personId),
-    [dropped, personId]
-  );
-  const workQueue = useWorkQueue(session, personId, onDropped);
+  const dropped = useDropped(personId);
+  const workQueue = useWorkQueue(session, personId);
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -325,12 +315,7 @@ export function JanitorApp({
 
         <PlainMessage screen={screen} />
 
-        <DroppedWork
-          jobs={droppedHere}
-          onRead={() =>
-            setDropped((all) => all.filter((job) => job.ownerId !== personId))
-          }
-        />
+        <DroppedNotice personId={personId} works={dropped} />
 
         {screen.name === "ask" && session ? (
           <WaitingWorkQuestion
@@ -399,7 +384,7 @@ export function JanitorApp({
 
         {signedIn && session ? (
           <CleanerWork
-            dropped={droppedHere}
+            dropped={dropped}
             onWholeScreen={setWholeScreen}
             ownerId={personId}
             queue={workQueue}
@@ -646,6 +631,8 @@ async function showFailedSignIn(
   why: { readonly notice: string | null; readonly problem?: Problem }
 ): Promise<void> {
   if (session.hasSession()) {
+    // A label opened for that sign-in must not start a visit of the person still here.
+    dropPendingLabel();
     setScreen({ name: "sign-in", ...why, still: { person: null } });
     await resumeSession(session);
     if (session.hasSession()) {

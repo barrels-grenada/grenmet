@@ -11,7 +11,7 @@ import { sessionEnded } from "@/lib/problems";
 import { reportError } from "@/lib/report-error";
 import type { JanitorSession, Person } from "@/lib/session";
 import type { CountedJob, WorkPayload } from "@/lib/work-queue";
-import { jobsOf, workSender, workStore } from "@/lib/work-queue";
+import { jobsOf, queueOf, workSender } from "@/lib/work-queue";
 
 /** How long a new person waits for the last one's work to go out. */
 export const SEND_WAIT_MS = 10_000;
@@ -43,9 +43,8 @@ async function sendWaiting(
     if (before && !over) {
       await createWorkOutbox<WorkPayload>({
         isOnline: () => !over && navigator.onLine,
-        ownerId: before.id,
+        ...queueOf(before.id),
         send: workSender(whileWaiting),
-        store: workStore(before.id),
       }).flush();
     }
   };

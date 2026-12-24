@@ -44,13 +44,23 @@ def test_server_and_edge_together_keep_an_answer_for_15_seconds_at_most() -> Non
     assert cache.PUBLIC_FEED_TTL_SECONDS + edge_cache.EDGE_FRESH_SECONDS <= 15
 
 
+def test_a_slow_read_uses_up_the_time_at_the_edge() -> None:
+    for spent, left in ((0, 8), (2.5, 5), (30, 0)):
+        header = edge_cache.undated(started=NOW, now=NOW + timedelta(seconds=spent))
+        assert header == f"public, max-age={left}, stale-if-error=0"
+        dated = edge_cache.dated_feed(
+            warns=True, ends=None, started=NOW, now=NOW + timedelta(seconds=spent)
+        )
+        assert _directives(dated)["max-age"] == str(left)
+
+
 def test_an_outage_copy_ends_with_its_first_warning() -> None:
-    ends = NOW + timedelta(hours=2)
-    header = edge_cache.dated_feed(has_warning=True, ends=ends, now=NOW)
+    ends = NOW + timedelta(minutes=20)
+    header = edge_cache.dated_feed(started=NOW, warns=True, ends=ends, now=NOW)
     _assert_may_go_stale(header)
     directives = _directives(header)
-    assert int(directives["max-age"]) == 10
-    assert int(directives["max-age"]) + int(directives["stale-if-error"]) == 7200
+    assert int(directives["max-age"]) == 8
+    assert int(directives["max-age"]) + int(directives["stale-if-error"]) == 1200
 
 
 @pytest.mark.parametrize(
@@ -59,19 +69,19 @@ def test_an_outage_copy_ends_with_its_first_warning() -> None:
 def test_a_warning_about_to_end_shortens_the_fresh_time_too(
     left: timedelta, fresh: int
 ) -> None:
-    header = edge_cache.dated_feed(has_warning=True, ends=NOW + left, now=NOW)
+    header = edge_cache.dated_feed(started=NOW, warns=True, ends=NOW + left, now=NOW)
     assert header == f"public, max-age={fresh}, stale-if-error=0"
 
 
-def test_an_outage_copy_lasts_a_day_at_most() -> None:
+def test_an_outage_copy_lasts_an_hour_at_most() -> None:
     for ends in (None, NOW + timedelta(days=9)):
-        header = edge_cache.dated_feed(has_warning=True, ends=ends, now=NOW)
-        assert _directives(header)["stale-if-error"] == "86400"
+        header = edge_cache.dated_feed(started=NOW, warns=True, ends=ends, now=NOW)
+        assert _directives(header)["stale-if-error"] == "3600"
 
 
 def test_a_feed_without_a_warning_is_never_an_all_clear_in_an_outage() -> None:
-    header = edge_cache.dated_feed(has_warning=False, ends=None, now=NOW)
-    assert header == "public, max-age=10, stale-if-error=0"
+    header = edge_cache.dated_feed(started=NOW, warns=False, ends=None, now=NOW)
+    assert header == "public, max-age=8, stale-if-error=0"
 
 
 @pytest.mark.usefixtures("db_async")
@@ -87,6 +97,12 @@ async def test_the_first_part_to_end_decides(db_async: AsyncSession) -> None:
     ]
     several = alert.model_copy(update={"info": parts})
     assert edge_cache.first_expiry([several], NOW) == NOW + timedelta(hours=3)
+    assert edge_cache.has_warning([several], NOW)
+    assert not edge_cache.has_warning([several], NOW + timedelta(hours=6))
+
+    # An All Clear alone would tell people that nothing is wrong.
+    clear = [part.model_copy(update={"response_types": ["AllClear"]}) for part in parts]
+    assert not edge_cache.has_warning([alert.model_copy(update={"info": clear})], NOW)
 
 
 @pytest.mark.usefixtures("db_async")
@@ -94,7 +110,7 @@ async def test_dated_feeds_tell_their_age_and_end_with_the_warning(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     await _published(db_async)
-    ends = utc_now() + timedelta(hours=1)
+    ends = utc_now() + timedelta(minutes=30)
     await db_async.execute(update(CapInfo).values(expires=ends))
     await db_async.commit()
 
@@ -105,7 +121,7 @@ async def test_dated_feeds_tell_their_age_and_end_with_the_warning(
         _assert_may_go_stale(header)
         kept = _directives(header)
         total = int(kept["max-age"]) + int(kept["stale-if-error"])
-        assert 3500 < total <= 3600, path
+        assert 1700 < total <= 1800, path
         assert "set-cookie" not in response.headers, path
         if path.endswith(".xml"):
             assert "<lastBuildDate>" in response.text
@@ -123,7 +139,7 @@ async def test_empty_feeds_get_no_outage_copy(async_client: httpx.AsyncClient) -
 
 
 @pytest.mark.usefixtures("db_async")
-async def test_undated_answers_are_kept_ten_seconds_and_get_no_outage_copy(
+async def test_undated_answers_get_no_outage_copy(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     identifier = await _published(db_async)
@@ -132,16 +148,14 @@ async def test_undated_answers_are_kept_ten_seconds_and_get_no_outage_copy(
         "/api/cap/alerts",
         "/api/cap/past",
         f"/api/cap/alerts/{identifier}",
+        f"/api/cap/{identifier}.xml",
     ):
         response = await async_client.get(path)
         assert response.status_code == 200, (path, response.text)
-        assert response.headers["cache-control"] == edge_cache.NO_OUTAGE_COPY, path
+        kept = _directives(response.headers["cache-control"])
+        assert int(kept["max-age"]) <= edge_cache.EDGE_FRESH_SECONDS, path
+        assert kept["stale-if-error"] == "0", path
         assert "set-cookie" not in response.headers, path
-
-    # The signed document of one message never changes and carries its own times.
-    document = await async_client.get(f"/api/cap/{identifier}.xml")
-    assert document.headers["cache-control"] == edge_cache.FIXED_CONTENT
-    _assert_may_go_stale(edge_cache.FIXED_CONTENT)
 
 
 @pytest.mark.usefixtures("db_async")
@@ -166,7 +180,9 @@ async def test_a_feed_from_redis_keeps_its_time_and_its_end(
         kept = _directives(second.headers["cache-control"])
         assert int(kept["max-age"]) + int(kept["stale-if-error"]) <= 3600
     for key in (cache.PUBLIC_GEOJSON, cache.PUBLIC_RSS):
-        assert 0 < await fake.ttl(key) <= cache.PUBLIC_FEED_TTL_SECONDS
+        generation = await fake.get(f"{key}:generation")
+        left = await fake.pttl(f"{key}:{generation}")
+        assert 0 < left <= cache.PUBLIC_FEED_TTL_SECONDS * 1000
 
 
 @pytest.mark.usefixtures("db_async")

@@ -24,7 +24,8 @@ async function presentVersion(): Promise<string | null> {
   try {
     const response = await fetch("/api/alerts/version", {
       cache: "no-store",
-      credentials: "omit",
+      // Staging lets a visitor in by a cookie. The route itself reads none.
+      credentials: "same-origin",
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
     if (!response.ok) return null;

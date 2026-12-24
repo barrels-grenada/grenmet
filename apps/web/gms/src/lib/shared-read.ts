@@ -12,13 +12,16 @@ import { sharedAnswers } from "@/lib/shared-answers";
  */
 export const SHARED_FOR_MS = 8000;
 
+/** A failure is shared too, briefly: a service that is down gets no request per visitor. */
+const FAILURE_FOR_MS = 2000;
+
 /** Keys can hold an identifier from the address, so the store must stay small. */
 const MAX_ENTRIES = 200;
 
 interface SharedOptions<T> {
   /** A moment (epoch ms) at which a good answer stops being true, if known. */
   changesAt?: (value: T) => number | undefined;
-  /** Only a good answer is shared. A failure is read again by the next visitor. */
+  /** A good answer is shared for the full time, any other for two seconds. */
   isGood: (value: T) => boolean;
 }
 
@@ -70,7 +73,7 @@ export async function sharedRead<T>(
       if (change !== undefined)
         entry.until = Math.min(entry.until, Math.max(change, now + 1000));
     } else {
-      forget();
+      entry.until = Math.min(entry.until, Date.now() + FAILURE_FOR_MS);
     }
     return value;
   } catch (error) {

@@ -18,6 +18,7 @@ const pass = {
   "cf-access-client-id": "id",
   "cf-access-client-secret": "secret",
 };
+let ready = false;
 const silent = () => undefined;
 
 test("each limit stops the test", () => {
@@ -80,6 +81,43 @@ test("it stops soon after the site starts to fail", async () => {
   });
   assert.ok(result.stopped.includes("failed requests"));
   assert.ok(calls < 60, `${calls} calls`);
+});
+
+test("failures in the last answers of a step count", async () => {
+  const result = await run({
+    fetcher: async (url) => {
+      const page = url.startsWith("https://weather.staging");
+      if (page && ready)
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      const status = page && ready ? 502 : 200;
+      if (url.endsWith("/version")) ready = true;
+      return new Response("", { status });
+    },
+    log: silent,
+    steps: [{ perSecond: 200, seconds: 0.15 }],
+  });
+  assert.equal(result.steps[0].carried, false);
+});
+
+test("Ctrl+C cuts off what is under way", async () => {
+  const stop = new AbortController();
+  let calls = 0;
+  const begun = performance.now();
+  const result = await run({
+    fetcher: (_url, { signal }) => {
+      calls += 1;
+      if (calls <= 4) return Promise.resolve(new Response(""));
+      setTimeout(() => stop.abort(), 100);
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      });
+    },
+    log: silent,
+    signal: stop.signal,
+    steps: STEP,
+  });
+  assert.equal(result.stopped, "stopped by hand");
+  assert.ok(performance.now() - begun < 2000);
 });
 
 test("it does not start behind a closed gate", async () => {

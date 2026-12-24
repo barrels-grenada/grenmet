@@ -75,14 +75,16 @@ export function plan() {
   ].join("\n");
 }
 
-async function timed(url, { fetcher, headers = {} }) {
+async function timed(url, { fetcher, headers = {}, signal }) {
   const started = performance.now();
   try {
     // A redirect is the sign-in gate: following it would send the pass elsewhere.
     const response = await fetcher(url, {
       headers,
       redirect: "manual",
-      signal: AbortSignal.timeout(LIMITS.requestMs),
+      signal: AbortSignal.any(
+        [AbortSignal.timeout(LIMITS.requestMs), signal].filter(Boolean)
+      ),
     });
     await response.arrayBuffer();
     return {
@@ -117,6 +119,9 @@ export async function run({
       };
   }
 
+  // Ends what is still under way: by Ctrl+C or when a limit is reached.
+  const end = new AbortController();
+  signal?.addEventListener("abort", () => end.abort(), { once: true });
   const begun = performance.now();
   const state = {
     failures: 0,
@@ -133,9 +138,9 @@ export async function run({
     });
   const probe = async () => {
     const [staff, live] = await Promise.all([
-      timed(STAFF_PROBE, { fetcher, headers }),
+      timed(STAFF_PROBE, { fetcher, headers, signal: end.signal }),
       // Never the staging pass on a live address.
-      timed(LIVE_PROBE, { fetcher }),
+      timed(LIVE_PROBE, { fetcher, signal: end.signal }),
     ]);
     const slow = ({ ms, ok }) => !ok || ms > LIMITS.probeMs;
     state.slowStaffProbes = slow(staff) ? state.slowStaffProbes + 1 : 0;
@@ -144,8 +149,14 @@ export async function run({
   const view = async (path) => {
     state.inFlight += 1;
     const { times } = state;
-    const answer = await timed(`${SITE}${path}`, { fetcher, headers });
+    const answer = await timed(`${SITE}${path}`, {
+      fetcher,
+      headers,
+      signal: end.signal,
+    });
     state.inFlight -= 1;
+    // Cut off by the end of the test, so it says nothing about the site.
+    if (end.signal.aborted) return;
     times.push(answer.ms);
     if (!answer.ok) state.failures += 1;
   };
@@ -176,6 +187,10 @@ export async function run({
       const due = stepBegun + ((index + 1) / perSecond) * 1000;
       await sleep(Math.max(0, due - performance.now()));
     }
+    // The last answers of a step count too, before it is called carried.
+    if (stopped) end.abort();
+    await Promise.all(waiting);
+    stopped ??= reason();
     const { times } = state;
     const step = {
       perSecond,
@@ -189,7 +204,6 @@ export async function run({
     log(JSON.stringify(step));
     if (stopped) break;
   }
-  await Promise.all(waiting);
   return { started: true, stopped, sent, steps: done };
 }
 

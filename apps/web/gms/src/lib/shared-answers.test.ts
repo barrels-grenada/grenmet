@@ -85,10 +85,12 @@ describe("answers that visitors share", () => {
     }
   });
 
-  it("never remember that a warning is missing", async () => {
+  it("remember that a warning is missing for two seconds at most", async () => {
+    vi.useFakeTimers({ now: Date.parse("2027-02-02T12:00:00Z") });
     const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);
     expect(await fetchPublicAlert("new")).toEqual({ status: "not-found" });
+    vi.advanceTimersByTime(2000);
     await fetchPublicAlert("new");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -110,6 +112,7 @@ describe("GET /api/alerts/version", () => {
       vi.advanceTimersByTime(8000);
     }
     expect(seen.size).toBe(3);
+    vi.advanceTimersByTime(8000);
     vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
     expect(await version()).toBe("unavailable");
   });

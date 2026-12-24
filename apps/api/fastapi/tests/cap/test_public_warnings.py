@@ -785,6 +785,16 @@ async def test_sql_filter_matches_python_selection(
     assert result.later == reference.later
 
 
+async def _served_from(fake: FakeAsyncRedis, key: str) -> str:
+    """Where the next reader looks: publish and cancel start a new generation."""
+    return f"{key}:{await fake.get(f'{key}:generation') or 0}"
+
+
+async def _kept(fake: FakeAsyncRedis, key: str) -> str | None:
+    answer: str | None = await fake.get(await _served_from(fake, key))
+    return answer
+
+
 async def test_cancel_and_publish_invalidate_the_cached_warnings(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
@@ -792,8 +802,8 @@ async def test_cancel_and_publish_invalidate_the_cached_warnings(
     second_superuser_headers_async: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The real publish and cancel routes must delete the cached warnings key;
-    # a stale key here would show a withdrawn warning until the TTL ends.
+    # The real publish and cancel routes must drop the cached warnings;
+    # a stale answer here would show a withdrawn warning until the TTL ends.
     from src.baseline.models import ApprovalPolicy
     from tests.cap.test_cap_public_scope import _publish_alert
 
@@ -802,16 +812,16 @@ async def test_cancel_and_publish_invalidate_the_cached_warnings(
     db_async.add(ApprovalPolicy(key="cap", allow_self_approval=True))
     await db_async.commit()
 
-    await fake.set(cache.PUBLIC_WARNINGS, '{"stale": true}')
+    await fake.set(await _served_from(fake, cache.PUBLIC_WARNINGS), '{"stale": true}')
     identifier = await _publish_alert(
         async_client,
         superuser_token_headers_async,
         second_superuser_headers_async,
         scope="Public",
     )
-    assert await fake.get(cache.PUBLIC_WARNINGS) is None, "publish left the cache"
+    assert await _kept(fake, cache.PUBLIC_WARNINGS) is None, "publish left the cache"
 
-    await fake.set(cache.PUBLIC_WARNINGS, '{"stale": true}')
+    await fake.set(await _served_from(fake, cache.PUBLIC_WARNINGS), '{"stale": true}')
     alert_id = (
         await db_async.execute(
             select(CapAlert.id).where(CapAlert.identifier == identifier)
@@ -823,7 +833,7 @@ async def test_cancel_and_publish_invalidate_the_cached_warnings(
         json={"note": "Withdrawn in error"},
     )
     assert response.status_code == 200, response.text
-    assert await fake.get(cache.PUBLIC_WARNINGS) is None, "cancel left the cache"
+    assert await _kept(fake, cache.PUBLIC_WARNINGS) is None, "cancel left the cache"
 
 
 async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_them(
@@ -860,7 +870,7 @@ async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_the
         miss = await async_client.get(url)
         assert miss.status_code == 200, url
         assert identifier in miss.text, url
-        assert await fake.get(key) is not None, f"{url} did not fill {key}"
+        assert await _kept(fake, key) is not None, f"{url} did not fill {key}"
         hit = await async_client.get(url)
         assert hit.status_code == miss.status_code, url
         assert hit.headers["content-type"] == miss.headers["content-type"], url
@@ -878,7 +888,7 @@ async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_the
     )
     assert cancelled.status_code == 200, cancelled.text
     for key in (*cache.PUBLIC_FEED_KEYS, xml_key):
-        assert await fake.get(key) is None, f"cancel left {key} in the cache"
+        assert await _kept(fake, key) is None, f"cancel left {key} in the cache"
 
     # As the practice-never-public tests assert for a cancelled warning.
     for url in (

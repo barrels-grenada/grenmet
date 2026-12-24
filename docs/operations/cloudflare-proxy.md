@@ -114,7 +114,7 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
    sends it, so that path is cached per origin: Cloudflare's default cache key
    already includes the `Origin` header (a custom key cannot add it, and custom-key
    headers are Enterprise only), and the API answers `Vary: Origin` (tested in
-   `tests/flights`). Edge time comes from the origin: ten
+   `tests/flights`). Edge time comes from the origin: eight
    seconds for warnings, a minute for pictures (the flight board 120 s), and anything without
    `Cache-Control`, every error and the signed attachment and warnings answers
    (`no-store`) are never stored. Every other `/api/` path and everything on
@@ -268,7 +268,7 @@ AUTH=(-H "CF-Access-Client-Id: <staging Access token id>" -H "CF-Access-Client-S
    files `public, max-age=31536000, immutable`; anything without a
    `Cache-Control` header is never stored, even with a static extension. The
    storm rule (decision 2) works the same way for its public feeds, which send
-   `max-age=10` or `max-age=60`.
+   `max-age=8` or `max-age=60`.
 5. **The day before: shorten the time to live.** DNS → each grey record for the
    droplet (the wildcard and any explicit records) → TTL **1 min**. Then, after
    the orange cloud, visitors whose resolvers remembered the droplet's address
@@ -473,7 +473,7 @@ The only API paths that may show `HIT` are the public storm feeds (decision 2),
 and never with a cookie or `Authorization` header (production only):
 
 ```bash
-curl -sI "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT within 10 s; max-age=10
+curl -sI "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT within 8 s; max-age=8
 curl -sI -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | grep -i cf-cache-status   # BYPASS or DYNAMIC
 curl -sI "https://api.$DOMAIN/api/v1/cap/alerts" | grep -i cf-cache-status   # DYNAMIC or BYPASS (staff route)
 ```

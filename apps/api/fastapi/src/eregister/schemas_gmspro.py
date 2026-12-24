@@ -32,7 +32,8 @@ class GmsProMetar(BaseModel):
     #: height was not observed (BKN///, VV///) or the report has no cloud group.
     ceiling_unknown: bool = False
     #: VFR, MVFR, IFR or LIFR (NWS/AWC thresholds); None when the visibility is not
-    #: stated, or when the ceiling is not known and what is known is not LIFR already.
+    #: stated, or when the ceiling is not known and what is known is not IFR already. IFR
+    #: with ``ceiling_unknown`` is IFR or worse.
     flight_category: Literal["VFR", "MVFR", "IFR", "LIFR"] | None = None
 
 

@@ -33,6 +33,9 @@ describe("conditions", () => {
   it("describes flight categories and flags only IFR and LIFR", () => {
     expect(categoryText("VFR")).toBe("Visual conditions");
     expect(categoryText(null)).toBeUndefined();
+    expect(categoryText("IFR", true)).toBe("Instrument conditions or worse");
+    expect(categoryText("LIFR", true)).toBe("Low instrument conditions");
+    expect(categoryText(null, true)).toBeUndefined();
     expect(needsAttention("IFR")).toBe(true);
     expect(needsAttention("LIFR")).toBe(true);
     expect(needsAttention("MVFR")).toBe(false);

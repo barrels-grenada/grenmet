@@ -24,8 +24,8 @@ FEET_PER_HUNDRED = 100
 #   IFR   ceiling 500 to below 1000 ft  and/or visibility 1 to below 3 SM
 #   MVFR  ceiling 1000 to 3000 ft       and/or visibility 3 to 5 SM (inclusive)
 #   VFR   ceiling above 3000 ft         and     visibility above 5 SM
-# The worse of the two decides; a ceiling that is not known gives a category only when
-# what is known is LIFR already. The metric report is compared in statute miles.
+# The worse of the two decides. A ceiling that is not known can only make it worse, so
+# IFR and LIFR stand (IFR is then IFR or worse), and VFR and MVFR are not given. The metric report is compared in statute miles.
 LIFR_CEILING_FT = 500
 IFR_CEILING_FT = 1000
 MVFR_CEILING_FT = 3000
@@ -80,8 +80,8 @@ def flight_category(
 ) -> FlightCategory | None:
     """The category of a visibility and a ceiling (None: the sky has no ceiling).
 
-    With ``ceiling_unknown`` the ceiling can be lower than stated, so only LIFR, which
-    a lower ceiling cannot change, is given.
+    With ``ceiling_unknown`` the ceiling can be lower than stated: IFR then means IFR
+    or worse, and VFR and MVFR, which would claim too much, are None.
 
     None when the visibility is not known: a METAR always states it, so a report
     without one is not given a category."""
@@ -90,7 +90,7 @@ def flight_category(
     rank = _rank(visibility_m / METRES_PER_STATUTE_MILE, _VISIBILITY_LIMITS)
     if ceiling_ft is not None:
         rank = min(rank, _rank(ceiling_ft, _CEILING_LIMITS))
-    if ceiling_unknown and rank > 0:
+    if ceiling_unknown and rank > _CATEGORIES.index("IFR"):
         return None
     return _CATEGORIES[rank]
 

@@ -12,10 +12,14 @@ const CATEGORY_TEXT = {
   VFR: "Visual conditions",
 } as const;
 
+/** With an unknown ceiling IFR is the best it can be, and the text says so. */
 export function categoryText(
-  category: GmsProMetar["flight_category"]
+  category: GmsProMetar["flight_category"],
+  ceilingUnknown = false
 ): string | undefined {
-  return category ? CATEGORY_TEXT[category] : undefined;
+  if (!category) return undefined;
+  const text = CATEGORY_TEXT[category];
+  return ceilingUnknown && category === "IFR" ? `${text} or worse` : text;
 }
 
 /** IFR and LIFR need attention; the text always says which. */

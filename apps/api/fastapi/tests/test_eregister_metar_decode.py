@@ -138,7 +138,12 @@ def test_overcast_below_a_few_layers_takes_the_lowest_ceiling_layer() -> None:
         ("9999 BKN///", None, None),
         ("9999 OVC///CB", None, None),
         ("9999 FEW020 BKN///", None, None),
-        ("3000 BR VV///", None, None),
+        # IFR already: it stands, a lower ceiling could only make it worse.
+        ("3000 BR VV///", None, "IFR"),
+        ("2000 +TSRA //////CB", None, "IFR"),
+        ("9999 BKN008 //////CB", 800, "IFR"),
+        # MVFR and VFR would claim too much.
+        ("6000 BKN///", None, None),
         # The amount was not observed: the layer can be a ceiling.
         ("9999 //////", None, None),
         ("9999 ///015", None, None),
@@ -153,7 +158,7 @@ def test_overcast_below_a_few_layers_takes_the_lowest_ceiling_layer() -> None:
         ("9999 FEW020 /////////", None, None),
         # A stated layer stays the highest the ceiling can be.
         ("9999 BKN/// OVC010", 1000, None),
-        # LIFR already: a lower ceiling changes nothing.
+        # LIFR already: nothing is worse.
         ("0400 FG VV///", None, "LIFR"),
         ("9999 BKN003 //////CB", 300, "LIFR"),
     ],

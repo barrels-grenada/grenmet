@@ -60,7 +60,7 @@ export function CurrentConditions({
         <WeatherTile
           icon={<Plane />}
           label="Flight category"
-          status={categoryText(category)}
+          status={categoryText(category, metar.ceiling_unknown)}
           statusTone={needsAttention(category) ? "attention" : "neutral"}
           value={category ?? "No value"}
         />
@@ -79,7 +79,7 @@ export function CurrentConditions({
           icon={<Cloud />}
           label="Ceiling"
           status={
-            metar.ceiling_unknown ? "Cloud height not reported" : undefined
+            metar.ceiling_unknown ? "Cloud not fully reported" : undefined
           }
           value={ceilingText(metar)}
         />

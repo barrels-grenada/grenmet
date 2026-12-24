@@ -473,8 +473,8 @@ visibility_m, ceiling_ft, ceiling_unknown, flight_category } }` for TGPY: the ne
 accepted observation with a METAR, flight category from NWS/AWC thresholds.
 `ceiling_unknown` (additive, 24 Dec 2026) is true when the height of a ceiling was not
 observed (`BKN///`, `VV///`) or the report has no cloud group; `ceiling_ft` null means
-no ceiling only when it is false, and the category is then null unless what is known is
-LIFR already. The warnings read
+no ceiling only when it is false. When it is true the category is IFR (read it as IFR or
+worse), LIFR or null, never VFR or MVFR. The warnings read
 returns `{ data: GmsProWarning[] }`: published public CAP alerts not yet expired.
 Both are additive and carry no staff fields. The OpenAPI security-scheme entry
 `HTTPBearer` only moved position.

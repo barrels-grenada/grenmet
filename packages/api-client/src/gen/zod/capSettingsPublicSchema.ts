@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { capOfficeToTellSchema } from "./capOfficeToTellSchema.js";
 
 /**
  * CapSettingsPublic
@@ -47,6 +48,10 @@ export const capSettingsPublicSchema = z.object({
   signing_certificate_ref: z
     .union([z.string(), z.null().nullable()])
     .optional(),
+  /**
+   * Offices To Tell
+   */
+  offices_to_tell: z.array(capOfficeToTellSchema),
   /**
    * Created At
    */

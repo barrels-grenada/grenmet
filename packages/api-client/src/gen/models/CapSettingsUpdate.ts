@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { CapOfficeToTell } from "./CapOfficeToTell.js";
+
 export type CapSettingsUpdate = {
   sender?: string | null;
   sender_name?: string | null;
@@ -21,4 +23,8 @@ export type CapSettingsUpdate = {
   feed_limit?: number | null;
   signing_enabled?: boolean | null;
   signing_certificate_ref?: string | null;
+  /**
+   * @description Replaces the whole list. An empty list clears it; null is refused.
+   */
+  offices_to_tell?: CapOfficeToTell[] | null;
 };

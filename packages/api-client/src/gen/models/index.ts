@@ -468,6 +468,7 @@ export { capLifecycleState } from "./CapLifecycleState.js";
 export type { CapMessageType } from "./CapMessageType.js";
 export { capMessageType } from "./CapMessageType.js";
 export type { CapNameValue } from "./CapNameValue.js";
+export type { CapOfficeToTell } from "./CapOfficeToTell.js";
 export type { CapParishPublic } from "./CapParishPublic.js";
 export type { CapPostEventReviewCreate } from "./CapPostEventReviewCreate.js";
 export type { CapPostEventReviewPublic } from "./CapPostEventReviewPublic.js";

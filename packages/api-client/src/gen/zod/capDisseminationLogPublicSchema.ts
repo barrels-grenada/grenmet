@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { capDisseminationEntryPublicSchema } from "./capDisseminationEntryPublicSchema.js";
+import { capOfficeToTellSchema } from "./capOfficeToTellSchema.js";
 import { capPostEventReviewPublicSchema } from "./capPostEventReviewPublicSchema.js";
 
 /**
@@ -20,6 +21,11 @@ export const capDisseminationLogPublicSchema = z.object({
    * Entries
    */
   entries: z.array(capDisseminationEntryPublicSchema),
+  /**
+   * Offices To Tell
+   * The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in.
+   */
+  offices_to_tell: z.array(capOfficeToTellSchema),
   /**
    * Reviews
    */

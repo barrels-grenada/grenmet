@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +29,7 @@ from src.cap.schemas import (
     CapDisseminationCreate,
     CapPostEventReviewCreate,
     CapPublishAction,
+    CapSettingsUpdate,
 )
 from src.cap.service import create_alert
 from src.exceptions import AppException
@@ -533,3 +535,56 @@ async def test_a_deleted_account_reads_as_former_staff(
         session=db_async, current_user=reader, alert_id=alert.id
     )
     assert log.entries[0].recorded_by_name == "Former staff member"
+
+
+async def test_the_log_carries_the_offices_to_tell(
+    async_client: AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+) -> None:
+    alert = await _published(db_async)
+    log_url = f"/api/v1/cap/alerts/{alert.id}/dissemination"
+    before = await async_client.get(log_url, headers=superuser_token_headers_async)
+    assert before.json()["offices_to_tell"] == []
+
+    offices = [
+        {"name": "  Disaster  agency duty officer ", "channel": "phone"},
+        {"name": "Airport tower", "channel": "airport"},
+    ]
+    saved = await async_client.patch(
+        "/api/v1/cap/settings",
+        headers=superuser_token_headers_async,
+        json={"offices_to_tell": offices},
+    )
+    assert saved.status_code == 200, saved.text
+    expected = [
+        {"name": "Disaster agency duty officer", "channel": "phone"},
+        {"name": "Airport tower", "channel": "airport"},
+    ]
+    assert saved.json()["offices_to_tell"] == expected
+    # A change of another setting leaves the list alone.
+    other = await async_client.patch(
+        "/api/v1/cap/settings",
+        headers=superuser_token_headers_async,
+        json={"feed_limit": 40},
+    )
+    assert other.json()["offices_to_tell"] == expected
+    after = await async_client.get(log_url, headers=superuser_token_headers_async)
+    assert after.json()["offices_to_tell"] == expected
+    assert after.json()["entries"] == []
+
+
+@pytest.mark.parametrize(
+    "offices",
+    [
+        None,
+        [{"name": "Tower", "channel": "phone"}, {"name": "tower ", "channel": "email"}],
+        [{"name": "   ", "channel": "phone"}],
+        [{"name": "Tower", "channel": "pigeon"}],
+        [{"name": f"Office {n}", "channel": "phone"} for n in range(51)],
+    ],
+    ids=["null", "twice", "blank", "unknown channel", "too many"],
+)
+def test_a_list_of_offices_that_cannot_be_right_is_refused(offices: Any) -> None:
+    with pytest.raises(ValidationError):
+        CapSettingsUpdate.model_validate({"offices_to_tell": offices})

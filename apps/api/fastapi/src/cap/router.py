@@ -518,7 +518,8 @@ async def retry_alert_delivery(
     summary="Read a warning's dissemination log and review notes",
     description=(
         "The channels, times and people recorded for one warning, and the "
-        "post-event review notes, each with the name of the person who recorded it. "
+        "post-event review notes, each with the name of the person who recorded it, "
+        "and the service's list of offices to tell. "
         "Requires `cap.alert.read`."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},

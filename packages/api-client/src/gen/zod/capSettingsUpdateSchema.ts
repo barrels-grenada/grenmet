@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { capOfficeToTellSchema } from "./capOfficeToTellSchema.js";
 
 /**
  * CapSettingsUpdate
@@ -49,5 +50,12 @@ export const capSettingsUpdateSchema = z.object({
    */
   signing_certificate_ref: z
     .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * Offices To Tell
+   * Replaces the whole list. An empty list clears it; null is refused.
+   */
+  offices_to_tell: z
+    .union([z.array(capOfficeToTellSchema).max(50), z.null().nullable()])
     .optional(),
 });

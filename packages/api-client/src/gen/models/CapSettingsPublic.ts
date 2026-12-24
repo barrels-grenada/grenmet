@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { CapOfficeToTell } from "./CapOfficeToTell.js";
+
 export type CapSettingsPublic = {
   /**
    * Format: `uuid`
@@ -16,6 +18,7 @@ export type CapSettingsPublic = {
   feed_limit: number;
   signing_enabled: boolean;
   signing_certificate_ref?: string | null;
+  offices_to_tell: CapOfficeToTell[];
   /**
    * Format: `date-time`
    */

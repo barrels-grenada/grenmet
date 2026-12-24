@@ -364,6 +364,11 @@ class CapSettings(Base):
     feed_limit: Mapped[int] = column(default=100, ge=1, le=500)
     signing_enabled: Mapped[bool] = column(default=False)
     signing_certificate_ref: Mapped[str | None] = column(default=None, max_length=255)
+    # Offices the service tells of every warning, each with its usual channel (#4104).
+    offices_to_tell: Mapped[list[dict[str, str]]] = column(
+        default_factory=list,
+        sa_column=sa.Column(sa.JSON, nullable=False, server_default=sa.text("'[]'")),
+    )
     created_at: Mapped[datetime] = column(default_factory=utc_now)
     updated_at: Mapped[datetime] = column(default_factory=utc_now)
 

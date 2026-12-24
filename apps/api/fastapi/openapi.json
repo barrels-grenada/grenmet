@@ -54823,7 +54823,7 @@
           "cap"
         ],
         "summary": "Read a warning's dissemination log and review notes",
-        "description": "The channels, times and people recorded for one warning, and the post-event review notes, each with the name of the person who recorded it. Requires `cap.alert.read`.",
+        "description": "The channels, times and people recorded for one warning, and the post-event review notes, each with the name of the person who recorded it, and the service's list of offices to tell. Requires `cap.alert.read`.",
         "operationId": "capGetAlertDissemination",
         "security": [
           {
@@ -156024,6 +156024,14 @@
             "type": "array",
             "title": "Entries"
           },
+          "offices_to_tell": {
+            "items": {
+              "$ref": "#/components/schemas/CapOfficeToTell"
+            },
+            "type": "array",
+            "title": "Offices To Tell",
+            "description": "The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in."
+          },
           "reviews": {
             "items": {
               "$ref": "#/components/schemas/CapPostEventReviewPublic"
@@ -156036,6 +156044,7 @@
         "required": [
           "alert_id",
           "entries",
+          "offices_to_tell",
           "reviews"
         ],
         "title": "CapDisseminationLogPublic",
@@ -156933,6 +156942,27 @@
           "value"
         ],
         "title": "CapNameValue"
+      },
+      "CapOfficeToTell": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "A role or office, never a person's name or a phone number."
+          },
+          "channel": {
+            "$ref": "#/components/schemas/CapDisseminationCreatePropertiesChannelEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "channel"
+        ],
+        "title": "CapOfficeToTell",
+        "description": "An office the service tells of every warning, and how it usually does."
       },
       "CapParishPublic": {
         "properties": {
@@ -158219,6 +158249,13 @@
             ],
             "title": "Signing Certificate Ref"
           },
+          "offices_to_tell": {
+            "items": {
+              "$ref": "#/components/schemas/CapOfficeToTell"
+            },
+            "type": "array",
+            "title": "Offices To Tell"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -158237,6 +158274,7 @@
           "sender_name",
           "feed_limit",
           "signing_enabled",
+          "offices_to_tell",
           "created_at",
           "updated_at"
         ],
@@ -158344,6 +158382,22 @@
               }
             ],
             "title": "Signing Certificate Ref"
+          },
+          "offices_to_tell": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CapOfficeToTell"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offices To Tell",
+            "description": "Replaces the whole list. An empty list clears it; null is refused."
           }
         },
         "type": "object",

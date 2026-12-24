@@ -28,11 +28,13 @@ from src.cap.models import (
     CapDisseminationEntry,
     CapLifecycleState,
     CapPostEventReview,
+    CapSettings,
 )
 from src.cap.schemas import (
     CapDisseminationCreate,
     CapDisseminationEntryPublic,
     CapDisseminationLogPublic,
+    CapOfficeToTell,
     CapPostEventReviewCreate,
     CapPostEventReviewPublic,
 )
@@ -133,6 +135,8 @@ async def get_log(
         .scalars()
         .all()
     )
+    # A read never creates the settings row, so none yet means an empty list.
+    offices = await session.scalar(select(CapSettings.offices_to_tell).limit(1))
     recorders = {entry.recorded_by_user_id for entry in entries}
     recorders |= {review.recorded_by_user_id for review in reviews}
     names = await shown_names.names_of(
@@ -144,6 +148,7 @@ async def get_log(
 
     return CapDisseminationLogPublic(
         alert_id=alert_id,
+        offices_to_tell=[CapOfficeToTell.model_validate(o) for o in offices or []],
         entries=[_entry_public(e, name(e.recorded_by_user_id)) for e in entries],
         reviews=[_review_public(r, name(r.recorded_by_user_id)) for r in reviews],
     )

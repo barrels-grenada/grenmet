@@ -9244,6 +9244,7 @@ export { capLifecycleState } from "./models/CapLifecycleState.js";
 export type { CapMessageType } from "./models/CapMessageType.js";
 export { capMessageType } from "./models/CapMessageType.js";
 export type { CapNameValue } from "./models/CapNameValue.js";
+export type { CapOfficeToTell } from "./models/CapOfficeToTell.js";
 export type { CapParishPublic } from "./models/CapParishPublic.js";
 export type { CapPostEventReviewCreate } from "./models/CapPostEventReviewCreate.js";
 export type { CapPostEventReviewPublic } from "./models/CapPostEventReviewPublic.js";
@@ -15641,6 +15642,7 @@ export {
 export { capLifecycleStateSchema } from "./zod/capLifecycleStateSchema.js";
 export { capMessageTypeSchema } from "./zod/capMessageTypeSchema.js";
 export { capNameValueSchema } from "./zod/capNameValueSchema.js";
+export { capOfficeToTellSchema } from "./zod/capOfficeToTellSchema.js";
 export { capParishPublicSchema } from "./zod/capParishPublicSchema.js";
 export { capPostEventReviewCreateSchema } from "./zod/capPostEventReviewCreateSchema.js";
 export { capPostEventReviewPublicSchema } from "./zod/capPostEventReviewPublicSchema.js";

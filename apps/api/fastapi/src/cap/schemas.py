@@ -543,6 +543,36 @@ class CapPublishPublic(BaseModel):
     snapshot: CapSnapshotPublic
 
 
+DisseminationChannel = Literal[
+    "sms",
+    "email",
+    "radio",
+    "television",
+    "social_media",
+    "phone",
+    "disaster_agency",
+    "airport",
+    "website",
+    "other",
+]
+
+
+class CapOfficeToTell(BaseModel):
+    """An office the service tells of every warning, and how it usually does."""
+
+    name: str = Field(
+        min_length=1,
+        max_length=200,
+        description="A role or office, never a person's name or a phone number.",
+    )
+    channel: DisseminationChannel
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _one_line(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+
 class CapSettingsPublic(BaseModel):
     id: uuid.UUID
     sender: str
@@ -553,6 +583,7 @@ class CapSettingsPublic(BaseModel):
     feed_limit: int
     signing_enabled: bool
     signing_certificate_ref: str | None = None
+    offices_to_tell: list[CapOfficeToTell]
     created_at: UtcDateTime
     updated_at: UtcDateTime
 
@@ -578,6 +609,24 @@ class CapSettingsUpdate(BaseModel):
     feed_limit: int | None = Field(default=None, ge=1, le=500)
     signing_enabled: bool | None = None
     signing_certificate_ref: str | None = Field(default=None, max_length=255)
+    offices_to_tell: list[CapOfficeToTell] | None = Field(
+        default=None,
+        max_length=50,
+        description="Replaces the whole list. An empty list clears it; null is refused.",
+    )
+
+    @field_validator("offices_to_tell")
+    @classmethod
+    def _each_office_once(
+        cls, value: list[CapOfficeToTell] | None
+    ) -> list[CapOfficeToTell]:
+        """The desk matches log entries to offices by name, so a name counts once."""
+        if value is None:
+            raise ValueError("Send an empty list to clear the offices.")
+        names = [office.name.casefold() for office in value]
+        if len(set(names)) != len(names):
+            raise ValueError("Each office can be on the list only once.")
+        return value
 
     @field_validator("sender")
     @classmethod
@@ -936,20 +985,6 @@ class CapStatisticsPublic(BaseModel):
     by_month: list[CapStatisticsBucket]
 
 
-DisseminationChannel = Literal[
-    "sms",
-    "email",
-    "radio",
-    "television",
-    "social_media",
-    "phone",
-    "disaster_agency",
-    "airport",
-    "website",
-    "other",
-]
-
-
 class CapDisseminationCreate(BaseModel):
     """One channel the warning went out on, with when and to whom."""
 
@@ -1007,6 +1042,10 @@ class CapDisseminationLogPublic(BaseModel):
 
     alert_id: uuid.UUID
     entries: list[CapDisseminationEntryPublic]
+    offices_to_tell: list[CapOfficeToTell] = Field(
+        description="The service's own list from the CAP settings, the same for every "
+        "warning. Empty until the service fills it in."
+    )
     reviews: list[CapPostEventReviewPublic]
 
 

@@ -4303,6 +4303,7 @@ export {
 export { capLifecycleStateSchema } from "./capLifecycleStateSchema.js";
 export { capMessageTypeSchema } from "./capMessageTypeSchema.js";
 export { capNameValueSchema } from "./capNameValueSchema.js";
+export { capOfficeToTellSchema } from "./capOfficeToTellSchema.js";
 export { capParishPublicSchema } from "./capParishPublicSchema.js";
 export { capPostEventReviewCreateSchema } from "./capPostEventReviewCreateSchema.js";
 export { capPostEventReviewPublicSchema } from "./capPostEventReviewPublicSchema.js";

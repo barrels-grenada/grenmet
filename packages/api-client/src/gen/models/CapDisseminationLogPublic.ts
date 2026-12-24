@@ -4,6 +4,7 @@
  */
 
 import type { CapDisseminationEntryPublic } from "./CapDisseminationEntryPublic.js";
+import type { CapOfficeToTell } from "./CapOfficeToTell.js";
 import type { CapPostEventReviewPublic } from "./CapPostEventReviewPublic.js";
 
 /**
@@ -15,5 +16,9 @@ export type CapDisseminationLogPublic = {
    */
   alert_id: string;
   entries: CapDisseminationEntryPublic[];
+  /**
+   * @description The service's own list from the CAP settings, the same for every warning. Empty until the service fills it in.
+   */
+  offices_to_tell: CapOfficeToTell[];
   reviews: CapPostEventReviewPublic[];
 };

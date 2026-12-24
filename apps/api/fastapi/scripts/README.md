@@ -29,6 +29,7 @@ preview by default and write only with `--apply`.
 | `seed_gaa_organisation.py`, `seed_department.py` | Preview, then add missing GAA structure or department membership |
 | `seed_public_holidays.py` | Seed a year of Grenada public holidays into `hr.public_holiday` |
 | `seed_staging_demo.py` | Staging-only demo data for Barrels Bookings and Barrels Events (see below) |
+| `seed_sample.py` | Made-up sample data for local development and staging, one area at a time (see below) |
 | `seed_events_demo.py`, `seed_hr_leave_demo.py` | Local demo data for Events and HR leave approval |
 | `seed_e2e_cap.py`, `seed_e2e_hr.py`, `e2e_wis2.py`, `e2e_worker.py` | Browser-journey fixtures (ADR-0081 step 5) |
 | `check_onboarding.py` | Read-only onboarding preflight; `--require-complete` for acceptance gates |
@@ -72,3 +73,25 @@ so use `--reset` for a clean slate. If the database connection fails, check
 that the stack is running (`pnpm status`).
 
 Staging only: `seed_staging_demo.py` creates a synthetic studio (bookings in every state, a deposit service) and a verified and a pending events organiser with orders. It refuses unless `ENVIRONMENT=staging`, `DEMO_SEED_ENABLED=true` and the database name ends with `_staging` (see `docs/env.md`); it previews by default and `--apply` writes. Safe to repeat; demo bookings are matched by their `[demo] <key>` notes, so do not edit those.
+
+### Sample data for local and staging
+
+`seed_sample.py` loads the same made-up set into a local or a staging system. It previews by default, `--apply` writes and `--only <area>` picks one area. It only adds: a second run adds nothing twice, and a record that is already there is never changed or deleted.
+
+```bash
+# local, from apps/api/fastapi
+uv run --frozen --package fast-back python scripts/seed_sample.py --apply
+
+# staging
+docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python scripts/seed_sample.py --apply --only weather
+```
+
+| Area | What it adds |
+| --- | --- |
+| `weather` | Seven past UTC days of hourly readings as `historical` (archive) rows, which are never sent and never the current reading; published forecasts marked SAMPLE; one outlook and two bulletins as drafts; three CAP Exercise warnings as drafts |
+
+- Readings go only into UTC days without any reading, and the newest two days stay empty. `rehearse_observation_day.py` needs an empty day: use one of those two, or one older than nine days.
+- While the daily newsletter is on, forecasts are saved as drafts. An evening forecast somebody else published is left to stand for as long as it runs.
+- `--evening-file <file>` (`-` for standard input) also adds one evening forecast from a private JSON file, for a sample that may not be in this repository. It is marked SAMPLE too.
+- Nothing may leave the system: the run stops with an error if a sample would queue mail, a notification, a warning delivery or a WMO send.
+- A new area is one module in `scripts/sample_data/` and one line in `AREAS`. Invented names and `example.com` addresses only, never an export of a real database.

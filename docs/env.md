@@ -784,6 +784,12 @@ An operator opt-in for the staging API container only; it is not in the deploy w
 | --- | --- |
 | `DEMO_SEED_ENABLED` | Set to `true` on the command line (`docker compose -p grenmet-staging exec -e DEMO_SEED_ENABLED=true api python scripts/seed_staging_demo.py --apply`) to allow the synthetic Bookings and Events demo data. Anything else, or unset, refuses. The script also refuses unless the API's own `ENVIRONMENT` is `staging`, and the configured database name must end with `_staging`, so production and local runs exit with status 2 before touching the database. Demo bookings are found by their `[demo] <key>` notes; editing those in the studio makes a re-run recreate them (possibly failing on a slot conflict). Never set it in a GitHub environment or a `.env*` file. |
 
+### Sample data (`apps/api/fastapi/scripts/seed_sample.py`)
+
+| Variable | Description |
+| --- | --- |
+| `SAMPLE_SEED_ENABLED` | Set to `true` on the command line to allow the made-up sample data on staging (`docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python scripts/seed_sample.py --apply`). Anything else, or unset, refuses. On staging the name of every database it writes to must end with `_staging`. Locally the variable is not needed, but every database must be on the same machine. Any other `ENVIRONMENT` is refused. Never set it in a GitHub environment or a `.env*` file. |
+
 ### Scrapy script (`scripts/scrapy-wxwatch/.env.local`)
 
 | Variable | Purpose |

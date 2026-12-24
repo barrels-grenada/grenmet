@@ -1,0 +1,205 @@
+"""What every area of the sample data shares: where it may run, and what it may not do."""
+
+from __future__ import annotations
+
+import secrets
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Final
+
+from sqlalchemy import event, func, select, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.sql.dml import Insert
+
+from src.auth.models import User
+from src.auth.schemas import UserCreate
+from src.auth.service import create_user
+from src.utils.datetime import utc_now
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Iterable, Mapping
+
+    from sqlalchemy.orm import ORMExecuteState, Session
+
+ENABLE_VAR: Final = "SAMPLE_SEED_ENABLED"
+EMAIL_DOMAIN: Final = "example.com"
+#: Database servers a developer's own machine uses: itself, or the Compose service.
+LOCAL_SERVERS: Final = frozenset(
+    {"localhost", "127.0.0.1", "::1", "db", "host.docker.internal"}
+)
+_LOCK_ID: Final = 73190509
+
+#: Tables whose rows leave the system or reach a person: queued work, mail, bell
+#: notifications, warning deliveries and WMO sends.
+OUTGOING_TABLES: Final = frozenset(
+    {
+        "outbox",
+        "outbound_email",
+        "notification",
+        "notification_delivery",
+        "notification_occurrence",
+        "job_event",
+        "eregister_send",
+    }
+)
+
+
+class SampleSeedRefusedError(RuntimeError):
+    """Sample data may not be loaded here. Nothing was written."""
+
+
+class OutgoingRefusedError(RuntimeError):
+    """The seed was about to queue something that would leave the system."""
+
+
+@dataclass(frozen=True)
+class Database:
+    """One database the run would write to, by server and name (never a password)."""
+
+    label: str
+    server: str
+    name: str
+
+
+def database_of(label: str, url: str | None) -> Database | None:
+    if not url:
+        return None
+    parsed = make_url(url)
+    return Database(label, parsed.host or "", parsed.database or "")
+
+
+def check_allowed(
+    environment: str, environ: Mapping[str, str], databases: Iterable[Database]
+) -> None:
+    """Raise unless this is local development, or staging with the flag set.
+
+    Every database is checked, not only the main one: each has an address of its own.
+    """
+    if environment not in ("local", "staging"):
+        raise SampleSeedRefusedError(
+            f"Refusing to load sample data: ENVIRONMENT is '{environment}', "
+            "it must be 'local' or 'staging'"
+        )
+    if environment == "staging":
+        if environ.get(ENABLE_VAR, "").strip().lower() != "true":
+            raise SampleSeedRefusedError(
+                f"Refusing to load sample data: set {ENABLE_VAR}=true to opt in"
+            )
+        for database in databases:
+            if not database.name.endswith("_staging"):
+                raise SampleSeedRefusedError(
+                    f"Refusing to load sample data: the {database.label} database "
+                    f"'{database.name}' is not a staging one (its name must end with "
+                    "'_staging')"
+                )
+        return
+    for database in databases:
+        if database.server not in LOCAL_SERVERS:
+            raise SampleSeedRefusedError(
+                f"Refusing to load sample data: the {database.label} database is on "
+                f"'{database.server}', which is not this machine"
+            )
+        if database.name.endswith(("_staging", "_prod", "_production")):
+            raise SampleSeedRefusedError(
+                f"Refusing to load sample data: the {database.label} database "
+                f"'{database.name}' is not a local one"
+            )
+
+
+@dataclass
+class SeedResult:
+    created: list[str] = field(default_factory=list)
+    #: What was left alone, and why, in words for the person who runs it.
+    skipped: list[str] = field(default_factory=list)
+
+
+def forbid_outgoing(session: AsyncSession) -> None:
+    """Make ``session`` refuse to save a row in any of ``OUTGOING_TABLES``.
+
+    The run stops with an error rather than sending: the samples are chosen so that
+    nothing is queued, and this proves it on every run, also after the code it calls
+    has changed.
+    """
+
+    def refuse(name: str) -> None:
+        if name in OUTGOING_TABLES:
+            raise OutgoingRefusedError(f"The sample data tried to write to '{name}'")
+
+    def before_flush(orm: Session, _context: Any, _instances: Any) -> None:
+        for row in orm.new:
+            refuse(row.__tablename__)
+
+    def on_execute(state: ORMExecuteState) -> None:
+        if isinstance(state.statement, Insert):
+            refuse(getattr(state.statement.table, "name", ""))
+
+    event.listen(session.sync_session, "before_flush", before_flush)
+    event.listen(session.sync_session, "do_orm_execute", on_execute)
+
+
+@asynccontextmanager
+async def one_run_at_a_time(session: AsyncSession) -> AsyncIterator[None]:
+    """Hold a session-level advisory lock, on a connection of its own, for the run.
+
+    ``session.commit()`` gives its connection back to the pool, and the lock belongs to
+    the connection that took it. A second run waits, then finds the first one's rows.
+    """
+    bind = session.bind
+    assert isinstance(bind, AsyncEngine), "the sample seed needs an async engine"
+    async with bind.connect() as connection:
+        await connection.execute(text("SELECT pg_advisory_lock(:id)"), {"id": _LOCK_ID})
+        await connection.commit()
+        try:
+            yield
+        finally:
+            await connection.execute(
+                text("SELECT pg_advisory_unlock(:id)"), {"id": _LOCK_ID}
+            )
+            await connection.commit()
+
+
+async def sample_user(
+    session: AsyncSession, key: str, first_name: str, last_name: str, result: SeedResult
+) -> User:
+    """An invented account nobody can sign in to: its password is random and dropped.
+
+    It gets no role, so it never becomes a recipient of duty or staff mail.
+    """
+    email = f"sample-{key}@{EMAIL_DOMAIN}"
+    user = await session.scalar(select(User).where(func.lower(User.email) == email))
+    if user is not None:
+        return user
+    user = await create_user(
+        session=session,
+        user_create=UserCreate(
+            email=email,
+            username="sample_" + key.replace("-", "_"),
+            password=secrets.token_urlsafe(24),
+            first_name=first_name,
+            last_name=last_name,
+        ),
+    )
+    user.email_verified_at = utc_now()
+    await session.commit()
+    result.created.append(f"account:{email}")
+    return user
+
+
+def acting_as(user: User) -> User:
+    """``user`` as the author of sample records, allowed to do what the seed does.
+
+    Services check permissions on the ``User`` they are given. This is a copy that is
+    never added to a session, so the stored account keeps no rights at all.
+    """
+    return User(
+        id=user.id,
+        email=user.email,
+        username=user.username,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        hashed_password="",
+        is_active=True,
+        is_superuser=True,
+        registration_pending=False,
+    )

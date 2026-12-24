@@ -133,6 +133,7 @@ SECTION = day_sections.DaySection(
     source=_source,
     expected=True,
     named_airports=_named_airports,
+    until_now=True,
 )
 ENTRIES = day_sections.EntrySource(
     kind=KIND, title="Incidents", read_key=READ_KEY, airports=_airports

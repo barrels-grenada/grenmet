@@ -82,6 +82,10 @@ class OpsLogActionUpdate(BaseModel):
     expected_updated_at: ExpectedVersion = None
 
 
+class OpsLogActionStart(BaseModel):
+    expected_updated_at: ExpectedVersion = None
+
+
 class OpsLogActionDrop(BaseModel):
     reason: Annotated[str, _words(500), NoNul]
     expected_updated_at: ExpectedVersion = None

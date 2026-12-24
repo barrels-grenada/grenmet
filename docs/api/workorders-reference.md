@@ -87,7 +87,9 @@ The organisation audit retains actor ids and status changes, excluding free text
 - `GET /assignees` (not under an order) lists active members, id and name only,
   for who holds the assign key.
 - PATCH `/checks/{check_id}` with `done` before completion. It needs no `version`
-  and does not raise it. Setting what is set already changes nothing.
+  and does not raise it. Setting what is set already changes nothing. Send the
+  `opening` the order showed: a reopening clears the checklist, and a tick made
+  before it answers 409.
 - POST `/comments` with `text`, or `/lines` with positive `minutes` or a `part`
   and positive `quantity`. Comments, lines and photos need no `version` and do
   not raise it.

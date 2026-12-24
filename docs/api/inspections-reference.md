@@ -82,7 +82,8 @@ times already missed stay missed.
 `request_number` (one higher for every request of the finding),
 `title`, `description`, `place`, `priority` (`low`, `normal`, `high`, `urgent`)
 `solve_before` (date) and `reason` (why the last repair did not help, else null). Until an answer comes,
-`work_order_number` is null: asked, not ordered.
+`work_order_number` is null: asked, not ordered. For a finding about a person's work the
+order gets the words of the checklist and no `place`, position or photos.
 
 The integration event `workorders.order_changed` carries `organisation_id`, `source_kind`, `source_id`,
 `request_id`, `order_id`, `order_number`, `status`, `version` and optional
@@ -133,7 +134,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   `latitude`, `longitude`. A level below the point's needs `severity_reason`.
 - `raise_now`, or a critical level, makes the finding at once; finish adds none
   for that point. `known_finding_id` makes none while that finding still stands and is one
-  of `open_findings` (same point, checklist, thing and place): one solved
+  of `open_findings` (same point, checklist, thing and place; a thing is the same kind and
+  `reference`, and one without a reference has none): one solved
   meanwhile makes a new finding, and an accepted one does when the fault is worse than
   what was accepted. An inspection lists `open_findings` of earlier rounds.
 - Publishing needs `severity` and `fault_label` on every point that can fail.

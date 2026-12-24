@@ -50,7 +50,9 @@ async def test_replay_and_hand_over(w: World) -> None:
     assert first == second
     await w.call(path + "/sign-out", body | {"note": "different"}, code=409)
     await w.call(
-        path + "/take-back", await w.loan(path, client_key=body["client_key"]), code=409
+        path + "/take-back",
+        await w.custody(path, client_key=body["client_key"]),
+        code=409,
     )
     assert (await w.call("/keys/mine", by=w.driver))["count"] == 1
     give = phone(holder_user_id=str(w.manager.id))
@@ -74,7 +76,7 @@ async def test_replay_and_hand_over(w: World) -> None:
     assert len(alerts) == 1
     assert "Key 12" in alerts[0].body
     await w.call(path + "/hand-over", await w.loan(path, **GUEST))
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     assert first == await w.call(path + "/sign-out", body)
     assert (await w.call(path))["status"] == "in"
 
@@ -186,7 +188,7 @@ async def test_vehicle_key_and_replay_after_return(w: World) -> None:
     key = "/keys/" + entry["id"]
     assert (await w.call("/keys?vehicle_id=" + vehicle_id + "&q=kEy"))["count"] == 1
     await w.call(key + "/sign-out", phone(**GUEST))
-    back = await w.loan(key)
+    back = await w.custody(key)
     first = await w.call(key + "/take-back", back)
     assert first == await w.call(key + "/take-back", back)
     await w.call(key + "/take-back", back | {"note": "Other"}, code=409)
@@ -208,11 +210,12 @@ async def test_stale_loan_commands(w: World) -> None:
     await lend_and_offer()
     seen = await w.call(path)
     old, offer = seen["loan_id"], {"offer_id": seen["offer_id"]}
-    await w.call(path + "/take-back", await w.loan(path))
+    held = {"custody_id": seen["custody_id"]}
+    await w.call(path + "/take-back", await w.custody(path))
     await lend_and_offer()
     assert old != (await w.call(path))["loan_id"]
     for action, actor, fields in (
-        ("take-back", w.owner, {}),
+        ("take-back", w.owner, held),
         ("lost", w.owner, {"reason": "Missing."}),
         ("hand-over", w.owner, GUEST),
         ("withdraw", w.driver, offer),

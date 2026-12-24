@@ -56,4 +56,12 @@ export const budgetRequestUpdateSchema = z.object({
    * Requested Amount Minor
    */
   requested_amount_minor: z.int().max(100000000000).gt(0),
+  /**
+   * Revision
+   */
+  revision: z.int().min(1),
+  /**
+   * Round
+   */
+  round: z.int().min(1),
 });

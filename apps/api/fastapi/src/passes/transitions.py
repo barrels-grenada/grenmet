@@ -15,7 +15,7 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     "lost": frozenset(),
     "revoked": frozenset(),
     "returned": frozenset(),
-    "expired": frozenset(),
+    "expired": frozenset({"returned"}),
     "replaced": frozenset({"returned"}),
     "refused": frozenset(),
 }

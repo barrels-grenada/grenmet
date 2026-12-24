@@ -108,6 +108,14 @@ const investigationVersion = (issue: CaseDetail) => ({
   expected_updated_at: issue.investigation?.updated_at ?? null,
 });
 
+/**
+ * A decision is about what was reported too. Its version goes along, so a
+ * correction between our read and the write stops the decision.
+ */
+const reportVersion = (issue: CaseDetail) => ({
+  expected_case_updated_at: issue.updated_at,
+});
+
 /** Once an action is done it says what its checker will check, so it stays as it is. */
 function mustBeOpen(issue: CaseDetail, { action }: { action: string }) {
   return actionIn(issue, action)?.status === "open" ? undefined : ACTION_LOCKED;
@@ -174,6 +182,7 @@ export const CHANGES = {
         s,
         issue.id,
         {
+          ...reportVersion(issue),
           expected_band: risk.band,
           ...(grid === undefined ? {} : { expected_grid_updated_at: grid }),
           expected_latest_id: issue.risk_assessments.at(-1)?.id ?? null,
@@ -191,6 +200,7 @@ export const CHANGES = {
     part: "risk",
     run: (s, issue, { assessment, note }) =>
       acceptRisk(s, issue.id, assessment, {
+        ...reportVersion(issue),
         expected_updated_at:
           issue.risk_assessments.find((a) => a.id === assessment)?.updated_at ??
           null,
@@ -241,14 +251,20 @@ export const CHANGES = {
     form: "issue-submit",
     part: "review",
     run: (s, issue) =>
-      decideInvestigation(s, issue.id, "submit", investigationVersion(issue)),
+      decideInvestigation(s, issue.id, "submit", {
+        ...reportVersion(issue),
+        ...investigationVersion(issue),
+      }),
     schema: seenSchema,
   }),
   approve: change({
     form: "issue-approve",
     part: "review",
     run: (s, issue) =>
-      decideInvestigation(s, issue.id, "approve", investigationVersion(issue)),
+      decideInvestigation(s, issue.id, "approve", {
+        ...reportVersion(issue),
+        ...investigationVersion(issue),
+      }),
     schema: seenSchema,
   }),
   return: change({
@@ -256,6 +272,7 @@ export const CHANGES = {
     part: "review",
     run: (s, issue, { reason }) =>
       decideWithReason(s, issue.id, "return", {
+        ...reportVersion(issue),
         ...investigationVersion(issue),
         reason,
       }),
@@ -266,6 +283,7 @@ export const CHANGES = {
     part: "review",
     run: (s, issue, { reason }) =>
       decideWithReason(s, issue.id, "waiver", {
+        ...reportVersion(issue),
         ...investigationVersion(issue),
         reason,
       }),
@@ -329,6 +347,7 @@ export const CHANGES = {
     run: (s, issue, { action, status }) =>
       changeActionStatus(s, issue.id, action, {
         ...actionVersion(issue, action),
+        ...reportVersion(issue),
         status,
       }),
     schema: actionStatusSchema,

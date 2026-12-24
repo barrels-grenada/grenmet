@@ -107,7 +107,7 @@ const SNAPSHOT_MENTION = /infra\/github\/rulesets\.json/u;
 const SECURITY_REVIEW_LINE = /Security review: no open findings \(/u;
 const SECURITY_REVIEWER = /security-reviewer/u;
 // The two lanes: agent rules (agent-merge with a security line, owner decision
-// 3 Dec 2026) and enforcement files (owner-merge).
+// 3 Dec 2026, widened 24 Dec 2026) and enforcement files, the locks (owner-merge).
 const SAFETY_FILE_RULE = /enforcement files?|agent-rules|owner-merge/iu;
 const OWNER_MERGE_ENFORCEMENT = /Enforcement files[\s\S]{0,200}?owner-merge/u;
 const AGENT_RULES_OWNER_MERGE = /this file are owner-merge/u;

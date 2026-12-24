@@ -9,7 +9,8 @@ was made; the order fields and the version are then null and ``reason`` says why
 ``request_id`` is made by the asking side, new for every request, and comes back in
 every message about it. The asking side ignores a message with another one and starts
 counting versions again for a new request. A sender without it gets one order per
-source, ever.
+source, ever. ``request_number`` rises with every request for a source: a request that
+arrives after a newer one is kept and changes nothing.
 """
 
 import uuid

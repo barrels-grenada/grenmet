@@ -5,6 +5,7 @@ import type {
   CaseActionStatusChange,
   CaseActionUpdate,
   CaseCreate,
+  CaseDecisionVersion,
   CaseOrder,
   CaseRiskAcceptance,
   CaseRiskAssessmentCreate,
@@ -12,7 +13,6 @@ import type {
   CaseStatus,
   CaseStatusChange,
   CaseUpdate,
-  CaseVersion,
   ClientInstance,
   InvestigationReturn,
   InvestigationUpdate,
@@ -287,7 +287,7 @@ export function decideInvestigation(
   scope: SafetyScope,
   caseId: string,
   step: keyof typeof DECISIONS,
-  body: CaseVersion
+  body: CaseDecisionVersion
 ) {
   const ids = { case_id: safeId(caseId) };
   return call(scope, investigationPublicSchema, (client, path) =>

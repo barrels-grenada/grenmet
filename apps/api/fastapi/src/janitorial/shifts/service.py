@@ -11,19 +11,23 @@ from datetime import date, time, timedelta
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.exceptions import AppValidationError, NotFoundError
 from src.janitorial import access, history
+from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
     Area,
     Building,
+    Problem,
     ShiftAssignment,
+    ShiftClockIn,
     ShiftPattern,
     Site,
     Staff,
+    Visit,
     Zone,
     ZoneArea,
 )
@@ -341,6 +345,10 @@ async def _check_assignment(
 
 
 DOUBLE_BOOKED = "That person is already scheduled for this shift"
+WORK_BEGUN = (
+    "Work on this shift has begun, so it cannot move to another shift."
+    " Add a new shift instead."
+)
 
 
 async def create_assignment(
@@ -378,6 +386,22 @@ async def create_assignment(
     return _assignment(row)
 
 
+async def _work_begun(session: AsyncSession, assignment_id: UUID) -> bool:
+    """Whether a clock-in, a visit or a report is filed on this assignment."""
+    return bool(
+        await session.scalar(
+            select(
+                or_(
+                    *(
+                        exists().where(model.shift_assignment_id == assignment_id)
+                        for model in (ShiftClockIn, Visit, Problem)
+                    )
+                )
+            )
+        )
+    )
+
+
 async def update_assignment(
     session: AsyncSession,
     user: User,
@@ -390,6 +414,10 @@ async def update_assignment(
         raise NotFoundError("Assignment not found")
     await access.require_zone(session, user, row.zone_id)
     history.check_revision(row, payload.expectedRevision)
+    if payload.shiftPatternId != row.shift_pattern_id and await _work_begun(
+        session, row.id
+    ):
+        raise JanitorialConflict(WORK_BEGUN)
     if payload.status == "scheduled":
         await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)
     changes = history.apply(

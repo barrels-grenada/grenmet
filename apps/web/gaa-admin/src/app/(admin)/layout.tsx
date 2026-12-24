@@ -7,15 +7,19 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return admitStaff(({ avatar, user }) => (
-    <GmsAdminShell
-      user={{
-        avatar,
-        email: user.email,
-        name: user.full_name ?? user.email,
-      }}
-    >
-      {children}
-    </GmsAdminShell>
-  ));
+  return admitStaff(
+    ({ avatar, menuRights, user }) => (
+      <GmsAdminShell
+        menuRights={menuRights}
+        user={{
+          avatar,
+          email: user.email,
+          name: user.full_name ?? user.email,
+        }}
+      >
+        {children}
+      </GmsAdminShell>
+    ),
+    { withMenuRights: true }
+  );
 }

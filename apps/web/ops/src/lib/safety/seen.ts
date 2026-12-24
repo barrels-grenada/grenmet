@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
-import type { CaseDetail, InvestigationPublic } from "@barrelsgd/api-client";
+import type {
+  CaseActionPublic,
+  CaseDetail,
+  InvestigationPublic,
+} from "@barrelsgd/api-client";
 import { latestRisk } from "@/lib/safety/words";
 
 /** The parts of an issue two people can change at once, each on its own form. */
@@ -18,6 +22,7 @@ const NO_INVESTIGATION = {
   contributing_factors: [],
   root_cause: null,
   status: "draft",
+  submitted_at: null,
   unsafe_acts: null,
   unsafe_conditions: null,
   what_happened: null,
@@ -36,12 +41,21 @@ const investigated = (
   inv: Pick<InvestigationPublic, keyof typeof NO_INVESTIGATION>
 ) => [
   inv.status,
+  // Returned and sent in again with the same words is still another version.
+  inv.submitted_at,
   inv.what_happened,
   inv.unsafe_acts,
   inv.unsafe_conditions,
   inv.why_steps.map((s) => [s.question, s.answer]),
   inv.root_cause,
   inv.contributing_factors.map((f) => [f.id, f.name]),
+];
+
+/** Opened again and done again is other work, also when the words stay the same. */
+const completed = (action: CaseActionPublic) => [
+  action.status,
+  action.done_at,
+  action.done_by,
 ];
 
 const oneAction = (issue: CaseDetail, id?: string) => {
@@ -52,7 +66,7 @@ const oneAction = (issue: CaseDetail, id?: string) => {
         a.description,
         a.owner_user_id,
         a.due_date,
-        a.status,
+        ...completed(a),
         a.progress_note,
       ]
     : null;
@@ -65,13 +79,9 @@ function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
   switch (part) {
     case "action":
       return oneAction(issue, actionId);
-    // Checked against what was reported, and only this time it was done.
+    // Checked against what was reported.
     case "action-check":
-      return [
-        reported(issue),
-        oneAction(issue, actionId),
-        issue.actions.find((x) => x.id === actionId)?.done_at,
-      ];
+      return [reported(issue), oneAction(issue, actionId)];
     case "details":
       return [...reported(issue), issue.status];
     case "factors":
@@ -106,7 +116,7 @@ function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
         investigated(inv),
         issue.actions.map((a) => [
           a.id,
-          a.status,
+          ...completed(a),
           a.title,
           a.description,
           a.owner_user_id,

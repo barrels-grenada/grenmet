@@ -731,8 +731,7 @@ async def create_roster_period(
         **period_in.model_dump(), created_by_user_id=current_user.id
     )
     session.add(db_period)
-    await session.commit()
-    await session.refresh(db_period)
+    await session.flush()
     await _create_revision(
         session=session,
         roster_period_id=db_period.id,
@@ -740,7 +739,9 @@ async def create_roster_period(
         changed_by_user_id=current_user.id,
         summary=f"Period {period_in.period_start} to {period_in.period_end}",
     )
+    # The period and the first line of its history, or neither of them.
     await session.commit()
+    await session.refresh(db_period)
     return db_period
 
 

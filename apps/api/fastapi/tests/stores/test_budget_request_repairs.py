@@ -10,15 +10,22 @@ from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import registry
-from src.auth.models import User, UserRoleAssignment
+from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
+from src.exceptions import AppException
 from src.main import app
-from src.staff.models import EmploymentRecord, EmploymentStatus
+from src.staff.models import EmploymentRecord, EmploymentStatus, Organisation
 from src.stores import audit as stores_audit  # noqa: F401  (registers the models)
+from src.stores import budget
 from src.stores.models import BudgetRequestDecision
-from tests.factories import make_department
+from tests.factories import (
+    assign_role,
+    make_department,
+    make_role_with_permission,
+)
 from tests.stores.budget_support import (
     ALL,
     API,
+    BODY,
     DIRECTOR,
     GENERAL,
     MANAGER,
@@ -38,6 +45,7 @@ from tests.stores.budget_support import (
     person,
     read,
     requester,
+    seen_draft,
     with_role,
 )
 
@@ -419,3 +427,111 @@ async def test_text_the_database_cannot_keep_is_refused(
     user = await requester(db_async, "dept_a")
     refused = await ask(async_client, user, details="Bad\x00text")
     assert refused.status_code == 422
+
+
+# --- After the airport review ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("scope", [ALL, SELF])
+async def test_a_grant_of_another_organisation_opens_nothing_where_they_work(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, scope: RoleAssignmentScope
+) -> None:
+    """The keys come from one organisation, the employment from another."""
+    db_async.add(Organisation(id="org_b", code="ORGB", name="Other employer"))
+    await db_async.commit()
+    await make_department(db_async, "dept_b", organisation_id="org_b")
+    user = await person(db_async, "dept_b")
+    role, _ = await make_role_with_permission(db_async, READ, WRITE, SUBMIT)
+    await assign_role(db_async, user=user, role=role, scope=scope)
+    assert (await ask(async_client, user)).status_code == 403
+    listed = await async_client.get(f"{API}/budget-requests", headers=auth(user))
+    assert listed.status_code == 403
+    flags = (await async_client.get(f"{API}/access", headers=auth(user))).json()
+    assert flags["can_write_budget_requests"] is False
+    assert flags["can_read_budget_requests"] is False
+    # The same keys given where they work open the same routes, but not for sending:
+    # each action asks for its own key there.
+    here, _ = await make_role_with_permission(db_async, READ, WRITE)
+    await assign_role(
+        db_async, user=user, role=here, scope=SELF, organisation_id="org_b"
+    )
+    draft = await asked(async_client, user)
+    assert (draft["can_edit"], draft["can_submit"]) == (True, False)
+    sent = await act(async_client, user, draft["id"], "submit", **seen_draft(draft))
+    assert sent.status_code == 403
+
+
+async def test_a_grant_for_another_department_does_not_ask_for_the_own_one(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    user = await person(db_async, "dept_a", READ, WRITE, held_for="dept_other")
+    assert (await ask(async_client, user)).status_code == 403
+
+
+async def test_an_old_submit_does_not_start_the_next_round(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The phone sends the submit again after the request came back for changes."""
+    asker, boss = await requester(db_async), await manager(db_async)
+    draft = await asked(async_client, asker)
+    first = seen_draft(draft)
+    path = f"{API}/budget-requests/{draft['id']}"
+    sent = await act(async_client, asker, draft["id"], "submit", **first)
+    assert sent.status_code == 200, sent.text
+    back = await act(async_client, boss, draft["id"], "return", note="Which room?")
+    assert back.status_code == 200, back.text
+    repeated = await act(async_client, asker, draft["id"], "submit", **first)
+    assert repeated.status_code == 409
+    now = (await read(async_client, asker, draft["id"])).json()
+    assert (now["status"], now["round"]) == ("draft", 2)
+    # A change after the page was read: what is sent is not what was seen.
+    before_change = seen_draft(now)
+    changed = await async_client.patch(
+        path, headers=auth(asker), json={**BODY, "requested_amount_minor": 1_00}
+    )
+    assert changed.json()["revision"] > now["revision"]
+    stale = await act(async_client, asker, draft["id"], "submit", **before_change)
+    assert stale.status_code == 409
+    right = await act(
+        async_client, asker, draft["id"], "submit", **seen_draft(changed.json())
+    )
+    assert right.status_code == 200, right.text
+
+
+async def test_a_submit_must_name_the_revision_and_the_round(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    asker = await requester(db_async)
+    draft = await asked(async_client, asker)
+    silent = await async_client.post(
+        f"{API}/budget-requests/{draft['id']}/submit", headers=auth(asker), json={}
+    )
+    assert silent.status_code == 422
+
+
+@pytest.mark.parametrize("verb", ["return", "approve"])
+async def test_a_failing_answer_leaves_nothing_saved(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    verb: str,
+) -> None:
+    """The caller is told it failed, so it has to have failed."""
+    asker, boss = await requester(db_async), await manager(db_async)
+    sent = await asked(async_client, asker, submit=True)
+    request_id, before = sent["id"], await _rows(db_async, sent["id"])
+
+    async def broken(*_args: object, **_kwargs: object) -> None:
+        raise AppException("The answer could not be made", 503)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(budget, "to_public", broken)
+        failed = await act(
+            async_client, boss, request_id, verb, step="manager", round=1, note="Why?"
+        )
+    assert failed.status_code == 503
+    await db_async.rollback()
+    await db_async.refresh(asker)
+    assert await _rows(db_async, request_id) == before
+    now = (await read(async_client, asker, request_id)).json()
+    assert (now["status"], now["round"]) == ("waiting_manager", 1)

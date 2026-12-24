@@ -61,7 +61,7 @@ async def test_replay_and_hand_over(w: World) -> None:
     )
     assert result["action"] == "offered"
     assert (await w.call("/keys/mine", by=w.driver))["count"] == 1
-    await w.call(path + "/accept", await w.loan(path), by=w.manager)
+    await w.call(path + "/accept", await w.offer(path), by=w.manager)
     assert (await w.call("/keys/mine", by=w.driver))["count"] == 0
     alerts = (
         await w.db.scalars(
@@ -206,7 +206,8 @@ async def test_stale_loan_commands(w: World) -> None:
         )
 
     await lend_and_offer()
-    old = (await w.call(path))["loan_id"]
+    seen = await w.call(path)
+    old, offer = seen["loan_id"], {"offer_id": seen["offer_id"]}
     await w.call(path + "/take-back", await w.loan(path))
     await lend_and_offer()
     assert old != (await w.call(path))["loan_id"]
@@ -214,9 +215,9 @@ async def test_stale_loan_commands(w: World) -> None:
         ("take-back", w.owner, {}),
         ("lost", w.owner, {"reason": "Missing."}),
         ("hand-over", w.owner, GUEST),
-        ("withdraw", w.driver, {}),
-        ("accept", w.manager, {}),
-        ("decline", w.manager, {}),
+        ("withdraw", w.driver, offer),
+        ("accept", w.manager, offer),
+        ("decline", w.manager, offer),
     ):
         await w.call(
             path + "/" + action, phone(loan_id=old, **fields), by=actor, code=409

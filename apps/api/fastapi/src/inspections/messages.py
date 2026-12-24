@@ -42,6 +42,8 @@ class WorkOrderOpen(BaseModel):
     source_kind: str
     source_id: str
     request_id: str
+    #: Rises with every request for this finding, so one that arrives late is known.
+    request_number: int
     title: str
     description: str
     place: str | None = None

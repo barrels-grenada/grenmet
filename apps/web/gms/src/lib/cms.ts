@@ -1,6 +1,7 @@
 import "server-only";
 import type { CardPictureKind } from "@barrelsgd/gms/card-pictures";
 import { CARD_PICTURE_KINDS } from "@barrelsgd/gms/card-pictures";
+import type { HomeSectionKey } from "@barrelsgd/gms/home-sections";
 import { cache } from "react";
 import { z } from "zod";
 import { isCmsMediaUrl } from "@/lib/cms-images";
@@ -329,17 +330,6 @@ export const fetchQuizzes = cache(async function fetchQuizzes(
     return unavailable;
   }
 });
-
-/** Keys editors can hide in the CMS Homepage settings. */
-export type HomeSectionKey =
-  | "weather-now"
-  | "desk"
-  | "stories"
-  | "questions"
-  | "discover"
-  | "reports"
-  | "explore-today"
-  | "grenada-in-data";
 
 /** Editor wording for a home section; figures never come from the CMS. */
 export interface SectionWords {

@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { fetchSatelliteLatest } from "@/lib/satellite";
 import SeaConditionsPage from "./page";
 
 vi.mock("@/lib/satellite", async (importOriginal) => ({
@@ -14,6 +15,45 @@ function heightCell(description: string) {
   });
   return within(row).getAllByRole("cell")[1];
 }
+
+const TO_COME = "A wave map will appear here once its feed is connected.";
+const FAULT = /The wave map cannot be retrieved right now/u;
+
+it("speaks of a feed to come when the list was read and is empty", async () => {
+  render(await SeaConditionsPage());
+  expect(screen.getByRole("status")).toHaveTextContent(TO_COME);
+  expect(screen.queryByText(FAULT)).not.toBeInTheDocument();
+});
+
+it("speaks of now when the list could not be read, or its map is too old", async () => {
+  vi.mocked(fetchSatelliteLatest).mockResolvedValueOnce({
+    images: [],
+    status: "unavailable",
+  });
+  const { unmount } = render(await SeaConditionsPage());
+  expect(screen.getByRole("status")).toHaveTextContent(FAULT);
+  expect(screen.queryByText(TO_COME)).not.toBeInTheDocument();
+  unmount();
+  vi.mocked(fetchSatelliteLatest).mockResolvedValueOnce({
+    images: [
+      {
+        attribution: "ECMWF",
+        height: 1200,
+        id: 5,
+        image_url: "/api/v1/wxwatch/public/images/5",
+        media_type: "image/png",
+        observed_at: "2026-01-01T00:00:00Z",
+        product: "medium-swh-mwd.png",
+        source: "ECMWF",
+        title: "medium-swh-mwd",
+        width: 2000,
+      },
+    ],
+    status: "ok",
+  });
+  render(await SeaConditionsPage());
+  expect(screen.getByRole("status")).toHaveTextContent(FAULT);
+});
 
 it("shows each wave-height band in metres and in feet", async () => {
   render(await SeaConditionsPage());

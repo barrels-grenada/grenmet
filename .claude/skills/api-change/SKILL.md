@@ -64,8 +64,8 @@ in `AGENTS.md`; do not request existing session authorization again.
    - A new `GET` route: from `scripts/monitoring`,
      `python3 -m unittest test_contract`. It fails until the path is in
      `sweep.approved` (read-only, no side effects) or `sweep.skip` in
-     `scripts/monitoring/contract-checks.json`. That is an enforcement file, so
-     the PR becomes owner-merge: say so in the PR body.
+     `scripts/monitoring/contract-checks.json`. That file needs the Security
+     review line for the head before an agent merges the PR.
 8. **On a merge conflict in `packages/api-client/src/gen/`** (usually `index.ts`),
    never hand-merge: take dev's side, then regenerate:
    `git checkout --theirs packages/api-client/src/gen && pnpm generate:api-client && git add packages/api-client/src/gen`

@@ -90,6 +90,7 @@ def move_key(row: m.Key, action: str) -> None:
     if action != "offered":
         row.offered_to = None
         row.offered_at = None
+        row.offer_id = None
 
 
 def move_vehicle(row: m.Vehicle, action: str) -> None:

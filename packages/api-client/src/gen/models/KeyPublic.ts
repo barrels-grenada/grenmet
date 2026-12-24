@@ -21,6 +21,7 @@ export type KeyPublic = {
   loan_id: string | null;
   offered_to: string | null;
   offered_at: string | null;
+  offer_id: string | null;
   offered_to_me: boolean;
   out_since: string | null;
   due_back_at: string | null;

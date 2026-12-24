@@ -555,12 +555,18 @@ async def _heard(db: AsyncSession, org: str) -> dict[uuid.UUID, dict[str, Any]]:
 
 
 async def _request(
-    db: AsyncSession, w: World, source_id: str, request_id: str | None
+    db: AsyncSession,
+    w: World,
+    source_id: str,
+    request_id: str | None,
+    *,
+    number: int | None = None,
 ) -> dict[str, Any] | None:
     """Send the message of inspections; what the source hears because of it, if any."""
     before = await _heard(db, w.org)
     payload = {**EXAMPLES["open"], "organisation_id": w.org, "source_id": source_id}
     payload["request_id"] = request_id
+    payload["request_number"] = number
     if request_id is None:
         del payload["request_id"]
     await outbox.enqueue(
@@ -857,3 +863,25 @@ async def test_the_list_filters_by_source_place_team_reporter_and_several_status
         )
         assert {row["id"] for row in page["data"]} == expected, params
         assert page["count"] == len(expected)
+
+
+async def test_a_request_that_arrives_late_does_not_take_the_order_back(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The second request is delivered first. The first one then changes nothing: the
+    source listens to its newest request only."""
+    w = await world(db_async, async_client)
+    source = uuid.uuid4().hex
+    newest = await _request(db_async, w, source, "r2", number=2)
+    assert newest is not None
+    for _ in range(2):
+        assert await _request(db_async, w, source, "r1", number=1) is None
+    url = f"{API}/orders/{newest['order_id']}"
+    await _to_closed(async_client, w, url)
+    said = (await _heard(db_async, w.org)).values()
+    assert {m["request_id"] for m in said} == {"r2"}
+    # Nor does it open an order of its own once the newer one has ended.
+    assert await _request(db_async, w, source, "r0", number=1) is None
+    third = await _request(db_async, w, source, "r3", number=3)
+    assert third is not None
+    assert (third["request_id"], third["status"]) == ("r3", "open")

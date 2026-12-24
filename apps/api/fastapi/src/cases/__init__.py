@@ -33,7 +33,8 @@ superuser bypass.
 - Versions: every change takes an optional ``expected_updated_at``. Lock the case,
   then its child, compare before any write (``_check_version``) and set
   ``updated_at`` with ``_next_version``, also when only links change; ``onupdate``
-  alone can repeat a value. A version covers its own row only. Keep microseconds on
+  alone can repeat a value. A version covers its own row only; a
+  decision also takes ``expected_case_updated_at`` (``_check_case``). Keep microseconds on
   the wire (``schemas.CaseTimestamp``).
 - Reads: ``current_risk``, late actions and the urgent order are SQL in
   ``list_cases`` and Python in ``CaseDetailView.summary``; change both. ``work.py``

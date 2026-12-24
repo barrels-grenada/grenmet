@@ -651,7 +651,72 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     ]);
   });
 
-  // Web requests: signed in as `user`, or signed out without one.
+  it("stops pinning a post in the feeds once its pin ends", async () => {
+    const homepageEditor = {
+      ...editor,
+      permissionKeys: [
+        ...(editor.permissionKeys as string[]),
+        "cms.homepage.manage",
+      ],
+    };
+    const pin = async (title: string, pinUntil: string | null) => {
+      const post = await payload.create({
+        draft: true,
+        collection: "desk-updates",
+        overrideAccess: false,
+        user: author,
+        data: {
+          title,
+          summary: "Pinned for the test.",
+          kind: "service-notice",
+          body: body(title),
+          author: author.id,
+          status: "review",
+          relatedLinks: [
+            {
+              title: "Forecasts",
+              category: "forecast",
+              url: "https://weather.gd/forecasts",
+            },
+          ],
+        },
+      });
+      await payload.update({
+        collection: "desk-updates",
+        id: post.id,
+        overrideAccess: false,
+        user: homepageEditor,
+        data: { status: "published", pinned: true, pinUntil },
+      });
+      return post.id;
+    };
+    const day = 86_400_000;
+    await pin("Pin ends tomorrow", new Date(Date.now() + day).toISOString());
+    await pin("Pin with no end", null);
+    const ended = await pin(
+      "Pin ended yesterday",
+      new Date(Date.now() - day).toISOString()
+    );
+    const lead = await findArticles(payload, "desk-updates", {
+      pinnedOnly: true,
+      limit: 20,
+    });
+    expect(lead.map((article) => article.title).sort()).toEqual([
+      "Pin ends tomorrow",
+      "Pin with no end",
+    ]);
+    const all = await findArticles(payload, "desk-updates", { limit: 100 });
+    expect(
+      all.find((article) => article.title === "Pin ended yesterday")?.pinned
+    ).toBe(false);
+    const raw = await payload.findByID({
+      collection: "desk-updates",
+      id: ended,
+      overrideAccess: false,
+    });
+    expect(raw.pinUntil).toBeUndefined();
+  });
+
   const signIn = (user: User | undefined) =>
     user
       ? { "x-test-user": String(user.fastapiUserId) }

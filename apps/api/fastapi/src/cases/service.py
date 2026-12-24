@@ -62,6 +62,7 @@ from .schemas import (
     CaseRiskAssessmentCreate,
     CaseRiskFilter,
     CaseRiskGridUpdate,
+    CaseSeen,
     CaseUpdate,
     CaseVersion,
     ContributingFactorCreate,
@@ -95,6 +96,15 @@ def _check_version(current: datetime | None, version: CaseVersion | None) -> Non
         )
         error.extra["updated_at"] = version_stamp(current) if current else None
         raise error
+
+
+def _check_case(case: Case, seen: CaseVersion | CaseSeen | None) -> None:
+    """Call with the case locked, before a decision about it."""
+    if isinstance(seen, CaseSeen) and seen.expected_case_updated_at is not None:
+        _check_version(
+            case.updated_at,
+            CaseVersion(expected_updated_at=seen.expected_case_updated_at),
+        )
 
 
 def _rate(grid: risk.Grid, payload: CaseRiskAssessmentCreate) -> tuple[str, str, str]:
@@ -767,6 +777,7 @@ async def add_assessment(
         case_id=case_id,
         lock=True,
     )
+    _check_case(case, payload)
     _require_unlocked(case)
     await _check_latest(session, case, payload)
     grid = await get_grid(session, organisation_id=organisation_id, programme=programme)
@@ -809,6 +820,7 @@ async def accept_risk(
         case_id=case_id,
         lock=True,
     )
+    _check_case(case, version)
     latest = await _latest_residual(session, case)
     if version is not None and "expected_updated_at" in version.model_fields_set:
         # A later assessment may have arrived since this one was accepted.
@@ -865,6 +877,7 @@ async def _get_action(
     )
     if action is not None:
         _check_version(action.updated_at, version)
+        _check_case(case, version)
     _require_unlocked(case)
     if action is None:
         raise CaseNotFoundError("Action")
@@ -1359,6 +1372,7 @@ async def investigation_of(
     row = await session.scalar(query)
     if lock:
         _check_version(row.updated_at if row else None, version)
+        _check_case(case, version)
     return row
 
 

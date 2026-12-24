@@ -26,4 +26,8 @@ export type RunStepInput = {
    * Format: `date-time`
    */
   deviceTime: string;
+  /**
+   * @description Only with step undo or reopen: the Idempotency-Key of the mark it takes back. When another mark has taken its place, nothing changes.
+   */
+  correctsKey?: string | null;
 };

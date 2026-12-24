@@ -10,10 +10,11 @@ import logging
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
+from itertools import chain
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import ColumnElement, ScalarSelect, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -132,8 +133,13 @@ class DayRun:
     #: When the server got each mark; order and undo go by this.
     reached: dict[int, datetime]
     pressed: dict[int, datetime]
+    #: The Idempotency-Key of the mark that stands: by stop, and None for the end.
+    keys: dict[int | None, str]
     #: Cancelled, and several buses of the timetable in force could be this one.
     in_doubt: bool = False
+    #: The bus of the timetable in force that this run stands in for, with its stops.
+    #: ``stops`` are those it was driven on.
+    stands_for: tuple[TimetableTrip, list[tuple[TimetableStopTime, str]]] | None = None
 
     def shown(self, stop: int) -> datetime | None:
         """What people are told: the time pressed, else the server's."""
@@ -165,6 +171,13 @@ class DayRun:
             [*times, self.trip.arrive_seconds or self.trip.depart_seconds + 3600]
         )
         return _at(self.day, seconds)
+
+    def in_force(self) -> DayRun | None:
+        """The bus this run stands in for, read from the timetable in force."""
+        if self.stands_for is None:
+            return None
+        trip, stops = self.stands_for
+        return replace(self, trip=trip, stops=stops, stands_for=None)
 
     @property
     def status(self) -> RunStatus:
@@ -205,6 +218,17 @@ class DayRun:
         return self.last_time >= midnight and self.last_time + OPEN_AFTER >= now()
 
 
+def _newest_key(*mark: ColumnElement[bool]) -> ScalarSelect[str | None]:
+    """The key of a mark: one made again after an undo takes the place of the first."""
+    return (
+        select(RunStep.idempotency_key)
+        .where(*mark, RunStep.applied)
+        .order_by(RunStep.id.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
 async def _day_runs(
     session: AsyncSession, main: AsyncSession, day: date
 ) -> list[DayRun]:
@@ -229,8 +253,13 @@ async def _day_runs(
                 .where(TimetableTrip.version_id == version_id, runs_today)
             )
         )
+    # A mark and its key come from one query: between two, another could take its place.
     existing = await session.execute(
-        select(Run, TimetableTrip)
+        select(
+            Run,
+            TimetableTrip,
+            _newest_key(RunStep.run_id == Run.id, RunStep.step == RunStepKind.END),
+        )
         .join(TimetableTrip, TimetableTrip.id == Run.trip_id)
         .where(Run.service_date == day)
     )
@@ -238,9 +267,13 @@ async def _day_runs(
         trip.id: (trip, None) for trip in trips
     }
     rows = sorted(existing.tuples().all(), key=lambda row: row[1].id not in chosen)
-    found: dict[int, follow.SameBuses] = {}
+    found: dict[int, dict[int, int]] = {}
     in_doubt: set[int] = set()
-    for run, trip in rows:
+    stands_for: dict[int, TimetableTrip] = {}
+    keys: dict[int, dict[int | None, str]] = defaultdict(dict)
+    for run, trip, end_key in rows:
+        if end_key is not None:
+            keys[run.id][None] = end_key
         if trip.id not in chosen:
             # Publishing moves the rows (``timetable/follow.py``). What it leaves, a
             # run due or under way then, stands in for the same bus. Without one it
@@ -257,13 +290,14 @@ async def _day_runs(
             replaced = None
             if version_id is not None and not dropped:
                 if trip.version_id not in found:
-                    found[trip.version_id] = await follow.same_buses(
-                        session, trip.version_id, version_id
+                    found[trip.version_id] = await follow.followed(
+                        session, trip.version_id, version_id, day
                     )
-                replaced = found[trip.version_id].pairs.get(trip.id)
+                replaced = found[trip.version_id].get(trip.id)
             if replaced in chosen and chosen[replaced][1] is None:
-                del chosen[replaced]
-            elif run.status == RunStatus.SCHEDULED and run.driver_user_id is None:
+                stands_for[run.id] = chosen.pop(replaced)[0]
+            elif run.status == RunStatus.SCHEDULED and run.assigned_at is None:
+                # Not by the driver: an old run has lost its driver's id.
                 continue
             elif run.status == RunStatus.CANCELLED:
                 beside = [
@@ -279,7 +313,7 @@ async def _day_runs(
                     in_doubt.add(run.id)
         chosen[trip.id] = (trip, run)
 
-    trip_ids = list(chosen)
+    trip_ids = [*chosen, *(trip.id for trip in stands_for.values())]
     stops: dict[int, list[tuple[TimetableStopTime, str]]] = defaultdict(list)
     for stop_time, name in (
         await session.execute(
@@ -292,14 +326,25 @@ async def _day_runs(
         stops[stop_time.trip_id].append((stop_time, name))
     reached: dict[int, dict[int, datetime]] = defaultdict(dict)
     pressed: dict[int, dict[int, datetime]] = defaultdict(dict)
-    for arrival in await session.scalars(
-        select(RunStopArrival).where(
-            RunStopArrival.run_id.in_([run.id for _, run in chosen.values() if run])
+    for arrival, key in (
+        await session.execute(
+            select(
+                RunStopArrival,
+                _newest_key(
+                    RunStep.run_id == RunStopArrival.run_id,
+                    RunStep.stop_sequence == RunStopArrival.stop_sequence,
+                    RunStep.step == RunStepKind.STOP,
+                ),
+            ).where(
+                RunStopArrival.run_id.in_([run.id for _, run in chosen.values() if run])
+            )
         )
-    ):
+    ).tuples():
         reached[arrival.run_id][arrival.stop_sequence] = arrival.reached_at
         if arrival.pressed_at:
             pressed[arrival.run_id][arrival.stop_sequence] = arrival.pressed_at
+        if key is not None:
+            keys[arrival.run_id][arrival.stop_sequence] = key
     routes = {route.id: route for route in await session.scalars(select(Route))}
     shifts = {shift.id: shift.name for shift in await session.scalars(select(Shift))}
     return sorted(
@@ -313,7 +358,11 @@ async def _day_runs(
                 stops=stops[trip.id],
                 reached=reached[run.id] if run else {},
                 pressed=pressed[run.id] if run else {},
+                keys=keys[run.id] if run else {},
                 in_doubt=run is not None and run.id in in_doubt,
+                stands_for=(stands_for[run.id], stops[stands_for[run.id].id])
+                if run and run.id in stands_for
+                else None,
             )
             for trip, run in chosen.values()
         ),
@@ -364,8 +413,10 @@ def _view(item: DayRun) -> schemas.RunView:
         cancelledAt=run.cancelled_at if run else None,
         cancelReason=run.cancel_reason if run else None,
         undoStopSequence=item.last_mark if item.undo_stop_until else None,
+        undoStopKey=item.keys.get(item.last_mark) if item.undo_stop_until else None,
         undoStopUntil=item.undo_stop_until,
         reopenUntil=item.reopen_until,
+        reopenKey=item.keys.get(None) if item.reopen_until else None,
         stops=[
             schemas.RunStopView(
                 sequence=stop.stop_sequence,
@@ -528,6 +579,9 @@ async def _apply(
     moment: datetime,
 ) -> bool:
     before = RunStatus(run.status)
+    # The mark it was made on is gone, and another may stand in its place.
+    if payload.correctsKey not in (None, item.keys.get(payload.stopSequence)):
+        return False
     if payload.step is RunStepKind.UNDO:
         assert payload.stopSequence is not None
         return await _undo_stop(session, run, item, payload.stopSequence, moment)
@@ -642,6 +696,7 @@ async def set_cancellation(
     cancelled run again changes nothing."""
     day = payload.serviceDate
     _office_window(day)
+    await follow.hold_timetable(session)
     await _day_run(session, main, day, payload.tripId)
     run = await _locked_run(session, payload.tripId, day)
     if run.status != RunStatus.CANCELLED:
@@ -697,6 +752,7 @@ async def assign_run_driver(
     """The router has checked ``transport.dispatch.manage``."""
     day = payload.serviceDate
     _office_window(day)
+    await follow.hold_timetable(session)
     await _day_run(session, main, day, payload.tripId)
     driver = await get_driver(main, payload.driverUserId)
     await _give_run(session, user, driver, payload.tripId, day, payload.busLabel)
@@ -715,6 +771,7 @@ async def set_driver_series(
     _office_window(payload.fromDate)
     _office_window(payload.toDate)
     driver = await get_driver(main, payload.driverUserId)
+    await follow.hold_timetable(session)
     result = schemas.RunDriverSeries(assigned=[], skipped=[])
     names = list(timetable_schemas.TransportWeekday)
     for offset in range((payload.toDate - payload.fromDate).days + 1):
@@ -780,6 +837,7 @@ async def set_handler(
     from someone else is allowed; only your own name can be taken off."""
     day = payload.serviceDate
     _office_window(day)
+    await follow.hold_timetable(session)
     await _day_run(session, main, day, payload.tripId)
     run = await _locked_run(session, payload.tripId, day)
     await _refuse_stale_handler(main, user, run, payload)
@@ -1057,12 +1115,16 @@ def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.Cancelle
         run = item.run
         if run is None or item.status is not RunStatus.CANCELLED:
             continue
-        if now() > item.last_time:
+        # Cancelled on the road it keeps its own stops, but people wait where the
+        # timetable in force has it call.
+        as_read = [bus for bus in (item, item.in_force()) if bus]
+        if now() > max(bus.last_time for bus in as_read):
             continue
-        for stop, _, scheduled in item.calls():
+        for stop, _, scheduled in chain.from_iterable(bus.calls() for bus in as_read):
             if stop.stop_id == stop_id:
                 found.append(
                     schemas.CancelledBus(
+                        runId=run.id,
                         tripId=item.trip.id,
                         serviceDate=item.day,
                         routeNumber=item.route.number,
@@ -1136,6 +1198,8 @@ async def add_check_in(
     """Record that the rider boarded. Repeating it answers the first check-in, and
     one that was taken back stays so."""
     require_permission(current_user=user, permission_key="transport.ride")
+    await lock_rider(main, user)
+    await follow.hold_timetable(session)
     item = await _day_run(session, main, payload.serviceDate, payload.tripId)
     if payload.stopId not in {stop.stop_id for stop, _ in item.stops}:
         raise NotFoundError("That stop is not on this run")
@@ -1146,7 +1210,6 @@ async def add_check_in(
         item.status is RunStatus.UNDER_WAY and payload.serviceDate == _today()
     ):
         raise TransportConflict("This bus is not boarding now")
-    await lock_rider(main, user)
     run = await _locked_run(session, payload.tripId, payload.serviceDate)
     if run.status == RunStatus.CANCELLED:
         raise TransportConflict("This bus is cancelled")
@@ -1178,6 +1241,7 @@ async def add_check_in(
     row = await session.get(CheckIn, (run.id, user.id))
     assert row is not None
     return schemas.CheckInView(
+        runId=run.id,
         tripId=payload.tripId,
         serviceDate=payload.serviceDate,
         stopId=row.stop_id,
@@ -1201,6 +1265,28 @@ async def _keep_undo(
         .values(rider_user_id=rider_id, pressed_at=pressed, undone_at=now())
         .on_conflict_do_nothing(index_elements=["rider_user_id", "pressed_at"])
     )
+
+
+async def _is_same_bus(
+    session: AsyncSession,
+    named: TimetableTrip,
+    trip: TimetableTrip,
+    check_in: CheckIn,
+    pressed: datetime | None,
+    day: date,
+) -> bool:
+    """Whether ``trip`` is the bus of ``named`` in a later timetable. Of buses that
+    leave together the press tells which one; without it, the timetables between the
+    two do. When those leave a doubt, the undo is refused."""
+    if trip.version_id == named.version_id or follow.slot(trip) != follow.slot(named):
+        return False
+    if pressed is not None and check_in.pressed_at == pressed:
+        return True
+    ways = await follow.followed(session, named.version_id, trip.version_id, day)
+    bus = ways.get(named.id)
+    if bus is None and pressed is None:
+        raise TransportConflict("It is not certain which bus this check-in was for")
+    return bus == trip.id
 
 
 async def set_check_in_off(
@@ -1227,15 +1313,16 @@ async def set_check_in_off(
         .with_for_update(of=CheckIn)
     )
     mine = rows.tuples().all() if named is not None else []
+    pressed = payload.pressedAt
     found = [check_in for check_in, trip in mine if trip.id == payload.tripId]
     if named is not None and not found:
         found = [
             check_in
             for check_in, trip in mine
-            if trip.version_id != named.version_id
-            and follow.slot(trip) == follow.slot(named)
+            if await _is_same_bus(
+                session, named, trip, check_in, pressed, payload.serviceDate
+            )
         ]
-    pressed = payload.pressedAt
     if pressed is not None:
         # A row without a time came from an app that did not send one.
         found = [row for row in found if row.pressed_at in (None, pressed)]

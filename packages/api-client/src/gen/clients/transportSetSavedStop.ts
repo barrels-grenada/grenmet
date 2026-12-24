@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { SavedStop } from "../models/SavedStop.js";
 import type { SavedStopInput } from "../models/SavedStopInput.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -22,12 +23,13 @@ type TransportSetSavedStopResponses = {
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
   "503": ApiError;
 };
 
 /**
  * `PUT /api/v1/transport/me/saved-stop`
- * @description Both values save the stop; both null forget it.
+ * @description Both values save the stop; both null forget it. Counts with the check-ins towards 5 in 10 seconds per person.
  * @summary Save or forget my stop
  */
 export function transportSetSavedStop<ThrowOnError extends boolean = true>(

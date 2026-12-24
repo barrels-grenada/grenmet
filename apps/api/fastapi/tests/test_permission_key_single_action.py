@@ -131,6 +131,7 @@ POST_VERBS: dict[str, str] = {
     "no-show": "cancel",
     "close": "close",
     "reopen": "close",
+    "retire": "close",  # a hazard, a key or a vehicle: lifecycle, like reopen
     "end": "close",
     "notice": "close",  # give notice on an active tenancy
     "pause": "close",
@@ -145,7 +146,6 @@ POST_VERBS: dict[str, str] = {
     "defects": "write",
     "work-order": "write",
     "found": "cancel",  # undoes a reported loss, like ``unvoid``
-    "retire": "close",
     "block": "close",
     "release": "close",
     "repair": "close",
@@ -338,6 +338,14 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "exceptions",
             "grants",
             "handovers",
+            "hazard-classes",
+            "report-places",
+            "report-settings",
+            "reports",
+            "sort",
+            "new-code",
+            "hazards",
+            "controls",
             "invitations",
             "lines",
             "members",
@@ -1682,7 +1690,6 @@ UNCLASSIFIED: dict[Call, str] = {
     ): "the maker marks their own unacknowledged handover as withdrawn",
     ("src/opslog/record_links.py", "_read_handovers", "opslog.entries.read"): READ_ONLY,
     ("src/opslog/record_links.py", "_read_reports", "opslog.reports.read"): READ_ONLY,
-    ("src/opslog/summary.py", "_readers", "opslog.entries.read"): GUARD,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
     ("src/passes/audit.py", "_may_read", "passes.history.read"): GUARD,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,

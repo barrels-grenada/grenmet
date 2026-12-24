@@ -47,6 +47,7 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
       mark !== null &&
       typeof mark.runId === "number" &&
       typeof mark.madeAt === "string" &&
+      ["string", "undefined"].includes(typeof mark.corrects) &&
       isStep(mark.step)
     );
   }

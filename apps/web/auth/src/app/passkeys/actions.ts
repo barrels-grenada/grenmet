@@ -37,6 +37,10 @@ import {
   readSessionCookie,
   writeSessionCookie,
 } from "@/lib/session";
+import {
+  askWhenSomeoneIsSignedIn,
+  whoIsSigningInPath,
+} from "@/lib/signed-in-person";
 
 /*
  * Server actions behind the passkey screens. The browser runs the ceremony
@@ -86,7 +90,24 @@ async function accessTokenOrNull(): Promise<string | null> {
   }
 }
 
-export async function beginPasskeySignIn(): Promise<PasskeyStartResult> {
+interface PasskeySignInPage {
+  /** Ask who is signing in when a session already exists. */
+  askWhenSignedIn: boolean;
+  returnTo: string | null;
+}
+
+/** False when the auth service can't say who is signed in. */
+async function askOnSignInPage(page: PasskeySignInPage): Promise<boolean> {
+  if (!page.askWhenSignedIn) return true;
+  return await askWhenSomeoneIsSignedIn({
+    returnTo: getSafeReturnTo(page.returnTo),
+  });
+}
+
+export async function beginPasskeySignIn(
+  page: PasskeySignInPage
+): Promise<PasskeyStartResult> {
+  if (!(await askOnSignInPage(page))) return { ok: false, reason: "failed" };
   try {
     const { options, ceremony_token } = await passkeySignInOptions();
     await setCeremonyToken(PASSKEY_SIGN_IN_COOKIE, ceremony_token);
@@ -96,11 +117,11 @@ export async function beginPasskeySignIn(): Promise<PasskeyStartResult> {
   }
 }
 
-export async function finishPasskeySignIn(
+/** Verify the passkey and open its session; the refusal, or null when it worked. */
+async function passkeySession(
   credential: PasskeyAssertion,
-  returnTo: string | null,
-  totpCode?: string
-): Promise<PasskeySignInResult> {
+  totpCode: string | undefined
+): Promise<PasskeySignInResult | null> {
   const ceremonyToken = await takeCeremonyToken(PASSKEY_SIGN_IN_COOKIE);
   if (!ceremonyToken || typeof credential !== "object" || !credential) {
     return { ok: false, error: PASSKEY_SIGN_IN_FAILED };
@@ -114,6 +135,7 @@ export async function finishPasskeySignIn(
         : undefined
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
+    return null;
   } catch (error) {
     // The passkey was good but the account also needs a code (the API spent the
     // ceremony): ask for it, and the next try starts a fresh ceremony.
@@ -123,8 +145,19 @@ export async function finishPasskeySignIn(
     if (!isRefusal(error)) reportError(error, "auth-passkey");
     return { ok: false, error: PASSKEY_SIGN_IN_FAILED };
   }
+}
+
+export async function finishPasskeySignIn(
+  credential: PasskeyAssertion,
+  page: PasskeySignInPage & { totpCode?: string }
+): Promise<PasskeySignInResult> {
+  const refusal = await passkeySession(credential, page.totpCode);
+  if (refusal) {
+    if (await askOnSignInPage(page)) return refusal;
+    redirect(whoIsSigningInPath(getSafeReturnTo(page.returnTo)));
+  }
   // Same place a code sign-in returns to; validated before it is used.
-  redirect(getSafeReturnTo(returnTo) ?? "/");
+  redirect(getSafeReturnTo(page.returnTo) ?? "/");
 }
 
 export async function beginPasskeyRegistration(): Promise<PasskeyStartResult> {

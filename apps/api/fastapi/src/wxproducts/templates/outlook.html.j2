@@ -1,17 +1,18 @@
 {% extends "base.html.j2" %}
 {% block content %}
-    <section class="card headline">
-      {{ icon("tornado", "headline-icon", "sky-ink") }}
+<div class="typed">
+    <section class="lead">
+      {{ icon("tornado", "lead-icon", "sky-ink") }}
       <div>
-        <p class="eyebrow sky">Area of special interest</p>
+        <p class="kicker">Area of special interest</p>
         <p class="summary">{{ special_interest or "—" }}</p>
       </div>
     </section>
 
     {% if guidance and guidance.systems %}
       {% for system in guidance.systems %}
-      <section class="card prose">
-        <h2 class="eyebrow">{{ system.name }}</h2>
+      <section class="prose">
+        <h2>{{ system.name }}</h2>
         <p>{{ system.narrative }}</p>
         <dl class="details">
         {% for fact in system.facts %}
@@ -23,14 +24,14 @@
       </section>
       {% endfor %}
     {% else %}
-    <section class="card prose">
-      <h2 class="eyebrow">Tropical waves and systems</h2>
+    <section class="prose">
+      <h2>Tropical waves and systems</h2>
       <p>{{ systems or "—" }}</p>
     </section>
     {% endif %}
 
-    <section class="card prose">
-      <h2 class="eyebrow">Formation outlook</h2>
+    <section class="prose">
+      <h2>Formation outlook</h2>
       {% if chances %}
       <div class="chances">
         {% for chance in chances %}
@@ -44,13 +45,13 @@
       <p>{{ formation or "—" }}</p>
     </section>
 
-    <section class="card word">
+    <section class="word">
       <dl class="details">
         <dt>Area covered</dt><dd>{{ area or "—" }}</dd>
         <dt>Source</dt><dd>{{ source or "—" }}</dd>
-        <dt>Next update</dt><dd>{{ next_update or "As required" }}</dd>
       </dl>
     </section>
     <p class="note">Guidance summary for Grenada, Carriacou and Petite Martinique. Official tropical cyclone advisories come from the National Hurricane Center and GMS bulletins.</p>
 {% include "guidance.html.j2" %}
+</div>
 {% endblock %}

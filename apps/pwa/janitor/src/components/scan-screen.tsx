@@ -2,7 +2,7 @@
 
 import { BarcodeCamera } from "@barrelsgd/pwa-kit/components/barcode-camera";
 import { useEffect, useRef, useState } from "react";
-import { SECONDARY_BUTTON } from "@/components/buttons";
+import { BackButton, ScreenTitle } from "@/components/screen-parts";
 import { labelToken } from "@/lib/label";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -17,13 +17,19 @@ const CAMERA_TEXT = {
   video: "Camera view for reading an area label",
 } as const;
 
+// One array for good: a new one on each paint would start the camera again.
+const FORMATS = ["qr_code"] as const;
+
 /**
- * The camera for an area label. A label read goes to `onToken` once; the camera
- * stays on screen until the cleaner closes it, so a refused scan never dead-ends.
+ * The camera for an area label, as big as the screen. A label read goes to
+ * `onToken` once; the camera stays until the cleaner goes back, so a refused
+ * scan never dead-ends.
  */
-export function ScanPanel(props: {
+export function ScanScreen(props: {
   readonly busy: boolean;
-  readonly onClose: () => void;
+  /** The next area on the list, so the cleaner knows which door. */
+  readonly next: string | null;
+  readonly onBack: () => void;
   readonly onToken: (token: string) => void;
   readonly problem: Problem | null;
 }) {
@@ -63,41 +69,49 @@ export function ScanPanel(props: {
     }, 3000);
   }
 
+  let line = props.next ? (
+    <p className="text-lg font-semibold">Next: {props.next}</p>
+  ) : null;
+  if (props.busy) {
+    line = (
+      <p className="text-lg font-semibold" role="status">
+        Recording your visit…
+      </p>
+    );
+  } else if (notLabel) {
+    line = (
+      <p className="text-pwa-bad text-lg font-semibold" role="alert">
+        That is not an area label. Scan the label on the area.
+      </p>
+    );
+  } else if (props.problem) {
+    line = (
+      <p className="text-pwa-bad text-lg font-semibold" role="alert">
+        {problemMessage(props.problem)}
+      </p>
+    );
+  }
+
   return (
-    <section
-      aria-labelledby="scan-title"
-      className="bg-pwa-surface flex flex-col gap-3 rounded-xl p-4"
-    >
-      <h3 className="text-lg font-semibold" id="scan-title">
-        Scan an area label
-      </h3>
+    <div className="flex min-h-0 flex-1 flex-col gap-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <BarcodeCamera
-        formats={["qr_code"]}
+        formats={FORMATS}
         onRead={handleRead}
+        screen={{
+          byHand: (
+            <p className="text-lg">
+              Or leave Janitor and open this phone's own camera. Point it at the
+              label and open the link: your visit starts here.
+            </p>
+          ),
+          leading: <BackButton onBack={props.onBack} to="Today" />,
+          light: "Light",
+          retry: "Try the camera again",
+          title: <ScreenTitle>Point at the label by the door</ScreenTitle>,
+        }}
         text={CAMERA_TEXT}
       />
-      {props.busy ? (
-        <p className="text-lg" role="status">
-          Recording your visit…
-        </p>
-      ) : null}
-      {notLabel ? (
-        <p className="text-pwa-bad text-lg" role="alert">
-          That is not an area label. Scan the label on the area.
-        </p>
-      ) : null}
-      {props.problem ? (
-        <p className="text-pwa-bad text-lg" role="alert">
-          {problemMessage(props.problem)}
-        </p>
-      ) : null}
-      <button
-        className={SECONDARY_BUTTON}
-        onClick={props.onClose}
-        type="button"
-      >
-        Close the camera
-      </button>
-    </section>
+      <div className="min-h-14">{line}</div>
+    </div>
   );
 }

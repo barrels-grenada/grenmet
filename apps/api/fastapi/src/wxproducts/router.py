@@ -349,7 +349,11 @@ async def save_product(
     if body.action != "withdraw":
         body.guidance = await guidance.validate(body.guidance)
     snapshot = (
-        await advisory_snapshot.capture(cap_session, session)
+        await advisory_snapshot.capture(
+            cap_session,
+            session,
+            validation.scheduled_issue(body.kind, values_as_dict(body.values)),
+        )
         if body.kind in validation.ADVISORY_KINDS and body.action != "withdraw"
         else None
     )
@@ -520,7 +524,11 @@ async def preview_product(
     body.guidance = await guidance.validate(body.guidance)
     response.headers.update(NO_STORE)
     snapshot = (
-        await advisory_snapshot.capture(cap_session, weather_session)
+        await advisory_snapshot.capture(
+            cap_session,
+            weather_session,
+            validation.scheduled_issue(body.kind, values_as_dict(body.values)),
+        )
         if body.kind in validation.ADVISORY_KINDS
         else None
     )
@@ -578,7 +586,11 @@ async def preview_product_pdf(
     if body.kind not in forecast_pdf.SHEET_KINDS:
         raise ProductValidationError(["PDF preview is not available for this product"])
     snapshot = (
-        await advisory_snapshot.capture(cap_session, weather_session)
+        await advisory_snapshot.capture(
+            cap_session,
+            weather_session,
+            validation.scheduled_issue(body.kind, values_as_dict(body.values)),
+        )
         if body.kind in validation.ADVISORY_KINDS
         else None
     )

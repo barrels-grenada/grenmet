@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { callerFor } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sessionEnded } from "@/lib/problems";
 import type { EndReason, SessionStorageLike } from "@/lib/session";
 import {
   browserLocalStorage,
@@ -151,6 +153,19 @@ describe("JanitorSession refresh", () => {
     expect(countCalls(spy, REFRESH)).toBe(0);
     expect(session.hasSession()).toBe(true);
     expect(reasons).toEqual([]);
+  });
+
+  it("lives on when a call is refused because somebody else is signed in", async () => {
+    const session = sessionWith(null);
+    session.adopt(parseLogin(loginBody({ sessionToken: "second" })));
+    const spy = routeFetch({});
+    const run = vi.fn();
+    await expect(
+      callerFor(session, "somebody-else", sessionEnded).call(run)
+    ).rejects.toThrow();
+    expect(run).not.toHaveBeenCalled();
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(true);
   });
 
   it("returns to sign-in when the server refuses the session", async () => {

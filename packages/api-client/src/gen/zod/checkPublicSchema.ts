@@ -44,6 +44,10 @@ export const checkPublicSchema = z.object({
    */
   check_day: z.union([z.iso.date(), z.null().nullable()]),
   /**
+   * Release Id
+   */
+  release_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * List Version
    */
   list_version: z.int(),

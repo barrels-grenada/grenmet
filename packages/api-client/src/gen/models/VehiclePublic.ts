@@ -24,6 +24,10 @@ export type VehiclePublic = {
   blocked_reason: string | null;
   block_id: string | null;
   blocked_at: string | null;
+  /**
+   * @description The last release of the vehicle. A check sends it back.
+   */
+  release_id: string | null;
   service_due_on: string | null;
   licence_until: string | null;
   insurance_until: string | null;

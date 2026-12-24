@@ -235,9 +235,7 @@ async def test_competing_responses(w: World, other: str) -> None:
         if other == "take-back"
         else w.manager
     )
-    rival = phone(loan_id=reply["loan_id"])
-    if other != "take-back":
-        rival["offer_id"] = reply["offer_id"]
+    rival = await (w.loan(path) if other == "take-back" else w.offer(path))
     pending = asyncio.gather(
         w.client.post(
             API + path + "/accept", headers=headers_for(w.manager, w.org), json=reply

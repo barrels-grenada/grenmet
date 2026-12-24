@@ -19,6 +19,10 @@ export type KeyPublic = {
   vehicle_id: string | null;
   status: KeyStatus;
   loan_id: string | null;
+  /**
+   * @description Changes each time the key moves. The next step sends it back.
+   */
+  custody_id: string | null;
   offered_to: string | null;
   offered_at: string | null;
   offer_id: string | null;

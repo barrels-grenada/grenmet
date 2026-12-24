@@ -239,7 +239,7 @@ async def withdraw_key_offer(
     responses=WRITE_ERRORS,
 )
 async def taken_back_key(
-    *, session: SessionDep, org: deps.TakeBack, key_id: UUID, body: s.TakeBack
+    *, session: SessionDep, org: deps.TakeBack, key_id: UUID, body: s.Custody
 ) -> Any:
     result = await keys.move(session, org, key_id, "taken_back", body)
     await session.commit()
@@ -273,7 +273,7 @@ async def reported_lost_key(
     responses=WRITE_ERRORS,
 )
 async def found_key(
-    *, session: SessionDep, org: deps.Lost, key_id: UUID, body: s.KeyStep
+    *, session: SessionDep, org: deps.Lost, key_id: UUID, body: s.Custody
 ) -> Any:
     result = await keys.move(session, org, key_id, "found", body)
     await session.commit()

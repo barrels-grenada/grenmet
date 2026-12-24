@@ -53,6 +53,11 @@ export const vehiclePublicSchema = z.object({
    */
   blocked_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Release Id
+   * The last release of the vehicle. A check sends it back.
+   */
+  release_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * Service Due On
    */
   service_due_on: z.union([z.iso.date(), z.null().nullable()]),

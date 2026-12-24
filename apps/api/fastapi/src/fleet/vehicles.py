@@ -27,7 +27,6 @@ def driving(org: str, today: date) -> Select[Any]:
             VehicleCheck.vehicle_id,
             VehicleCheck.checked_by,
             VehicleCheck.effective_at,
-            VehicleCheck.received_at,
             VehicleCheck.result,
         )
         .join(
@@ -40,13 +39,8 @@ def driving(org: str, today: date) -> Select[Any]:
         .where(
             VehicleCheck.organisation_id == org,
             VehicleCheck.check_day == today,
-            or_(
-                Vehicle.released_at.is_(None),
-                and_(
-                    VehicleCheck.effective_at > Vehicle.released_at,
-                    VehicleCheck.received_at > Vehicle.released_at,
-                ),
-            ),
+            # Not a comparison of times: the clock of a phone can be ahead or behind.
+            VehicleCheck.release_id.is_not_distinct_from(Vehicle.release_id),
         )
         .distinct(VehicleCheck.vehicle_id)
         .order_by(
@@ -296,6 +290,8 @@ async def move(
         entry.request_hash = receipt.request_hash
         entry.client_key = body.client_key
         entry.client_time = body.client_time
+    if action == "released":
+        vehicle.release_id = entry.id
     session.add(entry)
     await session.flush()
     return entry

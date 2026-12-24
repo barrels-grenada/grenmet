@@ -36,6 +36,7 @@ export type CheckPublic = {
    */
   effective_at: string;
   check_day: string | null;
+  release_id: string | null;
   list_version: number;
   odometer_km: number | null;
   odometer_corrected: boolean;

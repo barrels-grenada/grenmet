@@ -11,8 +11,8 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { Custody } from "../models/Custody.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
-import type { TakeBack } from "../models/TakeBack.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetTakenBackKeyResponses = {
@@ -33,7 +33,7 @@ type FleetTakenBackKeyResponses = {
 export function fleetTakenBackKey<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: TakeBack;
+      body: Custody;
       path: {
         key_id: string;
       };

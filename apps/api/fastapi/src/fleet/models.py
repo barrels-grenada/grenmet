@@ -50,6 +50,8 @@ class Vehicle(Base):
     block_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
     blocked_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
     released_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
+    #: The event of the last release. A check names the one it was made against.
+    release_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
     service_due_on: Mapped[date | None] = mapped_column(sa.Date())
     licence_until: Mapped[date | None] = mapped_column(sa.Date())
     insurance_until: Mapped[date | None] = mapped_column(sa.Date())
@@ -109,6 +111,8 @@ class Key(Base):
     signed_out_by: Mapped[UUID | None] = mapped_column(sa.Uuid())
     loan_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
     reminded_due: Mapped[datetime | None] = mapped_column(sa.DateTime())
+    #: The event that last moved the key. A handover keeps the loan and changes this.
+    custody_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
 
 
 class KeyEvent(Base):
@@ -239,6 +243,7 @@ class VehicleCheck(Base):
     request_hash: Mapped[str] = mapped_column(sa.String(64))
     client_time: Mapped[datetime] = mapped_column(sa.DateTime())
     list_version: Mapped[int] = mapped_column(sa.Integer())
+    release_id: Mapped[UUID | None] = mapped_column(sa.Uuid())
     odometer_km: Mapped[int | None] = mapped_column(sa.Integer())
     odometer_corrected: Mapped[bool] = mapped_column(sa.Boolean())
     note: Mapped[str | None] = mapped_column(sa.Text())

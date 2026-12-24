@@ -19,6 +19,10 @@ from . import schemas as s
 from .models import Key, KeyEvent
 from .transitions import Conflict
 
+#: Every step after which another person or place has the key.
+MOVES = ("signed_out", "handed_over", "taken_back", "reported_lost", "found")
+MOVED_ON = "This key changed hands meanwhile. Open the key again."
+
 
 async def search(
     session: AsyncSession,
@@ -64,6 +68,7 @@ async def search(
         case((visible, Key.offer_id)).label("offer_id"),
         func.coalesce(incoming, False).label("offered_to_me"),
         case((Key.status == "out", Key.loan_id)).label("loan_id"),
+        Key.custody_id,
         Key.out_since,
         Key.due_back_at,
         Key.signed_out_by,
@@ -227,12 +232,12 @@ async def _issue(
             raise AuthorizationError(
                 "Only the keys office can do this. You can offer a key you hold to a colleague."
             )
-        elif body.loan_id is None:
+        elif body.custody_id is None:
             raise AppValidationError(
-                "The page did not say which loan it means. Open the key again."
+                "The page did not say who has the key. Open the key again."
             )
-        if body.loan_id is not None and body.loan_id != key.loan_id:
-            raise Conflict("This loan has ended meanwhile. Open the key again.")
+        if body.custody_id is not None and body.custody_id != key.custody_id:
+            raise Conflict(MOVED_ON)
         if (body.holder_user_id, body.holder_name, body.holder_company) == (
             key.holder_user_id,
             key.holder_name,
@@ -305,10 +310,9 @@ async def move(
             )
     key = await _lock_key(session, org, key_id, action)
     actor = org.user.id
-    if (
-        isinstance(body, (s.Loss, s.TakeBack, s.OfferReply))
-        and body.loan_id != key.loan_id
-    ):
+    if isinstance(body, (s.Loss, s.Custody)) and body.custody_id != key.custody_id:
+        raise Conflict(MOVED_ON)
+    if isinstance(body, s.OfferReply) and body.loan_id != key.loan_id:
         raise Conflict("This loan has ended meanwhile. Open the key again.")
     if (
         isinstance(body, s.OfferReply)
@@ -349,6 +353,8 @@ async def move(
         entry.request_hash = receipt.request_hash
         entry.client_key = body.client_key
         entry.client_time = body.client_time
+    if action in MOVES:
+        key.custody_id = entry.id
     session.add(entry)
     await session.flush()
     notice = None

@@ -1609,7 +1609,7 @@ async def fleet_out(w: World) -> Params:
         f"/fleet/org/keys/{params['key_id']}/sign-out",
         fleet_phone(holder_user_id=str(w.a.owner.id)),
     )
-    return params | {"loan_id": entry["loan_id"]}
+    return params | {"custody_id": entry["id"]}
 
 
 async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
@@ -1627,11 +1627,11 @@ async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
 
 
 def fleet_loan(params: Params) -> dict[str, Any]:
-    return fleet_phone(loan_id=params["loan_id"])
+    return fleet_phone(custody_id=params["custody_id"])
 
 
 def fleet_answer(params: Params) -> dict[str, Any]:
-    return fleet_loan(params) | {"offer_id": params["offer_id"]}
+    return fleet_phone(loan_id=params["loan_id"], offer_id=params["offer_id"])
 
 
 async def fleet_outgoing(w: World) -> Params:
@@ -1640,12 +1640,12 @@ async def fleet_outgoing(w: World) -> Params:
 
 async def fleet_lost(w: World) -> Params:
     params = await fleet_key(w)
-    await _made(
+    entry = await _made(
         w,
         f"/fleet/org/keys/{params['key_id']}/lost",
-        fleet_phone(loan_id=None, reason="Missing."),
+        fleet_phone(custody_id=None, reason="Missing."),
     )
-    return params
+    return params | {"custody_id": entry["id"]}
 
 
 async def fleet_vehicle(w: World) -> Params:
@@ -1688,6 +1688,7 @@ def fleet_check(_params: Params) -> dict[str, Any]:
     current = LISTS["car"][-1]
     return fleet_phone(
         list_version=current.version,
+        release_id=None,
         answers=[{"key": point.key, "answer": "ok"} for point in current.points],
     )
 
@@ -2548,9 +2549,9 @@ CASES: list[Case] = [
         "POST",
         "/fleet/org/keys/{key_id}/lost",
         fleet_key,
-        fleet_phone(loan_id=None, reason="Stop"),
+        fleet_phone(custody_id=None, reason="Stop"),
     ),
-    Case("POST", "/fleet/org/keys/{key_id}/found", fleet_lost, fleet_phone()),
+    Case("POST", "/fleet/org/keys/{key_id}/found", fleet_lost, fleet_loan),
     Case("POST", "/fleet/org/keys/{key_id}/retire", fleet_key, {"reason": "End"}),
     Case("GET", "/fleet/org/vehicles/{vehicle_id}", fleet_vehicle),
     Case(

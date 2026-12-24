@@ -6,9 +6,9 @@
 import * as z from "zod";
 
 /**
- * TakeBack
+ * Custody
  */
-export const takeBackSchema = z.strictObject({
+export const custodySchema = z.strictObject({
   /**
    * Client Key
    */
@@ -24,7 +24,8 @@ export const takeBackSchema = z.strictObject({
     .union([z.string().max(2000).regex(/\S/), z.null().nullable()])
     .optional(),
   /**
-   * Loan Id
+   * Custody Id
+   * As the key showed it. After any later move of the key the answer is 409.
    */
-  loan_id: z.uuid(),
+  custody_id: z.uuid(),
 });

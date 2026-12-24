@@ -53,10 +53,12 @@ changes the link, note or what the key opens. An unchanged patch adds no history
 Do not write what a key opens in its note. Anyone with `fleet.keys.write` can
 update `opens`. The response hides it unless the writer has the separate grant.
 
-Send the `loan_id` from the key when returning it, reporting a loss, handing
-it over at the desk or answering or withdrawing an offer. Send null for a loss
-from storage. A different loan returns 409. A holder can also include the loan
-ID when making an offer.
+A key shows a `custody_id`, which changes each time the key moves: sign-out,
+handover, return, loss and recovery. Send it back when returning the key, handing
+it over at the desk, or reporting it lost or found. Send null for the loss of a key
+that never moved. When the key moved meanwhile the answer is 409. A holder can also
+include it when making an offer. Answering or withdrawing an offer takes the
+`loan_id` and the `offer_id`.
 
 - `GET /keys` filters by `status`, `vehicle_id`, `overdue`, `left` and a literal
   number search in `q`. `left=true` includes outstanding keys of former members,
@@ -113,8 +115,10 @@ in service or blocked. `GET /vehicles/{vehicle_id}` shows the same advice.
 A block, retirement, expired licence or insurance, or a failed latest check
 today gives `no`. Otherwise a missing check gives `check_first`, and a pass
 or minor fault gives `yes`. An empty date has no effect. Overdue service
-is a separate flag. After release only a check both made and received
-after the release counts, whatever the earlier result. All checks stay in history.
+is a separate flag. A vehicle shows the `release_id` of its last release, and a
+check sends back the one it was made against (null when there is none). Only a check
+with the present `release_id` counts, whatever the clock of the phone says. All
+checks stay in history.
 
 Use `PATCH /vehicles/{vehicle_id}` to change `name`, `home_place`, `registration`,
 `asset_code` or the three dates. The first two must have a value when supplied.
@@ -123,7 +127,7 @@ subroute records one `changed` event without values for detail edits, plus
 old and new values for each changed date, blocks, releases and retirement.
 
 Under `/vehicles/{vehicle_id}`, read `check-list` and post to `checks` with
-`list_version` and one answer per point. Send the point's `key` and an
+`list_version`, `release_id` and one answer per point. Send the point's `key` and an
 `answer` of `ok`, `fault` or `not_applicable`. The last two require a
 `remark`. Only optional points can be skipped. Version 1 includes the first-aid
 kit. Tractors and other vehicles may lack a windscreen, seat belts, mirrors

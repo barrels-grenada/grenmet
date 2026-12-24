@@ -106016,7 +106016,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TakeBack"
+                "$ref": "#/components/schemas/Custody"
               }
             }
           }
@@ -106270,7 +106270,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/KeyStep"
+                "$ref": "#/components/schemas/Custody"
               }
             }
           }
@@ -160924,6 +160924,18 @@
             ],
             "title": "Check Day"
           },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id"
+          },
           "list_version": {
             "type": "integer",
             "title": "List Version"
@@ -160975,6 +160987,7 @@
           "received_at",
           "effective_at",
           "check_day",
+          "release_id",
           "list_version",
           "odometer_km",
           "odometer_corrected",
@@ -160995,6 +161008,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Client Time"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id",
+            "description": "The release_id the vehicle showed when the check was made. A check made before a later release stays in the history and does not count."
           },
           "list_version": {
             "type": "integer",
@@ -161048,6 +161074,7 @@
         "required": [
           "client_key",
           "client_time",
+          "release_id",
           "list_version",
           "answers"
         ],
@@ -163920,6 +163947,47 @@
         ],
         "title": "CurrentOrganisationPublic",
         "description": "The organisation resolved from ``X-Barrels-Organisation`` and the caller's role."
+      },
+      "Custody": {
+        "properties": {
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Client Time"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "custody_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Custody Id",
+            "description": "As the key showed it. After any later move of the key the answer is 409."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_key",
+          "client_time",
+          "custody_id"
+        ],
+        "title": "Custody"
       },
       "CustomerCreate": {
         "properties": {
@@ -172086,7 +172154,7 @@
             ],
             "title": "Due Back At"
           },
-          "loan_id": {
+          "custody_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -172096,7 +172164,7 @@
                 "type": "null"
               }
             ],
-            "title": "Loan Id",
+            "title": "Custody Id",
             "description": "Required for a direct handover at the desk."
           }
         },
@@ -178362,6 +178430,19 @@
             ],
             "title": "Loan Id"
           },
+          "custody_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custody Id",
+            "description": "Changes each time the key moves. The next step sends it back."
+          },
           "offered_to": {
             "anyOf": [
               {
@@ -178463,6 +178544,7 @@
           "vehicle_id",
           "status",
           "loan_id",
+          "custody_id",
           "offered_to",
           "offered_at",
           "offer_id",
@@ -178484,40 +178566,6 @@
           "lost",
           "retired"
         ]
-      },
-      "KeyStep": {
-        "properties": {
-          "client_key": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Client Key"
-          },
-          "client_time": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Client Time"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "client_key",
-          "client_time"
-        ],
-        "title": "KeyStep"
       },
       "Kind": {
         "type": "string",
@@ -180298,7 +180346,7 @@
             "pattern": "\\S",
             "title": "Reason"
           },
-          "loan_id": {
+          "custody_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -180308,7 +180356,8 @@
                 "type": "null"
               }
             ],
-            "title": "Loan Id"
+            "title": "Custody Id",
+            "description": "As the key showed it; null for a key that never moved."
           }
         },
         "additionalProperties": false,
@@ -180317,7 +180366,7 @@
           "client_key",
           "client_time",
           "reason",
-          "loan_id"
+          "custody_id"
         ],
         "title": "Loss"
       },
@@ -220569,46 +220618,6 @@
         ],
         "title": "TafWeatherScore"
       },
-      "TakeBack": {
-        "properties": {
-          "client_key": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Client Key"
-          },
-          "client_time": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Client Time"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "loan_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Loan Id"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "client_key",
-          "client_time",
-          "loan_id"
-        ],
-        "title": "TakeBack"
-      },
       "TaskCreate": {
         "properties": {
           "activity": {
@@ -230547,6 +230556,19 @@
             ],
             "title": "Blocked At"
           },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id",
+            "description": "The last release of the vehicle. A check sends it back."
+          },
           "service_due_on": {
             "anyOf": [
               {
@@ -230645,6 +230667,7 @@
           "blocked_reason",
           "block_id",
           "blocked_at",
+          "release_id",
           "service_due_on",
           "licence_until",
           "insurance_until",

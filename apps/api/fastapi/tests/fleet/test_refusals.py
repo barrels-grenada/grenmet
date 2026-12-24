@@ -37,18 +37,20 @@ def test_every_refusal_gives_a_reason_and_a_next_step() -> None:
 
 async def test_key_refusals(w: World) -> None:
     path = await w.key()
-    refused = await w.call(path + "/take-back", phone(loan_id=None), code=422)
+    refused = await w.call(path + "/take-back", phone(custody_id=None), code=422)
     assert refused
     await w.call(path + "/sign-out", phone(**GUEST))
     refused = await w.call(path + "/sign-out", phone(**GUEST), code=409)
     assert refused["detail"] == (
         "This key is already signed out. Take it back first, or hand it over."
     )
-    old = (await w.call(path))["loan_id"]
-    await w.call(path + "/take-back", phone(loan_id=old))
+    old = (await w.call(path))["custody_id"]
+    await w.call(path + "/take-back", phone(custody_id=old))
     await w.call(path + "/sign-out", phone(**GUEST))
-    refused = await w.call(path + "/take-back", phone(loan_id=old), code=409)
-    assert refused["detail"] == "This loan has ended meanwhile. Open the key again."
+    refused = await w.call(path + "/take-back", phone(custody_id=old), code=409)
+    assert refused["detail"] == (
+        "This key changed hands meanwhile. Open the key again."
+    )
 
 
 async def test_release_refusals(w: World) -> None:

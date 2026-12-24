@@ -75,7 +75,8 @@ class World:
         return f"/keys/{(await self.call('/keys', KEY, code=201))['id']}"
 
     async def loan(self, path: str, **fields: object) -> dict[str, Any]:
-        return phone(loan_id=(await self.call(path))["loan_id"], **fields)
+        """A step on the key as the page shows it now."""
+        return phone(custody_id=(await self.call(path))["custody_id"], **fields)
 
     async def offer(self, path: str) -> dict[str, Any]:
         """An answer to the offer the page shows now (any id when it shows none)."""
@@ -95,6 +96,7 @@ class World:
         return (
             phone(
                 list_version=points["version"],
+                release_id=(await self.call(path))["release_id"],
                 answers=[{"key": p["key"], "answer": "ok"} for p in points["points"]],
             )
             | changes

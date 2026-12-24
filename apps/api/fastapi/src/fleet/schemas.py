@@ -103,7 +103,9 @@ class PhoneReason(Phone):
 
 
 class Loss(PhoneReason):
-    loan_id: UUID | None
+    custody_id: UUID | None = Field(
+        description="As the key showed it; null for a key that never moved."
+    )
 
 
 class Release(Phone):
@@ -114,8 +116,10 @@ class KeyStep(Phone):
     note: Note | None = None
 
 
-class TakeBack(KeyStep):
-    loan_id: UUID
+class Custody(KeyStep):
+    custody_id: UUID = Field(
+        description="As the key showed it. After any later move of the key the answer is 409."
+    )
 
 
 class Issue(KeyStep):
@@ -137,7 +141,7 @@ class Issue(KeyStep):
 
 
 class HandOver(Issue):
-    loan_id: UUID | None = Field(
+    custody_id: UUID | None = Field(
         default=None, description="Required for a direct handover at the desk."
     )
 
@@ -166,6 +170,9 @@ class KeyPublic(Holder):
     vehicle_id: UUID | None
     status: KeyStatus
     loan_id: UUID | None
+    custody_id: UUID | None = Field(
+        description="Changes each time the key moves. The next step sends it back."
+    )
     offered_to: UUID | None
     offered_at: UtcDateTime | None
     offer_id: UUID | None
@@ -244,6 +251,9 @@ class VehiclePublic(Public):
     blocked_reason: str | None
     block_id: UUID | None
     blocked_at: UtcDateTime | None
+    release_id: UUID | None = Field(
+        description="The last release of the vehicle. A check sends it back."
+    )
     service_due_on: date | None
     licence_until: date | None
     insurance_until: date | None
@@ -288,6 +298,10 @@ class Answer(Input):
 
 
 class CheckSend(Phone):
+    release_id: UUID | None = Field(
+        description="The release_id the vehicle showed when the check was made. "
+        "A check made before a later release stays in the history and does not count."
+    )
     list_version: int = Field(ge=1, le=2147483647)
     odometer_km: int | None = Field(default=None, ge=0, le=2147483647)
     odometer_corrected: bool = False
@@ -304,6 +318,7 @@ class CheckPublic(Public):
     received_at: UtcDateTime
     effective_at: UtcDateTime
     check_day: date | None
+    release_id: UUID | None
     list_version: int
     odometer_km: int | None
     odometer_corrected: bool

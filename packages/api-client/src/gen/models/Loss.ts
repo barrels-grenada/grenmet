@@ -17,5 +17,8 @@ export type Loss = {
    * @pattern \S
    */
   reason: string;
-  loan_id: string | null;
+  /**
+   * @description As the key showed it; null for a key that never moved.
+   */
+  custody_id: string | null;
 };

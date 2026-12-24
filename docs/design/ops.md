@@ -185,6 +185,11 @@ it waits for text that is not saved yet.
    - *Steps:* only those the person may take. A release sends the block that was read;
      while a safety fault is open the page says so instead of showing the button. The
      sentences of a refusal are FastAPI's: they name the next step.
+   - *Faults (`.../faults`):* for the workshop, by vehicle, those that stop a vehicle
+     first. Repair and work order are on the vehicle's page; the request for an order
+     takes vehicle, point and remark along by itself.
+   - *Details (`.../new`, `.../<id>/edit`):* places in use are offered to pick from. A
+     change sends only the fields that differ from what the form showed.
 
 ## States
 

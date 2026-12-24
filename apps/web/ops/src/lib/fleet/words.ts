@@ -59,3 +59,17 @@ export const EVENT_WORDS: Record<VehicleEventPublic["action"], string> = {
   released: "Released",
   retired: "Retired",
 };
+
+/** The states of the work order of a fault, as the fault knows them. */
+export const ORDER_WORDS: Record<string, string> = {
+  assigned: "given to somebody",
+  cancelled: "cancelled",
+  closed: "closed",
+  done: "done",
+  in_progress: "under way",
+  not_asked: "not asked for",
+  open: "open",
+  refused: "refused",
+  requested: "asked for, no answer yet",
+  waiting: "waiting",
+};

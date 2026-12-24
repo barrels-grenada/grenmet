@@ -64,6 +64,12 @@ async def test_records_carry_names(w: World) -> None:
         "Ada Example",
         None,
     )
+    assert fault["point_label"] is None
+    failed = await w.check(car)
+    failed["answers"][0] |= {"answer": "fault", "remark": "Worn"}
+    await w.call(car + "/checks", failed, by=w.driver, code=201)
+    points = {row["point_label"] for row in (await w.call("/defects"))["data"]}
+    assert points == {None, "Tyres"}
     key = await w.key()
     await w.call(
         key + "/sign-out", phone(holder_user_id=str(w.driver.id)), by=w.manager

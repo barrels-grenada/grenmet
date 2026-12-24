@@ -1,4 +1,4 @@
-import type { Answer } from "@barrelsgd/api-client";
+import type { Answer, VehicleChange } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { requestId, STALE_FORM } from "@/lib/once";
 
@@ -105,3 +105,81 @@ export const faultSchema = z.object({
     .enum(["yes", "no"], "Choose whether it is still safe to drive")
     .transform((safe) => safe === "no"),
 });
+
+const fault = z.uuid(STALE_FORM);
+
+export const repairSchema = z.object({
+  fault,
+  note: words("Say what was repaired"),
+});
+
+export const orderSchema = z.object({ fault });
+
+export const retireSchema = z.object({
+  reason: words("Say why it is retired"),
+});
+
+const required = (missing: string, most: number) =>
+  z
+    .string(missing)
+    .trim()
+    .min(1, missing)
+    .max(most, `Keep it to ${most} characters`);
+const orNull = (most: number) =>
+  z
+    .string()
+    .trim()
+    .max(most, `Keep it to ${most} characters`)
+    .optional()
+    .transform((given) => given || null);
+const day = z
+  .union([z.literal(""), z.iso.date()], { error: "Choose a date" })
+  .optional()
+  .transform((given) => given || null);
+
+const details = {
+  asset_code: orNull(100),
+  home_place: required("Say where the vehicle belongs", 160),
+  insurance_until: day,
+  licence_until: day,
+  name: required("Give the vehicle a name", 160),
+  registration: orNull(80),
+  service_due_on: day,
+};
+
+export const newVehicleSchema = z.object({
+  ...details,
+  kind: z.enum(
+    [
+      "bus",
+      "car",
+      "fire_vehicle",
+      "motorcycle",
+      "other",
+      "tractor",
+      "trailer",
+      "truck",
+      "van",
+    ],
+    "Choose the kind of vehicle"
+  ),
+  number: required("Give the vehicle its number", 40),
+});
+
+/** Beside each field: what the page showed, so only a change is sent. */
+export const SHOWN_FIELD = "shown.";
+
+export const changeSchema = z
+  .looseObject(details)
+  .transform((form, context) => {
+    const changed = Object.entries(details).flatMap(([field, schema]) => {
+      const now = form[field];
+      const shown = schema.safeParse(form[`${SHOWN_FIELD}${field}`]).data;
+      return now === (shown ?? null) ? [] : [[field, now]];
+    });
+    if (changed.length === 0) {
+      context.addIssue({ code: "custom", message: "Nothing was changed yet." });
+      return z.NEVER;
+    }
+    return Object.fromEntries(changed) as Partial<VehicleChange>;
+  });

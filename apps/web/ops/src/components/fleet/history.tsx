@@ -4,10 +4,12 @@ import type {
   Point,
   VehicleEventPublic,
 } from "@barrelsgd/api-client";
+import { AskForOrder, Repair } from "@/components/fleet/steps";
 import {
   ANSWER_WORDS,
   DATE_WORDS,
   EVENT_WORDS,
+  ORDER_WORDS,
   RESULT_WORDS,
 } from "@/lib/fleet/words";
 import { shortDay, when } from "@/lib/report-format";
@@ -19,27 +21,55 @@ const day = (value: string | null) => (value ? shortDay(value) : "no date");
 export const labelOf = (points: Point[], key: string) =>
   points.find((point) => point.key === key)?.label ?? key;
 
+/** The states of a request that may be made again (`fleet/work_orders.py`). */
+const MAY_ASK: ReadonlySet<string> = new Set([
+  "not_asked",
+  "refused",
+  "cancelled",
+]);
+
+function orderOf(fault: DefectPublic): string {
+  const words = Object.hasOwn(ORDER_WORDS, fault.work_order_status)
+    ? ORDER_WORDS[fault.work_order_status]
+    : fault.work_order_status;
+  return fault.work_order_number
+    ? `Work order ${fault.work_order_number}: ${words}`
+    : `Work order: ${words}`;
+}
+
 export function Faults({
+  api,
+  can,
   faults,
-  points,
-}: Readonly<{ faults: DefectPublic[]; points: Point[] }>) {
+}: Readonly<{
+  api: string;
+  can: ReadonlySet<string>;
+  faults: DefectPublic[];
+}>) {
   if (faults.length === 0) return <p>No fault is open.</p>;
   return (
     <ul className="divide-y">
       {faults.map((fault) => (
         <li className="space-y-1 py-4" key={fault.id}>
           <p className="font-medium break-words">
-            {fault.point ? labelOf(points, fault.point) : "Reported fault"}
+            {fault.point_label ?? "Reported fault"}
             {fault.safety ? " (stops the vehicle)" : ""}
           </p>
           <p className="break-words whitespace-pre-wrap">{fault.note}</p>
           <p className="text-muted-foreground">
             Reported {when(fault.reported_at)}
             {by(fault.reported_by_name)}
-            {fault.work_order_number
-              ? `, work order ${fault.work_order_number}`
-              : ""}
           </p>
+          <p className="text-muted-foreground">{orderOf(fault)}</p>
+          <div className="flex flex-wrap items-start gap-3 pt-2">
+            {can.has("fleet.defects.order") &&
+            MAY_ASK.has(fault.work_order_status) ? (
+              <AskForOrder api={api} fault={fault.id} />
+            ) : null}
+            {can.has("fleet.defects.repair") ? (
+              <Repair api={api} fault={fault.id} />
+            ) : null}
+          </div>
         </li>
       ))}
     </ul>

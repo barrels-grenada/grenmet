@@ -366,6 +366,9 @@ class DefectReportPublic(Public):
     vehicle_id: UUID
     safety: bool
     point: str | None
+    point_label: str | None = Field(
+        description="The words of the point. Null for a fault reported by hand."
+    )
     reported_by: UUID
     reported_by_name: Name = None
     reported_at: UtcDateTime

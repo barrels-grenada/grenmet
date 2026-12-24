@@ -2,7 +2,7 @@ import type { DefectPublic, VehiclePublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { Drive } from "@/components/fleet/drive";
 import { Checks, Events, Faults } from "@/components/fleet/history";
-import { Block, Release, ReportFault } from "@/components/fleet/steps";
+import { Block, Release, ReportFault, Retire } from "@/components/fleet/steps";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
 import { loadVehicle, VEHICLE_CONFLICT } from "@/lib/fleet/data";
 import { DATE_WORDS, KIND_WORDS } from "@/lib/fleet/words";
@@ -27,7 +27,7 @@ function Details({ vehicle }: { vehicle: VehiclePublic }) {
     ]),
   ];
   return (
-    <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
       {rows.map(([name, value]) => (
         <div className="contents" key={name}>
           <dt className="text-muted-foreground">{name}</dt>
@@ -86,6 +86,12 @@ function Steps({
           vehicle={vehicle}
         />
       ) : null}
+      {can.has("fleet.vehicles.write") ? (
+        <a className={LINK} href={`${page}/edit`}>
+          Change details and dates
+        </a>
+      ) : null}
+      {can.has("fleet.vehicles.retire") ? <Retire api={api} /> : null}
     </div>
   );
 }
@@ -109,7 +115,10 @@ export default async function VehiclePage({
       words={{
         "vehicle-block": conflict,
         "vehicle-fault": conflict,
+        "vehicle-order": conflict,
         "vehicle-release": conflict,
+        "vehicle-repair": conflict,
+        "vehicle-retire": conflict,
       }}
     >
       {({ can, checks, events, faults, list, vehicle }) => (
@@ -129,7 +138,11 @@ export default async function VehiclePage({
           <Steps can={can} faults={faults} org={org} vehicle={vehicle} />
           {faults ? (
             <Part title="Open faults">
-              <Faults faults={faults} points={list.points} />
+              <Faults
+                api={`/api/org${base}/${encodeURIComponent(id)}`}
+                can={can}
+                faults={faults}
+              />
             </Part>
           ) : null}
           <Part title="Details">

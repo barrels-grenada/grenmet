@@ -112,6 +112,18 @@ export default async function VehiclesPage({
             </p>
           </header>
           <Search base={base} q={q} />
+          <div className="flex flex-wrap gap-3">
+            {can.has("fleet.defects.read") ? (
+              <a className={LINK} href={`${base}/faults`}>
+                Open faults
+              </a>
+            ) : null}
+            {can.has("fleet.vehicles.write") ? (
+              <a className={LINK} href={`${base}/new`}>
+                Add a vehicle
+              </a>
+            ) : null}
+          </div>
           {count === 0 && !q ? <p>No vehicle is registered yet.</p> : null}
           {count > vehicles.length ? (
             <p>

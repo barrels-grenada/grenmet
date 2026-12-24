@@ -78,6 +78,79 @@ export function Block({ api }: Readonly<{ api: string }>) {
   );
 }
 
+export function Retire({ api }: Readonly<{ api: string }>) {
+  return (
+    <details>
+      <summary className={SUMMARY}>Retire the vehicle</summary>
+      <KeptForm action={`${api}/retire`} className={CARD}>
+        <p>
+          A retired vehicle cannot come back, and its number stays taken. Its
+          history can still be read.
+        </p>
+        <label className="block">
+          Why it is retired
+          <textarea
+            className={FIELD}
+            maxLength={LONGEST}
+            name="reason"
+            required
+            rows={2}
+          />
+        </label>
+        <button className={BUTTON} type="submit">
+          Retire it for good
+        </button>
+      </KeptForm>
+    </details>
+  );
+}
+
+export function Repair({
+  api,
+  fault,
+}: Readonly<{ api: string; fault: string }>) {
+  return (
+    <details>
+      <summary className={SUMMARY}>Record the repair</summary>
+      <KeptForm action={`${api}/repair`} className={CARD}>
+        <input name="fault" type="hidden" value={fault} />
+        <label className="block">
+          What was repaired
+          <textarea
+            className={FIELD}
+            maxLength={LONGEST}
+            name="note"
+            required
+            rows={2}
+          />
+        </label>
+        <p>
+          You are recorded as the person who repaired it. Somebody else releases
+          the vehicle.
+        </p>
+        <button className={BUTTON} type="submit">
+          Save the repair
+        </button>
+      </KeptForm>
+    </details>
+  );
+}
+
+/** Vehicle, point and remark go along by themselves. */
+export function AskForOrder({
+  api,
+  fault,
+}: Readonly<{ api: string; fault: string }>) {
+  return (
+    <KeptForm action={`${api}/order`}>
+      <input name="fault" type="hidden" value={fault} />
+      <button className={LINK} type="submit">
+        Ask for a work order
+      </button>
+    </KeptForm>
+  );
+}
+
 /** A release names the block that was read here; somebody who repaired it is refused. */
 export function Release({
   api,

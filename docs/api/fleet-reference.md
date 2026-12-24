@@ -162,7 +162,8 @@ release the vehicle (409): complete or cancel the order first.
 
 ## Defects and messages
 
-`GET /defects` filters by `open`, `safety` and `vehicle_id`. Post a note to
+`GET /defects` filters by `open`, `safety` and `vehicle_id`, and gives the words of the
+point in `point_label`. Post a note to
 `/defects/{defect_id}/repair` to record a repair. The `work-order` subroute
 requests an order, including after a refusal or cancellation. Safety defects request one
 automatically. When work orders are unavailable a manual request returns

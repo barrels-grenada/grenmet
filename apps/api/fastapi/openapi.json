@@ -165440,6 +165440,18 @@
             ],
             "title": "Point"
           },
+          "point_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Label",
+            "description": "The words of the point. Null for a fault reported by hand."
+          },
           "reported_by": {
             "type": "string",
             "format": "uuid",
@@ -165655,6 +165667,7 @@
           "vehicle_id",
           "safety",
           "point",
+          "point_label",
           "reported_by",
           "reported_at",
           "note",
@@ -165702,6 +165715,18 @@
               }
             ],
             "title": "Point"
+          },
+          "point_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Label",
+            "description": "The words of the point. Null for a fault reported by hand."
           },
           "reported_by": {
             "type": "string",
@@ -165772,6 +165797,7 @@
           "vehicle_id",
           "safety",
           "point",
+          "point_label",
           "reported_by",
           "reported_at",
           "note",

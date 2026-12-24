@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkSchema, faultSchema } from "./inputs";
+import {
+  changeSchema,
+  checkSchema,
+  faultSchema,
+  newVehicleSchema,
+} from "./inputs";
 
 const REQUEST = "7f0a3f5e-0d64-4f6c-9a51-2f1f0b6a3c11";
 const form = {
@@ -50,4 +55,43 @@ it("reads 'not safe to drive' as a safety fault, and assumes neither", () => {
   expect(faultSchema.parse({ ...fault, safety: "no" }).safety).toBe(true);
   expect(faultSchema.parse({ ...fault, safety: "yes" }).safety).toBe(false);
   expect(faultSchema.safeParse(fault).success).toBe(false);
+});
+
+describe("the details of a vehicle", () => {
+  const shown = {
+    asset_code: "",
+    home_place: "Depot",
+    insurance_until: "",
+    licence_until: "2027-03-01",
+    name: "Crew truck",
+    registration: "P 1",
+    service_due_on: "",
+  };
+  const form = {
+    ...shown,
+    ...Object.fromEntries(
+      Object.entries(shown).map(([field, value]) => [`shown.${field}`, value])
+    ),
+  };
+
+  it("sends only what was changed, and null for what was emptied", () => {
+    const changed = { ...form, name: " Crew ", registration: "" };
+    expect(changeSchema.parse(changed)).toEqual({
+      name: "Crew",
+      registration: null,
+    });
+  });
+
+  it("sends nothing when nothing was changed", () => {
+    expect(changeSchema.safeParse(form).success).toBe(false);
+  });
+
+  it("asks for the kind", () => {
+    const result = newVehicleSchema.safeParse({
+      ...shown,
+      kind: "",
+      number: "Truck 2",
+    });
+    expect(result.error?.issues[0]?.message).toBe("Choose the kind of vehicle");
+  });
 });

@@ -3,9 +3,11 @@ import "server-only";
 import {
   checkListSchema,
   checkPublicSchema,
+  defectPublicSchema,
   defectReportPublicSchema,
   fleetBlockVehicle,
   fleetCheckList,
+  fleetCreateVehicle,
   fleetGetMe,
   fleetGetVehicle,
   fleetListChecks,
@@ -13,9 +15,13 @@ import {
   fleetListVehicles,
   fleetMeSchema,
   fleetReleaseVehicle,
+  fleetRepairDefect,
   fleetReportDefect,
+  fleetRequestOrder,
+  fleetRetireVehicle,
   fleetSubmitCheck,
   fleetToday,
+  fleetUpdateVehicle,
   fleetVehicleHistory,
   paginatedResponseCheckPublicSchema,
   paginatedResponseDefectPublicSchema,
@@ -30,9 +36,14 @@ import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type {
   blockSchema,
+  changeSchema,
   checkSchema,
   faultSchema,
+  newVehicleSchema,
+  orderSchema,
   releaseSchema,
+  repairSchema,
+  retireSchema,
 } from "@/lib/fleet/inputs";
 import { FLEET_SUBJECT } from "@/lib/fleet/pages";
 import { SAVED_ALREADY } from "@/lib/once";
@@ -47,6 +58,8 @@ const VEHICLES = 200;
 const CHECKS = 10;
 const EVENTS = 20;
 const FAULTS = 100;
+/** The most FastAPI gives at once. */
+const ALL = 1000;
 
 /** The fleet permissions this person holds now; FastAPI decides again on each step. */
 export const rightsOf = cache(async (token: string, orgId: string) => {
@@ -131,6 +144,52 @@ export function loadVehicle(token: string, slug: string, id: string) {
         )
       : null;
     return { ...read, events: events.data, faults: faults?.data ?? null };
+  });
+}
+
+/** The open faults of all vehicles, with the vehicle each belongs to. */
+export function loadFaults(token: string, slug: string) {
+  return load(token, slug, async (orgId) => {
+    const [can, faults, vehicles] = await Promise.all([
+      rightsOf(token, orgId),
+      orgRequest(token, orgId, paginatedResponseDefectPublicSchema, (client) =>
+        fleetListDefects({
+          client,
+          query: { open: true, size: FAULTS },
+        }).unwrap()
+      ),
+      orgRequest(token, orgId, paginatedResponseVehiclePublicSchema, (client) =>
+        fleetListVehicles({ client, query: { size: ALL } }).unwrap()
+      ),
+    ]);
+    return {
+      can,
+      count: faults.count,
+      faults: faults.data,
+      vehicles: new Map(vehicles.data.map((v) => [v.id, v])),
+    };
+  });
+}
+
+/** For the form of a vehicle: the places in use, and the vehicle to change. */
+export function loadVehicleForm(token: string, slug: string, id?: string) {
+  return load(token, slug, async (orgId) => {
+    const [can, vehicles, vehicle] = await Promise.all([
+      rightsOf(token, orgId),
+      orgRequest(token, orgId, paginatedResponseVehiclePublicSchema, (client) =>
+        fleetListVehicles({ client, query: { size: ALL } }).unwrap()
+      ),
+      id
+        ? orgRequest(token, orgId, vehiclePublicSchema, (client) =>
+            fleetGetVehicle({
+              client,
+              path: { vehicle_id: safeId(id) },
+            }).unwrap()
+          )
+        : null,
+    ]);
+    const places = vehicles.data.map((v) => v.home_place);
+    return { can, places: [...new Set(places)].sort(), vehicle };
   });
 }
 
@@ -223,4 +282,79 @@ export function reportFault(
       fleetReportDefect({ body, client, path }).unwrap()
     )
   );
+}
+
+export function changeVehicle(
+  token: string,
+  slug: string,
+  id: string,
+  body: z.output<typeof changeSchema>
+) {
+  return step(token, slug, id, "vehicle-edit", (orgId, path) =>
+    orgRequest(token, orgId, vehiclePublicSchema, (client) =>
+      fleetUpdateVehicle({ body, client, path }).unwrap()
+    )
+  );
+}
+
+export function retireVehicle(
+  token: string,
+  slug: string,
+  id: string,
+  body: z.output<typeof retireSchema>
+) {
+  return step(token, slug, id, "vehicle-retire", (orgId, path) =>
+    orgRequest(token, orgId, vehicleEventPublicSchema, (client) =>
+      fleetRetireVehicle({ body, client, path }).unwrap()
+    )
+  );
+}
+
+export function recordRepair(
+  token: string,
+  slug: string,
+  id: string,
+  { fault, note }: z.output<typeof repairSchema>
+) {
+  const path = { defect_id: safeId(fault) };
+  return step(token, slug, id, "vehicle-repair", (orgId) =>
+    orgRequest(token, orgId, defectPublicSchema, (client) =>
+      fleetRepairDefect({ body: { note }, client, path }).unwrap()
+    )
+  );
+}
+
+export function orderWork(
+  token: string,
+  slug: string,
+  id: string,
+  { fault }: z.output<typeof orderSchema>
+) {
+  const path = { defect_id: safeId(fault) };
+  return step(token, slug, id, "vehicle-order", (orgId) =>
+    orgRequest(token, orgId, defectPublicSchema, (client) =>
+      fleetRequestOrder({ client, path }).unwrap()
+    )
+  );
+}
+
+export function addVehicle(
+  token: string,
+  slug: string,
+  body: z.output<typeof newVehicleSchema>
+) {
+  return write(token, slug, VEHICLE_CONFLICT, async (orgId) => {
+    // The number is taken once: a second send makes no second vehicle.
+    const { id } = await orgRequest(
+      token,
+      orgId,
+      vehiclePublicSchema,
+      (client) => fleetCreateVehicle({ body, client }).unwrap()
+    );
+    return {
+      kind: "ok",
+      message: FLEET_SUBJECT["vehicle-new"],
+      to: `/${encodeURIComponent(slug)}/vehicles/${encodeURIComponent(id)}`,
+    };
+  });
 }

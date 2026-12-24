@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const loads = vi.hoisted(() => ({
   loadCheckForm: vi.fn(),
+  loadFaults: vi.fn(),
   loadVehicle: vi.fn(),
+  loadVehicleForm: vi.fn(),
   loadVehicles: vi.fn(),
 }));
 
@@ -28,7 +30,10 @@ vi.mock("@/lib/fleet/data", () => ({ ...loads, VEHICLE_CONFLICT: "" }));
 
 import { ReportFrame } from "@/components/report-frame";
 import VehicleCheckPage from "./[id]/check/page";
+import EditVehiclePage from "./[id]/edit/page";
 import VehiclePage from "./[id]/page";
+import VehicleFaultsPage from "./faults/page";
+import NewVehiclePage from "./new/page";
 import VehiclesPage from "./page";
 
 const AT = "2026-12-24T11:10:00Z";
@@ -38,6 +43,7 @@ const LICENCE = /The licence ended/u;
 const LAST_ODOMETER = /24 Dec 2026, 07:10 it showed 45210 km/u;
 const LAST_FAULT = /^Fault at the check of .*: Grinding$/u;
 const STILL_OPEN = /Still open: 1/u;
+const KIND = /^Kind/u;
 const RELEASE = "Release the vehicle";
 
 async function show(page: Promise<React.ReactElement>) {
@@ -108,6 +114,17 @@ const blocked = vehicle({
   reasons: ["blocked", "not_checked_today"],
   status: "blocked",
 });
+const FAULT = {
+  id: "d-1",
+  note: "Grinding",
+  point: "brakes",
+  point_label: "Brakes",
+  reported_at: AT,
+  safety: true,
+  vehicle_id: "v-1",
+  work_order_number: null,
+  work_order_status: "refused",
+};
 const one = (extra: object) =>
   ok({
     can: new Set(DRIVER),
@@ -203,19 +220,89 @@ describe("one vehicle", () => {
 
   it("waits with the release while a safety fault is open", async () => {
     const can = new Set(["fleet.vehicles.release", "fleet.defects.read"]);
-    const fault = {
-      id: "d-1",
-      note: "Grinding",
-      point: "brakes",
-      reported_at: AT,
-      safety: true,
-    };
     loads.loadVehicle.mockResolvedValue(
-      one({ can, faults: [fault], vehicle: blocked })
+      one({ can, faults: [FAULT], vehicle: blocked })
     );
     await show(VehiclePage({ params }));
     expect(screen.queryByRole("button", { name: RELEASE })).toBeNull();
     expect(screen.getByText(STILL_OPEN)).toBeVisible();
     expect(screen.getByText("Brakes (stops the vehicle)")).toBeVisible();
+  });
+});
+
+describe("the workshop", () => {
+  const can = new Set(["fleet.defects.repair", "fleet.defects.order"]);
+
+  it("asks again only for an order that is not under way", async () => {
+    const under = { ...FAULT, id: "d-2", work_order_status: "in_progress" };
+    loads.loadVehicle.mockResolvedValue(one({ can, faults: [FAULT, under] }));
+    await show(VehiclePage({ params }));
+    const asks = screen.getAllByRole("button", {
+      name: "Ask for a work order",
+    });
+    expect(asks).toHaveLength(1);
+    const form = asks[0]?.closest("form") ?? undefined;
+    expect(new FormData(form).get("fault")).toBe("d-1");
+    expect(screen.getAllByText("Record the repair")).toHaveLength(2);
+  });
+
+  it("lists the vehicle that is stopped by a fault first", async () => {
+    const small = {
+      ...FAULT,
+      id: "d-2",
+      point_label: null,
+      safety: false,
+      vehicle_id: "v-2",
+    };
+    loads.loadFaults.mockResolvedValue(
+      ok({
+        can,
+        count: 2,
+        faults: [small, FAULT],
+        vehicles: new Map([
+          ["v-1", vehicle()],
+          ["v-2", vehicle({ id: "v-2", number: "Car 1" })],
+        ]),
+      })
+    );
+    await show(VehicleFaultsPage({ params }));
+    const names = screen
+      .getAllByRole("region")
+      .map((part) => part.getAttribute("aria-label"));
+    expect(names).toEqual(["Truck 2, Crew truck", "Car 1, Crew truck"]);
+  });
+});
+
+describe("the details", () => {
+  const can = new Set(["fleet.vehicles.write"]);
+
+  it("opens an empty form with no kind chosen, and offers the known places", async () => {
+    loads.loadVehicleForm.mockResolvedValue(
+      ok({ can, places: ["Fire station"], vehicle: null })
+    );
+    await show(NewVehiclePage({ params }));
+    expect(screen.getByLabelText(KIND)).toHaveValue("");
+    expect(document.querySelector("datalist option")).toHaveValue(
+      "Fire station"
+    );
+  });
+
+  it("sends beside each field what it showed", async () => {
+    loads.loadVehicleForm.mockResolvedValue(
+      ok({ can, places: [], vehicle: vehicle() })
+    );
+    await show(EditVehiclePage({ params }));
+    const field = screen.getByLabelText("Licence until (optional)");
+    expect(field).toHaveValue("2027-03-01");
+    const form = field.closest("form") ?? undefined;
+    expect(new FormData(form).get("shown.licence_until")).toBe("2027-03-01");
+  });
+
+  it("opens no form for a person who may not change it", async () => {
+    loads.loadVehicleForm.mockResolvedValue(
+      ok({ can: new Set(), places: [], vehicle: vehicle() })
+    );
+    await show(EditVehiclePage({ params }));
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

@@ -48,15 +48,15 @@ function PointField({ last, point }: { last?: CheckPublic; point: Point }) {
             Fault at the check of {when(last.effective_at)}: {before.remark}
           </p>
         ) : null}
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Choice answer="ok" name={name} />
           <Choice answer="fault" name={name} />
           {point.may_not_apply ? (
             <Choice answer="not_applicable" name={name} />
           ) : null}
         </div>
-        {/* Without :has support the field simply stays in view. */}
-        <label className="block group-has-[input[value=ok]:checked]:hidden">
+        {/* Opens with a fault; a browser without :has always shows it. */}
+        <label className="block supports-[selector(:has(*))]:not-group-has-[input:not([value=ok]):checked]:hidden">
           What is wrong, or why it does not apply
           <textarea
             className={FIELD}

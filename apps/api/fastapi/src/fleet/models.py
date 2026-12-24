@@ -9,6 +9,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
 
+from . import check_lists
+
 
 class Vehicle(Base):
     __tablename__ = "vehicle"
@@ -324,6 +326,10 @@ class Defect(Base):
         JSONB(), default=list, server_default=sa.text("'[]'::jsonb")
     )
     work_order_reason: Mapped[str | None] = mapped_column(sa.Text())
+
+    @property
+    def point_label(self) -> str | None:
+        return check_lists.LABELS.get(self.point, self.point) if self.point else None
 
 
 class KeyWithTenant(Base):

@@ -19,15 +19,7 @@ SETTLED = (*REQUESTABLE, "done", "closed")
 
 
 def _title(vehicle: Vehicle, point: str | None) -> str:
-    label = next(
-        (
-            item.label
-            for version in reversed(check_lists.LISTS[vehicle.kind])
-            for item in version.points
-            if item.key == point
-        ),
-        "Defect",
-    )
+    label = check_lists.LABELS.get(point or "", "Defect")
     number = vehicle.number
     if not number.casefold().startswith("vehicle "):
         number = f"Vehicle {number}"

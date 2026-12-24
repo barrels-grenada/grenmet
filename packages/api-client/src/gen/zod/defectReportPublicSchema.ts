@@ -26,6 +26,11 @@ export const defectReportPublicSchema = z.object({
    */
   point: z.union([z.string(), z.null().nullable()]),
   /**
+   * Point Label
+   * The words of the point. Null for a fault reported by hand.
+   */
+  point_label: z.union([z.string(), z.null().nullable()]),
+  /**
    * Reported By
    */
   reported_by: z.uuid(),

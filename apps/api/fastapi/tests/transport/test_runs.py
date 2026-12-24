@@ -976,6 +976,31 @@ async def test_a_check_in_is_taken_back_under_the_old_trip(
     assert (await world.board())[31]["checkIns"] == 0
 
 
+async def test_a_repeated_undo_leaves_the_other_bus_after_a_new_timetable(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(world, TWIN)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    for trip in (1, 5):
+        assert (await world.check_in(trip)).status_code == 200
+
+    async def take_back(trip: int) -> bool:
+        response = await world.client.post(
+            f"{ME}/check-in-undos",
+            json={"tripId": trip, "serviceDate": TUESDAY},
+            headers=headers_for(world.rider),
+        )
+        assert response.status_code == 200, response.text
+        return bool(response.json()["removed"])
+
+    assert await take_back(1) is True
+    assert await _publish_draft(world, db_async, TWINS_SWAPPED, 51, TUESDAY) == []
+    # The answer was lost and the phone sends it again under the old trip.
+    assert await take_back(1) is False
+    assert (await world.board())[41]["checkIns"] == 1
+    assert await take_back(5) is True
+
+
 async def test_a_stop_on_the_way_home_without_a_time_says_so(
     world: World, clock: dict[str, datetime]
 ) -> None:

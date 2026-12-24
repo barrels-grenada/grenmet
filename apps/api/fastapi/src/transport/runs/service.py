@@ -1203,6 +1203,24 @@ async def _keep_undo(
     )
 
 
+async def _is_same_bus(
+    session: AsyncSession,
+    named: TimetableTrip,
+    trip: TimetableTrip,
+    check_in: CheckIn,
+    pressed: datetime | None,
+) -> bool:
+    """Whether ``trip`` is the bus of ``named`` in another timetable. Of buses that
+    leave together the press tells which one; without it their stops do, and in
+    doubt it is another bus."""
+    if trip.version_id == named.version_id or follow.slot(trip) != follow.slot(named):
+        return False
+    if pressed is not None and check_in.pressed_at == pressed:
+        return True
+    same = await follow.same_buses(session, named.version_id, trip.version_id)
+    return same.pairs.get(named.id) == trip.id
+
+
 async def set_check_in_off(
     session: AsyncSession,
     main: AsyncSession,
@@ -1227,15 +1245,14 @@ async def set_check_in_off(
         .with_for_update(of=CheckIn)
     )
     mine = rows.tuples().all() if named is not None else []
+    pressed = payload.pressedAt
     found = [check_in for check_in, trip in mine if trip.id == payload.tripId]
     if named is not None and not found:
         found = [
             check_in
             for check_in, trip in mine
-            if trip.version_id != named.version_id
-            and follow.slot(trip) == follow.slot(named)
+            if await _is_same_bus(session, named, trip, check_in, pressed)
         ]
-    pressed = payload.pressedAt
     if pressed is not None:
         # A row without a time came from an app that did not send one.
         found = [row for row in found if row.pressed_at in (None, pressed)]

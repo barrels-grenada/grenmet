@@ -28,7 +28,7 @@ Hard rules:
 - Never use `git stash`, `git checkout -- <path>`, `git restore`, `git reset --hard`, `git clean`, `git branch -D`, rebase-then-force-push or any force-push. Never pass `--no-verify` or `-c core.hooksPath`. To undo your own edit, edit it back by hand.
 - Write files with the editor tools or a quoted heredoc (`<<'EOF'`): an unquoted heredoc or a double-quoted `bash -c` string expands `${...}` and drops it from template literals (#3896).
 - Always pass file arguments to `pnpm exec ultracite fix`; never run it bare.
-- Never push to dev, staging or main. Never edit hooks, `.claude/settings*`, `.codex` or Codex rules, with no exception. Edit `.github`, `.husky`, `scripts/production`, lockfiles or the root `package.json` only when the owner has directed it, and such a PR is owner-merge. Never write `.env*` files, set secrets or print credentials.
+- Never push to dev, staging or main. Never edit hooks, `.claude/settings*`, `.codex` or Codex rules, with no exception. Edit `.github`, `.husky`, `scripts/production`, lockfiles or the root `package.json` only when the owner has directed it; such a PR needs the Security review line, and `.husky` stays owner-merge. Never write `.env*` files, set secrets or print credentials.
 - No Co-Authored-By trailer on commits.
 - Scratch files are per task: name them with your branch or task slug (`commit-msg-<branch>.txt`), never a generic name, because the scratchpad is shared. Read the file back before you use it.
 - Keep each AGENTS.md chain under the Codex 65,536-byte budget: one-line pointers only, checked by `node --test scripts/guardrails/check-agent-config.test.mjs`.

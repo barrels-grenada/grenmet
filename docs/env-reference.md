@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-392 variables.
+404 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -91,6 +91,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BOOKINGS_SSO_CLIENT_SECRET` | api: auth; web: bookings | yes | no | hidden (secret) |
 | `BREACH_CHECK_ENABLED` | api: auth | no | no | unset |
 | `BROWSER_SESSION_COOKIE_NAME` | api: auth | no | no | `"admin_session"` |
+| `BUS_APP_URL` | api: auth | no | no | `"https://bus.barrels.gd"` |
 | `CAMS_DATASET_ID` | api: environmental | no | no | `"cams-global-atmospheric-composition-forecasts"` |
 | `CAP_API_URL` | web: cap, gaa-admin, gms | no | no | web cap, web gms: `"http://localhost:8000"`; web gaa-admin: unset |
 | `CAP_APP_URL` | api: auth | no | no | `"http://localhost:3010"` |
@@ -237,11 +238,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
 | `NEXT_PHASE` | web: account | no | no | unset |
-| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: bus, janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_APP_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
-| `NEXT_PUBLIC_AUTH_URL` | pwa: janitor, salesbus, shopkeeper | no | no | pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_AUTH_URL` | pwa: bus, janitor, salesbus, shopkeeper | no | no | pwa bus: see `apps/pwa/bus/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
+| `NEXT_PUBLIC_GMS_APP_URL` | web: gmsdash | no | no | unset |
 | `NEXT_PUBLIC_POSTHOG_HOST` | web: auth, docs, gaa-admin, gms | no | no | `"https://us.i.posthog.com"` |
 | `NEXT_PUBLIC_POSTHOG_KEY` | web: auth, docs, gaa-admin, gms | no | no | `""` |
 | `NEXT_PUBLIC_RELEASE` | web: account, admin, bookings, cap, gmsdash, hr | no | no | `""` |
@@ -250,7 +252,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr, ops | no | no | `"development"` |
+| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr, ops; pwa: bus | no | no | web account, web admin, web auth, web bookings, web gaa-admin, web gmsdash, web hr, web ops: `"development"`; pwa bus: see `apps/pwa/bus/src/env.ts` |
+| `NON_PRODUCTION_RECIPIENTS` | api: email_config | no | no | `""` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
@@ -369,8 +372,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TELEMETRY_REDIS_URL` | api: operational_metrics | no | no | `"redis://localhost:6379/0"` |
 | `TELEMETRY_WORKER_HEARTBEAT_URL` | api: operational_metrics | yes | no | hidden (secret) |
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
+| `TRANSPORT_CHECK_IN_PURGE_ENABLED` | api: transport | no | no | `false` |
+| `TRANSPORT_CHECK_IN_RETENTION_DAYS` | api: transport | no | no | `90` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
+| `TRANSPORT_LATE_START_MINUTES` | api: transport | no | no | `10` |
+| `TRANSPORT_OFFICE_PHONE` | api: transport | no | no | unset |
+| `TRANSPORT_UNDO_MINUTES` | api: transport | no | no | `5` |
 | `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash, hr, ops | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
@@ -408,9 +416,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WIS2BOX_THERMOMETER_HEIGHT_M` | api: eregister | no | no | `1.7` |
 | `WIS2BOX_TOPIC_HIERARCHY` | api: eregister | no | no | `"origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop"` |
 | `WIS2BOX_WIGOS_ID` | api: eregister | no | no | `"0-20000-0-78958"` |
+| `WXPRODUCTS_DATABASE_MAX_OVERFLOW` | api: wxproducts | no | no | `10` |
+| `WXPRODUCTS_DATABASE_POOL_SIZE` | api: wxproducts | no | no | `5` |
 | `WXPRODUCTS_DATABASE_URL` | api: wxproducts | yes | no | hidden (secret) |
 | `WXPRODUCTS_DB_NAME` | api: wxproducts/migrations/env | no | no | computed |
 | `WXWATCH_ALERT_ORGANISATION_ID` | api: wxwatch | no | no | `"gaa"` |
+| `WXWATCH_DATABASE_MAX_OVERFLOW` | api: wxwatch | no | no | `10` |
+| `WXWATCH_DATABASE_POOL_SIZE` | api: wxwatch | no | no | `5` |
 | `WXWATCH_DATABASE_URL` | api: wxwatch | yes | no | hidden (secret) |
 | `WXWATCH_DB_NAME` | api: wxwatch/migrations/env | no | no | computed |
 | `WXWATCH_FEED_IGNORED_SOURCES` | api: wxwatch | no | no | `""` |

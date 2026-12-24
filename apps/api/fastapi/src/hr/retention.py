@@ -21,7 +21,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy import Select, String, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit
@@ -30,7 +30,9 @@ from src.auth import placeholders
 from src.auth.models import User
 from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 from src.hr.constants import FORMER_STAFF_PERSONAL_DETAILS_RETENTION_YEARS
+from src.hr.leave.models import LeaveRequest
 from src.hr.models import EmploymentRecord, UserAddress, UserProfile
+from src.hr.personal_audit import accounts_with_a_value, record_ids
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
@@ -68,11 +70,21 @@ def _eligible_user_ids(cutoff: date, limit: int) -> Select[tuple[uuid.UUID]]:
     )
     has_dob = select(UserProfile.user_id).where(UserProfile.date_of_birth.is_not(None))
     has_address = select(UserAddress.user_id)
+    has_leave_address = select(LeaveRequest.user_id).where(
+        LeaveRequest.leave_address.is_not(None)
+    )
+    # A leave that is gone, such as a deleted draft, has its address in the trail only.
+    leave_address_in_trail = cast(User.id, String).in_(
+        accounts_with_a_value("leave_request", "leave_address")
+    )
     return (
         select(User.id)
         .where(
             User.id.in_(ended_long_ago),
-            User.id.in_(has_dob.union(has_address)),
+            or_(
+                User.id.in_(has_dob.union(has_address, has_leave_address)),
+                leave_address_in_trail,
+            ),
             User.is_active.is_(False),
             User.hashed_password == ANONYMISED_PASSWORD_MARKER,
             func.lower(User.email).like(
@@ -113,6 +125,25 @@ async def _scrub_audit_history(
             await audit.redact_changes(session, entry_id=entry_id, changes=cleaned)
 
 
+async def _scrub_leave_address_audit(
+    session: AsyncSession, user_ids: list[uuid.UUID]
+) -> None:
+    """The audit copies of the address typed for a leave, found by the ids of the
+    people's own leave requests."""
+    leave_ids = await record_ids(session, "leave_request", user_ids)
+    entries = await session.execute(
+        select(AuditEntry.id, AuditEntry.changes).where(
+            AuditEntry.entity_type == "leave_request",
+            AuditEntry.record_type == "leave_request",
+            AuditEntry.entity_id.in_(leave_ids),
+        )
+    )
+    for entry_id, changes in entries:
+        cleaned = _scrubbed(changes or [], frozenset({"leave_address"}))
+        if cleaned != changes:
+            await audit.redact_changes(session, entry_id=entry_id, changes=cleaned)
+
+
 async def clear_expired_personal_details(
     session: AsyncSession, *, today: date | None = None
 ) -> int:
@@ -136,7 +167,15 @@ async def clear_expired_personal_details(
         await session.execute(
             delete(UserAddress).where(UserAddress.user_id.in_(user_ids))
         )
+        # The address typed for a leave follows the home address (a Core update: the
+        # audit listener would copy the old value).
+        await session.execute(
+            update(LeaveRequest)
+            .where(LeaveRequest.user_id.in_(user_ids))
+            .values(leave_address=None)
+        )
         await _scrub_audit_history(session, user_ids)
+        await _scrub_leave_address_audit(session, user_ids)
         for user_id in user_ids:
             await audit.record_change(
                 session,

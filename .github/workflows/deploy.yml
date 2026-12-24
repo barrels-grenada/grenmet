@@ -235,6 +235,8 @@ jobs:
           RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}
           EMAIL_RENDER_SECRET: ${{ secrets.EMAIL_RENDER_SECRET }}
           NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS: ${{ vars.NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS }}
+          # Staging only. A secret and not a variable: it holds addresses, and this log is public.
+          NON_PRODUCTION_RECIPIENTS: ${{ inputs.environment == 'staging' && secrets.NON_PRODUCTION_RECIPIENTS || '' }}
           CAP_SIGNING_CERT: ${{ secrets.CAP_SIGNING_CERT }}
           CAP_SIGNING_KEY: ${{ secrets.CAP_SIGNING_KEY }}
           CAP_SIGNING_KEY_REF: ${{ vars.CAP_SIGNING_KEY_REF || 'cap-signing-key' }}

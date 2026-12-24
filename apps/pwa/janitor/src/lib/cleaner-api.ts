@@ -1,7 +1,7 @@
 // The cleaner's own calls (`/janitorial/me/*`): today's shifts and visits,
 // starting and finishing a visit, and reporting a problem. Every answer must
-// match the generated schema before a screen shows it. Photos are not here yet:
-// attaching one waits for the contractor's organisation (#2926).
+// match the generated schema before a screen shows it. Photos are in
+// `photo-upload.ts`.
 
 import type {
   CleanerClockIn,
@@ -26,6 +26,7 @@ import {
   janitorialStartVisit,
   janitorialStartVisitResponseSchema,
 } from "@barrelsgd/api-client";
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { Outcome } from "@/lib/problems";
 import {
   detailOf,
@@ -34,7 +35,6 @@ import {
   isHttpError,
   problemOf,
 } from "@/lib/problems";
-import type { JanitorSession } from "@/lib/session";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -59,11 +59,16 @@ function isoDate(epochMs: number): string {
   return new Date(epochMs).toISOString().slice(0, 10);
 }
 
-/** Grenada's calendar date as YYYY-MM-DD, and the day before it. */
-export function grenadaDates(now: Date): { today: string; yesterday: string } {
+/** Grenada's calendar date as YYYY-MM-DD, with the days around it. */
+export function grenadaDates(now: Date): {
+  today: string;
+  tomorrow: string;
+  yesterday: string;
+} {
   const local = now.getTime() - GRENADA_OFFSET_MS;
   return {
     today: isoDate(local),
+    tomorrow: isoDate(local + DAY_MINUTES * MINUTE_MS),
     yesterday: isoDate(local - DAY_MINUTES * MINUTE_MS),
   };
 }
@@ -73,52 +78,41 @@ function clockMinutes(hhmm: string): number {
   return (hours ?? 0) * 60 + (minutes ?? 0);
 }
 
-/** Whether the API counts this shift as on now (the same window as a visit). */
-export function shiftIsOn(shift: CleanerShift, now: Date): boolean {
-  const day = Date.parse(`${shift.workDate}T00:00:00Z`) / MINUTE_MS;
-  const start = day + clockMinutes(shift.startsAt);
-  let end = day + clockMinutes(shift.endsAt);
-  if (clockMinutes(shift.endsAt) <= clockMinutes(shift.startsAt)) {
-    end += DAY_MINUTES;
-  }
-  const current = Math.floor((now.getTime() - GRENADA_OFFSET_MS) / MINUTE_MS);
+/** When a shift starts and ends (epoch ms); an end at or before the start is the next day. */
+export function shiftHours(shift: CleanerShift): {
+  readonly end: number;
+  readonly start: number;
+} {
+  const day = Date.parse(`${shift.workDate}T00:00:00Z`) + GRENADA_OFFSET_MS;
+  const starts = clockMinutes(shift.startsAt);
+  const ends = clockMinutes(shift.endsAt);
+  return {
+    end: day + (ends <= starts ? ends + DAY_MINUTES : ends) * MINUTE_MS,
+    start: day + starts * MINUTE_MS,
+  };
+}
+
+/** Whether the API counts this shift as on at a time (the same window as a visit). */
+export function shiftIsOn(shift: CleanerShift, at: Date): boolean {
+  const { end, start } = shiftHours(shift);
+  const time = at.getTime();
   return (
-    start - GRACE_BEFORE_MINUTES <= current &&
-    current <= end + GRACE_AFTER_MINUTES
+    start - GRACE_BEFORE_MINUTES * MINUTE_MS <= time &&
+    time <= end + GRACE_AFTER_MINUTES * MINUTE_MS
   );
 }
 
-/**
- * Today's shifts, plus yesterday's while the API still counts them as on (an
- * overnight shift after midnight) or while a visit on them is still open.
- */
-export function relevantShifts(
-  shifts: readonly CleanerShift[],
-  visits: readonly CleanerVisit[],
-  now: Date
-): CleanerShift[] {
-  const { today } = grenadaDates(now);
-  return shifts.filter(
-    (shift) =>
-      shift.workDate === today ||
-      shiftIsOn(shift, now) ||
-      visits.some(
-        (visit) => visit.shiftAssignmentId === shift.id && !visit.completedAt
-      )
-  );
-}
-
-/** Today's and yesterday's shifts with their areas (filtered to what is relevant), and today's visits. */
+/** The shifts of yesterday, today and tomorrow with their areas, and the visits since yesterday. */
 export async function loadToday(
-  session: JanitorSession,
+  session: SessionCaller,
   now: Date
 ): Promise<Outcome<TodayData>> {
-  const { today, yesterday } = grenadaDates(now);
+  const { tomorrow, yesterday } = grenadaDates(now);
   try {
     const [shifts, visits] = await Promise.all([
       session.call(async () => {
         const response = await janitorialListMyShifts({
-          query: { from: yesterday, to: today },
+          query: { from: yesterday, to: tomorrow },
           signal: signal(),
         });
         return response.data;
@@ -135,21 +129,23 @@ export async function loadToday(
     }
     return {
       ok: true,
-      value: {
-        shifts: relevantShifts(parsedShifts.data, parsedVisits.data, now),
-        visits: parsedVisits.data,
-      },
+      value: { shifts: parsedShifts.data, visits: parsedVisits.data },
     };
   } catch (error) {
     return failed(error, "janitor-today");
   }
 }
 
-/** What a refused scan or report means for a cleaner, by the server's status. */
+/** The server's wording for a scan or report more than 12 hours old (`SCAN_TOO_OLD`). */
+const TOO_OLD = "too old";
+
+/** What a refused scan means for a cleaner, by the server's status. */
 function scanProblem(error: unknown, area: string) {
   if (isHttpError(error)) {
     if (error.status === 422) {
-      return { kind: "label-unknown" } as const;
+      return detailOf(error.data).includes(TOO_OLD)
+        ? ({ kind: "scan-too-old" } as const)
+        : ({ kind: "label-unknown" } as const);
     }
     if (error.status === 403) {
       return { kind: "not-on-shift" } as const;
@@ -167,6 +163,9 @@ function reportFailure(error: unknown) {
     if (error.status === 403) {
       return { kind: "not-on-shift" } as const;
     }
+    if (error.status === 422 && detailOf(error.data).includes(TOO_OLD)) {
+      return { kind: "report-too-old" } as const;
+    }
     if ([400, 409, 422].includes(error.status)) {
       return { kind: "report-invalid" } as const;
     }
@@ -174,16 +173,28 @@ function reportFailure(error: unknown) {
   return problemOf(error, "janitor-problem");
 }
 
-/** Records a visit from a scanned label's token. */
+/**
+ * Records a visit from a scanned label. Only a scan that waited for signal sends
+ * the phone's time, so it counts for the shift it was made on; a slow phone clock
+ * must not move a scan sent at once.
+ */
 export async function startVisit(
-  session: JanitorSession,
-  qrToken: string,
-  idempotencyKey?: string
+  session: SessionCaller,
+  scan: {
+    /** The same key always answers with the same visit. */
+    readonly key: string;
+    readonly qrToken: string;
+    readonly scannedAt?: string;
+  }
 ): Promise<Outcome<CleanerVisit>> {
   try {
     const data = await session.call(async () => {
       const response = await janitorialStartVisit({
-        body: { qrToken, idempotencyKey },
+        body: {
+          qrToken: scan.qrToken,
+          idempotencyKey: scan.key,
+          scannedAt: scan.scannedAt,
+        },
         signal: signal(),
       });
       return response.data;
@@ -200,7 +211,7 @@ export async function startVisit(
 
 /** Marks a visit done. Repeating it returns the same record. */
 export async function completeVisit(
-  session: JanitorSession,
+  session: SessionCaller,
   visitId: string
 ): Promise<Outcome<CleanerVisit>> {
   try {
@@ -225,15 +236,18 @@ export async function completeVisit(
   }
 }
 
-/** Reports a problem in an area of a shift that is on now (no photo yet). */
+/** Reports a problem in an area of the cleaner's own shift (no photo yet). */
 export async function reportProblem(
-  session: JanitorSession,
+  session: SessionCaller,
   report: {
     readonly areaId: number;
     readonly category: CleanerProblemPropertiesCategoryEnum;
+    /** The cleaner's own words; empty when the kind says enough. */
     readonly description: string;
     /** The outbox job's key: a retry of the same report returns the first one. */
     readonly idempotencyKey?: string;
+    /** When it was made: one that waited for signal counts for that shift. */
+    readonly scannedAt?: string;
   }
 ): Promise<Outcome<CleanerProblem>> {
   try {
@@ -256,7 +270,7 @@ export async function reportProblem(
 
 /** The cleaner's own reports, newest as the API returns them. */
 export async function loadMyProblems(
-  session: JanitorSession
+  session: SessionCaller
 ): Promise<Outcome<CleanerProblem[]>> {
   try {
     const data = await session.call(async () => {
@@ -307,7 +321,7 @@ function clockInFailure(error: unknown) {
  * phone's clock goes along as evidence only; the server sets the time.
  */
 export async function clockIn(
-  session: JanitorSession,
+  session: SessionCaller,
   shiftId: string,
   idempotencyKey: string,
   deviceTime: Date

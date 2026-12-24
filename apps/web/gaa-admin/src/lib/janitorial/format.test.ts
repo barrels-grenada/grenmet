@@ -11,7 +11,13 @@ describe("formatFrequency", () => {
     ).toBe("3×/5 days");
     expect(
       formatFrequency({ count: 1, periodValue: 15, periodUnit: "minute" })
-    ).toBe("1×/15 mins");
+    ).toBe("Every 15 minutes");
+    expect(
+      formatFrequency({ count: 1, periodValue: 1, periodUnit: "minute" })
+    ).toBe("Every minute");
+    expect(
+      formatFrequency({ count: 2, periodValue: 30, periodUnit: "minute" })
+    ).toBe("2×/30 mins");
   });
 });
 

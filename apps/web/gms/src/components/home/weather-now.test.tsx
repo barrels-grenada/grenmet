@@ -378,6 +378,69 @@ it("shows pictures, never figures: satellite views, then the wind and wave maps"
   expect(shown()).toEqual(["/api/satellite/5"]);
 });
 
+const TABS_WITHOUT_PICTURE = [
+  [
+    "Satellite",
+    "Satellite pictures will appear here once their feed is connected.",
+    "Satellite imagery is not available right now.",
+  ],
+  [
+    "Wind",
+    "A wind map will appear here once its feed is connected.",
+    "Wind across Grenada is not available right now.",
+  ],
+  [
+    "Seas",
+    "A wave map will appear here once its feed is connected.",
+    "Sea conditions are not available right now.",
+  ],
+] as const;
+
+it.each(TABS_WITHOUT_PICTURE)(
+  "%s: a list that was read and is empty speaks of a feed to come",
+  async (name, toCome, fault) => {
+    vi.mocked(fetchHomeContent).mockResolvedValue(home());
+    vi.mocked(fetchSatelliteLatest).mockResolvedValue({
+      images: [],
+      status: "ok",
+    });
+    render(await WeatherNow());
+    fireEvent.click(screen.getByRole("tab", { name }));
+    expect(screen.getByText(toCome)).toBeInTheDocument();
+    expect(screen.queryByText(fault)).not.toBeInTheDocument();
+  }
+);
+
+it.each(TABS_WITHOUT_PICTURE)(
+  "%s: a list that could not be read speaks of now",
+  async (name, toCome, fault) => {
+    vi.mocked(fetchHomeContent).mockResolvedValue(home());
+    render(await WeatherNow());
+    fireEvent.click(screen.getByRole("tab", { name }));
+    expect(screen.getByText(fault)).toBeInTheDocument();
+    expect(screen.queryByText(toCome)).not.toBeInTheDocument();
+  }
+);
+
+it("speaks of each feed on its own: pictures from one, the other still to come", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home());
+  vi.mocked(fetchSatelliteLatest).mockResolvedValue({
+    images: [
+      // Only the 20 MB original: that feed is connected, and there is nothing to draw.
+      picture(3, "GOES19-ABI-taw-13-7200x4320", "NOAA/NESDIS GOES-19", 7200),
+    ],
+    status: "ok",
+  });
+  render(await WeatherNow());
+  expect(screen.getByRole("tabpanel")).toHaveTextContent(
+    "Satellite imagery is not available right now."
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Wind" }));
+  expect(screen.getByRole("tabpanel")).toHaveTextContent(
+    "A wind map will appear here once its feed is connected."
+  );
+});
+
 it("does not pass an old model map off as the present", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home());
   vi.mocked(fetchSatelliteLatest).mockResolvedValue({
@@ -392,4 +455,8 @@ it("does not pass an old model map off as the present", async () => {
   render(await WeatherNow());
   fireEvent.click(screen.getByRole("tab", { name: "Wind" }));
   expect(screen.queryAllByRole("img")).toHaveLength(0);
+  // That feed is connected: its last map is only too old.
+  expect(screen.getByRole("tabpanel")).toHaveTextContent(
+    "Wind across Grenada is not available right now."
+  );
 });

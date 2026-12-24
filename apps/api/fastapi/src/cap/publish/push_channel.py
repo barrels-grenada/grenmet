@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.cap.models import CapJobEvent
 from src.cap.publish.content import (
     AlertContent,
@@ -75,6 +76,12 @@ async def publish_push(
     deadline: float | None = None,
 ) -> dict[str, Any]:
     _ = http_client
+    if recipients.held("push"):
+        return {
+            "skipped": True,
+            "reason": recipients.HELD,
+            "delivered": sorted(_prior_delivered(job.result)),
+        }
     if not push_settings.enabled:
         return {"skipped": True, "reason": "web push not configured", "kind": job.kind}
     alert = await _resolve_alert(session=session, job=job)
@@ -138,6 +145,8 @@ async def publish_push(
         state = await push_service.record_outcome(
             session=session, subscription=subscription, outcome=outcome
         )
+        if state == "held":
+            return {"skipped": True, "reason": recipients.HELD, "delivered": delivered}
         if state == "sent":
             delivered.append(sub_id)
         else:

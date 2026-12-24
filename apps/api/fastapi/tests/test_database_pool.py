@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from sqlalchemy.pool import QueuePool
 
 from src import database
 from src.config import settings
@@ -76,8 +77,9 @@ async def test_secondary_pools_share_timeout_and_recycle(
     assert options["pool_pre_ping"] is True
     assert options["pool_timeout"] == 4
     assert options["pool_recycle"] == 600
-    assert "pool_size" not in options
-    assert "max_overflow" not in options
+    # Only the weather databases have their own capacity settings.
+    assert options.get("pool_size") == getattr(config, "DATABASE_POOL_SIZE", None)
+    assert options.get("max_overflow") == getattr(config, "DATABASE_MAX_OVERFLOW", None)
     assert options["hide_parameters"] is True
 
     assert args["server_settings"]["idle_in_transaction_session_timeout"] == "17000"
@@ -100,6 +102,22 @@ def test_unconfigured_engine_stays_optional(
     monkeypatch.setattr(config, "DATABASE_URL", None)
     assert module.get_engine() is None
     assert module.create_session() is None
+
+
+@pytest.mark.parametrize(("module", "config"), WEATHER_DATABASES)
+def test_weather_pools_take_their_own_size(
+    monkeypatch: pytest.MonkeyPatch, module: ModuleType, config: object
+) -> None:
+    monkeypatch.setattr(module, "_engine", None)
+    monkeypatch.setattr(config, "DATABASE_URL", "postgresql:///pool_test")
+    monkeypatch.setattr(config, "DATABASE_POOL_SIZE", 2)
+    monkeypatch.setattr(config, "DATABASE_MAX_OVERFLOW", 1)
+    engine = module.get_engine()
+    assert engine is not None
+    pool = engine.sync_engine.pool
+    assert isinstance(pool, QueuePool)
+    assert pool.size() == 2
+    assert pool._max_overflow == 1
 
 
 async def test_shutdown_closes_every_engine_even_if_one_fails(

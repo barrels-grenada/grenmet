@@ -76,8 +76,8 @@ stop: relabel the issue `ready-for-human`, say why, release the claim.
 Branch `agent/<n>-<slug>` from current `origin/dev`. Read the nested `AGENTS.md`
 files for the paths involved, make the smallest change the issue describes and
 add the test that proves it. Use the `team-roles` skill when the work spans
-roles. Never edit the enforcement files (hooks, settings, Codex rules, CI,
-rulesets, guardrail scripts): an issue that needs them becomes
+roles. Never edit the enforcement files (hooks, settings, Codex rules, rulesets)
+and, unattended, no CI or guardrail scripts either: an issue that needs them becomes
 `ready-for-human`. Ask First and Never in the root `AGENTS.md` still apply: an issue that
 needs them becomes `ready-for-human`.
 

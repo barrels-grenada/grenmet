@@ -1,0 +1,281 @@
+{
+  "aviationmet-checker": [
+    "aviationmet.briefings.read",
+    "aviationmet.sigmet_log.read",
+    "aviationmet.tafs.check",
+    "aviationmet.tafs.read",
+    "aviationmet.warnings.check",
+    "aviationmet.warnings.read"
+  ],
+  "aviationmet-forecaster": [
+    "aviationmet.briefings.read",
+    "aviationmet.briefings.write",
+    "aviationmet.sigmet_log.read",
+    "aviationmet.sigmet_log.write",
+    "aviationmet.tafs.amend",
+    "aviationmet.tafs.cancel",
+    "aviationmet.tafs.issue",
+    "aviationmet.tafs.read",
+    "aviationmet.tafs.write",
+    "aviationmet.warnings.amend",
+    "aviationmet.warnings.cancel",
+    "aviationmet.warnings.issue",
+    "aviationmet.warnings.read",
+    "aviationmet.warnings.write"
+  ],
+  "bookings-bookings-cancel": [
+    "bookings.bookings.cancel"
+  ],
+  "bookings-bookings-complete": [
+    "bookings.bookings.complete"
+  ],
+  "bookings-bookings-confirm": [
+    "bookings.bookings.confirm"
+  ],
+  "bookings-bookings-create": [
+    "bookings.bookings.create"
+  ],
+  "bookings-bookings-decline": [
+    "bookings.bookings.decline"
+  ],
+  "bookings-bookings-no-show": [
+    "bookings.bookings.no_show"
+  ],
+  "bookings-bookings-reschedule": [
+    "bookings.bookings.reschedule"
+  ],
+  "bookings-calendar-feed-create": [
+    "bookings.calendar_feed.create"
+  ],
+  "bookings-calendar-feed-rotate": [
+    "bookings.calendar_feed.rotate"
+  ],
+  "bookings-calendar-read": [
+    "bookings.calendar.read"
+  ],
+  "bookings-closures-create": [
+    "bookings.closures.create"
+  ],
+  "bookings-closures-delete": [
+    "bookings.closures.delete"
+  ],
+  "bookings-exceptions-create": [
+    "bookings.exceptions.create"
+  ],
+  "bookings-exceptions-delete": [
+    "bookings.exceptions.delete"
+  ],
+  "bookings-external-calendars-create": [
+    "bookings.external_calendars.create"
+  ],
+  "bookings-external-calendars-delete": [
+    "bookings.external_calendars.delete"
+  ],
+  "bookings-external-calendars-refresh": [
+    "bookings.external_calendars.refresh"
+  ],
+  "bookings-external-calendars-update": [
+    "bookings.external_calendars.update"
+  ],
+  "bookings-gallery-add": [
+    "bookings.gallery.add"
+  ],
+  "bookings-gallery-remove": [
+    "bookings.gallery.remove"
+  ],
+  "bookings-gallery-reorder": [
+    "bookings.gallery.reorder"
+  ],
+  "bookings-hours-replace": [
+    "bookings.hours.replace"
+  ],
+  "bookings-member": [
+    "bookings.customers.read",
+    "bookings.notes.read",
+    "bookings.notes.write"
+  ],
+  "bookings-payment-settings-update": [
+    "bookings.payment_settings.update"
+  ],
+  "bookings-profile-update": [
+    "bookings.profile.update"
+  ],
+  "bookings-provider-offers-clear": [
+    "bookings.provider_offers.clear"
+  ],
+  "bookings-provider-offers-set": [
+    "bookings.provider_offers.set"
+  ],
+  "bookings-providers-create": [
+    "bookings.providers.create"
+  ],
+  "bookings-providers-update": [
+    "bookings.providers.update"
+  ],
+  "bookings-services-create": [
+    "bookings.services.create"
+  ],
+  "bookings-services-update": [
+    "bookings.services.update"
+  ],
+  "commerce-van-driver": [
+    "commerce.catalogue.read",
+    "commerce.vans.drive"
+  ],
+  "contacts-consents-write": [
+    "contacts.consents.write"
+  ],
+  "contacts-contacts-create": [
+    "contacts.contacts.create"
+  ],
+  "contacts-contacts-erase": [
+    "contacts.contacts.erase"
+  ],
+  "contacts-contacts-merge": [
+    "contacts.contacts.merge"
+  ],
+  "contacts-contacts-update": [
+    "contacts.contacts.update"
+  ],
+  "contacts-member": [
+    "contacts.consents.read",
+    "contacts.contacts.read"
+  ],
+  "contacts-team": [
+    "contacts.team.manage"
+  ],
+  "events-door": [
+    "events.door.scan"
+  ],
+  "events-manager": [
+    "events.door.scan",
+    "events.listings.cancel",
+    "events.listings.cancel_refund",
+    "events.listings.manage",
+    "events.scans.audit",
+    "events.settlement.view",
+    "events.tickets.sell"
+  ],
+  "events-refunds": [
+    "events.orders.cancel",
+    "events.refunds.issue"
+  ],
+  "events-team": [
+    "events.team.manage"
+  ],
+  "events-till": [
+    "events.tickets.sell"
+  ],
+  "incidents-manager": [
+    "incidents.incidents.close",
+    "incidents.incidents.manage",
+    "incidents.incidents.private",
+    "incidents.incidents.read",
+    "incidents.incidents.reopen",
+    "incidents.incidents.write",
+    "incidents.settings.manage"
+  ],
+  "incidents-responder": [
+    "incidents.incidents.read",
+    "incidents.incidents.write"
+  ],
+  "opslog-supervisor": [
+    "opslog.entries.edit",
+    "opslog.entries.private",
+    "opslog.entries.read",
+    "opslog.entries.write",
+    "opslog.settings.manage"
+  ],
+  "opslog-writer": [
+    "opslog.entries.edit",
+    "opslog.entries.read",
+    "opslog.entries.write"
+  ],
+  "opspicture-reader": [
+    "opspicture.read"
+  ],
+  "payments-balance-read": [
+    "payments.balance.read"
+  ],
+  "payments-intents-create": [
+    "payments.intents.create"
+  ],
+  "payments-intents-read": [
+    "payments.intents.read"
+  ],
+  "payments-manual-record": [
+    "payments.manual.record"
+  ],
+  "payments-merchant-manage": [
+    "payments.merchant.manage"
+  ],
+  "payments-merchant-read": [
+    "payments.merchant.read"
+  ],
+  "payments-merchant-test-checkout": [
+    "payments.merchant.test_checkout"
+  ],
+  "payments-refund": [
+    "payments.refund"
+  ],
+  "payments-refunds-create": [
+    "payments.refunds.create"
+  ],
+  "payments-team": [
+    "payments.team.manage"
+  ],
+  "rewards-member": [
+    "rewards.achievements.read",
+    "rewards.challenges.read",
+    "rewards.entries.read",
+    "rewards.leaderboard.read",
+    "rewards.redemptions.read",
+    "rewards.trails.read",
+    "rewards.venues.read"
+  ],
+  "safety-manager": [
+    "safety.actions.verify",
+    "safety.cases.approve",
+    "safety.cases.close",
+    "safety.cases.read",
+    "safety.cases.write",
+    "safety.investigation.approve",
+    "safety.risk.accept",
+    "safety.settings.manage"
+  ],
+  "safety-officer": [
+    "safety.cases.read",
+    "safety.cases.write"
+  ],
+  "ticketing-gate-lead": [
+    "ticketing.gates.manage"
+  ],
+  "ticketing-organiser": [
+    "ticketing.events.manage",
+    "ticketing.gates.manage"
+  ],
+  "webhooks-deliveries-read": [
+    "webhooks.deliveries.read"
+  ],
+  "webhooks-endpoints-create": [
+    "webhooks.endpoints.create"
+  ],
+  "webhooks-endpoints-delete": [
+    "webhooks.endpoints.delete"
+  ],
+  "webhooks-endpoints-read": [
+    "webhooks.endpoints.read"
+  ],
+  "webhooks-endpoints-test": [
+    "webhooks.endpoints.test"
+  ],
+  "webhooks-endpoints-update": [
+    "webhooks.endpoints.update"
+  ],
+  "webhooks-secret-rotate": [
+    "webhooks.secret.rotate"
+  ],
+  "webhooks-team": [
+    "webhooks.team.manage"
+  ]
+}

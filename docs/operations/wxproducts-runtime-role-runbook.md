@@ -8,7 +8,7 @@ Domain: wxproducts (GMS operational data).
 
 ## What changed
 
-The API connects to the weather database (`WXPRODUCTS_DB_NAME`) as `FASTAPI_DB_USER` (the same
+The API and main worker connect to the weather database (`WXPRODUCTS_DB_NAME`) as `FASTAPI_DB_USER` (the same
 non-owner login the main database already uses), not as the weather owner
 (`WXPRODUCTS_DB_USER`). Prestart migrations keep the owner. A role that owns nothing cannot
 `ALTER TABLE ... DISABLE TRIGGER` or drop a trigger, so the append-only guards on
@@ -18,7 +18,7 @@ non-owner login the main database already uses), not as the weather owner
 | Piece | Variable names (values are secrets, never committed) |
 | --- | --- |
 | Owner URL, prestart only | `WXPRODUCTS_DB_URL` (from `WXPRODUCTS_DB_USER`, `WXPRODUCTS_DB_PASSWORD`, `WXPRODUCTS_DB_NAME`) |
-| Runtime URL, API only | `WXPRODUCTS_RUNTIME_DB_URL` (derived by `render-env.py` from `FASTAPI_DB_USER`, `FASTAPI_DB_PASSWORD`, `WXPRODUCTS_DB_NAME`) |
+| Runtime URL, API and main worker | `WXPRODUCTS_RUNTIME_DB_URL` (derived by `render-env.py` from `FASTAPI_DB_USER`, `FASTAPI_DB_PASSWORD`, `WXPRODUCTS_DB_NAME`) |
 
 No new GitHub secret or variable is needed. `render-env.py` refuses a runtime login equal to
 the weather owner.
@@ -85,7 +85,9 @@ Test: `scripts/production/wxproducts-runtime-role.integration.test.mjs` (needs P
 
 Revert the deploy commit, or point the API's `WXPRODUCTS_DATABASE_URL` back at
 `WXPRODUCTS_DB_URL` in `docker-compose.deploy.yml` and redeploy. Rolling back restores the
-weakness above, so note it on the issue. The grants stay unless removed; they do no harm. To
+weakness above, so note it on the issue. The main worker now uses the same runtime login, so
+point both the API and the worker back at the owner URL before any grant below is revoked;
+revoking first stops the worker's weather jobs. The grants stay unless removed; they do no harm. To
 remove them completely, as the administrator in the weather database, with `rt` the runtime role
 and `ow` the weather owner:
 

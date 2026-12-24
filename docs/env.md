@@ -195,6 +195,11 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 | `TRANSPORT_DB_NAME` | Database name for the staff transportation timetable |
 | `TRANSPORT_DB_USER` | Database user for transport |
 | `TRANSPORT_DB_PASSWORD` | Password for the transport DB user |
+| `TRANSPORT_OFFICE_PHONE` | The number the Bus phone app offers to call; unset shows no call button. Set by whoever runs the environment |
+| `TRANSPORT_LATE_START_MINUTES` | Minutes after its departure when a bus run that has not started counts as late (default 10) |
+| `TRANSPORT_UNDO_MINUTES` | Minutes in which a stop mark, a check-in or the end of a bus run can be taken back (default 5) |
+| `TRANSPORT_CHECK_IN_PURGE_ENABLED` | Switches on the nightly deletion of old bus check-ins (default off). The worker reads it; to switch it on, add the line to `infra/docker/<environment>.env` |
+| `TRANSPORT_CHECK_IN_RETENTION_DAYS` | Days a bus check-in is kept once that deletion is on (default 90, at least 30) |
 | `EREGISTER_DB_NAME` / `EREGISTER_DB_USER` / `EREGISTER_DB_PASSWORD` | Database, user and password for the eRegister manual observation register |
 | `AWC_CROSSCHECK_ENABLED` | Advisory METAR cross-check against the Aviation Weather Center (#2424). Default `true`; `false` stops the worker job and every request. Results never change an official product |
 | `AWC_BASE_URL`, `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` | Free keyless AWC data API base (default `https://aviationweather.gov/api/data`), request timeout (default 10 s), Redis cache of the payload (default 600 s) and hours requested per run (default 3) |
@@ -252,7 +257,7 @@ the API image and the local source mount contain the same migration assets.
 | `POSTGRES_DB` | FastAPI database name (matches `APP_DB_NAME` in infra file) |
 | `POSTGRES_USER` | FastAPI DB user (matches `APP_DB_USER` in infra file) |
 | `POSTGRES_PASSWORD` | FastAPI DB password (matches `APP_DB_PASSWORD` in infra file) |
-| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Main async pool only, per API or worker process (defaults `5` / `10`). eRegister, wxproducts, wxwatch, janitorial and transport each keep SQLAlchemy’s defaults of 5 pooled and 10 overflow connections. Count all pools across processes against Postgres `max_connections`. |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Main async pool only, per API or worker process (defaults `5` / `10`). eRegister, janitorial and transport each keep SQLAlchemy’s defaults of 5 pooled and 10 overflow connections; wxproducts and wxwatch have their own settings below, with the same defaults. Count all pools across processes against Postgres `max_connections`. |
 | `DB_POOL_TIMEOUT` | Seconds any of the six async pools waits for a free connection before failing (default `10`). wxproducts and wxwatch keep separate 3-second driver limits for connecting and running commands. |
 | `DB_POOL_RECYCLE` | All six async pools replace connections older than this many seconds at the next checkout (default `1800`). Pre-ping stays on outside tests. |
 | `MIGRATION_LOCK_TIMEOUT` | Postgres interval a migration waits for a lock before it fails (default `10s`; `500ms`, `1min` also valid, `0` disables). Set on the migration connection of every Alembic history (main, weather, eRegister, janitorial and transport) as a session setting, so it survives `autocommit_block` commits. Forwarded to `prestart`, `api` and `worker`. An invalid value fails at startup. Does not cover the Payload CMS migration (release runbook, "Migration lock timeouts"). |
@@ -261,7 +266,8 @@ the API image and the local source mount contain the same migration assets.
 | `DB_RLS_TENANT_CONTEXT_ENABLED` | Row-level security pilot (ADR-0071, #2194): `true` sets the tenant (`app.organisation_id`) or the logged bypass on each Bookings transaction (`src/rls.py`). Default `false` (the listener stays registered but is a no-op that issues no query). Not forwarded by the deploy Compose file yet: the policies on `bookings.customer` and `bookings.customer_note_version` are not switched on in any environment, and enabling them is an owner step. Once a table has row-level security on, turning this off hides every row of it; roll back with `ALTER TABLE ... DISABLE ROW LEVEL SECURITY` instead. |
 | `MIGRATION_LOCK_RETRY_ATTEMPTS` / `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` | Read by `scripts/production/core.sh` on the deploy runner, not by containers. A migration service that fails only with a lock timeout is run again, up to this many attempts (default `3`), pausing this many seconds between attempts (default `30`). The window is about 90 seconds, shorter than the 300-second idle limit, so a leaked idle session may need the manual steps in the release runbook. |
 | `WEB_CONCURRENCY` | Uvicorn worker processes for the API container (read by uvicorn; default `1`). Rate limits and request metrics live in Redis, so more workers are safe; each worker opens its own pools. |
-| `WXPRODUCTS_DATABASE_URL` | PostgreSQL URL for the separate existing weather-products database; required to serve the public product feed. Use a hostname reachable from FastAPI (`grenmet-postgres` in local Compose, `host.docker.internal` from the devcontainer). The API role needs read/write access to authored products, revisions and their identity sequence; the migration runner needs schema ownership. In deployment the API receives `WXPRODUCTS_RUNTIME_DB_URL` (the non-owner `FASTAPI_DB_USER` login) as this value and prestart keeps the owner `WXPRODUCTS_DB_URL` ([runbook](operations/wxproducts-runtime-role-runbook.md)). Weather migrations are owned by FastAPI. Missing configuration returns 503, not an empty feed. |
+| `WXPRODUCTS_DATABASE_URL` | PostgreSQL URL for the separate existing weather-products database; required to serve the public product feed. Use a hostname reachable from FastAPI (`grenmet-postgres` in local Compose, `host.docker.internal` from the devcontainer). The API role needs read/write access to authored products, revisions and their identity sequence; the migration runner needs schema ownership. The API and main worker receive `WXPRODUCTS_RUNTIME_DB_URL` (the non-owner `FASTAPI_DB_USER` login). The worker checks overdue forecasts, scores forecasts and clears legacy draft names. Prestart keeps the owner `WXPRODUCTS_DB_URL` ([runbook](operations/wxproducts-runtime-role-runbook.md)). Weather migrations are owned by FastAPI. Missing configuration returns 503, not an empty feed. |
+| `WXPRODUCTS_DATABASE_POOL_SIZE` / `WXPRODUCTS_DATABASE_MAX_OVERFLOW`, `WXWATCH_DATABASE_POOL_SIZE` / `WXWATCH_DATABASE_MAX_OVERFLOW` | Pool of each weather database per process (defaults `5` / `10`). The deployed main worker sets `2` / `2`. Ceilings with these defaults: one API process 90 (six pools of 15); the main worker 38 (main 15, eRegister 15, the two weather pools 4 each); the NHC worker opens its own main and archive pools. Together they exceed the PostgreSQL default of 100, so they are upper limits and not a reservation: watch the connection count before adding processes or pools. |
 | `EVENTS_ORDER_HOLD_MINUTES` | How long an unpaid paid-tier order holds its tickets before the `expire_unpaid_event_orders` job cancels it and releases the stock (default `30`). The Stripe rail is test mode only (`PAYMENTS_STRIPE_*`). |
 | `EVENTS_REFUND_CUTOFF_HOURS` | Refund policy for an organiser cancelling one paid order with `refund: follow_policy`: refunded when the event starts at least this many hours away, kept inside the window (default `48`). An event the organiser cancels is refunded in full. |
 | `EVENTS_SCAN_APP_URL` | Where a Scan grant link opens Scan (default `https://scan.barrels.gd`). |
@@ -282,6 +288,7 @@ the API image and the local source mount contain the same migration assets.
 | `SALESBUS_APP_URL` | Public URL of the Salesbus van-sales app (`salesbus.barrels.gd`, ADR-0063, #2670; browser-only, signs in at auth.barrels.gd as a public PKCE client, 30-day session, no client secret, ADR-0086; its return address is this URL plus `/`, so on staging set it to the staging Salesbus address). Default `https://salesbus.barrels.gd`; `docker-compose.deploy.yml` sets `https://salesbus.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
 | `NEXT_PUBLIC_AUTH_URL` | Salesbus and Shop Keeper build setting (`apps/pwa/salesbus`, `apps/pwa/shopkeeper`, ADR-0086): the sign-in site the app sends people to. `https://auth.barrels.gd` when unset; set `https://auth.staging.barrels.gd` on the staging Pages project. Only https, or http on localhost. |
 | `JANITOR_APP_URL` | Public URL of the Janitor cleaners' app (`janitor.barrels.gd`, ADR-0079, #2891; browser-only, sign-in by emailed code, 12-hour session cap, no client secret, role `janitor-member`). Default `https://janitor.barrels.gd`; `docker-compose.deploy.yml` sets `https://janitor.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. The gaa-admin variable of the same name (area QR labels, below) is the same origin. |
+| `BUS_APP_URL` | Public URL of the staff Bus app (`bus.barrels.gd`, ADR-0079, #2894; browser-only, sign-in by emailed code, no client secret, role `bus-member`). Default `https://bus.barrels.gd`; `docker-compose.deploy.yml` sets `https://bus.${BASE_DOMAIN}` and lists it in `AUTH_ALLOWED_RETURN_HOSTS`. Before the app is deployed, its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Secret the account web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/account`. |
 | `MODELS_GUIDANCE_ENABLED` | Worker fetch of ECMWF IFS/AIFS and NOAA GFS point guidance (`src/models_guidance`). Default `false`; a run downloads hundreds of MB, so enable deliberately. |
 | `MODELS_GUIDANCE_MODELS` / `MODELS_GUIDANCE_POINTS` / `MODELS_GUIDANCE_POLL_MINUTE` / `MODELS_GUIDANCE_HORIZON_HOURS` / `MODELS_GUIDANCE_RETENTION_DAYS` / `MODELS_GUIDANCE_CACHE_DIR` | Optional. Models (`ifs,aifs,gfs`), JSON list of points (key, name, latitude, longitude; default MBIA, Lauriston, Petite Martinique), the minute of each hourly check (default 20), forecast length (default 240 h), stored-run retention (default 7 days) and the parent directory for temporary GRIB files. |
@@ -303,8 +310,9 @@ the API image and the local source mount contain the same migration assets.
 | `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | Password reset link lifetime |
 | `EMAIL_TEST_USER` | Recipient used by email tests and diagnostics |
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for Resend webhook verification |
-| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | Comma-separated domains notification email may go to. Deployment reads the GitHub environment variable of this name; missing/blank staging values default to `barrels.gd`, while missing/blank production values allow all domains. Explicit values must be domain names (no wildcards, URLs or email addresses). Local development must configure its own restriction. |
-| `NOTIFICATIONS_WEB_BASE_URL` | Staff portal base URL used for links in notification emails (local default `http://localhost:3001`). Deployment sets `https://gms.${BASE_DOMAIN}` for both API and worker. |
+| `NON_PRODUCTION_RECIPIENTS` | Outside production, list whole email addresses separated by commas. Matching ignores case and surrounding spaces. A domain or a wildcard lets nobody in. Empty holds all broadcast mail, including warning, newsletter, staff and reminder emails. On staging it is a GitHub secret that `deploy.yml` passes to the API and the workers. Production ignores it. |
+| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | Comma-separated domains for production notification email and event reminders. Empty permits all domains. This setting cannot grant access to test broadcasts. |
+| `NOTIFICATIONS_WEB_BASE_URL` | Staff portal base URL used for links in notification emails (local default `http://localhost:3001`). Deployment sets `https://gms.${BASE_DOMAIN}` for both API and worker. They also share `BOOKINGS_APP_URL`, `AUTH_FRONTEND_URL` and `EVENTS_APP_URL` for booking, sign-up and ticket links in emails. |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | Organisation whose notification settings and role grants choose who hears GMS staff events (`src/notifications/gms.py`; default `gaa`). Separate from `WXWATCH_ALERT_ORGANISATION_ID`, which only chooses who hears WxWatch collector and NHC failures. |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | Organisation whose issued TAFs GMS Pro readers see, shown as issued by Grenada Meteorological Service (`src/aviationmet/service_taf.py`; default `gaa`). Empty returns no TAFs. Other organisations' TAFs are never shown. |
 | `AVIATIONMET_ANTHROPIC_API_KEY` | Secret. Anthropic API key for the plain-language TAF/METAR summary (`src/aviationmet/summary_client.py`). Unset (default): no summary and no call, even with the flag on. Both this and the flag `aviationmet-plain-summary` must be set. Not yet passed through `render-env.py` and `deploy.yml` (owner-merge files); set it in the environment secret store, never in a committed file. Runbook and cost: `docs/operations/aviation-plain-summary.md` |
@@ -387,6 +395,38 @@ the API image and the local source mount contain the same migration assets.
 FastAPI example and nothing in `apps/api/fastapi` reads them; they are deployment inputs:
 see "Deploy and GitHub settings" below.
 
+### Test recipients
+
+Use `NON_PRODUCTION_RECIPIENTS` for warning and newsletter subscribers, other
+product lists, staff mail and event reminders. List whole addresses. A domain is not
+accepted, because it would stand for everybody on it. Keep the list out of source control.
+The bell in the portal is not limited: it reaches nobody outside, and staff who
+rehearse on staging need it.
+
+Set the list before the first deploy that reads it. Without a list the deploy goes
+on and says so in one line, and staging holds everything that nobody asked for.
+
+Sign-in, confirmation, password, email change and two-step messages requested
+by the recipient bypass this list, as do invitations, order confirmations and mail
+about a booking whose address is proven ([what counts](api/bookings-reference.md)).
+The list decides about other mail for a booking and about the answer to a data request
+without an account. It also decides about what an administrator does for somebody else:
+a new account, a password they set, a verification link sent again, a deletion. The same
+goes for the copy of a ticket confirmation for staff roles that an organisation added.
+`tests/test_mail_kind_guard.py` names every place that bypasses the list. Mail without
+a declared kind is held even for
+a listed address, and the same test fails when a sending place names none. The
+`transactional` flag governs suppression separately.
+Local SMTP capture on port 1025 still shows broadcast copies. A real mail
+provider uses the list even during local development.
+
+Web Push, live social posts and outgoing webhooks have no recipient mailbox.
+Outside production they are held even with a populated list, and nothing is written to
+a wis2box bucket (`WIS2BOX_S3_*`); the directory stays. The list is asked when a mail is
+queued and again when it leaves. A hold is final
+and carries the reason “Held: test environment”. Organisation webhooks use
+their terminal `dead` state without counting a delivery failure.
+
 ### Startup secret checks
 
 Outside `ENVIRONMENT=local` the API process refuses to start (`src/auth/startup_secrets.py`,
@@ -438,7 +478,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `SOCIAL_TOKEN_ENCRYPTION_KEYS` | JSON array of Fernet keys (newest first) for sealing platform tokens at rest (`src/utils/secret_box.py`). Secret. Stays empty until a token is stored that way; malformed keys fail at startup |
 | `BOOKINGS_DEPOSIT_HOLD_MINUTES` | How long an unpaid deposit booking holds its slot before the sweeper releases it (default 30) |
 | `BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION` | Bookings access follows the subscription (ADR-0066 item 6; default `false`). While on, a business whose grant is `trial` or `subscription` and has no trial, no active or past-due subscription and no grace left (7 days) is paused: public booking is refused, nothing is deleted. Off clears every pause. Turn on only when live billing is ready |
-| `WXWATCH_DATABASE_URL`, `EREGISTER_DATABASE_URL`, `JANITORIAL_DATABASE_URL`, `TRANSPORT_DATABASE_URL` | PostgreSQL URLs of the other FastAPI-owned databases (with `WXPRODUCTS_DATABASE_URL` above). Local examples use the `grenmet-postgres` host; deployment derives them (`WXWATCH_DB_URL`, `WXPRODUCTS_DB_URL`, `JANITORIAL_DB_URL`, `TRANSPORT_DB_URL`, `EREGISTER_DATABASE_URL`) from the committed names and the GitHub passwords. Missing configuration returns 503 for that domain |
+| `WXWATCH_DATABASE_URL`, `EREGISTER_DATABASE_URL`, `JANITORIAL_DATABASE_URL`, `TRANSPORT_DATABASE_URL` | PostgreSQL URLs of the other FastAPI-owned databases (with `WXPRODUCTS_DATABASE_URL` above). The main worker gets `WXWATCH_DB_URL` for NHC and image-feed alerts, `EREGISTER_DATABASE_URL` for register jobs and scoring. It is deliberately not given the janitorial URL ([deployment](deployment.md)). The separate NHC worker gets `WXWATCH_DB_URL`. Transport uses `TRANSPORT_DB_URL` on the API and prestart only. See [deployment](deployment.md) for the mappings. Missing configuration returns 503 for that domain on the API. |
 | `EREGISTER_DB_NAME` | Expected eRegister database name for its Alembic guard and the import scripts (default `eregister`) |
 | `WXWATCH_INGEST_TOKEN`, `WXWATCH_RECEIVER_TOKEN`, `WXWATCH_LOCAL_IMAGES_DIR`, `WXWATCH_LOCAL_ASSET_ROOTS`, `WXWATCH_NHC_ROOT` | Collector ingest secret (32+ characters; also set for the collector), the separate receiver-check secret (32+ characters, `POST /wxwatch/receiver-alerts` only; while unset that route accepts the ingest secret), local image directory, JSON map of local asset roots, and the NHC archive root (set by the local `nhc-worker` compose service) |
 | `WXWATCH_ALERT_ORGANISATION_ID` | Organisation whose notification settings choose who is told about NHC job failures and quiet image collectors (default `gaa`) |
@@ -600,7 +640,7 @@ gaa-admin hosts the consolidated CAP/HR/wxwatch/wxproducts/eRegister/janitorial/
 | `CAP_API_URL` | FastAPI base URL for the consolidated CAP module |
 | `CAP_DESK_URL` | CAP warning desk URL: the destination of the retired `/cap/*` pages (HTTP 307) and of every CAP link in the portal (default `http://localhost:3010/desk`; `https://cap.${BASE_DOMAIN}/desk` in deployment) |
 | `HR_APP_URL` | Optional, gaa-admin. Origin of Barrels HR (`https://hr.barrels.gd`; staging `https://hr.staging.barrels.gd`). When set, the portal's HR dashboard shows an "Open the new HR site" link; unset hides it. Passed through Compose to gaa-admin and the API (`infra/docker/docker-compose.deploy.yml`) |
-| `JANITOR_APP_URL` | Optional janitor PWA origin. Area QR labels encode `<origin>/a/<area code>`; unset, they encode the bare code |
+| `JANITOR_APP_URL` | Janitor app origin, for gaa-admin. Area QR labels encode `<origin>` and the signed path from the API (`/a/v1.<area code>.<signature>`; the API refuses the bare code). Unset, a label has the path only: the scanner in the app reads it, a phone's camera does not, and the labels page says so |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | `true` or `false` (code default `false`): whether weather images come from object storage. The Docker image build sets it to `true` (`ARG` in `apps/web/gaa-admin/Dockerfile`), so it is build-time |
 | `WXPRODUCTS_ACCESS_TOKEN` | Only `scripts/publish-local-forecasts.mjs`: personal access token of an authorised local author. Not read by the app |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Optional browser error reporting |
@@ -654,6 +694,7 @@ GMS Pro (model meteograms for entitled organisations). No database; it calls the
 |---|---|
 | `AUTH_API_URL` / `AUTH_API_V1_STR` / `AUTH_APP_URL` | FastAPI base URL (`http://api:8000` in deployment), API prefix and the Barrels sign-in app |
 | `GMSDASH_SESSION_COOKIE_NAME` | Host-only session cookie (default `gmsdash_session`) |
+| `NEXT_PUBLIC_GMS_APP_URL` | The weather site that the warnings and forecast links open. Unset: the public site from the app catalogue |
 | `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | Worker only (not passed to the Docker service): the visitor-address pair, so the API keys the sign-in hand-off limit (`/auth/apps/gmsdash/handoff/redeem`) on the visitor and not on shared Cloudflare addresses. `TRUSTED_WEB_SECRET` is a Worker secret, the same value as the API's (32+ characters); the hops value is set in `wrangler.jsonc` (1) |
 | `GMSDASH_SSO_CLIENT_SECRET` | Same value as the API's; without it `/auth/callback` returns 503 and nobody can sign in |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` / `NEXT_PUBLIC_RELEASE` | Optional error reporting |
@@ -758,7 +799,7 @@ No runtime variables. The Pages build passes the Turnstile site key to `build.mj
 | `VITE_API_URL` | Origin of the FastAPI service the scanner calls with its pairing secret. Build time: Vite writes `VITE_*` values into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); anything else, or unset, becomes empty and the scanner shows "not connected". Production build: `VITE_API_URL=https://api.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`. The example file sets the local API |
 | `VITE_AUTH_URL` | Origin of auth.barrels.gd, where scanner organisers sign in (ADR-0086). Build time, never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); a bad or unset value falls back to `https://auth.barrels.gd`. Staging build: `VITE_AUTH_URL=https://auth.staging.barrels.gd`. The example file leaves it unset |
 
-### Shop Keeper, Salesbus and Janitor (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`, `apps/pwa/janitor`, Cloudflare Pages)
+### Shop Keeper, Salesbus, Janitor and Bus (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`, `apps/pwa/janitor`, `apps/pwa/bus`, Cloudflare Pages)
 
 Static exports with no server and no secret. Each Pages project sets its values as build variables ([deployment guide](deployment.md#shop-keeper-and-salesbus-cloudflare-pages)); there is no committed example file.
 
@@ -783,6 +824,12 @@ An operator opt-in for the staging API container only; it is not in the deploy w
 | Variable | Description |
 | --- | --- |
 | `DEMO_SEED_ENABLED` | Set to `true` on the command line (`docker compose -p grenmet-staging exec -e DEMO_SEED_ENABLED=true api python scripts/seed_staging_demo.py --apply`) to allow the synthetic Bookings and Events demo data. Anything else, or unset, refuses. The script also refuses unless the API's own `ENVIRONMENT` is `staging`, and the configured database name must end with `_staging`, so production and local runs exit with status 2 before touching the database. Demo bookings are found by their `[demo] <key>` notes; editing those in the studio makes a re-run recreate them (possibly failing on a slot conflict). Never set it in a GitHub environment or a `.env*` file. |
+
+### Sample data (`apps/api/fastapi/scripts/seed_sample.py`)
+
+| Variable | Description |
+| --- | --- |
+| `SAMPLE_SEED_ENABLED` | Set to `true` on the command line to allow the made-up sample data on staging (`docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python scripts/seed_sample.py --apply`). Anything else, or unset, refuses. On staging the name of every database it writes to must end with `_staging`. Locally the variable is not needed, but every database must be on one server and port of the same machine. Any other `ENVIRONMENT` is refused. Never set it in a GitHub environment or a `.env*` file. |
 
 ### Scrapy script (`scripts/scrapy-wxwatch/.env.local`)
 
@@ -1398,7 +1445,8 @@ when the value is empty.
 |---|---|---|
 | `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT` | variables | API only (#2373: only `src/contact_forms/service.py` reads them) |
 | `EREGISTER_OBS_RECIPIENTS` | variable | API and worker |
-| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker; required on staging (blank defaults to `barrels.gd`) |
+| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker. The production domain filter is independent of the test recipient list. |
+| `NON_PRODUCTION_RECIPIENTS` | secret (optional) | API and workers, staging only. A secret and not a variable, because it holds addresses and the log of a deploy is public. `render-env.py` refuses an entry that is no whole address, such as a domain |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED`, `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `FLIGHTS_OPENSKY_ENABLED` | variables | API and worker |
 | `MODELS_GUIDANCE_ENABLED`, `NASA_POWER_ENABLED` | variables | `MODELS_GUIDANCE_ENABLED`: API and worker; `NASA_POWER_ENABLED`: worker only (the NASA POWER climate fetch, #4189). `deploy.yml` passes both from GitHub environment variables, default `false` when unset. Set `true` on the staging environment only; leave unset in production |
 | `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY`, `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET`, `COPERNICUSMARINE_SERVICE_USERNAME`, `COPERNICUSMARINE_SERVICE_PASSWORD`, `CDSAPI_KEY` | secrets | API and worker |

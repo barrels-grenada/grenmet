@@ -181,6 +181,19 @@ describe("MeTab", () => {
     expect(screen.queryByLabelText("Clock point code")).toBeNull();
   });
 
+  it("leaves Notices out when the host turns them off", () => {
+    const { outbox } = makeOutbox(true);
+    render(
+      <MeTab
+        notices={false}
+        outbox={outbox}
+        source={{ workerKind: "contractor" }}
+      />
+    );
+    expect(screen.queryByText("Notices")).toBeNull();
+    expect(screen.getByText("Leave")).toBeInTheDocument();
+  });
+
   it("replays a queued punch after the person leaves the Me tab", async () => {
     const { outbox, send, state } = makeOutbox(false);
     function Host() {

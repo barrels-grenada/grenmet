@@ -464,15 +464,17 @@
     margin: 0;
   }
 
-  html,
-  body {
+  /* Only while a document is on the page (the document desk): other pages,
+     such as the staff documentation, print as they are. */
+  html:has([data-print-root]),
+  body:has(> [data-print-root]) {
     width: 8.5in !important;
     height: auto !important;
     margin: 0 !important;
     overflow: visible !important;
   }
 
-  body > *:not([data-print-root]) {
+  body:has(> [data-print-root]) > *:not([data-print-root]) {
     display: none !important;
   }
 

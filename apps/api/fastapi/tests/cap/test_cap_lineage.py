@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy import update as update_rows
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap import advisory_source
 from src.cap import service as cap_service
 from src.cap.exceptions import CapStateError
 from src.cap.models import (
@@ -251,6 +252,61 @@ async def test_a_published_cancel_message_follows_the_same_rule_as_an_update(
     ]
     assert await state_of(db_async, update) == CapLifecycleState.CANCELLED
     assert (await cap_service.public_latest_active(session=db_async)).count == 0
+
+
+async def test_a_replacement_during_the_capture_is_in_the_sheets_list(
+    db_async: AsyncSession,
+) -> None:
+    """The clock of the capture was read before the Update was published, the list
+    after: the ended message is gone and the new one must be there."""
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    captured = datetime.now(UTC) - timedelta(minutes=1)
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Update", references=[await reference_of(db_async, alert)]
+        ),
+    )
+    update, _ = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft.id,
+        payload=CapPublishAction(),
+    )
+    assert update.sent > captured.replace(tzinfo=None)
+
+    async def listed(now: datetime) -> list[str]:
+        found = await advisory_source.active_warnings(db_async, now)
+        assert found.complete
+        return [warning.identifier for warning in found.warnings]
+
+    update_identifier, update_id = update.identifier, update.id
+    assert await listed(captured) == [update_identifier]
+    # A message whose time of sending is still to come stays out.
+    await db_async.execute(
+        update_rows(CapAlert)
+        .where(CapAlert.id == update_id)
+        .values(sent=utc_now() + timedelta(minutes=30))
+    )
+    assert await listed(captured) == []
+    # Sent by the clock of the capture counts too, when the database's clock is behind.
+    assert await listed(datetime.now(UTC) + timedelta(minutes=31)) == [
+        update_identifier
+    ]
+    # What is over is judged at the capture.
+    await db_async.execute(
+        update_rows(CapAlert).where(CapAlert.id == update_id).values(sent=utc_now())
+    )
+    await db_async.execute(
+        update_rows(CapInfo)
+        .where(CapInfo.alert_id == update_id)
+        .values(expires=utc_now() - timedelta(seconds=30))
+    )
+    db_async.expire_all()
+    assert await listed(captured) == [update_identifier]
+    assert await listed(datetime.now(UTC)) == []
 
 
 def _starts_later() -> dict[str, Any]:

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from src import recipients
 from src.storage.config import StorageConfig
 from src.storage.service import StorageService
 
@@ -34,13 +35,17 @@ class Wis2boxIncomingConfig(BaseSettings):
 
     @property
     def sink(self) -> str | None:
-        """Return "dir", "s3" or None when no wis2box storage is configured."""
+        """Return "dir", "s3" or None when no wis2box storage is configured.
+
+        A bucket can belong to the wis2box that publishes to the world, so only
+        production writes to one. A test environment has the directory."""
         if self.WIS2BOX_INCOMING_DIR:
             return "dir"
         if (
             self.WIS2BOX_S3_ENDPOINT_URL
             and self.WIS2BOX_S3_ACCESS_KEY_ID
             and self.WIS2BOX_S3_SECRET_ACCESS_KEY
+            and not recipients.held("wis2")
         ):
             return "s3"
         return None

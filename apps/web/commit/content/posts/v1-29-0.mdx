@@ -13,15 +13,15 @@ highlights:
   - "An observation typed by hand goes public after approval. The approved reading stays while a correction waits."
 ---
 
-{/* Covers dev up to 17c56ecdc (24 December 2026). Before the release: set the date, count again, and add a line for each of these once it is in the release commit: 4816, 4933, 4951, 4928, 4927, 4930, 4885, 4934. */}
+{/* Covers dev up to bb3325580 (24 December 2026). Before the release: set the date, count again, and add a line for each of these once it is in the release commit: 4961, 4928, 4927, 4930, 4885, 4934. */}
 
-Version 1.29.0 carries the work merged after v1.28.1: 1,181 commits, including 180
+Version 1.29.0 carries the work merged after v1.28.1: 1,229 commits, including 184
 pull requests. It includes three migrations for the main database, one each for the
 eRegister, cleaning and bus databases, and one for the content system.
 
 <New>
 <Entry app="gms">Gave the public weather site the new GMS look, built for the phone first. #4914</Entry>
-<Entry app="gms">Prepared the weather site for satellite pictures and ECMWF wind and wave maps. They follow in a later release. #4909</Entry>
+<Entry app="gms">Prepared the weather site for satellite pictures and ECMWF wind and wave maps. They follow in a later release. #4909 #4957</Entry>
 <Entry app="gms">Added “Approve and publish” to submit, approve and publish a warning with one confirmation when permissions and policy allow, with a colleague's review afterwards. #4748</Entry>
 <Entry app="gms">Filled sun, moon, tides and the noon temperature into new forecast forms by themselves. #4911</Entry>
 <Entry app="gms">Added coding advice to draft and checked airport forecasts (TAFs) without blocking the forecaster from checking or issuing them. #4766</Entry>
@@ -36,7 +36,7 @@ eRegister, cleaning and bus databases, and one for the content system.
 <Entry>Added public weather warnings to the Operations desk and wall screen. #4893</Entry>
 <Entry>Added the checklist, notes and reopening to the incident page in Operations. #4790</Entry>
 <Entry app="gms">Gave people without GMS Pro access a first screen with the warnings in effect and the issued forecast. #4941</Entry>
-<Entry>Named the next area and when it is due in the cleaners' phone app, kept work and reports made without signal, and showed supervisors each area of a shift. #4939</Entry>
+<Entry>Named the next area and when it is due in the cleaners' phone app, kept work and reports made without signal, and showed supervisors each area of a shift. #4939 #4956</Entry>
 <Entry app="admin">Added a Devices screen for making pairing codes, checking when an on-site device last made contact and revoking its access. #4631</Entry>
 <Entry app="api">Added scores for issued TAFs against the reports that followed, with the ICAO ranges, a score for moderate or heavier rain and a comparison with the last report. #4744 #4768</Entry>
 <Entry app="api">Gave removing a staff photo, shift types and public holidays their own permissions and granted them to the roles that could already do this. #4712 #4812</Entry>
@@ -82,6 +82,7 @@ eRegister, cleaning and bus databases, and one for the content system.
 <Entry app="events">Used one rule for names on member pages, leaderboards and gifts. #4695 #4825 #4841</Entry>
 <Entry app="admin">Let console staff who may read organisations open the list. #4792</Entry>
 <Entry app="api">Added an optional list of older token keys for a change of key. #4716</Entry>
+<Entry app="api">Limited mail on staging to a list of testers and held its browser alerts, web hooks and social posts. #4933</Entry>
 <Entry app="api">Ended database transactions before waiting for an outside service. #4942</Entry>
 <Entry app="api">Applied the same connection wait, recycling and idle transaction limits across all six database pools. #4787</Entry>
 <Entry app="api">Limited how long a database migration waits for a lock, and stopped automatic rollback when a database other than the main one has moved ahead. #4839 #4806</Entry>
@@ -92,6 +93,8 @@ eRegister, cleaning and bus databases, and one for the content system.
 </Improved>
 
 <Fixed>
+<Entry app="gms">Told the forecasters on duty when a daily forecast is late, and staff when the National Hurricane Center has a new product. #4816</Entry>
+<Entry>Kept unsent work with the person who did it when several people use one phone in Janitor, Salesbus and Shop Keeper. #4951</Entry>
 <Entry app="gms">Made warning times Grenada time on every computer. #4861</Entry>
 <Entry app="gms">Stopped a save, an approval or a change to a TAF pressed without signal from going out later. #4863 #4882</Entry>
 <Entry app="gms">Kept cancellation messages out of the warnings in effect and showed them with the warnings they ended. #4752</Entry>

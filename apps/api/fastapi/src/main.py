@@ -133,6 +133,10 @@ OPENAPI_TAGS = [
         "description": "Organisation work orders, assets and preventive maintenance.",
     },
     {
+        "name": "inspections",
+        "description": "Inspections: checklist templates, plans, inspections made offline on a phone and findings for an organisation (inspections entitlement, organisation-bound keys).",
+    },
+    {
         "name": "incidents",
         "description": "Incidents: draft, open and closed incidents with a shared response timeline, notes and category checklists for an organisation (incidents entitlement, organisation-bound keys).",
     },

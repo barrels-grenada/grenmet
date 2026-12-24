@@ -31,7 +31,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.routing import APIRoute, iter_route_contexts
 from pydantic import SecretStr
-from sqlalchemy import Table, select
+from sqlalchemy import Table, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
@@ -59,6 +59,7 @@ from src.events.service import scan_jobs, scan_volunteers
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.hr.models import Organisation
+from src.inspections.models import Finding
 from src.main import app
 from src.organisations import service as org_service
 from src.organisations.config import organisations_settings
@@ -119,6 +120,7 @@ APPS = (
     "opslog",
     "incidents",
     "workorders",
+    "inspections",
     "safety",
     "aviationmet",
 )
@@ -140,6 +142,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
     "workorders": _tables("workorders"),
+    "inspections": _tables("inspections"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -1457,6 +1460,24 @@ async def cases_factor(w: World) -> Params:
 
 LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
 REASON = {"reason": "Matrix probe"}
+IT = "/inspections/org/templates/{template_id}"
+II = "/inspections/org/inspections/{inspection_id}"
+IF = "/inspections/org/findings/{finding_id}"
+INSPECTION_SECTIONS = [
+    {
+        "key": "s",
+        "title": "S",
+        "criteria": [
+            {
+                "key": "c",
+                "label": "C",
+                "kind": "pass_fail",
+                "severity": "low",
+                "fault_label": "Not C",
+            }
+        ],
+    }
+]
 B = "/bookings/org/bookings/{booking_id}"
 P = "/bookings/org/providers/{provider_id}"
 C = "/contacts/org/contacts/{contact_id}"
@@ -1476,6 +1497,77 @@ OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
+
+
+async def inspections_template(w: World) -> Params:
+    """A published template of A with a further draft, and a plan."""
+    body = {"name": "Matrix", "sections": INSPECTION_SECTIONS}
+    made = await _made(w, "/inspections/org/templates", body)
+    base = f"/inspections/org/templates/{made['id']}"
+    await _made(w, f"{base}/publish", {"version": 1, "revision": 1})
+    await w.client.put(
+        f"{API}{base}/draft", headers=headers_for(w.a.owner, w.a.org_id), json=body
+    )
+    plan = await _made(
+        w,
+        "/inspections/org/plans",
+        {
+            "template_id": made["id"],
+            "name": "Matrix",
+            "frequency": "daily",
+            "times": ["06:00"],
+        },
+    )
+    return {"template_id": made["id"], "plan_id": plan["id"]}
+
+
+async def inspections_running(w: World) -> Params:
+    params = await inspections_template(w)
+    made = await _made(
+        w,
+        "/inspections/org/inspections",
+        {
+            "client_key": "matrix",
+            "template_id": params["template_id"],
+            "template_version": 1,
+        },
+    )
+    return {**params, "inspection_id": made["id"]}
+
+
+async def inspections_finished(w: World) -> Params:
+    params = await inspections_running(w)
+    base = f"/inspections/org/inspections/{params['inspection_id']}"
+    await _made(w, f"{base}/answers", INSPECTION_ANSWER)
+    finish = {"signature_name": "Matrix", "answer_keys": ["matrix-answer"]}
+    await _made(w, f"{base}/finish", finish)
+    return params
+
+
+async def inspections_finding(w: World) -> Params:
+    body = {"client_key": "matrix-finding", "title": "Matrix", "severity": "low"}
+    made = await _made(w, "/inspections/org/findings", body)
+    return {"finding_id": made["id"]}
+
+
+async def inspections_finding_of_another(w: World) -> Params:
+    params = await inspections_finding(w)
+    await w.db.execute(
+        update(Finding)
+        .where(Finding.id == params["finding_id"])
+        .values(raised_by=uuid.uuid4())
+    )
+    await w.db.commit()
+    return params
+
+
+INSPECTION_ANSWER = {
+    "client_key": "matrix-answer",
+    "criterion_key": "c",
+    "client_time": "2026-12-01T10:00:00Z",
+    "result": "pass",
+}
+
 
 CASES: list[Case] = [
     # bookings
@@ -2021,6 +2113,51 @@ CASES: list[Case] = [
         "/cases/org/{programme}/contributing-factors/{factor_id}",
         cases_factor,
         {"name": "Taken over"},
+    ),
+    # inspections
+    Case("GET", IT, inspections_template),
+    Case("PUT", f"{IT}/draft", inspections_template, {"sections": INSPECTION_SECTIONS}),
+    Case(
+        "POST",
+        f"{IT}/publish",
+        inspections_template,
+        {"version": 2, "revision": 1},
+    ),
+    Case(
+        "PATCH",
+        "/inspections/org/plans/{plan_id}",
+        inspections_template,
+        {"name": "Taken over"},
+    ),
+    Case("GET", II, inspections_running),
+    Case("POST", f"{II}/answers", inspections_running, INSPECTION_ANSWER),
+    Case("PUT", f"{II}/paused", inspections_running, {"paused": True}),
+    # A's inspection has no answer yet, so A's own finish is a 409.
+    Case(
+        "POST",
+        f"{II}/finish",
+        inspections_running,
+        {"signature_name": "Matrix", "answer_keys": []},
+        control_ok=False,
+    ),
+    Case(
+        "POST",
+        f"{II}/corrections",
+        inspections_finished,
+        {"client_key": "matrix-correction", "text": "Matrix probe"},
+    ),
+    Case("GET", IF, inspections_finding),
+    Case("PATCH", IF, inspections_finding, {"title": "Taken over"}),
+    Case("POST", f"{IF}/work-order", inspections_finding),
+    Case("POST", f"{IF}/solve", inspections_finding, {"note": "Matrix probe"}),
+    Case("POST", f"{IF}/accept", inspections_finding_of_another, REASON),
+    # A's finding has no order, so A's own "not solved" is a 409.
+    Case(
+        "POST",
+        f"{IF}/not-solved",
+        inspections_finding,
+        {"note": "Matrix probe"},
+        control_ok=False,
     ),
 ]
 

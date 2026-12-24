@@ -1,0 +1,406 @@
+"""Inspection tables (ADR-0067, main database, ``inspections`` schema).
+
+Every table carries ``organisation_id``; child tables point at their parent with a
+composite key that includes it. A template version's checklist is one JSONB
+document: it never changes once published, so an inspection keeps the version it
+started with. Answers are append-only. User ids carry no foreign key. Datetimes
+are naive UTC.
+"""
+
+import secrets
+import uuid
+from datetime import date, datetime
+from enum import Enum
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy import String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from src.orm import Base
+from src.utils.datetime import utc_now
+
+SCHEMA = "inspections"
+
+
+class VersionStatus(str, Enum):
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    RETIRED = "retired"
+
+
+class InspectionStatus(str, Enum):
+    IN_PROGRESS = "in_progress"
+    PAUSED = "paused"
+    FINISHED = "finished"
+
+
+class FindingStatus(str, Enum):
+    OPEN = "open"
+    WORK_ORDERED = "work_ordered"
+    SOLVED = "solved"
+    ACCEPTED = "accepted"
+
+
+class Severity(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class PlanFrequency(str, Enum):
+    DAILY = "daily"
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+
+
+class SubjectKind(str, Enum):
+    PLACE = "place"
+    ASSET = "asset"
+    VEHICLE = "vehicle"
+    CONTRACTOR = "contractor"
+    #: A person's work. Who it is about is shown only to ``inspections.persons.read``
+    #: and to the inspector who started the inspection.
+    PERSON_WORK = "person_work"
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(8)}"
+
+
+def _organisation() -> Mapped[str]:
+    return mapped_column(
+        String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+
+
+def _parent(column: str, table: str) -> sa.ForeignKeyConstraint:
+    return sa.ForeignKeyConstraint(
+        [column, "organisation_id"],
+        [f"{SCHEMA}.{table}.id", f"{SCHEMA}.{table}.organisation_id"],
+        ondelete="CASCADE",
+    )
+
+
+def _one_of(column: str, enum: type[Enum]) -> sa.CheckConstraint:
+    values = ", ".join(f"'{member.value}'" for member in enum)
+    return sa.CheckConstraint(f"{column} IN ({values})", name=column)
+
+
+class Template(Base):
+    __tablename__ = "template"
+    __table_args__ = (
+        sa.UniqueConstraint("id", "organisation_id"),
+        sa.Index("template_organisation_idx", "organisation_id", "name"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(40), primary_key=True, default=lambda: new_id("itp")
+    )
+    organisation_id: Mapped[str] = _organisation()
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[uuid.UUID]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class TemplateVersion(Base):
+    __tablename__ = "template_version"
+    __table_args__ = (
+        _parent("template_id", "template"),
+        _one_of("status", VersionStatus),
+        sa.UniqueConstraint("id", "organisation_id"),
+        sa.UniqueConstraint("template_id", "number"),
+        sa.Index(
+            "template_version_one_draft_key",
+            "template_id",
+            unique=True,
+            postgresql_where=sa.text("status = 'draft'"),
+        ),
+        sa.Index(
+            "template_version_one_published_key",
+            "template_id",
+            unique=True,
+            postgresql_where=sa.text("status = 'published'"),
+        ),
+        sa.Index("template_version_organisation_idx", "organisation_id"),
+        sa.Index("template_version_template_idx", "template_id", "organisation_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(40), primary_key=True, default=lambda: new_id("itv")
+    )
+    organisation_id: Mapped[str] = _organisation()
+    template_id: Mapped[str] = mapped_column(String(40))
+    number: Mapped[int]
+    status: Mapped[str] = mapped_column(String(10), default=VersionStatus.DRAFT.value)
+    #: ``[{"key", "title", "criteria": [...]}]``, shaped by ``schemas.Section``.
+    sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: Counts the saves of a draft, so publishing names what was reviewed.
+    revision: Mapped[int] = mapped_column(default=1)
+    published_by: Mapped[uuid.UUID | None]
+    published_at: Mapped[datetime | None]
+
+
+class Plan(Base):
+    __tablename__ = "plan"
+    __table_args__ = (
+        _parent("template_id", "template"),
+        _one_of("frequency", PlanFrequency),
+        sa.UniqueConstraint("id", "organisation_id"),
+        sa.Index("plan_organisation_idx", "organisation_id"),
+        sa.Index("plan_template_idx", "template_id", "organisation_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(40), primary_key=True, default=lambda: new_id("ipl")
+    )
+    organisation_id: Mapped[str] = _organisation()
+    template_id: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(120))
+    location: Mapped[str | None] = mapped_column(String(200))
+    assignee_user_id: Mapped[uuid.UUID | None]
+    frequency: Mapped[str] = mapped_column(String(10))
+    #: Grenada wall-clock times, ``["06:00", "17:00"]``.
+    times: Mapped[list[str]] = mapped_column(JSONB)
+    #: 0 is Monday; used when weekly.
+    weekdays: Mapped[list[int]] = mapped_column(JSONB)
+    #: Used when monthly; a shorter month takes its last day.
+    month_day: Mapped[int | None]
+    grace_minutes: Mapped[int]
+    close_minutes: Mapped[int]
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class PlanPeriod(Base):
+    """A stretch of time a plan ran with one schedule. Pausing ends it; resuming or
+    changing the schedule starts another, so past due and missed times stay as
+    they were."""
+
+    __tablename__ = "plan_period"
+    __table_args__ = (
+        _parent("plan_id", "plan"),
+        sa.Index("plan_period_plan_idx", "plan_id", "organisation_id", "starts_at"),
+        sa.Index("plan_period_organisation_idx", "organisation_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organisation_id: Mapped[str] = _organisation()
+    plan_id: Mapped[str] = mapped_column(String(40))
+    starts_at: Mapped[datetime]
+    ends_at: Mapped[datetime | None]
+    schedule: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class Inspection(Base):
+    __tablename__ = "inspection"
+    __table_args__ = (
+        _parent("template_id", "template"),
+        _parent("template_version_id", "template_version"),
+        _parent("plan_id", "plan"),
+        _one_of("status", InspectionStatus),
+        _one_of("subject_kind", SubjectKind),
+        sa.UniqueConstraint("id", "organisation_id"),
+        sa.UniqueConstraint("organisation_id", "client_key"),
+        sa.UniqueConstraint("plan_id", "due_at"),
+        sa.Index("inspection_history_idx", "organisation_id", "started_at"),
+        sa.Index(
+            "inspection_template_idx", "template_id", "organisation_id", "started_at"
+        ),
+        sa.Index("inspection_due_idx", "organisation_id", "due_at"),
+        sa.Index("inspection_subject_idx", "organisation_id", "subject_reference"),
+        sa.Index("inspection_plan_idx", "plan_id", "organisation_id"),
+        sa.Index("inspection_version_idx", "template_version_id", "organisation_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(40), primary_key=True, default=lambda: new_id("ins")
+    )
+    organisation_id: Mapped[str] = _organisation()
+    client_key: Mapped[str] = mapped_column(String(100))
+    template_id: Mapped[str] = mapped_column(String(40))
+    template_version_id: Mapped[str] = mapped_column(String(40))
+    plan_id: Mapped[str | None] = mapped_column(String(40))
+    due_at: Mapped[datetime | None]
+    late_after: Mapped[datetime | None]
+    missed_after: Mapped[datetime | None]
+    status: Mapped[str] = mapped_column(
+        String(12), default=InspectionStatus.IN_PROGRESS.value
+    )
+    subject_kind: Mapped[str | None] = mapped_column(String(12))
+    subject_reference: Mapped[str | None] = mapped_column(String(80))
+    subject_name: Mapped[str | None] = mapped_column(String(120))
+    location: Mapped[str | None] = mapped_column(String(200))
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
+    started_by: Mapped[uuid.UUID]
+    started_at: Mapped[datetime] = mapped_column(default=utc_now)
+    #: The phone's time: evidence only.
+    client_started_at: Mapped[datetime | None]
+    finished_by: Mapped[uuid.UUID | None]
+    finished_at: Mapped[datetime | None]
+    signature_name: Mapped[str | None] = mapped_column(String(120))
+    passed: Mapped[bool | None]
+    #: Points left out, counted at the finish.
+    not_answered: Mapped[int | None]
+    not_applicable: Mapped[int | None]
+    not_checked: Mapped[int | None]
+    failed_count: Mapped[int | None]
+    #: The times lateness is judged by: the phone's when plausible, else arrival.
+    began_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    client_finished_at: Mapped[datetime | None]
+
+
+class Answer(Base):
+    """One thing a phone said. The current answer of a criterion is the newest by
+    the phone's own time, then by arrival; the others stay readable."""
+
+    __tablename__ = "answer"
+    __table_args__ = (
+        _parent("inspection_id", "inspection"),
+        sa.UniqueConstraint("organisation_id", "client_key"),
+        sa.Index(
+            "answer_current_idx",
+            "inspection_id",
+            "organisation_id",
+            "criterion_key",
+            "client_time",
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(40), primary_key=True, default=lambda: new_id("ian")
+    )
+    organisation_id: Mapped[str] = _organisation()
+    inspection_id: Mapped[str] = mapped_column(String(40))
+    criterion_key: Mapped[str] = mapped_column(String(40))
+    client_key: Mapped[str] = mapped_column(String(100))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    #: ``pass``, ``fail``, ``not_applicable`` or ``not_checked`` (note says why).
+    result: Mapped[str] = mapped_column(String(16))
+    number: Mapped[float | None]
+    text: Mapped[str | None] = mapped_column(Text)
+    choice: Mapped[str | None] = mapped_column(String(80))
+    note: Mapped[str | None] = mapped_column(Text)
+    photo_ids: Mapped[list[str]] = mapped_column(JSONB)
+    severity: Mapped[str | None] = mapped_column(String(10))
+    severity_reason: Mapped[str | None] = mapped_column(Text)
+    immediate_action: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(String(200))
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
+    raise_now: Mapped[bool] = mapped_column(default=False)
+    known_finding_id: Mapped[str | None] = mapped_column(String(40))
+    answered_by: Mapped[uuid.UUID]
+    client_time: Mapped[datetime]
+    received_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class Correction(Base):
+    __tablename__ = "correction"
+    __table_args__ = (
+        _parent("inspection_id", "inspection"),
+        sa.UniqueConstraint("organisation_id", "client_key"),
+        sa.Index(
+            "correction_inspection_idx",
+            "inspection_id",
+            "organisation_id",
+            "created_at",
+        ),
+        sa.Index("correction_organisation_idx", "organisation_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(40), primary_key=True, default=lambda: new_id("icr")
+    )
+    organisation_id: Mapped[str] = _organisation()
+    inspection_id: Mapped[str] = mapped_column(String(40))
+    criterion_key: Mapped[str | None] = mapped_column(String(40))
+    client_key: Mapped[str] = mapped_column(String(100))
+    text: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class Finding(Base):
+    __tablename__ = "finding"
+    __table_args__ = (
+        _parent("inspection_id", "inspection"),
+        _one_of("status", FindingStatus),
+        _one_of("severity", Severity),
+        sa.UniqueConstraint("id", "organisation_id"),
+        sa.UniqueConstraint("inspection_id", "criterion_key"),
+        sa.UniqueConstraint("organisation_id", "client_key"),
+        sa.Index("finding_open_idx", "organisation_id", "status", "raised_at"),
+        sa.Index("finding_inspection_idx", "inspection_id", "organisation_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(40), primary_key=True, default=lambda: new_id("ifn")
+    )
+    organisation_id: Mapped[str] = _organisation()
+    inspection_id: Mapped[str | None] = mapped_column(String(40))
+    criterion_key: Mapped[str | None] = mapped_column(String(40))
+    #: Of a finding raised by hand, so a phone can send it again.
+    client_key: Mapped[str | None] = mapped_column(String(100))
+    request_hash: Mapped[str | None] = mapped_column(String(64))
+    severity_lowered_from: Mapped[str | None] = mapped_column(String(10))
+    severity_lowered_by: Mapped[uuid.UUID | None]
+    severity_lowered_at: Mapped[datetime | None]
+    severity_lower_reason: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    severity: Mapped[str] = mapped_column(String(10))
+    location: Mapped[str | None] = mapped_column(String(200))
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
+    immediate_action: Mapped[str | None] = mapped_column(Text)
+    photo_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(14), default=FindingStatus.OPEN.value)
+    raised_by: Mapped[uuid.UUID]
+    raised_at: Mapped[datetime] = mapped_column(default=utc_now)
+    #: Kept from ``workorders.changed``; no key into that module.
+    work_order_id: Mapped[str | None] = mapped_column(String(100))
+    work_order_number: Mapped[str | None] = mapped_column(String(40))
+    work_order_status: Mapped[str | None] = mapped_column(String(20))
+    work_order_reason: Mapped[str | None] = mapped_column(Text)
+    #: The highest ``version`` heard; an older message changes nothing.
+    work_order_version: Mapped[int | None]
+    #: The request the next answer must name.
+    work_order_request_id: Mapped[str | None] = mapped_column(String(40))
+    work_order_repaired_by: Mapped[uuid.UUID | None]
+    #: A person's choice; without one the severity decides.
+    solve_before: Mapped[date | None]
+    #: The place for a later link to a safety case; nothing writes it yet.
+    safety_case_id: Mapped[str | None] = mapped_column(String(100))
+    safety_case_reference: Mapped[str | None] = mapped_column(String(40))
+    closed_by: Mapped[uuid.UUID | None]
+    closed_at: Mapped[datetime | None]
+    closing_note: Mapped[str | None] = mapped_column(Text)
+
+
+class Photo(Base):
+    """An upload a record names, so storage's sweep keeps it."""
+
+    __tablename__ = "photo"
+    __table_args__ = (
+        sa.UniqueConstraint("organisation_id", "file_id"),
+        sa.Index("photo_file_idx", "file_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organisation_id: Mapped[str] = _organisation()
+    file_id: Mapped[uuid.UUID]

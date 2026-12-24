@@ -26,13 +26,14 @@ answers 422.
 import functools
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -161,6 +162,14 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="incidents.incidents.read",
+    ),
+    "inspection-photo": Purpose(
+        app="inspections",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="inspections.findings.read",
     ),
     # Janitor photo proof (#2892): a cleaner's photo belongs to the contractor's
     # organisation, which must hold the janitorial product. Private, metadata stripped.
@@ -626,6 +635,32 @@ async def copy_to_purpose(
     session.add(copy)
     await session.flush()
     return copy_id
+
+
+async def files_are_usable(
+    file_ids: Sequence[uuid.UUID],
+    *,
+    organisation_id: str,
+    purpose: str,
+    uploader_id: uuid.UUID,
+) -> bool:
+    """``file_is_usable`` for several files of one uploader, in one query."""
+    wanted = set(file_ids)
+    if not wanted:
+        return True
+    async with async_session_factory() as session:
+        found = await session.scalar(
+            select(func.count())
+            .select_from(OrgUpload)
+            .where(
+                OrgUpload.id.in_(wanted),
+                OrgUpload.organisation_id == organisation_id,
+                OrgUpload.purpose == purpose,
+                OrgUpload.status == UploadStatus.COMPLETE.value,
+                OrgUpload.created_by_user_id == uploader_id,
+            )
+        )
+    return found == len(wanted)
 
 
 async def file_is_usable(

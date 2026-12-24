@@ -159,6 +159,15 @@ INVENTORY: dict[str, Decision] = {
         "src/workorders/transitions.py"
     ),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
+    "src/inspections/models.py:TemplateVersion.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/inspections/models.py:Inspection.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/inspections/models.py:Finding.status": _table(
+        "src/inspections/transitions.py"
+    ),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseInvestigation.status": _table("src/cases/transitions.py"),

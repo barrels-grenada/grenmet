@@ -10,6 +10,7 @@ import {
 } from "@/components/ui";
 import type { MyStop } from "@/lib/phone-store";
 import type { Timetable } from "@/lib/timetable";
+import { directionOf } from "@/lib/timetable";
 import type { Rider } from "@/lib/use-rider";
 
 type Choice = Pick<MyStop, "id" | "name">;
@@ -20,20 +21,35 @@ function plain(text: string): string {
   return text.normalize("NFD").replace(MARKS, "").toLowerCase();
 }
 
-/** The stops people can choose, under the routes that serve them today. */
-export function stopsByRoute({ catalogue }: Timetable, search: string) {
+/**
+ * The stops people can choose, under the routes that take them to work. My stop is
+ * saved for the way to the airport, and the API refuses a stop without such a bus.
+ */
+export function stopsByRoute({ catalogue, detail }: Timetable, search: string) {
   const wanted = plain(search.trim());
+  const callsAt = (routeId: number) =>
+    new Set(
+      detail.trips
+        .filter(
+          (trip) =>
+            trip.routeId === routeId && trip.direction === directionOf("work")
+        )
+        .flatMap((trip) => trip.stops.map((stop) => stop.stopId))
+    );
   return catalogue.routes
     .filter((route) => route.active)
-    .map((route) => ({
-      route,
-      stops: catalogue.stops.filter(
-        (stop) =>
-          stop.active &&
-          stop.routeNumbers.includes(route.number) &&
-          plain(`${stop.name} ${stop.landmark ?? ""}`).includes(wanted)
-      ),
-    }))
+    .map((route) => {
+      const served = callsAt(route.id);
+      return {
+        route,
+        stops: catalogue.stops.filter(
+          (stop) =>
+            stop.active &&
+            served.has(stop.id) &&
+            plain(`${stop.name} ${stop.landmark ?? ""}`).includes(wanted)
+        ),
+      };
+    })
     .filter((group) => group.stops.length > 0);
 }
 

@@ -642,6 +642,7 @@ async def set_cancellation(
     cancelled run again changes nothing."""
     day = payload.serviceDate
     _office_window(day)
+    await follow.hold_timetable(session)
     await _day_run(session, main, day, payload.tripId)
     run = await _locked_run(session, payload.tripId, day)
     if run.status != RunStatus.CANCELLED:
@@ -697,6 +698,7 @@ async def assign_run_driver(
     """The router has checked ``transport.dispatch.manage``."""
     day = payload.serviceDate
     _office_window(day)
+    await follow.hold_timetable(session)
     await _day_run(session, main, day, payload.tripId)
     driver = await get_driver(main, payload.driverUserId)
     await _give_run(session, user, driver, payload.tripId, day, payload.busLabel)
@@ -715,6 +717,7 @@ async def set_driver_series(
     _office_window(payload.fromDate)
     _office_window(payload.toDate)
     driver = await get_driver(main, payload.driverUserId)
+    await follow.hold_timetable(session)
     result = schemas.RunDriverSeries(assigned=[], skipped=[])
     names = list(timetable_schemas.TransportWeekday)
     for offset in range((payload.toDate - payload.fromDate).days + 1):
@@ -780,6 +783,7 @@ async def set_handler(
     from someone else is allowed; only your own name can be taken off."""
     day = payload.serviceDate
     _office_window(day)
+    await follow.hold_timetable(session)
     await _day_run(session, main, day, payload.tripId)
     run = await _locked_run(session, payload.tripId, day)
     await _refuse_stale_handler(main, user, run, payload)
@@ -1136,6 +1140,8 @@ async def add_check_in(
     """Record that the rider boarded. Repeating it answers the first check-in, and
     one that was taken back stays so."""
     require_permission(current_user=user, permission_key="transport.ride")
+    await lock_rider(main, user)
+    await follow.hold_timetable(session)
     item = await _day_run(session, main, payload.serviceDate, payload.tripId)
     if payload.stopId not in {stop.stop_id for stop, _ in item.stops}:
         raise NotFoundError("That stop is not on this run")
@@ -1146,7 +1152,6 @@ async def add_check_in(
         item.status is RunStatus.UNDER_WAY and payload.serviceDate == _today()
     ):
         raise TransportConflict("This bus is not boarding now")
-    await lock_rider(main, user)
     run = await _locked_run(session, payload.tripId, payload.serviceDate)
     if run.status == RunStatus.CANCELLED:
         raise TransportConflict("This bus is cancelled")

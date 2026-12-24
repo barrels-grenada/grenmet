@@ -66,6 +66,16 @@ def lost_run(run: Run, trip: TimetableTrip) -> LostRun:
     )
 
 
+async def hold_timetable(session: AsyncSession, *, publishing: bool = False) -> None:
+    """Until the commit: no timetable comes out between reading a day's trips and
+    writing on one of them. A publish waits for such writes, and they wait for it.
+    Read the trips after this, so that they are those of the timetable in force."""
+    lock = (
+        func.pg_advisory_xact_lock if publishing else func.pg_advisory_xact_lock_shared
+    )
+    await session.execute(select(lock(func.hashtext("transport-timetable"))))
+
+
 async def lost_views(
     session: AsyncSession, main: AsyncSession, lost: list[LostRun]
 ) -> list[schemas.LostAssignment]:

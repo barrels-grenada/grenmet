@@ -1,7 +1,8 @@
 """Staff bus runs through the routes (#2894): driver, rider and office."""
 
+import asyncio
 import uuid
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -20,16 +21,19 @@ from src import integration_events
 from src.auth.models import Role, User
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.utils import create_access_token
+from src.database import async_session_factory
 from src.hr.roster.models import PublicHoliday
 from src.main import app
 from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
 from src.transport.models import CheckInUndo
-from src.transport.runs import service, transitions
+from src.transport.runs import schemas, service, transitions
+from src.transport.timetable import follow
 from src.transport.timetable import service as timetable
 from tests.factories import drop_name, make_department, make_employee, make_user
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 ROOT = Path(__file__).resolve().parents[2]
 ME = "/api/v1/transport/me"
@@ -898,6 +902,134 @@ INSERT INTO timetable_stop_times
     clock["now"] = at(f"{TOMORROW}T15:55")
     assert await world.mine() == []
     assert (await world.step(dropped, "start")).status_code == 404
+
+
+async def _check_ins(world: World) -> list[int]:
+    """The trips that have a check-in, whatever the board shows."""
+    async with world.transport() as session:
+        rows = await session.scalars(
+            text(
+                "SELECT runs.trip_id FROM check_ins "
+                "JOIN runs ON runs.id = check_ins.run_id"
+            )
+        )
+        return list(rows)
+
+
+async def test_a_check_in_that_waited_while_a_timetable_came_out_reads_the_new_one(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    async with async_session_factory() as other:
+        await service.lock_rider(other, world.rider)
+        waiting = asyncio.create_task(world.check_in(1))
+        await wait_until_blocked()
+        await _publish_correction(world, db_async, TUESDAY)
+        await other.rollback()
+    assert (await waiting).status_code == 404
+    assert await _check_ins(world) == []
+    assert (await world.check_in(31)).status_code == 200
+    assert (await world.board())[31]["checkIns"] == 1
+
+
+async def _check_in_trip_1(world: World) -> httpx.Response:
+    return await world.check_in(1)
+
+
+async def _assign_trip_1(world: World) -> httpx.Response:
+    return await world.assign(1)
+
+
+async def _assign_trip_1_for_days(world: World) -> httpx.Response:
+    return await world.client.put(
+        f"{ADMIN}/run-driver-series",
+        json={
+            "tripId": 1,
+            "fromDate": TUESDAY,
+            "toDate": TUESDAY,
+            "driverUserId": str(world.driver.id),
+        },
+        headers=headers_for(world.office),
+    )
+
+
+async def _cancel_trip_1(world: World) -> httpx.Response:
+    return await _cancel(world, 1)
+
+
+async def _handle_trip_1(world: World) -> httpx.Response:
+    return await world.client.put(
+        f"{ADMIN}/run-handlers",
+        json={"tripId": 1, "serviceDate": TUESDAY, "handling": True},
+        headers=headers_for(world.office),
+    )
+
+
+@pytest.mark.parametrize(
+    "act",
+    [
+        _check_in_trip_1,
+        _assign_trip_1,
+        _assign_trip_1_for_days,
+        _cancel_trip_1,
+        _handle_trip_1,
+    ],
+)
+async def test_nothing_is_written_on_a_trip_while_a_timetable_comes_out(
+    world: World,
+    db_async: AsyncSession,
+    clock: dict[str, datetime],
+    monkeypatch: pytest.MonkeyPatch,
+    act: Callable[[World], Awaitable[httpx.Response]],
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    real = follow.take_runs_along
+    moved, go_on = asyncio.Event(), asyncio.Event()
+
+    async def paused(*args: Any) -> list[follow.LostRun]:
+        lost = await real(*args)
+        moved.set()
+        await go_on.wait()
+        return lost
+
+    monkeypatch.setattr(follow, "take_runs_along", paused)
+    publishing = asyncio.create_task(_publish_correction(world, db_async, TUESDAY))
+    await asyncio.wait_for(moved.wait(), timeout=10)
+    waiting = asyncio.ensure_future(act(world))
+    try:
+        await wait_until_blocked(session_factory=world.transport)
+    finally:
+        go_on.set()
+        await publishing
+        answer = await waiting
+    if act is _assign_trip_1_for_days:
+        assert answer.json()["assigned"] == []
+    else:
+        assert answer.status_code == 404, answer.text
+    async with world.transport() as session:
+        assert (await session.scalars(text("SELECT trip_id FROM runs"))).all() == []
+
+
+async def test_a_timetable_waits_for_a_check_in_and_takes_it_along(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    async with world.transport() as session, async_session_factory() as main:
+        await service.add_check_in(
+            session,
+            main,
+            world.rider,
+            schemas.CheckInInput(
+                tripId=1, serviceDate=date.fromisoformat(TUESDAY), stopId=1
+            ),
+        )
+        publishing = asyncio.create_task(_publish_correction(world, db_async, TUESDAY))
+        try:
+            await wait_until_blocked(session_factory=world.transport)
+        finally:
+            await session.commit()
+            await publishing
+    assert (await world.board())[31]["checkIns"] == 1
 
 
 @pytest.mark.parametrize(("mine", "other"), [(1, 5), (5, 1)])

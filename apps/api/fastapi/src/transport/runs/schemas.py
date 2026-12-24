@@ -13,7 +13,17 @@ from src.transport.models import (
     TransportDirection,
     TransportTripStatus,
 )
-from src.transport.timetable.schemas import ServiceTime, TransportWeekday
+from src.transport.timetable.schemas import (
+    LostAssignment,
+    ServiceDay,
+    ServiceTime,
+    TransportWeekday,
+)
+
+PLANNED_AT_STOP = (
+    "The planned time at this stop. Null when the timetable gives none for a stop "
+    "on the way from the airport."
+)
 
 
 class RunStanding(str, Enum):
@@ -102,6 +112,9 @@ class RunBoard(BaseModel):
     day: date
     checkedAt: UtcDateTime
     runs: list[OfficeRunView]
+    lostAssignments: list[LostAssignment] = Field(
+        description="Drivers whose run that day is no longer in the timetable."
+    )
 
 
 class RunStepInput(BaseModel):
@@ -131,7 +144,7 @@ class RunStepResult(BaseModel):
 
 class RunDriverInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
-    serviceDate: date
+    serviceDate: ServiceDay
     driverUserId: UUID
     busLabel: str | None = Field(
         default=None, max_length=40, description="What is painted on the bus."
@@ -140,7 +153,7 @@ class RunDriverInput(BaseModel):
 
 class RunCancellationInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
-    serviceDate: date
+    serviceDate: ServiceDay
     reason: str = Field(
         min_length=1,
         max_length=200,
@@ -150,7 +163,7 @@ class RunCancellationInput(BaseModel):
 
 class CheckInUndoInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
-    serviceDate: date
+    serviceDate: ServiceDay
 
 
 class CheckInUndoView(BaseModel):
@@ -161,7 +174,7 @@ class CheckInUndoView(BaseModel):
 
 class CheckInInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
-    serviceDate: date
+    serviceDate: ServiceDay
     stopId: int = Field(ge=1, le=2_147_483_647)
 
 
@@ -180,7 +193,7 @@ class CancelledBus(BaseModel):
     routeName: str
     direction: TransportDirection
     shiftName: str
-    scheduledAt: UtcDateTime = Field(description="The planned time at this stop.")
+    scheduledAt: UtcDateTime | None = Field(description=PLANNED_AT_STOP)
     departsAt: UtcDateTime = Field(
         description="When it would have left its first stop."
     )
@@ -198,7 +211,7 @@ class NextBus(BaseModel):
     shiftName: str
     busLabel: str | None
     basis: NextBusBasis
-    scheduledAt: UtcDateTime = Field(description="The planned time at this stop.")
+    scheduledAt: UtcDateTime | None = Field(description=PLANNED_AT_STOP)
     timeApproximate: bool
     departsAt: UtcDateTime = Field(description="When it leaves its first stop.")
     timetableStatus: TransportTripStatus
@@ -209,7 +222,9 @@ class NextBus(BaseModel):
     lastStopName: str | None
     lastStopReachedAt: UtcDateTime | None
     lastStopReportedLate: bool
-    minutesLateAtLastStop: int | None = Field(description="Negative when early.")
+    minutesLateAtLastStop: int | None = Field(
+        description="Negative when early; null when that stop has no planned time."
+    )
     stopsBefore: int = Field(description="Stops still to pass before this one.")
 
 
@@ -227,7 +242,10 @@ class NextBusBoard(BaseModel):
         description="Buses still due at this stop today that will not run."
     )
     firstBusTomorrow: NextBus | None = Field(
-        description="Given when no bus is left today."
+        description=(
+            "Given when fewer than three buses are left today. Null then means "
+            "that no bus calls here tomorrow."
+        )
     )
     message: str | None
 
@@ -265,7 +283,8 @@ class SavedStopInput(BaseModel):
 
 
 class StopTime(BaseModel):
-    time: ServiceTime
+    time: ServiceTime | None = Field(description=PLANNED_AT_STOP)
+    departs: ServiceTime = Field(description="When the bus leaves its first stop.")
     timeApproximate: bool
     routeNumber: int
     routeName: str
@@ -290,7 +309,7 @@ class StopTimetable(BaseModel):
 
 class RunHandlerInput(BaseModel):
     tripId: int = Field(ge=1, le=2_147_483_647)
-    serviceDate: date
+    serviceDate: ServiceDay
     handling: bool = Field(description="True: I am dealing with it. False: I am not.")
     seenHandlerUserId: UUID | None = Field(
         default=None,
@@ -317,8 +336,8 @@ class RunDriverSeriesInput(BaseModel):
     """One driver for the same trip on several days."""
 
     tripId: int = Field(ge=1, le=2_147_483_647)
-    fromDate: date
-    toDate: date
+    fromDate: ServiceDay
+    toDate: ServiceDay
     weekdays: list[TransportWeekday] | None = Field(
         default=None,
         min_length=1,

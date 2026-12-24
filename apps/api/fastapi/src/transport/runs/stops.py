@@ -153,19 +153,20 @@ async def get_stop_timetable(
 
     times: dict[int, list[tuple[int, schemas.StopTime]]] = defaultdict(list)
     for trip, route, shift_name in trips:
-        known = trip.depart_seconds
-        for stop_time, _ in stop_times[trip.id]:
-            if stop_time.departure_seconds is not None:
-                known = stop_time.departure_seconds
+        departs = timetable.to_hhmm(trip.depart_seconds)
+        assert departs is not None
+        rows = [stop_time for stop_time, _ in stop_times[trip.id]]
+        for stop_time, planned in zip(
+            rows, service.planned_seconds(trip, rows), strict=True
+        ):
             if stop_time.stop_id != stop_id:
                 continue
-            hhmm = timetable.to_hhmm(known)
-            assert hhmm is not None
             times[trip.service_calendar_id].append(
                 (
-                    known,
+                    trip.depart_seconds if planned is None else planned,
                     schemas.StopTime(
-                        time=hhmm,
+                        time=timetable.to_hhmm(planned),
+                        departs=departs,
                         timeApproximate=stop_time.departure_seconds is None
                         or not stop_time.timepoint,
                         routeNumber=route.number,

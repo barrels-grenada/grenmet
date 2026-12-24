@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { lostAssignmentSchema } from "./lostAssignmentSchema.js";
 import { officeRunViewSchema } from "./officeRunViewSchema.js";
 
 /**
@@ -22,4 +23,9 @@ export const runBoardSchema = z.object({
    * Runs
    */
   runs: z.array(officeRunViewSchema),
+  /**
+   * Lostassignments
+   * Drivers whose run that day is no longer in the timetable.
+   */
+  lostAssignments: z.array(lostAssignmentSchema),
 });

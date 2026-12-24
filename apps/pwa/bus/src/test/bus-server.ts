@@ -27,11 +27,15 @@ export interface SentMark {
 
 interface World {
   board: ((direction: string | null) => NextBusBoard) | "forbidden";
+  /** Answers one check-in, or null to accept it. */
+  onCheckIn: () => Response | null;
   /** Answers one mark, or null to accept it. */
   onMark: (mark: SentMark) => Response | null;
   runs: (() => DriverRuns) | "forbidden" | "down";
   savedStop: SavedStop;
   serverTime: () => Date;
+  /** Whose session the phone holds; another window can change it. */
+  signedIn: { readonly fullName?: string; readonly userId?: string };
   timetable: Timetable;
 }
 
@@ -50,17 +54,19 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
   const checkInUndos: unknown[] = [];
   const world: World = {
     board: "forbidden",
+    onCheckIn: () => null,
     onMark: () => null,
     runs: "forbidden",
     savedStop: NO_STOP,
     serverTime: () => new Date(),
+    signedIn: {},
     ...over,
   };
   let runs: RunView[] | null = null;
 
   const login = () => {
     const now = world.serverTime();
-    const body = loginBody({});
+    const body = loginBody(world.signedIn);
     return json(200, {
       ...body,
       session: { ...body.session, last_used_at: now.toISOString() },
@@ -82,7 +88,8 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
 
   const spy = routeFetch({
     "GET /api/cap/warnings": () => json(503, {}),
-    "GET /api/v1/notifications": () => json(503, {}),
+    // Like the API: this route takes the account sign-in, not the Bus app's.
+    "GET /api/v1/notifications": () => json(401, { detail: "Not signed in" }),
     "GET /api/v1/transport/catalogue": () =>
       json(200, world.timetable.catalogue),
     [`GET ${API}/me/access`]: () =>
@@ -114,6 +121,10 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
     },
     [`POST ${API}/me/check-ins`]: async (request) => {
       const body = await request.json();
+      const refusal = world.onCheckIn();
+      if (refusal) {
+        return refusal;
+      }
       checkIns.push(body);
       return json(200, {
         ...body,

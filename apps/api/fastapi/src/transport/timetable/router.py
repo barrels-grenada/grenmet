@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import APIRouter, status
 
 from src.auth.browser import BrowserUser
+from src.dependencies import SessionDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
 from src.transport.dependencies import BusUser, TransportSession
@@ -224,20 +225,21 @@ async def discard_timetable_draft(
 
 @router.post(
     "/timetable/versions/{version_id}/publish",
-    response_model=schemas.TimetableVersionDetail,
+    response_model=schemas.TimetablePublished,
     status_code=status.HTTP_200_OK,
     summary="Publish a timetable draft",
-    description="Validates the draft and publishes it from the effective date (today or later). Blocking issues return 422.",
+    description="Validates the draft and publishes it from the effective date (today or later). Blocking issues return 422. Runs that have not started and cancelled runs go to the same bus in the new timetable; lostAssignments lists the drivers whose bus is not in it.",
     responses={**FORBIDDEN, **NOT_FOUND, **CONFLICT, **INVALID, **UNAVAILABLE},
 )
 async def publish_timetable_draft(
     *,
     user: BrowserUser,
     session: TransportSession,
+    main: SessionDep,
     version_id: int,
     payload: schemas.TimetablePublish,
 ) -> Any:
-    return await service.publish_draft(session, user, version_id, payload)
+    return await service.publish_draft(session, main, user, version_id, payload)
 
 
 @router.post(

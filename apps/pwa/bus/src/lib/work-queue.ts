@@ -3,7 +3,8 @@
 // person). They go out once each, in the order they were made. The job's key is
 // the mark's Idempotency-Key, so a repeat after a lost answer changes nothing.
 
-import type { CheckInView, RunView } from "@barrelsgd/api-client";
+import type { RunView } from "@barrelsgd/api-client";
+import { ownedSender } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { WorkJob, WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   isWorkJobExpired,
@@ -11,8 +12,9 @@ import {
 } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { sendCheckIn, sendRunStep, undoCheckIn } from "@/lib/bus-api";
 import { timeText } from "@/lib/clock";
-import { wipe } from "@/lib/phone-store";
+import { wipe, wipeOf } from "@/lib/phone-store";
 import type { Problem } from "@/lib/problems";
+import { sessionEnded } from "@/lib/problems";
 import type { Mark } from "@/lib/run-state";
 import { isStep } from "@/lib/run-state";
 import type { BusSession } from "@/lib/session";
@@ -88,16 +90,27 @@ export function workStore(ownerId: string) {
   );
 }
 
-/** Wipes waiting work: all of it on sign-out, or everybody's but the keeper's. */
-export function clearWork(keepOwner?: string): void {
+/** Wipes everybody's waiting work but the keeper's. */
+export function clearWork(keepOwner: string): void {
   wipe(PREFIX, keepOwner);
+}
+
+/** Wipes what one person still had to send; somebody else's stays. */
+export function clearWorkOf(ownerId: string): void {
+  wipeOf(PREFIX, ownerId);
 }
 
 /** Waiting work of a person the phone still knows but who must sign in again. */
 export function countWaiting(ownerId: string): number {
+  return waitingKeys(ownerId).length;
+}
+
+/** The keys of a person's work that waits on this phone. */
+export function waitingKeys(ownerId: string): readonly string[] {
   return workStore(ownerId)
     .load()
-    .filter((job) => job.status === "pending").length;
+    .filter((job) => job.status === "pending")
+    .map((job) => job.key);
 }
 
 /**
@@ -130,56 +143,70 @@ function decide(problem: Problem): WorkResult<WorkPayload> {
     : { outcome: "retry" };
 }
 
+/** A check-in the server took, named by the moment it was pressed. */
+export interface ConfirmedCheckIn {
+  readonly madeAt: string;
+  /** Until when the server takes it back. */
+  readonly undoUntil: string;
+}
+
 export interface SentListener {
-  /** The server has the check-in and says until when it can be taken back. */
-  onCheckIn: (view: CheckInView) => void;
+  onCheckIn: (confirmed: ConfirmedCheckIn) => void;
   /** The server has a mark; `run` is how the run stands now. */
   onMark: (run: RunView) => void;
 }
 
+/**
+ * Work belongs to the person who made it, never to whoever signs in next, so
+ * every call here goes through `caller`. For somebody else it fails as an ended
+ * session, and the job waits.
+ */
 export function workSender(session: BusSession, listener: SentListener) {
-  return async (job: BusJob): Promise<WorkResult<WorkPayload>> => {
-    // Work belongs to the person who made it, never to whoever signs in next.
-    if (session.ownerId() !== job.ownerId) {
-      return { outcome: "retry" };
-    }
-    const { payload } = job;
-    if (payload.type === "check-in") {
-      const outcome = await sendCheckIn(session, {
-        serviceDate: payload.day,
-        stopId: payload.stopId,
-        tripId: payload.tripId,
-      });
+  return ownedSender(
+    session,
+    async (job: BusJob, caller): Promise<WorkResult<WorkPayload>> => {
+      const { payload } = job;
+      if (payload.type === "check-in") {
+        const outcome = await sendCheckIn(caller, {
+          serviceDate: payload.day,
+          stopId: payload.stopId,
+          tripId: payload.tripId,
+        });
+        if (!outcome.ok) {
+          return decide(outcome.problem);
+        }
+        listener.onCheckIn({
+          madeAt: payload.madeAt,
+          undoUntil: outcome.value.undoUntil,
+        });
+        return { outcome: "sent" };
+      }
+      if (payload.type === "check-in-undo") {
+        const outcome = await undoCheckIn(caller, {
+          serviceDate: payload.day,
+          tripId: payload.tripId,
+        });
+        return outcome.ok ? { outcome: "sent" } : decide(outcome.problem);
+      }
+      const { mark } = payload;
+      const outcome = await sendRunStep(
+        caller,
+        {
+          deviceTime: mark.madeAt,
+          runId: mark.runId,
+          step: mark.step,
+          stopSequence: mark.stopSequence,
+        },
+        job.key
+      );
       if (!outcome.ok) {
         return decide(outcome.problem);
       }
-      listener.onCheckIn(outcome.value);
+      listener.onMark(outcome.value.run);
       return { outcome: "sent" };
-    }
-    if (payload.type === "check-in-undo") {
-      const outcome = await undoCheckIn(session, {
-        serviceDate: payload.day,
-        tripId: payload.tripId,
-      });
-      return outcome.ok ? { outcome: "sent" } : decide(outcome.problem);
-    }
-    const { mark } = payload;
-    const outcome = await sendRunStep(
-      session,
-      {
-        deviceTime: mark.madeAt,
-        runId: mark.runId,
-        step: mark.step,
-        stopSequence: mark.stopSequence,
-      },
-      job.key
-    );
-    if (!outcome.ok) {
-      return decide(outcome.problem);
-    }
-    listener.onMark(outcome.value.run);
-    return { outcome: "sent" };
-  };
+    },
+    sessionEnded
+  );
 }
 
 function madeAt(payload: WorkPayload): string {

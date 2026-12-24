@@ -178,6 +178,8 @@ services:
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       JANITORIAL_DATABASE_URL: ${JANITORIAL_DB_URL:?JANITORIAL_DB_URL required}
       TRANSPORT_DATABASE_URL: ${TRANSPORT_DB_URL:?TRANSPORT_DB_URL required}
+      # The number the Bus phone app offers to call; empty shows no call button.
+      TRANSPORT_OFFICE_PHONE: ${TRANSPORT_OFFICE_PHONE:-}
       EREGISTER_DB_NAME: ${EREGISTER_DB_NAME:-eregister}
       WXPRODUCTS_DB_NAME: ${WXPRODUCTS_DB_NAME:-wxproducts}
       POSTGRES_SERVER: db
@@ -478,6 +480,10 @@ services:
       POSTGRES_PASSWORD: ${FASTAPI_DB_PASSWORD:?FASTAPI_DB_PASSWORD required}
       # The WIS2 publisher reads each station's sending switch in the register (#4261).
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
+      # Staff bus: a deleted account's saved stop and check-ins, and the nightly deletion
+      # of old check-ins, which stays off until the environment sets the switch.
+      TRANSPORT_DATABASE_URL: ${TRANSPORT_DB_URL:?TRANSPORT_DB_URL required}
+      TRANSPORT_CHECK_IN_PURGE_ENABLED: ${TRANSPORT_CHECK_IN_PURGE_ENABLED:-false}
       # Main pool per worker process (docs/env.md connection budget).
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}

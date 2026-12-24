@@ -467,6 +467,7 @@
   "ticketing/service.py::set_event_organisation": 1,
   "ticketing/service.py::set_ticket_void": 1,
   "ticketing/service.py::sync_offline_admissions": 1,
+  "transport/outbox_handlers.py::clear_rider": 1,
   "transport/timetable/service.py::_commit": 1,
   "transport/timetable/service.py::add_trip": 1,
   "transport/timetable/service.py::create_draft": 1,

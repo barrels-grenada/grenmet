@@ -46,7 +46,7 @@ export const nextBusBoardSchema = z.object({
    */
   cancelled: z.array(cancelledBusSchema),
   /**
-   * Given when no bus is left today.
+   * Given when fewer than three buses are left today. Null then means that no bus calls here tomorrow.
    */
   firstBusTomorrow: z.union([nextBusSchema, z.null().nullable()]),
   /**

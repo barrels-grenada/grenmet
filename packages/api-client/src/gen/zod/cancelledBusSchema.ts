@@ -36,9 +36,9 @@ export const cancelledBusSchema = z.object({
   shiftName: z.string(),
   /**
    * Scheduledat
-   * The planned time at this stop.
+   * The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport.
    */
-  scheduledAt: z.iso.datetime(),
+  scheduledAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
    * Departsat
    * When it would have left its first stop.

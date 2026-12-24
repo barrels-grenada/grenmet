@@ -9,6 +9,7 @@ open today. Functions flush; the router commits.
 import logging
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -44,6 +45,7 @@ from src.transport.models import (
     TimetableTrip,
     TransportDirection,
 )
+from src.transport.timetable import follow
 from src.transport.timetable import schemas as timetable_schemas
 from src.transport.timetable import service as timetable
 from src.utils.datetime import utc_now
@@ -62,6 +64,8 @@ OPEN_AFTER = timedelta(hours=2)
 LATE_REPORT_AFTER = timedelta(minutes=2)
 #: How far ahead the office assigns drivers.
 ASSIGN_AHEAD = timedelta(days=14)
+# How many buses one next-bus answer names.
+BUSES_NAMED = 3
 
 
 def now() -> datetime:
@@ -91,6 +95,26 @@ def _at(day: date, seconds: int) -> datetime:
 # --- The day ----------------------------------------------------------------
 
 
+def planned_seconds(
+    trip: TimetableTrip, stops: Iterable[TimetableStopTime]
+) -> list[int | None]:
+    """The planned time at each stop, None where the timetable gives none. On the
+    way to the airport such a stop takes the last time given before it: the bus is
+    not there sooner, so nobody misses it. On the way home people get off there, and
+    that time would be a wrong arrival."""
+    planned: list[int | None] = []
+    known = trip.depart_seconds
+    home = trip.direction == TransportDirection.OUTBOUND
+    for index, stop in enumerate(stops):
+        if stop.departure_seconds is None and home and index > 0:
+            planned.append(None)
+            continue
+        if stop.departure_seconds is not None:
+            known = stop.departure_seconds
+        planned.append(known)
+    return planned
+
+
 @dataclass
 class DayRun:
     day: date
@@ -114,6 +138,12 @@ class DayRun:
     @property
     def departs(self) -> datetime:
         return _at(self.day, self.trip.depart_seconds)
+
+    def calls(self) -> Iterator[tuple[TimetableStopTime, str, datetime | None]]:
+        """Each stop with its name and its planned time."""
+        planned = planned_seconds(self.trip, (stop for stop, _ in self.stops))
+        for (stop, name), seconds in zip(self.stops, planned, strict=True):
+            yield stop, name, None if seconds is None else _at(self.day, seconds)
 
     @property
     def last_time(self) -> datetime:
@@ -167,17 +197,6 @@ class DayRun:
         return self.last_time >= midnight and self.last_time + OPEN_AFTER >= now()
 
 
-def _slot(trip: TimetableTrip) -> tuple[object, ...]:
-    """What makes two versions' trips the same bus."""
-    return (
-        trip.route_id,
-        trip.shift_id,
-        trip.direction,
-        trip.service_calendar_id,
-        trip.depart_seconds,
-    )
-
-
 async def _day_runs(
     session: AsyncSession, main: AsyncSession, day: date
 ) -> list[DayRun]:
@@ -213,12 +232,13 @@ async def _day_runs(
     rows = sorted(existing.tuples().all(), key=lambda row: row[1].id not in chosen)
     for run, trip in rows:
         if trip.id not in chosen:
-            # A row of an earlier publication stands in for the same bus now.
+            # Publishing moves the rows (``timetable/follow.py``). What it leaves, a
+            # run due or under way then, stands in for the same bus.
             replaced = next(
                 (
                     other_id
                     for other_id, (other, taken) in chosen.items()
-                    if taken is None and _slot(other) == _slot(trip)
+                    if taken is None and follow.slot(other) == follow.slot(trip)
                 ),
                 None,
             )
@@ -382,7 +402,7 @@ async def list_my_runs(
 class StepOutcome:
     result: schemas.RunStepResult
     replayed: bool
-    #: The stop this mark names, for the event.
+    #: The stop this mark reached, for the event; a refused mark reached none.
     stop_id: int | None
 
 
@@ -433,7 +453,7 @@ async def add_run_step(
         return StepOutcome(
             schemas.RunStepResult(applied=earlier.applied, run=_view(item)),
             True,
-            stop_id if payload.step is RunStepKind.STOP else None,
+            stop_id if earlier.applied and payload.step is RunStepKind.STOP else None,
         )
 
     moment = now()
@@ -459,7 +479,7 @@ async def add_run_step(
     return StepOutcome(
         schemas.RunStepResult(applied=applied, run=_view(item)),
         False,
-        stop_id if payload.step is RunStepKind.STOP else None,
+        stop_id if applied and payload.step is RunStepKind.STOP else None,
     )
 
 
@@ -841,6 +861,26 @@ async def _office_views(
     return views
 
 
+async def _lost_assignments(
+    session: AsyncSession, main: AsyncSession, day: date, shown: list[DayRun]
+) -> list[timetable_schemas.LostAssignment]:
+    """Drivers of a run of ``day`` that the timetable in force does not have."""
+    here = {item.run.id for item in shown if item.run}
+    rows = await session.execute(
+        select(Run, TimetableTrip)
+        .join(TimetableTrip, TimetableTrip.id == Run.trip_id)
+        .where(
+            Run.service_date == day,
+            Run.status == RunStatus.SCHEDULED,
+            Run.driver_user_id.is_not(None),
+        )
+    )
+    lost = [
+        follow.lost_run(run, trip) for run, trip in rows.tuples() if run.id not in here
+    ]
+    return await follow.lost_views(session, main, lost)
+
+
 async def list_run_board(
     session: AsyncSession, main: AsyncSession, day: date | None
 ) -> schemas.RunBoard:
@@ -855,6 +895,7 @@ async def list_run_board(
         day=day or today,
         checkedAt=now(),
         runs=await _office_views(session, main, items),
+        lostAssignments=await _lost_assignments(session, main, day or today, items),
     )
 
 
@@ -870,20 +911,17 @@ def _next_call(item: DayRun, stop_id: int) -> schemas.NextBus | None:
     if now() > item.last_time + (OPEN_AFTER if under_way else timedelta()):
         return None
     last = max(item.reached, default=0)
-    known = item.trip.depart_seconds
     last_name = None
     minutes_late = None
     before = 0
-    for stop, name in item.stops:
+    for index, (stop, name, scheduled) in enumerate(item.calls()):
         approximate = stop.departure_seconds is None or not stop.timepoint
-        if stop.departure_seconds is not None:
-            known = stop.departure_seconds
-        scheduled = _at(item.day, known)
         if stop.stop_sequence == last:
             last_name = name
             seen = item.shown(last)
             assert seen is not None
-            minutes_late = _minutes(seen - scheduled)
+            if scheduled and (stop.departure_seconds is not None or index == 0):
+                minutes_late = _minutes(seen - scheduled)
         if stop.stop_sequence <= last:
             continue
         if stop.stop_id != stop_id:
@@ -920,7 +958,9 @@ def _next_call(item: DayRun, stop_id: int) -> schemas.NextBus | None:
 
 def _calls(items: list[DayRun], stop_id: int) -> list[schemas.NextBus]:
     found = (_next_call(item, stop_id) for item in items)
-    return sorted((bus for bus in found if bus), key=lambda bus: bus.scheduledAt)
+    return sorted(
+        (bus for bus in found if bus), key=lambda bus: bus.scheduledAt or bus.departsAt
+    )
 
 
 def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.CancelledBus]:
@@ -931,10 +971,7 @@ def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.Cancelle
             continue
         if now() > item.last_time:
             continue
-        known = item.trip.depart_seconds
-        for stop, _ in item.stops:
-            if stop.departure_seconds is not None:
-                known = stop.departure_seconds
+        for stop, _, scheduled in item.calls():
             if stop.stop_id == stop_id:
                 found.append(
                     schemas.CancelledBus(
@@ -944,7 +981,7 @@ def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.Cancelle
                         routeName=item.route.name,
                         direction=item.trip.direction,
                         shiftName=item.shift_name,
-                        scheduledAt=_at(item.day, known),
+                        scheduledAt=scheduled,
                         departsAt=item.departs,
                         reason=run.cancel_reason or "",
                     )
@@ -969,9 +1006,11 @@ async def list_next_buses(
         return [i for i in items if direction in (None, i.trip.direction)]
 
     current = towards(await _current_runs(session, main))
-    buses = _calls(current, stop_id)[:3]
+    buses = _calls(current, stop_id)[:BUSES_NAMED]
     tomorrow = None
-    if not buses:
+    # With room left the answer looks at tomorrow too, so the phone knows that
+    # no first bus means none runs, not that nobody looked.
+    if len(buses) < BUSES_NAMED:
         later = await _day_runs(session, main, _today() + timedelta(days=1))
         tomorrow = next(iter(_calls(towards(later), stop_id)), None)
     return schemas.NextBusBoard(
@@ -1037,17 +1076,28 @@ async def add_check_in(
 async def set_check_in_off(
     session: AsyncSession, user: User, payload: schemas.CheckInUndoInput
 ) -> schemas.CheckInUndoView:
-    """Take the rider's own check-in back, for a short time. The row is deleted."""
+    """Take the rider's own check-in back, for a short time. The row is deleted.
+    The phone may still name the bus by its trip in an earlier timetable."""
     require_permission(current_user=user, permission_key="transport.ride")
-    row = await session.scalar(
-        select(CheckIn)
+    named = await session.get(TimetableTrip, payload.tripId)
+    rows = await session.execute(
+        select(CheckIn, TimetableTrip)
         .join(Run, Run.id == CheckIn.run_id)
+        .join(TimetableTrip, TimetableTrip.id == Run.trip_id)
         .where(
-            Run.trip_id == payload.tripId,
             Run.service_date == payload.serviceDate,
             CheckIn.rider_user_id == user.id,
         )
         .with_for_update(of=CheckIn)
+    )
+    row = next(
+        (
+            check_in
+            for check_in, trip in rows.tuples().all()
+            if named is not None
+            and (trip.id == named.id or follow.slot(trip) == follow.slot(named))
+        ),
+        None,
     )
     if row is not None:
         if now() > row.checked_in_at + _undo_window():

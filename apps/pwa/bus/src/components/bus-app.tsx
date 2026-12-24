@@ -8,6 +8,7 @@ import { DriverToday } from "@/components/driver-today";
 import { MeTab } from "@/components/me-tab";
 import { NextBusTab } from "@/components/next-bus";
 import { OfflineShell } from "@/components/offline-shell";
+import { ReplacedScreen } from "@/components/replaced-screen";
 import { RunGone, RunScreen } from "@/components/run-screen";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { StopPicker } from "@/components/stop-picker";
@@ -44,18 +45,31 @@ export function BusApp({
 }: {
   readonly navigate?: (url: string) => void;
 }) {
-  const { gate, retry, session, signIn, signOut, signingOut } =
+  const { gate, goOn, retry, session, signIn, signOut, signingOut } =
     useSession(navigate);
   if (gate.name === "signed-in" && session) {
     return (
       <SignedIn
         key={gate.ownerId}
-        onSignOut={(wipe) => void signOut(wipe)}
+        onSignOut={(wipe) => void signOut(gate.ownerId, wipe)}
         ownerId={gate.ownerId}
         person={gate.person}
         session={session}
         signingOut={signingOut}
       />
+    );
+  }
+  if (gate.name === "replaced") {
+    const { person } = gate.who;
+    return (
+      <Frame screen={gate.name}>
+        <ReplacedScreen
+          busy={signingOut}
+          onGoOn={() => goOn(person)}
+          onSignOut={() => void signOut(person.id)}
+          who={gate.who}
+        />
+      </Frame>
     );
   }
   return (

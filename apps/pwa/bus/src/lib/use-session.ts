@@ -7,10 +7,10 @@ import {
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { env } from "@/env";
-import { forgetEverything } from "@/lib/phone-store";
+import { forgetPerson } from "@/lib/phone-store";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
-import type { EndReason, Person } from "@/lib/session";
+import type { EndReason, Person, PersonChange } from "@/lib/session";
 import {
   BusSession,
   browserLocalStorage,
@@ -23,7 +23,7 @@ import {
   returnAddress,
   signedOutAddress,
 } from "@/lib/sign-in";
-import { clearWork, countWaiting } from "@/lib/work-queue";
+import { clearWorkOf, countWaiting } from "@/lib/work-queue";
 
 /** Where the person stands with signing in. Only one is ever on screen. */
 export type Gate =
@@ -35,6 +35,8 @@ export type Gate =
       readonly problem?: Problem | null;
     }
   | { readonly name: "resume-failed"; readonly message: string }
+  /** Somebody else signed in on this phone in another window. */
+  | { readonly name: "replaced"; readonly who: PersonChange }
   /** `person` is null while the app was opened without signal. */
   | {
       readonly name: "signed-in";
@@ -114,6 +116,11 @@ export function useSession(navigate: (url: string) => void) {
       owner = person.id;
       setGate({ name: "signed-in", ownerId: person.id, person });
     });
+    // Both windows hold the other person's session now. The first person's
+    // screens close, and their work is not sent or deleted from here.
+    const stopReplaced = next.onReplaced((who) =>
+      setGate({ name: "replaced", who })
+    );
     const stopEnded = next.onEnded((reason) => {
       // Waiting work outlives the session; the same person's next sign-in sends it.
       const waiting = owner === null ? 0 : countWaiting(owner);
@@ -129,6 +136,7 @@ export function useSession(navigate: (url: string) => void) {
     const stopWatching = next.watchStorage(window);
     const stop = () => {
       stopPerson();
+      stopReplaced();
       stopEnded();
       stopWatching();
     };
@@ -197,11 +205,12 @@ export function useSession(navigate: (url: string) => void) {
     );
   }
 
-  async function signOut(beforeWipe: () => void) {
+  /** Signs this person out. What somebody else has waiting here stays. */
+  async function signOut(ownerId: string, beforeWipe?: () => void) {
     setSigningOut(true);
-    beforeWipe();
-    clearWork();
-    forgetEverything();
+    beforeWipe?.();
+    clearWorkOf(ownerId);
+    forgetPerson(ownerId);
     await session?.signOut();
     setSigningOut(false);
     // The screen leaves the signed-in view first, so a Back from the next page
@@ -214,6 +223,8 @@ export function useSession(navigate: (url: string) => void) {
 
   return {
     gate,
+    goOn: (person: Person) =>
+      setGate({ name: "signed-in", ownerId: person.id, person }),
     retry: () => {
       if (session) {
         void resume(session);

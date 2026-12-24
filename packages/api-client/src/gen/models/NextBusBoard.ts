@@ -25,7 +25,7 @@ export type NextBusBoard = {
    */
   cancelled: CancelledBus[];
   /**
-   * @description Given when no bus is left today.
+   * @description Given when fewer than three buses are left today. Null then means that no bus calls here tomorrow.
    */
   firstBusTomorrow: NextBus | null;
   message: string | null;

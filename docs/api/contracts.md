@@ -3421,6 +3421,26 @@ convention) for night trips. Stop `timepoint: false` marks an approximate time;
 the v1 group times are migrated as approximate. Route 6 trips are migrated as
 `awaiting_confirmation` pending GAA HR.
 
+Publishing also moves runs that already have a driver, a check-in or a
+cancellation, and that are not due yet, to the same bus in the new version. The
+answer is the version plus `lostAssignments`: the drivers whose bus is not in it.
+Cancelled runs move in the same way.
+
+### Staff bus runs
+
+A run is one published trip on one service date. Service dates are from
+2000-01-01 to 2199-12-31 (422 outside).
+
+- `GET /transport/admin/runs` (`transport.view`): the office board of one day, with
+  `lostAssignments` of that day.
+- `GET /transport/me/stops/{stop_id}/next-bus`: up to three buses still to call today.
+  With fewer than three, `firstBusTomorrow` is given too; null then means that no bus
+  calls there tomorrow. No arrival time is estimated.
+- `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when
+  the bus leaves its first stop.
+- `scheduledAt` (next bus and cancelled buses) and `time` (timetable of a stop) are null
+  when the timetable gives no time for a stop on the way from the airport.
+
 ### Stores requisition
 
 The gaa-admin Stores module (routes still under `/salesbus`) is backed by the

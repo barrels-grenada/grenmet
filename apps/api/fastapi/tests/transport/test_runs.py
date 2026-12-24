@@ -26,6 +26,7 @@ from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
 from src.transport.runs import service, transitions
+from src.transport.timetable import service as timetable
 from tests.factories import drop_name, make_department, make_employee, make_user
 from tests.organisations.support import headers_for
 
@@ -111,6 +112,7 @@ async def transport_db(
 def clock(monkeypatch: pytest.MonkeyPatch) -> dict[str, datetime]:
     state = {"now": at(f"{TUESDAY}T10:00")}
     monkeypatch.setattr(service, "now", lambda: state["now"])
+    monkeypatch.setattr(timetable, "now", lambda: state["now"])
     return state
 
 
@@ -508,6 +510,8 @@ async def test_after_the_last_bus_the_first_of_tomorrow(
     clock["now"] = at(f"{TUESDAY}T23:00")
     board = await world.next_bus(1)
     assert [bus["tripId"] for bus in board["buses"]] == [4]
+    # There was room left, so the answer already knows about tomorrow.
+    assert board["firstBusTomorrow"]["tripId"] == 1
     clock["now"] = at(f"{TUESDAY}T23:50")
     await world.step(await world.run(4), "stop", 1)
     board = await world.next_bus(1)
@@ -600,6 +604,180 @@ async def test_a_new_publication_keeps_the_run_under_way(world: World) -> None:
     assert set(board) == {1}
     assert board[1]["runId"] == run
     assert [r["runId"] for r in await world.mine()] == [run]
+
+
+#: Trip 1 with a later market, trip 2 half an hour later, and the night run as it was.
+CORRECTED = """
+DELETE FROM timetable_stop_times WHERE trip_id = 9;
+DELETE FROM timetable_trips WHERE id = 9;
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds, arrive_seconds, status) VALUES
+  (31, 51, 1, 1, 1, 'inbound', 39600, 42000, 'confirmed'),
+  (32, 51, 1, 1, 2, 'outbound', 59400, NULL, 'confirmed'),
+  (34, 51, 1, 1, 1, 'outbound', 84600, 88800, 'confirmed');
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (31, 1, 1, 39600), (31, 2, 2, 41100),
+  (32, 1, 1, 59400), (32, 2, 2, 60600),
+  (34, 1, 1, 84600), (34, 2, 2, 87300), (34, 3, 3, 88800);
+"""
+
+
+async def _publish_correction(
+    world: World, db: AsyncSession, effective: str
+) -> dict[str, Any]:
+    officer = await _person(db, "transport-officer")
+    async with world.transport() as session:
+        connection = await session.connection()
+        for statement in CORRECTED.split(";"):
+            if statement.strip():
+                await connection.execute(text(statement))
+        await session.commit()
+    response = await world.client.post(
+        "/api/v1/transport/timetable/versions/51/publish",
+        json={"effectiveDate": effective},
+        headers=headers_for(officer),
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_a_corrected_timetable_reaches_runs_that_have_not_started(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    tomorrow = "2026-03-11"
+    today_run = await world.run(1)
+    run = await world.run(1, tomorrow)
+    lost = await world.run(2, tomorrow)
+    assert (await _cancel(world, 4, serviceDate=tomorrow)).status_code == 200
+
+    published = await _publish_correction(world, db_async, tomorrow)
+
+    [gone] = published["lostAssignments"]
+    assert (gone["serviceDate"], gone["routeNumber"]) == (tomorrow, 1)
+    assert instant(gone["departsAt"]) == at(f"{tomorrow}T16:00")
+    assert gone["driverUserId"] == str(world.driver.id)
+    assert gone["driverName"] == "Test User"
+
+    # Today keeps the timetable it was made with.
+    assert (await world.board())[1]["runId"] == today_run
+    board = await world.board(tomorrow)
+    assert set(board) == {31, 32, 34}
+    assert board[31]["runId"] == run
+    assert board[31]["driverUserId"] == str(world.driver.id)
+    assert (board[32]["runId"], board[34]["standing"]) == (None, "cancelled")
+    listed = await world.client.get(
+        f"{ADMIN}/runs", params={"day": tomorrow}, headers=headers_for(world.viewer)
+    )
+    assert [item["departsAt"] for item in listed.json()["lostAssignments"]] == [
+        gone["departsAt"]
+    ]
+    assert lost not in [item["runId"] for item in listed.json()["runs"]]
+
+    # The driver and the rider read the corrected stops.
+    clock["now"] = at(f"{tomorrow}T10:00")
+    [mine] = await world.mine()
+    assert (mine["runId"], len(mine["stops"])) == (run, 2)
+    bus = await world.next_bus(2)
+    assert instant(bus["buses"][0]["scheduledAt"]) == at(f"{tomorrow}T11:25")
+    assert [item["tripId"] for item in bus["cancelled"]] == [34]
+
+
+async def test_a_run_that_is_due_keeps_the_stops_it_is_driven_on(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    # Due four minutes ago: the driver may be on the road without signal.
+    clock["now"] = at(f"{TUESDAY}T11:04")
+    published = await _publish_correction(world, db_async, TUESDAY)
+    assert published["lostAssignments"] == []
+    board = await world.board()
+    assert set(board) == {1, 32, 34}
+    assert (board[1]["runId"], len(board[1]["stops"])) == (run, 3)
+
+
+async def test_a_check_in_is_taken_back_under_the_old_trip(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1)).status_code == 200
+    await _publish_correction(world, db_async, TUESDAY)
+    assert (await world.board())[31]["checkIns"] == 1
+    undone = await world.client.post(
+        f"{ME}/check-in-undos",
+        json={"tripId": 1, "serviceDate": TUESDAY},
+        headers=headers_for(world.rider),
+    )
+    assert undone.json()["removed"] is True
+    assert (await world.board())[31]["checkIns"] == 0
+
+
+async def test_a_stop_on_the_way_home_without_a_time_says_so(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    async with world.transport() as session:
+        await session.execute(
+            text(
+                "UPDATE timetable_stop_times SET departure_seconds = NULL "
+                "WHERE trip_id IN (2, 4)"
+            )
+        )
+        await session.commit()
+    clock["now"] = at(f"{TUESDAY}T15:50")
+    bus = (await world.next_bus(2))["buses"][0]
+    assert (bus["tripId"], bus["scheduledAt"]) == (2, None)
+    assert instant(bus["departsAt"]) == at(f"{TUESDAY}T16:00")
+    # Where it starts, the departure is the planned time.
+    first = (await world.next_bus(1))["buses"][0]
+    assert instant(first["scheduledAt"]) == at(f"{TUESDAY}T16:00")
+    times = await world.client.get(
+        f"{ME}/stops/2/timetable",
+        params={"direction": "outbound"},
+        headers=headers_for(world.rider),
+    )
+    every = [item for day in times.json()["dayTypes"] for item in day["times"]]
+    assert {(item["time"], item["departs"]) for item in every} == {
+        (None, "16:00"),
+        (None, "23:30"),
+    }
+
+    # No delay is worked out against a time nobody gave.
+    run = await world.run(4)
+    clock["now"] = at(f"{TUESDAY}T23:55")
+    await world.step(run, "stop", 2)
+    [night] = (await world.next_bus(3))["buses"]
+    assert (night["lastStopName"], night["minutesLateAtLastStop"]) == ("Market", None)
+    assert (await _cancel(world, 4)).status_code == 200
+    [cancelled] = (await world.next_bus(3))["cancelled"]
+    assert cancelled["scheduledAt"] is None
+
+
+async def test_the_way_to_work_keeps_the_time_given_before_a_stop(world: World) -> None:
+    bus = (await world.next_bus(3))["buses"][0]
+    assert (bus["tripId"], bus["timeApproximate"]) == (1, True)
+    assert instant(bus["scheduledAt"]) == at(f"{TUESDAY}T11:20")
+
+
+async def test_a_refused_stop_mark_sends_no_event(
+    world: World, published: list[tuple[str, dict[str, Any]]]
+) -> None:
+    run = await world.run(1)
+    assert (await _cancel(world, 1)).status_code == 200
+    published.clear()
+    for _ in range(2):
+        response = await world.step(run, "stop", 1, key="late-stop")
+        assert response.json()["applied"] is False
+    assert published == []
+
+
+@pytest.mark.parametrize("day", ["9999-12-31", "0001-01-01"])
+async def test_a_day_nobody_can_mean_is_refused(world: World, day: str) -> None:
+    response = await world.client.get(
+        f"{ADMIN}/runs", params={"day": day}, headers=headers_for(world.viewer)
+    )
+    assert response.status_code == 422
+    assert (await world.assign(1, day)).status_code == 422
+    assert (await world.check_in(1, day=day)).status_code == 422
 
 
 async def test_an_unavailable_transport_database_is_503(

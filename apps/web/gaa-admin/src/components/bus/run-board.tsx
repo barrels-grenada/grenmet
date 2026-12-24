@@ -33,6 +33,7 @@ import {
   startOf,
 } from "@/lib/transport/runs";
 import { DayPicker } from "./day-picker";
+import { LostAssignmentList } from "./lost-assignments";
 import { BusAccessNeeded, BusHeader } from "./portal";
 import { HandledLine, HandleRun } from "./run-actions";
 import {
@@ -63,6 +64,7 @@ export function BusRunBoard({
 }) {
   const live = useRunBoard(day, first);
   const canDispatch = useCanDispatch();
+  const lostId = useId();
   if (live.forbidden) {
     return <BusAccessNeeded />;
   }
@@ -84,6 +86,21 @@ export function BusRunBoard({
           ? `${calls} ${calls === 1 ? "run has" : "runs have"} not started and nobody is handling ${calls === 1 ? "it" : "them"}.`
           : ""}
       </p>
+      {board.lostAssignments.length > 0 ? (
+        <section
+          aria-labelledby={lostId}
+          className="bg-card border-destructive space-y-2 rounded-xl border p-4"
+        >
+          <h2 className="text-base font-semibold" id={lostId}>
+            Drivers whose run is gone, {board.lostAssignments.length}
+          </h2>
+          <p className="text-sm">
+            They were given a run that is not in the new timetable. Tell them,
+            and give them another run if they should drive.
+          </p>
+          <LostAssignmentList items={board.lostAssignments} />
+        </section>
+      ) : null}
       {board.runs.length === 0 ? (
         <NoRuns day={board.day} />
       ) : (

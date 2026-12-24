@@ -73,7 +73,81 @@ describe("with signal", () => {
       board: board({ buses: [], checkedAt: at("04:30") }),
     });
     expect(answer.bus).toBeNull();
-    expect(answer.tomorrow).not.toBeNull();
+    // It had room to name a bus of tomorrow and did not: none runs.
+    expect(answer.tomorrow).toBeNull();
+  });
+
+  it("knows its bus again after a new timetable gave it another id", () => {
+    const answer = ask("04:20", {
+      board: board({
+        buses: [
+          liveBus({ tripId: 901 }),
+          liveBus({
+            departsAt: at("04:47"),
+            scheduledAt: at("05:15"),
+            tripId: 902,
+          }),
+          liveBus({
+            departsAt: at("12:10"),
+            scheduledAt: at("12:38"),
+            shiftName: "2:00 pm",
+            tripId: 903,
+          }),
+        ],
+        checkedAt: at("04:20"),
+      }),
+    });
+    expect(answer.bus?.firstStopName).toBe("Fern Valley");
+    // The full answer reads on in the timetable, but not with the same bus again.
+    expect(answer.after.map((bus) => bus.tripId)).toEqual([902, 903]);
+  });
+
+  it("gives no time for a stop on the way home without one", () => {
+    const answer = ask("14:10", {
+      board: board({
+        buses: [
+          liveBus({
+            departsAt: at("14:20"),
+            direction: "outbound",
+            scheduledAt: null,
+            tripId: 107,
+          }),
+        ],
+        checkedAt: at("14:10"),
+      }),
+      way: "home",
+    });
+    expect(answer.bus?.mineAt).toBeNull();
+    expect(time(answer.bus?.departsAt)).toBe(at("14:20"));
+  });
+});
+
+describe("a stop the timetable gives no time", () => {
+  const without = (direction: "inbound" | "outbound") => {
+    const plan = timetable();
+    const trips = plan.detail.trips
+      .filter((trip) => trip.direction === direction)
+      .map((trip) => ({
+        ...trip,
+        stops: trip.stops.map((stop) =>
+          stop.stopId === PALM_ROW.id ? { ...stop, time: null } : stop
+        ),
+      }));
+    return { ...plan, detail: { ...plan.detail, trips } };
+  };
+
+  it("has the last time before it to the airport, and none on the way home", () => {
+    const work = ask("04:20", { timetable: without("inbound") }).bus;
+    expect([time(work?.mineAt), work?.approximate]).toEqual([
+      at("04:30"),
+      true,
+    ]);
+    const home = ask("14:10", {
+      timetable: without("outbound"),
+      way: "home",
+    }).bus;
+    expect(home?.mineAt).toBeNull();
+    expect(time(home?.departsAt)).toBe(at("14:20"));
   });
 });
 
@@ -93,12 +167,30 @@ describe("a cancelled bus", () => {
     expect(answer.bus?.tripId).toBe(103);
   });
 
+  const known = [{ bus: cancelledBus(), stopId: PALM_ROW.id }];
+
   it("does not come back from the timetable when the signal goes", () => {
-    const answer = ask("04:30", { board: cancelled });
+    const answer = ask("04:30", { board: cancelled, known });
     expect(answer.source).toBe("saved");
     expect(answer.bus?.tripId).toBe(103);
     expect(answer.cancelled).toHaveLength(1);
-    expect(ask("05:00", { board: cancelled }).cancelled).toEqual([]);
+    expect(ask("05:00", { board: cancelled, known }).cancelled).toEqual([]);
+  });
+
+  it("stays away for another stop, and under the id of a newer timetable", () => {
+    const elsewhere = [{ bus: cancelledBus({ tripId: 901 }), stopId: 1 }];
+    const answer = ask("04:30", { known: elsewhere });
+    expect(answer.bus?.tripId).toBe(103);
+    expect(time(answer.cancelled[0]?.at)).toBe(at("04:38"));
+  });
+
+  it("runs again once a live answer no longer names it", () => {
+    const answer = ask("04:20", {
+      board: board({ buses: [liveBus()], checkedAt: at("04:20") }),
+      known,
+    });
+    expect(answer.bus?.tripId).toBe(101);
+    expect(answer.cancelled).toEqual([]);
   });
 
   it("home is named by when it leaves the airport, also without a timetable", () => {
@@ -124,7 +216,17 @@ describe("a cancelled bus", () => {
 describe("last bus gone", () => {
   it("names the first of tomorrow and never an old time", () => {
     const answer = ask("22:45", {
-      board: board({ buses: [], checkedAt: at("22:45") }),
+      board: board({
+        buses: [],
+        checkedAt: at("22:45"),
+        firstBusTomorrow: liveBus({
+          departsAt: at("06:20", "2027-01-13"),
+          direction: "outbound",
+          scheduledAt: at("07:02", "2027-01-13"),
+          serviceDate: "2027-01-13",
+          tripId: 102,
+        }),
+      }),
       way: "home",
     });
     expect(answer.bus).toBeNull();
@@ -188,7 +290,8 @@ describe("holiday", () => {
       checkedAt: at("22:45"),
       publicHolidayTomorrow: true,
     });
-    const answer = ask("22:45", { board: evening });
+    // Seen again later without signal: the answer is too old to be live.
+    const answer = ask("22:50", { board: evening });
     expect(answer.holidayTomorrow).toBe(true);
     expect(time(answer.tomorrow?.mineAt)).toBe(at("05:45", "2027-01-13"));
   });

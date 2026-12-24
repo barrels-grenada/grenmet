@@ -1,8 +1,10 @@
+import { callerFor } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadSavedStop, saveStop } from "@/lib/bus-api";
 import { timeNow } from "@/lib/clock";
 import type { MyStop } from "@/lib/phone-store";
 import { forget, keep, readKept } from "@/lib/phone-store";
+import { sessionEnded } from "@/lib/problems";
 import type { BusSession } from "@/lib/session";
 
 export interface MyStopState {
@@ -58,7 +60,10 @@ export function useMyStop(
       return;
     }
     sending.current = true;
-    const outcome = await saveStop(session, kept.id);
+    const outcome = await saveStop(
+      callerFor(session, ownerId, sessionEnded),
+      kept.id
+    );
     sending.current = false;
     if (session.ownerId() !== ownerId) {
       return;

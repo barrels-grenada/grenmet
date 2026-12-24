@@ -13,11 +13,19 @@ import { transportTripStatusSchema } from "./transportTripStatusSchema.js";
 export const stopTimeSchema = z.object({
   /**
    * Time
-   * HH:MM after service-day midnight; may exceed 24:00
+   * The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport.
+   */
+  time: z.union([
+    z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/),
+    z.null().nullable(),
+  ]),
+  /**
+   * Departs
+   * When the bus leaves its first stop.
    * @example '05:30'
    * @example '24:15'
    */
-  time: z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/),
+  departs: z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/),
   /**
    * Timeapproximate
    */

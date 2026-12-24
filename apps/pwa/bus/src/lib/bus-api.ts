@@ -35,6 +35,7 @@ import {
   transportSetCheckInOff,
   transportSetSavedStop,
 } from "@barrelsgd/api-client";
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { noteServerTime } from "@/lib/clock";
 import type { Outcome } from "@/lib/problems";
 import { failed, invalidResponse } from "@/lib/problems";
@@ -52,7 +53,7 @@ interface Schema<T> {
 }
 
 async function ask<T>(
-  session: BusSession,
+  session: SessionCaller,
   schema: Schema<T>,
   run: () => Promise<{ data: unknown }>
 ): Promise<T> {
@@ -86,7 +87,7 @@ export function loadMyRuns(session: BusSession): Promise<Outcome<DriverRuns>> {
 }
 
 export function sendRunStep(
-  session: BusSession,
+  session: SessionCaller,
   body: RunStepInput,
   idempotencyKey: string
 ): Promise<Outcome<RunStepResult>> {
@@ -120,7 +121,7 @@ export function loadNextBuses(
 }
 
 export function sendCheckIn(
-  session: BusSession,
+  session: SessionCaller,
   body: CheckInInput
 ): Promise<Outcome<CheckInView>> {
   return attempt("bus-check-in", () =>
@@ -167,7 +168,7 @@ export function loadSavedStop(
 
 /** The app asks where somebody gets on for work, so the way saved is that one. */
 export function saveStop(
-  session: BusSession,
+  session: SessionCaller,
   stopId: number
 ): Promise<Outcome<SavedStop>> {
   return attempt("bus-save-stop", () =>
@@ -181,7 +182,7 @@ export function saveStop(
 }
 
 export function undoCheckIn(
-  session: BusSession,
+  session: SessionCaller,
   body: CheckInUndoInput
 ): Promise<Outcome<CheckInUndoView>> {
   return attempt("bus-check-in-undo", () =>

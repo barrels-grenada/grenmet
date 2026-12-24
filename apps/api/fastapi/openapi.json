@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Barrels Grenada",
+    "title": "x",
     "description": "The Barrels Grenada API for authenticated administration, human resources, weather products, CAP alerts, and observation registration.",
     "contact": {
       "name": "Barrels Grenada maintainers"
@@ -72678,7 +72678,7 @@
           "transport"
         ],
         "summary": "Publish a timetable draft",
-        "description": "Validates the draft and publishes it from the effective date (today or later). Blocking issues return 422.",
+        "description": "Validates the draft and publishes it from the effective date (today or later). Blocking issues return 422. Runs that have not started and cancelled runs go to the same bus in the new timetable; lostAssignments lists the drivers whose bus is not in it.",
         "operationId": "transportPublishTimetableDraft",
         "security": [
           {
@@ -72715,7 +72715,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TimetableVersionDetail"
+                  "$ref": "#/components/schemas/TimetablePublished"
                 }
               }
             }
@@ -73750,7 +73750,7 @@
           "transport"
         ],
         "summary": "Next bus at a stop",
-        "description": "Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow. Takes the account sign-in or the Bus app's.",
+        "description": "Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With fewer than three left, also the first bus of tomorrow. Takes the account sign-in or the Bus app's.",
         "operationId": "transportListNextBuses",
         "security": [
           {
@@ -125819,10 +125819,17 @@
             "title": "Shiftname"
           },
           "scheduledAt": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Scheduledat",
-            "description": "The planned time at this stop."
+            "description": "The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport."
           },
           "departsAt": {
             "type": "string",
@@ -147266,6 +147273,59 @@
         "type": "object",
         "title": "LocationUpdate"
       },
+      "LostAssignment": {
+        "properties": {
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "routeNumber": {
+            "type": "integer",
+            "title": "Routenumber"
+          },
+          "routeName": {
+            "type": "string",
+            "title": "Routename"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/TransportDirection"
+          },
+          "departsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departsat"
+          },
+          "driverUserId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Driveruserid"
+          },
+          "driverName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drivername"
+          }
+        },
+        "type": "object",
+        "required": [
+          "serviceDate",
+          "routeNumber",
+          "routeName",
+          "direction",
+          "departsAt",
+          "driverUserId",
+          "driverName"
+        ],
+        "title": "LostAssignment",
+        "description": "A driver was given this run, and the timetable has no such bus any more."
+      },
       "ManagedListing": {
         "properties": {
           "id": {
@@ -149409,10 +149469,17 @@
             "$ref": "#/components/schemas/NextBusBasis"
           },
           "scheduledAt": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Scheduledat",
-            "description": "The planned time at this stop."
+            "description": "The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport."
           },
           "timeApproximate": {
             "type": "boolean",
@@ -149480,7 +149547,7 @@
               }
             ],
             "title": "Minuteslateatlaststop",
-            "description": "Negative when early."
+            "description": "Negative when early; null when that stop has no planned time."
           },
           "stopsBefore": {
             "type": "integer",
@@ -149580,7 +149647,7 @@
                 "type": "null"
               }
             ],
-            "description": "Given when no bus is left today."
+            "description": "Given when fewer than three buses are left today. Null then means that no bus calls here tomorrow."
           },
           "message": {
             "anyOf": [
@@ -170247,13 +170314,22 @@
             },
             "type": "array",
             "title": "Runs"
+          },
+          "lostAssignments": {
+            "items": {
+              "$ref": "#/components/schemas/LostAssignment"
+            },
+            "type": "array",
+            "title": "Lostassignments",
+            "description": "Drivers whose run that day is no longer in the timetable."
           }
         },
         "type": "object",
         "required": [
           "day",
           "checkedAt",
-          "runs"
+          "runs",
+          "lostAssignments"
         ],
         "title": "RunBoard"
       },
@@ -178227,10 +178303,28 @@
       "StopTime": {
         "properties": {
           "time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([0-3]\\d|4[0-7]):[0-5]\\d$",
+                "description": "HH:MM after service-day midnight; may exceed 24:00",
+                "examples": [
+                  "05:30",
+                  "24:15"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time",
+            "description": "The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport."
+          },
+          "departs": {
             "type": "string",
             "pattern": "^([0-3]\\d|4[0-7]):[0-5]\\d$",
-            "title": "Time",
-            "description": "HH:MM after service-day midnight; may exceed 24:00",
+            "title": "Departs",
+            "description": "When the bus leaves its first stop.",
             "examples": [
               "05:30",
               "24:15"
@@ -178267,6 +178361,7 @@
         "type": "object",
         "required": [
           "time",
+          "departs",
           "timeApproximate",
           "routeNumber",
           "routeName",
@@ -186382,6 +186477,43 @@
           "effectiveDate"
         ],
         "title": "TimetablePublish"
+      },
+      "TimetablePublished": {
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/TimetableVersionSummary"
+          },
+          "trips": {
+            "items": {
+              "$ref": "#/components/schemas/TimetableTripView"
+            },
+            "type": "array",
+            "title": "Trips"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/TimetableIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "lostAssignments": {
+            "items": {
+              "$ref": "#/components/schemas/LostAssignment"
+            },
+            "type": "array",
+            "title": "Lostassignments",
+            "description": "Drivers whose run is not in this timetable. Tell them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "trips",
+          "issues",
+          "lostAssignments"
+        ],
+        "title": "TimetablePublished"
       },
       "TimetableStopTimeInput": {
         "properties": {

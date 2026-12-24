@@ -83,6 +83,14 @@ export interface Person {
   readonly id: string;
 }
 
+/** Somebody else's session took the place of this window's. */
+export interface PersonChange {
+  /** Null when the app was opened without signal: the phone knew the id only. */
+  readonly before: Person | null;
+  readonly beforeId: string;
+  readonly person: Person;
+}
+
 interface AccessToken {
   readonly expiresAt: number;
   readonly token: string;
@@ -106,6 +114,9 @@ export class BusSession {
   private readonly now: () => number;
   private readonly listeners = new Set<(reason: EndReason) => void>();
   private readonly personListeners = new Set<(person: Person) => void>();
+  private readonly replaced = new Set<(change: PersonChange) => void>();
+  /** Whose work this window shows. Another window cannot change it, only a renewal here. */
+  private owner: string | null = null;
   private token: string | null;
   private access: AccessToken | null = null;
   private signedIn: Person | null = null;
@@ -127,6 +138,7 @@ export class BusSession {
     this.now = options.now ?? Date.now;
     this.token = this.readStoredToken();
     this.persisted = this.token !== null;
+    this.owner = this.token === null ? null : this.readStoredOwner();
   }
 
   /** Whether this tab holds a session token (possibly from before a reload). */
@@ -185,16 +197,7 @@ export class BusSession {
 
   /** Whose session this phone holds, known before the server has answered. */
   ownerId(): string | null {
-    if (this.signedIn) {
-      return this.signedIn.id;
-    }
-    try {
-      return this.token === null
-        ? null
-        : (this.storage?.getItem(OWNER_KEY) ?? null);
-    } catch {
-      return null;
-    }
+    return this.token === null ? null : (this.owner ?? this.readStoredOwner());
   }
 
   /** Called with the person after every sign-in and refresh. */
@@ -202,6 +205,17 @@ export class BusSession {
     this.personListeners.add(listener);
     return () => {
       this.personListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Called when a renewal answers for somebody else: they signed in in another
+   * window of this phone, and both windows now hold their session.
+   */
+  onReplaced(listener: (change: PersonChange) => void): () => void {
+    this.replaced.add(listener);
+    return () => {
+      this.replaced.delete(listener);
     };
   }
 
@@ -240,6 +254,7 @@ export class BusSession {
       email: login.user.email,
       fullName: login.user.full_name,
     };
+    this.owner = login.user.id;
     this.refreshMayBeLost = false;
     try {
       this.storage?.removeItem(FRESH_SIGN_IN_KEY);
@@ -390,7 +405,15 @@ export class BusSession {
       );
       throw sessionEnded();
     }
+    const before = this.signedIn;
+    const beforeId = this.owner;
     this.adopt(login);
+    const person = this.signedIn;
+    if (beforeId !== null && person !== null && person.id !== beforeId) {
+      for (const listener of this.replaced) {
+        listener({ before, beforeId, person });
+      }
+    }
   }
 
   /** The server refused the session: clear this tab and tell the screen. */
@@ -420,6 +443,7 @@ export class BusSession {
     this.token = null;
     this.access = null;
     this.signedIn = null;
+    this.owner = null;
     this.pending = null;
     this.refreshMayBeLost = false;
     this.persisted = false;
@@ -428,6 +452,14 @@ export class BusSession {
       this.storage?.removeItem(OWNER_KEY);
     } catch (error) {
       reportError(error, "bus-storage");
+    }
+  }
+
+  private readStoredOwner(): string | null {
+    try {
+      return this.storage?.getItem(OWNER_KEY) ?? null;
+    } catch {
+      return null;
     }
   }
 

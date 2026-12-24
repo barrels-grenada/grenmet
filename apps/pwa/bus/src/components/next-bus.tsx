@@ -63,6 +63,7 @@ export function NextBusTab(props: NextBusProps) {
   const timetable = rider.timetable?.value ?? null;
   const answer = answerRider({
     board: rider.board,
+    known: rider.known,
     now,
     otherBoard: rider.otherBoard,
     stopId: stop.id,
@@ -182,7 +183,11 @@ function CancelledBuses({
   );
 }
 
-/** Whether a check-in is on screen, and whether the server has it yet. */
+/**
+ * Whether a check-in is on screen, and whether the server has it yet. Only the
+ * server's own answer makes it "checked in": a job that is gone may have been
+ * refused and read.
+ */
 function ridingJob(
   rider: Rider,
   work: Work,
@@ -194,14 +199,12 @@ function ridingJob(
   }
   const job = work.jobs.find(
     ({ payload }) =>
-      payload.type === "check-in" &&
-      payload.tripId === checkIn.tripId &&
-      payload.day === checkIn.day
+      payload.type === "check-in" && payload.madeAt === checkIn.madeAt
   );
-  if (job?.status === "rejected") {
-    return null;
+  if (job) {
+    return job.status === "pending" ? "waiting" : null;
   }
-  return job ? "waiting" : "sent";
+  return checkIn.undoUntil === null ? null : "sent";
 }
 
 function label(bus: ShownBus, way: Way, now: Date): string {
@@ -298,8 +301,10 @@ function Coming({
       ) : null}
       {way === "home" ? (
         <p>
-          You get off at {rider.stop?.name}, {bus.approximate ? "about " : ""}
-          {timeText(bus.mineAt)}.
+          You get off at {rider.stop?.name}
+          {bus.mineAt
+            ? `, ${bus.approximate ? "about " : ""}${timeText(bus.mineAt)}.`
+            : ". The timetable has no time for that stop."}
         </p>
       ) : null}
       {answer.after.length > 0 ? (
@@ -480,7 +485,7 @@ function NoMoreToday({
           </Source>
         </>
       ) : (
-        <p>No bus is planned here tomorrow either.</p>
+        <p>There is no bus here tomorrow either.</p>
       )}
       <CallTransport phone={rider.officePhone} />
     </>

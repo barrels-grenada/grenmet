@@ -4,6 +4,7 @@
 // reach. A planned time is always called planned.
 
 import type {
+  NextBus,
   ServiceCalendarView,
   TimetableTripView,
   TimetableVersionDetail,
@@ -44,26 +45,35 @@ export interface PlannedBus {
   readonly day: string;
   readonly departsAt: Date;
   readonly firstStopName: string | null;
-  /** The planned time at the rider's own stop. */
-  readonly mineAt: Date;
+  /**
+   * The planned time at the rider's own stop. Null on the way home where the
+   * timetable gives none: when the bus leaves is not when it arrives.
+   */
+  readonly mineAt: Date | null;
   readonly routeName: string;
   readonly routeNumber: number;
   readonly shiftName: string;
   readonly tripId: number;
 }
 
-/** The planned time at a stop; without its own time, the last time given before it. */
+/**
+ * The planned time at a stop, as the API works it out. To the airport a stop
+ * without its own time takes the last time given before it: the bus is not there
+ * sooner. On the way home people get off there, so its time stays unknown.
+ */
 function timeAtStop(
   trip: TimetableTripView,
   stopId: number
-): { approximate: boolean; time: string } | null {
+): { approximate: boolean; time: string | null } | null {
   let known = trip.departTime;
-  for (const stop of trip.stops) {
+  for (const [index, stop] of trip.stops.entries()) {
     known = stop.time ?? known;
     if (stop.stopId === stopId) {
+      const unknown =
+        stop.time === null && trip.direction === "outbound" && index > 0;
       return {
         approximate: stop.time === null || !stop.timepoint,
-        time: known,
+        time: unknown ? null : known,
       };
     }
   }
@@ -114,7 +124,7 @@ export function plannedBuses(
       day,
       departsAt: momentOn(day, trip.departTime),
       firstStopName: first?.stopName ?? null,
-      mineAt: momentOn(day, call.time),
+      mineAt: call.time === null ? null : momentOn(day, call.time),
       routeName: route.name,
       routeNumber: route.number,
       shiftName:
@@ -132,7 +142,39 @@ export function boardingTime(
   bus: Pick<PlannedBus, "departsAt" | "mineAt">,
   way: Way
 ): Date {
-  return way === "work" ? bus.mineAt : bus.departsAt;
+  return way === "work" ? callTime(bus) : bus.departsAt;
+}
+
+/** Where a bus stands in the order of an answer: at the stop, else when it leaves. */
+export function callTime(bus: Pick<PlannedBus, "departsAt" | "mineAt">): Date {
+  return bus.mineAt ?? bus.departsAt;
+}
+
+/** How the server names a bus in its answers. */
+type NamedBus = Pick<
+  NextBus,
+  "departsAt" | "routeNumber" | "serviceDate" | "shiftName" | "tripId"
+>;
+
+/**
+ * The planned bus the server means. A newly published timetable gives the same
+ * bus another trip id, and this phone may still hold the timetable before it, so
+ * without that id the route, the shift and the departure name the bus.
+ */
+export function planOf(
+  bus: NamedBus,
+  plans: readonly PlannedBus[]
+): PlannedBus | undefined {
+  const thatDay = plans.filter((plan) => plan.day === bus.serviceDate);
+  return (
+    thatDay.find((plan) => plan.tripId === bus.tripId) ??
+    thatDay.find(
+      (plan) =>
+        plan.routeNumber === bus.routeNumber &&
+        plan.shiftName === bus.shiftName &&
+        plan.departsAt.getTime() === Date.parse(bus.departsAt)
+    )
+  );
 }
 
 export interface TripStop {

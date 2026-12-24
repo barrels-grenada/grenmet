@@ -75,7 +75,7 @@ export function transportListNextBusesQueryOptions(
 
 /**
  * `GET /api/v1/transport/me/stops/{stop_id}/next-bus`
- * @description Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow. Takes the account sign-in or the Bus app's.
+ * @description Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With fewer than three left, also the first bus of tomorrow. Takes the account sign-in or the Bus app's.
  * @summary Next bus at a stop
  */
 export function useTransportListNextBuses<

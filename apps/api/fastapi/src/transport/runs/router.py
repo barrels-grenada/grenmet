@@ -7,7 +7,7 @@ are keyed by what happened, so a replayed mark sends a lost one again.
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import idempotency, integration_events
@@ -197,7 +197,7 @@ async def set_saved_stop(
     description=(
         "Up to three buses still to call today, with planned times. basis says "
         "whether the driver has marked a stop; no arrival time is estimated. With "
-        "none left, the first bus of tomorrow."
+        "fewer than three left, also the first bus of tomorrow."
         " Takes the account sign-in or the Bus app's."
     ),
     responses={**READ, **NOT_FOUND},
@@ -269,7 +269,9 @@ async def list_run_board(
     _user: BoardReader,
     session: TransportSession,
     main: SessionDep,
-    day: date | None = None,
+    day: Annotated[
+        date | None, Query(ge=date(2000, 1, 1), le=date(2199, 12, 31))
+    ] = None,
 ) -> Any:
     return await service.list_run_board(session, main, day)
 

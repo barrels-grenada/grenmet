@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { LostAssignment } from "./LostAssignment.js";
 import type { OfficeRunView } from "./OfficeRunView.js";
 
 export type RunBoard = {
@@ -15,4 +16,8 @@ export type RunBoard = {
    */
   checkedAt: string;
   runs: OfficeRunView[];
+  /**
+   * @description Drivers whose run that day is no longer in the timetable.
+   */
+  lostAssignments: LostAssignment[];
 };

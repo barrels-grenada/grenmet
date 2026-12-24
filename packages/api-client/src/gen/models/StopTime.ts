@@ -8,12 +8,16 @@ import type { TransportTripStatus } from "./TransportTripStatus.js";
 
 export type StopTime = {
   /**
-   * @description HH:MM after service-day midnight; may exceed 24:00
+   * @description The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport.
+   */
+  time: string | null;
+  /**
+   * @description When the bus leaves its first stop.
    * @pattern ^([0-3]\d|4[0-7]):[0-5]\d$
    * @example 05:30
    * @example 24:15
    */
-  time: string;
+  departs: string;
   timeApproximate: boolean;
   routeNumber: number;
   routeName: string;

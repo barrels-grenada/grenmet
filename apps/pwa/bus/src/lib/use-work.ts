@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { onReturn } from "@/lib/hooks";
-import { forgetEverything } from "@/lib/phone-store";
+import { forgetOthers } from "@/lib/phone-store";
 import type { BusSession } from "@/lib/session";
 import type { BusJob, SentListener, WorkPayload } from "@/lib/work-queue";
 import {
@@ -33,7 +33,7 @@ export interface Work {
 /**
  * The person's waiting work, made once above the tabs. It survives closing the
  * app and an ended session (the same person signs in again and it goes out).
- * Sign-out wipes it, and so does a different person signing in.
+ * Their sign-out wipes it, and so does a different person signing in.
  */
 export function useWork(
   session: BusSession | null,
@@ -58,7 +58,7 @@ export function useWork(
       return;
     }
     clearWork(ownerId);
-    forgetEverything(ownerId);
+    forgetOthers(ownerId);
     const old = takeExpired(ownerId, new Date());
     if (old.length > 0) {
       setExpired(old);

@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../../kit";
 import { office, phone, picture } from "./bus-people";
@@ -9,6 +10,8 @@ import { office, phone, picture } from "./bus-people";
 
 const MINUTES = 60_000;
 const DAY_MINUTES = 24 * 60;
+/** Minutes from the start of the walk until its last bus is home, with some spare. */
+const LAST_BUS_HOME = 85;
 /** The rider's page asks again every 30 seconds. */
 const NEXT_ANSWER = { timeout: 90_000 };
 const REASON = "The bus has a fault";
@@ -111,6 +114,15 @@ async function giveToDriver(page: Page, leaves: number): Promise<void> {
   ).toBeVisible();
 }
 
+/** Waits until the app is kept on the phone, so it opens without a signal. */
+async function keptOnPhone(page: Page): Promise<void> {
+  await page.waitForFunction(
+    async () =>
+      navigator.serviceWorker.controller !== null &&
+      (await caches.match("/")) !== undefined
+  );
+}
+
 /** Presses until the button is gone: a press within 1.5 s of the last is ignored. */
 async function press(button: Locator): Promise<void> {
   await expect(button).toBeVisible();
@@ -129,6 +141,15 @@ async function markStop(page: Page, stop: string): Promise<void> {
 test("the office, a driver and a rider share one day of the staff bus", {
   tag: "@journey-staff-bus",
 }, async ({ browser }) => {
+  // The forgotten bus has to be ten minutes late and the last bus has to come home
+  // on the same day, so close to midnight the walk waits until that can be.
+  const now = grenadaMinutes(Date.now());
+  const lateEvening = now + LAST_BUS_HOME > DAY_MINUTES;
+  const pause = 12 - now + (lateEvening ? DAY_MINUTES : 0);
+  if (pause > 0) {
+    test.setTimeout(test.info().timeout + pause * MINUTES);
+    await wait(pause * MINUTES);
+  }
   // The first bus leaves in some minutes: time to make the timetable by hand.
   const start = grenadaMinutes(Date.now()) + 6;
   const forgotten = Math.max(0, start - 26);
@@ -245,12 +266,7 @@ test("the office, a driver and a rider share one day of the staff bus", {
   });
 
   await test.step("without network a stop waits on the phone, then goes out", async () => {
-    // The app has to be kept on the phone before the signal goes.
-    await driver.waitForFunction(
-      async () =>
-        navigator.serviceWorker.controller !== null &&
-        (await caches.match("/")) !== undefined
-    );
+    await keptOnPhone(driver);
     await driver.context().setOffline(true);
     await markStop(driver, "Old Mill Junction");
     await expect(driver.getByText(WAITING).first()).toBeVisible();
@@ -334,12 +350,34 @@ test("the office, a driver and a rider share one day of the staff bus", {
     await picture(driver, "20-driver-sees-cancelled");
   });
 
+  await test.step("the rider opens the app again without network: still cancelled", async () => {
+    await keptOnPhone(rider);
+    await rider.context().setOffline(true);
+    await rider.reload();
+    await rider.getByRole("button", { exact: true, name: "Home" }).click();
+    await expect(
+      rider.getByText(`The ${shown(cancelled)} bus is cancelled`).first()
+    ).toBeVisible();
+    await picture(rider, "21-rider-cancelled-without-network");
+    await rider.context().setOffline(false);
+  });
+
+  await test.step("the rider opens Me and stays signed in", async () => {
+    await rider.getByRole("button", { exact: true, name: "Me" }).click();
+    await expect(rider.getByText("None in force.")).toBeVisible();
+    await picture(rider, "22-rider-me");
+    await rider.reload();
+    await expect(
+      rider.getByRole("heading", { level: 1, name: "Palm Row" })
+    ).toBeVisible();
+  });
+
   await test.step("who may only look has no button that changes something", async () => {
     const page = await office(browser, "viewer");
     await openRun(page, later);
     await expect(page.getByText("No driver set").first()).toBeVisible();
     await expect(page.getByRole("button", { name: CHANGES })).toHaveCount(0);
-    await picture(page, "21-viewer");
+    await picture(page, "23-viewer");
     await page.context().close();
   });
 });

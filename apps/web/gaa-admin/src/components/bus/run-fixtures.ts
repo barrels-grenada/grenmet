@@ -111,12 +111,25 @@ export const cancelledRun = (overrides: Partial<OfficeRunView> = {}) =>
     ...overrides,
   });
 
+/** Dario had the 4:10 am run, which a newer timetable does not have. */
+export const LOST: RunBoard["lostAssignments"][number] = {
+  departsAt: at("04:10"),
+  direction: "inbound",
+  driverName: "Dario Penn",
+  driverUserId: DARIO,
+  routeName: "North coast",
+  routeNumber: 2,
+  serviceDate: DAY,
+};
+
 export const board = (
   runs: OfficeRunView[],
   day = DAY,
-  checkedAt = at("04:24")
+  checkedAt = at("04:24"),
+  lostAssignments: RunBoard["lostAssignments"] = []
 ): RunBoard => ({
   checkedAt,
   day,
+  lostAssignments,
   runs,
 });

@@ -50,6 +50,7 @@ import {
   DARIO,
   DAY,
   KEISHA,
+  LOST,
   lateRun,
   OWEN,
   ROSA,
@@ -286,6 +287,17 @@ describe("the board of today", () => {
     expect(
       screen.getByRole("heading", { name: "No buses on Tuesday 12 January" })
     ).toBeVisible();
+  });
+
+  it("names the drivers whose run is gone with a newer timetable", async () => {
+    answer = { ...board([]), lostAssignments: [LOST] };
+    withClient(<BusRunBoard day={null} first={answer} />);
+    await vi.waitFor(() => expect(askedDays).toHaveLength(1));
+    expect(
+      screen.getByRole("region", { name: "Drivers whose run is gone, 1" })
+    ).toHaveTextContent(
+      "Dario Penn: 4:10 am, Route 2, North coast, to the airport"
+    );
   });
 
   it("moves to the next day when it is left open over midnight", async () => {

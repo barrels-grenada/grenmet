@@ -1,17 +1,18 @@
-import type { CheckInView, NextBusBoard } from "@barrelsgd/api-client";
+import type { NextBusBoard } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadNextBuses, loadTimetable } from "@/lib/bus-api";
-import { DAY_MS, dayOf, timeNow } from "@/lib/clock";
+import { addDays, DAY_MS, dayOf, timeNow } from "@/lib/clock";
 import { onReturn } from "@/lib/hooks";
 import type { Kept, KeptCheckIn, MyStop } from "@/lib/phone-store";
 import { forget, keep, readKept } from "@/lib/phone-store";
 import type { Problem } from "@/lib/problems";
-import type { ShownBus } from "@/lib/rider-answer";
+import type { KnownCancellation, ShownBus } from "@/lib/rider-answer";
 import type { BusSession } from "@/lib/session";
 import type { Timetable, Way } from "@/lib/timetable";
 import { directionOf } from "@/lib/timetable";
 import { useMyStop } from "@/lib/use-my-stop";
 import type { Work } from "@/lib/use-work";
+import type { ConfirmedCheckIn } from "@/lib/work-queue";
 
 /** How often the next bus is asked while it is on screen. */
 const BOARD_MS = 30_000;
@@ -32,6 +33,8 @@ export interface Rider {
   readonly checkInAt: (bus: ShownBus, way: Way) => void;
   readonly choose: (stop: Pick<MyStop, "id" | "name">) => void;
   readonly forgetCheckIn: () => void;
+  /** The cancellations this phone heard of, also in an earlier opening. */
+  readonly known: readonly KnownCancellation[];
   readonly loading: boolean;
   readonly officePhone: string | null;
   /** The answer for the other way: a public holiday holds for both. */
@@ -67,17 +70,31 @@ function openingWay(checkIn: KeptCheckIn | null, now: Date): Way {
     : "work";
 }
 
-/** The check-in on screen, with the undo time the server just gave for it. */
+/** The check-in on screen, with the undo time the server just gave for this press. */
 function withUndoTime(
   checkIn: KeptCheckIn | null,
-  confirmed: CheckInView | null
+  confirmed: ConfirmedCheckIn | null
 ): KeptCheckIn | null {
-  return checkIn &&
-    confirmed &&
-    confirmed.tripId === checkIn.tripId &&
-    confirmed.serviceDate === checkIn.day
+  return checkIn && confirmed?.madeAt === checkIn.madeAt
     ? { ...checkIn, undoUntil: confirmed.undoUntil }
     : checkIn;
+}
+
+/** What is known after an answer: it replaces the last one for that stop and way. */
+function withAnswer(
+  known: readonly KnownCancellation[],
+  board: NextBusBoard,
+  way: Way
+): KnownCancellation[] {
+  const yesterday = addDays(dayOf(timeNow()), -1);
+  return [
+    ...known.filter(
+      ({ bus, stopId }) =>
+        bus.serviceDate >= yesterday &&
+        !(stopId === board.stopId && bus.direction === directionOf(way))
+    ),
+    ...board.cancelled.map((bus) => ({ bus, stopId: board.stopId })),
+  ];
 }
 
 export function useRider(options: {
@@ -85,7 +102,7 @@ export function useRider(options: {
   /** The way the person chose, or null to open on the likely one. */
   readonly chosenWay: Way | null;
   /** The last check-in the server took. */
-  readonly confirmed: CheckInView | null;
+  readonly confirmed: ConfirmedCheckIn | null;
   readonly onRefused: () => void;
   readonly ownerId: string | null;
   readonly rides: boolean;
@@ -95,6 +112,7 @@ export function useRider(options: {
   const { active, onRefused, ownerId, rides, session, work } = options;
   const [checkIn, setCheckIn] = useState<KeptCheckIn | null>(null);
   const [boards, setBoards] = useState<Boards>({ home: null, work: null });
+  const [known, setKnown] = useState<readonly KnownCancellation[]>([]);
   const [timetable, setTimetable] = useState<Kept<Timetable> | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -112,10 +130,12 @@ export function useRider(options: {
     if (ownerId === null) {
       setCheckIn(null);
       setTimetable(null);
+      setKnown([]);
       return;
     }
     setCheckIn(readKept("check-in", ownerId)?.value ?? null);
     setTimetable(readKept("timetable", ownerId));
+    setKnown(readKept("cancelled", ownerId)?.value ?? []);
     setPhone(readKept("phone", ownerId)?.value ?? null);
   }, [ownerId]);
 
@@ -135,6 +155,13 @@ export function useRider(options: {
       const next = outcome.value;
       setProblem(null);
       setBoards((old) => ({ ...old, [way]: next }));
+      setKnown((old) => withAnswer(old, next, way));
+      keep(
+        "cancelled",
+        ownerId,
+        withAnswer(readKept("cancelled", ownerId)?.value ?? [], next, way),
+        next.checkedAt
+      );
       if (next.officePhone) {
         setPhone(next.officePhone);
         keep("phone", ownerId, next.officePhone, next.checkedAt);
@@ -212,6 +239,28 @@ export function useRider(options: {
     };
   }, [active, refreshTimetable, reload, upload]);
 
+  const forgetCheckIn = useCallback(() => {
+    if (ownerId !== null) {
+      forget("check-in", ownerId);
+    }
+    setCheckIn(null);
+  }, [ownerId]);
+
+  // The refusal itself stays on screen in the waiting work until it was read.
+  const refused =
+    checkIn !== null &&
+    work.jobs.some(
+      ({ payload, status }) =>
+        status === "rejected" &&
+        payload.type === "check-in" &&
+        payload.madeAt === checkIn.madeAt
+    );
+  useEffect(() => {
+    if (refused) {
+      forgetCheckIn();
+    }
+  }, [forgetCheckIn, refused]);
+
   function checkInAt(bus: ShownBus, onWay: Way) {
     if (ownerId === null || !work.outbox) {
       return;
@@ -237,13 +286,6 @@ export function useRider(options: {
       stopId: bus.boardingStopId,
       tripId: bus.tripId,
     });
-  }
-
-  function forgetCheckIn() {
-    if (ownerId !== null) {
-      forget("check-in", ownerId);
-    }
-    setCheckIn(null);
   }
 
   function undoCheckIn() {
@@ -274,6 +316,7 @@ export function useRider(options: {
       myStop.choose(next);
     },
     forgetCheckIn,
+    known,
     loading,
     officePhone: phone,
     otherBoard: boardFor(way === "work" ? "home" : "work"),

@@ -5,10 +5,12 @@
 
 import type { DriverRuns } from "@barrelsgd/api-client";
 import {
+  cancelledBusSchema,
   driverRunsSchema,
   timetableVersionDetailSchema,
   transportCatalogueSchema,
 } from "@barrelsgd/api-client";
+import type { KnownCancellation } from "@/lib/rider-answer";
 import type { Timetable, Way } from "@/lib/timetable";
 
 const PREFIX = "bus.kept.";
@@ -33,7 +35,10 @@ export interface KeptCheckIn {
   readonly madeAt: string;
   readonly routeNumber: number;
   readonly tripId: number;
-  /** Until when the server takes it back; null before it has answered. */
+  /**
+   * Until when the server takes it back. The server gives it with its answer, so
+   * null means that nobody has confirmed this check-in.
+   */
   readonly undoUntil: string | null;
   readonly way: Way;
 }
@@ -44,6 +49,7 @@ export interface KeptRoles {
 }
 
 interface Shapes {
+  cancelled: readonly KnownCancellation[];
   "check-in": KeptCheckIn;
   phone: string;
   roles: KeptRoles;
@@ -72,6 +78,16 @@ const READ: { [K in keyof Shapes]: (value: unknown) => Shapes[K] | null } = {
       ? (value as KeptCheckIn)
       : null;
   },
+  cancelled: (value) =>
+    Array.isArray(value)
+      ? value.flatMap((item) => {
+          const v = fields(item);
+          const bus = cancelledBusSchema.safeParse(v?.bus).data;
+          return bus && typeof v?.stopId === "number"
+            ? [{ bus, stopId: v.stopId }]
+            : [];
+        })
+      : null,
   phone: (value) => (typeof value === "string" ? value : null),
   roles: (value) => {
     const v = fields(value);
@@ -143,8 +159,19 @@ export function forget(what: keyof Shapes, ownerId: string): void {
   }
 }
 
-/** Removes every key with the prefix, or everybody's but the keeper's. */
-export function wipe(prefix: string, keepOwner?: string): void {
+/** Removes everybody's keys with the prefix but the keeper's. */
+export function wipe(prefix: string, keepOwner: string): void {
+  removeKeys(
+    (key) => key.startsWith(prefix) && !key.startsWith(`${prefix}${keepOwner}`)
+  );
+}
+
+/** Removes one person's keys with the prefix. */
+export function wipeOf(prefix: string, ownerId: string): void {
+  removeKeys((key) => key.startsWith(`${prefix}${ownerId}`));
+}
+
+function removeKeys(goes: (key: string) => boolean): void {
   const store = storage();
   if (!store) {
     return;
@@ -152,10 +179,7 @@ export function wipe(prefix: string, keepOwner?: string): void {
   try {
     const keys = Array.from({ length: store.length }, (_, i) => store.key(i));
     for (const key of keys) {
-      if (
-        key?.startsWith(prefix) &&
-        !(keepOwner && key.startsWith(`${prefix}${keepOwner}`))
-      ) {
+      if (key !== null && goes(key)) {
         store.removeItem(key);
       }
     }
@@ -164,6 +188,12 @@ export function wipe(prefix: string, keepOwner?: string): void {
   }
 }
 
-export function forgetEverything(keepOwner?: string): void {
+/** Somebody signed in: what the phone kept for anybody else goes. */
+export function forgetOthers(keepOwner: string): void {
   wipe(PREFIX, keepOwner);
+}
+
+/** Somebody signed out: what the phone kept for them goes. */
+export function forgetPerson(ownerId: string): void {
+  wipeOf(PREFIX, ownerId);
 }

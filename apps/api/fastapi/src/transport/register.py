@@ -21,6 +21,9 @@ DOMAIN = Domain(
             "src.transport.jobs:purge_check_ins", cron={"hour": {4}, "minute": {20}}
         ),
     ),
+    # Deletes the person's saved stop and check-ins.
+    account_deletion=("src.transport.account_deletion:on_account_deleted",),
+    worker_modules=("src.transport.outbox_handlers",),
     permissions=(
         # Transport — staff bus service (admin portal, driver app, staff app)
         # Sign-in to apps/pwa/bus (ADR-0079, #2894); held through bus-member.

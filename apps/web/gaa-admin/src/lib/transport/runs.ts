@@ -101,7 +101,7 @@ export function leaves(run: OfficeRunView, boardDay: string): string {
   return day === boardDay ? time : `${time}, ${dayLabel(day)}`;
 }
 
-export function directionText(run: OfficeRunView): string {
+export function directionText(run: Pick<OfficeRunView, "direction">): string {
   return run.direction === "inbound" ? "to the airport" : "from the airport";
 }
 

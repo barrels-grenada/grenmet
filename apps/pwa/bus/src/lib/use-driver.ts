@@ -1,9 +1,4 @@
-import type {
-  CheckInView,
-  DriverRuns,
-  RunStepKind,
-  RunView,
-} from "@barrelsgd/api-client";
+import type { DriverRuns, RunStepKind, RunView } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadMyRuns } from "@/lib/bus-api";
 import { dayOf, timeNow, timeText } from "@/lib/clock";
@@ -14,7 +9,7 @@ import type { Problem } from "@/lib/problems";
 import { stillToday, withMarks } from "@/lib/run-state";
 import type { BusSession } from "@/lib/session";
 import type { Work } from "@/lib/use-work";
-import type { SentListener } from "@/lib/work-queue";
+import type { ConfirmedCheckIn, SentListener } from "@/lib/work-queue";
 
 /** How often an open app asks whether Transport changed the day's runs. */
 const RELOAD_MS = 60_000;
@@ -48,10 +43,18 @@ function markLabel(run: RunView, step: RunStepKind, stopName: string): string {
   return labels[step];
 }
 
+/** The runs with one of them as it stands now. */
+function withRun(old: Kept<DriverRuns>, run: RunView): Kept<DriverRuns> {
+  const runs = old.value.runs.map((item) =>
+    item.runId === run.runId ? run : item
+  );
+  return { savedAt: old.savedAt, value: { ...old.value, runs } };
+}
+
 /** Holds what the server said about marks; made before the outbox, which calls it. */
 export function useSentMarks(ownerId: string | null) {
   const [base, setBase] = useState<Kept<DriverRuns> | null>(null);
-  const [checkIn, setCheckIn] = useState<CheckInView | null>(null);
+  const [checkIn, setCheckIn] = useState<ConfirmedCheckIn | null>(null);
   /** Counts answered marks, so an older list never overwrites a newer run. */
   const answered = useRef(0);
 
@@ -65,17 +68,13 @@ export function useSentMarks(ownerId: string | null) {
 
   const listener = useMemo<SentListener>(
     () => ({
-      onCheckIn(view) {
+      onCheckIn(confirmed) {
         const kept = ownerId && readKept("check-in", ownerId);
-        if (
-          kept &&
-          kept.value.tripId === view.tripId &&
-          kept.value.day === view.serviceDate
-        ) {
-          const value = { ...kept.value, undoUntil: view.undoUntil };
+        if (kept && kept.value.madeAt === confirmed.madeAt) {
+          const value = { ...kept.value, undoUntil: confirmed.undoUntil };
           keep("check-in", ownerId, value, kept.savedAt);
         }
-        setCheckIn(view);
+        setCheckIn(confirmed);
       },
       onMark(run) {
         if (ownerId === null) {
@@ -84,15 +83,10 @@ export function useSentMarks(ownerId: string | null) {
         answered.current += 1;
         const kept = readKept("runs", ownerId);
         if (kept) {
-          const value = {
-            ...kept.value,
-            runs: kept.value.runs.map((item) =>
-              item.runId === run.runId ? run : item
-            ),
-          };
-          keep("runs", ownerId, value, kept.savedAt);
-          setBase({ savedAt: kept.savedAt, value });
+          keep("runs", ownerId, withRun(kept, run).value, kept.savedAt);
         }
+        // A phone that refuses storage keeps nothing; the screen still moves on.
+        setBase((old) => (old ? withRun(old, run) : kept));
       },
     }),
     [ownerId]

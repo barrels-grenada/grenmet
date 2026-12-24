@@ -47,9 +47,9 @@ export const nextBusSchema = z.object({
   basis: nextBusBasisSchema,
   /**
    * Scheduledat
-   * The planned time at this stop.
+   * The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport.
    */
-  scheduledAt: z.iso.datetime(),
+  scheduledAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
    * Timeapproximate
    */
@@ -86,7 +86,7 @@ export const nextBusSchema = z.object({
   lastStopReportedLate: z.boolean(),
   /**
    * Minuteslateatlaststop
-   * Negative when early.
+   * Negative when early; null when that stop has no planned time.
    */
   minutesLateAtLastStop: z.union([z.int(), z.null().nullable()]),
   /**

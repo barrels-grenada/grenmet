@@ -23,11 +23,9 @@ export type NextBus = {
   busLabel: string | null;
   basis: NextBusBasis;
   /**
-   * @description The planned time at this stop.
-   *
-   * Format: `date-time`
+   * @description The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport.
    */
-  scheduledAt: string;
+  scheduledAt: string | null;
   timeApproximate: boolean;
   /**
    * @description When it leaves its first stop.
@@ -45,7 +43,7 @@ export type NextBus = {
   lastStopReachedAt: string | null;
   lastStopReportedLate: boolean;
   /**
-   * @description Negative when early.
+   * @description Negative when early; null when that stop has no planned time.
    */
   minutesLateAtLastStop: number | null;
   /**

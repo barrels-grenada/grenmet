@@ -16,11 +16,9 @@ export type CancelledBus = {
   direction: TransportDirection;
   shiftName: string;
   /**
-   * @description The planned time at this stop.
-   *
-   * Format: `date-time`
+   * @description The planned time at this stop. Null when the timetable gives none for a stop on the way from the airport.
    */
-  scheduledAt: string;
+  scheduledAt: string | null;
   /**
    * @description When it would have left its first stop.
    *

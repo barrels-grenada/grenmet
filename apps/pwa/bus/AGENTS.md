@@ -14,6 +14,11 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
   `bus.owner` (the opaque user id) lets a phone that holds a session open without
   signal on that person's saved data. An ended session keeps waiting marks; the
   same person's next sign-in sends them.
+- **Two people, two windows** (`replaced-screen.tsx`, `onReplaced`): when a renewal
+  answers for somebody else, the first person's screens close and the app asks. Going
+  on deletes the first person's waiting work, signing out deletes the second's; the
+  screen says how much, and a press asks again when more came in. Nothing goes out as
+  the other person, and signing out never touches somebody else's keys.
 - **Roles** (`use-access.ts`): `GET /me/access`, asked at the start and at every
   return to the app. A 403 from the runs or the next bus takes that part away at
   once. The last answer is kept for a start without signal.
@@ -29,8 +34,15 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
   `answerRider` joins the next-bus answer of one direction (fresh for 3 minutes)
   with the saved timetable (`GET /timetable/current` and `/catalogue`), which also
   gives what comes after the three buses of the answer. A cancelled bus never comes
-  back from the timetable. "Home" needs no second stop: it is the outbound bus that
+  back from the timetable: the phone keeps the cancellations (`bus.kept.<id>.cancelled`)
+  until a live answer for that stop and way replaces them. A newer timetable gives the
+  same bus another trip id, so `planOf` also matches route, shift and departure. "Home" needs no second stop: it is the outbound bus that
   calls at my stop.
+- **Me** (`me-tab.tsx`): weather warnings only. The notices route refuses the Bus
+  sign-in, and that 401 would sign the person out, so Bus never calls it.
+  What Me loads goes through the kit's `sideCall`, which never ends the session.
+- A check-in is "checked in" only with the server's own answer for that press
+  (`madeAt`); a refused one is forgotten and shown as not accepted.
 - **My stop** (`use-my-stop.ts`): the choice counts on the phone at once and goes to
   `/me/saved-stop` as soon as it can. Without a new choice the account's stop wins.
 - **Without signal** (`public/sw.js`): the service worker keeps the page and its
@@ -39,9 +51,12 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
 
 ## Rules
 
+- **Whose work:** a second window on a shared phone can change who the session
+  answers as. Everything the app writes goes through the kit's `ownedSender` (the
+  outbox) or `callerFor` (`owner-call.ts`), never through the session itself.
 - **Storage:** `localStorage` holds `bus.session`, `bus.owner`,
   `bus.fresh-sign-in`, `bus.work.<id>` (waiting marks) and `bus.kept.<id>.*`
-  (`phone-store.ts`: runs, stop, timetable, check-in, roles, phone), plus
+  (`phone-store.ts`: runs, stop, timetable, check-in, cancelled, roles, phone), plus
   the install hint's record. No name, no email. Sign-out and a different person
   wipe `bus.work.*` and `bus.kept.*`. The access token stays in memory.
 - The outbox runs on the phone's own clock (its 12-hour limit compares two times

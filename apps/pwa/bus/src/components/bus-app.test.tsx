@@ -105,7 +105,13 @@ const RE_CANCELLED_AT = /Cancelled by Transport at 5:30/u;
 const RE_ASK_HOME = /how you get home/u;
 const RE_BROKEN_DOWN = /The bus has broken down/u;
 const RE_SENT_LATE = /This was sent late/u;
+const RE_CHECKED_IN = /Checked in at/u;
 const RUNS_CALL = "GET /api/v1/transport/me/runs";
+const RE_SECOND = /Second Person signed in on this phone/u;
+const RE_FIRST_WAITS = /1 waiting to send for Test Person/u;
+const RE_NAMELESS_WAITS = /1 waiting to send for the person before/u;
+const RE_TWO_WAIT = /2 waiting to send for Test Person/u;
+const RE_SECOND_WAITS = /1 waiting to send for Second Person/u;
 const NEXT_CALL = "GET /api/v1/transport/me/stops/4/next-bus";
 
 describe("a driver", () => {
@@ -328,6 +334,28 @@ describe("a driver", () => {
     ).toBeInTheDocument();
   });
 
+  it("goes on to the next stop on a phone that refuses storage", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Refused", "QuotaExceededError");
+    });
+    const server = busServer({
+      runs: () => driverRuns(),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open this run" })
+    );
+    pressLater(RE_START);
+    await waitFor(() => expect(server.marks).toHaveLength(1));
+    setTime("04:11");
+    pressLater(RE_AT_THIS_STOP);
+    await waitFor(() => expect(server.marks).toHaveLength(2));
+    expect(
+      await screen.findByRole("heading", { name: "Old Mill Junction" })
+    ).toBeInTheDocument();
+  });
+
   it("warns before signing out deletes waiting marks", async () => {
     busServer({ runs: () => driverRuns(), timetable: timetable() });
     const navigate = vi.fn();
@@ -489,6 +517,114 @@ describe("a driver's mistake", () => {
   });
 });
 
+describe("two people in two windows of one phone", () => {
+  const SECOND_ID = "1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9";
+  const FIRST_WORK = `bus.work.${OWNER}`;
+  const SECOND_WORK = `bus.work.${SECOND_ID}`;
+  const LOGOUT = "POST /api/v1/auth/sessions/logout";
+  const GO_ON = "Go on as Second Person";
+  const SIGN_OUT = "Sign Second Person out";
+
+  /** The first person marks a start without signal; then the second signs in elsewhere. */
+  async function replaced({ reopened = false } = {}) {
+    const server = busServer({
+      runs: () => driverRuns(),
+      timetable: timetable(),
+    });
+    const navigate = vi.fn();
+    render(<BusApp navigate={navigate} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open this run" })
+    );
+    setOnline(false);
+    press(RE_START);
+    const work = window.localStorage.getItem(FIRST_WORK) ?? "";
+    expect(work).not.toBe("");
+    if (reopened) {
+      cleanup();
+      render(<BusApp navigate={navigate} />);
+      await screen.findByRole("button", { name: "Me" });
+    }
+    server.world.signedIn = { fullName: "Second Person", userId: SECOND_ID };
+    window.localStorage.setItem("bus.session", "t".repeat(43));
+    window.localStorage.setItem("bus.owner", SECOND_ID);
+    // The first person's access token ends, so the next call renews it.
+    setTime("04:40");
+    setOnline(true);
+    expect(await screen.findByText(RE_SECOND)).toBeInTheDocument();
+    return { navigate, server, work };
+  }
+
+  /** What another window stores; a browser tells this one, unless it is asleep. */
+  function storeForSecond(work: string, keys: readonly string[]) {
+    const [job] = JSON.parse(work);
+    window.localStorage.setItem(
+      SECOND_WORK,
+      JSON.stringify(keys.map((key) => ({ ...job, key, ownerId: SECOND_ID })))
+    );
+  }
+
+  it("asks, and sends nothing of the first person as the second", async () => {
+    const { server, work } = await replaced();
+    expect(screen.getByText(RE_FIRST_WAITS)).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(server.marks).toEqual([]);
+    expect(window.localStorage.getItem(FIRST_WORK)).toBe(work);
+    press(GO_ON);
+    fireEvent.click(await screen.findByRole("button", { name: "Me" }));
+    expect(await screen.findByText("Second Person")).toBeInTheDocument();
+    expect(window.localStorage.getItem(FIRST_WORK)).toBeNull();
+    expect(server.marks).toEqual([]);
+  });
+
+  it("asks also when the app was opened again without signal", async () => {
+    const { server } = await replaced({ reopened: true });
+    expect(screen.getByText(RE_NAMELESS_WAITS)).toBeInTheDocument();
+    expect(server.marks).toEqual([]);
+  });
+
+  it("keeps the first person's work when the second is signed out", async () => {
+    const { navigate, server, work } = await replaced();
+    press(SIGN_OUT);
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(countCalls(server.spy, LOGOUT)).toBe(1);
+    expect(window.localStorage.getItem(FIRST_WORK)).toBe(work);
+    expect(window.localStorage.getItem("bus.session")).toBeNull();
+  });
+
+  it("asks again when the second person's work came in after it had asked", async () => {
+    const { navigate, server, work } = await replaced();
+    storeForSecond(work, ["later"]);
+    press(SIGN_OUT);
+    expect(await screen.findByText(RE_SECOND_WAITS)).toBeInTheDocument();
+    expect(countCalls(server.spy, LOGOUT)).toBe(0);
+    expect(window.localStorage.getItem(SECOND_WORK)).toContain("later");
+    press(SIGN_OUT);
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(window.localStorage.getItem(SECOND_WORK)).toBeNull();
+    expect(window.localStorage.getItem(FIRST_WORK)).toBe(work);
+  });
+
+  it("asks again before going on deletes more than it said", async () => {
+    const { work } = await replaced();
+    const [job] = JSON.parse(work);
+    const more = JSON.stringify([job, { ...job, key: "later" }]);
+    window.localStorage.setItem(FIRST_WORK, more);
+    press(GO_ON);
+    expect(await screen.findByText(RE_TWO_WAIT)).toBeInTheDocument();
+    expect(window.localStorage.getItem(FIRST_WORK)).toBe(more);
+  });
+
+  it("shows new work as soon as the browser tells of it", async () => {
+    const { work } = await replaced();
+    storeForSecond(work, ["later"]);
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: SECOND_WORK }));
+    });
+    expect(screen.getByText(RE_SECOND_WAITS)).toBeInTheDocument();
+  });
+});
+
 describe("a run Transport has cancelled", () => {
   it("is not the next run, and opens on the reason", async () => {
     const cancelled = run({
@@ -632,6 +768,96 @@ describe("a rider", () => {
     expect(
       screen.queryByRole("button", { name: "I am not on this bus" })
     ).toBeNull();
+  });
+
+  it("never calls a refused check-in checked in, also after it was read", async () => {
+    setTime("04:27");
+    chooseStop();
+    busServer({
+      board: () => board({ buses: [SEEN_BUS], checkedAt: at("04:27") }),
+      onCheckIn: () => json(409, { detail: "This bus is cancelled" }),
+      timetable: timetable(),
+    });
+    const first = render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "I am on the bus" })
+    );
+    expect(
+      await screen.findByText("1 check-in not accepted")
+    ).toBeInTheDocument();
+    press("I have read this");
+    expect(screen.queryByText(RE_CHECKED_IN)).toBeNull();
+    first.unmount();
+    render(<BusApp />);
+    expect(
+      await screen.findByRole("button", { name: "I am on the bus" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(RE_CHECKED_IN)).toBeNull();
+  });
+
+  it("stays signed in on Me, which asks only what the Bus sign-in may read", async () => {
+    chooseStop();
+    const server = busServer({ board: () => board(), timetable: timetable() });
+    render(<BusApp />);
+    await screen.findByRole("heading", { name: "Palm Row" });
+    press("Me");
+    expect(
+      await screen.findByRole("heading", { name: "Weather warnings" })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", {
+        name: "Try again: Weather warnings",
+      })
+    ).toBeInTheDocument();
+    expect(countCalls(server.spy, "GET /api/v1/notifications")).toBe(0);
+    expect(window.localStorage.getItem("bus.session")).not.toBeNull();
+  });
+
+  it("keeps a cancellation when the app is opened again without signal", async () => {
+    setTime("04:20");
+    chooseStop();
+    busServer({
+      board: () =>
+        board({
+          buses: [
+            liveBus({
+              departsAt: at("04:47"),
+              scheduledAt: at("05:15"),
+              tripId: 103,
+            }),
+          ],
+          cancelled: [cancelledBus()],
+          checkedAt: at("04:20"),
+        }),
+      timetable: timetable(),
+    });
+    const first = render(<BusApp />);
+    await screen.findByText("The 4:38 am bus is cancelled");
+    await waitFor(() =>
+      expect(
+        window.localStorage.getItem(`bus.kept.${OWNER}.timetable`)
+      ).not.toBeNull()
+    );
+    first.unmount();
+    setTime("04:30");
+    setOnline(false);
+    render(<BusApp />);
+    expect(
+      await screen.findByText("The 4:38 am bus is cancelled")
+    ).toBeInTheDocument();
+  });
+
+  it("says that no bus comes tomorrow when the server says so", async () => {
+    setTime("22:45");
+    chooseStop();
+    busServer({
+      board: () => board({ buses: [], checkedAt: at("22:45") }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    expect(
+      await screen.findByText("There is no bus here tomorrow either.")
+    ).toBeInTheDocument();
   });
 
   it("asks for the way on screen only", async () => {

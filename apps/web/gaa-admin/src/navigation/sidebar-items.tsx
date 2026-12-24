@@ -330,6 +330,13 @@ export { allSidebarItems };
  */
 export const offNavSearchEntries: readonly AdminSearchEntry[] = [
   {
+    group: "Home",
+    icon: <ClipboardCheck />,
+    id: "shift-handover",
+    label: "Shift handover",
+    url: "/handover",
+  },
+  {
     group: "Administration",
     icon: <SlidersHorizontal />,
     id: "organisation-settings",

@@ -1,0 +1,52 @@
+"use client";
+
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@barrelsgd/ui/components/ui/field";
+import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
+import { useState, useTransition } from "react";
+import { acceptHandover } from "./actions";
+
+/** The incoming person's signature, after the two have talked it through. */
+export function AcceptForm({ handoverId }: { handoverId: string }) {
+  const [remark, setRemark] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <form
+      className="space-y-3 border-t pt-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError(null);
+        start(async () => {
+          const outcome = await acceptHandover(handoverId, remark);
+          if ("error" in outcome) setError(outcome.error);
+        });
+      }}
+    >
+      <Field>
+        <FieldLabel htmlFor="handover-remark">
+          What you agreed or still question (optional)
+        </FieldLabel>
+        <Textarea
+          id="handover-remark"
+          maxLength={1000}
+          onChange={(event) => setRemark(event.target.value)}
+          value={remark}
+        />
+        <FieldDescription>
+          Talk it through with the outgoing person first. You sign with your own
+          account.
+        </FieldDescription>
+      </Field>
+      {error ? <FieldError>{error}</FieldError> : null}
+      <Button disabled={pending} type="submit">
+        {pending ? "Signing…" : "Sign and take over"}
+      </Button>
+    </form>
+  );
+}

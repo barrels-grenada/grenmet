@@ -1287,6 +1287,25 @@ async def aviationmet_coordination(w: World) -> Params:
     return {"coordination_id": made["id"]}
 
 
+async def aviationmet_handover(w: World) -> Params:
+    """A shift handover of A, written by somebody else than the owner who acts on it."""
+    writer = await _member_with(w, w.a, "aviationmet-shift")
+    start = datetime.now(UTC) - timedelta(hours=8)
+    made = await _made(
+        w,
+        "/aviationmet/org/handovers",
+        {
+            "previous_id": None,
+            "shift_code": "M",
+            "shift_title": "Morning shift",
+            "period_from": start.isoformat(),
+            "period_to": (start + timedelta(hours=8)).isoformat(),
+        },
+        by=writer,
+    )
+    return {"handover_id": made["id"]}
+
+
 async def aviationmet_owned_draft(w: World) -> Params:
     """A draft warning of A drafted by A's owner, who alone may edit it."""
     warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
@@ -2418,6 +2437,13 @@ CASES: list[Case] = [
         "GET",
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
+    ),
+    Case("GET", "/aviationmet/org/handovers/{handover_id}", aviationmet_handover),
+    Case(
+        "POST",
+        "/aviationmet/org/handovers/{handover_id}/accept",
+        aviationmet_handover,
+        {},
     ),
     # work orders
     Case("GET", "/workorders/org/assets/{asset_id}", maintenance),

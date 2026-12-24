@@ -1766,6 +1766,22 @@ export { aviationHistorySchema } from "./aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export {
+  aviationmetAcceptHandoverBodySchema,
+  aviationmetAcceptHandoverErrorSchema,
+  aviationmetAcceptHandoverHeadersSchema,
+  aviationmetAcceptHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetAcceptHandoverPathHandoverIdSchema,
+  aviationmetAcceptHandoverPathSchema,
+  aviationmetAcceptHandoverResponseSchema,
+  aviationmetAcceptHandoverStatus200Schema,
+  aviationmetAcceptHandoverStatus400Schema,
+  aviationmetAcceptHandoverStatus401Schema,
+  aviationmetAcceptHandoverStatus403Schema,
+  aviationmetAcceptHandoverStatus404Schema,
+  aviationmetAcceptHandoverStatus409Schema,
+  aviationmetAcceptHandoverStatus422Schema,
+} from "./aviationmetAcceptHandoverSchema.js";
+export {
   aviationmetAmendTafBodySchema,
   aviationmetAmendTafErrorSchema,
   aviationmetAmendTafHeadersSchema,
@@ -1874,6 +1890,20 @@ export {
   aviationmetCreateBriefingStatus422Schema,
 } from "./aviationmetCreateBriefingSchema.js";
 export {
+  aviationmetCreateHandoverBodySchema,
+  aviationmetCreateHandoverErrorSchema,
+  aviationmetCreateHandoverHeadersSchema,
+  aviationmetCreateHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateHandoverResponseSchema,
+  aviationmetCreateHandoverStatus201Schema,
+  aviationmetCreateHandoverStatus400Schema,
+  aviationmetCreateHandoverStatus401Schema,
+  aviationmetCreateHandoverStatus403Schema,
+  aviationmetCreateHandoverStatus404Schema,
+  aviationmetCreateHandoverStatus409Schema,
+  aviationmetCreateHandoverStatus422Schema,
+} from "./aviationmetCreateHandoverSchema.js";
+export {
   aviationmetCreateSigmetCoordinationBodySchema,
   aviationmetCreateSigmetCoordinationErrorSchema,
   aviationmetCreateSigmetCoordinationHeadersSchema,
@@ -1956,6 +1986,20 @@ export {
   aviationmetGetBriefingStatus404Schema,
   aviationmetGetBriefingStatus422Schema,
 } from "./aviationmetGetBriefingSchema.js";
+export {
+  aviationmetGetHandoverErrorSchema,
+  aviationmetGetHandoverHeadersSchema,
+  aviationmetGetHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetGetHandoverPathHandoverIdSchema,
+  aviationmetGetHandoverPathSchema,
+  aviationmetGetHandoverResponseSchema,
+  aviationmetGetHandoverStatus200Schema,
+  aviationmetGetHandoverStatus400Schema,
+  aviationmetGetHandoverStatus401Schema,
+  aviationmetGetHandoverStatus403Schema,
+  aviationmetGetHandoverStatus404Schema,
+  aviationmetGetHandoverStatus422Schema,
+} from "./aviationmetGetHandoverSchema.js";
 export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeadersSchema,
@@ -2097,6 +2141,21 @@ export {
   aviationmetListBriefingsStatus404Schema,
   aviationmetListBriefingsStatus422Schema,
 } from "./aviationmetListBriefingsSchema.js";
+export {
+  aviationmetListHandoversErrorSchema,
+  aviationmetListHandoversHeadersSchema,
+  aviationmetListHandoversHeaderXBarrelsOrganisationSchema,
+  aviationmetListHandoversQueryPageSchema,
+  aviationmetListHandoversQuerySchema,
+  aviationmetListHandoversQuerySizeSchema,
+  aviationmetListHandoversResponseSchema,
+  aviationmetListHandoversStatus200Schema,
+  aviationmetListHandoversStatus400Schema,
+  aviationmetListHandoversStatus401Schema,
+  aviationmetListHandoversStatus403Schema,
+  aviationmetListHandoversStatus404Schema,
+  aviationmetListHandoversStatus422Schema,
+} from "./aviationmetListHandoversSchema.js";
 export {
   aviationmetListSigmetCoordinationErrorSchema,
   aviationmetListSigmetCoordinationHeadersSchema,
@@ -4536,6 +4595,7 @@ export { capWebhookRotatedSchema } from "./capWebhookRotatedSchema.js";
 export { capWebhookRotateSchema } from "./capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { capWithdrawActionSchema } from "./capWithdrawActionSchema.js";
+export { carriedHandoverItemSchema } from "./carriedHandoverItemSchema.js";
 export { caseAccessSchema } from "./caseAccessSchema.js";
 export { caseActionCreateSchema } from "./caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./caseActionPublicSchema.js";
@@ -8066,6 +8126,16 @@ export { guidanceSourceSchema } from "./guidanceSourceSchema.js";
 export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 export { guidanceSystemSchema } from "./guidanceSystemSchema.js";
 export { handOverSchema } from "./handOverSchema.js";
+export { handoverAcceptSchema } from "./handoverAcceptSchema.js";
+export { handoverCreateSchema } from "./handoverCreateSchema.js";
+export { handoverHeadingSchema } from "./handoverHeadingSchema.js";
+export { handoverItemKindSchema } from "./handoverItemKindSchema.js";
+export { handoverItemSchema } from "./handoverItemSchema.js";
+export { handoverItemStateSchema } from "./handoverItemStateSchema.js";
+export { handoverLineSchema } from "./handoverLineSchema.js";
+export { handoverNoteSchema } from "./handoverNoteSchema.js";
+export { handoverPageSchema } from "./handoverPageSchema.js";
+export { handoverPublicSchema } from "./handoverPublicSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -12416,6 +12486,7 @@ export { naturalEventsResponseSchema } from "./naturalEventsResponseSchema.js";
 export { neededPropertiesNeedsEnumSchema } from "./neededPropertiesNeedsEnumSchema.js";
 export { neededSchema } from "./neededSchema.js";
 export { networkPublicSchema } from "./networkPublicSchema.js";
+export { newHandoverItemSchema } from "./newHandoverItemSchema.js";
 export { newPasswordSchema } from "./newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./newsletterChoiceSchema.js";
 export { newsletterConfirmedSchema } from "./newsletterConfirmedSchema.js";

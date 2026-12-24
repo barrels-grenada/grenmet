@@ -438,3 +438,69 @@ class AviationSettings(Base):
     )
     updated_by: Mapped[uuid.UUID | None]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+def new_handover_id() -> str:
+    return f"avh_{secrets.token_hex(8)}"
+
+
+class ShiftHandover(Base):
+    """What one Met Office shift told the next, signed by who wrote it.
+
+    Insert only. A correction is a new row that names the one it replaces in
+    ``corrects_id``, so the rows of an organisation form one line, newest last. The
+    facts have no end date; the database lets one thing change, and only after
+    ``names_until``: who signed is removed.
+    """
+
+    __tablename__ = "shift_handover"
+    __table_args__ = (
+        sa.CheckConstraint("period_to > period_from", name="period"),
+        sa.UniqueConstraint("corrects_id"),
+        sa.Index(
+            "shift_handover_organisation_time_idx", "organisation_id", "created_at"
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_handover_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    corrects_id: Mapped[str | None] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.shift_handover.id", ondelete="RESTRICT")
+    )
+    #: The shift in the words of the roster's shift list, as it was then.
+    shift_code: Mapped[str] = mapped_column(String(20))
+    shift_title: Mapped[str] = mapped_column(String(60))
+    period_from: Mapped[datetime]
+    period_to: Mapped[datetime]
+    #: What the system filled in, as the writer saw it (``HandoverLine``).
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: What the writer added under a heading (``HandoverNote``).
+    notes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: Faults and actions, new and carried over (``HandoverItem``).
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    names_until: Mapped[datetime]
+
+
+class ShiftHandoverAcceptance(Base):
+    """The incoming person's signature under one handover. Insert only, one each."""
+
+    __tablename__ = "shift_handover_acceptance"
+    __table_args__ = ({"schema": SCHEMA},)
+
+    handover_id: Mapped[str] = mapped_column(
+        String(100),
+        ForeignKey(f"{SCHEMA}.shift_handover.id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    #: What the two agreed or left open while talking it through.
+    remark: Mapped[str | None] = mapped_column(Text)
+    accepted_by: Mapped[uuid.UUID | None]
+    accepted_at: Mapped[datetime] = mapped_column(default=utc_now)
+    names_until: Mapped[datetime]

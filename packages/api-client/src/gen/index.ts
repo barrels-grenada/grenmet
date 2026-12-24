@@ -160,6 +160,7 @@ export { authUpdateRole } from "./clients/authUpdateRole.js";
 export { authUpdateRoleAssignment } from "./clients/authUpdateRoleAssignment.js";
 export { authUpdateUser } from "./clients/authUpdateUser.js";
 export { authUpdateUserMe } from "./clients/authUpdateUserMe.js";
+export { aviationmetAcceptHandover } from "./clients/aviationmetAcceptHandover.js";
 export { aviationmetAmendTaf } from "./clients/aviationmetAmendTaf.js";
 export { aviationmetAmendWarning } from "./clients/aviationmetAmendWarning.js";
 export { aviationmetCancelTaf } from "./clients/aviationmetCancelTaf.js";
@@ -167,12 +168,14 @@ export { aviationmetCancelWarning } from "./clients/aviationmetCancelWarning.js"
 export { aviationmetCheckTaf } from "./clients/aviationmetCheckTaf.js";
 export { aviationmetCheckWarning } from "./clients/aviationmetCheckWarning.js";
 export { aviationmetCreateBriefing } from "./clients/aviationmetCreateBriefing.js";
+export { aviationmetCreateHandover } from "./clients/aviationmetCreateHandover.js";
 export { aviationmetCreateSigmetCoordination } from "./clients/aviationmetCreateSigmetCoordination.js";
 export { aviationmetCreateTaf } from "./clients/aviationmetCreateTaf.js";
 export { aviationmetCreateWarning } from "./clients/aviationmetCreateWarning.js";
 export { aviationmetDiscardTaf } from "./clients/aviationmetDiscardTaf.js";
 export { aviationmetDiscardWarning } from "./clients/aviationmetDiscardWarning.js";
 export { aviationmetGetBriefing } from "./clients/aviationmetGetBriefing.js";
+export { aviationmetGetHandover } from "./clients/aviationmetGetHandover.js";
 export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
 export { aviationmetGetSettings } from "./clients/aviationmetGetSettings.js";
 export { aviationmetGetSigmetCoordination } from "./clients/aviationmetGetSigmetCoordination.js";
@@ -183,6 +186,7 @@ export { aviationmetGmsProLatestTafs } from "./clients/aviationmetGmsProLatestTa
 export { aviationmetIssueTaf } from "./clients/aviationmetIssueTaf.js";
 export { aviationmetIssueWarning } from "./clients/aviationmetIssueWarning.js";
 export { aviationmetListBriefings } from "./clients/aviationmetListBriefings.js";
+export { aviationmetListHandovers } from "./clients/aviationmetListHandovers.js";
 export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigmetCoordination.js";
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
@@ -2166,6 +2170,11 @@ export {
   useAuthUpdateUserMe,
 } from "./hooks/useAuthUpdateUserMe.js";
 export {
+  aviationmetAcceptHandoverMutationKey,
+  aviationmetAcceptHandoverMutationOptions,
+  useAviationmetAcceptHandover,
+} from "./hooks/useAviationmetAcceptHandover.js";
+export {
   aviationmetAmendTafMutationKey,
   aviationmetAmendTafMutationOptions,
   useAviationmetAmendTaf,
@@ -2201,6 +2210,11 @@ export {
   useAviationmetCreateBriefing,
 } from "./hooks/useAviationmetCreateBriefing.js";
 export {
+  aviationmetCreateHandoverMutationKey,
+  aviationmetCreateHandoverMutationOptions,
+  useAviationmetCreateHandover,
+} from "./hooks/useAviationmetCreateHandover.js";
+export {
   aviationmetCreateSigmetCoordinationMutationKey,
   aviationmetCreateSigmetCoordinationMutationOptions,
   useAviationmetCreateSigmetCoordination,
@@ -2231,6 +2245,12 @@ export {
   aviationmetGetBriefingQueryOptions,
   useAviationmetGetBriefing,
 } from "./hooks/useAviationmetGetBriefing.js";
+export type { AviationmetGetHandoverQueryKey } from "./hooks/useAviationmetGetHandover.js";
+export {
+  aviationmetGetHandoverQueryKey,
+  aviationmetGetHandoverQueryOptions,
+  useAviationmetGetHandover,
+} from "./hooks/useAviationmetGetHandover.js";
 export type { AviationmetGetMyAccessQueryKey } from "./hooks/useAviationmetGetMyAccess.js";
 export {
   aviationmetGetMyAccessQueryKey,
@@ -2289,6 +2309,12 @@ export {
   aviationmetListBriefingsQueryOptions,
   useAviationmetListBriefings,
 } from "./hooks/useAviationmetListBriefings.js";
+export type { AviationmetListHandoversQueryKey } from "./hooks/useAviationmetListHandovers.js";
+export {
+  aviationmetListHandoversQueryKey,
+  aviationmetListHandoversQueryOptions,
+  useAviationmetListHandovers,
+} from "./hooks/useAviationmetListHandovers.js";
 export type { AviationmetListSigmetCoordinationQueryKey } from "./hooks/useAviationmetListSigmetCoordination.js";
 export {
   aviationmetListSigmetCoordinationQueryKey,
@@ -9305,6 +9331,7 @@ export type { CapWebhookRotate } from "./models/CapWebhookRotate.js";
 export type { CapWebhookRotated } from "./models/CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./models/CapWebhookUpdate.js";
 export type { CapWithdrawAction } from "./models/CapWithdrawAction.js";
+export type { CarriedHandoverItem } from "./models/CarriedHandoverItem.js";
 export type { CaseAccess } from "./models/CaseAccess.js";
 export type { CaseActionCreate } from "./models/CaseActionCreate.js";
 export type { CaseActionPublic } from "./models/CaseActionPublic.js";
@@ -9702,6 +9729,19 @@ export type { GuidanceSystem } from "./models/GuidanceSystem.js";
 export type { GuidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
 export { guidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
 export type { HandOver } from "./models/HandOver.js";
+export type { HandoverAccept } from "./models/HandoverAccept.js";
+export type { HandoverCreate } from "./models/HandoverCreate.js";
+export type { HandoverHeading } from "./models/HandoverHeading.js";
+export { handoverHeading } from "./models/HandoverHeading.js";
+export type { HandoverItem } from "./models/HandoverItem.js";
+export type { HandoverItemKind } from "./models/HandoverItemKind.js";
+export { handoverItemKind } from "./models/HandoverItemKind.js";
+export type { HandoverItemState } from "./models/HandoverItemState.js";
+export { handoverItemState } from "./models/HandoverItemState.js";
+export type { HandoverLine } from "./models/HandoverLine.js";
+export type { HandoverNote } from "./models/HandoverNote.js";
+export type { HandoverPage } from "./models/HandoverPage.js";
+export type { HandoverPublic } from "./models/HandoverPublic.js";
 export type { HrDashboardPublic } from "./models/HrDashboardPublic.js";
 export type { HrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
 export { hrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
@@ -9947,6 +9987,7 @@ export type { Needed } from "./models/Needed.js";
 export type { NeededPropertiesNeedsEnum } from "./models/NeededPropertiesNeedsEnum.js";
 export { neededPropertiesNeedsEnum } from "./models/NeededPropertiesNeedsEnum.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
+export type { NewHandoverItem } from "./models/NewHandoverItem.js";
 export type { NewPassword } from "./models/NewPassword.js";
 export type { NewsletterChoice } from "./models/NewsletterChoice.js";
 export type { NewsletterConfirm } from "./models/NewsletterConfirm.js";
@@ -13104,6 +13145,22 @@ export { aviationHistorySchema } from "./zod/aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./zod/aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./zod/aviationIssueSchema.js";
 export {
+  aviationmetAcceptHandoverBodySchema,
+  aviationmetAcceptHandoverErrorSchema,
+  aviationmetAcceptHandoverHeadersSchema,
+  aviationmetAcceptHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetAcceptHandoverPathHandoverIdSchema,
+  aviationmetAcceptHandoverPathSchema,
+  aviationmetAcceptHandoverResponseSchema,
+  aviationmetAcceptHandoverStatus200Schema,
+  aviationmetAcceptHandoverStatus400Schema,
+  aviationmetAcceptHandoverStatus401Schema,
+  aviationmetAcceptHandoverStatus403Schema,
+  aviationmetAcceptHandoverStatus404Schema,
+  aviationmetAcceptHandoverStatus409Schema,
+  aviationmetAcceptHandoverStatus422Schema,
+} from "./zod/aviationmetAcceptHandoverSchema.js";
+export {
   aviationmetAmendTafBodySchema,
   aviationmetAmendTafErrorSchema,
   aviationmetAmendTafHeadersSchema,
@@ -13212,6 +13269,20 @@ export {
   aviationmetCreateBriefingStatus422Schema,
 } from "./zod/aviationmetCreateBriefingSchema.js";
 export {
+  aviationmetCreateHandoverBodySchema,
+  aviationmetCreateHandoverErrorSchema,
+  aviationmetCreateHandoverHeadersSchema,
+  aviationmetCreateHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateHandoverResponseSchema,
+  aviationmetCreateHandoverStatus201Schema,
+  aviationmetCreateHandoverStatus400Schema,
+  aviationmetCreateHandoverStatus401Schema,
+  aviationmetCreateHandoverStatus403Schema,
+  aviationmetCreateHandoverStatus404Schema,
+  aviationmetCreateHandoverStatus409Schema,
+  aviationmetCreateHandoverStatus422Schema,
+} from "./zod/aviationmetCreateHandoverSchema.js";
+export {
   aviationmetCreateSigmetCoordinationBodySchema,
   aviationmetCreateSigmetCoordinationErrorSchema,
   aviationmetCreateSigmetCoordinationHeadersSchema,
@@ -13294,6 +13365,20 @@ export {
   aviationmetGetBriefingStatus404Schema,
   aviationmetGetBriefingStatus422Schema,
 } from "./zod/aviationmetGetBriefingSchema.js";
+export {
+  aviationmetGetHandoverErrorSchema,
+  aviationmetGetHandoverHeadersSchema,
+  aviationmetGetHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetGetHandoverPathHandoverIdSchema,
+  aviationmetGetHandoverPathSchema,
+  aviationmetGetHandoverResponseSchema,
+  aviationmetGetHandoverStatus200Schema,
+  aviationmetGetHandoverStatus400Schema,
+  aviationmetGetHandoverStatus401Schema,
+  aviationmetGetHandoverStatus403Schema,
+  aviationmetGetHandoverStatus404Schema,
+  aviationmetGetHandoverStatus422Schema,
+} from "./zod/aviationmetGetHandoverSchema.js";
 export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeadersSchema,
@@ -13435,6 +13520,21 @@ export {
   aviationmetListBriefingsStatus404Schema,
   aviationmetListBriefingsStatus422Schema,
 } from "./zod/aviationmetListBriefingsSchema.js";
+export {
+  aviationmetListHandoversErrorSchema,
+  aviationmetListHandoversHeadersSchema,
+  aviationmetListHandoversHeaderXBarrelsOrganisationSchema,
+  aviationmetListHandoversQueryPageSchema,
+  aviationmetListHandoversQuerySchema,
+  aviationmetListHandoversQuerySizeSchema,
+  aviationmetListHandoversResponseSchema,
+  aviationmetListHandoversStatus200Schema,
+  aviationmetListHandoversStatus400Schema,
+  aviationmetListHandoversStatus401Schema,
+  aviationmetListHandoversStatus403Schema,
+  aviationmetListHandoversStatus404Schema,
+  aviationmetListHandoversStatus422Schema,
+} from "./zod/aviationmetListHandoversSchema.js";
 export {
   aviationmetListSigmetCoordinationErrorSchema,
   aviationmetListSigmetCoordinationHeadersSchema,
@@ -15874,6 +15974,7 @@ export { capWebhookRotatedSchema } from "./zod/capWebhookRotatedSchema.js";
 export { capWebhookRotateSchema } from "./zod/capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./zod/capWebhookUpdateSchema.js";
 export { capWithdrawActionSchema } from "./zod/capWithdrawActionSchema.js";
+export { carriedHandoverItemSchema } from "./zod/carriedHandoverItemSchema.js";
 export { caseAccessSchema } from "./zod/caseAccessSchema.js";
 export { caseActionCreateSchema } from "./zod/caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./zod/caseActionPublicSchema.js";
@@ -19404,6 +19505,16 @@ export { guidanceSourceSchema } from "./zod/guidanceSourceSchema.js";
 export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./zod/guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 export { guidanceSystemSchema } from "./zod/guidanceSystemSchema.js";
 export { handOverSchema } from "./zod/handOverSchema.js";
+export { handoverAcceptSchema } from "./zod/handoverAcceptSchema.js";
+export { handoverCreateSchema } from "./zod/handoverCreateSchema.js";
+export { handoverHeadingSchema } from "./zod/handoverHeadingSchema.js";
+export { handoverItemKindSchema } from "./zod/handoverItemKindSchema.js";
+export { handoverItemSchema } from "./zod/handoverItemSchema.js";
+export { handoverItemStateSchema } from "./zod/handoverItemStateSchema.js";
+export { handoverLineSchema } from "./zod/handoverLineSchema.js";
+export { handoverNoteSchema } from "./zod/handoverNoteSchema.js";
+export { handoverPageSchema } from "./zod/handoverPageSchema.js";
+export { handoverPublicSchema } from "./zod/handoverPublicSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -23754,6 +23865,7 @@ export { naturalEventsResponseSchema } from "./zod/naturalEventsResponseSchema.j
 export { neededPropertiesNeedsEnumSchema } from "./zod/neededPropertiesNeedsEnumSchema.js";
 export { neededSchema } from "./zod/neededSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
+export { newHandoverItemSchema } from "./zod/newHandoverItemSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";
 export { newsletterConfirmedSchema } from "./zod/newsletterConfirmedSchema.js";

@@ -1,0 +1,150 @@
+"""Bodies of the Met Office shift handover."""
+
+from enum import Enum
+from typing import Annotated, Self
+
+from pydantic import Field, StringConstraints, model_validator
+
+from src.models import BaseModel, UtcDateTime
+
+Text = StringConstraints(strip_whitespace=True, min_length=1)
+#: More open faults and actions than one shift can hand over in a talk.
+MAX_ITEMS = 100
+
+
+class HandoverHeading(str, Enum):
+    """What the incoming shift needs to know, in the order it is talked through."""
+
+    SYSTEMS = "systems"
+    WEATHER = "weather"
+    WARNINGS = "warnings"
+    AVIATION = "aviation"
+    MARINE = "marine"
+    EQUIPMENT = "equipment"
+    CONTACTS = "contacts"
+    ACTIONS = "actions"
+    OTHER = "other"
+
+
+class HandoverItemKind(str, Enum):
+    FAULT = "fault"
+    ACTION = "action"
+
+
+class HandoverItemState(str, Enum):
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+class HandoverLine(BaseModel):
+    """One fact that the system filled in, with where it came from."""
+
+    heading: HandoverHeading
+    text: Annotated[str, Text, Field(max_length=500)]
+    source: Annotated[str, Text, Field(max_length=80)]
+    #: The time of the fact itself, when it can age (a METAR, a forecast).
+    as_of: UtcDateTime | None = None
+
+
+class HandoverNote(BaseModel):
+    heading: HandoverHeading
+    text: Annotated[str, Text, Field(max_length=2000)]
+
+
+class NewHandoverItem(BaseModel):
+    kind: HandoverItemKind
+    text: Annotated[str, Text, Field(max_length=500)]
+    #: Who was told, as a role ("instrument technician"), never a name.
+    told: Annotated[str, Text, Field(max_length=120)] | None = None
+
+
+class CarriedHandoverItem(BaseModel):
+    """What became of an item of the handover before. Its text stays as it was."""
+
+    key: str = Field(min_length=1, max_length=40)
+    state: HandoverItemState
+    update: Annotated[str, Text, Field(max_length=500)] | None = None
+
+
+class HandoverItem(BaseModel):
+    """A fault or an action. It keeps its key in every handover until it is closed."""
+
+    key: str
+    kind: HandoverItemKind
+    text: str
+    told: str | None
+    opened_at: UtcDateTime
+    state: HandoverItemState
+    #: The latest word on it, and when that was written.
+    update: str | None
+    updated_at: UtcDateTime | None
+
+
+class HandoverCreate(BaseModel):
+    previous_id: str | None = Field(
+        max_length=100,
+        description=(
+            "The newest handover the writer saw, or null when there was none. A newer "
+            "one is a 409: read it first."
+        ),
+    )
+    correction: bool = Field(
+        default=False,
+        description="True to replace `previous_id` instead of following it",
+    )
+    shift_code: Annotated[str, Text, Field(max_length=20)]
+    shift_title: Annotated[str, Text, Field(max_length=60)]
+    period_from: UtcDateTime
+    period_to: UtcDateTime
+    lines: list[HandoverLine] = Field(default_factory=list, max_length=200)
+    notes: list[HandoverNote] = Field(
+        default_factory=list, max_length=len(HandoverHeading)
+    )
+    carried: list[CarriedHandoverItem] = Field(
+        default_factory=list, max_length=MAX_ITEMS
+    )
+    new_items: list[NewHandoverItem] = Field(default_factory=list, max_length=MAX_ITEMS)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if len({note.heading for note in self.notes}) != len(self.notes):
+            raise ValueError("Give one note for each heading")
+        if len({item.key for item in self.carried}) != len(self.carried):
+            raise ValueError("Give each carried item once")
+        if self.correction and self.previous_id is None:
+            raise ValueError("A correction names the handover it corrects")
+        return self
+
+
+class HandoverAccept(BaseModel):
+    remark: Annotated[str, Text, Field(max_length=1000)] | None = None
+
+
+class HandoverPublic(BaseModel):
+    id: str
+    shift_code: str
+    shift_title: str
+    period_from: UtcDateTime
+    period_to: UtcDateTime
+    lines: list[HandoverLine]
+    notes: list[HandoverNote]
+    items: list[HandoverItem]
+    created_at: UtcDateTime
+    #: Null once the name is removed, or for an account without one.
+    created_by_name: str | None
+    created_by_me: bool
+    accepted_at: UtcDateTime | None
+    accepted_by_name: str | None
+    remark: str | None
+    corrects_id: str | None
+    corrected_by_id: str | None
+
+
+class HandoverPage(BaseModel):
+    data: list[HandoverPublic]
+    count: int
+    page: int
+    size: int
+    total_pages: int
+    #: Whether the caller may write and accept handovers here.
+    can_write: bool

@@ -521,6 +521,11 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "aviationmet.sigmet_log.read",
             }
         ),
+        # Given to everybody who works a Met Office shift, beside any other role: the
+        # handover and nothing else.
+        "aviationmet-shift": frozenset(
+            {"aviationmet.handovers.read", "aviationmet.handovers.write"}
+        ),
         # Ops picture (ADR-0079). Readers see the organisation's current picture.
         "opspicture-reader": frozenset({"opspicture.read"}),
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
@@ -967,6 +972,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "aviationmet-checker": (
             "Met checker",
             "Read warnings and TAFs and give the second-person check on another person's draft.",
+        ),
+        "aviationmet-shift": (
+            "Met shift staff",
+            "Read, write and accept the Met Office shift handover.",
         ),
         "opspicture-reader": (
             "Ops picture reader",

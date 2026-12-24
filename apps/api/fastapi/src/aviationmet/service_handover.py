@@ -1,0 +1,329 @@
+"""Met Office shift handover. Routers commit; these flush.
+
+An organisation's handovers form one line: each new one follows the newest, or
+corrects it. Nothing is edited. Two rules keep a fault or an action from getting
+lost: the writer names the newest handover they saw, and says of every item open
+there whether it is still open. The next person signs by accepting it.
+"""
+
+import logging
+import secrets
+import uuid
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select, text, update
+from sqlalchemy.engine import CursorResult
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth import shown_names
+from src.auth.models import User
+from src.exceptions import AppValidationError
+from src.pagination import PaginationParams
+from src.utils.datetime import utc_now
+
+from .exceptions import RecordNotFoundError, WarningConflictError
+from .models import ShiftHandover, ShiftHandoverAcceptance
+from .schemas_handover import (
+    MAX_ITEMS,
+    HandoverCreate,
+    HandoverItem,
+    HandoverItemState,
+    HandoverLine,
+    HandoverNote,
+    HandoverPublic,
+)
+from .service import naive_utc
+
+logger = logging.getLogger(__name__)
+
+#: The names under a handover go after two years, like the briefing record's own rule.
+#: The facts stay: operations are analysed over many years.
+KEEP_NAMES = timedelta(days=731)
+#: Clock difference tolerated between the desk and the server.
+FUTURE_TOLERANCE = timedelta(minutes=5)
+MAX_BACKDATE = timedelta(days=7)
+MAX_SHIFT = timedelta(hours=16)
+
+
+async def _one_at_a_time(session: AsyncSession, organisation_id: str) -> None:
+    """Writing and accepting follow each other within an organisation, so each sees
+    the newest handover. Taken before any row is read."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"aviationmet:handover:{organisation_id}"},
+    )
+
+
+def _period(payload: HandoverCreate, now: datetime) -> tuple[datetime, datetime]:
+    start = naive_utc(payload.period_from).replace(second=0, microsecond=0)
+    end = naive_utc(payload.period_to).replace(second=0, microsecond=0)
+    if start > now + FUTURE_TOLERANCE:
+        raise AppValidationError("The shift has not started yet")
+    if start < now - MAX_BACKDATE:
+        raise AppValidationError("The shift cannot be more than 7 days in the past")
+    if end <= start:
+        raise AppValidationError("The shift must end after it starts")
+    if end - start > MAX_SHIFT:
+        raise AppValidationError("A shift is at most 16 hours")
+    return start, end
+
+
+async def _newest(session: AsyncSession, organisation_id: str) -> ShiftHandover | None:
+    found: ShiftHandover | None = await session.scalar(
+        select(ShiftHandover)
+        .where(ShiftHandover.organisation_id == organisation_id)
+        .order_by(ShiftHandover.created_at.desc(), ShiftHandover.id.desc())
+        .limit(1)
+    )
+    return found
+
+
+def _items(
+    payload: HandoverCreate, previous: ShiftHandover | None, now: datetime
+) -> list[HandoverItem]:
+    """The items to answer for, with the answers, and the new ones after them."""
+    before = (
+        [HandoverItem.model_validate(i) for i in previous.items] if previous else []
+    )
+    if not payload.correction:
+        before = [i for i in before if i.state is HandoverItemState.OPEN]
+    answers = {answer.key: answer for answer in payload.carried}
+    if answers.keys() != {item.key for item in before}:
+        raise AppValidationError(
+            "Say of every open fault and action of the last handover whether it is "
+            "still open"
+        )
+    items: list[HandoverItem] = []
+    for item in before:
+        answer = answers[item.key]
+        changed = answer.update is not None and answer.update != item.update
+        items.append(
+            item.model_copy(
+                update={
+                    "state": answer.state,
+                    "update": answer.update if changed else item.update,
+                    "updated_at": now
+                    if changed or answer.state is not item.state
+                    else item.updated_at,
+                }
+            )
+        )
+    items += [
+        HandoverItem(
+            key=f"avi_{secrets.token_hex(8)}",
+            kind=new.kind,
+            text=new.text,
+            told=new.told,
+            opened_at=now,
+            state=HandoverItemState.OPEN,
+            update=None,
+            updated_at=None,
+        )
+        for new in payload.new_items
+    ]
+    if len(items) > MAX_ITEMS:
+        raise AppValidationError(f"A handover holds at most {MAX_ITEMS} items")
+    return items
+
+
+async def create_handover(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    author: User,
+    payload: HandoverCreate,
+) -> HandoverPublic:
+    await _one_at_a_time(session, organisation_id)
+    now = utc_now()
+    start, end = _period(payload, now)
+    previous = await _newest(session, organisation_id)
+    if payload.previous_id != (previous.id if previous else None):
+        raise WarningConflictError(
+            "A newer handover was written meanwhile. Read it, then write yours."
+        )
+    corrects_id = payload.previous_id if payload.correction else None
+    corrected = select(ShiftHandover.corrects_id).where(
+        ShiftHandover.organisation_id == organisation_id,
+        ShiftHandover.corrects_id.is_not(None),
+    )
+    same_shift = select(ShiftHandover.id).where(
+        ShiftHandover.organisation_id == organisation_id,
+        ShiftHandover.period_from == start,
+        ShiftHandover.id.not_in(corrected),
+    )
+    if corrects_id is not None:
+        same_shift = same_shift.where(ShiftHandover.id != corrects_id)
+    if await session.scalar(same_shift.limit(1)):
+        raise WarningConflictError("This shift already has a handover")
+    row = ShiftHandover(
+        organisation_id=organisation_id,
+        corrects_id=corrects_id,
+        shift_code=payload.shift_code,
+        shift_title=payload.shift_title,
+        period_from=start,
+        period_to=end,
+        lines=[line.model_dump(mode="json") for line in payload.lines],
+        notes=[note.model_dump(mode="json") for note in payload.notes],
+        items=[i.model_dump(mode="json") for i in _items(payload, previous, now)],
+        created_by=author.id,
+        created_at=now,
+        names_until=now + KEEP_NAMES,
+    )
+    session.add(row)
+    await session.flush()
+    logger.info("Shift handover written", extra={"organisation_id": organisation_id})
+    return (await _public(session, [row], reader_id=author.id))[0]
+
+
+async def accept_handover(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    handover_id: str,
+    user: User,
+    remark: str | None,
+) -> HandoverPublic:
+    await _one_at_a_time(session, organisation_id)
+    row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)
+    [shown] = await _public(session, [row], reader_id=user.id)
+    if shown.accepted_at is not None:
+        raise WarningConflictError("This handover is already accepted")
+    if shown.corrected_by_id is not None:
+        raise WarningConflictError("This handover was corrected. Accept the new one.")
+    if row.created_by == user.id:
+        raise WarningConflictError("Someone else has to accept your handover")
+    now = utc_now()
+    session.add(
+        ShiftHandoverAcceptance(
+            handover_id=row.id,
+            remark=remark,
+            accepted_by=user.id,
+            accepted_at=now,
+            names_until=now + KEEP_NAMES,
+        )
+    )
+    await session.flush()
+    logger.info("Shift handover accepted", extra={"organisation_id": organisation_id})
+    return (await _public(session, [row], reader_id=user.id))[0]
+
+
+async def _get(
+    session: AsyncSession, *, organisation_id: str, handover_id: str
+) -> ShiftHandover:
+    row = await session.scalar(
+        select(ShiftHandover).where(
+            ShiftHandover.id == handover_id,
+            ShiftHandover.organisation_id == organisation_id,
+        )
+    )
+    if row is None:
+        raise RecordNotFoundError("Handover")
+    return row
+
+
+async def get_handover(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    handover_id: str,
+    reader_id: uuid.UUID,
+) -> HandoverPublic:
+    row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)
+    return (await _public(session, [row], reader_id=reader_id))[0]
+
+
+async def list_handovers(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    reader_id: uuid.UUID,
+    pagination: PaginationParams,
+) -> tuple[list[HandoverPublic], int]:
+    mine = ShiftHandover.organisation_id == organisation_id
+    count = await session.scalar(
+        select(func.count()).select_from(ShiftHandover).where(mine)
+    )
+    rows = await session.scalars(
+        select(ShiftHandover)
+        .where(mine)
+        .order_by(ShiftHandover.created_at.desc(), ShiftHandover.id.desc())
+        .offset(pagination.skip)
+        .limit(pagination.limit)
+    )
+    return await _public(session, rows.all(), reader_id=reader_id), int(count or 0)
+
+
+async def _public(
+    session: AsyncSession, rows: Sequence[ShiftHandover], *, reader_id: uuid.UUID
+) -> list[HandoverPublic]:
+    ids = [row.id for row in rows]
+    accepted = {
+        a.handover_id: a
+        for a in await session.scalars(
+            select(ShiftHandoverAcceptance).where(
+                ShiftHandoverAcceptance.handover_id.in_(ids)
+            )
+        )
+    }
+    corrections = dict(
+        (
+            await session.execute(
+                select(ShiftHandover.corrects_id, ShiftHandover.id).where(
+                    ShiftHandover.corrects_id.in_(ids)
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    signers = {row.created_by for row in rows} | {
+        a.accepted_by for a in accepted.values()
+    }
+    names = await shown_names.names_of(session, {s for s in signers if s is not None})
+    shown: list[HandoverPublic] = []
+    for row in rows:
+        acceptance = accepted.get(row.id)
+        accepted_by = acceptance.accepted_by if acceptance else None
+        shown.append(
+            HandoverPublic(
+                id=row.id,
+                shift_code=row.shift_code,
+                shift_title=row.shift_title,
+                period_from=row.period_from,
+                period_to=row.period_to,
+                lines=[HandoverLine.model_validate(line) for line in row.lines],
+                notes=[HandoverNote.model_validate(note) for note in row.notes],
+                items=[HandoverItem.model_validate(item) for item in row.items],
+                created_at=row.created_at,
+                created_by_name=names.get(row.created_by) if row.created_by else None,
+                created_by_me=row.created_by == reader_id,
+                accepted_at=acceptance.accepted_at if acceptance else None,
+                accepted_by_name=names.get(accepted_by) if accepted_by else None,
+                remark=acceptance.remark if acceptance else None,
+                corrects_id=row.corrects_id,
+                corrected_by_id=corrections.get(row.id),
+            )
+        )
+    return shown
+
+
+async def remove_old_names(session: AsyncSession) -> int:
+    """Remove who signed once ``names_until`` has passed; everything else stays."""
+    now = utc_now()
+    removed = 0
+    for statement in (
+        update(ShiftHandover)
+        .where(ShiftHandover.names_until <= now, ShiftHandover.created_by.is_not(None))
+        .values(created_by=None),
+        update(ShiftHandoverAcceptance)
+        .where(
+            ShiftHandoverAcceptance.names_until <= now,
+            ShiftHandoverAcceptance.accepted_by.is_not(None),
+        )
+        .values(accepted_by=None),
+    ):
+        result = await session.execute(statement)
+        assert isinstance(result, CursorResult)
+        removed += result.rowcount
+    return removed

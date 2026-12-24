@@ -1,7 +1,10 @@
 import "server-only";
 
+import type { HandoverPage, WarningPublic } from "@barrelsgd/api-client";
 import {
+  aviationmetListHandovers,
   aviationmetListTafs,
+  aviationmetListWarnings,
   hrListShiftCatalog,
   organisationsListMine,
   wxproductsLoadProducts,
@@ -24,6 +27,8 @@ import { AERODROME } from "./next-issues";
 const PRODUCT_LIMIT = 100;
 /** More than ten days of routine TAFs. */
 const TAF_LIMIT = 50;
+/** About a week of shifts. */
+const HANDOVER_LIMIT = 21;
 
 interface Answer<T> {
   data?: T;
@@ -97,25 +102,40 @@ function loadProducts(day: string): Promise<Reading<ProductRecord[]>> {
   );
 }
 
-async function loadTafs(): Promise<Reading<TafRecord[]>> {
-  const mine = await read(
-    "your organisations",
-    async () =>
-      organisationsListMine({
-        client: await signedInClient(),
-        throwOnError: false,
-      }),
-    (memberships) =>
-      startOrganisation(memberships.filter((m) => m.status === "active"))
-  );
+/** The organisation whose Met records the page reads; null without one. */
+export const loadOrganisation = cache(
+  (): Promise<Reading<string | null>> =>
+    read(
+      "your organisations",
+      async () =>
+        organisationsListMine({
+          client: await signedInClient(),
+          throwOnError: false,
+        }),
+      (memberships) =>
+        startOrganisation(memberships.filter((m) => m.status === "active"))
+    )
+);
+
+/** `read` for the aviation met module, which answers for one organisation. */
+async function readMet<T, R>(
+  what: string,
+  ask: (organisationId: string) => Promise<Answer<T>>,
+  pick: (data: T) => R
+): Promise<Reading<R>> {
+  const mine = await loadOrganisation();
   if (!mine.ok) return mine;
   const organisationId = mine.data;
   if (!organisationId) {
-    return { message: "Your account cannot read the TAFs.", ok: false };
+    return { message: `Your account cannot read ${what}.`, ok: false };
   }
-  return await read(
+  return await read(what, () => ask(organisationId), pick);
+}
+
+function loadTafs(): Promise<Reading<TafRecord[]>> {
+  return readMet(
     "the TAFs",
-    async () =>
+    async (organisationId) =>
       aviationmetListTafs({
         client: await signedInClient(),
         headers: { "X-Barrels-Organisation": organisationId },
@@ -123,6 +143,36 @@ async function loadTafs(): Promise<Reading<TafRecord[]>> {
         throwOnError: false,
       }),
     (page) => page.data
+  );
+}
+
+/** The aerodrome and wind-shear warnings in force. */
+export function loadAerodromeWarnings(): Promise<Reading<WarningPublic[]>> {
+  return readMet(
+    "the aerodrome warnings",
+    async (organisationId) =>
+      aviationmetListWarnings({
+        client: await signedInClient(),
+        headers: { "X-Barrels-Organisation": organisationId },
+        query: { active: true },
+        throwOnError: false,
+      }),
+    (page) => page.data
+  );
+}
+
+/** The newest shift handovers, newest first. */
+export function loadHandovers(): Promise<Reading<HandoverPage>> {
+  return readMet(
+    "the shift handovers",
+    async (organisationId) =>
+      aviationmetListHandovers({
+        client: await signedInClient(),
+        headers: { "X-Barrels-Organisation": organisationId },
+        query: { size: HANDOVER_LIMIT },
+        throwOnError: false,
+      }),
+    (page) => page
   );
 }
 

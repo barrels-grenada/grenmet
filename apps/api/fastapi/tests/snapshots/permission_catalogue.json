@@ -296,6 +296,22 @@
       "audit_reads": false,
       "description": "Aviation met: record an aviation briefing"
     },
+    "aviationmet.handovers.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the Met Office shift handovers"
+    },
+    "aviationmet.handovers.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: write, correct and accept a Met Office shift handover"
+    },
     "aviationmet.settings.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",

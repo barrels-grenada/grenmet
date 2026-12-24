@@ -33,6 +33,7 @@ DOMAIN = Domain(
     mounts=(
         Mount("aviationmet.org", "src.aviationmet.router:router"),
         Mount("aviationmet.briefing_org", "src.aviationmet.briefing_router:router"),
+        Mount("aviationmet.handover_org", "src.aviationmet.handover_router:router"),
     ),
     events=EVENTS,
     schemas=("aviationmet",),
@@ -49,6 +50,11 @@ DOMAIN = Domain(
         WorkerJob(
             "src.aviationmet.jobs:expire_warnings",
             cron={"minute": set(range(0, 60, 5))},
+        ),
+        # Who signed a shift handover, removed two years later (daily).
+        WorkerJob(
+            "src.aviationmet.jobs:remove_handover_names",
+            cron={"hour": {5}, "minute": {50}},
         ),
         # Plain-language summaries queued by the public route; a no-op while off.
         WorkerJob(
@@ -154,6 +160,18 @@ DOMAIN = Domain(
         PermissionDef(
             "aviationmet.sigmet_log.write",
             "Aviation met: log a SIGMET coordination step",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.handovers.read",
+            "Aviation met: read the Met Office shift handovers",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.handovers.write",
+            "Aviation met: write, correct and accept a Met Office shift handover",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

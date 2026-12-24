@@ -1,0 +1,203 @@
+import type { HandoverPage, HandoverPublic } from "@barrelsgd/api-client";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  accept: vi.fn(),
+  handovers: vi.fn(),
+  replace: vi.fn(),
+  write: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: mocks.replace }),
+}));
+vi.mock("./actions", () => ({
+  acceptHandover: mocks.accept,
+  writeHandover: mocks.write,
+}));
+vi.mock("../_components/home-loaders", () => ({
+  loadAlerts: async () => ({ message: "no", ok: false }),
+  loadLatestMetar: async () => ({ data: [], ok: true }),
+}));
+vi.mock("../_components/shift-loaders", () => {
+  const unread = async () => ({ message: "Not available.", ok: false });
+  return {
+    loadAerodromeWarnings: unread,
+    loadHandovers: mocks.handovers,
+    loadShiftCatalogue: unread,
+    loadShiftRecords: async () => ({
+      observations: { data: [], ok: true },
+      products: { data: [], ok: true },
+      tafs: { message: "Not available.", ok: false },
+    }),
+  };
+});
+
+import Page from "./page";
+
+const SIGN = "Sign and hand over";
+const ACCEPT = "Sign and take over";
+const HAND_OVER = /^Hand over: Evening shift/u;
+const CHOOSE = /Choose open or closed/u;
+const STILL_OPEN = /^Is it still open/u;
+const WRONG = /^What is wrong/u;
+const WEATHER = /^Weather: your note/u;
+
+const NEWEST: HandoverPublic = {
+  accepted_at: null,
+  accepted_by_name: null,
+  corrected_by_id: null,
+  corrects_id: null,
+  created_at: "2026-12-24T17:55:00Z",
+  created_by_me: false,
+  created_by_name: "Example Person",
+  id: "avh_1",
+  items: [
+    {
+      key: "avi_1",
+      kind: "fault",
+      opened_at: "2026-12-24T12:00:00Z",
+      state: "open",
+      text: "Anemometer reads zero",
+      told: "instrument technician",
+      update: null,
+      updated_at: null,
+    },
+  ],
+  lines: [],
+  notes: [{ heading: "weather", text: "Haze from the east" }],
+  period_from: "2026-12-24T09:30:00Z",
+  period_to: "2026-12-24T18:00:00Z",
+  remark: null,
+  shift_code: "M",
+  shift_title: "Morning shift",
+};
+
+const pageOf = (data: HandoverPublic[], can_write = true) => ({
+  data: {
+    can_write,
+    count: data.length,
+    data,
+    page: 1,
+    size: 21,
+    total_pages: 1,
+  } satisfies HandoverPage,
+  ok: true,
+});
+
+const open = async (search: { correct?: string } = {}) =>
+  render(await Page({ searchParams: Promise.resolve(search) }));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  // 15:30 in Grenada, evening shift.
+  vi.setSystemTime(new Date("2026-12-24T19:30:00Z"));
+  mocks.handovers.mockResolvedValue(pageOf([NEWEST]));
+  mocks.accept.mockResolvedValue({ ok: true });
+  mocks.write.mockResolvedValue({ ok: true });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
+
+it("lets the incoming person sign what the outgoing one wrote", async () => {
+  await open();
+  expect(screen.getByText("Haze from the east")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
+  await waitFor(() => expect(mocks.accept).toHaveBeenCalledWith("avh_1", ""));
+});
+
+it("never offers a person their own signature twice", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...NEWEST, created_by_me: true }])
+  );
+  await open();
+  expect(screen.queryByRole("button", { name: ACCEPT })).toBeNull();
+  expect(screen.getByText("Correct this handover")).toBeTruthy();
+});
+
+it("asks about every open fault before it can be signed", async () => {
+  await open();
+  expect(screen.getByRole("heading", { name: HAND_OVER })).toBeTruthy();
+  const state = screen.getByLabelText<HTMLSelectElement>(STILL_OPEN);
+  expect(state.value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  expect(screen.getByText(CHOOSE)).toBeTruthy();
+  expect(mocks.write).not.toHaveBeenCalled();
+
+  fireEvent.change(state, { target: { value: "closed" } });
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: " Showers after dark " },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add a fault" }));
+  fireEvent.change(screen.getByLabelText(WRONG), {
+    target: { value: "Ceilometer window dirty" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  await waitFor(() =>
+    expect(mocks.write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        carried: [{ key: "avi_1", state: "closed", update: null }],
+        correction: false,
+        new_items: [
+          { kind: "fault", text: "Ceilometer window dirty", told: null },
+        ],
+        notes: [{ heading: "weather", text: "Showers after dark" }],
+        previous_id: "avh_1",
+        shift_code: "E",
+      })
+    )
+  );
+});
+
+it("keeps what was typed when the API refuses it", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([]));
+  mocks.write.mockResolvedValue({ error: "This shift already has a handover" });
+  await open();
+  const note = screen.getByLabelText<HTMLTextAreaElement>(WEATHER);
+  fireEvent.change(note, { target: { value: "Showers" } });
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  expect(
+    await screen.findByText("This shift already has a handover")
+  ).toBeTruthy();
+  expect(note.value).toBe("Showers");
+});
+
+it("starts a correction from what was signed, then leaves it", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...NEWEST, created_by_me: true, items: [] }])
+  );
+  await open({ correct: "1" });
+  expect(screen.getByLabelText<HTMLTextAreaElement>(WEATHER).value).toBe(
+    "Haze from the east"
+  );
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/handover"));
+  expect(mocks.write).toHaveBeenCalledWith(
+    expect.objectContaining({ correction: true, shift_code: "M" })
+  );
+});
+
+it("only shows it to a reader, and says when it cannot be read", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([NEWEST], false));
+  await open();
+  expect(screen.queryByRole("button")).toBeNull();
+  cleanup();
+  mocks.handovers.mockResolvedValue({
+    message: "Your account cannot read the shift handovers.",
+    ok: false,
+  });
+  await open();
+  expect(
+    screen.getByText("Your account cannot read the shift handovers.")
+  ).toBeTruthy();
+});

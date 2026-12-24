@@ -134,6 +134,7 @@ export async function ShiftPanel({ className }: { className?: string }) {
 
   return (
     <Panel
+      action={{ href: "/handover", label: "Shift handover" }}
       className={className}
       description="What this shift owes, from the saved records. Times are Grenada time."
       title="This shift"

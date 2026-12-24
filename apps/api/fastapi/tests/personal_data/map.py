@@ -147,6 +147,7 @@ ORGANISATION = frozenset(
     {
         "aviationmet.briefing",
         "baseline_audit",
+        "aviationmet.shift_handover",
         "aviationmet.sigmet_coordination",
         "aviationmet.taf",
         "aviationmet.warning",

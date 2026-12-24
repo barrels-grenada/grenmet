@@ -1,0 +1,253 @@
+import type {
+  HandoverHeading,
+  HandoverItem,
+  HandoverLine,
+  HandoverPublic,
+  WarningPublic,
+} from "@barrelsgd/api-client";
+import { SHIFTS } from "./duties";
+import type {
+  DutyState,
+  DutyStatus,
+  Reading,
+  ShiftRecords,
+  ShiftWindow,
+} from "./shift-status";
+import { grenadaClock, stillOpen } from "./shift-status";
+
+/**
+ * What a shift handover says, and what the system fills in. A line states what
+ * a record says, with its source and time. Nothing here judges the weather,
+ * calls a system healthy or signs for anybody: a person writes that.
+ */
+
+export const HEADINGS: readonly {
+  /** What a person may add; the system's own lines stand above it. */
+  hint: string;
+  key: HandoverHeading;
+  title: string;
+}[] = [
+  {
+    hint: "Computers, data feeds, displays or links that are down or slow.",
+    key: "systems",
+    title: "Systems",
+  },
+  {
+    hint: "Weather of the last hours and what you expect next.",
+    key: "weather",
+    title: "Weather",
+  },
+  {
+    hint: "Decisions that are still pending, and who is waiting for them.",
+    key: "warnings",
+    title: "Warnings",
+  },
+  {
+    hint: "TAF amendments to watch for, and what pilots or the tower asked.",
+    key: "aviation",
+    title: "Aviation",
+  },
+  {
+    hint: "Sea state, swell and advisories.",
+    key: "marine",
+    title: "Marine",
+  },
+  {
+    hint: "Anything about the instruments that is not a fault in the list.",
+    key: "equipment",
+    title: "Equipment",
+  },
+  {
+    hint: "Calls from the media or agencies that need an answer.",
+    key: "contacts",
+    title: "Media and agencies",
+  },
+  {
+    hint: "Anything about the work left that is not in the action list.",
+    key: "actions",
+    title: "Work left",
+  },
+  { hint: "Anything else.", key: "other", title: "Anything else" },
+];
+
+const HOUR = 3_600_000;
+/** The API's limits on one line. */
+const MAX_TEXT = 500;
+/** A shift that ended longer ago is handed over no more. */
+const RECENT = 12 * HOUR;
+
+export interface HandoverSources {
+  aerodromeWarnings: Reading<Pick<WarningPublic, "text" | "valid_to">[]>;
+  /** The public warnings, as sentences. */
+  alerts: Reading<string[]>;
+  metar: Reading<{ observedAt: string; raw: string } | null>;
+  records: ShiftRecords;
+}
+
+const STATES: Record<DutyState, string> = {
+  check: "published, then saved again: check it",
+  draft: "draft saved, not issued",
+  elsewhere: "not recorded here",
+  issued: "issued",
+  late: "late, not issued",
+  "not-started": "not started",
+  unknown: "the records could not be read",
+};
+
+function stateOf(duty: DutyStatus): string {
+  if (duty.state === "late" && duty.draftSaved) return "late, draft saved";
+  return STATES[duty.state];
+}
+
+function dutyLine(
+  heading: HandoverHeading,
+  duty: DutyStatus,
+  at: string
+): HandoverLine {
+  return {
+    as_of: at,
+    heading,
+    source: duty.type === "taf" ? "TAF desk" : "Forecasts",
+    text: `${duty.title}, due ${grenadaClock(duty.at)}: ${stateOf(duty)}`,
+  };
+}
+
+/** One line for the hours of the register: a list of eight says less. */
+function observationLine(
+  duties: readonly DutyStatus[],
+  at: string
+): HandoverLine[] {
+  const hours = duties.filter((duty) => duty.type === "observation");
+  if (hours.length === 0 || hours.some((duty) => duty.state === "unknown")) {
+    return [];
+  }
+  const open = stillOpen(hours).map((duty) => grenadaClock(duty.at));
+  const done = `${hours.length - open.length} of ${hours.length} hourly observations done`;
+  return [
+    {
+      as_of: at,
+      heading: "actions",
+      source: "Observation register",
+      text: open.length > 0 ? `${done}. Open: ${open.join(", ")}` : done,
+    },
+  ];
+}
+
+function headingOf(duty: DutyStatus): HandoverHeading {
+  if (duty.type === "taf") return "aviation";
+  return duty.id.startsWith("product-marine-forecast") ? "marine" : "weather";
+}
+
+/** What could not be read, so that a missing line is not taken for "nothing". */
+function unread(sources: HandoverSources): HandoverLine[] {
+  const readings: [HandoverHeading, Reading<unknown>][] = [
+    ["weather", sources.records.products],
+    ["weather", sources.metar],
+    ["warnings", sources.alerts],
+    ["aviation", sources.aerodromeWarnings],
+    ["actions", sources.records.observations],
+  ];
+  return readings.flatMap(([heading, reading]) =>
+    reading.ok
+      ? []
+      : [{ heading, source: "Not filled in", text: reading.message }]
+  );
+}
+
+/** Every line that the system fills in for one shift, in the order it is read. */
+export function handoverLines(
+  duties: readonly DutyStatus[],
+  sources: HandoverSources,
+  now: Date
+): HandoverLine[] {
+  const { aerodromeWarnings, alerts, metar } = sources;
+  const at = now.toISOString();
+  const lines: HandoverLine[] = [];
+  if (metar.ok && metar.data) {
+    lines.push({
+      as_of: metar.data.observedAt,
+      heading: "weather",
+      source: "Latest METAR in the register",
+      text: metar.data.raw,
+    });
+  }
+  if (alerts.ok) {
+    const texts =
+      alerts.data.length > 0 ? alerts.data : ["No public warning in effect"];
+    lines.push(
+      ...texts.map(
+        (text): HandoverLine => ({
+          as_of: at,
+          heading: "warnings",
+          source: "Public warnings",
+          text,
+        })
+      )
+    );
+  }
+  if (aerodromeWarnings.ok) {
+    lines.push(
+      ...aerodromeWarnings.data.map(
+        (warning): HandoverLine => ({
+          as_of: at,
+          heading: "aviation",
+          source: "Aviation warnings",
+          text: `In force: ${warning.text}`,
+        })
+      )
+    );
+  }
+  for (const duty of duties) {
+    // An unreadable source has one line of its own below.
+    if (duty.type === "observation" || duty.state === "unknown") continue;
+    lines.push(dutyLine(headingOf(duty), duty, at));
+  }
+  lines.push(...observationLine(duties, at), ...unread(sources));
+  return lines.map((line) => ({
+    ...line,
+    text: line.text.slice(0, MAX_TEXT),
+  }));
+}
+
+/** The code of a shift in the roster's shift list. */
+export function shiftCode(shift: ShiftWindow): string {
+  return SHIFTS.find(({ key }) => key === shift.key)?.code ?? shift.key;
+}
+
+/** The handovers that stand: the corrected ones are kept, but no longer count. */
+export function standing(rows: readonly HandoverPublic[]): HandoverPublic[] {
+  return rows.filter((row) => row.corrected_by_id === null);
+}
+
+/**
+ * The shifts that still need a handover, the one that ends first on top: while
+ * two overlap, the outgoing one hands over. A shift before the last one handed
+ * over stays without: its news would come after what followed it.
+ */
+export function shiftsToHandOver(
+  shifts: readonly ShiftWindow[],
+  rows: readonly HandoverPublic[],
+  now: Date
+): ShiftWindow[] {
+  const last = Math.max(
+    ...standing(rows).map((row) => Date.parse(row.period_from))
+  );
+  return shifts
+    .filter(
+      (shift) =>
+        shift.start.getTime() > last &&
+        now.getTime() - shift.end.getTime() < RECENT
+    )
+    .sort((a, b) => a.end.getTime() - b.end.getTime());
+}
+
+/** The faults and actions that the next handover has to answer for. */
+export function carriedItems(
+  previous: HandoverPublic | null,
+  correction: boolean
+): HandoverItem[] {
+  if (!previous) return [];
+  return correction
+    ? previous.items
+    : previous.items.filter((item) => item.state === "open");
+}

@@ -1,0 +1,129 @@
+"""Met Office shift handover (ADR-0025 zone ``org``).
+
+Keys (organisation binding, entitlement ``aviationmet``): ``aviationmet.handovers.read``
+and ``.write``. They are the Met Office's own: the airport's log readers share the
+organisation and hold neither. Handovers are added, corrected by a newer one, and
+accepted; the API never edits or deletes one.
+"""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, status
+
+from src.dependencies import SessionDep
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import grants
+from src.organisations.dependencies import OrgContext, require_org_permission
+from src.pagination import PaginationDep
+
+from . import service_handover as service
+from .schemas_handover import (
+    HandoverAccept,
+    HandoverCreate,
+    HandoverPage,
+    HandoverPublic,
+)
+
+router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
+
+WRITE_KEY = "aviationmet.handovers.write"
+Reader = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.handovers.read"))
+]
+Writer = Annotated[OrgContext, Depends(require_org_permission(WRITE_KEY))]
+READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
+WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
+
+
+@router.post(
+    "/org/handovers",
+    response_model=HandoverPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Write a shift handover",
+    description=(
+        "Hands a Met Office shift over, or corrects the newest handover. Every fault "
+        "and action still open in the handover before has to be answered for. The "
+        "handover cannot be edited afterwards."
+    ),
+    operation_id="aviationmetCreateHandover",
+    responses=WRITE_ERRORS,
+)
+async def create_handover(
+    *, session: SessionDep, org: Writer, payload: HandoverCreate
+) -> Any:
+    made = await service.create_handover(
+        session, organisation_id=org.organisation_id, author=org.user, payload=payload
+    )
+    await session.commit()
+    return made
+
+
+@router.get(
+    "/org/handovers",
+    response_model=HandoverPage,
+    summary="List shift handovers",
+    description="Newest first, with the corrected ones.",
+    operation_id="aviationmetListHandovers",
+    responses=READ_ERRORS,
+)
+async def list_handovers(
+    *, session: SessionDep, org: Reader, pagination: PaginationDep
+) -> Any:
+    rows, count = await service.list_handovers(
+        session,
+        organisation_id=org.organisation_id,
+        reader_id=org.user.id,
+        pagination=pagination,
+    )
+    size = pagination.size
+    held = await grants.effective_keys(session, membership=org.membership)
+    return HandoverPage(
+        data=rows,
+        count=count,
+        page=pagination.page,
+        size=size,
+        total_pages=(count + size - 1) // size if count > 0 else 1,
+        can_write=WRITE_KEY in held,
+    )
+
+
+@router.get(
+    "/org/handovers/{handover_id}",
+    response_model=HandoverPublic,
+    summary="Read a shift handover",
+    description="Returns one handover of the caller's organisation.",
+    operation_id="aviationmetGetHandover",
+    responses=READ_ERRORS,
+)
+async def get_handover(*, session: SessionDep, org: Reader, handover_id: str) -> Any:
+    return await service.get_handover(
+        session,
+        organisation_id=org.organisation_id,
+        handover_id=handover_id,
+        reader_id=org.user.id,
+    )
+
+
+@router.post(
+    "/org/handovers/{handover_id}/accept",
+    response_model=HandoverPublic,
+    summary="Accept a shift handover",
+    description=(
+        "The incoming person signs that they take over. Not the person who wrote it, "
+        "and once only."
+    ),
+    operation_id="aviationmetAcceptHandover",
+    responses=WRITE_ERRORS,
+)
+async def accept_handover(
+    *, session: SessionDep, org: Writer, handover_id: str, payload: HandoverAccept
+) -> Any:
+    accepted = await service.accept_handover(
+        session,
+        organisation_id=org.organisation_id,
+        handover_id=handover_id,
+        user=org.user,
+        remark=payload.remark,
+    )
+    await session.commit()
+    return accepted

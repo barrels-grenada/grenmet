@@ -1,6 +1,9 @@
 import "server-only";
 
+import type { ClientInstance } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
+import { requestApiClient } from "@barrelsgd/auth/server";
+import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 /**
@@ -33,6 +36,18 @@ export async function runWrite<T>(
     reportError(error, scope);
     return { ok: false, reason: "unavailable" };
   }
+}
+
+/** `runWrite` for one generated operation, with a client made for this request only. */
+export function sendHr<T>(
+  scope: string,
+  accessToken: string,
+  write: (client: ClientInstance) => Promise<T>,
+  timeoutMs?: number
+): Promise<WriteOutcome<T>> {
+  return runWrite(scope, async () =>
+    write(await requestApiClient(getAuthConfig(), { accessToken, timeoutMs }))
+  );
 }
 
 /** The sentence a form shows for a failed write. */

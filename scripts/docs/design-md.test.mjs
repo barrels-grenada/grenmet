@@ -13,6 +13,7 @@ const sources = {
   "babydoll.md": ["apps/web/babydoll/src/app/globals.css"],
   "barrels.md": ["apps/web/barrels/brand.css"],
   "commit.md": ["apps/web/commit/src/styles/tailwind.css"],
+  "bus.md": ["apps/pwa/bus/src/styles/app.css"],
   "bookings.md": ["packages/ui/src/styles/globals.css"],
   "account.md": [
     "packages/ui/src/styles/globals.css",

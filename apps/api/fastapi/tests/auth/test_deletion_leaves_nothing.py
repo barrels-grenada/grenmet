@@ -100,6 +100,7 @@ UNDECIDED: dict[str, str] = {
     "hr.signed_document.signer_name": "keep: hash-protected employer evidence",
     "hr.signed_document.snapshot": "same",
     "hr.signed_document.pdf": "same",
+    "hr.read_sign_receipt.signer_name": "keep: the employer's proof that the person was told (privacy/hr.md)",
 }
 UNDECIDED_AUDIT: dict[tuple[str, str], str] = {
     (

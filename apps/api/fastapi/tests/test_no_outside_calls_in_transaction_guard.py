@@ -205,6 +205,11 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
         "webhooks_out",
         "The webhook.deliver outbox handler holds the endpoint row lock (FOR UPDATE) and the outbox row's transaction while it sends, as the mail outbox does: the lock is the claim, and the failure record is committed before the handler raises. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).",
     ),
+    "storage/uploads.py::copy_to_purpose": (
+        "storage",
+        "Runs only in the `workorders.copy_photo` outbox handler: the lock on the outbox row is the claim and no other row is locked while storage works, each storage call ends within `COPY_CALL_SECONDS`, and a repeat writes the same object. "
+        "Ending the transaction needs the outbox to allow a handler to commit part-way (not built).",
+    ),
     "payments/service.py::create_intent": (
         "payments",
         "Payments are parked: the callers own the transaction (savepoints, the outbox "
@@ -258,6 +263,32 @@ def test_the_exceptions_are_all_still_needed() -> None:
     }
     stale = sorted(set(EXCEPTIONS) - present)
     assert not stale, "Remove from EXCEPTIONS: " + ", ".join(stale)
+
+
+def _users_of(function: str) -> set[str]:
+    """Every function under ``src`` that names ``function``, and ``path::<module>``
+    for a use outside a function (an import under another name, a table)."""
+    found: set[str] = set()
+    for path in SRC.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        if function not in text:
+            continue
+        where = path.relative_to(SRC).as_posix()
+        stack: list[tuple[ast.AST, str]] = [(ast.parse(text), "<module>")]
+        while stack:
+            node, inside = stack.pop()
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                inside = node.name
+            named = isinstance(node, ast.alias) and node.name == function
+            if named or _tail(node) == function:
+                found.add(f"{where}::{inside}")
+            stack.extend((child, inside) for child in ast.iter_child_nodes(node))
+    return found
+
+
+def test_the_photo_copy_is_used_by_its_outbox_handler_only() -> None:
+    """Its exception holds for that handler, not for a request that would call it."""
+    assert _users_of("copy_to_purpose") == {"workorders/photos.py::copy_photo"}
 
 
 #: A domain whose reasons live in a reference document, not its ``AGENTS.md`` (size).

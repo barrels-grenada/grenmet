@@ -36,6 +36,10 @@ export const incidentPublicSchema = z.object({
    */
   location: z.union([z.string(), z.null().nullable()]),
   /**
+   * Airport
+   */
+  airport: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Occurred At
    */
   occurred_at: z.iso.datetime(),

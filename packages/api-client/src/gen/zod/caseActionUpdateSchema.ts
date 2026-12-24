@@ -7,10 +7,17 @@ import * as z from "zod";
 
 /**
  * CaseActionUpdate
- * Only the fields sent change. A verified action must be sent back to open
- * before it can change.
+ * Only the fields sent change. The title, description, owner and due date change
+ * only while the action is open; a verified action takes no change at all.
  */
 export const caseActionUpdateSchema = z.object({
+  /**
+   * Expected Updated At
+   * Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   /**
    * Title
    */

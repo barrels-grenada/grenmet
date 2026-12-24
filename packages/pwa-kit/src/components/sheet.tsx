@@ -22,6 +22,9 @@ interface SheetProps {
  * The children are created afresh on every opening, even one that starts
  * while the sheet is still sliding away, so a half-typed value or an old error
  * never carries over.
+ *
+ * `after:hidden!`: Vaul paints a strip below its drawer for one that touches the
+ * screen's edge. This sheet floats, so the strip would show under it.
  */
 export function Sheet({
   children,
@@ -54,7 +57,7 @@ export function Sheet({
         <Drawer.Content
           aria-describedby={undefined}
           aria-labelledby={titleId}
-          className="bg-pwa-surface fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex flex-col gap-4 rounded-3xl px-5 pt-3 pb-5 outline-none"
+          className="bg-pwa-surface fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex flex-col gap-4 rounded-3xl px-5 pt-3 pb-5 outline-none after:hidden!"
           onOpenAutoFocus={(event) => {
             if (initialFocus) {
               event.preventDefault();

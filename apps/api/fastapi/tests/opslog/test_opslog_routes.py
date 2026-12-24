@@ -595,3 +595,19 @@ async def test_an_author_without_a_name_never_shows_part_of_their_email(
         assert shown.json()["author_name"] is None
         assert start not in shown.text
     assert detail.json()["comments"][0]["author_name"] is None
+
+
+async def test_the_log_list_says_who_may_change_the_logs(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _log(async_client, world)
+    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    for user, may in ((world.owner, True), (world.plain, True), (world.writer, False)):
+        listed = await async_client.get(f"{API}/logs", headers=world.h(user))
+        assert listed.json()["can_manage"] is may
+        log_id = listed.json()["data"][0]["id"]
+        changed = await async_client.patch(
+            f"{API}/logs/{log_id}", headers=world.h(user), json={"airport": "TGPY"}
+        )
+        assert changed.status_code == (200 if may else 403)

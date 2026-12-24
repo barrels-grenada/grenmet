@@ -2,6 +2,7 @@
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 import { env } from "@/lib/env";
+import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
@@ -35,10 +36,14 @@ const WORDS: Record<string, string> = {
   invalid: "Check the form and try again.",
   "too-large": "That was too long to send. Shorten it and try again.",
   forbidden: "Your role does not allow this. Ask an administrator for access.",
+  "other-person":
+    "Somebody else signed in on this browser after the page was opened, so nothing was saved.",
   "no-log": "There is no ops log to write to yet. Ask an administrator.",
   "not-found": "Organisation not found.",
   conflict:
     "The incident cannot do that now: it may be closed already, or a required checklist item is not done.",
+  unsure:
+    "We could not confirm whether this was saved. Look for it on this page before you send it again.",
   failed: "That did not go through. Try again.",
 };
 
@@ -51,6 +56,22 @@ const SUBJECT = {
   reopen: "Incident reopened.",
   close: "Incident closed.",
   comment: "Update added.",
+  "log-airport": "The airport of the log is saved.",
+  ...REPORT_SUBJECT,
+  // Safety (one code for each change of an issue).
+  "issue-new": "The issue is reported.",
+  "issue-stage": "The issue moved to its next step.",
+  "issue-close": "The issue is closed.",
+  "issue-reopen": "The issue is open again. Assess its risk again.",
+  "issue-details": "The issue is changed.",
+  "issue-risk": "The risk is recorded.",
+  "issue-accept": "The risk is accepted.",
+  "issue-investigation": "The investigation is saved.",
+  "issue-submit": "The investigation is sent for approval.",
+  "issue-approve": "The investigation is approved.",
+  "issue-return": "The investigation is sent back.",
+  "issue-waive": "Recorded: no investigation is needed.",
+  "issue-action": "The corrective action is saved.",
 };
 
 export type FormKind = keyof typeof SUBJECT;
@@ -76,6 +97,13 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "note",
   "reopen",
   "comment",
+  ...REPORT_TYPED,
+]);
+const REFUSED: ReadonlySet<string> = new Set([
+  "conflict",
+  "failed",
+  "other-person",
+  "unsure",
 ]);
 const NOT_KEPT = " The text you typed was not kept.";
 
@@ -89,8 +117,7 @@ export function noticeFrom(
   const text =
     own[form]?.[result] ??
     (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? ""));
-  const lost =
-    TYPED.has(form) && (result === "failed" || result === "conflict");
+  const lost = TYPED.has(form) && REFUSED.has(result);
   return { good: result === "ok", text: lost ? `${text}${NOT_KEPT}` : text };
 }
 

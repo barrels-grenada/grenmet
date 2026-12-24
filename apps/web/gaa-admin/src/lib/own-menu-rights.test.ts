@@ -4,7 +4,7 @@ import { MENU_RIGHTS_TIMEOUT_MS, ownMenuRights } from "./own-menu-rights";
 
 function rights(keys: string[], superuser = false) {
   return ownMenuRights("token", {
-    fetchMyAccess: () =>
+    readMyAccess: () =>
       Promise.resolve({ is_superuser: superuser, permission_keys: keys }),
     report: vi.fn(),
   });
@@ -42,7 +42,7 @@ describe("ownMenuRights", () => {
       const report = vi.fn();
       const answer = ownMenuRights("token", {
         // Never answers, whatever it is given: the limit must not depend on it.
-        fetchMyAccess: () => new Promise(() => undefined),
+        readMyAccess: () => new Promise(() => undefined),
         report,
       });
       await vi.advanceTimersByTimeAsync(MENU_RIGHTS_TIMEOUT_MS);
@@ -59,7 +59,7 @@ describe("ownMenuRights", () => {
     const failure = new Error("unavailable");
     expect(
       await ownMenuRights("token", {
-        fetchMyAccess: () => Promise.reject(failure),
+        readMyAccess: () => Promise.reject(failure),
         report,
       })
     ).toEqual(NO_MENU_RIGHTS);

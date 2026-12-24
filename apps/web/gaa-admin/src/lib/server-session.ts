@@ -1,12 +1,17 @@
 import "server-only";
 
 import {
+  authGetEffectiveAccess,
+  effectiveAccessSchema,
+} from "@barrelsgd/api-client";
+import {
   authApiFetch as _authApiFetch,
   clearSessionCookieOnResponse as _clearSessionCookieOnResponse,
   exchangeSessionForAccessToken as _exchangeSessionForAccessToken,
   logoutAllSessions as _logoutAllSessions,
   logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
+  requestApiClient,
 } from "@barrelsgd/auth/server";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
@@ -52,6 +57,14 @@ export function authApiFetch<T>(
   } = {}
 ): Promise<T> {
   return _authApiFetch<T>(getAuthConfig(), path, parser, init);
+}
+
+/** The rights the signed-in person holds now. */
+export async function readMyAccess(accessToken: string) {
+  const client = await requestApiClient(getAuthConfig(), { accessToken });
+  return effectiveAccessSchema.parse(
+    await authGetEffectiveAccess({ client }).unwrap()
+  );
 }
 
 /**

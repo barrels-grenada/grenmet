@@ -12,6 +12,7 @@ import {
   authApiFetch,
   exchangeSessionForAccessToken,
   isAuthApiError,
+  readMyAccess,
   readSessionCookie,
 } from "@/lib/server-session";
 import { signInPath } from "@/lib/sign-in-path";
@@ -63,7 +64,7 @@ export async function admitStaff(
       }),
       withMenuRights
         ? ownMenuRights(response.access_token, {
-            fetchMyAccess: authApiFetch,
+            readMyAccess,
             report: reportError,
           })
         : NO_MENU_RIGHTS,

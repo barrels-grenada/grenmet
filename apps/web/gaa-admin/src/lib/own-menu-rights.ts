@@ -1,15 +1,13 @@
-import { effectiveAccessSchema } from "@barrelsgd/api-client";
+import type { EffectiveAccess } from "@barrelsgd/api-client";
 import type { MenuRights } from "@/navigation/sidebar-items";
 import { NO_MENU_RIGHTS } from "@/navigation/sidebar-items";
 
 /** Longest wait for the rights before the page is shown without the extra menu. */
 export const MENU_RIGHTS_TIMEOUT_MS = 1500;
 
-type FetchMyAccess = (
-  path: string,
-  parser: typeof effectiveAccessSchema,
-  init: { method: "GET"; accessToken: string }
-) => Promise<{ is_superuser: boolean; permission_keys: string[] }>;
+type ReadMyAccess = (
+  accessToken: string
+) => Promise<Pick<EffectiveAccess, "is_superuser" | "permission_keys">>;
 
 /**
  * Which hidden modules come back into the signed-in person's menu. Only a hint:
@@ -19,20 +17,15 @@ type FetchMyAccess = (
 export async function ownMenuRights(
   accessToken: string,
   {
-    fetchMyAccess,
+    readMyAccess,
     report,
   }: {
-    readonly fetchMyAccess: FetchMyAccess;
+    readonly readMyAccess: ReadMyAccess;
     readonly report: (error: unknown, area: string) => void;
   }
 ): Promise<MenuRights> {
   try {
-    const access = await withinLimit(
-      fetchMyAccess("/auth/access/me", effectiveAccessSchema, {
-        accessToken,
-        method: "GET",
-      })
-    );
+    const access = await withinLimit(readMyAccess(accessToken));
     const may = (key: string) =>
       access.is_superuser || access.permission_keys.includes(key);
     return {
@@ -47,8 +40,8 @@ export async function ownMenuRights(
 }
 
 /**
- * Stops waiting after the limit. Not a `signal`: `authApiFetch` replaces the
- * caller's signal with its own, longer one.
+ * Stops waiting after the limit. The request itself has its
+ * own, longer limit.
  */
 async function withinLimit<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

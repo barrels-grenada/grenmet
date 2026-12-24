@@ -10,10 +10,12 @@ const exchange = vi.hoisted(() => vi.fn());
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 const readCookie = vi.hoisted(() => vi.fn());
 const staffCheck = vi.hoisted(() => vi.fn());
+const myAccess = vi.hoisted(() => vi.fn());
 const shell = vi.hoisted(() => ({ menuRights: undefined as unknown }));
 vi.mock("@/lib/server-session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   authApiFetch: staffCheck,
+  readMyAccess: myAccess,
   readSessionCookie: readCookie,
   exchangeSessionForAccessToken: exchange,
 }));
@@ -115,27 +117,19 @@ describe("the menu of the signed-in person", () => {
 
   it("gets Janitor for a supervisor", async () => {
     signIn();
-    staffCheck.mockImplementation((path: string) =>
-      Promise.resolve(
-        path === "/auth/access/me"
-          ? {
-              is_superuser: false,
-              permission_keys: ["janitorial.view", "janitorial.shifts.manage"],
-            }
-          : {}
-      )
-    );
+    staffCheck.mockResolvedValue({});
+    myAccess.mockResolvedValue({
+      is_superuser: false,
+      permission_keys: ["janitorial.view", "janitorial.shifts.manage"],
+    });
     render(await AdminLayout({ children: <p>page</p> }));
     expect(shell.menuRights).toEqual({ janitor: true, janitorProblems: true });
   });
 
   it("opens the page without it when the rights cannot be read", async () => {
     signIn();
-    staffCheck.mockImplementation((path: string) =>
-      path === "/auth/access/me"
-        ? Promise.reject(new Error("unavailable"))
-        : Promise.resolve({})
-    );
+    staffCheck.mockResolvedValue({});
+    myAccess.mockRejectedValue(new Error("unavailable"));
     render(await AdminLayout({ children: <p>page</p> }));
     expect(screen.getByText("page")).toBeInTheDocument();
     expect(shell.menuRights).toEqual({

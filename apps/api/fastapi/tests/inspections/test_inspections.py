@@ -1652,3 +1652,31 @@ async def test_a_finding_solved_before_the_signature_is_not_raised_again(
     await org.call("POST", f"/findings/{first}/solve", {"note": "Swept"})
     await org.answer(inspection, "depth", number=1)
     assert [f["id"] for f in (await org.finish(inspection))["findings"]] == [first]
+
+
+@pytest.mark.parametrize("change", [{"times": ["08:30"]}, {"active": False}])
+async def test_a_round_begun_before_the_plan_changed_is_taken(
+    org: Org, monkeypatch: pytest.MonkeyPatch, change: dict[str, Any]
+) -> None:
+    due = _local(1, time(8))
+    clock = [due - timedelta(hours=1)]
+    for module in (service, execution):
+        monkeypatch.setattr(module, "utc_now", lambda: clock[0])
+    template = await org.template()
+    body = {"template_id": template, "name": "Morning", "frequency": "daily"}
+    plan = await org.call("POST", "/plans", {**body, "times": ["08:00"]})
+    clock[0] = due - timedelta(minutes=5)
+    await org.call("PATCH", f"/plans/{plan['id']}", change)
+    clock[0] = due + timedelta(hours=1)
+
+    def sent(began: datetime | None) -> dict[str, Any]:
+        said = {} if began is None else {"client_started_at": began.isoformat() + "Z"}
+        return {"plan_id": plan["id"], "due_at": due.isoformat() + "Z", **said}
+
+    # Begun after the change, or without saying when: the plan had no such round.
+    await org.start(template, status=422, **sent(due + timedelta(minutes=10)))
+    await org.start(template, status=422, **sent(None))
+    started = await org.start(template, **sent(due - timedelta(minutes=10)))
+    told = await org.call("GET", f"/inspections/{started}")
+    assert datetime.fromisoformat(told["due_at"]).replace(tzinfo=None) == due
+    assert told["plan_id"] == plan["id"]

@@ -99,7 +99,10 @@ async def _criteria(
 async def _plan_due(
     session: AsyncSession, organisation_id: str, body: InspectionStart
 ) -> tuple[Plan, tuple[datetime, datetime, datetime]]:
-    """Refuse unless ``due_at`` is a due time of this plan; give the plan's own."""
+    """Refuse unless ``due_at`` is a due time of this plan; give the plan's own.
+
+    The plan may have changed while the phone had no signal: a due time the plan had
+    when the phone started counts too."""
     assert body.due_at is not None
     plan = await session.scalar(
         select(Plan).where(
@@ -108,9 +111,12 @@ async def _plan_due(
     )
     if plan is None:
         raise InspectionNotFoundError("Plan")
-    periods = await session.scalars(
-        select(PlanPeriod).where(PlanPeriod.plan_id == plan.id)
-    )
+    periods = (
+        await session.scalars(select(PlanPeriod).where(PlanPeriod.plan_id == plan.id))
+    ).all()
+    began = _plausible(body.client_started_at, body.due_at - EARLY_START, utc_now())
+    if began is not None:
+        periods = [*periods, *_as_seen(periods, began)]
     found = next(occurrences(periods, body.due_at, body.due_at + _SAME_DUE), None)
     if (
         found is None
@@ -119,6 +125,17 @@ async def _plan_due(
     ):
         raise AppValidationError("That plan has no inspection to start at that time")
     return plan, found
+
+
+def _as_seen(periods: Sequence[PlanPeriod], began: datetime) -> list[PlanPeriod]:
+    """The schedule that ran at ``began``, as if nothing had ended it since."""
+    return [
+        PlanPeriod(starts_at=p.starts_at, ends_at=None, schedule=p.schedule)
+        for p in periods
+        if p.ends_at is not None
+        and p.starts_at <= began
+        and began - CLOCK_SLACK < p.ends_at
+    ]
 
 
 async def _shown_version(

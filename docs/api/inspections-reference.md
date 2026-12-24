@@ -138,7 +138,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   what was accepted. An inspection lists `open_findings` of earlier rounds.
 - Publishing needs `severity` and `fault_label` on every point that can fail.
 - `client_started_at` and `client_finished_at` judge `missed` and `overdue` when
-  plausible; `received_late` marks a round that arrived after `late_after`.
+  plausible, and a planned round may name a due time the plan had when the phone
+  started, though the plan was changed or paused since; `received_late` marks a round that arrived after `late_after`.
 - An ordered finding is solved only after its work order is reported done (409
   before that), and not by the person who repaired it (403).
 - `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once

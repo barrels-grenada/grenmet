@@ -161,9 +161,14 @@ export default async function RequestsPage({
               What the public sent with the forms on the website, newest first.
               Times are Grenada time.
             </p>
-            <a className={`${LINK} mt-3`} href={`${base}/requests/found-items`}>
-              Found items
-            </a>
+            <p className="mt-3 flex flex-wrap gap-2">
+              <a className={LINK} href={`${base}/requests/found-items`}>
+                Found items
+              </a>
+              <a className={LINK} href={`${base}/requests/settings`}>
+                Settings
+              </a>
+            </p>
           </header>
           <Filters filters={filters} />
           {data.length === 0 ? (

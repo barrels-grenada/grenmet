@@ -178,6 +178,12 @@ it waits for text that is not saved yet.
    the match the request opens, because the sender still has to be told. The name of the
    person who collects and the look at their photo ID are never filled in.
 
+13. **Request settings (`/<org>/requests/settings`):** one form: which forms are open on
+   the website, the airports, the teams and the days until details are removed. The text
+   above the ticks says that a ticked form is public as soon as it is saved, and opening
+   one needs a second tick that somebody reads its requests every working day. A person
+   who may only read the settings gets them as text.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

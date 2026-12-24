@@ -47,8 +47,8 @@ export function readRequest(token: string, orgId: string, id: string) {
 export interface Choices {
   /** Null when the list could not be read. */
   people: RequestAssignee[] | null;
-  /** Empty for a person who may not read the settings. */
-  teams: string[];
+  /** Null when the settings could not be read. */
+  teams: string[] | null;
 }
 
 /** The page still works without them, so a failure here is not a failure of the page. */
@@ -66,7 +66,7 @@ async function choicesOf(
       requestsGetRequestSettings({ client }).unwrap()
     ).catch(() => null),
   ]);
-  return { people: people?.data ?? null, teams: settings?.teams ?? [] };
+  return { people: people?.data ?? null, teams: settings?.teams ?? null };
 }
 
 export function loadRequest(token: string, slug: string, id: string) {

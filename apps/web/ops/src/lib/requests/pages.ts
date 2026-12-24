@@ -9,7 +9,11 @@ export const REQUEST_PAGE = new RegExp(
   "u"
 );
 
-const NEW_ITEM_POST = "requests/found-items";
+/** These two are the address of their own page. */
+const OWN_PAGE: ReadonlySet<string> = new Set([
+  "requests/found-items",
+  "requests/settings",
+]);
 const CHANGE_POST = new RegExp(
   `^requests/((?:found-items/)?${ID})/change$`,
   "u"
@@ -17,7 +21,7 @@ const CHANGE_POST = new RegExp(
 
 /** The page a write route's form is on, or null for another part of the app. */
 export function requestFormPage(org: string, route: string): string | null {
-  if (route === NEW_ITEM_POST) return `/${org}/${route}`;
+  if (OWN_PAGE.has(route)) return `/${org}/${route}`;
   const changed = CHANGE_POST.exec(route);
   return changed ? `/${org}/requests/${changed[1]}` : null;
 }
@@ -27,6 +31,7 @@ export const REQUEST_SUBJECT = {
   "request-change": "The request is changed.",
   "item-new": "The item is recorded. Write its reference on the label.",
   "item-change": "The found item is changed.",
+  "request-settings": "The settings are saved.",
 } as const;
 
 /** Those with typed text, which a plain post empties. */
@@ -34,4 +39,5 @@ export const REQUEST_TYPED = [
   "request-change",
   "item-new",
   "item-change",
+  "request-settings",
 ] as const;

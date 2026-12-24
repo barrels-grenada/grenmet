@@ -242,7 +242,7 @@ describe("what to do now", () => {
     );
     expect(screen.getByLabelText("Team")).toHaveDisplayValue("Old team");
     cleanup();
-    await one(detail({ steps: ["assign"] }), { people: null, teams: [] });
+    await one(detail({ steps: ["assign"] }), { people: null, teams: null });
     expect(
       screen.getByText("The list of colleagues could not be read.")
     ).toBeVisible();

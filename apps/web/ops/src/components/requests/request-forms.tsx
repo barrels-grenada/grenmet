@@ -88,7 +88,7 @@ function AssignForm({
   const gone = holder && !people.some((person) => person.user_id === holder);
   const teams = new Set([
     ...(request.team ? [request.team] : []),
-    ...choices.teams,
+    ...(choices.teams ?? []),
   ]);
   return (
     <details>
@@ -134,7 +134,14 @@ function AssignForm({
             </select>
           </label>
         ) : (
-          <input name="team" type="hidden" value="" />
+          <>
+            <input name="team" type="hidden" value="" />
+            <p className="text-muted-foreground">
+              {choices.teams
+                ? "No team is listed in the settings yet."
+                : "The teams could not be read."}
+            </p>
+          </>
         )}
         <button className={BUTTON} type="submit">
           Save

@@ -766,10 +766,15 @@ async def roster_changed(
 
 
 async def _supervisors_of(
-    session: AsyncSession, user_ids: set[uuid.UUID], organisation_id: str | None
+    session: AsyncSession,
+    user_ids: set[uuid.UUID],
+    organisation_id: str | None,
+    *,
+    from_first_day: bool = False,
 ) -> set[uuid.UUID]:
     """The supervisors of ``user_ids`` who work in the organisation today: the name
-    stays on the employment record after the supervisor has left."""
+    stays on the employment record after the supervisor has left. ``from_first_day``
+    also leaves out a supervisor who has not started yet."""
     if not user_ids or organisation_id is None:
         return set()
     named = select(EmploymentRecord.supervisor_id).where(
@@ -780,7 +785,9 @@ async def _supervisors_of(
         select(EmploymentRecord.user_id).where(
             EmploymentRecord.user_id.in_(named),
             EmploymentRecord.organisation_id == organisation_id,
-            live_employment_clause(local_today()),
+            works_here_now(local_today())
+            if from_first_day
+            else live_employment_clause(local_today()),
         )
     )
     return set(working.all())
@@ -1072,7 +1079,9 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
             event_key="training.expiring",
             organisation_id=organisation_id,
             owner_id=user_id,
-            also=await _supervisors_of(session, {user_id}, organisation_id),
+            also=await _supervisors_of(
+                session, {user_id}, organisation_id, from_first_day=True
+            ),
             context={
                 "course_name": held.record.course_name,
                 "employee_name": await _name(session, user_id),

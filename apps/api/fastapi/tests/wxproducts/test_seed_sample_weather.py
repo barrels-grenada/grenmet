@@ -370,6 +370,12 @@ async def test_an_evening_file_leads_and_is_marked(
     assert result.created.count(f"evening-file:{issued}") == 1
 
 
+def test_a_damaged_evening_file_is_refused_without_quoting_it() -> None:
+    with pytest.raises(common.SampleSeedRefusedError, match="not UTF-8") as refused:
+        weather.decode_evening(b'{"summary": "private \xff words"}')
+    assert "private" not in str(refused.value)
+
+
 @pytest.mark.parametrize("raw", ["", "[]", '{"summary": 3}'])
 def test_a_bad_evening_file_is_refused(raw: str) -> None:
     with pytest.raises(common.SampleSeedRefusedError, match="evening file"):

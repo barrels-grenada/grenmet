@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
 import { meSource } from "@/lib/me-source";
 import type { JanitorSession, Person } from "@/lib/session";
-import { clearQueuedPunches } from "@/lib/use-punch-outbox";
+import { clearPunchesOf } from "@/lib/use-punch-outbox";
 
 interface MeTabProps {
   readonly busy: boolean;
@@ -35,13 +35,16 @@ export function MeTab({
 
   function signOut() {
     outbox.clear();
-    clearQueuedPunches();
+    clearPunchesOf(person.id);
     onSignOut();
   }
 
   return (
-    <section aria-labelledby="me-title" className="flex flex-col gap-5">
-      <h2 className="text-2xl font-semibold tracking-tight" id="me-title">
+    <section aria-labelledby="me-title" className="flex flex-col gap-5 pb-6">
+      <h2
+        className="text-[1.75rem] leading-tight font-bold tracking-tight"
+        id="me-title"
+      >
         Me
       </h2>
       <dl className="bg-pwa-surface flex flex-col gap-3 rounded-xl p-4 text-lg">
@@ -55,9 +58,11 @@ export function MeTab({
         </div>
       </dl>
       {/* No clock-in here: the HR clock refuses people with no HR employment.
-          Cleaners clock in on their shift in the Today tab. */}
+          Cleaners clock in on their shift in the Today tab. No notices: the
+          app's token cannot read them. */}
       <SharedMeTab
         clock={false}
+        notices={false}
         outbox={outbox}
         source={source}
         text={{ title: "Work" }}

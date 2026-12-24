@@ -46,7 +46,7 @@ RateLimitedBrowserUser = Annotated[User, Depends(remember_browser_account)]
     response_model=schemas.CleanerProblem,
     status_code=status.HTTP_201_CREATED,
     summary="Report a problem at an area",
-    description="Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
+    description="Reports a problem as the signed-in cleaner; the text may be left out. A report that waited for signal sends scannedAt (with its offset): it must fall on the cleaner's own shift for that area and be at most 12 hours old (older is 422). The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
     responses={**FORBIDDEN, **INVALID, **UNAVAILABLE},
 )
 async def report_problem(
@@ -56,7 +56,7 @@ async def report_problem(
     main: SessionDep,
     payload: schemas.ProblemCreate,
 ) -> Any:
-    problem = await problems.report_as_cleaner(session, user, payload)
+    problem = await problems.report_as_cleaner(session, main, user, payload)
     await events.publish_problem(session, main, problem.id)
     return problem
 
@@ -68,8 +68,10 @@ async def report_problem(
     description="Returns the signed-in cleaner's own latest 50 problem reports, newest first. Each photo shows its id and when it was added; the cleaner cannot open the image (the contractor's organisation and building supervisors can).",
     responses={**FORBIDDEN, **UNAVAILABLE},
 )
-async def list_my_problems(*, user: CleanerUser, session: JanitorialSession) -> Any:
-    return await problems.my_problems(session, user)
+async def list_my_problems(
+    *, user: CleanerUser, session: JanitorialSession, main: SessionDep
+) -> Any:
+    return await problems.my_problems(session, main, user)
 
 
 @router.get(
@@ -161,6 +163,7 @@ async def list_problems(
     *,
     user: BrowserUser,
     session: JanitorialSession,
+    main: SessionDep,
     status_filter: Annotated[
         schemas.ProblemStatus | None, Query(alias="status")
     ] = None,
@@ -171,8 +174,25 @@ async def list_problems(
     offset: Annotated[int, Query(ge=0, le=100000)] = 0,
 ) -> Any:
     return await problems.list_problems(
-        session, user, status_filter, building_id, limit, offset
+        session, main, user, status_filter, building_id, limit, offset
     )
+
+
+@router.post(
+    "/problems/{problem_id}/acknowledge",
+    response_model=schemas.SupervisorProblem,
+    summary="Take on a problem report",
+    description="Records that the caller is handling an open problem, so its reporter and other supervisors see who has it and since when. Repeating it changes nothing; another supervisor may take it over. Needs janitorial.shifts.manage and the area's building in scope (out of scope is a 404). A resolved problem is a 409.",
+    responses={**FORBIDDEN, **NOT_FOUND, **CONFLICT, **UNAVAILABLE},
+)
+async def acknowledge_problem(
+    *,
+    user: BrowserUser,
+    session: JanitorialSession,
+    main: SessionDep,
+    problem_id: UUID,
+) -> Any:
+    return await problems.set_handler(session, main, user, problem_id)
 
 
 @router.post(
@@ -186,10 +206,11 @@ async def resolve_problem(
     *,
     user: BrowserUser,
     session: JanitorialSession,
+    main: SessionDep,
     problem_id: UUID,
     payload: schemas.ProblemResolve,
 ) -> Any:
-    return await problems.resolve(session, user, problem_id, payload)
+    return await problems.resolve(session, main, user, problem_id, payload)
 
 
 @router.get(

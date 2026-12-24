@@ -11,11 +11,11 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { CarparkOverview } from "../models/CarparkOverview.js";
+import type { CarparkStaffList } from "../models/CarparkStaffList.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-type CarparkGetOverviewResponses = {
-  "200": CarparkOverview;
+type CarparkListCarParksResponses = {
+  "200": CarparkStaffList;
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
@@ -24,11 +24,11 @@ type CarparkGetOverviewResponses = {
 };
 
 /**
- * `GET /api/v1/carpark/org/overview`
- * @description The first screen for the organisation the request acts for.
- * @summary Read the Barrels Parking overview
+ * `GET /api/v1/carpark/org/car-parks`
+ * @description Every car park of the organisation with its last record, those in use first, and what the caller may do.
+ * @summary List the car parks
  */
-export function carparkGetOverview<ThrowOnError extends boolean = true>(
+export function carparkListCarParks<ThrowOnError extends boolean = true>(
   options: Options<
     {
       body?: never;
@@ -40,13 +40,13 @@ export function carparkGetOverview<ThrowOnError extends boolean = true>(
     },
     ThrowOnError
   > = {}
-): Unwrappable<RequestResult<CarparkGetOverviewResponses, ThrowOnError>> {
+): Unwrappable<RequestResult<CarparkListCarParksResponses, ThrowOnError>> {
   const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap<RequestResult<CarparkGetOverviewResponses, ThrowOnError>>(
-    apiClient<CarparkGetOverviewResponses, ThrowOnError>({
+  return withUnwrap<RequestResult<CarparkListCarParksResponses, ThrowOnError>>(
+    apiClient<CarparkListCarParksResponses, ThrowOnError>({
       method: "GET",
-      url: "/api/v1/carpark/org/overview",
+      url: "/api/v1/carpark/org/car-parks",
       security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),

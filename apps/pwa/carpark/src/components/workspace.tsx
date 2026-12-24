@@ -1,14 +1,38 @@
 "use client";
 
-import type { CarparkOverview } from "@barrelsgd/api-client";
-import { useCallback, useEffect, useState } from "react";
-import { Empty, Loading, ProblemNotice } from "@/components/notice";
+import type {
+  CarparkFullness,
+  CarparkStaffList,
+  CarparkStaffView,
+} from "@barrelsgd/api-client";
+import { Sheet } from "@barrelsgd/pwa-kit/components/sheet";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CardState } from "@/components/car-park-card";
+import { CarParkCard } from "@/components/car-park-card";
+import { CarParkForm } from "@/components/car-park-form";
+import {
+  Empty,
+  Loading,
+  ProblemNotice,
+  SECONDARY_BUTTON,
+} from "@/components/notice";
 import type { Problem } from "@/lib/problems";
-import type { BusinessChoice } from "@/lib/product-api";
-import { getOverview } from "@/lib/product-api";
+import type { BusinessChoice, CarParkDetails } from "@/lib/product-api";
+import { listCarParks, recordFullness, saveCarPark } from "@/lib/product-api";
 import type { AppSession } from "@/lib/session";
 
-/** One business's Barrels Parking. The first screen: replace it with the app's own. */
+/** Colleagues record too, and "10 minutes ago" moves on. */
+const REFRESH_MS = 60_000;
+
+/** `existing: null`: a new car park. Kept while the sheet slides away. */
+interface Editing {
+  readonly existing: CarparkStaffView | null;
+  readonly open: boolean;
+}
+
+const CLOSED: Editing = { existing: null, open: false };
+
+/** One business's car parks: how full each is, one tap to change it. */
 export function Workspace({
   business,
   onSessionEnded,
@@ -18,15 +42,25 @@ export function Workspace({
   readonly onSessionEnded: () => void;
   readonly session: AppSession;
 }) {
-  const [overview, setOverview] = useState<CarparkOverview | null>(null);
+  const [list, setList] = useState<CarparkStaffList | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [cards, setCards] = useState<Readonly<Record<string, CardState>>>({});
+  const [editing, setEditing] = useState<Editing>(CLOSED);
+  const [now, setNow] = useState(() => Date.now());
+  // Goes up with every change made here, so a list asked for before a change, or
+  // while one is on its way, never puts the old answer back.
+  const changes = useRef(0);
 
   const load = useCallback(async () => {
-    setProblem(null);
-    setOverview(null);
-    const outcome = await getOverview(session, business.id);
+    const before = changes.current;
+    const outcome = await listCarParks(session, business.id);
+    if (before !== changes.current) {
+      return;
+    }
+    setNow(Date.now());
     if (outcome.ok) {
-      setOverview(outcome.value);
+      setProblem(null);
+      setList(outcome.value);
     } else if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
     } else {
@@ -35,21 +69,132 @@ export function Workspace({
   }, [session, business.id, onSessionEnded]);
 
   useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+      }
+    };
     void load();
+    const timer = window.setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load]);
 
-  if (problem) {
-    return <ProblemNotice onRetry={() => void load()} problem={problem} />;
+  function setCard(id: string, state: CardState | null) {
+    setCards(({ [id]: _, ...others }) =>
+      state ? { ...others, [id]: state } : others
+    );
   }
-  if (overview === null) {
-    return <Loading what="your records" />;
+
+  async function record(park: CarparkStaffView, level: CarparkFullness) {
+    changes.current += 1;
+    setCard(park.id, { kind: "saving", level });
+    const outcome = await recordFullness(session, business.id, park.id, level);
+    changes.current += 1;
+    setNow(Date.now());
+    if (outcome.ok) {
+      setCard(park.id, null);
+      setList((held) => held && replaced(held, outcome.value));
+    } else if (outcome.problem.kind === "session-ended") {
+      onSessionEnded();
+    } else {
+      setCard(park.id, { kind: "failed", problem: outcome.problem });
+    }
+  }
+
+  const closeForm = () => setEditing((held) => ({ ...held, open: false }));
+
+  async function save(
+    details: CarParkDetails,
+    existing: CarparkStaffView | null
+  ): Promise<Problem | null> {
+    const outcome = await saveCarPark(session, business.id, details, existing);
+    if (outcome.ok) {
+      closeForm();
+      changes.current += 1;
+      void load();
+      return null;
+    }
+    if (outcome.problem.kind === "session-ended") {
+      onSessionEnded();
+    }
+    return outcome.problem;
+  }
+
+  if (list === null) {
+    return problem ? (
+      <ProblemNotice onRetry={() => void load()} problem={problem} />
+    ) : (
+      <Loading what="the car parks" />
+    );
   }
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight break-words">
-        {overview.organisation_name}
+        {business.name}
       </h1>
-      <Empty>Nothing here yet. This app is being built.</Empty>
+      {problem ? (
+        <>
+          <p>This list may be out of date.</p>
+          <ProblemNotice onRetry={() => void load()} problem={problem} />
+        </>
+      ) : null}
+      {list.car_parks.length === 0 ? (
+        <Empty>
+          {list.can_create
+            ? "There are no car parks yet. Add the first one."
+            : "There are no car parks yet. Ask the person who manages parking to add one."}
+        </Empty>
+      ) : null}
+      <div className="grid gap-4 md:grid-cols-2">
+        {list.car_parks.map((park) => (
+          <CarParkCard
+            canRecord={list.can_record}
+            key={park.id}
+            now={now}
+            onChange={
+              list.can_update
+                ? () => setEditing({ existing: park, open: true })
+                : null
+            }
+            onRecord={(level) => void record(park, level)}
+            park={park}
+            state={cards[park.id] ?? null}
+          />
+        ))}
+      </div>
+      {list.can_create ? (
+        <button
+          className={SECONDARY_BUTTON}
+          onClick={() => setEditing({ existing: null, open: true })}
+          type="button"
+        >
+          Add a car park
+        </button>
+      ) : null}
+      <Sheet
+        onClose={closeForm}
+        open={editing.open}
+        title={editing.existing ? "Change car park" : "Add a car park"}
+      >
+        <CarParkForm
+          existing={editing.existing}
+          onSave={(details) => save(details, editing.existing)}
+        />
+      </Sheet>
     </section>
   );
+}
+
+function replaced(
+  list: CarparkStaffList,
+  park: CarparkStaffView
+): CarparkStaffList {
+  return {
+    ...list,
+    car_parks: list.car_parks.map((one) => (one.id === park.id ? park : one)),
+  };
 }

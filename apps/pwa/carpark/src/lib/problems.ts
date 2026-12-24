@@ -23,7 +23,7 @@ export type Problem =
   | { readonly kind: "forbidden" }
   | { readonly kind: "no-access" }
   | { readonly kind: "not-found" }
-  | { readonly kind: "conflict" }
+  | { readonly kind: "conflict"; readonly detail: string }
   | { readonly kind: "invalid" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
@@ -100,7 +100,7 @@ export function problemOf(
       case 404:
         return { kind: "not-found" };
       case 409:
-        return { kind: "conflict" };
+        return { kind: "conflict", detail: detailOf(error.data) };
       case 422:
         return { kind: "invalid" };
       case 429:
@@ -153,11 +153,14 @@ export function problemMessage(problem: Problem): string {
     case "no-access":
       return "This account doesn't have access to Barrels Parking yet. Ask the business owner to add you.";
     case "forbidden":
-      return "Your role does not allow this. Ask the business owner.";
+      return "Your role does not allow this. Ask the person who manages parking.";
     case "not-found":
-      return "That business or list is not available.";
+      return "That car park or business is not available any more.";
     case "conflict":
-      return "That was already saved by someone else. Reload to see it.";
+      return (
+        problem.detail ||
+        "That was already saved by someone else. Reload to see it."
+      );
     case "invalid":
       return "The app could not accept that entry. Check the numbers and try again.";
     case "session-ended":

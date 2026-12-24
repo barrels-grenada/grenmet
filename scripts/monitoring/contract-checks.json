@@ -463,7 +463,7 @@
         "reason": "new product, not reviewed for the nightly sweep yet"
       },
       {
-        "path": "/api/v1/carpark/org/overview",
+        "path": "/api/v1/carpark/org/car-parks",
         "reason": "new product, not reviewed for the nightly sweep yet"
       },
       {

@@ -22,7 +22,7 @@ vi.mock("@/env", () => ({
 
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const ORGS = "GET /api/v1/carpark/me/organisations";
-const OVERVIEW = "GET /api/v1/carpark/org/overview";
+const LIST = "GET /api/v1/carpark/org/car-parks";
 const RE_BUSINESS = /Harbour Business/u;
 const RE_ENDED = /session has ended/u;
 const BUSINESS = {
@@ -30,15 +30,17 @@ const BUSINESS = {
   name: "Harbour Business",
   role: "owner",
 };
+const NO_CAR_PARKS = {
+  can_create: false,
+  can_record: true,
+  can_update: false,
+  car_parks: [],
+};
 
 function routes(overrides: Routes = {}) {
   return routeFetch({
     [ORGS]: () => json(200, [BUSINESS]),
-    [OVERVIEW]: () =>
-      json(200, {
-        organisation_id: BUSINESS.id,
-        organisation_name: BUSINESS.name,
-      }),
+    [LIST]: () => json(200, NO_CAR_PARKS),
     [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
     ...overrides,
   });
@@ -73,12 +75,9 @@ describe("Barrels Parking", () => {
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     const asked: (string | null)[] = [];
     routes({
-      [OVERVIEW]: (request) => {
+      [LIST]: (request) => {
         asked.push(request.headers.get("X-Barrels-Organisation"));
-        return json(200, {
-          organisation_id: BUSINESS.id,
-          organisation_name: BUSINESS.name,
-        });
+        return json(200, NO_CAR_PARKS);
       },
     });
     render(<ProductApp />);
@@ -94,14 +93,11 @@ describe("Barrels Parking", () => {
     window.localStorage.setItem(BUSINESS_STORAGE_KEY, BUSINESS.id);
     let tries = 0;
     routes({
-      [OVERVIEW]: () => {
+      [LIST]: () => {
         tries += 1;
         return tries === 1
           ? json(403, { detail: "no" })
-          : json(200, {
-              organisation_id: BUSINESS.id,
-              organisation_name: BUSINESS.name,
-            });
+          : json(200, NO_CAR_PARKS);
       },
     });
     render(<ProductApp />);

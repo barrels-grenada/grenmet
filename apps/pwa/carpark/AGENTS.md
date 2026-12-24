@@ -7,8 +7,14 @@ public address: `https://park.barrels.gd`. API: `apps/api/fastapi/src/carpark/AG
 
 ## What exists
 
-- Sign in at auth.barrels.gd (ADR-0086, PKCE, no secret), choose a business, first
-  screen (`src/components/workspace.tsx`), sign out.
+- Sign in at auth.barrels.gd (ADR-0086, PKCE, no secret), choose a business, sign out.
+- The car parks (`src/components/workspace.tsx`): one tap records how full one is
+  (`car-park-card.tsx`); a manager adds or changes one (`car-park-form.tsx`).
+- The list is asked for again every minute and when the app comes back to the front. An
+  answer that was asked for before a change made here is dropped (`changes` in
+  `workspace.tsx`), or it would put the old state back.
+- A tap that is not saved goes back to the last saved state and says so. Nothing is kept
+  to send later: "full" sent an hour late would be wrong.
 - The session rules, a second sign-in on a shared phone included, are in the kit
   (`docs/web/phone-sign-in-session.md`); `src/lib/session.ts` adds the app's name and
   API calls. `src/lib/problems.ts` and `src/components/product-app.tsx` are copies of

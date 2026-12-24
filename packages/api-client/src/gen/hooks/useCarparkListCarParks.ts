@@ -12,12 +12,12 @@ import type {
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
-import { carparkGetOverview } from "../clients/carparkGetOverview.js";
+import { carparkListCarParks } from "../clients/carparkListCarParks.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { CarparkOverview } from "../models/CarparkOverview.js";
+import type { CarparkStaffList } from "../models/CarparkStaffList.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-type CarparkGetOverviewOptions = {
+type CarparkListCarParksOptions = {
   body?: never;
   path?: never;
   query?: never;
@@ -26,18 +26,18 @@ type CarparkGetOverviewOptions = {
   };
 };
 
-export const carparkGetOverviewQueryKey = ({
+export const carparkListCarParksQueryKey = ({
   headers,
-}: Omit<CarparkGetOverviewOptions, "headers"> & {
-  headers?: CarparkGetOverviewOptions["headers"];
-} = {}) => [{ url: "/api/v1/carpark/org/overview" }] as const;
+}: Omit<CarparkListCarParksOptions, "headers"> & {
+  headers?: CarparkListCarParksOptions["headers"];
+} = {}) => [{ url: "/api/v1/carpark/org/car-parks" }] as const;
 
-export type CarparkGetOverviewQueryKey = ReturnType<
-  typeof carparkGetOverviewQueryKey
+export type CarparkListCarParksQueryKey = ReturnType<
+  typeof carparkListCarParksQueryKey
 >;
 
-export function carparkGetOverviewQueryOptions(
-  { headers }: CarparkGetOverviewOptions = {},
+export function carparkListCarParksQueryOptions(
+  { headers }: CarparkListCarParksOptions = {},
   config: Partial<
     Omit<
       RequestConfig,
@@ -45,18 +45,18 @@ export function carparkGetOverviewQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = carparkGetOverviewQueryKey({ headers });
+  const queryKey = carparkListCarParksQueryKey({ headers });
   return queryOptions<
-    CarparkOverview,
+    CarparkStaffList,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CarparkOverview,
+    CarparkStaffList,
     typeof queryKey
   >({
     queryKey,
     queryFn: async ({ signal }) => {
-      return carparkGetOverview({
+      return carparkListCarParks({
         ...config,
         headers,
         signal: config.signal ?? signal,
@@ -67,26 +67,26 @@ export function carparkGetOverviewQueryOptions(
 }
 
 /**
- * `GET /api/v1/carpark/org/overview`
- * @description The first screen for the organisation the request acts for.
- * @summary Read the Barrels Parking overview
+ * `GET /api/v1/carpark/org/car-parks`
+ * @description Every car park of the organisation with its last record, those in use first, and what the caller may do.
+ * @summary List the car parks
  */
-export function useCarparkGetOverview<
-  TData = CarparkOverview,
-  TQueryData = CarparkOverview,
-  TQueryKey extends QueryKey = CarparkGetOverviewQueryKey,
+export function useCarparkListCarParks<
+  TData = CarparkStaffList,
+  TQueryData = CarparkStaffList,
+  TQueryKey extends QueryKey = CarparkListCarParksQueryKey,
 >(
   {
     headers,
   }: {
     headers?:
-      | CarparkGetOverviewOptions["headers"]
-      | (() => CarparkGetOverviewOptions["headers"]);
+      | CarparkListCarParksOptions["headers"]
+      | (() => CarparkListCarParksOptions["headers"]);
   } = {},
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CarparkOverview,
+        CarparkStaffList,
         ResponseErrorConfig<
           ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
@@ -115,11 +115,11 @@ export function useCarparkGetOverview<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? carparkGetOverviewQueryKey(resolvedParams);
+    resolvedOptions?.queryKey ?? carparkListCarParksQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
-      ...carparkGetOverviewQueryOptions(resolvedParams, config),
+      ...carparkListCarParksQueryOptions(resolvedParams, config),
       ...resolvedOptions,
       queryKey,
     } as unknown as QueryObserverOptions,

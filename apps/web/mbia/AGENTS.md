@@ -96,6 +96,13 @@ the API which kinds are open first: a closed kind is never offered, so do not li
 from content pages before the airport has opened it. A form renders only after that answer, so
 nothing can be sent before the page is ready. Assistance asks for the kind of help only.
 
+## Car parks
+
+`/travel/parking-at-mbia` shows how full the car parks are (`src/components/car-park-status.tsx`,
+`src/lib/car-parks-api.ts`) above its MDX text. It shows nothing while loading, when the API
+answers 404 (the airport does not have Barrels Parking) or an empty list, and after a failure:
+an old answer must not look new. The rates in the MDX are the airport's own text.
+
 ## Static export
 
 `output: "export"` writes `out/`. `/runtime-env.js` is a static file: `serve-out.mjs` writes

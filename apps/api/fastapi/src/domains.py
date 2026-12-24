@@ -331,6 +331,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "requests.requests",
     "carpark.me",
     "carpark.org",
+    "carpark.public",
 )
 
 

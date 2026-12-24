@@ -28,7 +28,10 @@ describe("problemOf", () => {
     expect(problemOf(httpError(401), "t")).toEqual({ kind: "session-ended" });
     expect(problemOf(httpError(403), "t")).toEqual({ kind: "forbidden" });
     expect(problemOf(httpError(404), "t")).toEqual({ kind: "not-found" });
-    expect(problemOf(httpError(409), "t")).toEqual({ kind: "conflict" });
+    expect(problemOf(httpError(409), "t")).toEqual({
+      detail: "",
+      kind: "conflict",
+    });
     expect(problemOf(httpError(422), "t")).toEqual({ kind: "invalid" });
   });
 

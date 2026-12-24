@@ -5,22 +5,30 @@ Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.p
 
 from src.domain_manifest import Domain, Mount, PermissionDef
 
+
+def _key(key: str, what: str) -> PermissionDef:
+    return PermissionDef(
+        key, f"Barrels Parking: {what}", binding="organisation", entitlement="carpark"
+    )
+
+
 DOMAIN = Domain(
     name="carpark",
     mounts=(
         Mount("carpark.me", "src.carpark.router:me_router"),
         Mount("carpark.org", "src.carpark.router:org_router"),
+        Mount("carpark.public", "src.carpark.router:public_router"),
     ),
     schemas=("carpark",),
-    # The first table comes with models.py: model_modules=("src.carpark.models",).
+    model_modules=("src.carpark.models",),
+    registrations=("src.carpark.audit",),
     permissions=(
         # Sign-in to apps/pwa/carpark; held through carpark-member.
         PermissionDef("app.carpark.access", "Sign in to the Barrels Parking app"),
-        PermissionDef(
-            "carpark.records.read",
-            "Barrels Parking: read the organisation's records",
-            binding="organisation",
-            entitlement="carpark",
-        ),
+        _key("carpark.car_parks.read", "see the car parks and how full they are"),
+        _key("carpark.car_parks.create", "add a car park"),
+        _key("carpark.car_parks.update", "change a car park or show it to the public"),
+        _key("carpark.fullness.record", "record how full a car park is"),
+        _key("carpark.team.manage", "give members parking roles you hold yourself"),
     ),
 )

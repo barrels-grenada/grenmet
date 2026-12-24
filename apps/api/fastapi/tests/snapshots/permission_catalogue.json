@@ -1016,13 +1016,45 @@
       "audit_reads": false,
       "description": "Register, change and disable CAP webhooks"
     },
-    "carpark.records.read": {
+    "carpark.car_parks.create": {
       "binding": "organisation",
       "entitlement": "carpark",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Barrels Parking: read the organisation's records"
+      "description": "Barrels Parking: add a car park"
+    },
+    "carpark.car_parks.read": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: see the car parks and how full they are"
+    },
+    "carpark.car_parks.update": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: change a car park or show it to the public"
+    },
+    "carpark.fullness.record": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: record how full a car park is"
+    },
+    "carpark.team.manage": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: give members parking roles you hold yourself"
     },
     "cms.access.assign": {
       "binding": "global",

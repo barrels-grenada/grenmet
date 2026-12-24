@@ -4253,6 +4253,12 @@ explicit membership grants (given by an owner with a two-step session) and priva
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
 
+## Barrels Parking
+
+See the [Barrels Parking reference](carpark-reference.md) for `/api/v1/carpark`. The public
+route answers `level: null` when no record is younger than two hours: show "not known",
+never the last level.
+
 ## Airport passes (ADR-0067, issue #1888)
 
 [Pass applications, security checks and visitors](passes-reference.md) use

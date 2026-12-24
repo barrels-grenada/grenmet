@@ -142859,14 +142859,14 @@
         ]
       }
     },
-    "/api/v1/carpark/org/overview": {
+    "/api/v1/carpark/org/car-parks": {
       "get": {
         "tags": [
           "carpark"
         ],
-        "summary": "Read the Barrels Parking overview",
-        "description": "The first screen for the organisation the request acts for.",
-        "operationId": "carparkGetOverview",
+        "summary": "List the car parks",
+        "description": "Every car park of the organisation with its last record, those in use first, and what the caller may do.",
+        "operationId": "carparkListCarParks",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -142898,7 +142898,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CarparkOverview"
+                  "$ref": "#/components/schemas/CarparkStaffList"
                 }
               }
             }
@@ -142949,6 +142949,447 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "carpark"
+        ],
+        "summary": "Add a car park",
+        "description": "Not shown to the public unless `is_public` is true.",
+        "operationId": "carparkCreateCarPark",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the carpark app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the carpark app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarparkInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkStaffView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpark/org/car-parks/{car_park_id}": {
+      "put": {
+        "tags": [
+          "carpark"
+        ],
+        "summary": "Change a car park",
+        "description": "Replaces its details. Send the `revision` that was read: 409 when somebody else changed it since.",
+        "operationId": "carparkUpdateCarPark",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "car_park_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Car Park Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the carpark app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the carpark app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarparkUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkStaffView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpark/org/car-parks/{car_park_id}/fullness": {
+      "post": {
+        "tags": [
+          "carpark"
+        ],
+        "summary": "Record how full a car park is",
+        "description": "Adds a record with the server's time; earlier ones stay. 409 when the car park is not in use.",
+        "operationId": "carparkRecordFullness",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "car_park_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Car Park Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the carpark app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the carpark app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarparkFullnessInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkStaffView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpark/public/{site_key}/car-parks": {
+      "get": {
+        "tags": [
+          "carpark"
+        ],
+        "summary": "How full a site's car parks are",
+        "description": "The car parks the organisation shows to the public. `level` is null when there is no record from the last two hours. 404 when the site is unknown or its organisation does not have Barrels Parking.",
+        "operationId": "carparkListPublicCarParks",
+        "parameters": [
+          {
+            "name": "site_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "Site Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkVisitorList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Carparklistpubliccarparks"
                 }
               }
             }
@@ -163283,6 +163724,76 @@
         "type": "object",
         "title": "Captions"
       },
+      "CarparkFullness": {
+        "type": "string",
+        "enum": [
+          "spaces",
+          "nearly_full",
+          "full",
+          "closed"
+        ],
+        "title": "CarparkFullness"
+      },
+      "CarparkFullnessInput": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/CarparkFullness"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level"
+        ],
+        "title": "CarparkFullnessInput"
+      },
+      "CarparkInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Place",
+            "description": "Where it is, in words a visitor understands."
+          },
+          "space_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Space Count",
+            "description": "Null when nobody has counted."
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use",
+            "default": true
+          },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public",
+            "description": "Show it on the organisation's public site.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "place"
+        ],
+        "title": "CarparkInput"
+      },
       "CarparkMyOrganisation": {
         "properties": {
           "id": {
@@ -163306,24 +163817,244 @@
         "title": "CarparkMyOrganisation",
         "description": "An organisation the caller belongs to that has Barrels Parking (the picker)."
       },
-      "CarparkOverview": {
+      "CarparkStaffList": {
         "properties": {
-          "organisation_id": {
-            "type": "string",
-            "title": "Organisation Id"
+          "car_parks": {
+            "items": {
+              "$ref": "#/components/schemas/CarparkStaffView"
+            },
+            "type": "array",
+            "title": "Car Parks"
           },
-          "organisation_name": {
-            "type": "string",
-            "title": "Organisation Name"
+          "can_record": {
+            "type": "boolean",
+            "title": "Can Record"
+          },
+          "can_create": {
+            "type": "boolean",
+            "title": "Can Create"
+          },
+          "can_update": {
+            "type": "boolean",
+            "title": "Can Update"
           }
         },
         "type": "object",
         "required": [
-          "organisation_id",
-          "organisation_name"
+          "car_parks",
+          "can_record",
+          "can_create",
+          "can_update"
         ],
-        "title": "CarparkOverview",
-        "description": "The first screen."
+        "title": "CarparkStaffList"
+      },
+      "CarparkStaffView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "space_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Space Count"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use"
+          },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarparkFullness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last record, however old. Null when there is none."
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current",
+            "description": "False when the last record is too old to tell a visitor."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "place",
+          "space_count",
+          "in_use",
+          "is_public",
+          "revision",
+          "level",
+          "recorded_at",
+          "is_current"
+        ],
+        "title": "CarparkStaffView"
+      },
+      "CarparkUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Place",
+            "description": "Where it is, in words a visitor understands."
+          },
+          "space_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Space Count",
+            "description": "Null when nobody has counted."
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use"
+          },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public",
+            "description": "Show it on the organisation's public site."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision",
+            "description": "The revision that was read."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "place",
+          "in_use",
+          "is_public",
+          "revision"
+        ],
+        "title": "CarparkUpdate"
+      },
+      "CarparkVisitorList": {
+        "properties": {
+          "car_parks": {
+            "items": {
+              "$ref": "#/components/schemas/CarparkVisitorView"
+            },
+            "type": "array",
+            "title": "Car Parks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "car_parks"
+        ],
+        "title": "CarparkVisitorList"
+      },
+      "CarparkVisitorView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "space_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Space Count"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarparkFullness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there is no record from the last two hours."
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "place",
+          "space_count",
+          "level",
+          "recorded_at"
+        ],
+        "title": "CarparkVisitorView"
       },
       "CaseAccess": {
         "properties": {
@@ -245768,7 +246499,7 @@
   "tags": [
     {
       "name": "carpark",
-      "description": "Barrels Parking: an organisation's own records (carpark entitlement, organisation-bound keys)."
+      "description": "Barrels Parking: an organisation's car parks and how full they are (carpark entitlement, organisation-bound keys), and what its public site shows."
     },
     {
       "name": "fleet",

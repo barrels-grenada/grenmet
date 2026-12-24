@@ -15,7 +15,7 @@ from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 
 ORGANISATIONS = "/api/v1/carpark/me/organisations"
-OVERVIEW = "/api/v1/carpark/org/overview"
+CAR_PARKS = "/api/v1/carpark/org/car-parks"
 
 
 def app_headers(user: User, app: str, organisation_id: str | None = None):
@@ -53,25 +53,6 @@ async def test_an_app_session_lists_only_organisations_with_the_product(
     assert response.json() == [{"id": ours.id, "name": "With it", "role": "owner"}]
 
 
-async def test_an_owner_reads_the_overview_from_the_app_and_the_account(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    user = await user_with_role(db_async, "carpark-member")
-    org = await make_org(
-        db_async,
-        "With it",
-        members=((user, MembershipRole.OWNER),),
-        apps=("carpark",),
-    )
-    for headers in (app_headers(user, "carpark", org.id), headers_for(user, org.id)):
-        response = await async_client.get(OVERVIEW, headers=headers)
-        assert response.status_code == 200, response.text
-        assert response.json() == {
-            "organisation_id": org.id,
-            "organisation_name": "With it",
-        }
-
-
 async def test_everybody_else_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -89,7 +70,7 @@ async def test_everybody_else_is_refused(
     )
 
     async def status(headers: dict[str, str]) -> int:
-        return (await async_client.get(OVERVIEW, headers=headers)).status_code
+        return (await async_client.get(CAR_PARKS, headers=headers)).status_code
 
     assert await status({}) == 401
     for headers in ({}, app_headers(owner, "salesbus")):

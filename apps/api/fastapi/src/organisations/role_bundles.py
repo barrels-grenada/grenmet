@@ -499,6 +499,18 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
             {"requests.people.export", "requests.people.erase"}
         ),
         "requests-team": frozenset({"requests.team.manage"}),
+        # Barrels Parking: who walks the car parks, and who looks after the list.
+        "carpark-attendant": frozenset(
+            {"carpark.car_parks.read", "carpark.fullness.record"}
+        ),
+        "carpark-manager": frozenset(
+            {
+                "carpark.car_parks.read",
+                "carpark.car_parks.create",
+                "carpark.car_parks.update",
+            }
+        ),
+        "carpark-team": frozenset({"carpark.team.manage"}),
         # Aviation met (ADR-0079). Forecasters draft, issue, cancel and amend; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
@@ -997,6 +1009,18 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "requests-team": (
             "Requests team manager",
             "Give members requests roles they hold themselves.",
+        ),
+        "carpark-attendant": (
+            "Car park attendant",
+            "See the car parks and record how full each one is.",
+        ),
+        "carpark-manager": (
+            "Car park manager",
+            "Add and change car parks and choose which ones the public sees.",
+        ),
+        "carpark-team": (
+            "Parking team manager",
+            "Give members parking roles they hold themselves.",
         ),
         "aviationmet-forecaster": (
             "Met forecaster",

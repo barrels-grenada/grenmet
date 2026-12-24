@@ -1,12 +1,21 @@
 // The Barrels Parking calls. Every answer must match the generated schema before a
 // screen shows it. The business is named in X-Barrels-Organisation.
 
-import type { CarparkOverview } from "@barrelsgd/api-client";
+import type {
+  CarparkFullness,
+  CarparkInput,
+  CarparkStaffList,
+  CarparkStaffView,
+} from "@barrelsgd/api-client";
 import {
-  carparkGetOverview,
-  carparkGetOverviewResponseSchema,
+  carparkCreateCarPark,
+  carparkListCarParks,
   carparkListMyOrganisations,
   carparkListMyOrganisationsResponseSchema,
+  carparkRecordFullness,
+  carparkStaffListSchema,
+  carparkStaffViewSchema,
+  carparkUpdateCarPark,
 } from "@barrelsgd/api-client";
 import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import type { Outcome } from "@/lib/problems";
@@ -88,25 +97,82 @@ export async function listBusinesses(
   }
 }
 
-/** The first screen's answer for one business. */
-export async function getOverview(
+interface Schema<T> {
+  readonly safeParse: (
+    data: unknown
+  ) =>
+    | { readonly success: true; readonly data: T }
+    | { readonly success: false };
+}
+
+/** One call for one business, checked against its generated schema. */
+async function ask<T>(
   session: AppSession,
-  businessId: string
-): Promise<Outcome<CarparkOverview>> {
+  area: string,
+  schema: Schema<T>,
+  run: () => Promise<{ readonly data: unknown }>
+): Promise<Outcome<T>> {
   try {
-    const data = await session.call(async () => {
-      const response = await carparkGetOverview({
-        headers: { "X-Barrels-Organisation": businessId },
-        signal: signal(),
-      });
-      return response.data;
-    });
-    const parsed = carparkGetOverviewResponseSchema.safeParse(data);
+    const data = await session.call(async () => (await run()).data);
+    const parsed = schema.safeParse(data);
     if (!parsed.success) {
       throw invalidResponse();
     }
     return { ok: true, value: parsed.data };
   } catch (error) {
-    return failed(error, "carpark-overview");
+    return failed(error, area);
   }
+}
+
+const acting = (businessId: string) => ({
+  "X-Barrels-Organisation": businessId,
+});
+
+/** The car parks, how full each was last, and what this person may do. */
+export function listCarParks(
+  session: AppSession,
+  businessId: string
+): Promise<Outcome<CarparkStaffList>> {
+  return ask(session, "carpark-list", carparkStaffListSchema, () =>
+    carparkListCarParks({ headers: acting(businessId), signal: signal() })
+  );
+}
+
+export function recordFullness(
+  session: AppSession,
+  businessId: string,
+  carParkId: string,
+  level: CarparkFullness
+): Promise<Outcome<CarparkStaffView>> {
+  return ask(session, "carpark-record", carparkStaffViewSchema, () =>
+    carparkRecordFullness({
+      body: { level },
+      headers: acting(businessId),
+      path: { car_park_id: carParkId },
+      signal: signal(),
+    })
+  );
+}
+
+/** What the form holds. Every field is sent, so nothing is switched by leaving it out. */
+export type CarParkDetails = Required<CarparkInput>;
+
+/** Adds a car park, or changes `existing` as it was read. */
+export function saveCarPark(
+  session: AppSession,
+  businessId: string,
+  details: CarParkDetails,
+  existing: CarparkStaffView | null
+): Promise<Outcome<CarparkStaffView>> {
+  const headers = acting(businessId);
+  return ask(session, "carpark-save", carparkStaffViewSchema, () =>
+    existing
+      ? carparkUpdateCarPark({
+          body: { ...details, revision: existing.revision },
+          headers,
+          path: { car_park_id: existing.id },
+          signal: signal(),
+        })
+      : carparkCreateCarPark({ body: details, headers, signal: signal() })
+  );
 }

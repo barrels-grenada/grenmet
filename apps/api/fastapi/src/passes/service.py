@@ -166,7 +166,14 @@ async def _previous(
         PassAction.CHANGE_DETAILS: (PassStatus.ISSUED,),
         PassAction.RENEWAL: (PassStatus.ISSUED, PassStatus.EXPIRED),
     }
-    if PassStatus(row.status) not in allowed[PassAction(action)]:
+    # A card handed in after its last day is renewed like any other that ended.
+    ended = (
+        action == PassAction.RENEWAL
+        and row.status == PassStatus.RETURNED
+        and row.valid_to is not None
+        and row.valid_to < local_today()
+    )
+    if not ended and PassStatus(row.status) not in allowed[PassAction(action)]:
         raise PassConflict("The previous pass is not eligible")
     return row
 
@@ -465,7 +472,10 @@ async def search(
             )
         query = query.where(or_(false(), *tasks))
     if filters.to_collect:
-        query = query.where(AccessPass.status == PassStatus.ISSUED, _left())
+        # A card past its last day is still with the person who left.
+        query = query.where(
+            AccessPass.status.in_((PassStatus.ISSUED, PassStatus.EXPIRED)), _left()
+        )
     if filters.status:
         query = query.where(AccessPass.status == filters.status.value)
     if filters.expiring_days is not None:

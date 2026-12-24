@@ -188,7 +188,12 @@ describe("saving the daily report", () => {
 
 describe("changing an action", () => {
   it.each([
-    [{ change: "start" }, "POST", "/start", undefined],
+    [
+      { change: "start", version: VERSION },
+      "POST",
+      "/start",
+      { expected_updated_at: VERSION },
+    ],
     [
       { change: "drop", reason: "Not needed", version: VERSION },
       "POST",
@@ -274,7 +279,10 @@ describe("changing an action", () => {
   });
 
   it("refuses an id that is not one", async () => {
-    const result = await changeAction("tok", "gaa", "..", { change: "start" });
+    const result = await changeAction("tok", "gaa", "..", {
+      change: "start",
+      version: VERSION,
+    });
     expect(result.kind).toBe("failed");
     expect(request).not.toHaveBeenCalled();
   });

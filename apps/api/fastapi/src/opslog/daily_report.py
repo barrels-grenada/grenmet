@@ -559,8 +559,9 @@ async def _module_parts(
         elif section.read_key is not None and section.read_key not in held:
             part.note = "The person who prepares the report may not read this part."
         else:
+            stop = at.moment if section.until_now else at.stop
             found = await section.source(
-                session, at.organisation_id, at.airport, at.start, at.stop
+                session, at.organisation_id, at.airport, at.start, stop
             )
             part.read_key = section.read_key
             part.total = found.total

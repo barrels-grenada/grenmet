@@ -44388,7 +44388,7 @@
           "stores"
         ],
         "summary": "Change a draft budget request",
-        "description": "Replaces the content. Only the person who asks, and only while it is a draft.",
+        "description": "Replaces the content. Only the person who asks, and only while it is a draft. The body names the revision and round the caller was looking at: a draft that changed since answers 409.",
         "operationId": "storesUpdateBudgetRequest",
         "security": [
           {
@@ -44606,7 +44606,7 @@
           "stores"
         ],
         "summary": "Cancel a budget request before its first yes",
-        "description": "Only the person who asks, until someone has approved it in this round.",
+        "description": "Only the person who asks, until someone has approved it in this round. The body names the revision and round the caller was looking at: a request that changed since answers 409.",
         "operationId": "storesCancelBudgetRequest",
         "security": [
           {
@@ -44625,6 +44625,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetCancel"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -102517,7 +102527,7 @@
           "opslog"
         ],
         "summary": "Say that an action is started",
-        "description": "Repeating the call changes nothing.",
+        "description": "Repeating the call changes nothing. With `expected_updated_at` an action that changed in between is refused with 409.",
         "operationId": "opslogStartAction",
         "security": [
           {
@@ -102553,6 +102563,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsLogActionStart",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -113481,7 +113501,7 @@
           "workorders"
         ],
         "summary": "Tick or clear a checklist item",
-        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing.",
+        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing. With `opening` a tick made before the order was opened again is refused with 409.",
         "operationId": "workordersUpdateCheck",
         "security": [
           {
@@ -152723,6 +152743,27 @@
         ],
         "title": "BudgetBasis"
       },
+      "BudgetCancel": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "round"
+        ],
+        "title": "BudgetCancel",
+        "description": "Ends the request the caller was looking at."
+      },
       "BudgetCurrency": {
         "type": "string",
         "enum": [
@@ -153443,6 +153484,16 @@
             "maximum": 100000000000.0,
             "exclusiveMinimum": 0.0,
             "title": "Requested Amount Minor"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round"
           }
         },
         "type": "object",
@@ -153451,7 +153502,9 @@
           "item",
           "basis",
           "budgeted_amount_minor",
-          "requested_amount_minor"
+          "requested_amount_minor",
+          "revision",
+          "round"
         ],
         "title": "BudgetRequestUpdate",
         "description": "Replaces the content of a draft."
@@ -153569,7 +153622,7 @@
           "round"
         ],
         "title": "BudgetSubmit",
-        "description": "The draft the caller was looking at. A draft that changed since, or a submit\nsent again after the request came back for changes, answers 409."
+        "description": "Sends the draft the caller was looking at for decision."
       },
       "BufrOverrideRequest": {
         "properties": {
@@ -178446,6 +178499,19 @@
             ],
             "title": "Loan Id"
           },
+          "custody_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custody Id",
+            "description": "The movement that gave the key to its present holder"
+          },
           "offered_to": {
             "anyOf": [
               {
@@ -178547,6 +178613,7 @@
           "vehicle_id",
           "status",
           "loan_id",
+          "custody_id",
           "offered_to",
           "offered_at",
           "offer_id",
@@ -185580,6 +185647,25 @@
           "id"
         ],
         "title": "OpsLogActionSource"
+      },
+      "OpsLogActionStart": {
+        "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write."
+          }
+        },
+        "type": "object",
+        "title": "OpsLogActionStart"
       },
       "OpsLogActionUpdate": {
         "properties": {
@@ -220756,6 +220842,11 @@
             "type": "string",
             "format": "uuid",
             "title": "Loan Id"
+          },
+          "custody_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Custody Id"
           }
         },
         "additionalProperties": false,
@@ -220763,7 +220854,8 @@
         "required": [
           "client_key",
           "client_time",
-          "loan_id"
+          "loan_id",
+          "custody_id"
         ],
         "title": "TakeBack"
       },
@@ -234054,6 +234146,19 @@
           "done": {
             "type": "boolean",
             "title": "Done"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening",
+            "description": "`opening` of the order as the page showed it. A tick made before the order was opened again is refused with 409"
           }
         },
         "additionalProperties": false,
@@ -234576,6 +234681,11 @@
             ],
             "title": "Scheduled For"
           },
+          "opening": {
+            "type": "integer",
+            "title": "Opening",
+            "description": "1, and one more each time the order is opened again, which clears the checklist"
+          },
           "checks": {
             "items": {
               "$ref": "#/components/schemas/WorkOrderCheckPublic"
@@ -234626,6 +234736,7 @@
           "source_id",
           "schedule_id",
           "scheduled_for",
+          "opening",
           "checks",
           "lines",
           "history"

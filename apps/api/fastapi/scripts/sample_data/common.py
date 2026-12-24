@@ -24,14 +24,18 @@ if TYPE_CHECKING:
 
 ENABLE_VAR: Final = "SAMPLE_SEED_ENABLED"
 EMAIL_DOMAIN: Final = "example.com"
-#: Database servers a developer's own machine uses: itself, or the Compose service.
-LOCAL_SERVERS: Final = frozenset(
-    {"localhost", "127.0.0.1", "::1", "db", "host.docker.internal"}
+_LOOPBACK: Final = frozenset({"localhost", "127.0.0.1", "::1"})
+#: Database servers a developer's own machine uses: itself, or the local Compose
+#: container. Not ``db``: that is the name in the deployed stacks.
+LOCAL_SERVERS: Final = _LOOPBACK | {"grenmet-postgres", "host.docker.internal"}
+#: Address parts that a URL's query can replace, after they were checked.
+_OVERRIDES: Final = frozenset(
+    {"host", "hostaddr", "port", "service", "database", "dbname"}
 )
 _LOCK_ID: Final = 73190509
 
 #: Tables whose rows leave the system or reach a person: queued work, mail, bell
-#: notifications, warning deliveries and WMO sends.
+#: notifications, warning deliveries, social posts and WMO sends.
 OUTGOING_TABLES: Final = frozenset(
     {
         "outbox",
@@ -41,6 +45,7 @@ OUTGOING_TABLES: Final = frozenset(
         "notification_occurrence",
         "job_event",
         "eregister_send",
+        "content_distribution_delivery",
     }
 )
 
@@ -55,18 +60,31 @@ class OutgoingRefusedError(RuntimeError):
 
 @dataclass(frozen=True)
 class Database:
-    """One database the run would write to, by server and name (never a password)."""
+    """One database the run would write to, by address and name (never a password)."""
 
     label: str
     server: str
     name: str
+    port: int = 5432
+
+    @property
+    def address(self) -> tuple[str, int]:
+        server = "localhost" if self.server in _LOOPBACK else self.server
+        return server, self.port
 
 
 def database_of(label: str, url: str | None) -> Database | None:
     if not url:
         return None
     parsed = make_url(url)
-    return Database(label, parsed.host or "", parsed.database or "")
+    if _OVERRIDES & parsed.query.keys():
+        raise SampleSeedRefusedError(
+            f"Refusing to load sample data: the address of the {label} database names "
+            "its server or database a second time, after the '?'"
+        )
+    return Database(
+        label, parsed.host or "", parsed.database or "", parsed.port or 5432
+    )
 
 
 def check_allowed(
@@ -75,7 +93,10 @@ def check_allowed(
     """Raise unless this is local development, or staging with the flag set.
 
     Every database is checked, not only the main one: each has an address of its own.
+    Locally they must share one server: a deployed weather database has the same name as
+    a local one, so a tunnel to it would look local by itself.
     """
+    databases = list(databases)
     if environment not in ("local", "staging"):
         raise SampleSeedRefusedError(
             f"Refusing to load sample data: ENVIRONMENT is '{environment}', "
@@ -105,6 +126,11 @@ def check_allowed(
                 f"Refusing to load sample data: the {database.label} database "
                 f"'{database.name}' is not a local one"
             )
+    if len({database.address for database in databases}) > 1:
+        raise SampleSeedRefusedError(
+            "Refusing to load sample data: the databases are not all on the same "
+            "server and port"
+        )
 
 
 @dataclass
@@ -119,7 +145,8 @@ def forbid_outgoing(session: AsyncSession) -> None:
 
     The run stops with an error rather than sending: the samples are chosen so that
     nothing is queued, and this proves it on every run, also after the code it calls
-    has changed.
+    has changed. It does not see SQL written as text, nor a session of another database:
+    no service called here writes to one of these tables that way.
     """
 
     def refuse(name: str) -> None:

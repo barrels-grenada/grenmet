@@ -8,10 +8,10 @@ What keeps each kind inside the system:
   no reading at all, and leave the newest two days empty: those belong to the observers
   and to ``rehearse_observation_day.py``, which needs a day without any hour.
 * **Forecasts** are published, so the public site and GMS Pro have something to show.
-  The one mail that quotes a forecast is the daily newsletter, by its temperatures only,
-  without the SAMPLE mark. While that newsletter is switched on the forecasts are saved
-  as drafts. A forecast somebody else published for the same day is left to stand alone,
-  and so is somebody else's evening forecast for as long as it runs.
+  The one mail that quotes a forecast is the daily newsletter, and it leaves out every
+  forecast that starts with the SAMPLE mark (``src/forecasts/newsletter_source.py``). A
+  forecast somebody else published for the same day is left to stand alone. While
+  somebody else's evening forecast runs, no sample of today is published over it.
 * **Bulletins and the tropical outlook** are drafts.
 * **Warnings** are drafts with the CAP status Exercise. Publishing is what queues mail,
   push, webhook and WIS2 deliveries, and the seed never submits or publishes.
@@ -25,6 +25,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID, uuid5
 
+from pydantic import ValidationError
 from sqlalchemy import bindparam, select, text
 
 from scripts.rehearse_observation_day import STATION, made_up_hour
@@ -38,16 +39,15 @@ from src.eregister import entries
 from src.eregister.config import eregister_settings
 from src.eregister.schemas import RegisterObservationCreate
 from src.exceptions import AppException
-from src.feature_flags import service as flag_service
-from src.feature_flags.keys import NEWSLETTER_DIGEST
+from src.forecasts.newsletter_source import SAMPLE_MARK
 from src.hazard_library.levels import GmsColour, GmsProduct, severity_for
-from src.subscriptions.config import subscriptions_settings
 from src.utils.timezones import GRENADA
 from src.wxproducts import database as products_database
 from src.wxproducts import service as products_service
+from src.wxproducts import validation
 from src.wxproducts.config import wxproducts_settings
-from src.wxproducts.exceptions import ProductValidationError, RevisionConflict
-from src.wxproducts.schemas import ProductWriteAdapter
+from src.wxproducts.exceptions import RevisionConflict
+from src.wxproducts.schemas import ProductWrite, ProductWriteAdapter
 
 from .common import (
     Database,
@@ -65,7 +65,7 @@ if TYPE_CHECKING:
 
 #: Fixed, so the same item has the same id on every run and every machine.
 NAMESPACE: Final = UUID("5e1a2f0c-7d1b-4c57-9a3e-0d6a5b7c1e24")
-MARK: Final = "SAMPLE DATA, not real weather."
+MARK: Final = f"{SAMPLE_MARK}, not real weather."
 READING_NOTE: Final = "SAMPLE DATA: made-up values, not an observation."
 #: UTC days before today that get readings, oldest first; yesterday and the day before
 #: stay empty.
@@ -333,37 +333,31 @@ def _drafts(now: datetime) -> dict[str, dict[str, str]]:
     }
 
 
-async def _forecast_action(session: AsyncSession, result: SeedResult) -> str:
-    if not await flag_service.is_enabled_or(
-        session,
-        NEWSLETTER_DIGEST,
-        fallback=subscriptions_settings.NEWSLETTER_DIGEST_ENABLED,
-    ):
-        return "publish"
-    result.skipped.append(
-        "forecasts: saved as drafts, not published, because the daily newsletter is on "
-        "and would quote them"
-    )
-    return "draft"
-
-
 def read_evening(raw: str) -> dict[str, str]:
     """The values of one evening forecast from a private JSON file, marked as a sample.
 
-    Such a file may hold text the Met Service wrote, so it never enters the repository.
+    Such a file may hold text the Met Service wrote, so it never enters the repository
+    and no message repeats it. It is checked in full here, before anything is written.
     """
     try:
         values = json.loads(raw)
-    except ValueError as error:
-        raise SampleSeedRefusedError(
-            f"The evening file is not JSON: {error}"
-        ) from error
+    except ValueError:
+        raise SampleSeedRefusedError("The evening file is not JSON") from None
     if not isinstance(values, dict) or not all(
         isinstance(value, str) for value in values.values()
     ):
         raise SampleSeedRefusedError("The evening file must hold one object of texts")
     for key in ("summary", *(f"day{number}Weather" for number in range(1, 5))):
         values[key] = f"{MARK} {values.get(key, '').removeprefix(MARK).strip()}"
+    try:
+        complete = validation.normalize("evening", values, forecaster="Sample")
+        errors = validation.validate(_product("evening-file", "evening", complete))
+    except (ValidationError, ValueError) as error:
+        errors = [type(error).__name__]
+    if errors:
+        raise SampleSeedRefusedError(
+            f"The evening file is not a forecast that can be saved: {'; '.join(errors)}"
+        ) from None
     return values
 
 
@@ -371,27 +365,44 @@ async def seed_evening(
     session: AsyncSession, result: SeedResult, values: dict[str, str]
 ) -> None:
     """Add the evening forecast of a private file, under the sample account's byline."""
-    author = await _author(session, result)
     weather = products_database.create_session()
     if weather is None:
         raise SampleSeedRefusedError("WXPRODUCTS_DATABASE_URL is not set")
-    action = await _forecast_action(session, result)
+    now = datetime.now(UTC)
+    day = date.fromisoformat(values["issuedAt"][:10])
     async with weather:
-        try:
-            await _write(
-                weather,
-                author,
-                result,
-                kind="evening",
-                name=f"evening-file:{values.get('issuedAt', '')[:10]}",
-                values=values,
-                action=action,
-                advisories=await advisory_snapshot.capture(session, weather),
+        if await _published_by_others(
+            weather, "evening", day, now, own=_evenings(now) | _evening_files(now)
+        ):
+            result.skipped.append(
+                f"evening-file:{day}: another evening forecast is already published"
             )
-        except ProductValidationError as error:
-            raise SampleSeedRefusedError(
-                f"The evening file is not a forecast that can be saved: {error}"
-            ) from error
+            return
+        author = await _author(session, result)
+        await _write(
+            weather,
+            author,
+            result,
+            kind="evening",
+            name=f"evening-file:{day}",
+            values=values,
+            action="publish",
+            advisories=await advisory_snapshot.capture(session, weather),
+        )
+
+
+def _days(now: datetime) -> list[date]:
+    """The issue days whose evening forecast can still be running, and tomorrow."""
+    today = now.astimezone(GRENADA).date()
+    return [today - timedelta(days=back) for back in range(-1, 7)]
+
+
+def _evenings(now: datetime) -> set[UUID]:
+    return {sample_id(f"forecast:evening:{day}") for day in _days(now)}
+
+
+def _evening_files(now: datetime) -> set[UUID]:
+    return {sample_id(f"evening-file:{day}") for day in _days(now)}
 
 
 async def seed_products(
@@ -401,7 +412,6 @@ async def seed_products(
     if weather is None:
         result.skipped.append("forecasts: WXPRODUCTS_DATABASE_URL is not set")
         return
-    action = await _forecast_action(session, result)
     today = now.astimezone(GRENADA).date()
     # Yesterday's evening forecast covers the next four days, so the public site has a
     # full outlook at once and not only after 18:00.
@@ -409,8 +419,22 @@ async def seed_products(
     due += [(kind, today) for kind in ("marine-forecast", "morning", "midday")]
     due += [("evening", today)]
     async with weather:
+        real_evening = await _published_by_others(
+            weather, "evening", today, now, own=_evenings(now) | _evening_files(now)
+        )
         for kind, day in due:
-            if await _published_by_others(weather, kind, day, now):
+            if kind in ("morning", "midday") and real_evening:
+                result.skipped.append(
+                    f"forecast:{kind}:{day}: it would replace today in the evening "
+                    "forecast that is running"
+                )
+                continue
+            own = (
+                _evenings(now)
+                if kind == "evening"
+                else {sample_id(f"forecast:{kind}:{day}")}
+            )
+            if await _published_by_others(weather, kind, day, now, own=own):
                 result.skipped.append(
                     f"forecast:{kind}:{day}: one is already published"
                 )
@@ -422,7 +446,7 @@ async def seed_products(
                 kind=kind,
                 name=f"forecast:{kind}:{day}",
                 values=_forecast(kind, day),
-                action=action,
+                action="publish",
                 advisories=await advisory_snapshot.capture(session, weather),
             )
         for kind, values in _drafts(now).items():
@@ -438,16 +462,13 @@ async def seed_products(
 
 
 async def _published_by_others(
-    weather: AsyncSession, kind: str, day: date, now: datetime
+    weather: AsyncSession, kind: str, day: date, now: datetime, *, own: set[UUID]
 ) -> bool:
-    """Whether a forecast this seed did not write already speaks for ``day``.
+    """Whether a forecast that is not one of ``own`` already speaks for ``day``.
 
     An evening forecast runs for five days and a newer one replaces it on the public
     site, so any that is still running counts, whatever its day.
     """
-    own = [
-        sample_id(f"forecast:{kind}:{day - timedelta(days=back)}") for back in range(7)
-    ]
     found = await weather.scalar(
         text(
             "SELECT 1 FROM authored_products WHERE kind = :kind"
@@ -458,7 +479,7 @@ async def _published_by_others(
         ).bindparams(bindparam("own", expanding=True)),
         {
             "kind": kind,
-            "own": own,
+            "own": list(own),
             "day": day.isoformat(),
             # Stored times are Grenada wall-clock text of this one shape, so they sort.
             "now": f"{now.astimezone(GRENADA):%Y-%m-%dT%H:%M}",
@@ -466,6 +487,22 @@ async def _published_by_others(
     )
     await weather.rollback()
     return found is not None
+
+
+def _product(
+    name: str, kind: str, values: dict[str, str], action: str = "publish"
+) -> ProductWrite:
+    return ProductWriteAdapter.validate_python(
+        {
+            "id": sample_id(name),
+            "expectedRevision": 0,
+            "kind": kind,
+            "values": values,
+            "action": action,
+            "changeSummary": "Sample data",
+            "reviewed": True,
+        }
+    )
 
 
 async def _write(
@@ -482,17 +519,7 @@ async def _write(
     """Save a product once. A saved one is never saved again, so edits stay."""
     # The reads before this opened a transaction; the service begins its own.
     await weather.rollback()
-    body = ProductWriteAdapter.validate_python(
-        {
-            "id": sample_id(name),
-            "expectedRevision": 0,
-            "kind": kind,
-            "values": values,
-            "action": action,
-            "changeSummary": "Sample data",
-            "reviewed": True,
-        }
-    )
+    body = _product(name, kind, values, action)
     try:
         await products_service.write_product(
             weather, body, author, advisories=advisories

@@ -68,7 +68,12 @@ AREAS: dict[str, Area] = {
 async def run(*, apply: bool, only: Sequence[str], evening: str | None = None) -> int:
     chosen = {name: area for name, area in AREAS.items() if not only or name in only}
     databases = [
-        Database("main", settings.POSTGRES_SERVER, settings.POSTGRES_DB),
+        Database(
+            "main",
+            settings.POSTGRES_SERVER,
+            settings.POSTGRES_DB,
+            settings.POSTGRES_PORT,
+        ),
         *(d for area in chosen.values() for d in area.databases() if d is not None),
         *(d for d in weather.databases() if evening is not None and d is not None),
     ]
@@ -111,13 +116,17 @@ def main() -> int:
     )
     parser.add_argument(
         "--evening-file",
-        type=argparse.FileType(encoding="utf-8"),
+        type=argparse.FileType("rb"),
         help="also add the evening forecast in this private JSON file ('-' reads it "
         "from standard input): field names and texts as in wxproducts/fields.json",
     )
     args = parser.parse_args()
-    evening = args.evening_file.read() if args.evening_file else None
     try:
+        evening = (
+            args.evening_file.read().decode("utf-8", errors="replace")
+            if args.evening_file
+            else None
+        )
         return asyncio.run(run(apply=args.apply, only=args.only, evening=evening))
     except SampleSeedRefusedError as error:
         sys.stderr.write(f"{error}\n")

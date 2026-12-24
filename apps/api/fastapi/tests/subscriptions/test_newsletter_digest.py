@@ -208,18 +208,38 @@ def test_props_carry_the_unsubscribe_link_and_only_test_sends_show_a_notice() ->
     assert notice.startswith("This is a test copy")
 
 
+def _period(
+    day: str, high: float | None, low: float | None, summary: str = "Fair"
+) -> SimpleNamespace:
+    return SimpleNamespace(date=day, high=high, low=low, details={"summary": summary})
+
+
 def test_forecast_lines_report_the_first_two_days_in_celsius() -> None:
     forecast = SimpleNamespace(
         periods=[
-            SimpleNamespace(date="2026-10-28", high=31.4, low=24.2),
-            SimpleNamespace(date="2026-10-29", high=None, low=None),
-            SimpleNamespace(date="2026-10-30", high=30.0, low=23.6),
-            SimpleNamespace(date="2026-10-31", high=30.0, low=23.6),
-            SimpleNamespace(date="2026-11-01", high=30.0, low=23.6),
+            _period("2026-10-28", 31.4, 24.2),
+            _period("2026-10-29", None, None),
+            _period("2026-10-30", 30.0, 23.6),
+            _period("2026-10-31", 30.0, 23.6),
+            _period("2026-11-01", 30.0, 23.6),
         ]
     )
     assert wx_newsletter.forecast_lines(forecast) == [
         "2026-10-28: high 31 °C, low 24 °C",
+    ]
+
+
+def test_a_made_up_forecast_is_left_out_of_the_newsletter() -> None:
+    sample = "SAMPLE DATA, not real weather. Sunny."
+    forecast = SimpleNamespace(
+        periods=[
+            _period("2026-10-28", 31.4, 24.2, sample),
+            _period("2026-10-29", 30.0, 23.6),
+            _period("2026-10-30", 30.0, 23.6),
+        ]
+    )
+    assert wx_newsletter.forecast_lines(forecast) == [
+        "2026-10-29: high 30 °C, low 24 °C",
     ]
 
 

@@ -1,8 +1,9 @@
 """The sample data set: where it may run, and that weather adds rows but sends nothing."""
 
 import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -15,21 +16,24 @@ from sqlalchemy.pool import NullPool
 from alembic import command
 from scripts import seed_sample
 from scripts.sample_data import common, weather
-from src import outbox
+from src import outbox, published_products
 from src.auth.models import User
 from src.cap.models import CapAlert, CapJobEvent, CapLifecycleState, CapStatus
 from src.config import settings
 from src.eregister import database as register_database
 from src.eregister import public
+from src.eregister.config import eregister_settings
 from src.eregister.models import ERegisterSend
+from src.forecasts.newsletter_source import load_forecast_lines
 from src.forecasts.service import load_forecast
 from src.notifications.models import Notification, OutboundEmail
 from src.outbox import Outbox
-from src.subscriptions.config import subscriptions_settings
+from src.product_values import ProductKind
 from src.utils.timezones import GRENADA
 from src.wxproducts import database as products_database
 from src.wxproducts import service as products_service
-from src.wxproducts.schemas import ProductWriteAdapter
+from src.wxproducts.config import wxproducts_settings
+from src.wxproducts.schemas import ProductWrite, ProductWriteAdapter
 from tests.events.support import ROOT
 from tests.wxproducts.test_validation import complete
 
@@ -37,7 +41,7 @@ STAGING = [
     common.Database("main", "db", "app_staging"),
     common.Database("weather products", "db", "wxproducts_staging"),
 ]
-LOCAL = [common.Database("main", "db", "app")]
+LOCAL = [common.Database("main", "localhost", "app")]
 ON = {common.ENABLE_VAR: "true"}
 
 
@@ -63,7 +67,13 @@ def test_staging_checks_every_database(name: str) -> None:
 
 @pytest.mark.parametrize(
     ("server", "name"),
-    [("db.barrels.gd", "app"), ("", "app"), ("db", "app_staging"), ("db", "app_prod")],
+    [
+        ("db.barrels.gd", "app"),
+        ("", "app"),
+        ("db", "app"),
+        ("localhost", "app_staging"),
+        ("localhost", "app_prod"),
+    ],
 )
 def test_local_refuses_another_machine_or_a_deployed_database(
     server: str, name: str
@@ -72,8 +82,32 @@ def test_local_refuses_another_machine_or_a_deployed_database(
         common.check_allowed("local", {}, [common.Database("main", server, name)])
 
 
+@pytest.mark.parametrize(
+    "other",
+    [
+        common.Database("weather products", "localhost", "wxproducts", 6543),
+        common.Database("weather products", "host.docker.internal", "wxproducts"),
+    ],
+)
+def test_local_refuses_one_database_behind_a_tunnel(other: common.Database) -> None:
+    with pytest.raises(common.SampleSeedRefusedError, match="same server and port"):
+        common.check_allowed("local", {}, [*LOCAL, other])
+
+
+@pytest.mark.parametrize("query", ["host=db.barrels.gd", "port=6543", "dbname=other"])
+def test_an_address_that_names_its_server_twice_is_refused(query: str) -> None:
+    with pytest.raises(common.SampleSeedRefusedError, match="second time"):
+        common.database_of("weather products", f"postgresql://u:p@localhost/wx?{query}")
+
+
 def test_allows_local_and_opted_in_staging() -> None:
-    common.check_allowed("local", {}, LOCAL)
+    names = ("app", "wxproducts", "eregister")
+    for server in ("grenmet-postgres", "localhost"):
+        common.check_allowed(
+            "local", {}, [common.Database(name, server, name) for name in names]
+        )
+    loopback = common.Database("weather products", "127.0.0.1", "wxproducts")
+    common.check_allowed("local", {}, [*LOCAL, loopback])
     common.check_allowed("staging", ON, STAGING)
 
 
@@ -114,14 +148,14 @@ class Stores:
             for engine in self.engines
         )
 
-    async def readings(self) -> list[dict[str, object]]:
+    async def readings(self) -> list[dict[str, Any]]:
         async with self.register() as session:
             rows = await session.execute(
                 text("SELECT * FROM register_observations ORDER BY observed_at")
             )
             return [dict(row) for row in rows.mappings()]
 
-    async def product_rows(self) -> dict[str, dict[str, object]]:
+    async def product_rows(self) -> dict[str, dict[str, Any]]:
         async with self.products() as session:
             rows = await session.execute(text("SELECT * FROM authored_products"))
             return {str(row["id"]): dict(row) for row in rows.mappings()}
@@ -148,6 +182,12 @@ async def stores(
             await engine.dispose()
 
 
+def evening_file(days_ago: int) -> dict[str, str]:
+    issued = datetime.now(GRENADA).date() - timedelta(days=days_ago)
+    given = {**complete("evening"), "issuedAt": f"{issued}T18:00"}
+    return {key: text for key, text in given.items() if not key.endswith("Date")}
+
+
 async def load(db: AsyncSession) -> common.SeedResult:
     result = common.SeedResult()
     common.forbid_outgoing(db)
@@ -164,7 +204,7 @@ async def test_adds_the_weather_once_and_queues_nothing(
 
     assert len(readings) == 24 * len(weather.READING_DAYS)
     assert {row["state"] for row in readings} == {"historical"}
-    assert {row["body"]["notes"] for row in readings} == {weather.READING_NOTE}  # type: ignore[index]
+    assert {row["body"]["notes"] for row in readings} == {weather.READING_NOTE}
     assert len(products) == 8
     assert {(w.status, w.lifecycle_state) for w in warnings} == {
         (CapStatus.EXERCISE, CapLifecycleState.DRAFT)
@@ -200,7 +240,7 @@ async def test_the_newest_two_days_stay_free_for_the_observers(
 ) -> None:
     await load(db_async)
     today = datetime.now(UTC).date()
-    days = {row["observed_at"].date() for row in await stores.readings()}  # type: ignore[attr-defined]
+    days = {row["observed_at"].date() for row in await stores.readings()}
     assert max(days) == today - timedelta(days=3)
     assert min(days) == today - timedelta(days=9)
 
@@ -211,9 +251,9 @@ async def test_a_sample_reading_is_never_the_current_one(
     """Even when the newest sample is as fresh as a real reading would be."""
     monkeypatch.setattr(weather, "READING_DAYS", (1,))
     await load(db_async)
-    newest = max(row["observed_at"] for row in await stores.readings())  # type: ignore[type-var]
+    newest = max(row["observed_at"] for row in await stores.readings())
     async with stores.register() as register:
-        shown = await public.latest(register, now=newest + timedelta(minutes=5))  # type: ignore[operator]
+        shown = await public.latest(register, now=newest + timedelta(minutes=5))
     assert shown is None
 
 
@@ -235,7 +275,7 @@ async def test_a_day_with_any_other_reading_is_left_alone(
         )
         await register.commit()
     result = await load(db_async)
-    held = [r for r in await stores.readings() if r["observed_at"].date() == day]  # type: ignore[attr-defined]
+    held = [r for r in await stores.readings() if r["observed_at"].date() == day]
     assert [row["actor_id"] for row in held] == ["observer"]
     assert any(str(day) in line for line in result.skipped)
 
@@ -288,10 +328,8 @@ async def test_a_real_forecast_of_the_day_stands_alone(
 async def test_an_evening_file_leads_and_is_marked(
     db_async: AsyncSession, stores: Stores
 ) -> None:
-    today = datetime.now(GRENADA).date()
-    given = {**complete("evening"), "issuedAt": f"{today - timedelta(days=2)}T18:00"}
-    given = {key: text for key, text in given.items() if not key.endswith("Date")}
-    values = weather.read_evening(json.dumps(given))
+    issued = datetime.now(GRENADA).date() - timedelta(days=2)
+    values = weather.read_evening(json.dumps(evening_file(2)))
     result = common.SeedResult()
     common.forbid_outgoing(db_async)
     await weather.seed_evening(db_async, result, values)
@@ -302,10 +340,10 @@ async def test_an_evening_file_leads_and_is_marked(
         for row in (await stores.product_rows()).values()
         if row["kind"] == "evening"
     ]
-    saved = evening["published"]["values"]  # type: ignore[index]
+    saved = evening["published"]["values"]
     assert all(saved[f"day{n}Weather"].startswith(weather.MARK) for n in range(1, 5))
     assert saved["summary"].startswith(weather.MARK)
-    assert result.created.count(f"evening-file:{today - timedelta(days=2)}") == 1
+    assert result.created.count(f"evening-file:{issued}") == 1
 
 
 @pytest.mark.parametrize("raw", ["", "[]", '{"summary": 3}'])
@@ -314,26 +352,108 @@ def test_a_bad_evening_file_is_refused(raw: str) -> None:
         weather.read_evening(raw)
 
 
-async def test_an_evening_file_that_fails_the_checks_is_refused(
-    db_async: AsyncSession, stores: Stores
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"issuedAt": "2020-01-01T18:00"},
+        {"issuedAt": "private words"},
+        {"nonsense": "private words"},
+        {"day1Max": "private words"},
+    ],
+)
+async def test_a_file_that_fails_the_checks_writes_nothing_and_is_not_quoted(
+    db_async: AsyncSession, stores: Stores, extra: dict[str, str]
 ) -> None:
-    values = weather.read_evening(json.dumps({"issuedAt": "2020-01-01T18:00"}))
-    with pytest.raises(
-        common.SampleSeedRefusedError, match="not a forecast that can be saved"
-    ):
-        await weather.seed_evening(db_async, common.SeedResult(), values)
+    raw = json.dumps(evening_file(0) | extra)
+    for apply in (False, True):
+        with pytest.raises(
+            common.SampleSeedRefusedError, match="not a forecast that can be saved"
+        ) as refused:
+            await seed_sample.run(apply=apply, only=["weather"], evening=raw)
+        assert "private" not in str(refused.value)
     assert await stores.product_rows() == {}
+    assert not await sample_accounts(db_async)
 
 
-async def test_forecasts_stay_drafts_while_the_newsletter_is_on(
+async def test_an_evening_file_never_replaces_a_real_forecast(
+    db_async: AsyncSession, stores: Stores, superuser_like: User
+) -> None:
+    today = datetime.now(GRENADA).date()
+    async with stores.products() as products:
+        await products_service.write_product(
+            products, published("evening", today - timedelta(days=2)), superuser_like
+        )
+    result = common.SeedResult()
+    values = weather.read_evening(json.dumps(evening_file(1)))
+    await weather.seed_evening(db_async, result, values)
+    assert result.created == []
+    assert "already published" in result.skipped[0]
+    assert len(await stores.product_rows()) == 1
+
+
+async def test_no_sample_takes_today_from_a_real_evening_forecast(
+    db_async: AsyncSession, stores: Stores, superuser_like: User
+) -> None:
+    today = datetime.now(GRENADA).date()
+    async with stores.products() as products:
+        real = await products_service.write_product(
+            products,
+            published("evening", today - timedelta(days=2)),
+            superuser_like,
+        )
+        real_id = real.id
+    await load(db_async)
+    async with stores.products() as products:
+        forecast = await load_forecast(products, datetime.now(GRENADA))
+    shown = {p.source.product_id for p in forecast.periods if p.source}
+    assert shown == {real_id}
+
+
+async def test_the_newsletter_never_quotes_a_sample(
     db_async: AsyncSession, stores: Stores, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(subscriptions_settings, "NEWSLETTER_DIGEST_ENABLED", True)
-    result = await load(db_async)
-    rows = (await stores.product_rows()).values()
-    assert rows
-    assert all(row["published"] is None for row in rows)
-    assert any("newsletter" in line for line in result.skipped)
+    await load(db_async)
+    monkeypatch.setattr(published_products, "open_session", stores.products)
+    async with stores.products() as products:
+        forecast = await load_forecast(products, datetime.now(GRENADA))
+    assert forecast.periods[1].high is not None
+    assert await load_forecast_lines(datetime.now(GRENADA)) == []
+
+
+async def test_a_run_is_guarded_locked_and_checks_every_database(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``run`` itself: the tests above call the parts it is made of."""
+    assert db_async
+    checked: list[str] = []
+    held: list[int] = []
+
+    def check(
+        _environment: str, _environ: object, databases: Iterable[common.Database]
+    ) -> None:
+        checked.extend(database.label for database in databases)
+
+    async def seed(session: AsyncSession, _result: common.SeedResult) -> None:
+        locks = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"
+        held.append(await session.scalar(text(locks)) or 0)
+        await outbox.enqueue(session, topic="sample", payload={}, dedupe_key="sample")
+
+    monkeypatch.setattr(seed_sample, "check_allowed", check)
+    monkeypatch.setitem(
+        seed_sample.AREAS,
+        "weather",
+        seed_sample.Area(weather.plan, seed, weather.databases),
+    )
+    monkeypatch.setattr(
+        eregister_settings, "DATABASE_URL", "postgresql://u:p@localhost/reg"
+    )
+    monkeypatch.setattr(
+        wxproducts_settings, "DATABASE_URL", "postgresql://u:p@localhost/wx"
+    )
+    with pytest.raises(common.OutgoingRefusedError):
+        await seed_sample.run(apply=True, only=["weather"])
+    assert checked == ["main", "weather products", "observation register"]
+    assert held == [1]
 
 
 async def test_the_run_stops_when_something_would_be_queued(
@@ -361,8 +481,8 @@ def superuser_like() -> User:
     )
 
 
-def published(kind: str, day: date) -> object:
-    values = {**complete(kind), "issuedAt": f"{day}T07:00"}  # type: ignore[arg-type]
+def published(kind: ProductKind, day: date) -> ProductWrite:
+    values = {**complete(kind), "issuedAt": f"{day}T07:00"}
     return ProductWriteAdapter.validate_python(
         {
             "id": str(uuid4()),

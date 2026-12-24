@@ -91,7 +91,17 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 | `weather` | Seven past UTC days of hourly readings as `historical` (archive) rows, which are never sent and never the current reading; published forecasts marked SAMPLE; one outlook and two bulletins as drafts; three CAP Exercise warnings as drafts |
 
 - Readings go only into UTC days without any reading, and the newest two days stay empty. `rehearse_observation_day.py` needs an empty day: use one of those two, or one older than nine days.
-- While the daily newsletter is on, forecasts are saved as drafts. An evening forecast somebody else published is left to stand for as long as it runs.
-- `--evening-file <file>` (`-` for standard input) also adds one evening forecast from a private JSON file, for a sample that may not be in this repository. It is marked SAMPLE too.
-- Nothing may leave the system: the run stops with an error if a sample would queue mail, a notification, a warning delivery or a WMO send.
+- The daily newsletter leaves out every forecast marked SAMPLE (`src/forecasts/newsletter_source.py`). An evening forecast somebody else published is left to stand for as long as it runs: no sample evening, morning or midday forecast is published meanwhile.
+- `--evening-file <file>` (`-` for standard input) also adds one evening forecast from a private JSON file, for a sample that may not be in this repository. It is marked SAMPLE too, and checked in full before anything is written, also in the preview.
+- Nothing may leave the system: the run stops with an error if a sample would queue mail, a notification, a warning delivery, a social post or a WMO send. The check watches the main database's session; it does not see SQL written as text, so a new area must not insert that way.
+- Locally every database must be on the same server and port, on this machine. This stops a run when one address goes through a tunnel to a deployed database.
+
+**Taking samples away.** There is no clean-up command, because most of these records are append-only.
+
+| Sample | How to find it | What can be done |
+| --- | --- | --- |
+| Hourly reading | `register_observations.body ->> 'notes'` is `SAMPLE DATA: made-up values, not an observation.` | It holds its hour of station 78958: an import skips that hour and an observer's new entry for it is refused (409). Correct it at the hourly register; the sample is kept as the superseded row. Load real hours for those days before the samples, not after |
+| Forecast, bulletin, outlook | Its texts start with `SAMPLE DATA` | Withdraw a published one at the forecast desk. Its revisions stay |
+| Forecast from `--evening-file` | The same | The same, so the private text stays in that database and in its backups for good. Load only text that may stay there |
+| Warning | Its note and headline start with `SAMPLE` | It is a draft and nothing sends it. There is no delete; leave it |
 - A new area is one module in `scripts/sample_data/` and one line in `AREAS`. Invented names and `example.com` addresses only, never an export of a real database.

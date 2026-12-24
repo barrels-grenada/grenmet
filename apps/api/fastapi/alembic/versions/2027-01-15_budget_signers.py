@@ -45,6 +45,7 @@ def upgrade() -> None:
         sa.Column("nobody_since", sa.DateTime(), nullable=True),
         schema="stores",
     )
+    # At most seven rows, each found by its name and its exact text.
     _describe(before=_PREFIX, after="")  # migration-safety: no destructive ops
 
 

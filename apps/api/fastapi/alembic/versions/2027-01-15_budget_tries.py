@@ -35,7 +35,8 @@ def upgrade() -> None:
         schema="stores",
     )
     op.create_unique_constraint(
-        # migration-safety: client_key is new and NULL in every row; budget requests are few.
+        # migration-safety: client_key is added above in this transaction, so it is NULL in
+        # every row; the table is new and small, so this and the CHECK above are brief.
         "uq_stores_budget_request_client_key",
         "budget_request",
         ["requester_user_id", "client_key"],

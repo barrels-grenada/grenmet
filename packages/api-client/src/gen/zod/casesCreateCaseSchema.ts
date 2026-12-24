@@ -28,6 +28,14 @@ export const casesCreateCaseHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const casesCreateCaseHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * CaseDetail
  * Assessments oldest first; actions by due date. ``investigation`` is null until
  * the investigation is first written.
@@ -93,4 +101,5 @@ export const casesCreateCasePathSchema = z.object({
 
 export const casesCreateCaseHeadersSchema = z.object({
   "X-Barrels-Organisation": casesCreateCaseHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": casesCreateCaseHeaderIdempotencyKeySchema,
 });

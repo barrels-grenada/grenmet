@@ -4328,6 +4328,10 @@ is no longer checked by any route, bundles still hold it).
   Acceptance uses the assessment's version, derived from creation then acceptance.
   Selected factors count as an investigation edit. A case version does not cover
   changes to its children. Stage changes still check the current records.
+- Reporting a case, adding a corrective action and assessing a risk accept an
+  `Idempotency-Key` (ADR-0026, 24 hours). A repeat by the same person with the same
+  body answers with the record of the first request and `Idempotency-Replayed: true`;
+  another body or person is 409. Only the record's id is kept with the key.
 - The same display-name rules as for `reported_by_name` apply to
   `assessed_by_name`, `accepted_by_name`, `done_by_name`, `verified_by_name`, `submitted_by_name`,
   `returned_by_name` and `decided_by_name`. Missing or hidden names are null.
@@ -4354,7 +4358,10 @@ is no longer checked by any route, bundles still hold it).
   report with no hazard. Closed cases refuse every write (409).
 - Risk: `POST /cases/{case_id}/risk-assessments` (`kind` initial or residual,
   `likelihood`, `severity`, optional `expected_band`: 409 with `current_band` when
-  the grid gives that square another band by now); `POST .../risk-assessments/{assessment_id}/acceptance`
+  the grid gives that square another band by now, optional `expected_grid_updated_at`:
+  409 when the grid changed at all, null for the example grid, and optional
+  `expected_latest_id`: 409 when another assessment of either kind is the newest by
+  now, null for none); `POST .../risk-assessments/{assessment_id}/acceptance`
   (`safety.risk.accept`, `note`; only the latest residual, only `tolerable`).
 - Corrective actions: `POST /cases/{case_id}/actions`, `PATCH .../actions/{action_id}`,
   `POST .../actions/{action_id}/status` (open, done, verified; verifying needs

@@ -33,6 +33,14 @@ export const casesCreateActionHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const casesCreateActionHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * CaseActionPublic
  */
 export const casesCreateActionStatus201Schema = caseActionPublicSchema;
@@ -97,4 +105,5 @@ export const casesCreateActionPathSchema = z.object({
 
 export const casesCreateActionHeadersSchema = z.object({
   "X-Barrels-Organisation": casesCreateActionHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": casesCreateActionHeaderIdempotencyKeySchema,
 });

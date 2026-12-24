@@ -19,6 +19,7 @@ import {
   airportChoices,
   loadLogAirports,
   logAirportSchema,
+  mayChangeLogs,
   setLogAirport,
 } from "@/lib/log-airports";
 
@@ -35,13 +36,14 @@ const log = {
   updated_at: "2026-12-01T00:00:00Z",
 };
 const fetchMock = vi.fn();
+const ARCHIVE = /archive/iu;
 
 /** The list answers with `log`; the change with what the test gives. */
-function answerChange(body: unknown, status = 200) {
+function answerChange(body: unknown, status = 200, can_manage = true) {
   fetchMock.mockImplementation((input, init) =>
     Promise.resolve(
       new Request(input, init).method === "GET"
-        ? Response.json({ data: [log], count: 1 })
+        ? Response.json({ data: [log], can_manage })
         : Response.json(body, { status })
     )
   );
@@ -70,8 +72,28 @@ describe("the airport of a log", () => {
     expect(await loadLogAirports("tok", "gaa")).toEqual({
       kind: "ok",
       organisationName: "Example Airport",
-      data: [{ id: "olg_1", name: "Operations", airport: "TGPY" }],
+      data: {
+        mayChange: true,
+        logs: [{ id: "olg_1", name: "Operations", airport: "TGPY" }],
+      },
     });
+    expect(await mayChangeLogs("tok", "gaa")).toBe(true);
+  });
+
+  it("is offered only to those who may change it, and not when unread", async () => {
+    answerChange({}, 200, false);
+    expect(await mayChangeLogs("tok", "gaa")).toBe(false);
+    fetchMock.mockRejectedValue(new Error("no answer"));
+    expect(await mayChangeLogs("tok", "gaa")).toBe(false);
+  });
+
+  it("counts as saved when the log already has it", async () => {
+    answerChange({ detail: "Not asked." }, 409);
+    expect(await set("TGPY", null)).toEqual({
+      kind: "ok",
+      message: "Operations: Maurice Bishop International (TGPY).",
+    });
+    expect(changes()).toEqual([]);
   });
 
   it.each([
@@ -99,6 +121,13 @@ describe("the airport of a log", () => {
         "“Operations” keeps Maurice Bishop International (TGPY). A daily report of that airport was sent"
       )
     );
+  });
+
+  it("names who to ask for a log of another airport", async () => {
+    answerChange({ detail: "Archive it and start a new log." }, 409);
+    const { message } = (await set("TGPZ")) as { message: string };
+    expect(message).toContain("contact Barrels support");
+    expect(message).not.toMatch(ARCHIVE);
   });
 
   it("is not changed from a page that shows another one", async () => {

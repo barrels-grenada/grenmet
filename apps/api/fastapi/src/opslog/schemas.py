@@ -74,6 +74,8 @@ class OpsLogPublic(BaseModel):
 
 class OpsLogList(BaseModel):
     data: list[OpsLogPublic]
+    #: Whether the reader may change the logs (``opslog.settings.manage``).
+    can_manage: bool = False
 
 
 class OpsLogCategoryCreate(BaseModel):

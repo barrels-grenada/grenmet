@@ -188,7 +188,12 @@ async def list_logs(
         session, organisation_id=org.organisation_id, include_archived=include_archived
     )
     return OpsLogList(
-        data=[OpsLogPublic.model_validate(r, from_attributes=True) for r in rows]
+        data=[OpsLogPublic.model_validate(r, from_attributes=True) for r in rows],
+        can_manage=await grants.has_org_permission(
+            session,
+            membership=org.membership,
+            permission_key="opslog.settings.manage",
+        ),
     )
 
 

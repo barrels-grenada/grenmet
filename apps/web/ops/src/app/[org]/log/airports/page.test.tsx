@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +36,7 @@ vi.mock("@/lib/log-airports", async (load) => ({
 import { ReportFrame } from "@/components/report-frame";
 import LogAirportsPage from "./page";
 
+const WHO_CAN = /A log supervisor or an administrator can/u;
 const FOR_NIGHT_DESK = /^Save\s?for Night desk$/u;
 
 async function show(result: unknown) {
@@ -40,10 +47,10 @@ async function show(result: unknown) {
   render(await ReportFrame(element.props as Parameters<typeof ReportFrame>[0]));
 }
 
-const ok = (data: unknown) => ({
+const ok = (logs: unknown[], mayChange = true) => ({
   kind: "ok",
   organisationName: "Example Airport",
-  data,
+  data: { logs, mayChange },
 });
 
 afterEach(() => {
@@ -89,13 +96,39 @@ describe("the airports of the logs", () => {
   it("says when there is no log, and when the role has no access", async () => {
     await show(ok([]));
     expect(
-      screen.getByText("There is no ops log yet. Ask an administrator.")
+      screen.getByText(
+        "There is no ops log yet. Contact Barrels support to start one."
+      )
     ).toBeTruthy();
     cleanup();
     await show({ kind: "no-access" });
     expect(screen.getByRole("alert").textContent).toContain(
       "The logs are not part of your role"
     );
+  });
+
+  it("asks for a new tick when another airport is chosen", async () => {
+    await show(ok([{ id: "olg_1", name: "Operations", airport: null }]));
+    const box = screen.getByRole<HTMLInputElement>("checkbox");
+    const list = screen.getByRole<HTMLSelectElement>("combobox");
+    fireEvent.change(list, { target: { value: "TGPY" } });
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    fireEvent.change(list, { target: { value: "TGPZ" } });
+    expect(box.checked).toBe(false);
+    expect(list.value).toBe("TGPZ");
+  });
+
+  it("only shows the airports to somebody who may not change them", async () => {
+    await show(
+      ok([{ id: "olg_1", name: "Operations", airport: "TGPY" }], false)
+    );
+    expect(
+      screen.getByText("Maurice Bishop International (TGPY)")
+    ).toBeTruthy();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(WHO_CAN)).toBeTruthy();
   });
 
   it("explains a refusal without scripts", async () => {

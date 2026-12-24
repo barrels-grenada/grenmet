@@ -178717,6 +178717,11 @@
             },
             "type": "array",
             "title": "Data"
+          },
+          "can_manage": {
+            "type": "boolean",
+            "title": "Can Manage",
+            "default": false
           }
         },
         "type": "object",

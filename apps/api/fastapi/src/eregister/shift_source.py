@@ -5,6 +5,7 @@ Installed from the eregister manifest's ``registrations`` (see
 who observed leaves here.
 """
 
+import asyncio
 from datetime import UTC, date, datetime
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +15,9 @@ from src import shift_records
 from src.shift_records import HourState, Report, Unavailable
 
 from . import database
+
+#: The request holds a main database connection meanwhile.
+TIMEOUT_SECONDS = 5
 
 
 async def hour_states(
@@ -30,7 +34,7 @@ async def hour_states(
         session, station_id=STATION_ID, first=first, last=last
     )
     try:
-        async with register:
+        async with asyncio.timeout(TIMEOUT_SECONDS), register:
             station = await registry.get(register, STATION_ID)
             recorded = await missing_hours.recorded_rows(
                 register, station_id=STATION_ID, first=first, last=last
@@ -59,7 +63,7 @@ async def newest_metar() -> Report | None:
     if register is None:
         raise Unavailable
     try:
-        async with register:
+        async with asyncio.timeout(TIMEOUT_SECONDS), register:
             found = await latest_metar.newest_accepted(register)
     except (SQLAlchemyError, OSError, TimeoutError) as exc:
         raise Unavailable from exc

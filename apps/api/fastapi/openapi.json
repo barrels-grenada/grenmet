@@ -173116,6 +173116,10 @@
             "type": "boolean",
             "title": "Can Write"
           },
+          "can_accept": {
+            "type": "boolean",
+            "title": "Can Accept"
+          },
           "can_remove": {
             "type": "boolean",
             "title": "Can Remove"
@@ -173129,6 +173133,7 @@
           "size",
           "total_pages",
           "can_write",
+          "can_accept",
           "can_remove"
         ],
         "title": "HandoverPage"

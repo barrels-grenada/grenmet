@@ -92,9 +92,11 @@ async function formOf(
 
 function NewestPanel({
   canRemove,
+  canAccept,
   canWrite,
   newest,
 }: {
+  canAccept: boolean;
   canRemove: boolean;
   canWrite: boolean;
   newest: HandoverPublic;
@@ -120,7 +122,7 @@ function NewestPanel({
             Correct this handover
           </Button>
         ) : null}
-        {mayAccept(newest, canWrite) ? (
+        {mayAccept(newest, canAccept) ? (
           <AcceptForm handoverId={newest.id} key={newest.id} />
         ) : null}
         {canRemove ? (
@@ -132,19 +134,19 @@ function NewestPanel({
 }
 
 /** Whether this person may sign as the one who takes over. */
-const mayAccept = (row: HandoverPublic, canWrite: boolean): boolean =>
-  canWrite &&
+const mayAccept = (row: HandoverPublic, canAccept: boolean): boolean =>
+  canAccept &&
   row.accepted_at === null &&
   row.corrected_by_id === null &&
   !row.created_by_me;
 
 function Earlier({
   canRemove,
-  canWrite,
+  canAccept,
   rows,
 }: {
   canRemove: boolean;
-  canWrite: boolean;
+  canAccept: boolean;
   rows: readonly HandoverPublic[];
 }) {
   if (rows.length === 0) return null;
@@ -163,7 +165,7 @@ function Earlier({
               </summary>
               <div className="space-y-4 pt-3">
                 <HandoverView handover={row} />
-                {mayAccept(row, canWrite) ? (
+                {mayAccept(row, canAccept) ? (
                   <AcceptForm handoverId={row.id} />
                 ) : null}
                 {canRemove ? <RemoveForm handoverId={row.id} /> : null}
@@ -232,8 +234,8 @@ function OlderHandovers({ found }: { found: HandoverPage }) {
         <PanelEmpty>There are no handovers this old.</PanelEmpty>
       ) : null}
       <Earlier
+        canAccept={found.can_accept}
         canRemove={found.can_remove}
-        canWrite={found.can_write}
         rows={found.data}
       />
       <Pages {...found} />
@@ -265,6 +267,7 @@ async function handoverPanels(
     <>
       {newest && !correcting ? (
         <NewestPanel
+          canAccept={page.can_accept}
           canRemove={page.can_remove}
           canWrite={page.can_write}
           newest={newest}
@@ -294,8 +297,8 @@ async function handoverPanels(
         <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
       )}
       <Earlier
+        canAccept={page.can_accept}
         canRemove={page.can_remove}
-        canWrite={page.can_write}
         rows={page.data.slice(1)}
       />
       <Pages {...page} />

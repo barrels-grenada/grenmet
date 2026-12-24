@@ -71,7 +71,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
   `recipient_name` is personal data GMS owns (ADR-0033).
 - **Met Office shift handover** (`handover_router.py`, `service_handover.py`,
-  `schemas_handover.py`; keys `aviationmet.handovers.{read,write}`, held only by the role
+  `schemas_handover.py`; keys `aviationmet.handovers.{read,write,accept}`, held only by the role
   `aviationmet-shift` and organisation admins). Separate from the ops log's handover on
   purpose: the Met Office shares its organisation with the airport's log readers. An
   organisation's handovers form one line under one advisory lock: a new one names the newest

@@ -101,6 +101,7 @@ const pageOf = (
 ) => ({
   data: {
     can_remove,
+    can_accept: can_write,
     can_write,
     count: data.length,
     data,

@@ -524,7 +524,11 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         # Given to everybody who works a Met Office shift, beside any other role: the
         # handover and nothing else.
         "aviationmet-shift": frozenset(
-            {"aviationmet.handovers.read", "aviationmet.handovers.write"}
+            {
+                "aviationmet.handovers.read",
+                "aviationmet.handovers.write",
+                "aviationmet.handovers.accept",
+            }
         ),
         # Ops picture (ADR-0079). Readers see the organisation's current picture.
         "opspicture-reader": frozenset({"opspicture.read"}),

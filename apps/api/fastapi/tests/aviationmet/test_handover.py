@@ -114,6 +114,7 @@ async def test_only_met_office_roles_read_it(
     page = await async_client.get(HANDOVERS, headers=world.h(observer))
     assert page.status_code == 200, page.text
     assert page.json()["can_write"] is True
+    assert page.json()["can_accept"] is True
     assert [row["id"] for row in page.json()["data"]] == [made["id"]]
 
     odd = await async_client.get(f"{HANDOVERS}/%00", headers=world.h(observer))

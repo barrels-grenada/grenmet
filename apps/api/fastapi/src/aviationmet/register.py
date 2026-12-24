@@ -171,7 +171,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "aviationmet.handovers.write",
-            "Aviation met: write, correct and accept a Met Office shift handover",
+            "Aviation met: write and correct a Met Office shift handover",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.handovers.accept",
+            "Aviation met: take over a Met Office shift by accepting its handover",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

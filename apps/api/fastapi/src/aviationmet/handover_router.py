@@ -1,7 +1,7 @@
 """Met Office shift handover (ADR-0025 zone ``org``).
 
 Keys (organisation binding, entitlement ``aviationmet``): ``aviationmet.handovers.read``,
-``.write`` and ``.remove``. They are the Met Office's own: the airport's log readers
+``.write``, ``.accept`` and ``.remove``. They are the Met Office's own: the airport's log readers
 share the organisation and hold none. Handovers are added, corrected by a newer one,
 and accepted; the API never deletes one. The only edit is to take words about a person
 out, by an administrator and on record.
@@ -32,11 +32,13 @@ from .schemas_handover import (
 router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
 
 WRITE_KEY = "aviationmet.handovers.write"
+ACCEPT_KEY = "aviationmet.handovers.accept"
 REMOVE_KEY = "aviationmet.handovers.remove"
 Reader = Annotated[
     OrgContext, Depends(require_org_permission("aviationmet.handovers.read"))
 ]
 Writer = Annotated[OrgContext, Depends(require_org_permission(WRITE_KEY))]
+Accepter = Annotated[OrgContext, Depends(require_org_permission(ACCEPT_KEY))]
 Remover = Annotated[OrgContext, Depends(require_org_permission(REMOVE_KEY))]
 HandoverId = Annotated[str, Path(pattern=r"^avh_[0-9a-f]{16}$")]
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -96,6 +98,7 @@ async def list_handovers(
         size=size,
         total_pages=(count + size - 1) // size if count > 0 else 1,
         can_write=WRITE_KEY in held,
+        can_accept=ACCEPT_KEY in held,
         can_remove=REMOVE_KEY in held,
     )
 
@@ -133,7 +136,7 @@ async def get_handover(
 async def accept_handover(
     *,
     session: SessionDep,
-    org: Writer,
+    org: Accepter,
     handover_id: HandoverId,
     payload: HandoverAccept,
 ) -> Any:

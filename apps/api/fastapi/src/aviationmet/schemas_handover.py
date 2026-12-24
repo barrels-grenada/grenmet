@@ -207,8 +207,10 @@ class HandoverPage(BaseModel):
     page: int
     size: int
     total_pages: int
-    #: Whether the caller may write and accept handovers here.
+    #: Whether the caller may write handovers here.
     can_write: bool
+    #: Whether the caller may take a shift over.
+    can_accept: bool
     #: Whether the caller may remove words about a person from them.
     can_remove: bool
 

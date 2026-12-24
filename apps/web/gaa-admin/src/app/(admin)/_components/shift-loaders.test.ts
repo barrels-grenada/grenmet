@@ -139,7 +139,12 @@ const SUMMARY = {
     },
   ],
   shifts: [{ code: "M", end_time: "14:00", start_time: "05:30" }],
-  tafs: [],
+  tafs: ["TGPY", "TGPZ"].map((aerodrome) => ({
+    aerodrome,
+    message_type: "TAF",
+    status: "issued",
+    valid_from: "2026-12-25T00:00:00Z",
+  })),
   warnings: [
     {
       text: "TGPY AD WRNG 1",
@@ -164,7 +169,8 @@ it("gives an account with only the shift role every reading", async () => {
     ok: true,
   });
   expect(records.observations).toEqual({ data: SUMMARY.hours, ok: true });
-  expect(records.tafs).toEqual({ data: [], ok: true });
+  // The TAF of another aerodrome is not the one that is due.
+  expect(records.tafs).toEqual({ data: [SUMMARY.tafs[0]], ok: true });
   expect(await loadAerodromeWarnings()).toEqual({
     data: SUMMARY.warnings,
     ok: true,

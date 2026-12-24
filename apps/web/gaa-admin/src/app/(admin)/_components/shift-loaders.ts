@@ -267,7 +267,9 @@ export async function loadShiftRecords(days: {
           }))
         )
       : Promise.all(days.grenada.map(loadProducts)).then(together),
-    found ? ok(found.tafs) : loadTafs(),
+    found
+      ? ok(found.tafs.filter((taf) => taf.aerodrome === AERODROME))
+      : loadTafs(),
     found?.hours
       ? ok(found.hours)
       : Promise.all(days.utc.map(loadObservations)).then(together),

@@ -6,7 +6,7 @@ request can say something about a person's health, so it needs a key of its own.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -26,7 +26,7 @@ from src.organisations.models import (
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email_variant
 
-from . import email_cards, mail, notifications
+from . import email_cards, mail, notifications, steps
 from .exceptions import RequestConflictError, RequestNotFoundError
 from .models import (
     APPROVAL_KINDS,
@@ -133,7 +133,13 @@ async def find(
     return request
 
 
-def _summary(request: SenderRequest) -> SenderRequestSummary:
+def _name(names: Mapping[uuid.UUID, str | None], who: uuid.UUID | None) -> str | None:
+    return names.get(who) if who is not None else None
+
+
+def _summary(
+    request: SenderRequest, names: Mapping[uuid.UUID, str | None]
+) -> SenderRequestSummary:
     return SenderRequestSummary(
         id=request.id,
         reference=request.reference,
@@ -143,6 +149,7 @@ def _summary(request: SenderRequest) -> SenderRequestSummary:
         airport=request.airport,
         sender_name=request.name,
         assignee_user_id=request.assignee_user_id,
+        assignee_name=_name(names, request.assignee_user_id),
         team=request.team,
         created_at=request.created_at,
         state_changed_at=request.state_changed_at,
@@ -175,14 +182,19 @@ async def inbox(
     count = await session.scalar(
         select(func.count()).select_from(SenderRequest).where(*where)
     )
-    rows = await session.scalars(
-        select(SenderRequest)
-        .where(*where)
-        .order_by(SenderRequest.created_at.desc(), SenderRequest.id)
-        .offset(skip)
-        .limit(limit)
+    rows = (
+        await session.scalars(
+            select(SenderRequest)
+            .where(*where)
+            .order_by(SenderRequest.created_at.desc(), SenderRequest.id)
+            .offset(skip)
+            .limit(limit)
+        )
+    ).all()
+    names = await shown_names.names_of(
+        session, {row.assignee_user_id for row in rows if row.assignee_user_id}
     )
-    return [_summary(row) for row in rows], count or 0
+    return [_summary(row, names) for row in rows], count or 0
 
 
 async def events_of(session: AsyncSession, request_id: str) -> Sequence[RequestEvent]:
@@ -201,6 +213,9 @@ async def detail(
     request = await find(session, context, request_id)
     events = await events_of(session, request.id)
     mails = await mail.states(session, request, events)
+    people = {request.assignee_user_id, *(event.actor_user_id for event in events)}
+    names = await shown_names.names_of(session, {who for who in people if who})
+    held = await grants.effective_keys(session, membership=context.membership)
     items = await session.scalars(
         select(FoundItem.id)
         .where(
@@ -211,7 +226,7 @@ async def detail(
     )
     return SenderRequestDetail.model_validate(
         {
-            **_summary(request).model_dump(),
+            **_summary(request, names).model_dump(),
             "sender_email": request.email,
             "sender_phone": request.phone,
             "details": request.details,
@@ -221,6 +236,7 @@ async def detail(
                 RequestHistoryEntry(
                     action=RequestAction(event.action),
                     actor_user_id=event.actor_user_id,
+                    actor_name=_name(names, event.actor_user_id),
                     text=event.text,
                     sent_to_sender=event.sent_to_sender,
                     mail=mails.get(event.id),
@@ -228,6 +244,7 @@ async def detail(
                 )
                 for event in events
             ],
+            "steps": steps.allowed(request, held, own=_is_own(request, context)),
             "found_item_ids": list(items),
         }
     )
@@ -324,6 +341,10 @@ async def wait_for_sender(
     await session.flush()
 
 
+def _is_own(request: SenderRequest, context: OrgContext) -> bool:
+    return request.sender_hash == hash_email_variant(context.user.email)
+
+
 async def finish(
     session: AsyncSession,
     context: OrgContext,
@@ -341,7 +362,7 @@ async def finish(
             if decides
             else "This request needs an approval decision"
         )
-    if decides and request.sender_hash == hash_email_variant(context.user.email):
+    if decides and _is_own(request, context):
         raise RequestConflictError("Somebody else must decide on your own request")
     if action is RequestAction.APPROVED and request.contact_removed_at is not None:
         # Whose request it was is gone, so nobody can tell whether it is the approver's

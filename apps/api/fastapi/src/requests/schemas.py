@@ -20,6 +20,7 @@ from .models import (
     RequestKind,
     RequestState,
 )
+from .steps import RequestStep
 
 Token = Annotated[str, Field(max_length=2048)]
 
@@ -115,6 +116,8 @@ class SenderRequestSummary(BaseModel):
     airport: str | None
     sender_name: str | None
     assignee_user_id: uuid.UUID | None
+    #: Null when nobody has it, or when the account has no name of its own.
+    assignee_name: str | None
     team: str | None
     created_at: UtcDateTime
     state_changed_at: UtcDateTime
@@ -147,6 +150,8 @@ class RequestMailState(str, Enum):
 class RequestHistoryEntry(BaseModel):
     action: RequestAction
     actor_user_id: uuid.UUID | None
+    #: Null when no member of staff did it, or the account has no name of its own.
+    actor_name: str | None
     text: str | None
     #: The text went into a mail. ``mail`` says whether that mail left.
     sent_to_sender: bool
@@ -163,6 +168,8 @@ class SenderRequestDetail(SenderRequestSummary):
     closed_at: UtcDateTime | None
     contact_removed_at: UtcDateTime | None
     history: list[RequestHistoryEntry]
+    #: What the reader may do with the request now.
+    steps: list[RequestStep]
     found_item_ids: list[str]
 
 

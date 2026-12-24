@@ -1741,6 +1741,8 @@ export type { RequestStatus } from "./RequestStatus.js";
 export { requestStatus } from "./RequestStatus.js";
 export type { RequestStatusLookup } from "./RequestStatusLookup.js";
 export type { RequestStatusPublic } from "./RequestStatusPublic.js";
+export type { RequestStep } from "./RequestStep.js";
+export { requestStep } from "./RequestStep.js";
 export type { RequisitionApprove } from "./RequisitionApprove.js";
 export type { RequisitionCreate } from "./RequisitionCreate.js";
 export type { RequisitionDeliver } from "./RequisitionDeliver.js";

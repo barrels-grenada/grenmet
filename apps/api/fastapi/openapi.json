@@ -203328,6 +203328,17 @@
             ],
             "title": "Actor User Id"
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
           "text": {
             "anyOf": [
               {
@@ -203363,6 +203374,7 @@
         "required": [
           "action",
           "actor_user_id",
+          "actor_name",
           "text",
           "sent_to_sender",
           "mail",
@@ -203801,6 +203813,21 @@
         ],
         "title": "RequestStatusPublic",
         "description": "The state, the decision and the date, and nothing else about the request."
+      },
+      "RequestStep": {
+        "type": "string",
+        "enum": [
+          "start",
+          "wait",
+          "assign",
+          "note",
+          "complete",
+          "decline",
+          "approve",
+          "reject",
+          "reopen"
+        ],
+        "title": "RequestStep"
       },
       "RequisitionApprove": {
         "properties": {
@@ -210643,6 +210670,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -210758,6 +210796,13 @@
             "type": "array",
             "title": "History"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RequestStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
           "found_item_ids": {
             "items": {
               "type": "string"
@@ -210776,6 +210821,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at",
@@ -210785,6 +210831,7 @@
           "closed_at",
           "contact_removed_at",
           "history",
+          "steps",
           "found_item_ids"
         ],
         "title": "SenderRequestDetail"
@@ -210891,6 +210938,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -210923,6 +210981,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at"

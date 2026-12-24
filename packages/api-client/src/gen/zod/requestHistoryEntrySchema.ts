@@ -20,6 +20,10 @@ export const requestHistoryEntrySchema = z.object({
    */
   actor_user_id: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Actor Name
+   */
+  actor_name: z.union([z.string(), z.null().nullable()]),
+  /**
    * Text
    */
   text: z.union([z.string(), z.null().nullable()]),

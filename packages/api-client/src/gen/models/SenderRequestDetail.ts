@@ -12,6 +12,7 @@ import type { LostPropertyDetails } from "./LostPropertyDetails.js";
 import type { RequestHistoryEntry } from "./RequestHistoryEntry.js";
 import type { RequestKind } from "./RequestKind.js";
 import type { RequestState } from "./RequestState.js";
+import type { RequestStep } from "./RequestStep.js";
 
 export type SenderRequestDetail = {
   id: string;
@@ -22,6 +23,7 @@ export type SenderRequestDetail = {
   airport: string | null;
   sender_name: string | null;
   assignee_user_id: string | null;
+  assignee_name: string | null;
   team: string | null;
   /**
    * Format: `date-time`
@@ -58,5 +60,6 @@ export type SenderRequestDetail = {
   closed_at: string | null;
   contact_removed_at: string | null;
   history: RequestHistoryEntry[];
+  steps: RequestStep[];
   found_item_ids: string[];
 };

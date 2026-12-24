@@ -10517,6 +10517,8 @@ export type { RequestStatus } from "./models/RequestStatus.js";
 export { requestStatus } from "./models/RequestStatus.js";
 export type { RequestStatusLookup } from "./models/RequestStatusLookup.js";
 export type { RequestStatusPublic } from "./models/RequestStatusPublic.js";
+export type { RequestStep } from "./models/RequestStep.js";
+export { requestStep } from "./models/RequestStep.js";
 export type { RequisitionApprove } from "./models/RequisitionApprove.js";
 export type { RequisitionCreate } from "./models/RequisitionCreate.js";
 export type { RequisitionDeliver } from "./models/RequisitionDeliver.js";
@@ -26246,6 +26248,7 @@ export { requestStateSchema } from "./zod/requestStateSchema.js";
 export { requestStatusLookupSchema } from "./zod/requestStatusLookupSchema.js";
 export { requestStatusPublicSchema } from "./zod/requestStatusPublicSchema.js";
 export { requestStatusSchema } from "./zod/requestStatusSchema.js";
+export { requestStepSchema } from "./zod/requestStepSchema.js";
 export {
   requestsApproveRequestBodySchema,
   requestsApproveRequestErrorSchema,

@@ -13,6 +13,7 @@ import { lostPropertyDetailsSchema } from "./lostPropertyDetailsSchema.js";
 import { requestHistoryEntrySchema } from "./requestHistoryEntrySchema.js";
 import { requestKindSchema } from "./requestKindSchema.js";
 import { requestStateSchema } from "./requestStateSchema.js";
+import { requestStepSchema } from "./requestStepSchema.js";
 
 /**
  * SenderRequestDetail
@@ -50,6 +51,10 @@ export const senderRequestDetailSchema = z.object({
    * Assignee User Id
    */
   assignee_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Assignee Name
+   */
+  assignee_name: z.union([z.string(), z.null().nullable()]),
   /**
    * Team
    */
@@ -108,6 +113,10 @@ export const senderRequestDetailSchema = z.object({
    * History
    */
   history: z.array(requestHistoryEntrySchema),
+  /**
+   * Steps
+   */
+  steps: z.array(requestStepSchema),
   /**
    * Found Item Ids
    */

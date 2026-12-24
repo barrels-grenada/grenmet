@@ -25,9 +25,14 @@ class GmsProMetar(BaseModel):
     wind: GmsProMetarWind | None = None
     #: Metres; 9999 is 10 km or more (and what CAVOK stands for).
     visibility_m: int | None = None
-    #: Lowest BKN/OVC base or vertical visibility, in feet; None when there is no ceiling.
+    #: Lowest BKN/OVC base or vertical visibility stated, in feet. None alone does not
+    #: mean a sky without a ceiling: read it with ``ceiling_unknown``.
     ceiling_ft: int | None = None
-    #: VFR, MVFR, IFR or LIFR (NWS/AWC thresholds); None when the visibility is not stated.
+    #: The ceiling can be lower than ``ceiling_ft``, or present where that is None: its
+    #: height was not observed (BKN///, VV///) or the report has no cloud group.
+    ceiling_unknown: bool = False
+    #: VFR, MVFR, IFR or LIFR (NWS/AWC thresholds); None when the visibility is not
+    #: stated, or when the ceiling is not known and what is known is not LIFR already.
     flight_category: Literal["VFR", "MVFR", "IFR", "LIFR"] | None = None
 
 

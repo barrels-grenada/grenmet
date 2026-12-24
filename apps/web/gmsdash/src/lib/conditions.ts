@@ -44,8 +44,14 @@ export function visibilityText(metres: number | null | undefined): string {
   return `${metres} m`;
 }
 
-export function ceilingText(feet: number | null | undefined): string {
-  return feet == null ? "No ceiling" : `${feet.toLocaleString("en-GB")} ft`;
+/** A ceiling the report does not give is never written as "No ceiling". */
+export function ceilingText(
+  metar: Pick<GmsProMetar, "ceiling_ft" | "ceiling_unknown">
+): string {
+  const feet = metar.ceiling_ft;
+  if (feet == null) return metar.ceiling_unknown ? "Not known" : "No ceiling";
+  const height = `${feet.toLocaleString("en-GB")} ft`;
+  return metar.ceiling_unknown ? `${height} or lower` : height;
 }
 
 /** Minutes since the observation, never negative. */

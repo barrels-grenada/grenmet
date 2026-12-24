@@ -168,4 +168,21 @@ describe("CurrentConditions at the edges", () => {
     expect(screen.queryByText(A_SPEED)).toBeNull();
     expect(screen.queryByText("Calm")).toBeNull();
   });
+
+  it("does not call a ceiling that was not observed no ceiling", () => {
+    const report = metar(ago(10), null);
+    render(
+      <CurrentConditions
+        metar={{
+          metar: {
+            ...(report.metar as NonNullable<GmsProLatestMetar["metar"]>),
+            ceiling_unknown: true,
+          },
+        }}
+        now={NOW}
+      />
+    );
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(screen.queryByText("No ceiling")).toBeNull();
+  });
 });

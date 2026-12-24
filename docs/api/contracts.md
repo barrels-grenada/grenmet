@@ -469,8 +469,12 @@ as above; no `org`-zone key): `GET /api/v1/aviationmet/gmspro/tafs/latest`,
 The TAF read returns the TAF or AMD in force at each aerodrome (since #4768: one issued
 ahead appears when it begins, and an aerodrome whose TAF was cancelled has none).
 The METAR read returns `{ metar: null | { icao, raw_text, observed_at, wind,
-visibility_m, ceiling_ft, flight_category } }` for TGPY: the newest accepted
-observation with a METAR, flight category from NWS/AWC thresholds. The warnings read
+visibility_m, ceiling_ft, ceiling_unknown, flight_category } }` for TGPY: the newest
+accepted observation with a METAR, flight category from NWS/AWC thresholds.
+`ceiling_unknown` (additive, 24 Dec 2026) is true when the height of a ceiling was not
+observed (`BKN///`, `VV///`) or the report has no cloud group; `ceiling_ft` null means
+no ceiling only when it is false, and the category is then null unless what is known is
+LIFR already. The warnings read
 returns `{ data: GmsProWarning[] }`: published public CAP alerts not yet expired.
 Both are additive and carry no staff fields. The OpenAPI security-scheme entry
 `HTTPBearer` only moved position.

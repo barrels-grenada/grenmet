@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.feature_flags import keys, releases, service
+from src.feature_flags import releases, service
 from src.feature_flags.models import FeatureFlag
 from src.feature_flags.releases import ReleaseSwitch
 from src.feature_flags.schemas import KEY_PATTERN
@@ -91,14 +91,36 @@ async def test_a_row_decides_in_both_directions(
 
 @pytest.mark.usefixtures("_switches")
 async def test_a_new_row_is_reviewed_on_the_day_of_removal(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     headers = headers_for(await make_user(db_async, superuser=True))
     created = await async_client.post(
         f"{URL}/admin", headers=headers, json={"key": BUILDING.key}
     )
     assert created.status_code == 201, created.text
-    assert created.json()["review_by"].startswith(BUILDING.remove_by.isoformat())
+    row = created.json()
+    assert row["review_by"].startswith(BUILDING.remove_by.isoformat())
+
+    # The live row outlives the switch, and a web app that still asks sees it.
+    monkeypatch.setattr(releases, "RELEASE_SWITCHES", ())
+    on = {"enabled": True, "audience": {"everyone": True}}
+    changed = await async_client.patch(
+        f"{URL}/admin/{row['id']}", headers=headers, json=on
+    )
+    assert changed.status_code == 200, changed.text
+    assert await service.evaluate_public(db_async, [BUILDING.key]) == {
+        BUILDING.key: True
+    }
+
+
+def _code(*, without: Path) -> str:
+    return "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in SOURCE.rglob("*.py")
+        if path != without
+    )
 
 
 def _declared_names() -> dict[str, ReleaseSwitch]:
@@ -114,8 +136,14 @@ def test_the_list_holds_every_switch_once() -> None:
     listed = [switch.key for switch in releases.RELEASE_SWITCHES]
     assert sorted(declared) == sorted(listed)
     assert len(set(listed)) == len(listed)
-    lasting = {value for value in vars(keys).values() if isinstance(value, str)}
-    assert not lasting & set(listed), "a key is either a release or a lasting flag"
+
+
+def test_no_switch_takes_the_key_of_a_lasting_flag() -> None:
+    # Lasting keys are written in many modules, and their rows may be on in production.
+    code = _code(without=Path(releases.__file__))
+    assert '"social-live-posting"' in code, "the search finds lasting keys"
+    for switch in releases.RELEASE_SWITCHES:
+        assert f'"{switch.key}"' not in code, f"{switch.key}: use the constant"
 
 
 def test_every_switch_names_its_issue_and_a_near_end() -> None:
@@ -130,11 +158,6 @@ def test_every_switch_names_its_issue_and_a_near_end() -> None:
 
 def test_every_switch_guards_something() -> None:
     # The screens only follow the API, so a switch the API never asks guards nothing.
-    own = SOURCE / "feature_flags"
-    code = "\n".join(
-        path.read_text(encoding="utf-8")
-        for path in SOURCE.rglob("*.py")
-        if own not in path.parents
-    )
+    code = _code(without=Path(releases.__file__))
     for name in _declared_names():
         assert re.search(rf"\b{name}\.key\b", code), f"{name} is not used"

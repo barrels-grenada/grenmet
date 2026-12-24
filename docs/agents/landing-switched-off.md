@@ -31,16 +31,18 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (SHIFT_PAGE,)
 
 | Part | How it is off |
 | --- | --- |
-| API route | `Depends(require_flag(SHIFT_PAGE.key))`, after the sign-in and permission checks. It answers 404; put that in `responses`. A changed route asks `is_enabled` and keeps its old answer when off |
-| Job, sweep, outbox handler | First line: `if not await is_enabled(session, SHIFT_PAGE.key): return`. Off means no message, no email and no request to outside. What was queued while on is dropped, not kept for later |
+| API route | A last parameter `Annotated[None, Depends(require_flag(SHIFT_PAGE.key))]`, as `PasskeysOn` in `src/auth/passkeys/router.py`: the sign-in answers first, then 404. Put the 404 in `responses`. Not in `dependencies=[…]`, which runs before the sign-in. A changed route asks `is_enabled` and keeps its old answer when off |
+| New job, sweep or outbox handler | First line: `if not await is_enabled(session, SHIFT_PAGE.key): return`. Off means no message, no email and no request to outside. What was queued while on is dropped, not kept for later |
+| Changed job, sweep or handler | Ask `is_enabled` only around the new step. Never return early: that would stop what already works live and lose its messages |
 | Screen | Its API call answers 404, and the page calls `notFound()`. The page never decides by itself |
 | Menu item | Shown only when the API answered for its screen, like Safety in Ops (`hasSafety`). Without such a call, ask `GET /api/v1/feature-flags/public/evaluate?keys=…` on the server; an error or a missing key is off |
 | Migration | Not switched. It only adds, so the live version runs with it ([workflow](workflow.md)) |
 
 Test both sides: on, it works; off, the route is 404 and the old behaviour is unchanged.
-Tests run as `local`, where the switch is on. A read route that is off in production also
-needs its line in `scripts/monitoring/contract-checks.json`, as the passkey routes have;
-that file is protected, so the lead adds it.
+Tests run as `local`, where the switch is on. A read route that is still off on staging
+needs a line under `sweep.skip` in `scripts/monitoring/contract-checks.json`, as the
+passkey routes have, because the staging check expects an answer. Remove the line in the
+pull request that sets `staging=True`.
 
 Do not switch off a security repair, or anything that decides whether a weather warning is
 issued or shown: a warning must never depend on a forgotten switch.
@@ -54,17 +56,20 @@ issued or shown: a warning must never depend on a forgotten switch.
 | Live | After the release is live and the feature passed on staging, the owner creates the row in Admin, Flags: key, enabled, audience everyone, success metric | Switch the row off: within about a minute |
 
 No code can switch it on in production, only the row. A row always decides over the code.
-It can also start with one organisation, but only where the route uses `require_org_flag`.
+It can start with one organisation only when every part asks for that organisation:
+routes with `require_org_flag`, menu items with `/feature-flags/org/evaluate`. A job or a
+menu item that asks without one stays off.
 Data written while it was on stays when it is switched off.
 
 ## Remove it
 
 `remove_by` is 90 days away at most. When the feature has been on live for two weeks:
 
-1. One pull request deletes the switch, its uses and the old way. Python then fails to
-   import wherever a use was forgotten. It closes the issue.
+1. One pull request deletes the switch, its uses and the old way, and closes the issue. In
+   the API a forgotten use fails the type check. In the web apps nothing fails, so search
+   for the key: `git grep <key> apps packages scripts` must find nothing.
 2. After that release is live, the owner deletes the row. Not before: without its row the
-   old version switches the feature off.
+   old version, or a web app that still asks, switches the feature off.
 3. The key is never used again.
 
 If the feature is given up, the same pull request deletes its code instead.
@@ -76,7 +81,7 @@ If the feature is given up, the same pull request deletes its code instead.
 - would be on in production without a row, or on staging before `staging=True`;
 - has no issue, or ends more than 90 days from now;
 - is declared but guards nothing in the API;
-- has a key that a lasting flag also has.
+- has a key that is also written elsewhere in the API, such as that of a lasting flag.
 
 A date that has passed does not turn the checks red, because that would block everybody.
 A live row past the date is on the stale list in Admin. Not checked by a machine: that

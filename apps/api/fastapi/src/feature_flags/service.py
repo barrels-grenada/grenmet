@@ -276,7 +276,8 @@ async def create_flag(
         key=payload.key,
         description=payload.description,
         enabled=payload.enabled,
-        exposed=payload.exposed,
+        # Stays so after the switch is removed, for a web app that still asks.
+        exposed=payload.exposed or release is not None,
         audience=payload.audience.model_dump(mode="json"),
         success_metric=payload.success_metric,
         owner=payload.owner,

@@ -195,7 +195,7 @@ export async function addLogEntry(
       return {
         kind: "conflict",
         message:
-          "The entry was not added: the category is not one of this log. Choose the category again.",
+          "The entry was not added: the category is of another log or no longer in use. Choose another one, or none.",
       };
     }
     return failure(error);

@@ -171,6 +171,26 @@ describe("QuickActions", () => {
     expect(screen.getByLabelText("Category (optional)")).toHaveValue("k2");
   });
 
+  it("says that an early category of another log was cleared", () => {
+    const logs = [
+      { categories: [{ id: "k1", name: "Fuel" }], id: "l1", name: "A" },
+      { categories: [{ id: "k2", name: "Birds" }], id: "l2", name: "B" },
+    ];
+    const page = <QuickActions {...props} categories={[]} logs={logs} />;
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(page);
+    const early =
+      container.querySelector<HTMLSelectElement>("[name=category_id]");
+    if (early) early.value = "k2";
+    render(page, { container, hydrate: true });
+    const CLEARED = "is of another log, so it was cleared";
+    expect(screen.getByText(CLEARED, { exact: false })).toBeVisible();
+    expect(screen.getByLabelText("Category (optional)")).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Log"), { target: { value: "l2" } });
+    expect(screen.queryByText(CLEARED, { exact: false })).toBeNull();
+  });
+
   it("shows the first log with its own categories after an entry went in", async () => {
     vi.stubGlobal(
       "fetch",

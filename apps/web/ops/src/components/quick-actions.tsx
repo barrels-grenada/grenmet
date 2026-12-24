@@ -86,6 +86,8 @@ function LogFields({ logs }: { logs: readonly LogChoice[] }) {
   }, []);
   const sorted = logs.filter(({ categories }) => categories?.length);
   const chosen = logs.find(({ id }) => id === logId);
+  const elsewhere =
+    early !== "" && !chosen?.categories?.some(({ id }) => id === early);
   const follow = running || logs.length === 1;
   return (
     <>
@@ -93,9 +95,13 @@ function LogFields({ logs }: { logs: readonly LogChoice[] }) {
         <label className="block text-sm">
           Log
           <select
+            autoComplete="off"
             className={FIELD}
             name="logId"
-            onChange={(event) => setLogId(event.target.value)}
+            onChange={(event) => {
+              setLogId(event.target.value);
+              setEarly("");
+            }}
             ref={log}
           >
             <Options choices={logs} />
@@ -124,6 +130,12 @@ function LogFields({ logs }: { logs: readonly LogChoice[] }) {
             )}
           </select>
         </label>
+      ) : null}
+      {running && elsewhere ? (
+        <p className="text-sm" role="status">
+          The category you chose is of another log, so it was cleared. Check the
+          log, then choose again.
+        </p>
       ) : null}
     </>
   );

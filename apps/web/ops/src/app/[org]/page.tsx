@@ -38,7 +38,7 @@ export default async function NowPage({
   const notice = noticeFromFlash(flash, {
     entry: {
       conflict:
-        "The log entry was not added. If you chose a category, it must be one of the chosen log. The text you typed was not kept.",
+        "The log entry was not added. If you chose a category, it may be of another log or no longer in use. The text you typed was not kept.",
       invalid: `The log entry was not added. ${CHECK}`,
       failed: "That did not go through. The text you typed was not kept.",
     },

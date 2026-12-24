@@ -97,7 +97,7 @@ describe("addLogEntry", () => {
     });
     expect(result).toMatchObject({
       kind: "conflict",
-      message: expect.stringContaining("not one of this log"),
+      message: expect.stringContaining("of another log or no longer in use"),
     });
   });
 

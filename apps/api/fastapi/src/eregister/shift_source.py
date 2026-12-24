@@ -12,12 +12,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import shift_records
-from src.shift_records import HourState, Report, Unavailable
+from src.shift_records import TIMEOUT_SECONDS, HourState, Report, Unavailable
 
 from . import database
-
-#: The request holds a main database connection meanwhile.
-TIMEOUT_SECONDS = 5
 
 
 async def hour_states(

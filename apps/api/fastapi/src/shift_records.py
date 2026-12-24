@@ -17,6 +17,10 @@ from datetime import date, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+#: For one source with a database of its own. They are read side by side and the page
+#: waits ten seconds, so one that hangs leaves time for the answer of the others.
+TIMEOUT_SECONDS = 5
+
 
 class Unavailable(Exception):
     """A source could not say."""

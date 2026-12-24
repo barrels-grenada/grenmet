@@ -104,6 +104,12 @@ it("keeps the time of the METAR itself, so an old one never looks new", () => {
   expect(linesFor(SOURCES)[0]?.as_of).toBe("2026-12-24T17:00:00Z");
 });
 
+it("says so when the register holds no accepted METAR", () => {
+  const [first] = linesFor({ ...SOURCES, metar: { data: null, ok: true } });
+  expect(first?.text).toBe("No accepted METAR found in the register");
+  expect(first?.as_of).toBe(NOW.toISOString());
+});
+
 it("says what it could not read instead of leaving it out", () => {
   const unavailable = { message: "Not available.", ok: false } as const;
   const lines = linesFor({

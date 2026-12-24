@@ -4,13 +4,14 @@ Installed from the wxproducts manifest's ``registrations`` (see
 ``src/shift_records.py``). States only: no text and no author leaves here.
 """
 
+import asyncio
 from datetime import date
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from src import shift_records
-from src.shift_records import ProductState, Unavailable
+from src.shift_records import TIMEOUT_SECONDS, ProductState, Unavailable
 
 from . import database
 
@@ -27,7 +28,7 @@ async def product_states(first: date, last: date) -> list[ProductState]:
         raise Unavailable
     issued = func.coalesce(AuthoredProduct.draft["values"]["issuedAt"].astext, "")
     try:
-        async with session:
+        async with asyncio.timeout(TIMEOUT_SECONDS), session:
             rows = (
                 await session.execute(
                     select(

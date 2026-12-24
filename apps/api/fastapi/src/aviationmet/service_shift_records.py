@@ -5,8 +5,10 @@ products, the observation register and the roster belong to other modules
 (``src/shift_records.py``) and to the Met Service, so only its organisation gets them.
 """
 
-from collections.abc import Awaitable
+import asyncio
+from collections.abc import Coroutine
 from datetime import datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,11 +37,20 @@ DAYS_BACK = 2
 DAYS_AHEAD = 1
 
 
-async def _or_none[T](reading: Awaitable[T]) -> T | None:
+async def _or_none[T](reading: Coroutine[Any, Any, T]) -> T | None:
     try:
         return await reading
     except sources.Unavailable:
         return None
+
+
+async def _metar() -> ShiftMetarReading:
+    newest = await sources.metar()
+    return ShiftMetarReading(
+        newest=ShiftMetar(observed_at=newest.observed_at, text=newest.text)
+        if newest
+        else None
+    )
 
 
 async def shift_records(session: AsyncSession, *, organisation_id: str) -> ShiftRecords:
@@ -50,19 +61,16 @@ async def shift_records(session: AsyncSession, *, organisation_id: str) -> Shift
     last = today + timedelta(days=DAYS_AHEAD)
     products = hours = metar = shifts = None
     if organisation_id == gms.organisation_id():
-        products = await _or_none(sources.products(first, last))
-        hours = await _or_none(sources.hours(session, first, last))
-        shifts = await _or_none(sources.shifts(session))
-        try:
-            newest = await sources.metar()
-        except sources.Unavailable:
-            pass
-        else:
-            metar = ShiftMetarReading(
-                newest=ShiftMetar(observed_at=newest.observed_at, text=newest.text)
-                if newest
-                else None
+        # Side by side, so that slow ones do not add up. Only the hours use ``session``.
+        async with asyncio.TaskGroup() as group:
+            products_read = group.create_task(_or_none(sources.products(first, last)))
+            hours_read = group.create_task(
+                _or_none(sources.hours(session, first, last))
             )
+            metar_read = group.create_task(_or_none(_metar()))
+        products, hours = products_read.result(), hours_read.result()
+        metar = metar_read.result()
+        shifts = await _or_none(sources.shifts(session))
     tafs = await session.scalars(
         select(Taf)
         .where(

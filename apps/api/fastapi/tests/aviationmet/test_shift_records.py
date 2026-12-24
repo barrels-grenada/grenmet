@@ -1,5 +1,6 @@
 """What the shift handover fills in, for somebody who holds only the shift role."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from datetime import UTC, date, datetime, timedelta
 
@@ -159,6 +160,30 @@ async def test_a_source_that_does_not_answer_is_null_and_not_empty(
     found = (await async_client.get(RECORDS, headers=world.h(world.plain))).json()
     assert found["products"] is None
     assert found["hours"] is None
+    assert found["shifts"] is not None
+
+
+async def test_slow_sources_are_read_side_by_side(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: pytest.MonkeyPatch,
+) -> None:
+    world = await _shift_world(db_async)
+    sources.setattr(
+        notification_settings, "NOTIFICATIONS_GMS_ORGANISATION_ID", world.org_id
+    )
+    # Each waits for the other two, so one after another would never answer.
+    together = asyncio.Barrier(3)
+
+    async def slow(*_args: object) -> None:
+        async with asyncio.timeout(3):
+            await together.wait()
+        raise shift_records.Unavailable
+
+    for name in ("_products", "_hours", "_metar"):
+        sources.setattr(shift_records, name, slow)
+    found = (await async_client.get(RECORDS, headers=world.h(world.plain))).json()
+    assert found["products"] is found["hours"] is found["metar"] is None
     assert found["shifts"] is not None
 
 

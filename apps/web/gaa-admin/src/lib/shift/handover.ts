@@ -169,12 +169,12 @@ export function handoverLines(
   const { aerodromeWarnings, alerts, metar } = sources;
   const at = now.toISOString();
   const lines: HandoverLine[] = [];
-  if (metar.ok && metar.data) {
+  if (metar.ok) {
     lines.push({
-      as_of: metar.data.observedAt,
+      as_of: metar.data?.observedAt ?? at,
       heading: "weather",
       source: "Latest METAR in the register",
-      text: metar.data.raw,
+      text: metar.data?.raw ?? "No accepted METAR found in the register",
     });
   }
   if (alerts.ok) {

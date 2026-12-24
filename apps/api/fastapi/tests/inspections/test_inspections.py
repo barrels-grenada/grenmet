@@ -1380,6 +1380,7 @@ async def test_solving_publishes_and_the_order_carries_the_photos(
     assert event["event"] == "inspections.finding_solved"
     assert event["data"].finding_id == finding
     assert event["data"].order_id == "wo_1"
+    assert event["data"].order_version == 1
     assert event["data"].solved_by == org.owner.id
 
 

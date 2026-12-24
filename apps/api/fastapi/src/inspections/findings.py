@@ -410,6 +410,7 @@ async def close(
                 finding_id=finding.id,
                 order_id=finding.work_order_id,
                 request_id=finding.work_order_request_id,
+                order_version=finding.work_order_version,
                 solved_by=user_id,
             ),
         )

@@ -147,7 +147,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   solved only after the news that the request was refused, cancelled or done (409). Asking for a work order
   again sends the note along: an order still waiting to be closed goes back to work.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
-- Solving publishes `inspections.finding_solved`.
+- Solving publishes `inspections.finding_solved` with the order and the last version of
+  it that was heard of.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
   `version_changed`.

@@ -86,4 +86,6 @@ class FindingSolved(BaseModel):
     finding_id: str
     order_id: str | None = None
     request_id: str | None = None
+    #: The last version of the order the checker's finding had heard of.
+    order_version: int | None = None
     solved_by: uuid.UUID

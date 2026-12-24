@@ -512,6 +512,8 @@ async def test_a_failing_store_leaves_the_order_with_photo_missing(
 class Solved(BaseModel):
     organisation_id: str
     finding_id: str
+    order_id: str | None = None
+    order_version: int | None = None
     solved_by: uuid.UUID
 
 
@@ -549,12 +551,18 @@ async def test_a_solved_finding_closes_done_work_by_the_same_rule(
 ) -> None:
     w = await world(db_async, async_client)
 
-    async def solve(finding: str, person: uuid.UUID) -> None:
+    async def solve(finding: str, person: uuid.UUID, version: int = 4) -> None:
         await integration_events.publish(
             db_async,
             publisher="inspections",
             event=SOLVED,
-            data=Solved(organisation_id=w.org, finding_id=finding, solved_by=person),
+            data=Solved(
+                organisation_id=w.org,
+                finding_id=finding,
+                order_id=order.id,
+                order_version=version,
+                solved_by=person,
+            ),
             key=uuid.uuid4().hex,
             organisation_id=w.org,
         )
@@ -581,6 +589,10 @@ async def test_a_solved_finding_closes_done_work_by_the_same_rule(
     await solve(finding, w.officer.id)
     row = await _get(async_client, w, f"orders/{order.id}")
     assert row["status"] == "done"
+    # The check was of an earlier version of the work.
+    await solve(finding, w.manager.id, version=2)
+    row = await _get(async_client, w, f"orders/{order.id}")
+    assert (row["status"], row["version"]) == ("done", 4)
     await solve(finding, w.manager.id)
     row = await _get(async_client, w, f"orders/{order.id}")
     assert (row["status"], row["closed_by"]) == ("closed", str(w.manager.id))

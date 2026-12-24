@@ -172,6 +172,7 @@ the source hears `refused` and no order exists. A closed order cannot be reopene
 consumer.
 
 `event_handlers.finding_solved` reads the event `inspections.finding_solved`
-(`organisation_id`, `finding_id`, `solved_by`). It closes the order of that finding when
-the work is done, in the name of the person who solved it. An order that is not done, or
-that this person completed, only gets a `finding_solved` step in its history.
+(`organisation_id`, `finding_id`, `order_id`, `order_version`, `solved_by`). It closes the
+order of that finding when the work is done, in the name of the person who solved it. An
+order that is not done, that this person completed, or that is not at `order_version` any
+more only gets a `finding_solved` step in its history.

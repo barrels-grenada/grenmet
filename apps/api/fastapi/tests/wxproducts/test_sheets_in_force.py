@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 
+from src import advisory_snapshot
 from src.cap.catalogue import HAZARD_GROUPS
 from src.wxproducts import forecast_pdf
 from src.wxproducts.schemas import PublicPublishedProduct
@@ -103,13 +104,36 @@ def test_alerts_left_out_are_counted_on_the_sheet():
     assert "No warning in force" not in text
 
 
-@pytest.mark.parametrize(("state", "starts_later"), [("later", True), ("now", False)])
-def test_a_warning_with_other_parts_says_so(state, starts_later):
-    part = alert("Flood", validFrom="2026-09-24T12:00", otherParts=state)
-    values = sheet_values("morning", long=False, items=[part])
+def test_every_part_of_a_warning_prints_its_own_level_area_and_period():
+    """Red is over before the issue, yellow starts before it, orange long after it."""
+    parts = [
+        alert(
+            "Flood",
+            colour,
+            validFrom=f"2026-09-24T{begins}",
+            validTo=f"2026-09-24T{ends}",
+            areas=area,
+            **more,
+        )
+        for colour, begins, ends, area, more in (
+            ("red", "05:00", "06:58", "St. George", {"otherParts": "yes"}),
+            ("orange", "15:00", "20:00", "Carriacou", {}),
+            ("yellow", "06:57", "12:00", "St. John", {}),
+        )
+    ]
+    values = sheet_values("morning", long=False, items=parts)
     text = printed(render("morning", values))
-    assert "Other parts have their own area, level or time." in text
-    assert ("Starts later" in text) is starts_later
+    for area in ("St. George", "Carriacou", "St. John"):
+        assert area in text
+    assert "until 6:58 a.m." in text
+    assert text.count("Starts later") == 1
+    assert text.count("Other parts have their own area, level or time.") == 1
+    public = json.loads(advisory_snapshot.public(values["advisories"]))["items"]
+    assert [(i["colour"], i["validTo"]) for i in public] == [
+        ("red", "2026-09-24T06:58"),
+        ("orange", "2026-09-24T20:00"),
+        ("yellow", "2026-09-24T12:00"),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -269,3 +293,27 @@ def test_sectors_are_printed_once_in_words():
     context = forecast_pdf.bulletin_context("marine", values, status="", revision="r")
     assert "marine,tourism" not in dict(context["details"]).values()
     assert context["sectors"]
+
+
+@pytest.mark.parametrize("value", ["0001-01-01T00:00", "9999-12-31T23:59"])
+def test_a_time_at_the_end_of_the_calendar_stops_no_sheet(value):
+    broken = alert("Flood", validFrom=value, validTo=value, issuedAt=value)
+    values = sheet_values("morning", long=False, items=[broken])
+    assert "Until further notice" in html("morning", values)
+    assert forecast_pdf._span_text(value, value) == "—"
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        ("05:12", "5:12 a.m."),
+        ("05:12, 17:40", "5:12 a.m., 5:40 p.m."),
+        ("5:12 p.m.", "5:12 p.m."),
+        ("about noon", "about noon"),
+    ],
+)
+def test_a_marine_bulletin_prints_tides_and_sun_on_the_12_hour_clock(stored, expected):
+    values = {"level": "Yellow", "highTides": stored, "sunset": "17:52"}
+    context = forecast_pdf.bulletin_context("marine", values, status="", revision="r1")
+    tiles = {tile["label"]: tile["value"] for tile in context["tiles"]}
+    assert (tiles["High tides"], tiles["Sunset"]) == (expected, "5:52 p.m.")

@@ -351,9 +351,7 @@ def _sheet_item(item: dict[str, str], as_of: datetime | None) -> dict[str, Any]:
         "heading": title,
         "level": LEVELS.get(item.get("colour", ""), "Level not given"),
         "period": warning_period(item.get("validFrom", ""), item.get("validTo", "")),
-        # Not said while another part of the same warning is already in force.
-        "starts_later": bool(as_of and begins and begins > as_of)
-        and item.get("otherParts") != "now",
+        "starts_later": bool(as_of and begins and begins > as_of),
         "sent": moment(sent) if sent else "",
         "clipped": any(
             str(item.get(key, "")).endswith("…")
@@ -801,7 +799,8 @@ def bulletin_context(
     level = values.get("level", "")
     name = BULLETIN_NAMES[kind]
     tiles = [
-        {"icon": i, "value": v, "label": label}
+        # Tides and the sun are stored as "HH:MM".
+        {"icon": i, "value": clock(v), "label": label}
         for i, v, label in _conditions(values, marine=kind == "marine")
     ]
     if values.get("visibility"):

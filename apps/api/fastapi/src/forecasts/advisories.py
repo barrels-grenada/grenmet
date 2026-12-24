@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import advisory_sources, published_products
 from src.advisory_snapshot import ITEM_LIMIT, SIZE_LIMIT, is_all_clear
 from src.sectors import SECTORS_PARAMETER, parse_sectors
+from src.sheet_format import local
 from src.utils.timezones import GRENADA
 
 from .schemas import BulletinNoticeType, SectorOutlook, SectorOutlookItem
@@ -131,7 +132,7 @@ async def _cap_items(
                 "identifier": alert.identifier,
                 "areas": ", ".join(alert.areas),
                 "issuedAt": _iso(alert.sent),
-                **({"otherParts": alert.other_parts} if alert.other_parts else {}),
+                **({"otherParts": "yes"} if alert.more_parts else {}),
                 "sectors": ",".join(
                     parse_sectors(alert.parameters.get(SECTORS_PARAMETER))
                 ),
@@ -216,7 +217,7 @@ async def snapshot(
     # All clear bulletins are recorded as information and never take one of
     # the advisory places.
     in_force = [item for item in items if not is_all_clear(item)]
-    all_clear = [item for item in items if is_all_clear(item)]
+    all_clear = [item for item in items if is_all_clear(item) and _began(item, now)]
     return _document(in_force, all_clear, captured_at=now, complete=complete)
 
 
@@ -272,13 +273,19 @@ def _document(
 
 def _moment(value: str) -> datetime | None:
     """A stored time as an aware datetime. Bulletin times are Grenada local."""
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=GRENADA)
+    parsed = local(value)
+    if parsed is None or parsed.tzinfo:
+        return parsed
+    return parsed.replace(tzinfo=GRENADA)
+
+
+def _began(item: dict[str, str], instant: datetime) -> bool:
+    """An All clear only says that it is safe once it applies: the product can be public
+    before then. A start that cannot be read is not taken for one."""
+    if not item["validFrom"]:
+        return True
+    begins = _moment(item["validFrom"])
+    return begins is not None and begins <= instant
 
 
 def _applies(item: dict[str, str], start: datetime, end: datetime) -> bool:

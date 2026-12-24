@@ -160,53 +160,86 @@ def test_a_second_source_is_refused(monkeypatch):
         advisory_sources.register_source(other)
 
 
-@pytest.mark.parametrize(
-    ("second_start", "expected"), [(None, "now"), (10, "later")], ids=["now", "later"]
-)
-async def test_a_part_that_outlasts_the_strongest_keeps_the_warning_listed(
-    monkeypatch, second_start, expected
-):
-    """Saved before the issue hour: the strongest part is over by the issue."""
-    now = datetime.now(UTC)
-    issue = now + timedelta(hours=2)
-    red = _info("en", "Red part", severity="Extreme", expires=now + timedelta(hours=1))
-    yellow = _info(
-        "en",
-        "Yellow part",
-        sequence=1,
-        severity="Moderate",
-        expires=now + timedelta(hours=20),
-    )
-    other = _info(
-        "en",
-        "Third part",
-        sequence=2,
-        severity="Minor",
-        onset=now + timedelta(hours=second_start) if second_start else None,
-        expires=now + timedelta(hours=20),
-    )
-    # CAP's effective is when the message counts; the onset is when the weather
-    # begins, and may be later.
-    other.effective = now - timedelta(hours=1) if second_start else other.onset
+#: Captured at 15:00 in Grenada, issued at 18:00.
+NOW = datetime(2026, 12, 24, 19, 0, tzinfo=UTC)
+ISSUE = NOW + timedelta(hours=3)
 
-    async def latest(**_):
+
+def _hour(hours: float | None) -> datetime | None:
+    return None if hours is None else NOW + timedelta(hours=hours)
+
+
+def _part(name, sequence, begins, ends):
+    severity = {"Red": "Extreme", "Orange": "Severe", "Yellow": "Moderate"}
+    return _info(
+        "en",
+        name,
+        sequence=sequence,
+        severity=severity[name.split()[0]],
+        onset=_hour(begins),
+        expires=_hour(ends),
+    )
+
+
+@pytest.mark.parametrize(
+    ("parts", "expected", "more"),
+    [
+        ([("Red", -1, 2), ("Yellow", -1, 20)], ["Red", "Yellow"], False),
+        ([("Red", -1, 2), ("Yellow", 2, 20)], ["Red", "Yellow"], False),
+        ([("Yellow", -1, 20), ("Red", 9, 20)], ["Red", "Yellow"], False),
+        ([("Red", 1, 2)], ["Red"], False),
+        ([("Red", -1, 2)], ["Red"], False),
+        ([("Red", -1, 2), ("Yellow", 9, 20)], ["Red"], True),
+        (
+            [("Yellow", -1, 2), ("Orange", 2, 20), ("Red", 9, 20)],
+            ["Red", "Yellow", "Orange"],
+            False,
+        ),
+        (
+            [("Yellow", -1, 2), ("Orange", 2, 20), ("Red", 9, 20), ("Yellow 2", 9, 20)],
+            ["Red", "Yellow", "Orange"],
+            True,
+        ),
+        ([("Red", -3, 0), ("Yellow", -1, 20)], ["Yellow"], False),
+    ],
+    ids=[
+        "red now and over before the issue, yellow now",
+        "red now and over before the issue, yellow starts before it",
+        "yellow now, red after the issue",
+        "only between capture and issue",
+        "only until before the issue",
+        "a weaker part after the issue",
+        "a part for each moment",
+        "more parts than three",
+        "over at the capture",
+    ],
+)
+async def test_no_part_of_a_warning_hides_another_moment(
+    monkeypatch, parts, expected, more
+):
+    blocks = [_part(name, n, *times) for n, (name, *times) in enumerate(parts)]
+
+    async def latest(**asked):
+        assert asked["now"] == NOW.replace(tzinfo=None)
         return SimpleNamespace(
-            data=[
-                SimpleNamespace(
-                    identifier="gms-1", sent=SENT, info=[red, yellow, other]
-                )
-            ]
+            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=blocks)]
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    [warning] = await active(None, issue)
-    assert warning.event == "Yellow part"
-    assert warning.other_parts == expected
-    [sooner] = await active()
-    assert sooner.event == "Red part"
+    found = await advisory_source.active_warnings(SESSION, NOW, None, ISSUE)
+    assert [warning.event for warning in found.warnings] == expected
+    # Said once for the warning, not on every entry.
+    assert [w.more_parts for w in found.warnings] == [more] + [False] * (
+        len(expected) - 1
+    )
+    # The sector outlook keeps one entry for each warning.
+    one = await advisory_source.active_warnings(
+        SESSION, NOW, NOW + timedelta(days=7), None
+    )
+    assert [warning.event for warning in one.warnings] == expected[:1]
 
 
-async def test_a_warning_of_one_part_has_no_other_parts(monkeypatch):
+async def test_a_warning_of_one_part_has_no_more_parts(monkeypatch):
     async def latest(**_):
         return SimpleNamespace(
             data=[
@@ -216,41 +249,7 @@ async def test_a_warning_of_one_part_has_no_other_parts(monkeypatch):
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
     [warning] = await active()
-    assert warning.other_parts == ""
-
-
-NOW = datetime(2026, 12, 24, 19, 0, tzinfo=UTC)
-ISSUE = NOW + timedelta(hours=3)
-
-
-@pytest.mark.parametrize(
-    ("second", "expected"),
-    [
-        ({"expires": ISSUE + timedelta(hours=9)}, "Second part"),
-        ({"onset": ISSUE + timedelta(hours=9)}, "First part"),
-        (None, "First part"),
-    ],
-    ids=["runs at the issue", "starts after the issue", "only part"],
-)
-async def test_a_warning_over_by_the_issue_hour_is_still_given(
-    monkeypatch, second, expected
-):
-    """The product can be public before its hour, while this part is in force."""
-    parts = [
-        _info("en", "First part", severity="Extreme", expires=NOW + timedelta(hours=2))
-    ]
-    if second:
-        parts.append(_info("en", "Second part", sequence=1, **second))
-
-    async def latest(**asked):
-        assert asked["now"] == NOW.replace(tzinfo=None)
-        return SimpleNamespace(
-            data=[SimpleNamespace(identifier="gms-1", sent=SENT, info=parts)]
-        )
-
-    monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    found = await advisory_source.active_warnings(SESSION, NOW, None, ISSUE)
-    assert [warning.event for warning in found.warnings] == [expected]
+    assert warning.more_parts is False
 
 
 @pytest.mark.parametrize(("count", "complete"), [(100, True), (101, False)])

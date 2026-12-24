@@ -6,12 +6,18 @@ Sheets print the 12-hour clock ("6:00 p.m., Wed 23 Dec").
 import re
 from datetime import datetime, timedelta
 
+#: A time on the 24-hour clock, as the desk stores it.
+HOUR_MINUTE = r"(?:[01]?\d|2[0-3]):[0-5]\d"
+
 
 def local(value: str) -> datetime | None:
+    """A stored time, or None when it cannot be read. A year at the ends of the calendar
+    is a typing mistake, and moving it by a day or a time zone would fail."""
     try:
-        return datetime.fromisoformat(value) if value else None
+        parsed = datetime.fromisoformat(value) if value else None
     except ValueError:
         return None
+    return parsed if parsed and 1900 <= parsed.year < 9000 else None
 
 
 def _twelve_hour(hour: int, minute: int) -> str:
@@ -26,11 +32,16 @@ def time_of_day(value: datetime) -> str:
 
 
 def clock(value: str) -> str:
-    """A stored "HH:MM" on the 12-hour clock; other typed text as it is."""
-    match = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", value.strip())
-    if not match:
+    """A stored "HH:MM", or a list of them, on the 12-hour clock; other text as it is."""
+    if not re.fullmatch(
+        rf"{HOUR_MINUTE}(\s*(,|;|/|&|and)\s*{HOUR_MINUTE})*", value.strip()
+    ):
         return value
-    return _twelve_hour(int(match[1]), int(match[2]))
+    return re.sub(
+        HOUR_MINUTE,
+        lambda found: _twelve_hour(*map(int, found[0].split(":"))),
+        value.strip(),
+    )
 
 
 def moment(value: datetime) -> str:

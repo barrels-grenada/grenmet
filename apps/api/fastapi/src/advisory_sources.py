@@ -34,9 +34,9 @@ class ActiveWarning:
     parameters: dict[str, str] = field(default_factory=dict)
     #: ``areaDesc`` of every area of that info block.
     areas: tuple[str, ...] = ()
-    #: The warning's other parts that are not over: "now" when one has started,
-    #: "later" when none has, "" when there is none.
-    other_parts: str = ""
+    #: The warning has parts that are not over and not in this list. Said once for each
+    #: warning.
+    more_parts: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,10 +69,12 @@ async def active_warnings(
     until: datetime | None = None,
     at: datetime | None = None,
 ) -> ActiveWarnings:
-    """The warnings in force at ``now`` or to come; with ``until``, those that begin by then.
+    """The warnings in force at ``now`` or to come.
 
-    ``at`` is when the product is issued: of a warning with several parts, one that
-    lasts until then is preferred. A warning over by then is still given.
+    With ``until``, those that begin by then, one entry for each warning. Without it,
+    for a product issued at ``at``, a warning with several parts has up to three: the
+    strongest in force now, the strongest in force at the issue and the strongest of all.
+    A warning over by the issue is still given.
     """
     return (
         ActiveWarnings([])

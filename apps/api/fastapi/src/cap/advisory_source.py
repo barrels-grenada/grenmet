@@ -17,7 +17,7 @@ from src.cap.leading import (
     other_parts,
     part_to_tell,
 )
-from src.cap.schemas import CapInfoPublic
+from src.cap.schemas import CapAlertPublic, CapInfoPublic
 
 
 def _start(info: CapInfoPublic) -> datetime | None:
@@ -35,18 +35,53 @@ def _started(info: CapInfoPublic, instant: datetime) -> bool:
     return start is None or _as_naive(start) <= instant
 
 
-def _part_for_issue(
+def _parts_for_snapshot(
     parts: list[CapInfoPublic], captured: datetime, issue: datetime
-) -> CapInfoPublic | None:
-    """The part a product captured now and issued at ``issue`` tells of.
+) -> list[CapInfoPublic]:
+    """The parts a product captured now and issued at ``issue`` tells of: at most three.
 
-    The strongest that is not over at the issue. When all of those start only after
-    the issue, a part in force at the capture goes first: it is the danger now.
+    The strongest in force at the capture, the strongest in force at the issue and the
+    strongest of all that are not over, each once. No part hides a danger of another
+    moment.
     """
-    left = [part for part in parts if not has_ended(part, issue)]
-    if not any(_started(part, issue) for part in left):
-        left = [part for part in parts if _started(part, captured)] or left
-    return part_to_tell(left, captured)
+    in_force = [
+        [
+            part
+            for part in parts
+            if _started(part, moment) and not has_ended(part, moment)
+        ]
+        for moment in (captured, issue)
+    ]
+    chosen: list[CapInfoPublic] = []
+    for group in (parts, *in_force):
+        # ``part_to_tell`` measures "over" at the capture; every part here outlasts it.
+        part = part_to_tell(group, captured)
+        if part is not None and not any(part is other for other in chosen):
+            chosen.append(part)
+    return chosen
+
+
+def _warning(
+    alert: CapAlertPublic, info: CapInfoPublic, *, more_parts: bool
+) -> ActiveWarning:
+    parameters: dict[str, str] = {}
+    for parameter in info.parameters:
+        parameters.setdefault(parameter.value_name, str(parameter.value))
+    return ActiveWarning(
+        identifier=alert.identifier,
+        sent=alert.sent,
+        event=info.event,
+        certainty=info.certainty,
+        severity=info.severity,
+        description=info.description,
+        instruction=info.instruction,
+        onset=info.onset,
+        effective=info.effective,
+        expires=info.expires,
+        parameters=parameters,
+        areas=tuple(area.area_desc for area in info.areas),
+        more_parts=more_parts,
+    )
 
 
 async def active_warnings(
@@ -76,37 +111,18 @@ async def active_warnings(
             and not has_ended(info, captured)
             and not is_all_clear(info)
         ]
-        info = _part_for_issue(warns, captured, issue)
-        if info is None:
-            continue
-        others = other_parts(warns, info, captured)
-        parameters: dict[str, str] = {}
-        for parameter in info.parameters:
-            parameters.setdefault(parameter.value_name, str(parameter.value))
-        warnings.append(
-            ActiveWarning(
-                identifier=alert.identifier,
-                sent=alert.sent,
-                event=info.event,
-                certainty=info.certainty,
-                severity=info.severity,
-                description=info.description,
-                instruction=info.instruction,
-                onset=info.onset,
-                effective=info.effective,
-                expires=info.expires,
-                parameters=parameters,
-                areas=tuple(area.area_desc for area in info.areas),
-                other_parts=""
-                if not others
-                else "now"
-                if any(
-                    _started(other, issue) and not has_ended(other, issue)
-                    for other in others
-                )
-                else "later",
+        if until is None:
+            chosen = _parts_for_snapshot(warns, captured, issue)
+        else:
+            strongest = part_to_tell(warns, captured)
+            chosen = [strongest] if strongest else []
+        for info in chosen:
+            unlisted = [part for part in warns if not any(part is c for c in chosen)]
+            # Said once, with the strongest part.
+            more = info is chosen[0] and bool(
+                other_parts([info, *unlisted], info, captured)
             )
-        )
+            warnings.append(_warning(alert, info, more_parts=more))
     return ActiveWarnings(warnings, complete=len(alerts.data) <= limit)
 
 

@@ -729,7 +729,8 @@ describe("a rider", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Palm Row" }));
     press("Use Palm Row");
     expect(await screen.findByText("By the timetable")).toBeInTheDocument();
-    expect(screen.getByText(RE_LEAVES)).toBeInTheDocument();
+    // The first stop is named a moment after the title.
+    expect(await screen.findByText(RE_LEAVES)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "I am on the bus" })
     ).toBeNull();

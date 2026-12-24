@@ -1,8 +1,9 @@
 """Aviation met: the Met Office shift handover.
 
-Additive: two new tables, one trigger function and its triggers. A row is never
-changed or deleted, with one exception: who signed may be removed once
-``names_until`` has passed. The facts have no end date.
+Additive: three new tables, one trigger function and its triggers. A row is never
+deleted, and changed in two cases only: who signed may be removed once
+``names_until`` has passed, and words may be removed from the texts in the
+transaction that records who removed them. The facts have no end date.
 
 Revision ID: aviationmethandover20270115
 Revises: fleet20270114
@@ -19,10 +20,12 @@ branch_labels = None
 depends_on = None
 
 SCHEMA = "aviationmet"
-#: Table to the column that names who signed.
-_SIGNED = {
-    "shift_handover": "created_by",
-    "shift_handover_acceptance": "accepted_by",
+#: Table to the trigger's arguments: the column that names who signed, then the
+#: column with the handover's id and the columns whose words may be removed.
+_KEPT = {
+    "shift_handover": ("created_by", "id", "lines", "notes", "items"),
+    "shift_handover_acceptance": ("accepted_by", "handover_id", "remark"),
+    "shift_handover_removal": ("removed_by",),
 }
 
 
@@ -81,7 +84,34 @@ def upgrade() -> None:
         ),
         schema=SCHEMA,
     )
-    # The trigger's argument is the one column that may be emptied after names_until.
+    op.create_table(
+        "shift_handover_removal",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("handover_id", sa.String(100), nullable=False),
+        sa.Column("reason", sa.String(20), nullable=False),
+        sa.Column("removed_by", sa.Uuid(), nullable=True),
+        sa.Column(
+            "removed_at",
+            sa.DateTime(),
+            nullable=False,
+            server_default=sa.text("timezone('utc', now())"),
+        ),
+        sa.Column("names_until", sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["handover_id"],
+            [f"{SCHEMA}.shift_handover.id"],
+            name=op.f("shift_handover_removal_handover_id_fkey"),
+            ondelete="RESTRICT",
+        ),
+        schema=SCHEMA,
+    )
+    op.create_index(
+        "shift_handover_removal_handover_idx",
+        "shift_handover_removal",
+        ["handover_id"],
+        schema=SCHEMA,
+    )
+    # removed_at is the start of the transaction, so an older removal opens nothing.
     op.execute(
         """
         CREATE FUNCTION aviationmet.shift_handover_is_kept() RETURNS trigger
@@ -89,6 +119,15 @@ def upgrade() -> None:
         BEGIN
           IF TG_OP = 'DELETE' THEN
             RAISE EXCEPTION 'aviationmet.% rows are never deleted', TG_TABLE_NAME;
+          END IF;
+          IF TG_NARGS > 1
+             AND to_jsonb(NEW) - TG_ARGV[2:] = to_jsonb(OLD) - TG_ARGV[2:]
+             AND EXISTS (
+               SELECT 1 FROM aviationmet.shift_handover_removal AS removal
+               WHERE removal.handover_id = to_jsonb(OLD) ->> TG_ARGV[1]
+                 AND removal.removed_at = timezone('utc', now())
+             ) THEN
+            RETURN NEW;
           END IF;
           IF to_jsonb(NEW) IS DISTINCT FROM
              to_jsonb(OLD) || jsonb_build_object(TG_ARGV[0], NULL) THEN
@@ -103,20 +142,22 @@ def upgrade() -> None:
         $$
         """
     )
-    for table, signer in _SIGNED.items():
+    for table, columns in _KEPT.items():
+        arguments = ", ".join(f"'{column}'" for column in columns)
         op.execute(
             f"""
             CREATE TRIGGER {table}_kept
               BEFORE UPDATE OR DELETE ON aviationmet.{table}
               FOR EACH ROW
-              EXECUTE FUNCTION aviationmet.shift_handover_is_kept('{signer}')
+              EXECUTE FUNCTION aviationmet.shift_handover_is_kept({arguments})
             """
         )
 
 
 def downgrade() -> None:
-    for table in _SIGNED:
+    for table in _KEPT:
         op.execute(f"DROP TRIGGER {table}_kept ON aviationmet.{table}")
     op.execute("DROP FUNCTION aviationmet.shift_handover_is_kept()")
+    op.drop_table("shift_handover_removal", schema=SCHEMA)
     op.drop_table("shift_handover_acceptance", schema=SCHEMA)
     op.drop_table("shift_handover", schema=SCHEMA)

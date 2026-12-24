@@ -51,7 +51,7 @@ DOMAIN = Domain(
             "src.aviationmet.jobs:expire_warnings",
             cron={"minute": set(range(0, 60, 5))},
         ),
-        # Who signed a shift handover, removed two years later (daily).
+        # Who signed a shift handover or removed words from one, removed two years later (daily).
         WorkerJob(
             "src.aviationmet.jobs:remove_handover_names",
             cron={"hour": {5}, "minute": {50}},
@@ -172,6 +172,12 @@ DOMAIN = Domain(
         PermissionDef(
             "aviationmet.handovers.write",
             "Aviation met: write, correct and accept a Met Office shift handover",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.handovers.remove",
+            "Aviation met: remove a person's details from a Met Office shift handover",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

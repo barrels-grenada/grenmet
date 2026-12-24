@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
   handovers: vi.fn(),
   refill: vi.fn(),
+  remove: vi.fn(),
   replace: vi.fn(),
   write: vi.fn(),
 }));
@@ -22,6 +23,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("./actions", () => ({
   acceptHandover: mocks.accept,
   refill: mocks.refill,
+  removeFromHandover: mocks.remove,
   writeHandover: mocks.write,
 }));
 vi.mock("../_components/home-loaders", () => ({
@@ -55,6 +57,8 @@ const NOT_READ = /could not be filled in again/u;
 const CHOOSE = /Choose open or closed/u;
 const STILL_OPEN = /^Is it still open/u;
 const WRONG = /^What is wrong/u;
+const REMOVED_BY = /by Example Admin, 24 Dec 15:00/u;
+const CANNOT_UNDO = /cannot be undone/u;
 const WEATHER = /^Weather: your note/u;
 
 const NEWEST: HandoverPublic = {
@@ -83,12 +87,18 @@ const NEWEST: HandoverPublic = {
   period_from: "2026-12-24T09:30:00Z",
   period_to: "2026-12-24T18:00:00Z",
   remark: null,
+  removals: [],
   shift_code: "M",
   shift_title: "Morning shift",
 };
 
-const pageOf = (data: HandoverPublic[], can_write = true) => ({
+const pageOf = (
+  data: HandoverPublic[],
+  can_write = true,
+  can_remove = false
+) => ({
   data: {
+    can_remove,
     can_write,
     count: data.length,
     data,
@@ -199,16 +209,17 @@ it("fills in old lines again before anybody signs them", async () => {
   const note = screen.getByLabelText<HTMLTextAreaElement>(WEATHER);
   fireEvent.change(note, { target: { value: "Showers" } });
   vi.setSystemTime(new Date("2026-12-24T19:45:00Z"));
-  const sign = () =>
-    fireEvent.click(screen.getByRole("button", { name: SIGN }));
-  sign();
+  // While it signs, the button has another name.
+  const sign = async () =>
+    fireEvent.click(await screen.findByRole("button", { name: SIGN }));
+  await sign();
   expect(await screen.findByText(NOT_READ)).toBeTruthy();
-  sign();
+  await sign();
   expect(await screen.findByText(OLD_LINES)).toBeTruthy();
   expect(screen.getByText("New")).toBeTruthy();
   expect(note.value).toBe("Showers");
   expect(mocks.write).not.toHaveBeenCalled();
-  sign();
+  await sign();
   await waitFor(() =>
     expect(mocks.write).toHaveBeenCalledWith(
       expect.objectContaining({ lines: [fresh] })
@@ -263,4 +274,35 @@ it("only shows it to a reader, and says when it cannot be read", async () => {
   expect(
     screen.getByText("Your account cannot read the shift handovers.")
   ).toBeTruthy();
+});
+
+it("lets only an administrator remove a person, and shows who did", async () => {
+  await open();
+  expect(screen.queryByLabelText("Words to remove")).toBeNull();
+  cleanup();
+
+  const removals = [
+    {
+      reason: "requested" as const,
+      removed_at: "2026-12-24T19:00:00Z",
+      removed_by_name: "Example Admin",
+    },
+  ];
+  mocks.remove.mockResolvedValue({ ok: true });
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...NEWEST, removals }], false, true)
+  );
+  await open();
+  expect(screen.getByText(REMOVED_BY)).toBeTruthy();
+  const words = screen.getByLabelText<HTMLInputElement>("Words to remove");
+  fireEvent.change(words, { target: { value: "Jo Example" } });
+  fireEvent.change(screen.getByLabelText("Why"), {
+    target: { value: "mistake" },
+  });
+  fireEvent.click(screen.getByLabelText(CANNOT_UNDO));
+  fireEvent.click(screen.getByText("Remove these words"));
+  await waitFor(() =>
+    expect(mocks.remove).toHaveBeenCalledWith("avh_1", "Jo Example", "mistake")
+  );
+  await waitFor(() => expect(words.value).toBe(""));
 });

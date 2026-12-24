@@ -940,6 +940,8 @@ export type { HandoverLine } from "./HandoverLine.js";
 export type { HandoverNote } from "./HandoverNote.js";
 export type { HandoverPage } from "./HandoverPage.js";
 export type { HandoverPublic } from "./HandoverPublic.js";
+export type { HandoverRemoval } from "./HandoverRemoval.js";
+export type { HandoverRemovalPublic } from "./HandoverRemovalPublic.js";
 export type { HrDashboardPublic } from "./HrDashboardPublic.js";
 export type { HrListAssignmentsParametersSchemaEnum } from "./HrListAssignmentsParametersSchemaEnum.js";
 export { hrListAssignmentsParametersSchemaEnum } from "./HrListAssignmentsParametersSchemaEnum.js";
@@ -1714,6 +1716,8 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./Regis
 export type { RegisterObservationReadPropertiesStateEnum } from "./RegisterObservationReadPropertiesStateEnum.js";
 export { registerObservationReadPropertiesStateEnum } from "./RegisterObservationReadPropertiesStateEnum.js";
 export type { Release } from "./Release.js";
+export type { RemovalReason } from "./RemovalReason.js";
+export { removalReason } from "./RemovalReason.js";
 export type { Repair } from "./Repair.js";
 export type { Report } from "./Report.js";
 export type { ReportCreate } from "./ReportCreate.js";

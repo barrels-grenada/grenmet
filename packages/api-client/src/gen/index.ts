@@ -192,6 +192,7 @@ export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
 export { aviationmetPublicAerodromeWeather } from "./clients/aviationmetPublicAerodromeWeather.js";
+export { aviationmetRemoveFromHandover } from "./clients/aviationmetRemoveFromHandover.js";
 export { aviationmetUpdateSettings } from "./clients/aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
@@ -2345,6 +2346,11 @@ export {
   aviationmetPublicAerodromeWeatherQueryOptions,
   useAviationmetPublicAerodromeWeather,
 } from "./hooks/useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetRemoveFromHandoverMutationKey,
+  aviationmetRemoveFromHandoverMutationOptions,
+  useAviationmetRemoveFromHandover,
+} from "./hooks/useAviationmetRemoveFromHandover.js";
 export {
   aviationmetUpdateSettingsMutationKey,
   aviationmetUpdateSettingsMutationOptions,
@@ -9742,6 +9748,8 @@ export type { HandoverLine } from "./models/HandoverLine.js";
 export type { HandoverNote } from "./models/HandoverNote.js";
 export type { HandoverPage } from "./models/HandoverPage.js";
 export type { HandoverPublic } from "./models/HandoverPublic.js";
+export type { HandoverRemoval } from "./models/HandoverRemoval.js";
+export type { HandoverRemovalPublic } from "./models/HandoverRemovalPublic.js";
 export type { HrDashboardPublic } from "./models/HrDashboardPublic.js";
 export type { HrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
 export { hrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
@@ -10516,6 +10524,8 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./model
 export type { RegisterObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
 export { registerObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
 export type { Release } from "./models/Release.js";
+export type { RemovalReason } from "./models/RemovalReason.js";
+export { removalReason } from "./models/RemovalReason.js";
 export type { Repair } from "./models/Repair.js";
 export type { Report } from "./models/Report.js";
 export type { ReportCreate } from "./models/ReportCreate.js";
@@ -13609,6 +13619,21 @@ export {
   aviationmetPublicAerodromeWeatherStatus422Schema,
   aviationmetPublicAerodromeWeatherStatus429Schema,
 } from "./zod/aviationmetPublicAerodromeWeatherSchema.js";
+export {
+  aviationmetRemoveFromHandoverBodySchema,
+  aviationmetRemoveFromHandoverErrorSchema,
+  aviationmetRemoveFromHandoverHeadersSchema,
+  aviationmetRemoveFromHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetRemoveFromHandoverPathHandoverIdSchema,
+  aviationmetRemoveFromHandoverPathSchema,
+  aviationmetRemoveFromHandoverResponseSchema,
+  aviationmetRemoveFromHandoverStatus200Schema,
+  aviationmetRemoveFromHandoverStatus400Schema,
+  aviationmetRemoveFromHandoverStatus401Schema,
+  aviationmetRemoveFromHandoverStatus403Schema,
+  aviationmetRemoveFromHandoverStatus404Schema,
+  aviationmetRemoveFromHandoverStatus422Schema,
+} from "./zod/aviationmetRemoveFromHandoverSchema.js";
 export {
   aviationmetUpdateSettingsBodySchema,
   aviationmetUpdateSettingsErrorSchema,
@@ -19515,6 +19540,8 @@ export { handoverLineSchema } from "./zod/handoverLineSchema.js";
 export { handoverNoteSchema } from "./zod/handoverNoteSchema.js";
 export { handoverPageSchema } from "./zod/handoverPageSchema.js";
 export { handoverPublicSchema } from "./zod/handoverPublicSchema.js";
+export { handoverRemovalPublicSchema } from "./zod/handoverRemovalPublicSchema.js";
+export { handoverRemovalSchema } from "./zod/handoverRemovalSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -26324,6 +26351,7 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from ".
 export { registerObservationReadPropertiesStateEnumSchema } from "./zod/registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./zod/registerObservationReadSchema.js";
 export { releaseSchema } from "./zod/releaseSchema.js";
+export { removalReasonSchema } from "./zod/removalReasonSchema.js";
 export { repairSchema } from "./zod/repairSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./zod/reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./zod/reportCreateSchema.js";

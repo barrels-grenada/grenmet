@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   fillIn: vi.fn(),
   organisation: vi.fn(),
+  remove: vi.fn(),
   report: vi.fn(),
   revalidate: vi.fn(),
 }));
@@ -14,6 +15,7 @@ vi.mock("@barrelsgd/api-client", async (original) => ({
   ...(await original<typeof import("@barrelsgd/api-client")>()),
   aviationmetAcceptHandover: mocks.accept,
   aviationmetCreateHandover: mocks.create,
+  aviationmetRemoveFromHandover: mocks.remove,
 }));
 vi.mock("../_components/home-loaders", () => ({
   signedInClient: async () => ({}),
@@ -24,7 +26,12 @@ vi.mock("../_components/shift-loaders", () => ({
 
 vi.mock("./fill-in", () => ({ fillIn: mocks.fillIn }));
 
-import { acceptHandover, refill, writeHandover } from "./actions";
+import {
+  acceptHandover,
+  refill,
+  removeFromHandover,
+  writeHandover,
+} from "./actions";
 import { NO_ANSWER } from "./no-answer";
 
 const DRAFT = {
@@ -107,4 +114,27 @@ it("reads the lines of the form's own shift again", async () => {
   expect(await refill({ ...shift, to: "never" })).toBeNull();
   mocks.fillIn.mockRejectedValue(new Error("down"));
   expect(await refill(shift)).toBeNull();
+});
+
+it("removes words, and passes on that they were not found", async () => {
+  mocks.remove.mockResolvedValueOnce({ data: { id: "avh_1" } });
+  expect(await removeFromHandover("avh_1", " Jo ", "requested")).toHaveProperty(
+    "error"
+  );
+  expect(mocks.remove).not.toHaveBeenCalled();
+  expect(await removeFromHandover("avh_1", "Jo Example", "requested")).toEqual({
+    ok: true,
+  });
+  expect(mocks.remove).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: { reason: "requested", words: "Jo Example" },
+      path: { handover_id: "avh_1" },
+    })
+  );
+  mocks.remove.mockResolvedValue(
+    refused(422, "These words are not in this handover")
+  );
+  expect(await removeFromHandover("avh_1", "Nobody", "mistake")).toEqual({
+    error: "These words are not in this handover",
+  });
 });

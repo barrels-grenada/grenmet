@@ -81,6 +81,7 @@ const handover = (changes: Partial<HandoverPublic>): HandoverPublic => ({
   period_from: "2026-12-24T09:30:00Z",
   period_to: "2026-12-24T18:00:00Z",
   remark: null,
+  removals: [],
   shift_code: "M",
   shift_title: "Morning shift",
   ...changes,

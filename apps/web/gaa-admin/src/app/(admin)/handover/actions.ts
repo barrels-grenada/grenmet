@@ -1,10 +1,16 @@
 "use server";
 
-import type { HandoverCreate, HandoverLine } from "@barrelsgd/api-client";
+import type {
+  HandoverCreate,
+  HandoverLine,
+  RemovalReason,
+} from "@barrelsgd/api-client";
 import {
   aviationmetAcceptHandover,
   aviationmetCreateHandover,
+  aviationmetRemoveFromHandover,
   handoverCreateSchema,
+  handoverRemovalSchema,
 } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/report-error";
@@ -127,6 +133,29 @@ export async function acceptHandover(
   return await send(async (organisationId) =>
     aviationmetAcceptHandover({
       body: { remark: remark.trim() || null },
+      client: await signedInClient(),
+      headers: { "X-Barrels-Organisation": organisationId },
+      path: { handover_id: handoverId },
+      throwOnError: false,
+    })
+  );
+}
+
+export async function removeFromHandover(
+  handoverId: string,
+  words: string,
+  reason: RemovalReason
+): Promise<Outcome> {
+  const parsed = handoverRemovalSchema.safeParse({
+    reason,
+    words: typeof words === "string" ? words.trim() : words,
+  });
+  if (typeof handoverId !== "string" || !parsed.success) {
+    return { error: "Give at least three letters or digits." };
+  }
+  return await send(async (organisationId) =>
+    aviationmetRemoveFromHandover({
+      body: parsed.data,
       client: await signedInClient(),
       headers: { "X-Barrels-Organisation": organisationId },
       path: { handover_id: handoverId },

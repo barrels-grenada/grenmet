@@ -1,9 +1,10 @@
 """Met Office shift handover (ADR-0025 zone ``org``).
 
-Keys (organisation binding, entitlement ``aviationmet``): ``aviationmet.handovers.read``
-and ``.write``. They are the Met Office's own: the airport's log readers share the
-organisation and hold neither. Handovers are added, corrected by a newer one, and
-accepted; the API never edits or deletes one.
+Keys (organisation binding, entitlement ``aviationmet``): ``aviationmet.handovers.read``,
+``.write`` and ``.remove``. They are the Met Office's own: the airport's log readers
+share the organisation and hold none. Handovers are added, corrected by a newer one,
+and accepted; the API never deletes one. The only edit is to take words about a person
+out, by an administrator and on record.
 """
 
 from typing import Annotated, Any
@@ -22,15 +23,18 @@ from .schemas_handover import (
     HandoverCreate,
     HandoverPage,
     HandoverPublic,
+    HandoverRemoval,
 )
 
 router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
 
 WRITE_KEY = "aviationmet.handovers.write"
+REMOVE_KEY = "aviationmet.handovers.remove"
 Reader = Annotated[
     OrgContext, Depends(require_org_permission("aviationmet.handovers.read"))
 ]
 Writer = Annotated[OrgContext, Depends(require_org_permission(WRITE_KEY))]
+Remover = Annotated[OrgContext, Depends(require_org_permission(REMOVE_KEY))]
 HandoverId = Annotated[str, Path(pattern=r"^avh_[0-9a-f]{16}$")]
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
@@ -89,6 +93,7 @@ async def list_handovers(
         size=size,
         total_pages=(count + size - 1) // size if count > 0 else 1,
         can_write=WRITE_KEY in held,
+        can_remove=REMOVE_KEY in held,
     )
 
 
@@ -138,3 +143,33 @@ async def accept_handover(
     )
     await session.commit()
     return accepted
+
+
+@router.post(
+    "/org/handovers/{handover_id}/removals",
+    response_model=HandoverPublic,
+    summary="Remove a person's details from a shift handover",
+    description=(
+        "Takes the given words out of this handover, its corrections, their remarks, and "
+        "the copies of its faults and actions in other handovers. It cannot be undone. "
+        "Each handover changed records who did it, when and why, but not the words."
+    ),
+    operation_id="aviationmetRemoveFromHandover",
+    responses=READ_ERRORS,
+)
+async def remove_from_handover(
+    *,
+    session: SessionDep,
+    org: Remover,
+    handover_id: HandoverId,
+    payload: HandoverRemoval,
+) -> Any:
+    changed = await service.remove_words(
+        session,
+        organisation_id=org.organisation_id,
+        handover_id=handover_id,
+        user=org.user,
+        payload=payload,
+    )
+    await session.commit()
+    return changed

@@ -449,8 +449,9 @@ class ShiftHandover(Base):
 
     Insert only. A correction is a new row that names the one it replaces in
     ``corrects_id``, so the rows of an organisation form one line, newest last. The
-    facts have no end date; the database lets one thing change, and only after
-    ``names_until``: who signed is removed.
+    facts have no end date. The database lets two things change: who signed is removed
+    after ``names_until``, and words are removed from the texts in the transaction
+    that adds a ``ShiftHandoverRemoval``.
     """
 
     __tablename__ = "shift_handover"
@@ -503,4 +504,30 @@ class ShiftHandoverAcceptance(Base):
     remark: Mapped[str | None] = mapped_column(Text)
     accepted_by: Mapped[uuid.UUID | None]
     accepted_at: Mapped[datetime] = mapped_column(default=utc_now)
+    names_until: Mapped[datetime]
+
+
+class ShiftHandoverRemoval(Base):
+    """An administrator removed words about a person from one handover. Insert only.
+
+    It never holds the words themselves.
+    """
+
+    __tablename__ = "shift_handover_removal"
+    __table_args__ = (
+        sa.Index("shift_handover_removal_handover_idx", "handover_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    handover_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.shift_handover.id", ondelete="RESTRICT")
+    )
+    #: A ``RemovalReason`` value: free text here could name the person again.
+    reason: Mapped[str] = mapped_column(String(20))
+    removed_by: Mapped[uuid.UUID | None]
+    #: Set by the database: the trigger compares it with the transaction's start.
+    removed_at: Mapped[datetime] = mapped_column(
+        server_default=sa.text("timezone('utc', now())")
+    )
     names_until: Mapped[datetime]

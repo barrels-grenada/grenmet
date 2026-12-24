@@ -1300,6 +1300,7 @@ async def aviationmet_handover(w: World) -> Params:
             "shift_title": "Morning shift",
             "period_from": start.isoformat(),
             "period_to": (start + timedelta(hours=8)).isoformat(),
+            "notes": [{"heading": "other", "text": "Morning shift was quiet"}],
         },
         by=writer,
     )
@@ -2444,6 +2445,12 @@ CASES: list[Case] = [
         "/aviationmet/org/handovers/{handover_id}/accept",
         aviationmet_handover,
         {},
+    ),
+    Case(
+        "POST",
+        "/aviationmet/org/handovers/{handover_id}/removals",
+        aviationmet_handover,
+        {"words": "Morning", "reason": "mistake"},
     ),
     # work orders
     Case("GET", "/workorders/org/assets/{asset_id}", maintenance),

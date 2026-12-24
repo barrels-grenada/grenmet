@@ -6,6 +6,7 @@
 import type { HandoverItem } from "./HandoverItem.js";
 import type { HandoverLine } from "./HandoverLine.js";
 import type { HandoverNote } from "./HandoverNote.js";
+import type { HandoverRemovalPublic } from "./HandoverRemovalPublic.js";
 
 export type HandoverPublic = {
   id: string;
@@ -31,6 +32,7 @@ export type HandoverPublic = {
   accepted_at: string | null;
   accepted_by_name: string | null;
   remark: string | null;
+  removals: HandoverRemovalPublic[];
   corrects_id: string | null;
   corrected_by_id: string | null;
 };

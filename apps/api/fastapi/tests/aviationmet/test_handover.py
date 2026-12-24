@@ -296,3 +296,108 @@ async def test_the_database_keeps_the_facts_and_removes_only_old_names(
     assert shown.json()["created_by_name"] is None
     assert shown.json()["accepted_at"] is not None
     assert shown.json()["notes"] == made["notes"]
+
+
+async def test_an_administrator_takes_a_person_out_of_every_copy(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, observer, forecaster = await _staffed(db_async)
+    fault = {
+        "kind": "fault",
+        "text": "Jo Example saw the mast lean",
+        "told": "jo EXAMPLE",
+    }
+    note = [
+        {"heading": "contacts", "text": "Call Jo\nExample's office, not Joan Examples"}
+    ]
+    body = _body(None, 16, new_items=[fault], notes=note)
+    wrong = await _write(async_client, world, observer, body)
+    key = wrong["items"][0]["key"]
+    await async_client.post(
+        f"{HANDOVERS}/{wrong['id']}/accept",
+        headers=world.h(forecaster),
+        json={"remark": "Jo Example agreed"},
+    )
+    carried = [{"key": key, "state": "open"}]
+    first = await _write(
+        async_client,
+        world,
+        observer,
+        {
+            **body,
+            "previous_id": wrong["id"],
+            "correction": True,
+            "new_items": [],
+            "carried": carried,
+        },
+    )
+    # Its own note is not a copy, so it stays.
+    second = await _write(
+        async_client,
+        world,
+        forecaster,
+        _body(
+            first["id"],
+            8,
+            carried=carried,
+            notes=[{"heading": "weather", "text": "Jo Example is on call"}],
+        ),
+    )
+
+    url = f"{HANDOVERS}/{first['id']}/removals"
+    asked = {"words": " Jo  Example ", "reason": "requested"}
+    for user in (observer, forecaster):
+        shut = await async_client.post(url, headers=world.h(user), json=asked)
+        assert shut.status_code == 403, shut.text
+    owner = world.h(world.owner)
+    done = await async_client.post(url, headers=owner, json=asked)
+    assert done.status_code == 200, done.text
+
+    page = await async_client.get(HANDOVERS, headers=owner)
+    assert page.json()["can_remove"] is True
+    shown = {row["id"]: row for row in page.json()["data"]}
+    for id_ in (wrong["id"], first["id"], second["id"]):
+        [item] = shown[id_]["items"]
+        assert item["text"] == "[…] saw the mast lean"
+        assert item["told"] == "[…]"
+        [removal] = shown[id_]["removals"]
+        assert removal["reason"] == "requested"
+        assert removal["removed_by_name"] == "Test User"
+    for id_ in (wrong["id"], first["id"]):
+        [cleaned] = shown[id_]["notes"]
+        assert cleaned["text"] == "Call […]'s office, not Joan Examples"
+        assert shown[id_]["lines"] == wrong["lines"]
+    assert shown[wrong["id"]]["remark"] == "[…] agreed"
+    assert shown[wrong["id"]]["created_by_name"] == "Test User"
+    assert shown[second["id"]]["notes"][0]["text"] == "Jo Example is on call"
+
+    again = await async_client.post(url, headers=owner, json=asked)
+    assert again.status_code == 422, again.text
+    short = await async_client.post(url, headers=owner, json={**asked, "words": "Jo"})
+    assert short.status_code == 422, short.text
+
+
+async def test_the_database_wants_a_removal_on_record_first(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, observer, _ = await _staffed(db_async)
+    made = await _write(async_client, world, observer, _body())
+    owner = world.h(world.owner)
+    done = await async_client.post(
+        f"{HANDOVERS}/{made['id']}/removals",
+        headers=owner,
+        json={"words": "thickening", "reason": "mistake"},
+    )
+    assert done.status_code == 200, done.text
+    # The removal of an earlier transaction opens nothing.
+    for statement, message in (
+        ("UPDATE aviationmet.shift_handover SET notes = '[]'", "cannot be changed"),
+        (
+            "UPDATE aviationmet.shift_handover_removal SET reason = 'requested'",
+            "cannot be changed",
+        ),
+        ("DELETE FROM aviationmet.shift_handover_removal", "never deleted"),
+    ):
+        with pytest.raises(DBAPIError, match=message):
+            await db_async.execute(text(statement))
+        await db_async.rollback()

@@ -2231,6 +2231,21 @@ export {
   aviationmetPublicAerodromeWeatherStatus429Schema,
 } from "./aviationmetPublicAerodromeWeatherSchema.js";
 export {
+  aviationmetRemoveFromHandoverBodySchema,
+  aviationmetRemoveFromHandoverErrorSchema,
+  aviationmetRemoveFromHandoverHeadersSchema,
+  aviationmetRemoveFromHandoverHeaderXBarrelsOrganisationSchema,
+  aviationmetRemoveFromHandoverPathHandoverIdSchema,
+  aviationmetRemoveFromHandoverPathSchema,
+  aviationmetRemoveFromHandoverResponseSchema,
+  aviationmetRemoveFromHandoverStatus200Schema,
+  aviationmetRemoveFromHandoverStatus400Schema,
+  aviationmetRemoveFromHandoverStatus401Schema,
+  aviationmetRemoveFromHandoverStatus403Schema,
+  aviationmetRemoveFromHandoverStatus404Schema,
+  aviationmetRemoveFromHandoverStatus422Schema,
+} from "./aviationmetRemoveFromHandoverSchema.js";
+export {
   aviationmetUpdateSettingsBodySchema,
   aviationmetUpdateSettingsErrorSchema,
   aviationmetUpdateSettingsHeadersSchema,
@@ -8136,6 +8151,8 @@ export { handoverLineSchema } from "./handoverLineSchema.js";
 export { handoverNoteSchema } from "./handoverNoteSchema.js";
 export { handoverPageSchema } from "./handoverPageSchema.js";
 export { handoverPublicSchema } from "./handoverPublicSchema.js";
+export { handoverRemovalPublicSchema } from "./handoverRemovalPublicSchema.js";
+export { handoverRemovalSchema } from "./handoverRemovalSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -14945,6 +14962,7 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from ".
 export { registerObservationReadPropertiesStateEnumSchema } from "./registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 export { releaseSchema } from "./releaseSchema.js";
+export { removalReasonSchema } from "./removalReasonSchema.js";
 export { repairSchema } from "./repairSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./reportCreateSchema.js";

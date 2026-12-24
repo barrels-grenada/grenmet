@@ -2,10 +2,18 @@ import type {
   HandoverItem,
   HandoverLine,
   HandoverPublic,
+  RemovalReason,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { HEADINGS } from "@/lib/shift/handover";
 import { grenadaClock, grenadaDay } from "@/lib/shift/shift-status";
+
+/** Why words about a person were removed. */
+export const REASONS: Record<RemovalReason, string> = {
+  requested: "The person asked for it",
+  not_needed: "Not needed for the handover",
+  mistake: "Written by mistake",
+};
 
 /** "24 Dec 14:05" in Grenada. */
 export function when(iso: string): string {
@@ -79,6 +87,22 @@ function Signatures({ handover }: { handover: HandoverPublic }) {
   );
 }
 
+/** What an administrator took out: "[…]" stands in its place. */
+function Removals({ handover }: { handover: HandoverPublic }) {
+  if (handover.removals.length === 0) return null;
+  return (
+    <ul className="text-muted-foreground space-y-1 text-xs">
+      {handover.removals.map((removal) => (
+        <li key={removal.removed_at}>
+          Personal details removed ([…]) by{" "}
+          {removal.removed_by_name ?? "Name not shown"},{" "}
+          {when(removal.removed_at)}. {REASONS[removal.reason]}.
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** One handover as it was signed: faults and actions first, then the headings. */
 export function HandoverView({ handover }: { handover: HandoverPublic }) {
   return (
@@ -119,6 +143,7 @@ export function HandoverView({ handover }: { handover: HandoverPublic }) {
         );
       })}
       <Signatures handover={handover} />
+      <Removals handover={handover} />
     </div>
   );
 }

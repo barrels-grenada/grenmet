@@ -24,6 +24,7 @@ import { fillIn } from "./fill-in";
 import type { HandoverFormProps } from "./handover-form";
 import { HandoverForm } from "./handover-form";
 import { HandoverView, when } from "./handover-view";
+import { RemoveForm } from "./remove-form";
 
 export const dynamic = "force-dynamic";
 
@@ -81,9 +82,11 @@ async function formOf(
 }
 
 function NewestPanel({
+  canRemove,
   canWrite,
   newest,
 }: {
+  canRemove: boolean;
   canWrite: boolean;
   newest: HandoverPublic;
 }) {
@@ -111,6 +114,9 @@ function NewestPanel({
         {mayAccept(newest, canWrite) ? (
           <AcceptForm handoverId={newest.id} key={newest.id} />
         ) : null}
+        {canRemove ? (
+          <RemoveForm handoverId={newest.id} key={`remove-${newest.id}`} />
+        ) : null}
       </div>
     </Panel>
   );
@@ -124,9 +130,11 @@ const mayAccept = (row: HandoverPublic, canWrite: boolean): boolean =>
   !row.created_by_me;
 
 function Earlier({
+  canRemove,
   canWrite,
   rows,
 }: {
+  canRemove: boolean;
   canWrite: boolean;
   rows: readonly HandoverPublic[];
 }) {
@@ -144,11 +152,12 @@ function Earlier({
                   ? ""
                   : " (not taken over)"}
               </summary>
-              <div className="pt-3">
+              <div className="space-y-4 pt-3">
                 <HandoverView handover={row} />
                 {mayAccept(row, canWrite) ? (
                   <AcceptForm handoverId={row.id} />
                 ) : null}
+                {canRemove ? <RemoveForm handoverId={row.id} /> : null}
               </div>
             </details>
           </li>
@@ -203,7 +212,11 @@ async function handoverPanels(
   return (
     <>
       {newest && !correcting ? (
-        <NewestPanel canWrite={page.can_write} newest={newest} />
+        <NewestPanel
+          canRemove={page.can_remove}
+          canWrite={page.can_write}
+          newest={newest}
+        />
       ) : null}
       {form ? (
         <Panel
@@ -228,7 +241,11 @@ async function handoverPanels(
       {newest || form ? null : (
         <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
       )}
-      <Earlier canWrite={page.can_write} rows={page.data.slice(1)} />
+      <Earlier
+        canRemove={page.can_remove}
+        canWrite={page.can_write}
+        rows={page.data.slice(1)}
+      />
     </>
   );
 }

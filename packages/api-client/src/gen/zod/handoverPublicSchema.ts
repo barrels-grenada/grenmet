@@ -7,6 +7,7 @@ import * as z from "zod";
 import { handoverItemSchema } from "./handoverItemSchema.js";
 import { handoverLineSchema } from "./handoverLineSchema.js";
 import { handoverNoteSchema } from "./handoverNoteSchema.js";
+import { handoverRemovalPublicSchema } from "./handoverRemovalPublicSchema.js";
 
 /**
  * HandoverPublic
@@ -68,6 +69,10 @@ export const handoverPublicSchema = z.object({
    * Remark
    */
   remark: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Removals
+   */
+  removals: z.array(handoverRemovalPublicSchema),
   /**
    * Corrects Id
    */

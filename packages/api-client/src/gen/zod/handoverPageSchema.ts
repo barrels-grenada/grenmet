@@ -34,4 +34,8 @@ export const handoverPageSchema = z.object({
    * Can Write
    */
   can_write: z.boolean(),
+  /**
+   * Can Remove
+   */
+  can_remove: z.boolean(),
 });

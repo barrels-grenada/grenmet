@@ -963,6 +963,11 @@ export {
   useAviationmetPublicAerodromeWeather,
 } from "./useAviationmetPublicAerodromeWeather.js";
 export {
+  aviationmetRemoveFromHandoverMutationKey,
+  aviationmetRemoveFromHandoverMutationOptions,
+  useAviationmetRemoveFromHandover,
+} from "./useAviationmetRemoveFromHandover.js";
+export {
   aviationmetUpdateSettingsMutationKey,
   aviationmetUpdateSettingsMutationOptions,
   useAviationmetUpdateSettings,

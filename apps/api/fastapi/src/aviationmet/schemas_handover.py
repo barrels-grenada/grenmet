@@ -120,6 +120,29 @@ class HandoverAccept(TextInput):
     remark: Annotated[str, Text, Field(max_length=1000)] | None = None
 
 
+class RemovalReason(str, Enum):
+    """Why words about a person were removed. Fixed answers, so that none names them."""
+
+    REQUESTED = "requested"
+    NOT_NEEDED = "not_needed"
+    MISTAKE = "mistake"
+
+
+class HandoverRemoval(TextInput):
+    #: At least as long as the mark that takes their place, so no text outgrows its limit.
+    words: Annotated[str, Text, Field(min_length=3, max_length=200)] = Field(
+        description="Removed wherever they stand as whole words, in any letter case"
+    )
+    reason: RemovalReason
+
+
+class HandoverRemovalPublic(BaseModel):
+    reason: RemovalReason
+    removed_at: UtcDateTime
+    #: Null once the name is removed, or for an account without one.
+    removed_by_name: str | None
+
+
 class HandoverPublic(BaseModel):
     id: str
     shift_code: str
@@ -136,6 +159,8 @@ class HandoverPublic(BaseModel):
     accepted_at: UtcDateTime | None
     accepted_by_name: str | None
     remark: str | None
+    #: Who removed words about a person, when and why, oldest first.
+    removals: list[HandoverRemovalPublic]
     corrects_id: str | None
     corrected_by_id: str | None
 
@@ -148,3 +173,5 @@ class HandoverPage(BaseModel):
     total_pages: int
     #: Whether the caller may write and accept handovers here.
     can_write: bool
+    #: Whether the caller may remove words about a person from them.
+    can_remove: bool

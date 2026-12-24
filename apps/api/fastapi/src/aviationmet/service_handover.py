@@ -1,18 +1,22 @@
 """Met Office shift handover. Routers commit; these flush.
 
 An organisation's handovers form one line: each new one follows the newest, or
-corrects it. Nothing is edited. Two rules keep a fault or an action from getting
+corrects it. Nothing is edited, except that an administrator can take words about a
+person out, on record. Two rules keep a fault or an action from getting
 lost: the writer names the newest handover they saw, and says of every item open
 there whether it is still open. The next person signs by accepting it.
 """
 
 import logging
+import re
 import secrets
 import uuid
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
+from typing import Any
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,7 +31,7 @@ from .exceptions import (
     RecordNotFoundError,
     WarningConflictError,
 )
-from .models import ShiftHandover, ShiftHandoverAcceptance
+from .models import ShiftHandover, ShiftHandoverAcceptance, ShiftHandoverRemoval
 from .schemas_handover import (
     MAX_ITEMS,
     HandoverCreate,
@@ -36,6 +40,9 @@ from .schemas_handover import (
     HandoverLine,
     HandoverNote,
     HandoverPublic,
+    HandoverRemoval,
+    HandoverRemovalPublic,
+    RemovalReason,
 )
 from .service import naive_utc
 
@@ -48,6 +55,8 @@ KEEP_NAMES = timedelta(days=731)
 FUTURE_TOLERANCE = timedelta(minutes=5)
 MAX_BACKDATE = timedelta(days=7)
 MAX_SHIFT = timedelta(hours=16)
+#: Stands where words about a person were removed.
+REMOVED = "[\u2026]"
 
 
 async def _one_at_a_time(session: AsyncSession, organisation_id: str) -> None:
@@ -214,6 +223,126 @@ async def accept_handover(
     return (await _public(session, [row], reader_id=user.id))[0]
 
 
+def _remover(words: str) -> Callable[[str], str]:
+    """Takes the words out of a text: whole words, any letter case, any spacing."""
+    pattern = re.compile(
+        r"(?<!\w)" + r"\s+".join(map(re.escape, words.split())) + r"(?!\w)",
+        re.IGNORECASE,
+    )
+    return lambda value: pattern.sub(REMOVED, value)
+
+
+def _clean(
+    entries: list[dict[str, Any]], fields: set[str], clean: Callable[[str], str]
+) -> list[dict[str, Any]]:
+    return [
+        {
+            name: clean(value) if name in fields and value is not None else value
+            for name, value in entry.items()
+        }
+        for entry in entries
+    ]
+
+
+def _clean_items(
+    row: ShiftHandover, keys: set[str], clean: Callable[[str], str]
+) -> list[dict[str, Any]]:
+    return [
+        _clean([item], {"text", "told", "update"}, clean)[0]
+        if item["key"] in keys
+        else item
+        for item in row.items
+    ]
+
+
+async def _versions(session: AsyncSession, row: ShiftHandover) -> list[ShiftHandover]:
+    """The handover with what it corrects and what corrects it."""
+    versions = [row]
+    while versions[0].corrects_id is not None:
+        versions.insert(
+            0, await session.get_one(ShiftHandover, versions[0].corrects_id)
+        )
+    while after := await session.scalar(
+        select(ShiftHandover).where(ShiftHandover.corrects_id == versions[-1].id)
+    ):
+        versions.append(after)
+    return versions
+
+
+async def remove_words(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    handover_id: str,
+    user: User,
+    payload: HandoverRemoval,
+) -> HandoverPublic:
+    """Take words about a person out of a handover and of what was copied from it.
+
+    That is every version of it with its remark, and its faults and actions in other
+    handovers. Other texts stay as they are: words typed by mistake must not reach
+    texts that the administrator does not have in front of them.
+    """
+    await _one_at_a_time(session, organisation_id)
+    row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)
+    clean = _remover(payload.words)
+    versions = await _versions(session, row)
+    ids = [version.id for version in versions]
+    keys = {item["key"] for version in versions for item in version.items}
+    changes: list[tuple[ShiftHandover | ShiftHandoverAcceptance, str, Any]] = []
+    for version in versions:
+        changes += [
+            (version, "lines", _clean(version.lines, {"text", "source"}, clean)),
+            (version, "notes", _clean(version.notes, {"text"}, clean)),
+            (version, "items", _clean_items(version, keys, clean)),
+        ]
+    for acceptance in await session.scalars(
+        select(ShiftHandoverAcceptance).where(
+            ShiftHandoverAcceptance.handover_id.in_(ids),
+            ShiftHandoverAcceptance.remark.is_not(None),
+        )
+    ):
+        changes.append((acceptance, "remark", clean(acceptance.remark or "")))
+    if keys:
+        copies = await session.scalars(
+            select(ShiftHandover).where(
+                ShiftHandover.organisation_id == organisation_id,
+                ShiftHandover.id.not_in(ids),
+                or_(*(ShiftHandover.items.contains([{"key": key}]) for key in keys)),
+            )
+        )
+        changes += [(copy, "items", _clean_items(copy, keys, clean)) for copy in copies]
+    changes = [
+        (record, column, value)
+        for record, column, value in changes
+        if getattr(record, column) != value
+    ]
+    if not changes:
+        raise AppValidationError("These words are not in this handover")
+    # The database lets a text change only after the removal is on record.
+    session.add_all(
+        ShiftHandoverRemoval(
+            handover_id=changed_id,
+            reason=payload.reason.value,
+            removed_by=user.id,
+            names_until=utc_now() + KEEP_NAMES,
+        )
+        for changed_id in {
+            record.id if isinstance(record, ShiftHandover) else record.handover_id
+            for record, _, _ in changes
+        }
+    )
+    await session.flush()
+    for record, column, value in changes:
+        setattr(record, column, value)
+    await session.flush()
+    logger.info(
+        "Words removed from shift handovers",
+        extra={"organisation_id": organisation_id},
+    )
+    return (await _public(session, [row], reader_id=user.id))[0]
+
+
 async def _get(
     session: AsyncSession, *, organisation_id: str, handover_id: str
 ) -> ShiftHandover:
@@ -283,9 +412,18 @@ async def _public(
         .tuples()
         .all()
     )
-    signers = {row.created_by for row in rows} | {
-        a.accepted_by for a in accepted.values()
-    }
+    removals: defaultdict[str, list[ShiftHandoverRemoval]] = defaultdict(list)
+    for removal in await session.scalars(
+        select(ShiftHandoverRemoval)
+        .where(ShiftHandoverRemoval.handover_id.in_(ids))
+        .order_by(ShiftHandoverRemoval.removed_at)
+    ):
+        removals[removal.handover_id].append(removal)
+    signers = (
+        {row.created_by for row in rows}
+        | {a.accepted_by for a in accepted.values()}
+        | {r.removed_by for removed in removals.values() for r in removed}
+    )
     names = await shown_names.names_of(session, {s for s in signers if s is not None})
     shown: list[HandoverPublic] = []
     for row in rows:
@@ -307,6 +445,16 @@ async def _public(
                 accepted_at=acceptance.accepted_at if acceptance else None,
                 accepted_by_name=names.get(accepted_by) if accepted_by else None,
                 remark=acceptance.remark if acceptance else None,
+                removals=[
+                    HandoverRemovalPublic(
+                        reason=RemovalReason(removal.reason),
+                        removed_at=removal.removed_at,
+                        removed_by_name=names.get(removal.removed_by)
+                        if removal.removed_by
+                        else None,
+                    )
+                    for removal in removals[row.id]
+                ],
                 corrects_id=row.corrects_id,
                 corrected_by_id=corrections.get(row.id),
             )
@@ -315,7 +463,7 @@ async def _public(
 
 
 async def remove_old_names(session: AsyncSession) -> int:
-    """Remove who signed once ``names_until`` has passed; everything else stays."""
+    """Remove who signed, or removed words, once ``names_until`` has passed; everything else stays."""
     now = utc_now()
     removed = 0
     for statement in (
@@ -328,6 +476,12 @@ async def remove_old_names(session: AsyncSession) -> int:
             ShiftHandoverAcceptance.accepted_by.is_not(None),
         )
         .values(accepted_by=None),
+        update(ShiftHandoverRemoval)
+        .where(
+            ShiftHandoverRemoval.names_until <= now,
+            ShiftHandoverRemoval.removed_by.is_not(None),
+        )
+        .values(removed_by=None),
     ):
         result = await session.execute(statement)
         assert isinstance(result, CursorResult)

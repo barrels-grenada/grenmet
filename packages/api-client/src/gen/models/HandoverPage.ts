@@ -12,4 +12,5 @@ export type HandoverPage = {
   size: number;
   total_pages: number;
   can_write: boolean;
+  can_remove: boolean;
 };

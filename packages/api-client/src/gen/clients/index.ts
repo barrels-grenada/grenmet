@@ -179,6 +179,7 @@ export { aviationmetListTafs } from "./aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./aviationmetNextTafWindow.js";
 export { aviationmetPublicAerodromeWeather } from "./aviationmetPublicAerodromeWeather.js";
+export { aviationmetRemoveFromHandover } from "./aviationmetRemoveFromHandover.js";
 export { aviationmetUpdateSettings } from "./aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./aviationmetUpdateWarning.js";

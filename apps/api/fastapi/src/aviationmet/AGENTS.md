@@ -79,8 +79,12 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   fault gets lost. A correction is a new row (`corrects_id`), by the same writer, and is accepted again. Someone
   else than the writer accepts, once. `lines` are what the web app filled in, as the signer
   saw them; the API does not check them against the records. The facts have no end date; the
-  trigger refuses every UPDATE and DELETE except emptying who signed after `names_until`
-  (731 days), which the daily job `remove_handover_names` does.
+  trigger refuses every UPDATE and DELETE with two exceptions: emptying who signed after
+  `names_until` (731 days), which the daily job `remove_handover_names` does, and taking words
+  about a person out (`POST …/removals`, key `aviationmet.handovers.remove`, organisation admins
+  only). That covers every version of the handover, its remark, and the copies of its faults and
+  actions elsewhere, and needs a `shift_handover_removal` row of the same transaction (who, when,
+  a fixed reason; never the words).
 
 ## TAF lifecycle (#4101)
 

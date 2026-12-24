@@ -577,6 +577,7 @@ async def _deliver_code_email(
     try:
         await run_send(
             send_email,
+            kind="requested",
             email_to=email,
             subject=subject,
             html_content=(
@@ -1517,6 +1518,7 @@ async def _deliver_newsletter_email(*, email: str, link: str) -> None:
     try:
         await run_send(
             send_email,
+            kind="requested",
             email_to=email,
             subject="Confirm your Barrels newsletter subscription",
             html_content=(

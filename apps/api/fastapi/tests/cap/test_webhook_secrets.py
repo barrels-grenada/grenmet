@@ -31,6 +31,8 @@ from src.utils.signing import hmac_sha256_hex, sign_body
 from src.webhooks_out import ssrf
 from tests.factories import make_user
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 HOOK_URL = "https://hooks.test/cap"
 PLAIN = "plain-signing-secret-for-legacy-rows-0123456789"
 

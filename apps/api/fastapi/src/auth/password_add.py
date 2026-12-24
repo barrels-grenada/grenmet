@@ -187,6 +187,7 @@ async def add_password(
         session,
         email=user.email,
         change=account_notices.password_change(was_pending=True),
+        kind="requested",
     )
     await session.commit()
     logger.info("Password added", extra={"user_id": str(user.id)})

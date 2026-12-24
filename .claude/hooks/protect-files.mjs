@@ -31,7 +31,7 @@ const COMMITTED_DEPLOY_CONFIG = /(?:^|\/)infra\/docker\/(?:staging|production)\.
 // repository or the user's home folder (owner decision, 21 Nov 2026): an agent
 // cannot edit the rules that police it. The owner edits them by hand.
 const ENFORCEMENT_FILES =
-  /(?:^|\/)(?:\.claude\/hooks\/|\.claude\/settings(?:\.local)?\.json$|\.codex\/|scripts\/agents\/settings\/)/;
+  /(?:^|\/)(?:\.claude\/hooks\/|\.claude\/settings(?:\.local)?\.json$|\.codex\/|scripts\/agents\/settings\/|scripts\/lib\/newest-checks\.mjs$)/;
 
 export function findProtectedViolation(filePath) {
   const normalized = filePath.replaceAll("\\", "/");

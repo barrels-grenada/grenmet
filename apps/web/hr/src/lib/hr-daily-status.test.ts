@@ -67,12 +67,14 @@ const FIELDS = {
   personnelExplanation: "",
   reportDate: "2026-12-15",
   shiftCode: "M" as const,
+  requestId: "66666666-6666-4666-8666-666666666666",
   signatureVersion: VERSION,
 };
 
 const server = setupServer();
 let seen: URL[] = [];
 let bodies: unknown[] = [];
+let keys: (string | null)[] = [];
 let staffingReply: () => Response = () => HttpResponse.json(STAFFING);
 let createReply: () => Response = () =>
   HttpResponse.json(CREATED, { status: 201 });
@@ -85,6 +87,7 @@ beforeEach(() => {
       return staffingReply();
     }),
     http.post(URL_CREATE, async ({ request }) => {
+      keys.push(request.headers.get("idempotency-key"));
       bodies.push(await request.json());
       return createReply();
     })
@@ -94,6 +97,7 @@ afterEach(() => {
   server.resetHandlers();
   seen = [];
   bodies = [];
+  keys = [];
   staffingReply = () => HttpResponse.json(STAFFING);
   createReply = () => HttpResponse.json(CREATED, { status: 201 });
   vi.mocked(reportError).mockClear();
@@ -144,6 +148,7 @@ describe("submitDailyStatus", () => {
   it("files a submitted report with entries and the signature version", async () => {
     const outcome = await submitDailyStatus("tok-1", FIELDS);
     expect(outcome).toMatchObject({ ok: true });
+    expect(keys).toEqual([FIELDS.requestId]);
     expect(bodies[0]).toMatchObject({
       department_id: "dept-1",
       report_date: "2026-12-15",

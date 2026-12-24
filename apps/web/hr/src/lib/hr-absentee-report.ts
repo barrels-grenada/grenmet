@@ -31,6 +31,8 @@ export interface AbsenteeReportFields {
   notes: string;
   reason: AbsenceReason;
   reportDate: string;
+  /** The id of the opened form: the API stores one form for each. */
+  requestId: string | undefined;
   /** The saved signature version the person saw and agreed to apply. */
   signatureVersion: string;
   startTime: string;
@@ -77,7 +79,12 @@ export async function submitAbsenteeReport(
         parse: (payload: unknown) =>
           hrCreateAbsenteeReportStatus201Schema.parse(payload),
       },
-      { accessToken, method: "POST", body: parsed.data }
+      {
+        accessToken,
+        method: "POST",
+        body: parsed.data,
+        idempotencyKey: fields.requestId,
+      }
     );
     return { ok: true, report };
   } catch (error) {

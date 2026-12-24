@@ -42,6 +42,7 @@ const FIELDS = {
   counterpartUserId: COLLEAGUE,
   departmentId: "dept-1",
   reason: "",
+  requestId: "66666666-6666-4666-8666-666666666666",
   signatureVersion: VERSION,
   sourceDate: "2026-12-20",
   sourceShiftCode: "D",
@@ -83,6 +84,7 @@ describe("submitShiftExchange", () => {
 
     expect(outcome).toMatchObject({ ok: true, request: { id: CREATED.id } });
     expect(created[0]?.headers.get("authorization")).toBe("Bearer tok-1");
+    expect(created[0]?.headers.get("idempotency-key")).toBe(FIELDS.requestId);
     expect(bodies[0]).toMatchObject({
       counterpart_user_id: COLLEAGUE,
       department_id: "dept-1",

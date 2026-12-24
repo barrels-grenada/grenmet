@@ -43,6 +43,8 @@ export interface DailyStatusFields {
   incidentReportsSubmitted: boolean;
   personnelExplanation: string;
   reportDate: string;
+  /** The id of the opened form: the API stores one form for each. */
+  requestId: string | undefined;
   shiftCode: "M" | "E" | "N";
   /** The saved signature version the person saw and agreed to apply. */
   signatureVersion: string;
@@ -150,7 +152,12 @@ export async function submitDailyStatus(
         parse: (payload: unknown) =>
           hrCreateStatusReportStatus201Schema.parse(payload),
       },
-      { accessToken, method: "POST", body: parsed.data }
+      {
+        accessToken,
+        method: "POST",
+        body: parsed.data,
+        idempotencyKey: fields.requestId,
+      }
     );
     return { ok: true, details };
   } catch (error) {

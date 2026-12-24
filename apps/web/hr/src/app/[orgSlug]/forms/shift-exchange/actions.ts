@@ -7,7 +7,7 @@ import type { ShiftExchangeFields } from "@/lib/hr-shift-exchange";
 import { submitShiftExchange } from "@/lib/hr-shift-exchange";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { sentFields } from "@/lib/sent-fields";
+import { requestId, sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";
 import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
@@ -25,11 +25,12 @@ const KEPT = [
   "source_shift_code",
   "target_date",
   "target_shift_code",
+  "request_id",
 ] as const;
 
 type ExchangeInput = Omit<
   ShiftExchangeFields,
-  "departmentId" | "signatureVersion"
+  "departmentId" | "requestId" | "signatureVersion"
 >;
 
 function text(data: FormData, key: string): string {
@@ -182,6 +183,7 @@ async function fileExchange(
   const outcome = await submitShiftExchange(session.accessToken, {
     ...read.input,
     departmentId,
+    requestId: requestId(data),
     signatureVersion: signature.version,
   });
   if (outcome.ok) {

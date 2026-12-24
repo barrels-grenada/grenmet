@@ -1,3 +1,5 @@
+import { isUuid } from "@/lib/leave-request-state";
+
 /** What a refused form sent, by field name, so the page can show it again. */
 export type SentFields = Partial<Record<string, string>>;
 
@@ -18,4 +20,10 @@ export function sentFields(
     }
   }
   return sent;
+}
+
+/** The id of the opened form, or nothing when it is not one of ours. */
+export function requestId(data: FormData): string | undefined {
+  const value = data.get("request_id");
+  return typeof value === "string" && isUuid(value) ? value : undefined;
 }

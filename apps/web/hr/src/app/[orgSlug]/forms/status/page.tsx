@@ -154,6 +154,7 @@ async function renderBody(
       departmentName={employment.employment.department_name ?? ""}
       entries={roster.staffing.entries}
       orgSlug={pick.orgSlug}
+      requestId={crypto.randomUUID()}
       shift={pick.shift}
       signature={signatureChoice(signatureLoad)}
       signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}

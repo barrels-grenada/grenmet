@@ -25,6 +25,7 @@ const IDLE = { status: "idle" as const, message: "" };
 const SELF = "22222222-2222-4222-8222-222222222222";
 const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
 const STRANGER = "66666666-6666-4666-8666-666666666666";
+const REQUEST_ID = "66666666-6666-4666-8666-666666666666";
 const VERSION = "55555555-5555-4555-8555-555555555555";
 const NO_DEPARTMENT_RE = /no department/u;
 const NO_RECORD_RE = /no current employment record/u;
@@ -35,6 +36,7 @@ const VALID = {
   source_shift_code: "D",
   target_date: "2026-12-22",
   target_shift_code: "N",
+  request_id: REQUEST_ID,
   signature_version: VERSION,
   sign_consent: "on",
 };
@@ -102,6 +104,7 @@ describe("fileShiftExchangeAction", () => {
       counterpartUserId: COLLEAGUE,
       departmentId: "dept-1",
       reason: "Family event",
+      requestId: REQUEST_ID,
       signatureVersion: VERSION,
       sourceDate: "2026-12-20",
       sourceShiftCode: "D",
@@ -228,6 +231,7 @@ describe("fileShiftExchangeAction", () => {
       status: "error",
       message: "Your colleague does not work that shift",
       sent: {
+        request_id: REQUEST_ID,
         counterpart_user_id: COLLEAGUE,
         reason: "Family event",
         source_date: "2026-12-20",

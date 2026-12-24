@@ -109,6 +109,7 @@ function renderBody(
     <AbsenteeReportForm
       departmentName={employment.employment.department_name}
       orgSlug={orgSlug}
+      requestId={crypto.randomUUID()}
       shifts={duty.shifts}
       signature={signatureChoice(signatureLoad)}
       signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}

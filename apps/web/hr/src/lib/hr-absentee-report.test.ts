@@ -43,6 +43,7 @@ const FIELDS = {
   notes: "",
   reason: "UNCERTIFIED_SICK" as const,
   reportDate: "2026-12-15",
+  requestId: "66666666-6666-4666-8666-666666666666",
   signatureVersion: VERSION,
   startTime: "",
   userId: SELF,
@@ -82,6 +83,7 @@ describe("submitAbsenteeReport", () => {
 
     expect(outcome).toMatchObject({ ok: true, report: { id: CREATED.id } });
     expect(created[0]?.headers.get("authorization")).toBe("Bearer tok-1");
+    expect(created[0]?.headers.get("idempotency-key")).toBe(FIELDS.requestId);
     expect(bodies[0]).toMatchObject({
       user_id: SELF,
       department_id: "dept-1",

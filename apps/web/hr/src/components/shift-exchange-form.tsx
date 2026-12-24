@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { useActionState, useId, useState } from "react";
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
+import { RequestIdField } from "@/components/request-id-field";
 import type { CoApproverChoice } from "@/lib/hr-co-approvers";
 import type { MyShifts } from "@/lib/my-shifts";
 import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
@@ -35,6 +36,7 @@ export function ShiftExchangeForm({
   departmentName,
   orgSlug,
   shifts,
+  requestId,
   signature,
   signatureHref,
 }: {
@@ -43,6 +45,8 @@ export function ShiftExchangeForm({
   orgSlug: string;
   /** The person's own published shifts; null when the roster cannot be read. */
   shifts: MyShifts | null;
+  /** Made on the server when the form opens; see RequestIdField. */
+  requestId: string;
   signature: SignatureChoice;
   /** The portal screen where a signature is saved; absent when not configured. */
   signatureHref?: string;
@@ -101,6 +105,7 @@ export function ShiftExchangeForm({
       className="grid max-w-md gap-4"
       onSubmit={check}
     >
+      <RequestIdField requestId={requestId} sent={sent.request_id} />
       <div className="space-y-1">
         <p className="text-sm font-medium">Department</p>
         <p>{departmentName}</p>

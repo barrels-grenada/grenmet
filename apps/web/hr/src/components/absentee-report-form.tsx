@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { useActionState, useId, useState } from "react";
 import { fileAbsenteeReportAction } from "@/app/[orgSlug]/forms/absentee/actions";
+import { RequestIdField } from "@/components/request-id-field";
 import type { AbsenteeReportState } from "@/lib/absentee-report-state";
 import {
   ABSENTEE_NOTES_MAX_LENGTH,
@@ -35,6 +36,7 @@ export function AbsenteeReportForm({
   departmentName,
   orgSlug,
   shifts,
+  requestId,
   signature,
   signatureHref,
   today,
@@ -43,6 +45,8 @@ export function AbsenteeReportForm({
   orgSlug: string;
   /** The person's own published shifts; null when the roster cannot be read. */
   shifts: MyShifts | null;
+  /** Made on the server when the form opens; see RequestIdField. */
+  requestId: string;
   signature: SignatureChoice;
   /** The portal screen where a signature is saved; absent when not configured. */
   signatureHref?: string;
@@ -96,6 +100,7 @@ export function AbsenteeReportForm({
       className="grid max-w-md gap-4"
       onSubmit={check}
     >
+      <RequestIdField requestId={requestId} sent={sent.request_id} />
       <div className="space-y-1">
         <p className="text-sm font-medium">Department</p>
         <p>{departmentName}</p>

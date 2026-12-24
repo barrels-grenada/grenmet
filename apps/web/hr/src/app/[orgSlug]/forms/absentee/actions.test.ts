@@ -21,6 +21,7 @@ vi.mock("@/lib/hr-absentee-report", () => ({ submitAbsenteeReport: vi.fn() }));
 const ORG = { id: "org-1", slug: "gaa", name: "GAA", scope: "SELF" as const };
 const IDLE = { status: "idle" as const, message: "" };
 const SELF = "22222222-2222-4222-8222-222222222222";
+const REQUEST_ID = "66666666-6666-4666-8666-666666666666";
 const VERSION = "55555555-5555-4555-8555-555555555555";
 const NO_DEPARTMENT_RE = /no department/u;
 const NO_RECORD_RE = /no current employment record/u;
@@ -28,6 +29,7 @@ const TRY_AGAIN_RE = /Try again/u;
 const VALID = {
   report_date: "2026-12-15",
   reason: "UNCERTIFIED_SICK",
+  request_id: REQUEST_ID,
   signature_version: VERSION,
   sign_consent: "on",
 };
@@ -98,6 +100,7 @@ describe("fileAbsenteeReportAction", () => {
       notes: "Flu",
       reason: "UNCERTIFIED_SICK",
       reportDate: "2026-12-15",
+      requestId: REQUEST_ID,
       signatureVersion: VERSION,
       startTime: "",
       userId: SELF,
@@ -208,6 +211,7 @@ describe("fileAbsenteeReportAction", () => {
       message: "A note is required for this reason",
       // Never the signature: the person agrees to sign again.
       sent: {
+        request_id: REQUEST_ID,
         contact_attempted: "on",
         contact_method: "Phone",
         end_time: "12:00",

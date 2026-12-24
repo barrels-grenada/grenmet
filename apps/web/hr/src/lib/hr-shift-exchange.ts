@@ -24,6 +24,8 @@ export interface ShiftExchangeFields {
   /** From the person's own employment read, never from the form. */
   departmentId: string;
   reason: string;
+  /** The id of the opened form: the API stores one form for each. */
+  requestId: string | undefined;
   /** The saved signature version the person saw and agreed to apply. */
   signatureVersion: string;
   sourceDate: string;
@@ -71,7 +73,12 @@ export async function submitShiftExchange(
         parse: (payload: unknown) =>
           hrCreateShiftSwapStatus201Schema.parse(payload),
       },
-      { accessToken, method: "POST", body: parsed.data }
+      {
+        accessToken,
+        method: "POST",
+        body: parsed.data,
+        idempotencyKey: fields.requestId,
+      }
     );
     return { ok: true, request };
   } catch (error) {

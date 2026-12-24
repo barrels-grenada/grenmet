@@ -27,6 +27,7 @@ const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
 const SHARED = {
   departmentName: "Forecasting",
   orgSlug: "gaa",
+  requestId: "first-opening",
   shifts: { byDay: {}, end: "2027-02-22", start: "2026-11-24" },
   signature: {
     imageDataUrl: "data:image/png;base64,iVBORw0KGgo=",

@@ -8,6 +8,7 @@ import {
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { headers } from "next/headers";
 import { HrShell } from "@/components/hr-shell";
+import { NeedsScripts } from "@/components/needs-scripts";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { hrNavigation } from "@/lib/hr-navigation";
 import { HR_DEFAULTS } from "@/lib/hr-theme-defaults";
@@ -88,6 +89,7 @@ export default async function OrganisationLayout({
         themeMode={HR_DEFAULTS.theme_mode}
         themePreset={PREFERENCE_DEFAULTS.theme_preset}
       >
+        <NeedsScripts />
         {frame}
       </PreferencesStoreProvider>
     </>

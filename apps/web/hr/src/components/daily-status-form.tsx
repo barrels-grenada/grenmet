@@ -17,6 +17,7 @@ import {
 import type { SentFields } from "@/lib/sent-fields";
 import type { SignatureChoice } from "./leave-request-form";
 import { SignatureField } from "./leave-request-form";
+import { RequestIdField } from "./request-id-field";
 
 const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";
@@ -100,6 +101,7 @@ export function DailyStatusForm({
   entries,
   orgSlug,
   shift,
+  requestId,
   signature,
   signatureHref,
 }: {
@@ -108,6 +110,8 @@ export function DailyStatusForm({
   entries: StatusStaffingEntry[];
   orgSlug: string;
   shift: string;
+  /** Made on the server when the form opens; see RequestIdField. */
+  requestId: string;
   signature: SignatureChoice;
   signatureHref?: string;
 }) {
@@ -142,6 +146,7 @@ export function DailyStatusForm({
       aria-describedby={state.status === "error" ? `${id}-message` : undefined}
       className="grid max-w-xl gap-4"
     >
+      <RequestIdField requestId={requestId} sent={sent.request_id} />
       <input name="report_date" type="hidden" value={date} />
       <input name="shift_code" type="hidden" value={shift} />
       <div className="space-y-1">

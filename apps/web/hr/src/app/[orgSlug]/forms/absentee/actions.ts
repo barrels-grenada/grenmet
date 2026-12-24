@@ -13,7 +13,7 @@ import { submitAbsenteeReport } from "@/lib/hr-absentee-report";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { sentFields } from "@/lib/sent-fields";
+import { requestId, sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";
 
 const NO_ACCESS = "You cannot file an absentee report in this organisation.";
@@ -27,6 +27,7 @@ const KEPT = [
   "reason",
   "report_date",
   "start_time",
+  "request_id",
 ] as const;
 
 function text(data: FormData, key: string): string {
@@ -132,6 +133,7 @@ async function fileReport(
     notes,
     reason: reason.data,
     reportDate,
+    requestId: requestId(data),
     signatureVersion,
     startTime,
     userId: session.userId,

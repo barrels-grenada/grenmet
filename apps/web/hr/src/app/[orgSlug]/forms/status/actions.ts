@@ -15,7 +15,7 @@ import { loadStatusStaffing, submitDailyStatus } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { sentFields } from "@/lib/sent-fields";
+import { requestId, sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";
 
 const NO_ACCESS = "You cannot file a daily status report in this organisation.";
@@ -32,6 +32,7 @@ const KEPT = [
   "incident_explanation",
   "incident_reports_submitted",
   "personnel_explanation",
+  "request_id",
 ] as const;
 /** One field for each person on the shift, named with their id. */
 const PERSON_FIELD = "status_";
@@ -222,6 +223,7 @@ async function fileReport(
     personnelExplanation: answers.personnelExplanation,
     reportDate,
     shiftCode,
+    requestId: requestId(data),
     signatureVersion,
   });
   if (outcome.ok) {

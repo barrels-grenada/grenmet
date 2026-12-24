@@ -25,6 +25,7 @@ const ORG = { id: "org-1", slug: "gaa", name: "GAA", scope: "SELF" as const };
 const IDLE = { status: "idle" as const, message: "" };
 const ADA = "33333333-3333-4333-8333-333333333333";
 const BEN = "44444444-4444-4444-8444-444444444444";
+const REQUEST_ID = "66666666-6666-4666-8666-666666666666";
 const VERSION = "55555555-5555-4555-8555-555555555555";
 const NO_DEPARTMENT_RE = /no department/u;
 const TRY_AGAIN_RE = /Try again/u;
@@ -35,6 +36,7 @@ const VALID = {
   affected_operations: "No",
   all_equipment_operational: "Yes",
   incident_reports_submitted: "Yes",
+  request_id: REQUEST_ID,
   signature_version: VERSION,
   sign_consent: "on",
 };
@@ -119,6 +121,7 @@ describe("fileDailyStatusAction", () => {
         ],
         generalRemarks: "Quiet",
         shiftCode: "M",
+        requestId: REQUEST_ID,
         signatureVersion: VERSION,
       })
     );
@@ -222,7 +225,7 @@ describe("fileDailyStatusAction", () => {
       form({ ...VALID, ...answers, sign_consent: "" })
     );
     expect(state).toMatchObject({ status: "error" });
-    expect(state.sent).toEqual(answers);
+    expect(state.sent).toEqual({ ...answers, request_id: REQUEST_ID });
   });
 
   it("says to try again when the roster or report is unavailable", async () => {

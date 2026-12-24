@@ -51,6 +51,7 @@ const RE_LEFT_TWO = /Not compared: visibility, weather/u;
 const RE_AGREES = /The TAF agrees with this report/u;
 const RE_METAR_NOW = /METAR TGPY 241500Z/u;
 const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
+const RE_MISSING = /^No current report: no METAR or SPECI/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
 const RE_CHANGED = /changed since you read it/u;
@@ -380,9 +381,24 @@ describe("TafDesk what stands beside the form", () => {
     };
     renderDesk();
     fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
-    expect(await screen.findByText(RE_NO_REPORT)).toBeVisible();
+    expect(await screen.findByText(RE_MISSING)).toBeVisible();
+    expect(screen.getByText("1 h 31 min ago")).toBeVisible();
     expect(screen.queryByText(RE_METAR_NOW)).toBeNull();
     expect(screen.getByText("No TAF in force for TGPY.")).toBeVisible();
+  });
+
+  it.each([
+    [-185, "3 h 5 min ago"],
+    [null, "When the last one was observed is not known."],
+  ])("warns that no report is there, and since when: %s", async (at, words) => {
+    weather = { ...NO_WEATHER, last_metar_at: at && minutes(at) };
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(await screen.findByText(RE_MISSING)).toHaveAttribute(
+      "role",
+      "alert"
+    );
+    expect(screen.getByText(words)).toBeVisible();
   });
 
   it("says when the report cannot be read, and shows none of TGPY for another aerodrome", async () => {

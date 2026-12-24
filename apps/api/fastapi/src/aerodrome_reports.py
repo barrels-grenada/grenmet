@@ -25,6 +25,8 @@ from datetime import datetime, timedelta
 
 BEFORE = timedelta(minutes=90)
 AFTER = timedelta(minutes=30)
+#: How far back the last report is looked for once none is near.
+LAST_WITHIN = timedelta(days=30)
 
 
 @dataclass(frozen=True)
@@ -37,15 +39,20 @@ class AerodromeReport:
 #: ``(station, at)`` to the report nearest ``at`` (naive UTC), or ``None``.
 Source = Callable[[str, datetime], Awaitable[AerodromeReport | None]]
 
+#: ``(station, at)`` to the observation time of the last report up to ``at`` (naive UTC).
+LastSource = Callable[[str, datetime], Awaitable[datetime | None]]
+
 _source: Source | None = None
+_last_source: LastSource | None = None
 
 
-def register(source: Source) -> None:
+def register(source: Source, last: LastSource | None = None) -> None:
     """Install the one source of aerodrome reports."""
-    global _source
+    global _last_source, _source
     if _source is not None and _source is not source:
         raise ValueError("Aerodrome reports already have a source")
     _source = source
+    _last_source = last
 
 
 async def nearest(station: str, at: datetime) -> AerodromeReport | None:
@@ -53,3 +60,12 @@ async def nearest(station: str, at: datetime) -> AerodromeReport | None:
     if _source is None:
         return None
     return await _source(station, at)
+
+
+async def last_observed(station: str, at: datetime) -> datetime | None:
+    """When ``station`` last reported up to ``at`` (naive UTC), to say since when a
+    report is missing. ``None`` when not known. It gives no text: an old report must
+    not be mistaken for a current one."""
+    if _last_source is None:
+        return None
+    return await _last_source(station, at)

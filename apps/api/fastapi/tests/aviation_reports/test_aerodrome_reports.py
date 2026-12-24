@@ -22,6 +22,7 @@ pytestmark = pytest.mark.asyncio
 async def test_aviation_reports_is_the_registered_source() -> None:
     run_registrations()
     assert aerodrome_reports._source is source.nearest_report
+    assert aerodrome_reports._last_source is source.last_observed
 
 
 async def test_no_source_means_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,3 +144,33 @@ async def test_nearest_report_survives_a_weather_database_failure(
     _weather_session(monkeypatch)
     monkeypatch.setattr(source, "list_observations", broken)
     assert await source.nearest_report("TGPY", naive_utc(2026, 11, 26, 14, 10)) is None
+
+
+async def test_last_observed_is_the_newest_time_with_a_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_list(_session: object, **kwargs: object) -> list[ObservationRecord]:
+        assert kwargs["end"] == datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
+        if kwargs["kind"] == "SPECI":
+            return [
+                _row("SPECI", datetime(2026, 11, 26, 14, 12, tzinfo=UTC), "SPECI 1412")
+            ]
+        return [
+            _row("METAR", datetime(2026, 11, 26, 15, 0, tzinfo=UTC), None),
+            _row("METAR", datetime(2026, 11, 26, 14, 0, tzinfo=UTC), "METAR 1400"),
+        ]
+
+    at = naive_utc(2026, 11, 26, 18, 0)
+    _weather_session(monkeypatch)
+    monkeypatch.setattr(source, "list_observations", fake_list)
+    assert await source.last_observed("TGPY", at) == naive_utc(2026, 11, 26, 14, 12)
+
+    async def broken(_session: object, **_kwargs: object) -> list[ObservationRecord]:
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(source, "list_observations", broken)
+    assert await source.last_observed("TGPY", at) is None
+    monkeypatch.setattr(alert_sources, "_session", None)
+    assert await source.last_observed("TGPY", at) is None
+    monkeypatch.setattr(aerodrome_reports, "_last_source", None)
+    assert await aerodrome_reports.last_observed("TGPY", at) is None

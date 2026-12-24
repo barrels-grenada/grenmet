@@ -141095,6 +141095,19 @@
             ],
             "description": "The current METAR or SPECI; null when none is current."
           },
+          "last_metar_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Metar At",
+            "description": "Only when `metar` is null: when the last METAR or SPECI was observed. Null too when none of the last 30 days is known."
+          },
           "taf": {
             "anyOf": [
               {

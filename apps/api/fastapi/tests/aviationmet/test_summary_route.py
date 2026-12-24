@@ -1,5 +1,6 @@
 """GET /aviationmet/public/aerodrome-weather: public, raw reports always, summary only when on."""
 
+import json
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 
@@ -22,6 +23,7 @@ from src.utils.datetime import utc_now
 from tests.aviationmet.test_gmspro_tafs import _begin, _issuer_is
 from tests.aviationmet.test_taf import _issued
 from tests.aviationmet.test_warning_routes import _world
+from tests.naive_time import naive_utc
 
 pytestmark = pytest.mark.asyncio
 
@@ -105,6 +107,7 @@ async def test_off_by_default_returns_the_raw_reports_and_no_summary(
     assert body["aerodrome"] == "TGPY"
     assert body["taf"]["text"].startswith("TAF TGPY ")
     assert body["metar"]["text"] == METAR
+    assert body["last_metar_at"] is None
     assert body["summary"] is None
     assert body["summary_status"] == "off"
     assert spy.calls == 0
@@ -205,7 +208,19 @@ async def test_an_old_metar_is_not_current(
         )
 
     monkeypatch.setattr(aerodrome_reports, "nearest", old)
-    assert (await async_client.get(URL)).json()["metar"] is None
+    observed = naive_utc(2026, 12, 24, 13, 0)
+
+    async def last(station: str, at: datetime) -> datetime | None:
+        del at
+        assert station == "TGPY"
+        return observed
+
+    monkeypatch.setattr(aerodrome_reports, "last_observed", last)
+    body = (await async_client.get(URL)).json()
+    assert body["metar"] is None
+    # Since when it is missing, and nothing of what the old report said.
+    assert body["last_metar_at"] == "2026-12-24T13:00:00Z"
+    assert METAR not in json.dumps(body)
 
 
 @pytest.mark.usefixtures("flag_on")

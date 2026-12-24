@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import SQLAlchemyError
 
 from src import aerodrome_reports, alert_sources, verification_sources
-from src.aerodrome_reports import AFTER, BEFORE, AerodromeReport
+from src.aerodrome_reports import AFTER, BEFORE, LAST_WITHIN, AerodromeReport
 from src.exceptions import AppException
 
 from .observation_service import list_observations
@@ -77,5 +77,38 @@ async def nearest_report(station: str, at: datetime) -> AerodromeReport | None:
     return nearest
 
 
+async def last_observed(station: str, at: datetime) -> datetime | None:
+    """When the last METAR or SPECI of ``station`` up to ``at`` was observed (naive
+    UTC). ``None`` when there is none in the window or the store cannot tell."""
+    moment = at.replace(tzinfo=UTC)
+    kinds: tuple[ObservationKind, ...] = ("METAR", "SPECI")
+    found: list[datetime] = []
+    try:
+        async with alert_sources.open_weather_session() as session:
+            for kind in kinds:
+                rows = await list_observations(
+                    session,
+                    kind=kind,
+                    station=station,
+                    start=moment - LAST_WITHIN,
+                    end=moment,
+                    limit=20,
+                )
+                found += [
+                    row.observed_at.astimezone(UTC).replace(tzinfo=None)
+                    for row in rows
+                    if row.observed_at is not None and row.provenance.raw_tac
+                ]
+    except AppException:
+        return None
+    except (SQLAlchemyError, OSError, TimeoutError, ValueError) as exc:
+        logger.warning(
+            "Weather observations could not be read for the last aerodrome report",
+            extra={"station": station, "error": type(exc).__name__},
+        )
+        return None
+    return max(found, default=None)
+
+
 def register() -> None:
-    aerodrome_reports.register(nearest_report)
+    aerodrome_reports.register(nearest_report, last_observed)

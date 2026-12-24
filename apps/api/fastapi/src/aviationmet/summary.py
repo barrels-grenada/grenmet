@@ -53,6 +53,9 @@ async def public_weather(
     return AerodromeWeatherPublic(
         aerodrome=AERODROME,
         metar=metar,
+        last_metar_at=(
+            None if metar else await aerodrome_reports.last_observed(AERODROME, now)
+        ),
         taf=taf,
         summary_status=status,
         summary=summary,

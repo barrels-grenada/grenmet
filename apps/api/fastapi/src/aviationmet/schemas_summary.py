@@ -72,6 +72,13 @@ class AerodromeWeatherPublic(BaseModel):
     metar: AerodromeReportPublic | None = Field(
         description="The current METAR or SPECI; null when none is current."
     )
+    last_metar_at: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "Only when `metar` is null: when the last METAR or SPECI was observed. "
+            "Null too when none of the last 30 days is known."
+        ),
+    )
     taf: AerodromeReportPublic | None = Field(
         description="The current issued TAF or AMD; null when none is current."
     )

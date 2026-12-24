@@ -22,6 +22,11 @@ export const aerodromeWeatherPublicSchema = z.object({
    */
   metar: z.union([aerodromeReportPublicSchema, z.null().nullable()]),
   /**
+   * Last Metar At
+   * Only when `metar` is null: when the last METAR or SPECI was observed. Null too when none of the last 30 days is known.
+   */
+  last_metar_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * The current issued TAF or AMD; null when none is current.
    */
   taf: z.union([aerodromeReportPublicSchema, z.null().nullable()]),

@@ -17,6 +17,10 @@ export type AerodromeWeatherPublic = {
    */
   metar: AerodromeReportPublic | null;
   /**
+   * @description Only when `metar` is null: when the last METAR or SPECI was observed. Null too when none of the last 30 days is known.
+   */
+  last_metar_at?: string | null;
+  /**
    * @description The current issued TAF or AMD; null when none is current.
    */
   taf: AerodromeReportPublic | null;

@@ -43,6 +43,40 @@ function Coded({ children }: { children: string }) {
   );
 }
 
+/**
+ * No report to write from: said aloud, with since when, so that a METAR that did not
+ * come is noticed. The age stands outside the alert, or it would be read each minute.
+ */
+function MissingReport({
+  last,
+  now,
+  unread,
+}: {
+  last: string | null;
+  now: Date;
+  /** The read failed, so a report may exist. */
+  unread: boolean;
+}) {
+  return (
+    <div className="border-destructive space-y-1 rounded-md border-2 p-3 text-sm">
+      <p className="font-semibold" role="alert">
+        {unread
+          ? "The latest report could not be read just now."
+          : "No current report: no METAR or SPECI of the last 90 minutes is here."}
+      </p>
+      {last ? (
+        <p>
+          The last one {unread ? "read " : ""}was observed {formatDesk(last)},{" "}
+          <strong>{reportAge(last, now)}</strong>.
+        </p>
+      ) : null}
+      {last || unread ? null : (
+        <p>When the last one was observed is not known.</p>
+      )}
+    </div>
+  );
+}
+
 function LatestReport({ now }: { now: Date }) {
   const read = useAviationmetPublicAerodromeWeather({
     client: READ,
@@ -52,32 +86,38 @@ function LatestReport({ now }: { now: Date }) {
       retry: false,
     },
   });
-  if (read.isPending) return <p role="status">Reading the latest report…</p>;
+  // Without a network the read waits and gives no error. After a failed first read
+  // each new try counts as pending again: keep the warning instead of blinking.
+  const failed =
+    read.isError ||
+    read.fetchStatus === "paused" ||
+    (read.isPending && read.errorUpdateCount > 0);
+  if (read.isPending && !failed) {
+    return <p role="status">Reading the latest report…</p>;
+  }
   const report = currentReport(read.data, now);
-  return (
-    <>
-      {report ? (
-        <>
-          <Coded>{report.text}</Coded>
-          <p className="text-sm">
-            Observed {formatDesk(report.reported_at)},{" "}
-            <strong>{reportAge(report.reported_at, now)}</strong>.
-          </p>
-        </>
-      ) : null}
-      {read.isError ? (
-        <p className="text-sm" role="alert">
-          {report
-            ? "We could not look for a newer report just now."
-            : "The latest report could not be read just now."}
-        </p>
-      ) : null}
-      {report || read.isError ? null : (
+  if (report) {
+    return (
+      <>
+        <Coded>{report.text}</Coded>
         <p className="text-sm">
-          No METAR or SPECI of the last 90 minutes is available.
+          Observed {formatDesk(report.reported_at)},{" "}
+          <strong>{reportAge(report.reported_at, now)}</strong>.
         </p>
-      )}
-    </>
+        {failed ? (
+          <p className="text-sm" role="alert">
+            We could not look for a newer report just now.
+          </p>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <MissingReport
+      last={read.data?.metar?.reported_at ?? read.data?.last_metar_at ?? null}
+      now={now}
+      unread={failed}
+    />
   );
 }
 

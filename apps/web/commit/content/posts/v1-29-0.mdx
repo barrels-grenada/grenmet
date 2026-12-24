@@ -1,7 +1,7 @@
 ---
 title: A new weather site for phones, and one button to publish a warning
 summary: Version 1.29.0 gives the public weather site the new GMS look, built for the phone first. Forecasters can approve and publish a warning in one step when policy allows. Forecast forms fill in sun, moon and tides, and everybody can download the data their account holds. HR and Operations open on their own addresses in a separate step.
-date: 2026-12-24
+date: 2026-12-25
 release: 1.29.0
 apps: [account, admin, api, gms]
 highlights:
@@ -13,10 +13,8 @@ highlights:
   - "Everybody with an account can download the data it holds."
 ---
 
-{/* Covers dev up to fed72f041 (24 December 2026). Written as if 4970, 4968, 4795 and 4982 were merged: take out the entries of each one that is not in the release commit. Then set the date and count again. */}
-
-Version 1.29.0 carries the work merged after v1.28.1: 1,556 commits, including 200
-pull requests. It includes 18 migrations for the main database, 11 for the smaller
+Version 1.29.0 carries the work merged after v1.28.1: more than 1,600 commits from
+more than 200 pull requests. It includes 18 migrations for the main database, 11 for the smaller
 ones and one for the content system. Entries marked "Coming soon" are in the release
 and not open yet. HR and Operations open on their own addresses in a separate step.
 
@@ -85,6 +83,7 @@ and not open yet. HR and Operations open on their own addresses in a separate st
 <Entry app="api">Limited how long a database migration waits for a lock, and prepared later releases for a step back after additions to any API database. #4806 #4839 #4934</Entry>
 <Entry app="api">Named a missing product folder at the start of the API and its workers. #4937</Entry>
 <Entry app="api">Checked the date, size and encryption of the nightly backups every day and gave the restore drill limits. #4730 #4661 #4734</Entry>
+<Entry app="api">Wrote and rehearsed the steps that put a backup back into the live database, with a check of the copy before the switch and a way back. #4982</Entry>
 <Entry app="api">Gave old keys in the cleaning and bus databases the names a new database has. #4906</Entry>
 <Entry>Grouped the core deployment and nine Cloudflare Workers in one release run so they could share one production approval. #4731</Entry>
 <Entry app="gms">Told the forecasters on duty when a daily forecast is late, and staff when the National Hurricane Center has a new product. #4816</Entry>

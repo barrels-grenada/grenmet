@@ -54,7 +54,7 @@ export const keyPublicSchema = z.object({
   loan_id: z.union([z.uuid(), z.null().nullable()]),
   /**
    * Custody Id
-   * Changes each time the key moves. The next step sends it back.
+   * The move that brought the key where it is; null in storage. The next step sends it back.
    */
   custody_id: z.union([z.uuid(), z.null().nullable()]),
   /**

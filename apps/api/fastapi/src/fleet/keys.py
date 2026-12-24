@@ -22,6 +22,9 @@ from .transitions import Conflict
 #: Every step after which another person or place has the key.
 MOVES = ("signed_out", "handed_over", "taken_back", "reported_lost", "found")
 MOVED_ON = "This key changed hands meanwhile. Open the key again."
+OTHER_HOLDER = (
+    "This key passed to somebody else meanwhile. Open it again to see who has it."
+)
 
 
 async def search(
@@ -68,7 +71,7 @@ async def search(
         case((visible, Key.offer_id)).label("offer_id"),
         func.coalesce(incoming, False).label("offered_to_me"),
         case((Key.status == "out", Key.loan_id)).label("loan_id"),
-        Key.custody_id,
+        case((Key.status != "in", Key.custody_id)).label("custody_id"),
         Key.out_since,
         Key.due_back_at,
         Key.signed_out_by,
@@ -312,10 +315,12 @@ async def move(
             )
     key = await _lock_key(session, org, key_id, action)
     actor = org.user.id
-    if isinstance(body, (s.Loss, s.Custody)) and body.custody_id != key.custody_id:
-        raise Conflict(MOVED_ON)
-    if isinstance(body, s.OfferReply) and body.loan_id != key.loan_id:
+    if isinstance(body, (s.TakeBack, s.OfferReply)) and body.loan_id != key.loan_id:
         raise Conflict("This loan has ended meanwhile. Open the key again.")
+    # What `search` shows: a key in storage has no holder to name.
+    custody = None if key.status == "in" else key.custody_id
+    if isinstance(body, (s.Loss, s.Custody)) and body.custody_id != custody:
+        raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
     if (
         isinstance(body, s.OfferReply)
         and key.offer_id is not None

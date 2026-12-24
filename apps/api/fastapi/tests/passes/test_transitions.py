@@ -11,8 +11,8 @@ ALLOWED = {
     "changes_requested": {"submitted"},
     "approved": {"issued", "refused"},
     "issued": {"expired", "lost", "revoked", "returned", "replaced"},
-    "expired": {"returned"},
     "replaced": {"returned"},
+    "expired": {"returned"},
 }
 
 

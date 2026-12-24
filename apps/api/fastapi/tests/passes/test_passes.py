@@ -673,6 +673,37 @@ async def test_a_pass_of_somebody_who_left_is_invalid_at_once_and_to_collect(
     assert (await w.post(w.desk, "/search", collect))["count"] == 0
 
 
+async def test_an_expired_card_is_collected_and_can_be_renewed_after_its_return(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    old = (await w.issue("P1")).split("/")[-1]
+    row = await db_async.get_one(AccessPass, uuid.UUID(old))
+    yesterday = local_today() - timedelta(days=1)
+    row.valid_from = row.valid_to = yesterday
+    member = await _membership(db_async, w.org, w.applicant)
+    member.status = MembershipStatus.REMOVED.value
+    await db_async.commit()
+    await expiry.process(db_async, now=utc_now())
+    await db_async.commit()
+    assert await w.check("P1") == (False, "ended")
+    collect = {"to_collect": True}
+    listed = await w.post(w.desk, "/search", collect)
+    assert [(p["number"], p["status"]) for p in listed["data"]] == [("P1", "expired")]
+    await w.post(w.desk, f"/cards/{old}/return")
+    assert (await w.post(w.desk, "/search", collect))["count"] == 0
+
+    member.status = MembershipStatus.ACTIVE.value
+    await db_async.commit()
+    await w.issue("P2", action="renewal", previous_id=old)
+    assert await w.check("P2") == (True, None)
+    # A card handed in before its last day is not renewed.
+    early = (await w.issue("P3", first=41, last=60, action="new")).split("/")[-1]
+    await w.post(w.desk, f"/cards/{early}/return")
+    again = FORM | {"action": "renewal", "previous_id": early}
+    await w.post(w.applicant, "/applications", again, 409)
+
+
 async def test_one_valid_pass_for_one_person_unless_the_approver_allows_a_second(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

@@ -293,7 +293,10 @@ export function changeAction(
       const open = input.change === "reopen";
       await setLogEntryFollowUp(token, orgId, id, open, input.version);
     } else if (input.change === "start") {
-      await change((client) => opslogStartAction({ client, path }).unwrap());
+      const body = { expected_updated_at: input.version };
+      await change((client) =>
+        opslogStartAction({ client, path, body }).unwrap()
+      );
     } else if (input.change === "drop") {
       const body = {
         reason: input.reason,

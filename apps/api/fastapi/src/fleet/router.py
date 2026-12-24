@@ -267,7 +267,7 @@ async def withdraw_key_offer(
     responses=WRITE_ERRORS,
 )
 async def taken_back_key(
-    *, session: SessionDep, org: deps.TakeBack, key_id: UUID, body: s.Custody
+    *, session: SessionDep, org: deps.TakeBack, key_id: UUID, body: s.TakeBack
 ) -> Any:
     result = await keys.move(session, org, key_id, "taken_back", body)
     await session.commit()

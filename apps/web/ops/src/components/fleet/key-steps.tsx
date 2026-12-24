@@ -149,6 +149,9 @@ export function BackIn({ api, item }: KeyForm) {
       once={randomUUID()}
     >
       <Custody item={item} />
+      {found ? null : (
+        <input name="loan_id" type="hidden" value={item.loan_id ?? ""} />
+      )}
       <button className={BUTTON} type="submit">
         {found ? "It was found and is back in storage" : "Take it back"}
       </button>

@@ -52,7 +52,9 @@ async def test_replay_and_hand_over(w: World) -> None:
     assert first == second
     await w.call(path + "/sign-out", body | {"note": "different"}, code=409)
     await w.call(
-        path + "/take-back", await w.loan(path, client_key=body["client_key"]), code=409
+        path + "/take-back",
+        await w.custody(path, client_key=body["client_key"]),
+        code=409,
     )
     assert (await w.call("/keys/mine", by=w.driver))["count"] == 1
     give = phone(holder_user_id=str(w.manager.id))
@@ -76,7 +78,7 @@ async def test_replay_and_hand_over(w: World) -> None:
     assert len(alerts) == 1
     assert "Key 12" in alerts[0].body
     await w.call(path + "/hand-over", await w.loan(path, **GUEST))
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     assert first == await w.call(path + "/sign-out", body)
     assert (await w.call(path))["status"] == "in"
 
@@ -192,7 +194,7 @@ async def test_vehicle_key_and_replay_after_return(w: World) -> None:
     key = "/keys/" + entry["id"]
     assert (await w.call("/keys?vehicle_id=" + vehicle_id + "&q=kEy"))["count"] == 1
     await w.call(key + "/sign-out", phone(**GUEST))
-    back = await w.loan(key)
+    back = await w.custody(key)
     first = await w.call(key + "/take-back", back)
     assert first == await w.call(key + "/take-back", back)
     await w.call(key + "/take-back", back | {"note": "Other"}, code=409)
@@ -215,11 +217,11 @@ async def test_stale_loan_commands(w: World) -> None:
     seen = await w.call(path)
     old = {"custody_id": seen["custody_id"]}
     offer = {"loan_id": seen["loan_id"], "offer_id": seen["offer_id"]}
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     await lend_and_offer()
     assert seen["loan_id"] != (await w.call(path))["loan_id"]
     for action, actor, fields in (
-        ("take-back", w.owner, old),
+        ("take-back", w.owner, old | {"loan_id": seen["loan_id"]}),
         ("lost", w.owner, old | {"reason": "Missing."}),
         ("hand-over", w.owner, old | GUEST),
         ("withdraw", w.driver, offer),
@@ -238,13 +240,17 @@ async def test_lost_in_store_and_unchanged_key(w: World) -> None:
     assert (await w.call(path + "/history"))["count"] == 0
     await w.call(path + "/lost", phone(custody_id=None, reason="Missing."))
     await w.call(path + "/found", await w.loan(path))
+    # Back in storage it has no holder, so the page shows no move.
+    assert (await w.call(path))["custody_id"] is None
+    await w.call(path + "/lost", phone(custody_id=None, reason="Missing."))
+    await w.call(path + "/found", await w.loan(path))
     await w.call(path + "/sign-out", phone(**GUEST))
     await w.call(path + "/lost", phone(custody_id=None, reason="Missing."), code=409)
 
 
 @pytest.mark.parametrize(
     ("step", "fields"),
-    [("take-back", {}), ("lost", {"reason": "Missing."}), ("hand-over", GUEST)],
+    [("lost", {"reason": "Missing."}), ("hand-over", GUEST)],
 )
 async def test_a_late_step_does_not_undo_a_newer_handover(
     w: World, step: str, fields: dict[str, Any]

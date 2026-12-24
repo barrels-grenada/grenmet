@@ -190,7 +190,7 @@ async def test_member_without_role_and_departed_recipient(w: World) -> None:
         path + "/hand-over", phone(holder_user_id=str(w.driver.id)), by=user, code=403
     )
     assert (await w.call(path))["holder_user_id"] == str(user.id)
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     assert (await w.call("/keys/mine", by=user))["count"] == 0
 
 
@@ -214,6 +214,22 @@ async def test_recipient_deactivated_while_acceptance_waits(w: World) -> None:
     assert (await w.call(path + "/history"))["count"] == 2
 
 
+async def test_a_return_is_from_the_person_the_desk_saw(w: World) -> None:
+    path = await offer(w)
+    seen = await w.custody(path)
+    await w.call(path + "/accept", await w.offer(path), by=w.manager)
+    refused = await w.call(path + "/take-back", seen, code=409)
+    assert "passed to somebody else" in refused["detail"]
+    row = await w.call(path)
+    assert (row["loan_id"], row["holder_user_id"]) == (
+        seen["loan_id"],
+        str(w.manager.id),
+    )
+    await w.call(path + "/take-back", await w.custody(path))
+    row = await w.call(path)
+    assert (row["status"], row["custody_id"]) == ("in", None)
+
+
 async def test_loss_cancels_offer(w: World) -> None:
     path = await offer(w)
     seen = await w.offer(path)
@@ -235,7 +251,7 @@ async def test_competing_responses(w: World, other: str) -> None:
         if other == "take-back"
         else w.manager
     )
-    rival = await (w.loan(path) if other == "take-back" else w.offer(path))
+    rival = await (w.custody(path) if other == "take-back" else w.offer(path))
     pending = asyncio.gather(
         w.client.post(
             API + path + "/accept", headers=headers_for(w.manager, w.org), json=reply

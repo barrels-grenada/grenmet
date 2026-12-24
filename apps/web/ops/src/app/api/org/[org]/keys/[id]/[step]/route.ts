@@ -7,6 +7,7 @@ import {
   replySchema,
   retireKeySchema,
   signOutSchema,
+  takeBackSchema,
 } from "@/lib/fleet/key-inputs";
 import {
   accept,
@@ -37,7 +38,7 @@ const STEPS = new Map([
   ["offer", post(offerSchema, "key-offer", offer)],
   ["retire", post(retireKeySchema, "key-retire", retireKey)],
   ["sign-out", post(signOutSchema, "key-sign-out", signOut)],
-  ["take-back", post(custodySchema, "key-take-back", takeBack)],
+  ["take-back", post(takeBackSchema, "key-take-back", takeBack)],
   ["withdraw", post(replySchema, "key-withdraw", withdraw)],
 ]);
 

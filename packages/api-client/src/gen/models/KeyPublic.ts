@@ -24,7 +24,7 @@ export type KeyPublic = {
   status: KeyStatus;
   loan_id: string | null;
   /**
-   * @description Changes each time the key moves. The next step sends it back.
+   * @description The move that brought the key where it is; null in storage. The next step sends it back.
    */
   custody_id: string | null;
   offered_to: string | null;

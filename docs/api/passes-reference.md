@@ -70,7 +70,8 @@ organisation.
 | changes_requested | submitted, with a corrected application and fresh agreement |
 | approved | issued, or refused while there is no card |
 | issued | returned, lost, revoked, replaced, expired |
-| replaced, expired | returned, when the old card is handed in |
+| replaced | returned, when the old card is handed in |
+| expired | returned, when the card is handed in; it can still be renewed |
 
 All other states are final. A return for correction, refusal, loss or
 revocation requires a nonblank `reason`. Nobody decides on

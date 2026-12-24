@@ -23,7 +23,7 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back, handing it over at the desk and reporting it lost or found name the last move the page showed (`custody_id`, before 2027-01-15 `loan_id`), a vehicle check names the release it was made after (`release_id`, required and null when there is none; a check for an earlier release is kept and does not count), a release names the block it lifts (`block_id`); a stale key step or release is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the last move the page showed (`custody_id` of the key); handing it over at the desk and reporting it lost or found name the move alone (before 2027-01-15 `loan_id`). A vehicle check names the release it was made after (`release_id`, required and null when there is none; a check for an earlier release is kept and does not count), a release names the block it lifts (`block_id`); a stale key step or release is 409.
 
 ## Scoped HR account administration
 
@@ -3551,8 +3551,8 @@ accounts office receives it. All under `/stores`.
   balance and `over_budget` are worked out in the answer. A `substitute` needs
   `replaces_item` and `substitute_reason` (422).
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
-  only, until the first yes of the round). A submit names the `revision` and `round` of
-  the draft the asker was looking at (required; every change of the draft moves
+  only, until the first yes of the round). A change, a submit and a cancel name the
+  `revision` and `round` the asker was looking at (required; every change of the draft moves
   `revision` on); another one is 409. A submit starts a round: a step the asker
   holds for that department is recorded as `not_needed` and nobody signs it. When
   the asker holds the last step, the organisation's deputy signs it; with no deputy
@@ -4273,9 +4273,10 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   cut). A private action given to somebody who may not see private entries is 422. Done and open again stay
   `PUT /entries/{entry_id}/follow-up`. A closed action answers 409. `source` links the
   record it comes from by kind and id; one the writer may not read is 422.
-  `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
+  `PATCH`, `start`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
   `expected_updated_at`: the `updated_at` you read. When the action was changed since
-  they answer 409 with the current `updated_at`; a form always sends it.
+  they answer 409 with the current `updated_at`; a form always sends it. A repeated
+  `start` of an action already started answers it unchanged.
 - `GET /logs` answers `can_manage`: whether the reader holds `opslog.settings.manage`.
 - `PATCH /logs/{log_id}`: a log without an `airport` can be given one. Once a daily
   report of its airport was sent for a day since the log's first entry, changing or

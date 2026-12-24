@@ -91,6 +91,11 @@ export const custodySchema = z.object({
   request,
 });
 
+/** A return also names the loan that it ends. */
+export const takeBackSchema = custodySchema.extend({
+  loan_id: z.uuid(STALE_FORM),
+});
+
 export const lostSchema = z.object({
   custody_id: custody,
   reason: reason("Say what happened"),

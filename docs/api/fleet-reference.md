@@ -61,9 +61,9 @@ Do not write what a key opens in its note. Anyone with `fleet.keys.write` can
 update `opens`. The response hides it unless the writer has the separate grant.
 
 A key shows a `custody_id`, which changes each time the key moves: sign-out,
-handover, return, loss and recovery. Send it back when returning the key, handing
-it over at the desk, or reporting it lost or found. Send null for the loss of a key
-that never moved. When the key moved meanwhile the answer is 409. A holder can also
+handover, return, loss and recovery. Send it back when returning the key (with the `loan_id`), handing
+it over at the desk, or reporting it lost or found. It is null in storage; send null for a
+loss from there. When the key moved meanwhile the answer is 409. A holder can also
 include it when making an offer. Answering or withdrawing an offer takes the
 `loan_id` and the `offer_id`.
 

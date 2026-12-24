@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { Ask } from "@/components/passes/ask";
 import { PassState, stateOf } from "@/components/passes/pass-state";
 import { FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { grenadaToday } from "@/lib/log-day";
 import { loadPasses } from "@/lib/passes/data";
 import { ACTION_WORDS } from "@/lib/passes/words";
 import { when } from "@/lib/report-format";
@@ -42,7 +43,10 @@ function asks(pass: AccessPassPublic): PassAction[] {
     case "lost":
       return ["replacement"];
     case "returned":
-      return ["renewal", "replacement"];
+      // A card handed in before its last day is replaced, not renewed.
+      return pass.valid_to && pass.valid_to < grenadaToday()
+        ? ["renewal"]
+        : ["replacement"];
     default:
       return [];
   }

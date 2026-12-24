@@ -40,6 +40,7 @@ import type {
   replySchema,
   retireKeySchema,
   signOutSchema,
+  takeBackSchema,
 } from "@/lib/fleet/key-inputs";
 import { FLEET_SUBJECT } from "@/lib/fleet/pages";
 import { SAVED_ALREADY } from "@/lib/once";
@@ -259,7 +260,7 @@ export const withdraw: Step<typeof replySchema> = (
   );
 };
 
-export const takeBack: Step<typeof custodySchema> = (
+export const takeBack: Step<typeof takeBackSchema> = (
   token,
   slug,
   id,

@@ -40,12 +40,14 @@ from .models import (
     BudgetStep,
 )
 from .schemas import (
+    BudgetCancel,
     BudgetDecisionPublic,
     BudgetDeputyPublic,
     BudgetRequestCreate,
     BudgetRequestFields,
     BudgetRequestPublic,
     BudgetRequestUpdate,
+    BudgetSeen,
     BudgetStepPublic,
     BudgetStepState,
     BudgetSubmit,
@@ -618,6 +620,15 @@ async def _apply_submit(
     return target
 
 
+def _require_seen(req: BudgetRequest, seen: BudgetSeen) -> None:
+    """Call it under the row lock."""
+    if (seen.revision, seen.round) != (req.revision, req.round):
+        raise StoresStateError(
+            "This budget request has changed since you opened it: reload it, read it "
+            "and try again"
+        )
+
+
 def _fill(req: BudgetRequest, fields: BudgetRequestFields) -> None:
     req.budget_year = fields.budget_year
     req.item = fields.item
@@ -663,6 +674,7 @@ async def update_request(
     _require_owner(ctx, req)
     if req.status not in transitions.BUDGET_EDITABLE:
         raise StoresStateError("Only a draft budget request can be changed")
+    _require_seen(req, payload)
     _require_own_department(ctx, req)
     audit_service.set_actor(session, ctx.user.id)
     # The schema fills in a currency when none was sent. On a change that would turn
@@ -686,11 +698,7 @@ async def submit_request(
     _require_owner(ctx, req)
     if not transitions.can_move_budget(req.status, "submit"):
         raise StoresStateError("Only a draft budget request can be submitted")
-    if (seen.revision, seen.round) != (req.revision, req.round):
-        raise StoresStateError(
-            "This budget request has changed since you opened it: reload it, read it "
-            "and submit it again"
-        )
+    _require_seen(req, seen)
     _require_own_department(ctx, req)
     plan = await _plan_submit(session, ctx, reach, req.department_id)
     audit_service.set_actor(session, ctx.user.id)
@@ -701,12 +709,13 @@ async def submit_request(
 
 
 async def cancel_request(
-    session: AsyncSession, ctx: Context, request_id: uuid.UUID
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID, seen: BudgetCancel
 ) -> BudgetRequest:
     req, _ = await _read_request(session, ctx, request_id, lock=True)
     _require_owner(ctx, req)
     if not transitions.can_move_budget(req.status, "cancel"):
         raise StoresStateError("This budget request can no longer be cancelled")
+    _require_seen(req, seen)
     decisions = await _round_decisions(session, req)
     if any(d.decision is BudgetDecisionKind.APPROVED for d in decisions):
         raise StoresStateError(

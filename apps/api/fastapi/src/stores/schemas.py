@@ -333,16 +333,24 @@ class BudgetRequestCreate(BudgetRequestFields):
     """Saves a draft; sending it for decision is a separate step (``submit``)."""
 
 
-class BudgetRequestUpdate(BudgetRequestFields):
-    """Replaces the content of a draft."""
-
-
-class BudgetSubmit(TextInput):
-    """The draft the caller was looking at. A draft that changed since, or a submit
-    sent again after the request came back for changes, answers 409."""
+class BudgetSeen(TextInput):
+    """The request the caller was looking at. One that changed since, or a step sent
+    again after the request came back for changes, answers 409."""
 
     revision: int = Field(ge=1)
     round: int = Field(ge=1)
+
+
+class BudgetRequestUpdate(BudgetSeen, BudgetRequestFields):
+    """Replaces the content of a draft."""
+
+
+class BudgetSubmit(BudgetSeen):
+    """Sends the draft the caller was looking at for decision."""
+
+
+class BudgetCancel(BudgetSeen):
+    """Ends the request the caller was looking at."""
 
 
 class BudgetNote(TextInput):

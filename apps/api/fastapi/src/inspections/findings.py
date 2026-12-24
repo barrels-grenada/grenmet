@@ -342,9 +342,15 @@ async def order_work(
         description = "\n\n".join(
             part for part in (description, finding.immediate_action) if part
         )
+    place, latitude, longitude = (
+        finding.location,
+        finding.latitude,
+        finding.longitude,
+    )
     if (label := await _person_work_label(session, finding)) is not None:
         # Everybody who reads work orders reads these.
         title, description, photo_ids = label, SEE_FINDING, []
+        place = latitude = longitude = None
         not_solved_note = not_solved_note and SEE_FINDING
     await outbox.enqueue(
         session,
@@ -359,12 +365,12 @@ async def order_work(
             request_number=finding.work_order_requests,
             title=title,
             description=description,
-            place=finding.location,
+            place=place,
             priority=PRIORITIES[finding.severity],
             solve_before=due_date(finding).isoformat(),
             photo_ids=photo_ids,
-            latitude=finding.latitude,
-            longitude=finding.longitude,
+            latitude=latitude,
+            longitude=longitude,
             reason=not_solved_note,
         ).model_dump(),
     )

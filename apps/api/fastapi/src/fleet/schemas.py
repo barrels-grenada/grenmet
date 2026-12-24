@@ -122,6 +122,10 @@ class Custody(KeyStep):
     )
 
 
+class TakeBack(Custody):
+    loan_id: UUID
+
+
 class Issue(KeyStep):
     holder_user_id: UUID | None = None
     holder_name: Label | None = None
@@ -189,7 +193,7 @@ class KeyPublic(Holder):
     status: KeyStatus
     loan_id: UUID | None
     custody_id: UUID | None = Field(
-        description="Changes each time the key moves. The next step sends it back."
+        description="The move that brought the key where it is; null in storage. The next step sends it back."
     )
     offered_to: UUID | None
     offered_to_name: Name = None

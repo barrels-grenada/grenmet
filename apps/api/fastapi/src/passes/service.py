@@ -242,6 +242,8 @@ async def _previous(
     applicant: uuid.UUID,
     previous_id: uuid.UUID,
     action: str,
+    *,
+    issuing: bool = False,
 ) -> AccessPass:
     row = await session.scalar(
         _active(org_id)
@@ -263,14 +265,16 @@ async def _previous(
             PassStatus.RETURNED,
         ),
         PassAction.CHANGE_DETAILS: (PassStatus.ISSUED,),
-        # The old card may come back before the new one is handed out.
-        PassAction.RENEWAL: (
-            PassStatus.ISSUED,
-            PassStatus.EXPIRED,
-            PassStatus.RETURNED,
-        ),
+        PassAction.RENEWAL: (PassStatus.ISSUED, PassStatus.EXPIRED),
     }
-    if PassStatus(row.status) not in allowed[PassAction(action)]:
+    # A card handed in after its last day is renewed like any other that ended.
+    ended = (
+        action == PassAction.RENEWAL
+        and row.status == PassStatus.RETURNED
+        # At the desk the old card may come back just before the new one goes out.
+        and (issuing or (row.valid_to is not None and row.valid_to < local_today()))
+    )
+    if not ended and PassStatus(row.status) not in allowed[PassAction(action)]:
         raise PassConflict("The previous pass is not eligible")
     return row
 
@@ -527,7 +531,12 @@ async def issue(
         )
     if row.previous_id is not None:
         old = await _previous(
-            session, org.organisation_id, row.applicant_id, row.previous_id, row.action
+            session,
+            org.organisation_id,
+            row.applicant_id,
+            row.previous_id,
+            row.action,
+            issuing=True,
         )
         if row.action != PassAction.RENEWAL and old.status == PassStatus.ISSUED:
             move_pass(old, PassStatus.REPLACED)

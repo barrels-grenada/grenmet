@@ -54,7 +54,9 @@ export function loginBody(overrides: {
   readonly sessionToken?: string;
   readonly accessExpiresInMs?: number;
   readonly email?: string;
+  readonly userId?: string;
 }) {
+  const userId = overrides.userId ?? "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
   const now = Date.now();
   const expires = new Date(now + (overrides.accessExpiresInMs ?? 900_000));
   const sessionExpires = new Date(now + 12 * 60 * 60 * 1000);
@@ -65,7 +67,7 @@ export function loginBody(overrides: {
     session_expires_at: sessionExpires.toISOString(),
     session: {
       id: "5a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-      user_id: "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+      user_id: userId,
       client_type: "web",
       app_name: "salesbus",
       mfa_verified_at: null,
@@ -76,7 +78,7 @@ export function loginBody(overrides: {
       revoked_at: null,
     },
     user: {
-      id: "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+      id: userId,
       email: overrides.email ?? "organiser@example.test",
       full_name: "Test Organiser",
       is_active: true,

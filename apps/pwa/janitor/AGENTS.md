@@ -26,8 +26,10 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   - **The return address is scrubbed** (`readCallback` with a `replaceUrl` callback)
     before any request or error report. A return is redeemed only when this tab holds a
     sign-in attempt whose state matches (checked and cleared once); a crafted or replayed
-    link (no attempt, wrong state, or a cleaner already signed in) makes no request, signs
-    nobody in and is only cleaned. Tests in `janitor-app.test.tsx` ("a crafted sign-in link").
+    link (no attempt, wrong state) makes no request, signs nobody in or out and is only
+    cleaned. Tests in `janitor-app.test.tsx` ("a crafted sign-in link").
+  - **Shared phone:** a sign-in this window started wins over a stored session (`takeOver`:
+    replaced under the refresh lock, then revoked on the server). Tests: `second-sign-in.test.tsx`.
   - **Sign out** ends the app session, then (online) opens
     `auth.barrels.gd/signed-out?app=janitor&device=1` so the person can end this phone's
     Barrels account session; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)

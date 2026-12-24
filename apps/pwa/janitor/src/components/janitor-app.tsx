@@ -2,8 +2,6 @@
 
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
-  cleanCallbackUrl,
-  PENDING_KEY,
   readCallback,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
@@ -67,12 +65,6 @@ const NO_STORAGE: PendingStorage = {
   removeItem: () => undefined,
   setItem: () => undefined,
 };
-
-/** Whether the address carries a sign-in return (`code` or `error`). */
-function hasReturnParams(): boolean {
-  const params = new URL(window.location.href).searchParams;
-  return params.has("code") || params.has("error");
-}
 
 const ENDED_NOTICE: Record<EndReason, string> = {
   expired: "Your Janitor session has ended. Sign in again.",
@@ -154,25 +146,16 @@ export function JanitorApp({
     };
     // A return from auth.barrels.gd is read once, even where React runs this
     // effect twice. The address is cleaned inside readCallback, before any request.
+    // With a session stored, only a return this window started counts.
     const handledBefore = returnHandled.current;
     const attempt = attemptStorage();
-    // A pasted or stale `?code=` or `?error=` while signed in is ignored: the
-    // session stays, the address is cleaned, the attempt (if any) is dropped.
-    if (!handledBefore && next.hasSession() && hasReturnParams()) {
-      returnHandled.current = true;
-      window.history.replaceState(
-        null,
-        "",
-        cleanCallbackUrl(window.location.href)
-      );
-      attempt?.removeItem(PENDING_KEY);
-      void resume(next, setScreen);
-      return stop;
-    }
     const returned = handledBefore
       ? { kind: "none" as const }
-      : readCallback(window.location.href, attempt ?? NO_STORAGE, (url) =>
-          window.history.replaceState(null, "", url)
+      : readCallback(
+          window.location.href,
+          attempt ?? NO_STORAGE,
+          (url) => window.history.replaceState(null, "", url),
+          next.hasSession()
         );
     if (returned.kind !== "none") {
       returnHandled.current = true;

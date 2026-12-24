@@ -70,8 +70,11 @@ export function browserSessionStorage(): SessionStorageLike | null {
   }
 }
 
-/** Why the session ended. "dropped": a refresh answer was lost, so the person signs in again. */
-export type EndReason = "dropped" | "expired";
+/**
+ * Why the session ended here. "dropped": a refresh answer was lost, so the person
+ * signs in again. "replaced": somebody else signed in in another window.
+ */
+export type EndReason = "dropped" | "expired" | "replaced";
 
 interface AccessToken {
   readonly expiresAt: number;
@@ -238,6 +241,32 @@ export class ShopSession {
   }
 
   /**
+   * Stores a sign-in this window just finished. Another session, often another
+   * person's, may still be on this phone: it is replaced under the refresh lock, so
+   * a renewal in another window cannot write it back, and then revoked on the
+   * server, which also refuses its access tokens from then on. The business
+   * the last person chose goes too, as on sign-out.
+   */
+  async takeOver(login: SessionLoginResponse): Promise<void> {
+    const before = await withRefreshLock(() => {
+      const stored = this.readStoredToken();
+      this.adopt(login);
+      return Promise.resolve(stored);
+    });
+    if (before === null || before === login.session_token) {
+      return;
+    }
+    this.forgetBusiness();
+    this.prepare();
+    try {
+      await requestLogout(before);
+    } catch (error) {
+      // As on sign-out: the phone no longer holds it, whatever the server said.
+      reportError(error, "shopkeeper-sign-out");
+    }
+  }
+
+  /**
    * Runs one call. Renews the access token first when it is near its end. On a
    * 401 it refreshes once and retries once; a second 401 ends the session.
    */
@@ -379,7 +408,24 @@ export class ShopSession {
       }
       throw sessionEnded();
     }
+    const before = this.user;
     this.adopt(login);
+    if (before !== null && before !== this.user) {
+      this.leave();
+      throw sessionEnded();
+    }
+  }
+
+  /**
+   * Somebody else signed in in another window, and the stored session is theirs.
+   * This window forgets it without touching the storage, so nothing the first
+   * person has on the screen goes out in the other one's name.
+   */
+  private leave(): void {
+    this.forget();
+    for (const listener of this.listeners) {
+      listener("replaced");
+    }
   }
 
   /** The server refused the session: clear this tab and tell the screen. */
@@ -405,6 +451,17 @@ export class ShopSession {
   }
 
   private clear(): void {
+    this.forget();
+    try {
+      this.storage?.removeItem(SESSION_STORAGE_KEY);
+    } catch (error) {
+      reportError(error, "shopkeeper-storage");
+    }
+    this.forgetBusiness();
+  }
+
+  /** Drops what this window holds in memory. */
+  private forget(): void {
     this.epoch += 1;
     this.token = null;
     this.access = null;
@@ -413,8 +470,10 @@ export class ShopSession {
     this.persisted = false;
     this.pending = null;
     this.refreshMayBeLost = false;
+  }
+
+  private forgetBusiness(): void {
     try {
-      this.storage?.removeItem(SESSION_STORAGE_KEY);
       this.storage?.removeItem(BUSINESS_STORAGE_KEY);
     } catch (error) {
       reportError(error, "shopkeeper-storage");

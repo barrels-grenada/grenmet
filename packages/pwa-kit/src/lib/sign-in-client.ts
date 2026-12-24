@@ -45,7 +45,7 @@ export interface SignInConfig {
 
 export type CallbackResult =
   | { kind: "code"; code: string; state: string; verifier: string }
-  /** Not a sign-in return (no `code` and no `error`). */
+  /** Not a sign-in return (no `code` and no `error`), or one to ignore (`signedIn`). */
   | { kind: "none" }
   /** Wrong or missing `state`, no sign-in pending, or an error reply. */
   | { kind: "invalid" };
@@ -167,11 +167,18 @@ export type ReplaceUrl = (url: string) => void;
  * called with the cleaned address before this function returns, and so before
  * any request, error report or analytics event can read the address. A caller
  * passes `(url) => history.replaceState(null, "", url)`.
+ *
+ * `signedIn` says that a session is already stored on this phone. A return this
+ * window did not start (no attempt, or another `state`) then reads as `none`: a
+ * pasted, used or foreign address neither signs anybody in or out nor shows a
+ * message. A return this window did start is never ignored, so on a shared phone
+ * the person who just signed in is not left with the last one's session.
  */
 export function readCallback(
   location: string,
   storage: PendingStorage,
-  replaceUrl: ReplaceUrl
+  replaceUrl: ReplaceUrl,
+  signedIn = false
 ): CallbackResult {
   const params = new URL(location).searchParams;
   const code = params.get("code");
@@ -181,7 +188,10 @@ export function readCallback(
   replaceUrl(cleanCallbackUrl(location));
   const pending = readPending(storage);
   const state = params.get("state");
-  if (!(code && pending && state && state === pending.state)) {
+  if (!(pending && state && state === pending.state)) {
+    return { kind: signedIn ? "none" : "invalid" };
+  }
+  if (!code) {
     return { kind: "invalid" };
   }
   return { code, kind: "code", state, verifier: pending.verifier };

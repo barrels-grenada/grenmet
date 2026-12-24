@@ -329,3 +329,66 @@ describe("JanitorSession with storage that refuses a write", () => {
     expect(session.hasSession()).toBe(true);
   });
 });
+
+describe("JanitorSession taking over from a session already on the phone", () => {
+  const SECOND_ID = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+
+  /** Answers a refresh with `next` and lists the tokens a logout named. */
+  function server(next: Parameters<typeof loginBody>[0]) {
+    const ended: string[] = [];
+    routeFetch({
+      [LOGOUT]: async (request) => {
+        const body = (await request.json()) as { session_token: string };
+        ended.push(body.session_token);
+        return json(200, { message: "ok" });
+      },
+      [REFRESH]: () => json(200, loginBody(next)),
+    });
+    return ended;
+  }
+
+  it("ends the stored session on the server, not a copy this window read earlier", async () => {
+    const storage = fakeStorage();
+    storage.setItem(SESSION_STORAGE_KEY, "s-1");
+    const session = sessionWith(storage);
+    // The first person's window renewed while this one was signing in.
+    storage.setItem(SESSION_STORAGE_KEY, "s-2");
+    const ended = server({});
+
+    await session.takeOver(
+      parseLogin(loginBody({ sessionToken: "s-9", userId: SECOND_ID }))
+    );
+
+    expect(ended).toEqual(["s-2"]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-9");
+  });
+
+  it("ends nothing when no session was stored", async () => {
+    const storage = fakeStorage();
+    const ended = server({});
+    await sessionWith(storage).takeOver(
+      parseLogin(loginBody({ sessionToken: "s-9" }))
+    );
+    expect(ended).toEqual([]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-9");
+  });
+
+  it("leaves the first window signed in when both sign-ins are the same person", async () => {
+    const storage = fakeStorage();
+    const first = sessionWith(storage);
+    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const reasons: EndReason[] = [];
+    first.onEnded((reason) => reasons.push(reason));
+    const ended = server({ accessToken: "access-3", sessionToken: "s-10" });
+
+    await sessionWith(storage).takeOver(
+      parseLogin(loginBody({ sessionToken: "s-9" }))
+    );
+    await first.refresh(null);
+
+    expect(ended).toEqual(["s-1"]);
+    expect(reasons).toEqual([]);
+    expect(first.authorisation()).toEqual({ Authorization: "Bearer access-3" });
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-10");
+  });
+});

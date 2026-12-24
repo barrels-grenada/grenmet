@@ -22,8 +22,12 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
     any request or error report: `code`, `state`, `error` and `error_description` are removed
     from the history entry on every return, valid or not. A return is redeemed only when this
     tab holds a sign-in attempt whose state matches (checked and cleared once); a crafted or
-    replayed link (no attempt, wrong state, or a member already signed in) makes no request,
-    signs nobody in and is only cleaned. Tests in `shop-app.test.tsx` ("a crafted sign-in link").
+    replayed link (no attempt, wrong state) makes no request, signs nobody in or out and is
+    only cleaned. Tests in `shop-app.test.tsx` ("a crafted sign-in link").
+  - **Shared phone:** a sign-in this window started wins over a stored session (`ShopSession.takeOver`:
+    replaced under the refresh lock, then revoked on the server). The other window's next renewal
+    answers for somebody else, so it goes to sign-in (`replaced`) and sends nothing. A sale it may
+    have sent stays stored under its own person. Tests: `second-sign-in.test.tsx`.
   - **Sign out** ends the app session, then (online) opens `auth.barrels.gd/signed-out?app=shopkeeper&device=1`
     so the person can end this phone's Barrels account session; `shopkeeper.fresh-sign-in`
     (a not-secret flag in `localStorage`) makes the next sign-in send `prompt=login` until a

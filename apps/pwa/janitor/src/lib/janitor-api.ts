@@ -53,7 +53,7 @@ export async function redeemSignIn(
       state: result.state,
       verifier: result.verifier,
     });
-    session.adopt(login);
+    await session.takeOver(login);
     return signedInPerson(session);
   } catch (error) {
     return failed(error, "janitor-sign-in");

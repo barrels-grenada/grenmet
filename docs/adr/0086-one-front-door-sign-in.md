@@ -171,8 +171,11 @@ Two instances of an app (a second tab, or the installed app beside the browser)
 share the `localStorage` session token. Each refresh replaces it, so an instance
 re-reads the stored token under a Web Lock before it refreshes and follows
 `storage` events; otherwise a stale copy would be replayed and the server would
-end the session as a reuse. A pasted `?code=` or `?error=` while signed in is
-ignored: the session stays and the address is cleaned.
+end the session as a reuse. A pasted, used or foreign `?code=` or `?error=` while
+signed in is ignored: the session stays and the address is cleaned. A return this
+window started itself (its stored attempt matches) is redeemed even then: the person
+who just signed in takes over, the session they replace is revoked on the server, and
+a refused return is said at sign-in while the stored session stays as it was.
 
 ## Amendment, 14 Dec 2026 (owner decisions on #3630, after an industry-practice check)
 

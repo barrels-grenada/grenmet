@@ -169,6 +169,53 @@ describe("readCallback", () => {
   });
 });
 
+describe("readCallback while a session is stored on the phone", () => {
+  const back = `${config.redirectUri}?code=one-use&state=abc`;
+  function started() {
+    const storage = memoryStorage();
+    storage.setItem(
+      "barrels:sign-in:pending",
+      JSON.stringify({ state: "abc", verifier: "v" })
+    );
+    return storage;
+  }
+
+  it("gives back a return this window started, once", () => {
+    const storage = started();
+    expect(readCallback(back, storage, noScrub, true).kind).toBe("code");
+    expect(readCallback(back, storage, noScrub, true).kind).toBe("none");
+  });
+
+  it("ignores a pasted, used or foreign return, and still cleans the address", () => {
+    const seen: string[] = [];
+    for (const [query, storage] of [
+      ["?code=one-use&state=abc", memoryStorage()],
+      ["?code=one-use&state=other", started()],
+      ["?code=one-use", started()],
+      ["?error=access_denied", started()],
+      ["?error=access_denied&state=other", started()],
+    ] as const) {
+      const result = readCallback(
+        `${config.redirectUri}${query}`,
+        storage,
+        (url) => seen.push(url),
+        true
+      );
+      expect(result).toEqual({ kind: "none" });
+      expect(storage.size()).toBe(0);
+    }
+    expect(new Set(seen)).toEqual(new Set([config.redirectUri]));
+    expect(seen).toHaveLength(5);
+  });
+
+  it("does not hide that a sign-in this window started was refused", () => {
+    const refused = `${config.redirectUri}?error=access_denied&state=abc`;
+    expect(readCallback(refused, started(), noScrub, true)).toEqual({
+      kind: "invalid",
+    });
+  });
+});
+
 describe("readCallback URL scrubbing", () => {
   const dirty = `${config.redirectUri}?code=one-use&state=abc&x=1#top`;
 

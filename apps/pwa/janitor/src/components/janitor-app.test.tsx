@@ -188,8 +188,8 @@ describe("Janitor sign-in at auth.barrels.gd", () => {
 
     it("cannot replace the session of a cleaner who is already signed in", async () => {
       window.localStorage.setItem(SESSION_STORAGE_KEY, "s-3");
-      const attempt = pendingAttempt();
-      comeBackWith(`?code=attacker-code-0123456789&state=${attempt.state}`);
+      pendingAttempt();
+      comeBackWith("?code=attacker-code-0123456789&state=attackers-state-0123");
       const spy = routeFetch({
         [REFRESH]: () => json(200, loginBody({ sessionToken: "s-4" })),
       });

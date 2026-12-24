@@ -2,11 +2,10 @@
 
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
-  cleanCallbackUrl,
-  PENDING_KEY,
   readCallback,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
+import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
 import { SignInScreen } from "@/components/sign-in-screen";
@@ -66,15 +65,10 @@ const NO_STORAGE: PendingStorage = {
   setItem: () => undefined,
 };
 
-/** Whether the address carries a sign-in return (`code` or `error`). */
-function hasReturnParams(): boolean {
-  const params = new URL(window.location.href).searchParams;
-  return params.has("code") || params.has("error");
-}
-
 const ENDED_NOTICE: Record<EndReason, string> = {
   expired: "Your Shop Keeper session has ended. Sign in again.",
   dropped: "You were signed out because the connection dropped. Sign in again.",
+  replaced: "Someone else signed in on this phone. Sign in again to go on.",
 };
 
 /**
@@ -124,25 +118,16 @@ export function ShopApp({
     };
     // A return from auth.barrels.gd is read once, even where React runs this
     // effect twice. The address is cleaned inside readCallback, before any request.
+    // With a session stored, only a return this window started counts.
     const handledBefore = returnHandled.current;
     const attempt = attemptStorage();
-    // A pasted or stale `?code=` or `?error=` while signed in is ignored: the
-    // session stays, the address is cleaned, the attempt (if any) is dropped.
-    if (!handledBefore && next.hasSession() && hasReturnParams()) {
-      returnHandled.current = true;
-      window.history.replaceState(
-        null,
-        "",
-        cleanCallbackUrl(window.location.href)
-      );
-      attempt?.removeItem(PENDING_KEY);
-      void openBusinesses(next, setScreen, true);
-      return stop;
-    }
     const returned = handledBefore
       ? { kind: "none" as const }
-      : readCallback(window.location.href, attempt ?? NO_STORAGE, (url) =>
-          window.history.replaceState(null, "", url)
+      : readCallback(
+          window.location.href,
+          attempt ?? NO_STORAGE,
+          (url) => window.history.replaceState(null, "", url),
+          next.hasSession()
         );
     if (returned.kind !== "none") {
       returnHandled.current = true;
@@ -276,7 +261,14 @@ export function ShopApp({
   );
 }
 
-type Setter = (screen: Screen) => void;
+type Setter = Dispatch<SetStateAction<Screen>>;
+
+/** Sign-in after an ended session. A screen that already says why keeps its words. */
+function endedScreen(now: Screen): Screen {
+  return now.name === "sign-in"
+    ? now
+    : { name: "sign-in", notice: ENDED_NOTICE.expired };
+}
 
 /**
  * Loads the businesses. On a fresh load (`resume`) a business chosen earlier opens straight away. Any ended session returns to sign-in.
@@ -290,7 +282,7 @@ async function openBusinesses(
   const outcome = await listBusinesses(session);
   if (!outcome.ok) {
     if (outcome.problem.kind === "session-ended") {
-      setScreen({ name: "sign-in", notice: ENDED_NOTICE.expired });
+      setScreen(endedScreen);
       return;
     }
     setScreen({

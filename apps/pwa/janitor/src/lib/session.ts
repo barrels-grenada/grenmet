@@ -219,6 +219,30 @@ export class JanitorSession {
   }
 
   /**
+   * Stores a sign-in this window just finished. Another session, often another
+   * person's, may still be on this phone: it is replaced under the refresh lock, so
+   * a renewal in another window cannot write it back, and then revoked on the
+   * server, which also refuses its access tokens from then on.
+   */
+  async takeOver(login: SessionLoginResponse): Promise<void> {
+    const before = await withRefreshLock(() => {
+      const stored = this.readStoredToken();
+      this.adopt(login);
+      return Promise.resolve(stored);
+    });
+    if (before === null || before === login.session_token) {
+      return;
+    }
+    this.prepare();
+    try {
+      await requestLogout(before);
+    } catch (error) {
+      // As on sign-out: the phone no longer holds it, whatever the server said.
+      reportError(error, "janitor-sign-out");
+    }
+  }
+
+  /**
    * Makes sure the access token is fresh: after a reload this is the refresh that
    * turns the stored session token into a signed-in person. Throws when it fails.
    */

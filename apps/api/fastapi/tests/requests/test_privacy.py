@@ -54,6 +54,10 @@ async def _remove_expired(db: AsyncSession) -> None:
         await db.commit()
 
 
+#: Not the sender: a relative can come for the item.
+COLLECTOR = "Pat Relative"
+
+
 async def _collected(desk: Desk, request_id: str) -> str:
     """A found item matched to the request and handed over."""
     owner = desk.owner_headers
@@ -73,7 +77,7 @@ async def _collected(desk: Desk, request_id: str) -> str:
     given = await desk.post(
         f"/found-items/{item_id}/hand-over",
         owner,
-        {"handed_over_to": "Jane Reader", "identity_checked": True},
+        {"handed_over_to": COLLECTOR, "identity_checked": True},
     )
     assert given.status_code == 200, given.text
     return item_id
@@ -89,10 +93,6 @@ async def test_export_then_erase_one_person(
     note = {"text": "Jane called twice"}
     await desk.post(f"/requests/{request_id}/notes", desk.owner_headers, note)
     item_id = await _collected(desk, request_id)
-    collected = await db_async.get(FoundItem, item_id, populate_existing=True)
-    assert collected is not None
-    collector = collected.handed_over_to
-    assert collector
     keeper = await desk.keeper()
     body = {"email": address.upper()}
 
@@ -102,7 +102,7 @@ async def test_export_then_erase_one_person(
     assert record["details"]["description"] == "Blue backpack with a red tag"
     assert record["texts"] == ["Jane called twice"]
     assert record["collected_items"] == ["Blue backpack"]
-    assert record["collected_by"] == [collector]
+    assert record["collected_by"] == [COLLECTOR]
 
     erased = await desk.post("/people/erase", keeper, body)
     assert erased.json() == {"requests": 1}
@@ -232,7 +232,7 @@ async def test_a_request_nobody_closed_and_a_collectors_name_go_too(
         )
     recent = await db_async.get(FoundItem, kept, populate_existing=True)
     assert recent is not None
-    assert recent.handed_over_to == "Jane Reader"
+    assert recent.handed_over_to == COLLECTOR
 
 
 @pytest.mark.parametrize("verified", [True, False])

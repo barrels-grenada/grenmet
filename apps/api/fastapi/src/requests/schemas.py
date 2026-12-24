@@ -8,7 +8,7 @@ from pydantic import AfterValidator, EmailStr, Field, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
-from .kinds import FormModel, Line, RequestDetails, Text, check_dates
+from .kinds import FormModel, Line, RequestDetails, Text
 from .models import (
     MAX_RETENTION_DAYS,
     MIN_RETENTION_DAYS,
@@ -50,11 +50,6 @@ class SenderRequestCreate(FormModel):
     #: The period the page showed, from the forms route. Removal never waits longer.
     retention_days: int = Field(ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS)
     turnstile_token: Token | None = None
-
-    @model_validator(mode="after")
-    def _dates(self) -> Self:
-        check_dates(self.details)
-        return self
 
 
 class SenderRequestReceived(BaseModel):

@@ -66,9 +66,18 @@ function OpenForm({
   const [received, setReceived] = useState<SenderRequestReceived | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
-  // One id for one set of answers: if the reply gets lost, sending again gives the
-  // first reference instead of a second request.
-  const attempt = useRef({ answers: "", key: "" });
+  // One id for each set of answers sent from this page: if the reply gets lost, sending
+  // them again gives the first reference instead of a second request.
+  const attempts = useRef(new Map<string, string>());
+
+  function read(data: FormData) {
+    // Answers that were sent before may be stored, so a day that has passed since
+    // then must not stop them.
+    const again = parseRequest(definition, airports, data, null);
+    return again.ok && attempts.current.has(JSON.stringify(again.body))
+      ? again
+      : parseRequest(definition, airports, data, new Date());
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,12 +85,7 @@ function OpenForm({
       return;
     }
     const form = event.currentTarget;
-    const parsed = parseRequest(
-      definition,
-      airports,
-      new FormData(form),
-      new Date()
-    );
+    const parsed = read(new FormData(form));
     if (!parsed.ok) {
       setProblems(parsed.problems);
       setMessage("Please correct the marked answers.");
@@ -93,13 +97,12 @@ function OpenForm({
     setMessage(null);
     setSending(true);
     const answers = JSON.stringify(parsed.body);
-    if (attempt.current.answers !== answers) {
-      attempt.current = { answers, key: crypto.randomUUID() };
-    }
+    const key = attempts.current.get(answers) ?? crypto.randomUUID();
+    attempts.current.set(answers, key);
     try {
       const result = await sendRequest(env.NEXT_PUBLIC_API_URL, {
         ...parsed.body,
-        request_key: attempt.current.key,
+        request_key: key,
         // What this page shows: the API never keeps the answers longer.
         retention_days: retentionDays,
         turnstile_token: turnstileToken ?? undefined,

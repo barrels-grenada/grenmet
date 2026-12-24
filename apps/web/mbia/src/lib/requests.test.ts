@@ -50,7 +50,8 @@ const ANSWERS: Record<string, Record<string, string | string[]>> = {
 function parse(
   slug: string,
   change: Record<string, string | string[]> = {},
-  airports: string[] = []
+  airports: string[] = [],
+  now: Date | null = NOW
 ) {
   const form = requestFormBySlug(slug);
   if (!form) {
@@ -66,7 +67,7 @@ function parse(
       data.append(key, item);
     }
   }
-  return parseRequest(form, airports, data, NOW);
+  return parseRequest(form, airports, data, now);
 }
 
 function problems(...args: Parameters<typeof parse>) {
@@ -106,6 +107,14 @@ describe("parseRequest", () => {
     expect(problems("late-opening", { flight_date: "2027-02-09" })).toEqual([
       "flight_date",
     ]);
+  });
+
+  it("holds no date against today for a second try", () => {
+    const passed = { flight_date: "2027-02-09" };
+    expect(parse("late-opening", passed, [], null).ok).toBe(true);
+    expect(parse("late-opening", { ...passed, reason: "" }, [], null).ok).toBe(
+      false
+    );
   });
 
   it("refuses a last day before the first and a range upside down", () => {

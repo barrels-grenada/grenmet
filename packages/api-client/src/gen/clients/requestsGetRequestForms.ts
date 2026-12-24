@@ -6,6 +6,7 @@
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
 import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { RequestFormsPublic } from "../models/RequestFormsPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -13,6 +14,7 @@ type RequestsGetRequestFormsResponses = {
   "200": RequestFormsPublic;
   "404": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**

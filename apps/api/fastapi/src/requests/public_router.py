@@ -118,7 +118,10 @@ async def _within_hourly_limit(request: Request) -> None:
         "The kinds the organisation has opened, the airports to choose from and how "
         "long details are kept. 404 when the site takes no requests."
     ),
-    responses={**NOT_FOUND},
+    responses={
+        **NOT_FOUND,
+        429: {"model": RateLimitedBody, "description": "Too many tries"},
+    },
 )
 @limiter.limit("60/minute")
 async def read_request_forms(

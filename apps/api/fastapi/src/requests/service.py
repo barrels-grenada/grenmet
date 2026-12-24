@@ -53,6 +53,7 @@ from .transitions import is_closed, move_request
 READ_KEY = "requests.requests.read"
 ASSISTANCE_KEY = "requests.assistance.read"
 ANSWERED_FIRST = "Answered before the confirmation was sent"
+OVERTAKEN = "A later answer took its place"
 _APPROVAL_VALUES = frozenset(kind.value for kind in APPROVAL_KINDS)
 
 
@@ -277,6 +278,17 @@ async def _mail_sender(
     return True
 
 
+async def _drop_earlier_mail(session: AsyncSession, request: SenderRequest) -> None:
+    """Before a new outcome: an earlier mail that still waits, or failed and is tried
+    again, would arrive after it and say what is no longer true."""
+    await dispatch.drop_unsent_by_key_prefix(
+        session,
+        organisation_id=request.organisation_id,
+        key_prefix=mail.sender_prefix(request),
+        reason=OVERTAKEN,
+    )
+
+
 async def start(session: AsyncSession, context: OrgContext, request_id: str) -> None:
     request = await find(session, context, request_id, lock=True)
     if is_closed(request):
@@ -328,6 +340,7 @@ async def finish(
         )
     granted = action in (RequestAction.APPROVED, RequestAction.COMPLETED)
     move_request(request, RequestState.DONE if granted else RequestState.DECLINED)
+    await _drop_earlier_mail(session, request)
     sent = await _mail_sender(session, request, context, action, answer)
     # After removal an answer could bring back what was removed, so it is not kept.
     kept = answer if request.contact_removed_at is None else None
@@ -344,6 +357,7 @@ async def reopen(
     if not is_closed(request):
         raise RequestConflictError("Only a closed request can be reopened")
     move_request(request, RequestState.IN_PROGRESS)
+    await _drop_earlier_mail(session, request)
     # The reason is for staff: the mail says only that it is looked at again.
     await _mail_sender(session, request, context, RequestAction.REOPENED)
     _record(session, request, context, RequestAction.REOPENED, reason)

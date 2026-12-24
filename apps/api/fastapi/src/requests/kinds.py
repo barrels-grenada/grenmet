@@ -38,13 +38,14 @@ Text = Annotated[str, BeforeValidator(_plain)]
 Line = Annotated[str, BeforeValidator(_one_line)]
 
 
-#: Checked when a form is sent, not on the models: a stored answer stays readable
-#: after its date has passed.
+#: Checked when a new request is stored, not on the models: a stored answer stays
+#: readable, and a second try still gets its reference, after its date has passed.
 _PAST_DATES = ("lost_on", "visited_on")
 _COMING_DATES = ("travel_date", "flight_date", "start_date", "end_date")
 
 
 def check_dates(details: BaseModel) -> None:
+    """Raises ``ValueError`` for a date on the wrong side of today."""
     today = local_today()
     for field in _PAST_DATES:
         value = getattr(details, field, None)

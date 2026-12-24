@@ -22,6 +22,7 @@ from src.utils.email_hash import hash_email_variant, normalise_email
 
 from . import email_cards, mail, notifications, service
 from .exceptions import FormNotOpenError, LookupFailedError, RequestConflictError
+from .kinds import check_dates
 from .models import (
     DEFAULT_RETENTION_DAYS,
     RequestAction,
@@ -80,11 +81,16 @@ def _check_airport(airport: str | None, airports: list[str]) -> None:
 async def require_target(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> RequestFormsPublic:
-    """The form is open and the airport is one it offers; answers today's forms."""
+    """The form is open, the airport is one it offers and the dates are possible today;
+    answers today's forms."""
     open_forms = await forms(session, site)
     if body.details.kind not in open_forms.kinds:
         raise FormNotOpenError()
     _check_airport(body.airport, open_forms.airports)
+    try:
+        check_dates(body.details)
+    except ValueError as error:
+        raise AppValidationError(str(error)) from error
     return open_forms
 
 
@@ -122,7 +128,8 @@ async def require_sendable(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> None:
     """The form is open, or this is a second try of a request that is stored: its
-    sender gets the reference even when the form was closed in between."""
+    sender gets the reference even when the form was closed or a date passed in
+    between."""
     if await _already_stored(session, site, body) is None:
         await require_target(session, site, body)
 

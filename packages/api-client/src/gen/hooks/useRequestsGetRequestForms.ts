@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { requestsGetRequestForms } from "../clients/requestsGetRequestForms.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { RequestFormsPublic } from "../models/RequestFormsPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -25,6 +26,8 @@ type RequestsGetRequestFormsOptions = {
   query?: never;
   headers?: never;
 };
+
+type RequestsGetRequestFormsStatus429 = ApiError | ErrorMessage;
 
 export const requestsGetRequestFormsQueryKey = ({
   path,
@@ -47,7 +50,9 @@ export function requestsGetRequestFormsQueryOptions(
   const queryKey = requestsGetRequestFormsQueryKey({ path });
   return queryOptions<
     RequestFormsPublic,
-    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ValidationErrorResponse | RequestsGetRequestFormsStatus429
+    >,
     RequestFormsPublic,
     typeof queryKey
   >({
@@ -84,7 +89,9 @@ export function useRequestsGetRequestForms<
     query?: Partial<
       QueryObserverOptions<
         RequestFormsPublic,
-        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<
+          ApiError | ValidationErrorResponse | RequestsGetRequestFormsStatus429
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -120,7 +127,9 @@ export function useRequestsGetRequestForms<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<
+      ApiError | ValidationErrorResponse | RequestsGetRequestFormsStatus429
+    >
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

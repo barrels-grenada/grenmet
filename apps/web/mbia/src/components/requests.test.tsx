@@ -204,16 +204,69 @@ describe("RequestForm", () => {
     expect(message).toHaveValue("The signs are hard to read.");
     // The same answers again are the same request; other answers are a new one.
     await user.click(send);
-    await user.type(message, " Please look.");
+    await user.type(message, "!");
     await user.click(send);
-    await waitFor(() => expect(api.sendRequest).toHaveBeenCalledTimes(4));
+    // Back to the first answers: still the first request.
+    await user.type(message, "{Backspace}");
+    await user.click(send);
+    await waitFor(() => expect(api.sendRequest).toHaveBeenCalledTimes(5));
     const keys = api.sendRequest.mock.calls.map(([, body]) => body.request_key);
     expect(new Set(keys.slice(0, 3)).size).toBe(1);
     expect(keys[3]).not.toBe(keys[0]);
+    expect(keys[4]).toBe(keys[0]);
+  });
+
+  it("sends the same answers again after midnight, but no new ones", async () => {
+    open(["late_opening"]);
+    api.sendRequest.mockResolvedValue({ ok: false, message: "Too slow." });
+    vi.useFakeTimers({
+      now: new Date("2027-02-10T15:00:00Z"),
+      toFake: ["Date"],
+    });
+    try {
+      const user = userEvent.setup();
+      render(<RequestForm slug="late-opening" />);
+      await user.type(
+        await screen.findByLabelText("Airline or operator"),
+        "Example Air"
+      );
+      await user.type(screen.getByLabelText("Flight number"), "XX9");
+      await user.selectOptions(
+        screen.getByLabelText("Is the flight arriving or departing?"),
+        "arriving"
+      );
+      await user.type(screen.getByLabelText("Day of the flight"), "2027-02-10");
+      await user.type(screen.getByLabelText("Expected time"), "23:40");
+      const reason = screen.getByLabelText("Reason");
+      await user.type(reason, "Late inbound aircraft");
+      await user.type(screen.getByLabelText("Your name"), "Jane Reader");
+      await user.type(screen.getByLabelText("Email"), "jane@example.test");
+      const send = screen.getByRole("button", { name: "Send request" });
+      await user.click(send);
+      vi.setSystemTime(new Date("2027-02-11T15:00:00Z"));
+      await user.click(send);
+      expect(api.sendRequest).toHaveBeenCalledTimes(2);
+      await user.type(reason, "!");
+      await user.click(send);
+      expect(api.sendRequest).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Please correct the marked answers."
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe("RequestStatus", () => {
+  it("cannot be sent before the page is ready", () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<RequestStatus />);
+    expect(page.querySelector('button[type="submit"]')).toBeDisabled();
+    render(<RequestStatus />);
+    expect(screen.getByRole("button", { name: "Look up" })).toBeEnabled();
+  });
+
   it("shows the state and its date", async () => {
     api.lookUpRequest.mockResolvedValue({
       ok: true,

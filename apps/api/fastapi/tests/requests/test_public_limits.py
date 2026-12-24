@@ -29,6 +29,7 @@ from src.requests.models import RequestSettings, SenderRequest
 from src.requests.schemas import SenderRequestCreate
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
+from src.utils.timezones import local_today
 from tests.factories import make_user
 from tests.requests.support import API, Desk, form, open_desk, site_of
 
@@ -229,6 +230,27 @@ async def test_a_second_try_gets_its_reference_after_the_form_closed(
     assert await _count(db_async, desk) == 1
     fresh = await async_client.post(url, json=form("feedback", airport="North"))
     assert fresh.status_code == 404
+
+
+async def test_a_second_try_after_midnight_gets_its_reference(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The day in the answers has passed since the first try; the request is stored."""
+    desk = await open_desk(db_async, async_client)
+    payload = form("assistance")
+    url = f"{API}/public/{desk.site_key}/requests"
+    first = await async_client.post(url, json=payload)
+    assert first.status_code == 201
+    monkeypatch.setattr(
+        "src.requests.kinds.local_today", lambda: local_today() + timedelta(days=30)
+    )
+    again = await async_client.post(url, json=payload)
+    assert (again.status_code, again.json()) == (201, first.json())
+    fresh = await async_client.post(url, json=form("assistance"))
+    assert fresh.status_code == 422
+    assert await _count(db_async, desk) == 1
 
 
 async def test_another_airport_under_the_same_id_is_refused(

@@ -7,7 +7,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RequestFieldInput } from "@/components/request-field";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
@@ -51,6 +51,9 @@ export function RequestStatus() {
   const [message, setMessage] = useState<string | null>(null);
   const [missing, setMissing] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
+  // Before the page is ready the browser itself would send the form.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Counts changes of the two answers, so a late reply never sits beside new ones.
@@ -129,7 +132,7 @@ export function RequestStatus() {
       />
       <Button
         className="bg-gaa-navy hover:bg-gaa-navy-deep h-11 px-6 text-base text-white"
-        disabled={busy}
+        disabled={busy || !ready}
         type="submit"
       >
         {busy ? "Looking…" : "Look up"}

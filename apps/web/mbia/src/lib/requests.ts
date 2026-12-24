@@ -41,7 +41,7 @@ export const SENDER_FIELDS: readonly RequestField[] = [
     label: "Email",
     type: "email",
     required: true,
-    hint: "We send your reference and our answer here.",
+    hint: "We send our answer here.",
     problem: "Enter an email address, for example name@example.com.",
   },
   {
@@ -160,12 +160,15 @@ export type ParsedRequest =
     }
   | { ok: false; problems: Problems };
 
-/** Reads the form and checks it; every wrong field gets its own sentence. */
+/**
+ * Reads the form and checks it; every wrong field gets its own sentence. Without
+ * `now` the dates are not held against today.
+ */
 export function parseRequest(
   form: RequestForm,
   airports: readonly string[],
   data: FormData,
-  now: Date
+  now: Date | null
 ): ParsedRequest {
   const senderFields = [...SENDER_FIELDS, ...airportField(airports)];
   const senderAnswers = readFields(senderFields, data);
@@ -179,7 +182,7 @@ export function parseRequest(
     ...(sender.error?.issues ?? []).map((issue) => String(issue.path[0])),
     ...(details.error?.issues ?? []).map((issue) => String(issue.path[0])),
     ...form.fields
-      .filter((field) => outsideLimits(field, answers, now))
+      .filter((field) => now && outsideLimits(field, answers, now))
       .map((field) => field.name),
     ...outOfOrder(answers),
   ]);

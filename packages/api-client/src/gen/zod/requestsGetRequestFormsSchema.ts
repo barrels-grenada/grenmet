@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { requestFormsPublicSchema } from "./requestFormsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -32,12 +33,21 @@ export const requestsGetRequestFormsStatus404Schema = apiErrorSchema;
 export const requestsGetRequestFormsStatus422Schema =
   validationErrorResponseSchema;
 
+/**
+ * Response 429 Requestsgetrequestforms
+ */
+export const requestsGetRequestFormsStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const requestsGetRequestFormsResponseSchema =
   requestsGetRequestFormsStatus200Schema;
 
 export const requestsGetRequestFormsErrorSchema = z.union([
   requestsGetRequestFormsStatus404Schema,
   requestsGetRequestFormsStatus422Schema,
+  requestsGetRequestFormsStatus429Schema,
 ]);
 
 export const requestsGetRequestFormsPathSchema = z.object({

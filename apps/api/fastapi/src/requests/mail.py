@@ -18,9 +18,14 @@ KEY_PREFIX = "request:"
 STAFF_KEY_PREFIX = "request-notice:"
 
 
+def sender_prefix(request: SenderRequest) -> str:
+    """Starts the key of every mail to the sender of this one request."""
+    return f"{KEY_PREFIX}{request.id}:"
+
+
 def received_key(request: SenderRequest) -> str:
     """The key of a request's one confirmation, so an answer can drop it unsent."""
-    return f"{KEY_PREFIX}{request.id}:received"
+    return f"{sender_prefix(request)}received"
 
 
 def _queue(
@@ -85,4 +90,4 @@ def answer(
     session: AsyncSession, *, request: SenderRequest, to: str, card: layout.EmailCard
 ) -> None:
     row = _queue(session, request=request, to=to, card=card)
-    row.dedupe_key = f"{KEY_PREFIX}{request.id}:{row.id}"
+    row.dedupe_key = f"{sender_prefix(request)}{row.id}"

@@ -99,6 +99,17 @@ async def test_lists_and_people_routes_show_one_organisation_only(
     assert settings.json()["retention_days"] == 180
 
 
+async def _texts(db: AsyncSession, desk: Desk, address: str) -> list[str]:
+    """The mails that wait for one sender."""
+    mails = await db.scalars(
+        select(OutboundEmail).where(
+            OutboundEmail.to_email == address,
+            OutboundEmail.organisation_id == desk.org_id,
+        )
+    )
+    return [json.dumps(mail.props) for mail in mails.all()]
+
+
 async def test_the_work_on_a_request_is_kept_as_history_and_mailed(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -118,6 +129,8 @@ async def test_the_work_on_a_request_is_kept_as_history_and_mailed(
         answer = await desk.post(f"{base}/{step}", officer, body)
         assert answer.status_code in {200, 201}, answer.text
         assert answer.json()["state"] == state
+        if step == "wait":
+            asked = await _texts(db_async, desk, address)
     history = answer.json()["history"]
     assert [(line["action"], line["sent_to_sender"]) for line in history] == [
         ("received", False),
@@ -127,20 +140,13 @@ async def test_the_work_on_a_request_is_kept_as_history_and_mailed(
         ("started", False),
         ("completed", True),
     ]
-    mails = await db_async.scalars(
-        select(OutboundEmail)
-        .where(
-            OutboundEmail.to_email == address,
-            OutboundEmail.organisation_id == desk.org_id,
-        )
-        .order_by(OutboundEmail.created_at)
-    )
-    texts = [json.dumps(mail.props) for mail in mails.all()]
-    # The confirmation had not left yet, so the first answer took its place.
-    assert len(texts) == 2
-    assert "What colour is the tag?" in texts[0]
-    assert "We found your bag." in texts[1]
-    assert not any("Internal" in text for text in texts)
+    # Nothing had left yet, so each answer took the place of the mail before it.
+    assert len(asked) == 1
+    assert "What colour is the tag?" in asked[0]
+    texts = await _texts(db_async, desk, address)
+    assert len(texts) == 1
+    assert "We found your bag." in texts[0]
+    assert "Internal" not in asked[0] + texts[0]
 
 
 async def test_a_question_about_assistance_never_points_to_the_contact_form(

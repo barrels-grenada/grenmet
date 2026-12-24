@@ -258,7 +258,7 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   `POST /api/v1/requests/public/{site_key}/requests` and `POST /api/v1/requests/public/{site_key}/status`,
   with the staff inbox under `/api/v1/requests/org/`. Sending answers 503 with `Retry-After`
   when too many people send at once. A stored request still answers its reference to the same
-  `request_key` after the form closes. Routes, keys and states: [requests reference](./requests-reference.md).
+  `request_key` after the form closes or a date in it passes. Routes, keys and states: [requests reference](./requests-reference.md).
   The export and erase routes need an account session with two-step sign-in.
   No route of this group was released before `request_key` and `retention_days` became
   required and a found item's `description` could be null, so no caller has to change.

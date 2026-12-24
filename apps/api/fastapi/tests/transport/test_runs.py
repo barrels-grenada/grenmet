@@ -143,6 +143,7 @@ class World:
     driver: User
     other_driver: User
     rider: User
+    other_rider: User
     plain: User
     transport: Callable[[], AsyncSession]
 
@@ -249,6 +250,7 @@ async def world(
             "transport-viewer",
             "transport-driver",
             "transport-driver",
+            "transport-rider",
             "transport-rider",
             None,
         )
@@ -1733,27 +1735,76 @@ async def test_one_driver_for_several_days(world: World) -> None:
     assert (some["assigned"], some["skipped"]) == (["2026-03-16"], [])
 
 
-async def test_old_check_ins_are_deleted_only_when_switched_on(
+async def test_after_90_days_the_trip_stays_without_the_people(
     world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(database, "create_session", world.transport)
-    clock["now"] = at(f"{TUESDAY}T10:45")
-    assert (await world.check_in(1)).status_code == 200
+    # The same two people on two days, and a second rider on the first.
+    for day in (TUESDAY, TOMORROW):
+        clock["now"] = at(f"{day}T10:45")
+        run = await world.run(1, day)
+        assert (await world.step(run, "stop", 1)).status_code == 200
+        for rider in (world.rider, world.other_rider):
+            sent = await world.check_in(1, 2, day=day, user=rider)
+            assert sent.status_code == 200, sent.text
+    people = {world.driver.id, world.rider.id, world.other_rider.id}
 
-    async def kept() -> int:
+    async def rows(table: str, person: str, day: str) -> list[dict[str, Any]]:
+        """What is stored about the run of that day, the person apart."""
         async with world.transport() as session:
-            return len((await session.execute(text("SELECT 1 FROM check_ins"))).all())
+            found = await session.execute(
+                text(
+                    f"SELECT {table}.* FROM {table} JOIN runs ON "  # noqa: S608
+                    f"runs.id = {table}.run_id WHERE service_date = '{day}' "
+                    f"ORDER BY {person}"
+                )
+            )
+            return [dict(row) for row in found.mappings()]
 
-    # 90 days after 10 March is 8 June: that day it is still kept.
+    async def named(day: str) -> set[uuid.UUID]:
+        async with world.transport() as session:
+            driver = await session.scalar(
+                text("SELECT driver_user_id FROM runs WHERE service_date = :day"),
+                {"day": date.fromisoformat(day)},
+            )
+        return people & {
+            driver,
+            *(r["rider_user_id"] for r in await rows("check_ins", "stop_id", day)),
+            *(r["actor_user_id"] for r in await rows("run_steps", "run_id", day)),
+        }
+
+    before = await world.board(TUESDAY)
+    [mark] = await rows("run_steps", "run_id", TUESDAY)
+
+    # 90 days after 10 March is 8 June: that day the names are still there. The day
+    # changes in Grenada, four hours after it does in UTC.
     clock["now"] = at("2026-06-09T04:20")
-    assert await jobs.purge_check_ins({}) == 0
-    assert await kept() == 1
-    monkeypatch.setattr(transport_settings, "CHECK_IN_PURGE_ENABLED", True)
-    clock["now"] = at("2026-06-08T04:20")
-    assert await jobs.purge_check_ins({}) == 0
+    assert await jobs.remove_people({}) == 0
+    assert await named(TUESDAY) == people
+    monkeypatch.setattr(transport_settings, "PEOPLE_REMOVAL_ENABLED", True)
+    clock["now"] = at("2026-06-08T23:30")
+    assert await jobs.remove_people({}) == 0
     clock["now"] = at("2026-06-09T04:20")
-    assert await jobs.purge_check_ins({}) == 1
-    assert await kept() == 0
+    assert await jobs.remove_people({}) == 3
+    # A second night finds nothing left to do.
+    assert await jobs.remove_people({}) == 0
+
+    assert await named(TUESDAY) == set()
+    assert await named(TOMORROW) == people
+    check_ins = await rows("check_ins", "stop_id", TUESDAY)
+    # Every ride has a stand-in of its own, so two rides do not show one person.
+    assert len({row["rider_user_id"] for row in check_ins}) == 2
+    assert [row["stop_id"] for row in check_ins] == [2, 2]
+    assert {row["checked_in_at"] for row in check_ins} == {at(f"{TUESDAY}T10:45")}
+    [kept] = await rows("run_steps", "run_id", TUESDAY)
+    gone = {"actor_user_id", "person_removed_at"}
+    assert {k: v for k, v in kept.items() if k not in gone} == {
+        k: v for k, v in mark.items() if k not in gone
+    }
+    after = await world.board(TUESDAY)
+    assert (after[1]["checkIns"], after[1]["driverUserId"]) == (2, None)
+    for same in ("runId", "status", "startedAt", "stops"):
+        assert after[1][same] == before[1][same]
 
 
 async def test_what_was_taken_back_is_forgotten_after_a_day(

@@ -229,6 +229,8 @@ class RunStep(TransportModel):
     device_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     applied: Mapped[bool]
+    #: Once set, ``actor_user_id`` is a random id and names nobody.
+    person_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RunStopArrival(TransportModel):
@@ -253,6 +255,8 @@ class CheckIn(TransportModel):
     checked_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     #: The phone's time of the newest press. It names the check-in for an undo.
     pressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Once set, ``rider_user_id`` is a random id and names nobody.
+    person_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CheckInUndo(TransportModel):

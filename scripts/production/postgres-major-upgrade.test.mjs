@@ -30,7 +30,7 @@ const MUTATING =
 const NOTHING_CHANGED = /Nothing was changed/u;
 const DRY_RUN_DONE = /Dry run: nothing was changed\./u;
 const ROLLBACK =
-  /set CORE_POSTGRES_IMAGE back to postgres:17@sha256:1{64}[\s\S]*delete CORE_PGDATA_VOLUME \(or set it to grenmet-staging_pgdata-staging\)[\s\S]*mode clear-marker[\s\S]*Run Deploy/u;
+  /set CORE_POSTGRES_IMAGE back to postgres:17@sha256:1{64}[\s\S]*CORE_PGDATA_VOLUME to grenmet-staging_pgdata-staging[\s\S]*mode clear-marker[\s\S]*Run Deploy/u;
 const WRITERS_HELD = /^docker update --restart=no w-api w-worker$/mu;
 const WRITERS_STOPPED = /^docker stop --time 60 w-api w-worker$/mu;
 const POLICY_RESTORED =

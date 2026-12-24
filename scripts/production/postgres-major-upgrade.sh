@@ -140,7 +140,7 @@ rollback_steps() {
   echo "Deploys and backups of $environment are refused while $in_progress exists."
   echo "Roll back (the old volume $source_volume was never written by PostgreSQL $target_major):"
   echo "  1. In the GitHub environment '$environment', set CORE_POSTGRES_IMAGE back to $source_image"
-  echo "     and delete CORE_PGDATA_VOLUME (or set it to $source_volume)."
+  echo "     and CORE_PGDATA_VOLUME to $source_volume."
   echo "  2. Run the PostgreSQL major upgrade workflow for $environment with mode clear-marker"
   echo "     (it checks step 1, restores the services' restart policies and removes the marker)."
   echo "  3. Run Deploy for $environment. It recreates db on the old volume and starts the services."
@@ -341,6 +341,9 @@ target_mount=$(rendered_value CORE_POSTGRES_DATA_MOUNT)
 target_major=$(major_of_image "$target_image") || fail "Cannot read the PostgreSQL major of the target image"
 compose config --quiet || fail "docker compose rejected the deployment model (message above)"
 
+if [[ "$(marker_value "$in_progress" kind)" == live-restore ]]; then
+  fail "A backup is being put into the live database ($in_progress). Finish it or go back first (docs/operations/restore-live.md)."
+fi
 marked_volume="" marked_run="" marked_phase="" marked_reopened="" verified_volume=""
 if [[ -f "$in_progress" ]]; then
   marked_volume=$(marker_value "$in_progress" volume)
@@ -360,7 +363,7 @@ if [[ "$mode" == clear-marker ]]; then
     echo "The run stopped before the database switch: $(marker_value "$in_progress" source_volume) was never left."
   elif [[ "$target_volume" == "$marked_volume" ]]; then
     [[ "$verified_volume" == "$marked_volume" ]] ||
-      fail "CORE_PGDATA_VOLUME still names $marked_volume, whose data was never verified. Roll back first: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image) and delete CORE_PGDATA_VOLUME, then clear the marker."
+      fail "CORE_PGDATA_VOLUME still names $marked_volume, whose data was never verified. Roll back first: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image) and put CORE_PGDATA_VOLUME back to what it was before the upgrade, then clear the marker."
     echo "The data on $marked_volume passed every check ($verified_marker); deploys may use it again."
   elif [[ "$marked_reopened" == 1 ]] && ! $accept_data_loss; then
     fail "The services already ran on $marked_volume, so it may hold writes the old volume does not have. Going back to $target_volume drops them. Fix forward (set the variables back to $marked_volume and run upgrade again), or ask the owner and run clear-marker with --accept-data-loss (workflow mode clear-marker-accept-data-loss)."
@@ -379,7 +382,7 @@ fi
 source_db=$(db_container)
 if [[ -z "$source_db" || "$source_db" == *$'\n'* ]]; then
   [[ -z "$marked_volume" ]] ||
-    fail "No single running db container, and an unfinished upgrade is recorded ($in_progress): the new database may not have started. Roll back: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image), delete CORE_PGDATA_VOLUME, run clear-marker, then Deploy (docs/operations/postgres-18-upgrade.md, Rollback)."
+    fail "No single running db container, and an unfinished upgrade is recorded ($in_progress): the new database may not have started. Roll back: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image), put CORE_PGDATA_VOLUME back to what it was before the upgrade, run clear-marker, then Deploy (docs/operations/postgres-18-upgrade.md, Rollback)."
   fail "Expected exactly one running db container in project $COMPOSE_PROJECT; found ${source_db:-none}. Deploy $environment first."
 fi
 source_image=$(docker inspect --format '{{.Config.Image}}' "$source_db")
@@ -506,7 +509,7 @@ Dry run: an upgrade of $environment would
   8. restore the restart policies, start the stopped services, wait until they are healthy and run the smoke checks,
      then remove the marker and the roles dump ($completed_marker).
 A failure before step 4 restarts the services and removes the marker. From step 4 until step 8 the rollback is:
-set CORE_POSTGRES_IMAGE back to $source_image, delete CORE_PGDATA_VOLUME, run this workflow with mode
+set CORE_POSTGRES_IMAGE back to $source_image, CORE_PGDATA_VOLUME to $source_volume, run this workflow with mode
 clear-marker, then run Deploy. Once step 8 has started the services, rolling back needs clear-marker-accept-data-loss.
 Dry run: nothing was changed.
 PLAN

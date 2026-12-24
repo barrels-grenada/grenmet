@@ -299,9 +299,7 @@ docker compose version  # Docker Compose v2.x
 Using a dedicated user (rather than root) limits what the runner can access. Keep it out
 of the `sudo` group.
 
-The name can differ per server. On staging it is `github`. For production, `github-runner`
-without sudo rights was recorded on 1 December 2026; check with the command. On a server
-that already has a runner, this shows the name:
+The name can differ per server. On a server that already has a runner, this shows it:
 
 ```bash
 ps -o user:32= -C Runner.Listener | sort -u

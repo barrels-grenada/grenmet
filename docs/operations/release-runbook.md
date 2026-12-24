@@ -149,8 +149,9 @@ so do not count on it to see what you did.
 
 ### Make the next deploy run the migrations
 
-Do this after any manual change to a database outside a deploy (a restore, a dropped
-table, a hand-run migration) and before the next deploy. The record of finished
+Do this after any manual change to a database outside a deploy (a dropped table, a
+hand-run migration) and before the next deploy. A
+[restore of the live database](restore-live.md) does it by itself. The record of finished
 migrations is in the home folder of the account that runs the deploys. That is not the
 account you sign in with, so `~` is the wrong folder, and its name can differ per server.
 On the server:
@@ -170,12 +171,22 @@ sudo ls <home>/.local/state/grenmet-deploy/<project>/migrated
 sudo rm -r <home>/.local/state/grenmet-deploy/<project>/migrated
 ```
 
-If step 3 says that the folder does not exist, check the account and the project name
-first. A server where every deploy ran the migrations can have an empty folder.
+**Step 1 prints nothing:** the runner is not running. Look at
+`systemctl list-units 'actions.runner.*' --all`, start it, and begin again. **It prints
+several names:** more than one runner is on this server; the right one has `production` or
+`staging` in the `.runner` file of its folder. If that does not tell you, ask.
+
+**Step 3 says that the folder does not exist:** check the account and the project name.
+If both are right, somebody deleted it already or no deploy has written it yet. Then there
+is nothing to delete: go on with the deploy.
 
 Then deploy and read the log of the migrations phase. It must not say
-`Unchanged prestart` or `Unchanged cms-migrate`. If it does, the migrations did not run:
-the wrong folder was deleted.
+`Unchanged prestart` or `Unchanged cms-migrate`. If it does, the migrations did not run,
+because the wrong folder was deleted. The new release then runs on a database that may be
+behind it, so do not leave it: stop the services that write
+(`docker stop $(docker ps -q --filter label=com.docker.compose.project=<project> --filter label=com.docker.compose.service=<service>)`
+for `api`, `worker`, `nhc-worker` and `web-cms`), delete the right folder with steps 1 to 4,
+and deploy again. The deploy starts them.
 
 `core.sh` also knows `FORCE_MIGRATIONS=1`, but the Deploy workflow does not pass it on, so
 a GitHub environment variable of that name does nothing.

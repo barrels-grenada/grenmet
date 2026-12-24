@@ -237,7 +237,8 @@ failed run is removed on exit.
 
 - **Before the services reopen** (any failure after the switch; the workflow prints these
   steps with the exact values):
-  1. Set `CORE_POSTGRES_IMAGE` back to the 17 value and delete `CORE_PGDATA_VOLUME` in the
+  1. Set `CORE_POSTGRES_IMAGE` back to the 17 value and set `CORE_PGDATA_VOLUME` back to the
+     volume name that the script printed (after a [restore](restore-live.md) never delete it) in the
      GitHub environment.
   2. Run **PostgreSQL major upgrade** with `mode` = `clear-marker`. It refuses while the
      variables still name the unverified volume, then restores the services' restart

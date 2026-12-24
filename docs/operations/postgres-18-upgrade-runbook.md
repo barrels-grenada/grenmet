@@ -92,8 +92,8 @@ upgrade. Record every phase's time from the run summary.
 
 ## Rollback
 
-- **Before the services reopen:** set `CORE_POSTGRES_IMAGE` back to the 17 value, delete
-  `CORE_PGDATA_VOLUME`, run the upgrade workflow with `mode` = `clear-marker` (deploys
+- **Before the services reopen:** set `CORE_POSTGRES_IMAGE` back to the 17 value, put
+  `CORE_PGDATA_VOLUME` back to what it was before the upgrade, run the upgrade workflow with `mode` = `clear-marker` (deploys
   and backups are refused until then), and deploy. The old volume was never written by
   18. The workflow prints these steps with the exact values when it stops after the switch.
 - **After reopening:** writes made on 18 exist only there, and a custom-format dump

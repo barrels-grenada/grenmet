@@ -229,13 +229,8 @@ docker exec -i grenmet-db-1 dropdb -U "$POSTGRES_USER" restore_test
 
 ### Restore a live database
 
-This order holds for each of the six databases of the API (main, weather products, wxwatch, eRegister, janitorial and transport) and for the CMS database.
-
-1. **Stop the apps.** Stop the containers that use the database (API, workers and web apps). Leave the database container running.
-2. **Restore** to the exact target database. The main database holds the record of how far the other five are (`public.schema_history_release`), so when you restore more than one, take them from the same backup set.
-3. **Delete the record of finished migrations** on the server, as in [make the next deploy run the migrations](operations/release-runbook.md#make-the-next-deploy-run-the-migrations). Without this step a deploy of the same release can skip the migrations.
-4. **Deploy** with the Deploy workflow. The log must not say `Unchanged prestart` or `Unchanged cms-migrate`.
-5. **Check** readiness (`/api/v1/utils/ready/`) and run the application smoke tests before you reopen the service.
+One order, with every command: [put a backup back into the live database](operations/restore-live.md).
+It restores into a new volume, never into the live one.
 
 ## Access Review
 

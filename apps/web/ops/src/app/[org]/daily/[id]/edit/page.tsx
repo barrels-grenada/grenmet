@@ -126,8 +126,8 @@ export default async function EditDailyReportPage({
           </KeptForm>
           <p className="text-muted-foreground">
             Below is what the system puts in the report. Is something wrong or
-            missing? Correct it in the log or the list, then read this page
-            again. Private entries are never in the report.
+            missing? Save what you typed, correct it in the log or the list,
+            then read this page again. Private entries are never in the report.
           </p>
           <ReportParts base={base} content={draft.content} />
         </div>

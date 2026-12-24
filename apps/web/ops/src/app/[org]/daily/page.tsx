@@ -66,7 +66,8 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
         Open the report
       </button>
       <p className="text-muted-foreground text-sm">
-        If a colleague already started it, you both work on the same one.
+        If a colleague already started it, you open the same one. When one of
+        you saves, the other reads it again before saving.
       </p>
     </form>
   );

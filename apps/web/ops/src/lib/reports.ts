@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { OpsLogReportDraft } from "@barrelsgd/api-client";
 import {
   opsLogActionPageSchema,
   opsLogActionPublicSchema,
@@ -54,6 +55,10 @@ export const REPORT_CONFLICTS = {
   action: "That action is closed, or its log is archived. Check the list.",
   project: "That project is archived. Check the list.",
 };
+
+/** Said while the typed text is still on the screen. It can be their own save too. */
+const REPORT_CHANGED =
+  "This report was saved again after you opened it, so nothing was saved now. Your text is still here. Copy it, then open the report in a new tab and add it there.";
 
 type Failed = ReturnType<typeof loadFailure>;
 type Load<T> = Promise<
@@ -176,13 +181,22 @@ export function saveReport(
 ) {
   return write(token, slug, REPORT_CONFLICTS.report, async (orgId) => {
     const path = { report_id: safeId(id) };
-    const saved = await orgRequest(
-      token,
-      orgId,
-      opsLogReportDraftSchema,
-      (client) =>
-        opslogUpdateDailyReport({ client, path, body: fields }).unwrap()
-    );
+    let saved: OpsLogReportDraft;
+    try {
+      saved = await orgRequest(
+        token,
+        orgId,
+        opsLogReportDraftSchema,
+        (client) =>
+          opslogUpdateDailyReport({ client, path, body: fields }).unwrap()
+      );
+    } catch (error) {
+      // The API's "read it again" would drop the text if it were done here.
+      if (error instanceof OpsApiError && error.status === 409) {
+        return { kind: "conflict", message: REPORT_CHANGED };
+      }
+      throw error;
+    }
     if (intent === "save") {
       return { kind: "ok", message: "The report is saved." };
     }

@@ -137,12 +137,14 @@ describe("saving the daily report", () => {
     }
   );
 
-  it("passes on that a colleague saved in between", async () => {
+  it("says how to keep the text when the report was saved in between", async () => {
     request.mockRejectedValueOnce(new OpsApiError(409, "Someone else changed"));
-    expect(await saveReport("tok", "gaa", "olr_1", form({}))).toEqual({
-      kind: "conflict",
-      message: "Someone else changed",
-    });
+    const result = await saveReport("tok", "gaa", "olr_1", form({}));
+    expect(result.kind).toBe("conflict");
+    expect("message" in result && result.message).toContain(
+      "Copy it, then open the report in a new tab"
+    );
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("opens the report it started", async () => {

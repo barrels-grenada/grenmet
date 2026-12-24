@@ -92,11 +92,11 @@ jobs:
           trap 'rm -rf -- "$BACKUP_DIR"' EXIT
           exec 9>"/var/lock/grenmet-core-$TARGET.lock"
           flock -w 1800 9
-          # Never back up or restore-check a database a PostgreSQL major upgrade has not
-          # finished checking (scripts/production/postgres-major-upgrade.sh).
+          # Never back up or restore-check a database that an upgrade or a restore has not
+          # finished checking (scripts/production/postgres-major-upgrade.sh, restore-live.sh).
           marker="${PG_UPGRADE_DIR:-/var/backups/grenmet/pg-major-upgrade}/$TARGET.in-progress"
           if [[ -e "$marker" ]]; then
-            echo "A PostgreSQL major upgrade of $TARGET is unfinished ($marker); maintenance skipped until it finishes or is rolled back." >&2
+            echo "A PostgreSQL major upgrade or a restore of $TARGET is unfinished ($marker); maintenance skipped until it finishes or is rolled back. Do not delete that file by hand. If it says kind=live-restore, follow docs/operations/restore-live.md; otherwise docs/operations/postgres-18-upgrade.md." >&2
             exit 1
           fi
           python3 scripts/monitoring/maintenance.py "$OPERATION" --environment "$TARGET" --report "$RUNNER_TEMP/monitoring-$TARGET.json"

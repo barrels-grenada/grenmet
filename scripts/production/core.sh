@@ -30,11 +30,18 @@ fi
 # keeps this marker until its data checks, restart and smoke checks pass. A deploy now
 # would start the services on, and a backup would copy, a database nobody has checked.
 upgrade_marker="${PG_UPGRADE_DIR:-/var/backups/grenmet/pg-major-upgrade}/$DEPLOY_ENV.in-progress"
+if [[ -e "$upgrade_marker" ]] && grep -qxF kind=live-restore "$upgrade_marker"; then
+  {
+    echo "A backup is being put into the live database of $DEPLOY_ENV ($upgrade_marker): refusing to $operation. Nothing was changed."
+    echo "Finish it or go back first: docs/operations/restore-live.md."
+  } >&2
+  exit 1
+fi
 if [[ -e "$upgrade_marker" ]]; then
   {
     echo "A PostgreSQL major upgrade of $DEPLOY_ENV is unfinished ($upgrade_marker): refusing to $operation. Nothing was changed."
     echo "If the upgrade's data checks passed, run the PostgreSQL major upgrade workflow again in upgrade mode to finish it."
-    echo "Otherwise roll back: set CORE_POSTGRES_IMAGE back to the previous image, delete CORE_PGDATA_VOLUME,"
+    echo "Otherwise roll back: set CORE_POSTGRES_IMAGE back to the previous image, put CORE_PGDATA_VOLUME back to what it was before the upgrade,"
     echo "run the PostgreSQL major upgrade workflow in clear-marker mode, then $operation again."
     echo "See docs/operations/postgres-18-upgrade.md (Rollback)."
   } >&2
@@ -332,6 +339,18 @@ phase render-config
 source ../../scripts/production/db-scripts.sh
 sync_db_scripts
 python3 ../../scripts/production/render-env.py "$DEPLOY_ENV.env" runtime/.env.local
+# After a restore (scripts/production/restore-live.sh) only the volume it names may be
+# deployed: on another one the services would write into the data that was set aside.
+restored_pin="${upgrade_marker%.in-progress}.restored-volume"
+restored_volume=""
+if [[ -e "$restored_pin" ]]; then
+  restored_volume=$(sed -n 's/^volume=//p' "$restored_pin")
+  rendered_volume=$(sed -n 's/^PGDATA_VOLUME="\(.*\)"$/\1/p' runtime/.env.local)
+  if [[ -z "$restored_volume" || "$rendered_volume" != "$restored_volume" ]]; then
+    echo "A restore put the database of $DEPLOY_ENV on the volume ${restored_volume:-(unreadable)}, but this deploy names ${rendered_volume:-none}: set CORE_PGDATA_VOLUME to ${restored_volume:-the restored volume} in the GitHub environment and deploy again (docs/operations/restore-live.md)." >&2
+    exit 1
+  fi
+fi
 # render-env.py may fill STORAGE_* from the staging fallback, and Compose prefers
 # the shell even when empty: drop the raw copies so runtime/.env.local decides.
 unset STORAGE_ENDPOINT_URL STORAGE_REGION STORAGE_BUCKET STORAGE_ACCESS_KEY_ID STORAGE_SECRET_ACCESS_KEY
@@ -558,6 +577,14 @@ if [[ -n "$db_container" && "$db_container" != *$'\n'* ]]; then
 fi
 # shellcheck disable=SC2086
 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" up -d --wait $data_services
+if [[ -n "$restored_volume" ]]; then
+  # Compose may keep a db container of which only the volume's name changed.
+  mounted=$(docker inspect --format '{{range .Mounts}}{{.Name}}{{println}}{{end}}' "$(docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" ps -q db)")
+  grep -qxF -- "$restored_volume" <<<"$mounted" || {
+    echo "The db container does not run on the restored volume $restored_volume; no migration ran (docs/operations/restore-live.md)." >&2
+    exit 1
+  }
+fi
 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T db bash /docker-entrypoint-initdb.d/init-databases.sh
 
 phase migrations

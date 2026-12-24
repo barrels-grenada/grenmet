@@ -104,7 +104,10 @@ async function renderPage({
   queries.getJanitorialAccess.mockResolvedValue(access);
   queries.getJanitorialCatalogue.mockResolvedValue(catalogue);
   queries.getJanitorialProblems.mockResolvedValue(problems);
-  queries.getJanitorialShiftBoard.mockResolvedValue({ patterns });
+  queries.getJanitorialShiftBoard.mockResolvedValue({
+    assignments: [],
+    patterns,
+  });
   queries.getJanitorialShiftOverview.mockImplementation(
     (asked: Parameters<typeof answer>[0]) => Promise.resolve(shifts(asked))
   );
@@ -263,8 +266,8 @@ describe("JanitorTodayPage", () => {
     expect(queries.getJanitorialCatalogue).toHaveBeenCalledWith("CRU");
     expect(queries.getJanitorialShiftBoard).toHaveBeenCalledWith(
       "CRU",
-      "2027-01-12",
-      "2027-01-12"
+      "2027-01-10",
+      "2027-01-13"
     );
   });
 

@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { CleanerWork } from "@/components/cleaner-work";
 import { MeTab } from "@/components/me-tab";
+import { ReplacedScreen } from "@/components/replaced-screen";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { useJobs } from "@/components/waiting-work";
 import { env } from "@/env";
@@ -45,7 +46,11 @@ type Screen =
     }
   | { readonly name: "resume-failed"; readonly problem: Problem }
   /** Somebody else signed in on this phone in another window. */
-  | { readonly name: "replaced"; readonly person: Person }
+  | {
+      readonly name: "replaced";
+      readonly before: Person;
+      readonly person: Person;
+    }
   | { readonly name: "signed-in"; readonly person: Person };
 
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
@@ -154,9 +159,11 @@ export function JanitorApp({
     );
     // Both windows hold the other person's session now. The first person's screens
     // close, and the work of the first person is not shown or sent from here.
-    const stopReplaced = next.onReplaced((person) => {
+    const stopReplaced = next.onReplaced((person, before) => {
+      // A label the first person opened must not start the other one's visit.
+      dropPendingLabel();
       setTab("today");
-      setScreen({ name: "replaced", person });
+      setScreen({ name: "replaced", before, person });
     });
     const stopWatching = next.watchStorage(window);
     const stop = () => {
@@ -235,10 +242,11 @@ export function JanitorApp({
     );
   }
 
-  async function signOut() {
+  /** `keepWorkOf`: someone whose waiting work stays, because it is not them who leaves. */
+  async function signOut(keepWorkOf?: string) {
     setSigningOut(true);
     workQueue?.clear();
-    clearQueuedWork();
+    clearQueuedWork(undefined, keepWorkOf);
     dropPendingLabel();
     if (session) {
       await session.signOut();
@@ -322,24 +330,15 @@ export function JanitorApp({
         ) : null}
 
         {screen.name === "replaced" ? (
-          <section className="flex flex-col gap-3">
-            <p
-              className="bg-pwa-surface rounded-xl p-4 text-lg break-words"
-              role="alert"
-            >
-              {screen.person.fullName || screen.person.email} signed in on this
-              phone. If that is not you, open Me and sign out first.
-            </p>
-            <button
-              className="bg-pwa-accent text-pwa-on-accent min-h-14 rounded-xl px-5 text-lg font-semibold"
-              onClick={() =>
-                setScreen({ name: "signed-in", person: screen.person })
-              }
-              type="button"
-            >
-              Go on
-            </button>
-          </section>
+          <ReplacedScreen
+            before={screen.before}
+            busy={signingOut}
+            onGoOn={() =>
+              setScreen({ name: "signed-in", person: screen.person })
+            }
+            onSignOut={() => void signOut(screen.before.id)}
+            person={screen.person}
+          />
         ) : null}
 
         {signedIn && session ? (

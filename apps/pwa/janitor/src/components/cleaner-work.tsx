@@ -197,16 +197,16 @@ function useToday(props: {
   const answered = useRef(0);
   // Answers about single visits, by the last list asked for before them: such a
   // list may be older than the answer, and the next one may not come.
+  const latest = useRef<TodayData | null>(null);
   const heard = useRef(
     new Map<string, { readonly asked: number; readonly visit: CleanerVisit }>()
   );
   const hear = useCallback((visit: CleanerVisit) => {
     heard.current.set(visit.id, { asked: asked.current, visit });
-    setLoad((previous) =>
-      previous.name === "ready"
-        ? { name: "ready", data: withVisit(previous.data, visit) }
-        : previous
-    );
+    if (latest.current) {
+      latest.current = withVisit(latest.current, visit);
+      setLoad({ name: "ready", data: latest.current });
+    }
   }, []);
   /** The list asked for as number `mine`, with the answers that may be newer. */
   const withHeard = useCallback((data: TodayData, mine: number) => {
@@ -220,12 +220,13 @@ function useToday(props: {
     }
     return known;
   }, []);
-  const refresh = useCallback(async () => {
+  /** Asks for the day again. Returns the newest one known, whoever asked for it. */
+  const refresh = useCallback(async (): Promise<TodayData | null> => {
     asked.current += 1;
     const mine = asked.current;
     const outcome = await loadToday(session, clock ? clock() : new Date());
     if (!mounted.current || mine < answered.current) {
-      return;
+      return latest.current;
     }
     if (outcome.ok) {
       answered.current = mine;
@@ -234,20 +235,25 @@ function useToday(props: {
       // when there is no signal (the organisation id is needed to send later).
       const setup = await loadPhotoSetup(session);
       if (!mounted.current || mine < answered.current) {
-        return;
+        return latest.current;
       }
       if (setup.ok) {
         setPhotoSetup(setup.value);
       }
     }
-    const next: Load = outcome.ok
-      ? { name: "ready", data: withHeard(outcome.value, mine) }
-      : { name: "failed", problem: outcome.problem };
+    if (outcome.ok) {
+      latest.current = withHeard(outcome.value, mine);
+      setLoad({ name: "ready", data: latest.current });
+      return latest.current;
+    }
     // A refresh that fails keeps what is on screen (the phone may have lost
     // signal since it loaded), so a visit can still be saved for later.
     setLoad((previous) =>
-      next.name === "failed" && previous.name === "ready" ? previous : next
+      previous.name === "ready"
+        ? previous
+        : { name: "failed", problem: outcome.problem }
     );
+    return latest.current;
   }, [session, clock, onLoaded, withHeard]);
 
   const loadedTab = useRef<Tab | null>(null);
@@ -280,7 +286,7 @@ function useToday(props: {
     lastPending.current = pendingCount;
   }, [pendingCount, refresh]);
 
-  return { hear, load, mounted, photoSetup, refresh, setLoad };
+  return { hear, load, photoSetup, refresh, setLoad };
 }
 
 /** Runs `onChange` when the person goes to another tab, not on the first screen. */
@@ -386,7 +392,7 @@ export function CleanerWork(props: {
   // answer returns the same record. Memory only: nothing is stored on the phone.
   const clockKeys = useRef(new Map<string, string>());
   const forgetProblem = useCallback(() => setActionProblem(null), []);
-  const { hear, load, mounted, photoSetup, refresh, setLoad } = useToday({
+  const { hear, load, photoSetup, refresh, setLoad } = useToday({
     clock,
     onLoaded: forgetProblem,
     pendingCount,
@@ -400,13 +406,17 @@ export function CleanerWork(props: {
   >(new Map());
   useEffect(
     () =>
-      onQueuedVisit((visit, scanKey) => {
+      onQueuedVisit((visit, scanKey, workOf) => {
+        // Sent for the person before, and answered after this one took over.
+        if (ownerId && workOf !== ownerId) {
+          return;
+        }
         hear(visit);
         if (scanKey !== null) {
           setScanVisits((previous) => new Map(previous).set(scanKey, visit));
         }
       }),
-    [hear]
+    [hear, ownerId]
   );
 
   // Counts every change of screen. An answer that comes after the person has gone
@@ -502,12 +512,8 @@ export function CleanerWork(props: {
 
   /** Opened on another phone, or before this list was loaded: go to that visit. */
   async function enterOpenVisit(token: string, screen: number) {
-    const latest = await loadToday(session, clock ? clock() : new Date());
-    if (!(latest.ok && mounted.current)) {
-      return;
-    }
-    setLoad({ name: "ready", data: latest.value });
-    const found = openVisitAt(token, latest.value);
+    const latest = await refresh();
+    const found = openVisitAt(token, latest);
     if (found) {
       enterFrom(screen, found);
     }

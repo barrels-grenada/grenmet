@@ -9,6 +9,7 @@ import {
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JanitorApp } from "@/components/janitor-app";
+import { keepLabelFromPath, takePendingLabel } from "@/lib/pending-label";
 import { FRESH_SIGN_IN_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
 import { countCalls, json, loginBody, routeFetch } from "@/test/janitor-fetch";
 
@@ -30,6 +31,7 @@ const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
 const RE_SECOND_SIGNED_IN = /Second Cleaner signed in on this phone/u;
+const RE_WAITING_OF_FIRST = /1 waiting to send for Test Cleaner/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
 /** A sign-in attempt waiting for its return, as startSignIn leaves it. */
@@ -385,30 +387,65 @@ describe("Janitor Me", () => {
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
   });
 
-  it("closes the first person's screens when a renewal answers for somebody else", async () => {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+  describe("when a renewal answers for somebody else", () => {
     const first = loginBody({ accessExpiresInMs: 1000, sessionToken: "s-2" });
     const second = loginBody({ sessionToken: "s-4" });
-    const logins = [
-      first,
-      {
-        ...second,
-        user: {
-          ...second.user,
-          full_name: "Second Cleaner",
-          id: "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
-        },
-      },
-    ];
-    routeFetch({ [REFRESH]: () => json(200, logins.shift()) });
-    render(<JanitorApp />);
+    const KEPT = `janitor.work.${first.user.id}`;
 
-    expect(await screen.findByText(RE_SECOND_SIGNED_IN)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Today" })).toBeNull();
-    expect(screen.queryByRole("navigation")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Me" }));
-    expect(await screen.findByText("Second Cleaner")).toBeInTheDocument();
+    /** The first person's window, with one scan waiting and a label just opened. */
+    function open() {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+      const storedAt = new Date().toISOString();
+      const job = {
+        key: "k",
+        kind: "scan",
+        ownerId: first.user.id,
+        payload: { qrToken: "v1.a7.sig", type: "scan" },
+        status: "pending",
+        storedAt,
+      };
+      window.localStorage.setItem(KEPT, JSON.stringify([job]));
+      keepLabelFromPath("/a/v1.a7.sig");
+      const user = {
+        ...second.user,
+        full_name: "Second Cleaner",
+        id: "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+      };
+      const logins = [first, { ...second, user }];
+      const spy = routeFetch({
+        [LOGOUT]: () => new Response(null, { status: 204 }),
+        [REFRESH]: () => json(200, logins.shift()),
+      });
+      const navigate = vi.fn();
+      render(<JanitorApp navigate={navigate} />);
+      return { navigate, spy };
+    }
+
+    it("closes the first person's screens and says what going on deletes", async () => {
+      open();
+      expect(await screen.findByText(RE_SECOND_SIGNED_IN)).toBeInTheDocument();
+      expect(screen.getByText(RE_WAITING_OF_FIRST)).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Today" })).toBeNull();
+      expect(screen.queryByRole("navigation")).toBeNull();
+      expect(takePendingLabel()).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Go on as Second Cleaner" })
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Me" }));
+      expect(await screen.findByText("Second Cleaner")).toBeInTheDocument();
+      expect(window.localStorage.getItem(KEPT)).toBeNull();
+    });
+
+    it("keeps the first person's work when the other one is signed out", async () => {
+      const { navigate, spy } = open();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Sign Second Cleaner out" })
+      );
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      expect(countCalls(spy, LOGOUT)).toBe(1);
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+      expect(window.localStorage.getItem(KEPT)).toContain("v1.a7.sig");
+    });
   });
 
   it("offers a retry when there is no signal while resuming", async () => {

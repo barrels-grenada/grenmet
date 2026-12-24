@@ -23,7 +23,7 @@ import {
   getJanitorialCatalogue,
   getJanitorialProblems,
 } from "@/db/janitorial/queries";
-import { getBuildingShifts, getShiftPatterns } from "@/db/janitorial/today";
+import { getBuildingShifts, getShiftPlan } from "@/db/janitorial/today";
 import { siteParam } from "@/lib/janitorial/catalogue";
 import {
   isPartial,
@@ -68,9 +68,9 @@ export default async function JanitorTodayPage({
     );
   }
   const now = new Date().toISOString();
-  const [catalogue, patterns, problems] = await Promise.all([
+  const [catalogue, plan, problems] = await Promise.all([
     getJanitorialCatalogue(site),
-    getShiftPatterns(site, now),
+    getShiftPlan(site, now),
     // Only supervisors may read reports; the others get no panel.
     access.canManageShifts
       ? getJanitorialProblems({ limit: OPEN_PROBLEMS_LIMIT, status: "open" })
@@ -81,7 +81,7 @@ export default async function JanitorTodayPage({
   const buildings = catalogue.buildings.filter(
     (building) => building.active && building.areas.some((area) => area.active)
   );
-  const runs = shiftsAround(patterns, now);
+  const runs = shiftsAround(plan, now);
   const byBuilding = await getBuildingShifts(
     buildings.map((building) => building.id),
     runs
@@ -117,8 +117,10 @@ export default async function JanitorTodayPage({
         catalogue.buildings.some(({ id }) => id === problem.buildingId)
       )
     : null;
-  const shiftsHref =
-    `/janitor/shifts?${new URLSearchParams({ site, week: weekStart(undefined, grenadaToday(new Date(now))) })}` as Route;
+  const today = grenadaToday(new Date(now));
+  /** The roster of the week that holds a shift's own date. */
+  const shiftsHref = (date: string) =>
+    `/janitor/shifts?${new URLSearchParams({ site, week: weekStart(date, today) })}` as Route;
 
   return (
     <div className="space-y-6">
@@ -142,7 +144,7 @@ export default async function JanitorTodayPage({
           canManageCatalogue={access.canManageCatalogue}
           canManageShifts={access.canManageShifts}
           hasBuildings={buildings.length > 0}
-          shiftsHref={shiftsHref}
+          shiftsHref={shiftsHref(today)}
           site={site}
         />
       ) : (
@@ -259,7 +261,9 @@ export default async function JanitorTodayPage({
                             overview={overview}
                             run={run}
                             shiftsHref={
-                              access.canManageShifts ? shiftsHref : null
+                              access.canManageShifts
+                                ? shiftsHref(run.workDate)
+                                : null
                             }
                           />
                         </div>

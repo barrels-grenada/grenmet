@@ -1,19 +1,13 @@
-import type {
-  JanitorialShiftOverview,
-  JanitorialShiftPattern,
-} from "@barrelsgd/api-client";
+import type { JanitorialShiftOverview } from "@barrelsgd/api-client";
 import { pooled } from "@/lib/janitorial/pooled";
-import type { ShiftRun } from "@/lib/janitorial/today";
-import { grenadaToday } from "@/lib/janitorial/week";
+import type { ShiftPlan, ShiftRun } from "@/lib/janitorial/today";
+import { addDays, grenadaToday } from "@/lib/janitorial/week";
 import { getJanitorialShiftBoard, getJanitorialShiftOverview } from "./queries";
 
-/** The shifts an airport works in; the roster itself is not used here. */
-export async function getShiftPatterns(
-  site: string,
-  now: string
-): Promise<JanitorialShiftPattern[]> {
+/** The shifts an airport works in, with the roster of the days `shiftsAround` looks at. */
+export function getShiftPlan(site: string, now: string): Promise<ShiftPlan> {
   const today = grenadaToday(new Date(now));
-  return (await getJanitorialShiftBoard(site, today, today)).patterns;
+  return getJanitorialShiftBoard(site, addDays(today, -2), addDays(today, 1));
 }
 
 export interface BuildingShifts {

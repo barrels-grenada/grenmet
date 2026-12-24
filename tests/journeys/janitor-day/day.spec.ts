@@ -24,6 +24,8 @@ const START_CAMERA = /^(?:Start the camera|Try the camera again)$/u;
 const BAD_LABEL = "/a/v1.GND-A0001.bm90LWEtc2lnbmF0dXJl";
 const NOT_ON_SHIFT = /not on your shift now/u;
 const UNKNOWN_LABEL = /was not recognised/u;
+const HANDLED_BY_SECOND = /^Vera Stone is handling this/u;
+const SORTED_ALREADY = /problem is already resolved|^Sorted .*by Owen Marsh$/u;
 const SENT_LATE = /sent late/iu;
 const SORTED_BY = /^Sorted .*by Owen Marsh$/u;
 
@@ -358,6 +360,7 @@ test.describe
         await second
           .getByRole("button", { name: "I am handling this" })
           .click();
+        await expect(second.getByText(HANDLED_BY_SECOND).first()).toBeVisible();
         await picture(second, "24-office-second-takes");
         await first.getByRole("button", { name: "Mark as sorted" }).click();
         await expect(first.getByText(SORTED_BY).first()).toBeVisible();
@@ -365,6 +368,8 @@ test.describe
         if (await late.isVisible()) {
           await late.click();
         }
+        // Refused in words, or the page had already learned that it is sorted.
+        await expect(second.getByText(SORTED_ALREADY).first()).toBeVisible();
         await picture(second, "25-office-second-sorts");
         await first.context().close();
         await second.context().close();

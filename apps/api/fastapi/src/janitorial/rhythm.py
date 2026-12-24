@@ -1,8 +1,9 @@
 """When an area is next due: the rhythm of its most frequent active task."""
 
 from datetime import date, datetime, timedelta
+from typing import Any
 
-from sqlalchemy import Text, and_, case, cast, func, select, tuple_
+from sqlalchemy import ColumnElement, Text, and_, case, cast, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import AreaTask, ChangeEvent, ShiftAssignment, Visit
@@ -34,6 +35,22 @@ def due_at(
     return None if last else end
 
 
+def sent_late_event() -> ColumnElement[bool]:
+    """Joins a visit to the event that keeps when a late send was scanned."""
+    return and_(
+        ChangeEvent.entity == "visit",
+        ChangeEvent.entity_id == cast(Visit.id, Text),
+        ChangeEvent.changes.has_key("scannedAt"),
+    )
+
+
+def scan_made(started_at: datetime, changes: dict[str, Any] | None) -> datetime:
+    """When a visit's label was scanned: a late send's own time, else the arrival."""
+    if not changes:
+        return started_at
+    return datetime.fromisoformat(changes["scannedAt"][1])
+
+
 async def last_rounds(
     session: AsyncSession, shifts: set[tuple[date, int]], area_ids: set[int]
 ) -> dict[tuple[date, int, int], datetime]:
@@ -52,14 +69,7 @@ async def last_rounds(
             ChangeEvent.changes,
         )
         .join(ShiftAssignment, ShiftAssignment.id == Visit.shift_assignment_id)
-        .outerjoin(
-            ChangeEvent,
-            and_(
-                ChangeEvent.entity == "visit",
-                ChangeEvent.entity_id == cast(Visit.id, Text),
-                ChangeEvent.changes.has_key("scannedAt"),
-            ),
-        )
+        .outerjoin(ChangeEvent, sent_late_event())
         .where(
             tuple_(ShiftAssignment.work_date, ShiftAssignment.shift_pattern_id).in_(
                 list(shifts)
@@ -70,12 +80,10 @@ async def last_rounds(
     )
     latest: dict[tuple[date, int, int], datetime] = {}
     for work_date, pattern_id, area_id, started_at, changes in rows:
-        made = (
-            datetime.fromisoformat(changes["scannedAt"][1]) if changes else started_at
-        )
+        made = scan_made(started_at, changes)
         key = (work_date, pattern_id, area_id)
         latest[key] = max(made, latest.get(key, made))
     return latest
 
 
-__all__ = ["due_at", "last_rounds", "rhythms"]
+__all__ = ["due_at", "last_rounds", "rhythms", "scan_made", "sent_late_event"]

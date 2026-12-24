@@ -263,6 +263,31 @@ async def test_a_last_scan_in_another_building_stays_hidden(
     assert (person["lastScanArea"], person["lastScanAt"]) == (None, None)
 
 
+async def test_the_last_scan_is_the_last_one_made_not_the_last_to_arrive(
+    api: Api, accounts: Accounts, clock: Clock, fresh_weather_engine: Engine
+) -> None:
+    ids = await _roster(api, accounts)
+    day = await _pattern_id(api)
+    clock(_at(TODAY, time(10, 0)))
+    newer = await _scan(api, ids["maria"])
+    _stamp(fresh_weather_engine, newer.json()["id"], _at(TODAY, time(10, 0)))
+    clock(_at(TODAY, time(10, 30)))
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        older = await client.post(
+            f"{BASE}/me/visits",
+            json={
+                "qrToken": qr.sign_area("GND-A0011"),
+                "scannedAt": _at(TODAY, time(9, 0)).isoformat(),
+            },
+        )
+    assert older.status_code == 201, older.text
+    _stamp(fresh_weather_engine, older.json()["id"], _at(TODAY, time(10, 30)))
+    row = await _area(api, day, 10)
+    (person,) = row["assigned"]
+    assert person["lastScanArea"] == newer.json()["areaName"]
+    assert datetime.fromisoformat(person["lastScanAt"]) == _at(TODAY, time(10, 0))
+
+
 async def test_the_supervisors_note_stays_with_supervisors(
     api: Api, accounts: Accounts
 ) -> None:

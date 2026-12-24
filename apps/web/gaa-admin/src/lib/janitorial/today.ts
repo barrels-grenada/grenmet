@@ -6,6 +6,7 @@ import type {
   JanitorialOverviewArea,
   JanitorialOverviewPerson,
   JanitorialOverviewVisit,
+  JanitorialShiftBoard,
   JanitorialShiftOverview,
   JanitorialShiftPattern,
 } from "@barrelsgd/api-client";
@@ -66,19 +67,32 @@ export function shiftRun(
   };
 }
 
+/** The shift patterns of an airport, and who is planned on them around today. */
+export type ShiftPlan = Pick<JanitorialShiftBoard, "assignments" | "patterns">;
+
 /**
  * The shifts a supervisor asks about: the one that ended last, those that run
- * now and the one that starts next, in order of time.
+ * now and the one that starts next, in order of time. A retired pattern counts on
+ * the dates somebody is still planned on it: that work goes on.
  */
 export function shiftsAround(
-  patterns: JanitorialShiftPattern[],
+  { assignments, patterns }: ShiftPlan,
   now: string
 ): ShiftRun[] {
   const today = grenadaToday(new Date(now));
+  const planned = new Set(
+    assignments
+      .filter((row) => row.status === "scheduled")
+      .map((row) => `${row.shiftPatternId} ${row.workDate}`)
+  );
   const runs = patterns
-    .filter((pattern) => pattern.active)
     .flatMap((pattern) =>
-      [-2, -1, 0, 1].map((days) => shiftRun(pattern, addDays(today, days), now))
+      [-2, -1, 0, 1]
+        .map((days) => addDays(today, days))
+        .filter(
+          (date) => pattern.active || planned.has(`${pattern.id} ${date}`)
+        )
+        .map((date) => shiftRun(pattern, date, now))
     )
     .sort(
       (a, b) =>

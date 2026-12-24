@@ -105,11 +105,17 @@ export function MyReports(props: {
     };
   }, []);
 
+  // An answer that a newer one has overtaken is old news.
+  const asked = useRef(0);
+  const answered = useRef(0);
   const refresh = useCallback(async () => {
+    asked.current += 1;
+    const mine = asked.current;
     const outcome = await loadMyProblems(session);
-    if (!mounted.current) {
+    if (!mounted.current || mine < answered.current) {
       return;
     }
+    answered.current = mine;
     if (outcome.ok) {
       const next = outcome.value.map(reportView);
       setReports(next);

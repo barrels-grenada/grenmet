@@ -142,16 +142,27 @@ async def shift_overview(
     # Everything heard from anyone on this shift, and where each last scanned.
     heard: set[UUID] = set()
     last_scan: dict[UUID, tuple[str, datetime]] = {}
-    for staff_id, name, building_of, started_at in await session.execute(
-        select(Visit.staff_id, Area.name, Area.building_id, Visit.started_at)
+    scans = await session.execute(
+        select(
+            Visit.staff_id,
+            Area.name,
+            Area.building_id,
+            Visit.started_at,
+            ChangeEvent.changes,
+        )
         .join(ShiftAssignment, ShiftAssignment.id == Visit.shift_assignment_id)
         .join(Area, Area.id == Visit.area_id)
+        .outerjoin(ChangeEvent, rhythm.sent_late_event())
         .where(*this_shift)
         .order_by(Visit.started_at)
-    ):
+    )
+    for staff_id, name, building_of, started_at, changes in scans:
         heard.add(staff_id)
-        if scope is None or building_of in scope:
-            last_scan[staff_id] = (name, started_at)
+        if scope is not None and building_of not in scope:
+            continue
+        scanned = rhythm.scan_made(started_at, changes)
+        if staff_id not in last_scan or scanned >= last_scan[staff_id][1]:
+            last_scan[staff_id] = (name, scanned)
     for model in (ShiftClockIn, Problem):
         column = (
             ShiftClockIn.staff_id

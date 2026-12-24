@@ -58,7 +58,10 @@ async function renderPage({
 } = {}) {
   queries.getJanitorialAccess.mockResolvedValue(access);
   queries.getJanitorialCatalogue.mockResolvedValue(catalogue);
-  queries.getJanitorialShiftBoard.mockResolvedValue({ patterns });
+  queries.getJanitorialShiftBoard.mockResolvedValue({
+    assignments: [],
+    patterns,
+  });
   queries.getJanitorialShiftOverview.mockResolvedValue(overview(areas));
   render(
     await JanitorBuildingTodayPage({

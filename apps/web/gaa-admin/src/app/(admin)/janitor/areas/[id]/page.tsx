@@ -30,7 +30,7 @@ import {
   getJanitorialCatalogue,
   getJanitorialShiftOverview,
 } from "@/db/janitorial/queries";
-import { getShiftPatterns } from "@/db/janitorial/today";
+import { getShiftPlan } from "@/db/janitorial/today";
 import { env } from "@/env";
 import {
   APPA_LEVEL_LABELS,
@@ -321,8 +321,8 @@ async function readToday(
   now: string
 ) {
   if (!site) return null;
-  const patterns = await getShiftPatterns(site, now);
-  const run = chosenRun(patterns, shiftsAround(patterns, now), asked, now);
+  const plan = await getShiftPlan(site, now);
+  const run = chosenRun(plan.patterns, shiftsAround(plan, now), asked, now);
   if (!run) return null;
   const { areas } = await getJanitorialShiftOverview({
     buildingId,

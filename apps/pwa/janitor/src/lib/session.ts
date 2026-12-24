@@ -97,7 +97,9 @@ export class JanitorSession {
   private readonly storage: SessionStorageLike | null;
   private readonly now: () => number;
   private readonly listeners = new Set<(reason: EndReason) => void>();
-  private readonly replaced = new Set<(person: Person) => void>();
+  private readonly replaced = new Set<
+    (person: Person, before: Person) => void
+  >();
   private token: string | null;
   private access: AccessToken | null = null;
   private signedIn: Person | null = null;
@@ -200,7 +202,7 @@ export class JanitorSession {
    * Called when a renewal answers for somebody else: they signed in in another
    * window of this phone, and both windows now hold their session.
    */
-  onReplaced(listener: (person: Person) => void): () => void {
+  onReplaced(listener: (person: Person, before: Person) => void): () => void {
     this.replaced.add(listener);
     return () => {
       this.replaced.delete(listener);
@@ -369,7 +371,7 @@ export class JanitorSession {
     this.adopt(login);
     if (before !== null && this.signedIn && this.signedIn.id !== before.id) {
       for (const listener of this.replaced) {
-        listener(this.signedIn);
+        listener(this.signedIn, before);
       }
     }
   }

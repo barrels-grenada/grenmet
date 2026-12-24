@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -260,6 +261,20 @@ describe("due times", () => {
     expect(document.body.textContent).not.toMatch(RE_JUDGED);
   });
 
+  it("does not go back to a finished area by its old time when the list fails", async () => {
+    const early = list("2026-12-10T14:00:00Z", "2026-12-10T17:00:00Z");
+    let failing = false;
+    server({ [SHIFTS]: () => (failing ? json(503, {}) : early()) });
+    setup();
+    await scan();
+    await screen.findByRole("heading", { name: "You are in Washroom 1" });
+    failing = true;
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
+    const card = (await screen.findByText("Go here next")).parentElement;
+    expect(card).toHaveTextContent("Lobby");
+    expect(screen.queryByText("Go here again")).toBeNull();
+  });
+
   it("does not say all done while a next round is to come", async () => {
     server({
       [SHIFTS]: () =>
@@ -340,6 +355,40 @@ describe("one area, with signal", () => {
     expect(screen.getByText("Done 6:20 am")).toBeInTheDocument();
     await scan();
     await waitFor(() => expect(seen.keys.size).toBe(2));
+  });
+
+  it("does not let an old answer open a finished visit again", async () => {
+    // The first recovery after a 409 answers last, with the visit still open.
+    const old = Promise.withResolvers<Response>();
+    const open = () => json(200, [visit(null)]);
+    const lists = [json(200, []), old.promise];
+    let finished = false;
+    let starts = 0;
+    const { spy } = server({
+      [START]: () => {
+        starts += 1;
+        return json(409, { detail: "x" });
+      },
+      [VISITS]: () =>
+        lists.shift() ??
+        (finished ? json(200, [visit("2026-12-10T10:20:00Z")]) : open()),
+    });
+    setup();
+    await scan();
+    await waitFor(() => expect(countCalls(spy, VISITS)).toBe(2));
+    // Back, and the same label again: this answer is quick.
+    fireEvent.click(screen.getByRole("button", { name: "Back to Today" }));
+    await scan();
+    fireEvent.click(await screen.findByRole("button", { name: "Done here" }));
+    finished = true;
+    await screen.findByText("Washroom 1 is done.");
+    await act(async () => {
+      old.resolve(open());
+      await old.promise;
+    });
+    expect(screen.queryByText(RE_IN_AREA)).toBeNull();
+    await scan();
+    await waitFor(() => expect(starts).toBe(3));
   });
 
   it("goes back to the area it was in, from its card and from a second scan", async () => {
@@ -461,6 +510,31 @@ describe("one area, with no signal", () => {
     await waitFor(() => expect(countCalls(spy, VISITS)).toBe(2));
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Done here" })).toBeNull();
+  });
+
+  it("does not show an answer to somebody else's work", async () => {
+    server();
+    const { queue } = setup();
+    await screen.findByText("Go here next");
+    const session = new JanitorSession({ origin: ORIGIN, storage: null });
+    const login = loginBody({});
+    const other = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+    session.adopt(parseLogin({ ...login, user: { ...login.user, id: other } }));
+    const send = workSender(session, memoryPhotos());
+    const sent = await act(() =>
+      send({
+        key: "k",
+        kind: "scan",
+        ownerId: other,
+        payload: { qrToken: "v1.a7.sig", type: "scan" },
+        status: "pending",
+        storedAt: NOW().toISOString(),
+      })
+    );
+    expect(sent).toEqual({ outcome: "sent" });
+    expect(queue.list()).toEqual([]);
+    expect(screen.queryByText(RE_IN_AREA)).toBeNull();
+    expect(screen.getByText("Go here next")).toBeInTheDocument();
   });
 
   it("finishes the visit its own scan became, with no list to say so", async () => {

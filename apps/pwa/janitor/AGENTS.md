@@ -61,6 +61,8 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     person who made the work (the kit's `callerFor` and `ownedSender`). A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
     refused, purged at app start; Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.
+  - **Another person signed in** in a second window (`replaced-screen.tsx`, `onReplaced`): the first person's screens close at
+    the next renewal. "Go on" as the new person deletes the first one's waiting work, and says how much; signing them out keeps it.
   - **Clock in:** per shift, online only, from 15 minutes before the start to 30 after the end; the key stays in memory
     until answered; a 200 duplicate or 409 reads "You are clocked in".
   - **Photos** (#2893): `GET /me/photo-upload` on each refresh; not `ready` hides every photo control.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { overview, overviewArea, shiftBoard } from "./test-fixtures";
+import type { ShiftPlan } from "./today";
 import {
   areaFacts,
   areaHref,
@@ -55,9 +56,29 @@ const told = (runs: ReturnType<typeof shiftsAround>, now: string) =>
     (run) => `${run.name} ${run.workDate} ${plain(shiftTiming(run, now))}`
   );
 
+const around = (
+  patterns: ShiftPlan["patterns"],
+  now: string,
+  assignments: ShiftPlan["assignments"] = []
+) => shiftsAround({ assignments, patterns }, now);
+
 describe("shiftsAround", () => {
+  it("keeps a retired shift on the dates somebody is planned on it", () => {
+    const retired = { ...morning, active: false };
+    const [row] = shiftBoard.assignments;
+    if (!row) throw new Error("the board needs an assignment");
+    const planned = { ...row, shiftPatternId: retired.id };
+    const today = { ...planned, workDate: "2027-01-12" };
+    expect(told(around([retired], NOW, [today]), NOW)).toEqual([
+      "Morning 2027-01-12 now until 2:00 pm",
+    ]);
+    expect(around([retired], NOW, [{ ...today, status: "cancelled" }])).toEqual(
+      []
+    );
+  });
+
   it("gives the last, the running and the next shift", () => {
-    expect(told(shiftsAround(three, NOW), NOW)).toEqual([
+    expect(told(around(three, NOW), NOW)).toEqual([
       "Night 2027-01-11 ended 6:00 am",
       "Morning 2027-01-12 now until 2:00 pm",
       "Evening 2027-01-12 from 2:00 pm",
@@ -66,7 +87,7 @@ describe("shiftsAround", () => {
 
   it("keeps a night shift on its own date past midnight", () => {
     const now = "2027-01-13T05:00:00Z"; // 1:00 am
-    expect(told(shiftsAround(three, now), now)).toEqual([
+    expect(told(around(three, now), now)).toEqual([
       "Evening 2027-01-12 ended yesterday 10:00 pm",
       "Night 2027-01-12 now until 6:00 am",
       "Morning 2027-01-13 from 6:00 am",
@@ -82,7 +103,7 @@ describe("shiftsAround", () => {
       name: "Day",
       startsAt: "08:00",
     };
-    expect(told(shiftsAround([...three, day], now), now)).toEqual([
+    expect(told(around([...three, day], now), now)).toEqual([
       "Morning 2027-01-12 ended 2:00 pm",
       "Day 2027-01-12 now until 4:00 pm",
       "Evening 2027-01-12 now until 10:00 pm",
@@ -92,17 +113,17 @@ describe("shiftsAround", () => {
 
   it("knows tomorrow, leaves out retired shifts and needs none", () => {
     const now = "2027-01-12T19:00:00Z"; // 3:00 pm
-    const runs = shiftsAround([morning, { ...evening, active: false }], now);
+    const runs = around([morning, { ...evening, active: false }], now);
     expect(told(runs, now)).toEqual([
       "Morning 2027-01-12 ended 2:00 pm",
       "Morning 2027-01-13 from tomorrow 6:00 am",
     ]);
-    expect(shiftsAround([], now)).toEqual([]);
+    expect(around([], now)).toEqual([]);
   });
 
   it("finds last night's shift the evening after, when it is the only one", () => {
     const now = "2027-01-14T05:00:00Z"; // 1:00 am, the 14th
-    const [last] = shiftsAround([{ ...night, startsAt: "23:00" }], now).filter(
+    const [last] = around([{ ...night, startsAt: "23:00" }], now).filter(
       (run) => run.phase === "ended"
     );
     expect(last?.workDate).toBe("2027-01-12");

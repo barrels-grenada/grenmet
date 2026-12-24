@@ -1,20 +1,32 @@
 // @vitest-environment jsdom
+import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MyReports } from "@/components/my-reports";
 import type { ReportView } from "@/lib/reports";
 import { JanitorSession, parseLogin } from "@/lib/session";
-import { json, loginBody, ORIGIN, routeFetch } from "@/test/janitor-fetch";
+import type { WorkPayload } from "@/lib/work-queue";
+import { workStore } from "@/lib/work-queue";
+import {
+  countCalls,
+  json,
+  loginBody,
+  ORIGIN,
+  routeFetch,
+} from "@/test/janitor-fetch";
 
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 const LIST = "GET /api/v1/janitorial/me/problems";
+const OWNER = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
 const NOW = () => new Date("2026-12-10T16:00:00Z");
 const RE_NONE = /You have not reported anything/u;
 const RE_TRY = /Try again/u;
@@ -77,10 +89,44 @@ function session(): JanitorSession {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 describe("My reports", () => {
+  it("keeps the newer list when the first answer comes last", async () => {
+    const first = Promise.withResolvers<Response>();
+    const answers = [first.promise, Promise.resolve(json(200, [report]))];
+    const spy = routeFetch({
+      [LIST]: () => answers.shift() ?? json(200, []),
+      [`${LIST.replace("GET", "POST")}`]: () => json(201, report),
+    });
+    const queue = createWorkOutbox<WorkPayload>({
+      ownerId: OWNER,
+      send: () => Promise.resolve({ outcome: "sent" }),
+      store: workStore(OWNER, null),
+    });
+    const payload: WorkPayload = {
+      areaId: 8,
+      areaName: "Lobby",
+      category: "spill",
+      description: "",
+      type: "report",
+    };
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    await queue.enqueue("report", payload);
+    render(<MyReports now={NOW} queue={queue} session={session()} />);
+    await waitFor(() => expect(countCalls(spy, LIST)).toBe(1));
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true);
+    await act(() => queue.flush());
+    expect(await screen.findByText("Water on the floor")).toBeInTheDocument();
+    await act(async () => {
+      first.resolve(json(200, []));
+      await first.promise;
+    });
+    expect(screen.getByText("Water on the floor")).toBeInTheDocument();
+  });
+
   it("lists what is not sorted first, then the sorted ones with their time", async () => {
     // The server's order must not matter.
     routeFetch({ [LIST]: () => json(200, [sorted, report]) });

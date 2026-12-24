@@ -14,7 +14,7 @@ import {
   getJanitorialCatalogue,
   getJanitorialShiftOverview,
 } from "@/db/janitorial/queries";
-import { getShiftPatterns } from "@/db/janitorial/today";
+import { getShiftPlan } from "@/db/janitorial/today";
 import type { AreaStatus, ShiftRun } from "@/lib/janitorial/today";
 import {
   buildingHref,
@@ -71,9 +71,9 @@ export default async function JanitorBuildingTodayPage({
   const building = buildings.find((value) => value.id === buildingId);
   const site = sites.find((value) => value.id === building?.siteId);
   if (!(building && site)) notFound();
-  const patterns = await getShiftPatterns(site.code, now);
-  const runs = shiftsAround(patterns, now);
-  const run = chosenRun(patterns, runs, await searchParams, now);
+  const plan = await getShiftPlan(site.code, now);
+  const runs = shiftsAround(plan, now);
+  const run = chosenRun(plan.patterns, runs, await searchParams, now);
   const overview = run
     ? await getJanitorialShiftOverview({
         buildingId,

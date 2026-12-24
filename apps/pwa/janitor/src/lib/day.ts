@@ -139,14 +139,28 @@ export function relevantDay(
   };
 }
 
-/** The day with what the server answered about one visit. A finished visit stays finished. */
+/**
+ * The day with what the server answered about one visit. A finished visit stays
+ * finished. A visit finished since the list was made has met the area's due time in
+ * it, so that time goes: the next one is the server's to say.
+ */
 export function withVisit(data: TodayData, visit: CleanerVisit): TodayData {
   const known = data.visits.find((item) => item.id === visit.id);
-  if (known?.completedAt && !visit.completedAt) {
+  if (known?.completedAt) {
     return data;
   }
+  const met = (shift: CleanerShift): CleanerShift => ({
+    ...shift,
+    areas: shift.areas.map((area) =>
+      area.id === visit.areaId ? { ...area, dueAt: null } : area
+    ),
+  });
   return {
-    shifts: data.shifts,
+    shifts: visit.completedAt
+      ? data.shifts.map((shift) =>
+          shift.id === visit.shiftAssignmentId ? met(shift) : shift
+        )
+      : data.shifts,
     visits: [visit, ...data.visits.filter((item) => item.id !== visit.id)],
   };
 }

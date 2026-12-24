@@ -250,12 +250,16 @@ const REPORT_REFUSALS: readonly Problem["kind"][] = [
   "forbidden",
 ];
 
-type VisitListener = (visit: CleanerVisit, scanKey: string | null) => void;
+type VisitListener = (
+  visit: CleanerVisit,
+  scanKey: string | null,
+  ownerId: string
+) => void;
 const visitListeners = new Set<VisitListener>();
 
 /**
  * Tells the screens what the server answered about a visit when waiting work went
- * out, with the key of the scan that started it. The list may not load right
+ * out, with the key of the scan that started it and whose work it was. The list may not load right
  * after, and it does not say which scan a visit came from. Returns the stop.
  */
 export function onQueuedVisit(listener: VisitListener): () => void {
@@ -268,11 +272,12 @@ export function onQueuedVisit(listener: VisitListener): () => void {
 /** Passes the answer on, and tells the screens when it holds a visit. */
 function heard(
   outcome: Outcome<CleanerVisit>,
-  scanKey: string | null
+  scanKey: string | null,
+  ownerId: string
 ): Outcome<CleanerVisit> {
   if (outcome.ok) {
     for (const listener of visitListeners) {
-      listener(outcome.value, scanKey);
+      listener(outcome.value, scanKey, ownerId);
     }
   }
   return outcome;
@@ -281,13 +286,18 @@ function heard(
 /** "Done" for a visit this phone knows only by its scan: ask for its id, then finish it. */
 async function finishScannedVisit(
   session: SessionCaller,
-  scan: ScanRef
+  scan: ScanRef,
+  ownerId: string
 ): Promise<WorkResult<WorkPayload>> {
   const visit = await startVisit(session, scan);
   if (!visit.ok) {
     return decide(visit.problem, SCAN_REFUSALS);
   }
-  const outcome = heard(await completeVisit(session, visit.value.id), scan.key);
+  const outcome = heard(
+    await completeVisit(session, visit.value.id),
+    scan.key,
+    ownerId
+  );
   return outcome.ok
     ? { outcome: "sent" }
     : decide(outcome.problem, DONE_REFUSALS);
@@ -318,7 +328,8 @@ export function workSender(
           qrToken: payload.qrToken,
           scannedAt: payload.scannedAt ?? job.storedAt,
         }),
-        job.key
+        job.key,
+        job.ownerId
       );
       return outcome.ok
         ? { outcome: "sent" }
@@ -327,14 +338,15 @@ export function workSender(
     if (payload.type === "complete") {
       const outcome = heard(
         await completeVisit(session, payload.visitId),
-        null
+        null,
+        job.ownerId
       );
       return outcome.ok
         ? { outcome: "sent" }
         : decide(outcome.problem, DONE_REFUSALS);
     }
     if (payload.type === "complete-scan") {
-      return await finishScannedVisit(session, payload.scan);
+      return await finishScannedVisit(session, payload.scan, job.ownerId);
     }
     if (payload.type === "photo") {
       return await sendPhoto(session, photos, payload, new Date());

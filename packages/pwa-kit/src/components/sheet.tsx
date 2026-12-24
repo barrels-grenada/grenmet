@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode, RefObject } from "react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Drawer } from "vaul";
 
 interface SheetProps {
@@ -17,7 +17,8 @@ interface SheetProps {
  * A bottom sheet that behaves like a phone's own: it slides up, follows the
  * finger, and a drag down, a tap outside or Escape closes it. Focus starts in
  * `initialFocus` (or the sheet), stays inside, and goes back to the button
- * that opened it.
+ * that opened it. Vaul and Radix do neither by themselves here: Vaul leaves the
+ * focus behind the sheet, and Radix gives it back only to its own trigger.
  *
  * The children are created afresh on every opening, even one that starts
  * while the sheet is still sliding away, so a half-typed value or an old error
@@ -36,6 +37,8 @@ export function Sheet({
   const titleId = useId();
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(0);
+  const sheet = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
@@ -58,12 +61,18 @@ export function Sheet({
           aria-describedby={undefined}
           aria-labelledby={titleId}
           className="bg-pwa-surface fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex flex-col gap-4 rounded-3xl px-5 pt-3 pb-5 outline-none after:hidden!"
-          onOpenAutoFocus={(event) => {
-            if (initialFocus) {
-              event.preventDefault();
-              initialFocus.current?.focus();
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (opener.current instanceof HTMLElement) {
+              opener.current.focus();
             }
           }}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            opener.current = document.activeElement;
+            (initialFocus?.current ?? sheet.current)?.focus();
+          }}
+          ref={sheet}
         >
           <Drawer.Handle className="bg-pwa-rule! mx-auto h-1.5! w-12! rounded-full" />
           <Drawer.Title className="text-xl font-semibold" id={titleId}>

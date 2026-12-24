@@ -20,7 +20,7 @@ All tables live in the `hr` schema of the main database (main Alembic history).
 - **Terminal punches (ADR-0040):** store only the device user ID and punch time, never biometric data. Every write is made as the employee through `save_attendance`, only after the HR actor passes `timesheet.submit.proxy` and `can_act_on_user`; otherwise the punch is REFUSED and nothing is written.
 - **Document files (#2922, ADR-0091):** new uploads are PDF or images only (`ALLOWED_CONTENT_TYPES`); `STORED_CONTENT_TYPES` also covers Office files filed earlier, for downloads. `documents/sniff.py` checks magic bytes and extension on upload. Download redirects to a presigned `attachment` URL and writes a `download` audit entry (ids only).
 - **Self-read:** `GET /hr/me/employment` and `GET /hr/leave-requests/me` return only the caller's own data, take no user ID and have no superuser shortcut.
-- **One phone number (#2732):** `user.contact_phone` is the only stored number Account and reminders use; other text stays in `user_profile.phone`.
+- **One phone number (#2732):** `user.contact_phone` is the only stored number Account and reminders use; other text stays in `user_profile.phone`, shown only while there is no account number.
 - **Notifications** are declared in `hr/notifications.py` and sent through `notify` in the same transaction. Permission keys (`roster.*`, `timesheet.*`, `leave.*`, `calendar.*`, …) are declared in `src/hr/register.py`; default roles stay in `src/auth/permissions.py`.
 
 ## Ending employment

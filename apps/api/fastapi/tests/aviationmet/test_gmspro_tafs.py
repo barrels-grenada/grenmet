@@ -44,12 +44,13 @@ async def _reader(db: AsyncSession) -> tuple[User, str]:
     return user, org.id
 
 
-async def _begin(db: AsyncSession) -> None:
+async def _begin(db: AsyncSession, *only: str) -> None:
     """Seven hours on: the routine TAF issued for the next start has begun. That start is
     up to six hours and a minute ahead (``_routine_start``), so six would not do."""
     earlier = timedelta(hours=7)
+    moved = update(Taf).where(Taf.id.in_(only)) if only else update(Taf)
     await db.execute(
-        update(Taf).values(
+        moved.values(
             valid_from=Taf.valid_from - earlier, valid_to=Taf.valid_to - earlier
         )
     )
@@ -209,10 +210,11 @@ async def test_another_entitled_organisations_taf_is_not_returned(
     gms = await _world(db_async)
     other = await _world(db_async)
     await _issued(async_client, other, aerodrome="tgpy")
+    await _begin(db_async)
     _issuer_is(monkeypatch, gms)
     assert (await _get(async_client, db_async)).json()["data"] == []
-    await _issued(async_client, gms, aerodrome="tglb")
-    await _begin(db_async)
+    own = await _issued(async_client, gms, aerodrome="tglb")
+    await _begin(db_async, own)
     rows = (await _get(async_client, db_async)).json()["data"]
     assert [r["aerodrome"] for r in rows] == ["TGLB"]
 
@@ -222,6 +224,7 @@ async def test_nothing_is_returned_when_no_issuer_is_configured(
 ) -> None:
     world = await _world(db_async)
     await _issued(async_client, world)
+    await _begin(db_async)
     # The autouse fixture leaves the setting empty: fail closed.
     assert (await _get(async_client, db_async)).json()["data"] == []
 

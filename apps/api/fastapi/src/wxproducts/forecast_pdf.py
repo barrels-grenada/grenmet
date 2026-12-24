@@ -19,7 +19,7 @@ from markupsafe import Markup
 
 from src import advisory_snapshot, sheet_renderers
 from src import weather_units as units
-from src.nhc.schemas import ProductGuidance
+from src.guidance_schemas import ProductGuidance
 from src.product_presentation import conditions as _conditions
 from src.product_presentation import weather_text
 from src.product_values import optional_number, period_values

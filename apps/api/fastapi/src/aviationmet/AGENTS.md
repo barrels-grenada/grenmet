@@ -89,14 +89,16 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. A cancelled TAF that has not ended can be amended, only with
   `amends_cancelled`: the AMD supersedes the CNL and has no `delta`. No expiry job, no integration events.
+- Discard: a draft, or a checked AMD that is `overtaken` (can no longer be issued), by its drafter only.
 - **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left, or
-  everything as typed when a change has no safe place or groups are out of order around a begun FM.
+  everything as typed when a change has no safe place or a group is on the wrong side of a begun FM.
 - **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409
   once a later message for that aerodrome and end of validity was issued, or once a TAF that ends later
-  has begun, cancelled or not. The three take one advisory lock per organisation before any row
+  has begun, cancelled or not. They and discard take one advisory lock per organisation before any row
   (`_one_at_a_time`); keep that order.
 - **In force** (`taf_in_force.py`, the only place that decides it): the begun TAF that ends last, in the version issued last; a CNL there means none. Every `TafPublic` carries its `place`; pages show it and work out nothing. Change `tests/fixtures/taf_in_force.json` first.
 - **Coding findings** (`service_taf.findings_of`, #4102): a draft or checked TAF carries `findings`, what the coding rules say about its text. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
+- **Watch on the TAF in force** (`service_taf_watch.py`, #4102): reads carry `report_check` for the TAF whose `place` is `in_force`: how the newest METAR or SPECI of the last 90 minutes (`src.aerodrome_reports`, never a new fetch) differs from it, by `iwxxm/taf_watch.py`. Advice only: it sends and stores nothing. No answer within 2.5 s reads as "no report", what cannot be read as `not_compared`, never as a failed request.
 - **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification; no author, checker or issuer leaves the module.
 - **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`): built on request from `issued_text` with `src/iwxxm`; never stored, never sent.
 - How amendments, the text form and IWXXM work: `docs/api/aviationmet-reference.md`, "TAF desk".

@@ -528,7 +528,7 @@ async def test_database_refuses_unsigned_drafts_and_unchecked_issues(
 def test_transition_table_has_no_way_back() -> None:
     table = transitions.TAF_TRANSITIONS
     assert table["draft"] == {"checked", "discarded"}
-    assert table["checked"] == {"issued"}
+    assert table["checked"] == {"issued", "discarded"}
     assert table["issued"] == {"cancelled", "superseded"}
     for terminal in ("cancelled", "superseded", "discarded"):
         assert table[terminal] == frozenset()

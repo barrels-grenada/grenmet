@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { DatePicker } from "@/components/document/date-picker";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { CoApproverPicker } from "@/components/hr/co-approver-picker";
+import { SHIFT_EXCHANGE_LABELS } from "@/components/hr/field-labels";
 import { FormActionBar } from "@/components/hr/form-action-bar";
 import { HrFormDesk } from "@/components/hr/hr-form-desk";
 import { downloadHrPdf, HrPdfPreview } from "@/components/hr/hr-pdf-preview";
@@ -199,7 +200,7 @@ export function ShiftExchangeEditor() {
       });
     } catch (error) {
       reportError(error, "hr-exchange-pdf");
-      toast.error(hrApiErrorMessage(error));
+      toast.error(hrApiErrorMessage(error, { labels: SHIFT_EXCHANGE_LABELS }));
     }
   }
 
@@ -305,7 +306,9 @@ export function ShiftExchangeEditor() {
       await refreshMyRequests();
     } catch (error) {
       reportError(error, "hr-exchange");
-      const detail = hrApiErrorMessage(error);
+      const detail = hrApiErrorMessage(error, {
+        labels: SHIFT_EXCHANGE_LABELS,
+      });
       toast.error(`${asDraft ? "Save" : "Submission"} failed: ${detail}`);
     } finally {
       setPendingAction(null);

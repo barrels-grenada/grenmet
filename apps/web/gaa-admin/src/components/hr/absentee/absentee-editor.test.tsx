@@ -288,6 +288,32 @@ describe("AbsenteeEditor (wired)", () => {
     );
   });
 
+  it("names a refused value as the form does", async () => {
+    server.use(
+      http.post(`${BASE}/api/v1/hr/absentee-reports`, () =>
+        HttpResponse.json(
+          {
+            detail: "Validation error",
+            errors: [{ loc: ["body", "absence_start_time"], msg: "Use HH:MM" }],
+          },
+          { status: 422 }
+        )
+      )
+    );
+    const user = userEvent.setup();
+    wrap(<AbsenteeEditor />);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Sign & submit" })
+      ).toBeEnabled()
+    );
+    await user.type(screen.getByLabelText("Reason(s) — details"), "Sick");
+    await user.click(screen.getByRole("button", { name: "Sign & submit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Absence from: Use HH:MM"
+    );
+  });
+
   it("submits a filled report to HR with the mapped payload", async () => {
     const posted: unknown[] = [];
     server.use(

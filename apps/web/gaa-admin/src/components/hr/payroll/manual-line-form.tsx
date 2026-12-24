@@ -15,6 +15,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { PAY_LINE_LABELS } from "@/components/hr/field-labels";
 import { isPayrollQuery } from "./payroll-format";
 
 /** Lines entered by hand: call-out, and overtime until the roster rules land. */
@@ -75,7 +76,7 @@ export function ManualLineForm({
       setQuantity("1");
       toast.success("Line added");
     } catch (error) {
-      setProblem(hrApiErrorMessage(error));
+      setProblem(hrApiErrorMessage(error, { labels: PAY_LINE_LABELS }));
     }
   }
 

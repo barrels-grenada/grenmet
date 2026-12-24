@@ -41,6 +41,7 @@ import { toast } from "sonner";
 import { rosterLabel } from "@/lib/people";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";
+import { DEVICE_LABELS } from "../field-labels";
 import { errorStatus, invalidateAfterTerminalChange } from "./terminal-format";
 
 const DEVICE_ID = /^\S{1,32}$/u;
@@ -51,7 +52,7 @@ function addError(error: unknown): string {
   if (status === 403)
     return "You cannot link device IDs for this person. You need roster management in the department and permission to record attendance on their behalf.";
   if (status === 400 || status === 409 || status === 422)
-    return hrApiErrorMessage(error);
+    return hrApiErrorMessage(error, { labels: DEVICE_LABELS });
   return "The device ID was not linked. Try again.";
 }
 

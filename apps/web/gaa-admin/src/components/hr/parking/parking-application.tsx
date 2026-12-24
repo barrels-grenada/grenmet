@@ -22,6 +22,7 @@ import { useId, useState } from "react";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { CoApproverPicker } from "@/components/hr/co-approver-picker";
 import { grenadaToday } from "@/components/hr/expiry";
+import { PARKING_LABELS } from "@/components/hr/field-labels";
 import { HrFormDesk } from "@/components/hr/hr-form-desk";
 import { downloadHrPdf, HrPdfPreview } from "@/components/hr/hr-pdf-preview";
 import { Pager } from "@/components/hr/pager";
@@ -194,7 +195,7 @@ export function ParkingApplication() {
       await refresh();
     } catch (caught) {
       reportError(caught, "hr-parking-save");
-      setError(hrApiErrorMessage(caught));
+      setError(hrApiErrorMessage(caught, { labels: PARKING_LABELS }));
     } finally {
       setBusy(false);
     }
@@ -221,7 +222,7 @@ export function ParkingApplication() {
       await refresh();
     } catch (caught) {
       reportError(caught, "hr-parking-issue");
-      setError(hrApiErrorMessage(caught));
+      setError(hrApiErrorMessage(caught, { labels: PARKING_LABELS }));
     } finally {
       setBusy(false);
     }
@@ -452,7 +453,9 @@ export function ParkingApplication() {
                       ),
                     }).catch((caught: unknown) => {
                       reportError(caught, "hr-parking-pdf");
-                      setError(hrApiErrorMessage(caught));
+                      setError(
+                        hrApiErrorMessage(caught, { labels: PARKING_LABELS })
+                      );
                     });
                   }}
                   type="button"

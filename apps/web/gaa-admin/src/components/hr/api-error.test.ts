@@ -11,7 +11,7 @@ describe("refused before anything was sent", () => {
     expect(parsed.success).toBe(false);
     if (!parsed.success)
       expect(hrApiErrorMessage(parsed.error)).toBe(
-        "Nothing was sent. Check the employee number."
+        "Nothing was sent. Check this field: Employee number."
       );
   });
 });
@@ -46,9 +46,30 @@ describe("HR API error messages", () => {
       },
     });
     expect(result).toBe(
-      "absence start time: Use HH:MM; notes: Must be shorter than 1000 characters"
+      "Absence start time: Use HH:MM; Notes: Must be shorter than 1000 characters"
     );
     expect(result).not.toContain("private");
+  });
+
+  it("names a field as the form does and drops the API's own prefix", () => {
+    expect(
+      hrApiErrorMessage(
+        {
+          data: {
+            detail: "Validation error",
+            errors: [
+              {
+                loc: ["body", "entries", 1, "arrival_time"],
+                msg: "Use HH:MM",
+              },
+              { loc: ["body"], msg: "Value error, Choose one person" },
+            ],
+          },
+          status: 422,
+        },
+        { labels: { arrival_time: "Arrival" } }
+      )
+    ).toBe("Arrival (entry 2): Use HH:MM; Choose one person");
   });
 
   it("handles malformed validation data and network failures", () => {
@@ -109,6 +130,6 @@ describe("HR API error messages", () => {
           errors: [{ loc: ["body", "start_date"], msg: "Use a valid date" }],
         },
       })
-    ).toBe("start date: Use a valid date");
+    ).toBe("Start date: Use a valid date");
   });
 });

@@ -7,6 +7,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { fieldLabel } from "@barrelsgd/ui/lib/field-label";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ZodError } from "zod";
@@ -69,7 +70,7 @@ function whyNotSaved(error: unknown): string | null {
     return error.issues
       .map(
         ({ message, path }) =>
-          `${path.join(" ").replaceAll("_", " ")}: ${message}`
+          `${fieldLabel(path)?.label ?? "The form"}: ${message}`
       )
       .join("; ");
   }

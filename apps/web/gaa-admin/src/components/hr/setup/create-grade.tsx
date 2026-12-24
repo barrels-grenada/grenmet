@@ -14,6 +14,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useEffect, useId, useState } from "react";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { GRADE_LABELS } from "@/components/hr/field-labels";
 import { reportError } from "@/lib/report-error";
 import { saveGrade } from "./setup-api";
 
@@ -69,7 +70,7 @@ export function CreateGrade({
               setOpen(false);
             } catch (error) {
               reportError(error, "hr-grade-create");
-              setMessage(hrApiErrorMessage(error));
+              setMessage(hrApiErrorMessage(error, { labels: GRADE_LABELS }));
             } finally {
               setBusy(false);
             }

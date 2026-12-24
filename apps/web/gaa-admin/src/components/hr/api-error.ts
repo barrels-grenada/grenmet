@@ -1,3 +1,5 @@
+import type { FieldLabels } from "@barrelsgd/ui/lib/field-label";
+import { fieldLabel } from "@barrelsgd/ui/lib/field-label";
 import { notSentMessage } from "@barrelsgd/ui/lib/not-sent";
 import { ZodError } from "zod";
 
@@ -6,6 +8,9 @@ const NO_ANSWER =
   "The server did not answer. Check whether it was saved before you try again.";
 const NO_ANSWER_TO_A_READING =
   "The server did not answer. Try again in a minute.";
+
+/** An API from before this release still puts it in front of its own sentences. */
+const PYDANTIC_PREFIX = /^Value error, /u;
 
 /** The error of a call that only reads, such as a PDF, says so itself. */
 function isReading(error: unknown): boolean {
@@ -21,11 +26,14 @@ function isReading(error: unknown): boolean {
  * Keep the API's validation reason visible for a refusal (4xx), instead of showing only
  * HTTP 400. A server error or a failed connection gets one fixed sentence: the message of
  * the exception can carry an address. After a change it says to check first; `reading` is
- * for a call that changes nothing.
+ * for a call that changes nothing. `labels` are the form's own names of its fields.
  */
 export function hrApiErrorMessage(
   error: unknown,
-  { reading = isReading(error) }: { reading?: boolean } = {}
+  {
+    labels,
+    reading = isReading(error),
+  }: { labels?: FieldLabels; reading?: boolean } = {}
 ): string {
   const noAnswer = reading ? NO_ANSWER_TO_A_READING : NO_ANSWER;
   // A press without a signal never left, and it says so itself.
@@ -33,9 +41,9 @@ export function hrApiErrorMessage(
   if (notSent) return notSent;
   // Refused before anything was sent: the form says what to check.
   if (error instanceof ZodError) {
-    const field = error.issues[0]?.path.join(" ").replaceAll("_", " ");
+    const field = fieldLabel(error.issues[0]?.path, labels);
     return field
-      ? `Nothing was sent. Check the ${field}.`
+      ? `Nothing was sent. Check this field: ${field.label}.`
       : "Nothing was sent. Check the form.";
   }
   const status =
@@ -74,16 +82,9 @@ export function hrApiErrorMessage(
           )
         )
           return [];
-        const field =
-          "loc" in item && Array.isArray(item.loc)
-            ? item.loc
-                .filter(
-                  (part: unknown) => typeof part === "string" && part !== "body"
-                )
-                .join(" ")
-                .replaceAll("_", " ")
-            : "";
-        return [`${field ? `${field}: ` : ""}${item.msg}`];
+        const field = fieldLabel("loc" in item ? item.loc : null, labels);
+        const text = item.msg.replace(PYDANTIC_PREFIX, "");
+        return [field ? `${field.label}: ${text}` : text];
       });
       if (messages.length) return messages.join("; ");
     }

@@ -13,6 +13,11 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import {
+  GRADE_LABELS,
+  LEAVE_BALANCE_LABELS,
+  STAFF_LABELS,
+} from "@/components/hr/field-labels";
 import { OrganisationChart } from "@/components/hr/setup/organisation-chart";
 import { AccountActivation } from "@/components/users/account-activation";
 import { CreateAccountDialog } from "@/components/users/create-account-dialog";
@@ -223,7 +228,7 @@ function StaffEditor({
               setRevision((current) => current + 1);
             }
           } catch (error) {
-            setMessage(hrApiErrorMessage(error));
+            setMessage(hrApiErrorMessage(error, { labels: STAFF_LABELS }));
             // Somebody changed the person after this page was read: read it again.
             // What is typed stays, because each field has its stored value as its key.
             if (isConflict(error)) void readPerson();
@@ -463,7 +468,9 @@ function BalanceEditor({ userId }: { userId: string }) {
           });
           setMessage(result.message ?? "Saved");
         } catch (error) {
-          setMessage(hrApiErrorMessage(error));
+          setMessage(
+            hrApiErrorMessage(error, { labels: LEAVE_BALANCE_LABELS })
+          );
         } finally {
           setBusy(false);
         }
@@ -556,7 +563,7 @@ function GradeEditor({
           );
           onSaved();
         } catch (error) {
-          setMessage(hrApiErrorMessage(error));
+          setMessage(hrApiErrorMessage(error, { labels: GRADE_LABELS }));
         }
       }}
     >

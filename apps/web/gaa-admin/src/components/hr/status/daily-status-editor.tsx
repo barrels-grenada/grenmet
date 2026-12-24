@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import { DatePicker } from "@/components/document/date-picker";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { CoApproverPicker } from "@/components/hr/co-approver-picker";
+import { DAILY_STATUS_LABELS } from "@/components/hr/field-labels";
 import { FormActionBar } from "@/components/hr/form-action-bar";
 import { HrFormDesk } from "@/components/hr/hr-form-desk";
 import { downloadHrPdf, HrPdfPreview } from "@/components/hr/hr-pdf-preview";
@@ -242,7 +243,7 @@ export function DailyStatusEditor() {
       });
     } catch (error) {
       reportError(error, "hr-status-download");
-      toast.error(hrApiErrorMessage(error));
+      toast.error(hrApiErrorMessage(error, { labels: DAILY_STATUS_LABELS }));
     }
   }
 
@@ -333,7 +334,7 @@ export function DailyStatusEditor() {
       await refreshMyReports();
     } catch (error) {
       reportError(error, "hr-status-submit");
-      const detail = hrApiErrorMessage(error);
+      const detail = hrApiErrorMessage(error, { labels: DAILY_STATUS_LABELS });
       setValidationError(detail);
       toast.error(`${asDraft ? "Save" : "Submission"} failed: ${detail}`);
     } finally {

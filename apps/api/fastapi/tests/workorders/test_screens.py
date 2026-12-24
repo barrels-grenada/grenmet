@@ -1,6 +1,8 @@
 """What the screens need: order, history, phone times, photos of the fault, counts."""
 
+import asyncio
 import io
+import threading
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -8,10 +10,11 @@ from typing import Any
 import httpx
 import pytest
 from PIL import Image
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
+from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
 from src.integration_events import EventCatalogue
 from src.models import BaseModel
@@ -19,7 +22,8 @@ from src.storage import service as storage
 from src.storage import uploads
 from src.storage.models import OrgUpload
 from src.utils.datetime import utc_now
-from src.workorders.models import WorkOrder, WorkOrderEvent
+from src.workorders import service
+from src.workorders.models import WorkOrder, WorkOrderEvent, WorkOrderLine
 from src.workorders.register import DOMAIN
 from tests.incidents.test_attachments_and_links import _upload
 from tests.organisations.support import headers_for
@@ -474,6 +478,137 @@ async def test_photos_of_the_fault_are_copied_and_only_the_senders_own(
     assert (
         await async_client.get(original, headers=w.headers(w.officer))
     ).status_code == 404
+
+
+async def _one_photo(
+    db: AsyncSession, w: World, store: FakeStore
+) -> tuple[str, uuid.UUID]:
+    """An order with one photo to copy: the order's id and the id of the message."""
+    good = await _upload(
+        db, w.org, w.owner, app="inspections", purpose="inspection-photo"
+    )
+    order = await _from_finding(db, w, uuid.uuid4().hex, photo_ids=[str(good)])
+    order_id = order.id
+    message = await db.scalar(
+        select(outbox.Outbox.id).where(
+            outbox.Outbox.topic == COPY, outbox.Outbox.organisation_id == w.org
+        )
+    )
+    assert message is not None
+    assert store.objects == {}
+    return order_id, message
+
+
+async def test_a_line_can_be_hidden_while_its_photo_is_copied(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    order_id, message_id = await _one_photo(db_async, w, store)
+    officer = w.officer.id
+    copying, hidden = threading.Event(), threading.Event()
+    read = store.get_object
+
+    def slow(key: str) -> bytes | None:
+        copying.set()
+        assert hidden.wait(20), "the line stayed locked during the copy"
+        return read(key)
+
+    monkeypatch.setattr(store, "get_object", slow)
+
+    async def hide() -> None:
+        assert await asyncio.to_thread(copying.wait, 20)
+        async with async_session_factory() as other:
+            await other.execute(text("SET lock_timeout = '3s'"))
+            line = await other.scalar(
+                select(WorkOrderLine).where(WorkOrderLine.order_id == order_id)
+            )
+            assert line is not None
+            await service.hide_line(
+                other, w.org, order_id, line.id, officer, "Wrong photo"
+            )
+            await other.commit()
+        hidden.set()
+
+    await asyncio.gather(outbox.drain(db_async, only_topics=[COPY]), hide())
+    line = await db_async.scalar(
+        select(WorkOrderLine)
+        .where(WorkOrderLine.order_id == order_id)
+        .execution_options(populate_existing=True)
+    )
+    assert line is not None
+    # The copy's id is the message's id, so a repeat writes the same object.
+    assert (line.file_id, line.hidden_file_id) == (None, message_id)
+    link = await async_client.get(
+        f"/api/v1/storage/files/{message_id}", headers=w.headers(w.officer)
+    )
+    assert link.status_code == 404
+
+
+async def test_a_copy_that_runs_twice_leaves_one_object(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    order_id, message_id = await _one_photo(db_async, w, store)
+    # A failed delivery rolls back, which expires every loaded row.
+    path, headers = f"{API}/orders/{order_id}", w.headers()
+    write, writes = store.put_object, []
+
+    def stored_then_lost(key: str, data: bytes, **more: Any) -> None:
+        write(key, data, **more)
+        writes.append(key)
+        if len(writes) == 1:
+            raise RuntimeError("the answer was lost")
+
+    monkeypatch.setattr(store, "put_object", stored_then_lost)
+    later = utc_now()
+    for _ in range(3):
+        await outbox.drain(db_async, only_topics=[COPY], now=later)
+        later += timedelta(hours=2)
+    assert len(writes) == 2
+    row = await _ok(await async_client.get(path, headers=headers))
+    assert row["lines"][0]["file_id"] == str(message_id)
+    copy = await db_async.get(OrgUpload, message_id)
+    assert copy is not None
+    assert set(store.objects) == {copy.object_key}
+
+
+@pytest.mark.parametrize("slow_call", ["get_object", "put_object"])
+async def test_a_copy_that_takes_too_long_is_tried_again_later(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+    slow_call: str,
+) -> None:
+    w = await world(db_async, async_client)
+    order_id, message_id = await _one_photo(db_async, w, store)
+    # A failed delivery rolls back, which expires every loaded row.
+    path, headers = f"{API}/orders/{order_id}", w.headers()
+    done = threading.Event()
+    with monkeypatch.context() as slow:
+        slow.setattr(uploads, "COPY_CALL_SECONDS", 0.05)
+        slow.setattr(store, slow_call, lambda *_args, **_more: done.wait(20))
+        try:
+            await outbox.drain(db_async, only_topics=[COPY])
+            assert not done.is_set()
+        finally:
+            done.set()
+    message = await db_async.get(outbox.Outbox, message_id, populate_existing=True)
+    assert message is not None
+    assert (message.status, message.attempts, message.last_error) == (
+        "pending",
+        1,
+        "TimeoutError",
+    )
+    await outbox.drain(db_async, only_topics=[COPY], now=utc_now() + timedelta(hours=2))
+    row = await _ok(await async_client.get(path, headers=headers))
+    assert row["lines"][0]["file_id"] == str(message_id)
 
 
 async def test_a_failing_store_leaves_the_order_with_photo_missing(

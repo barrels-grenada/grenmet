@@ -8,7 +8,7 @@ each photo is its own outbox message, and one that fails says "photo missing".
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
@@ -44,43 +44,50 @@ async def request_copies(
         )
 
 
-async def _waiting_line(
-    session: AsyncSession, message: outbox.OutboxMessage
-) -> WorkOrderLine | None:
-    line: WorkOrderLine | None = await session.scalar(
+def _waiting(message: outbox.OutboxMessage) -> Select[tuple[WorkOrderLine]]:
+    return (
         select(WorkOrderLine)
         .where(
             WorkOrderLine.id == message.payload["line_id"],
             WorkOrderLine.organisation_id == message.organisation_id,
             WorkOrderLine.file_id.is_(None),
-            WorkOrderLine.hidden_at.is_(None),
+            WorkOrderLine.hidden_file_id.is_(None),
         )
-        .with_for_update()
         .execution_options(populate_existing=True)
     )
-    return line
 
 
 async def _mark_missing(
     session: AsyncSession, message: outbox.OutboxMessage, _error: Exception
 ) -> None:
-    line = await _waiting_line(session, message)
-    if line is not None:
+    line = await session.scalar(_waiting(message).with_for_update())
+    if line is not None and line.hidden_at is None:
         line.photo_missing = True
         await session.flush()
 
 
 @outbox.handler(COPY_TOPIC, on_dead=_mark_missing)
 async def copy_photo(session: AsyncSession, message: outbox.OutboxMessage) -> None:
-    line = await _waiting_line(session, message)
-    if line is None or line.source_file_id is None:
+    """The line is locked only to write the result: storage may take minutes, and
+    people work on the order meanwhile."""
+    line = await session.scalar(_waiting(message))
+    if line is None or line.hidden_at is not None or line.source_file_id is None:
         return
-    line.file_id = await uploads.copy_to_purpose(
+    copied = await uploads.copy_to_purpose(
         session,
         line.source_file_id,
+        copy_id=message.id,
         organisation_id=line.organisation_id,
         from_app=message.payload["app"],
         purpose=PURPOSE,
     )
-    line.photo_missing = line.file_id is None
+    line = await session.scalar(_waiting(message).with_for_update())
+    if line is None:
+        return
+    if line.hidden_at is not None:
+        # Hidden during the copy: kept like the photo of any hidden line.
+        line.hidden_file_id = copied
+    else:
+        line.file_id = copied
+        line.photo_missing = copied is None
     await session.flush()

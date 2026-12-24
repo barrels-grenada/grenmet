@@ -175,6 +175,7 @@ async def test_email_send_handler_logs_one_outbound_email(
     key = f"t:{uuid.uuid4().hex}"
     args = {
         "to_email": address,
+        "kind": "requested",
         "subject": "Hello",
         "html": "<p>Hi</p>",
         "transactional": True,

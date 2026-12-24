@@ -28,8 +28,9 @@ class GmsProMetar(BaseModel):
     #: Lowest BKN/OVC base or vertical visibility stated, in feet. None alone does not
     #: mean a sky without a ceiling: read it with ``ceiling_unknown``.
     ceiling_ft: int | None = None
-    #: The ceiling can be lower than ``ceiling_ft``, or present where that is None: its
-    #: height was not observed (BKN///, VV///) or the report has no cloud group.
+    #: The ceiling can be lower than ``ceiling_ft``, or present where that is None: a
+    #: height (BKN///, VV///) or amount (///015) was not observed, a group in the place of
+    #: the cloud cannot be read, or the report has no cloud group.
     ceiling_unknown: bool = False
     #: VFR, MVFR, IFR or LIFR (NWS/AWC thresholds); None when the visibility is not
     #: stated, or when the ceiling is not known and what is known is not IFR already. IFR

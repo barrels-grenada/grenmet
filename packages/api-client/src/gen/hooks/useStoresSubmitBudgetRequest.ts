@@ -13,10 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesSubmitBudgetRequest } from "../clients/storesSubmitBudgetRequest.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { BudgetRequestPublic } from "../models/BudgetRequestPublic.js";
+import type { BudgetSubmit } from "../models/BudgetSubmit.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type StoresSubmitBudgetRequestOptions = {
-  body?: never;
+  body: BudgetSubmit;
   path: {
     request_id: string;
   };
@@ -50,10 +51,11 @@ export function storesSubmitBudgetRequestMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path }) => {
+    mutationFn: async ({ path, body }) => {
       return storesSubmitBudgetRequest({
         ...config,
         path,
+        body,
         throwOnError: true,
       }).unwrap();
     },
@@ -62,7 +64,7 @@ export function storesSubmitBudgetRequestMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/submit`
- * @description Requires stores.budget_request.submit. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.
+ * @description Requires stores.budget_request.submit. The body names the revision and round the caller was looking at: a draft that changed since answers 409. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.
  * @summary Submit a draft budget request
  */
 export function useStoresSubmitBudgetRequest<TContext>(

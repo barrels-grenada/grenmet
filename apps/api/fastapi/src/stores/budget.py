@@ -18,7 +18,6 @@ from sqlalchemy.orm import selectinload
 from src.audit import service as audit_service
 from src.auth.models import Role, User
 from src.auth.organisation_scope import active_assignments
-from src.auth.policy import has_permission
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 from src.utils.datetime import utc_now
 
@@ -48,6 +47,7 @@ from .schemas import (
     BudgetRequestUpdate,
     BudgetStepPublic,
     BudgetStepState,
+    BudgetSubmit,
     StoresAccessPublic,
 )
 from .transitions import BUDGET_STEPS, StepRule
@@ -175,9 +175,9 @@ async def read_access_flags(session: AsyncSession, ctx: Context) -> dict[str, ob
         if reach.step_departments[rule.step] or rule.step in reach.wide_steps
     ]
     return {
-        "can_read_budget_requests": access.may_open_budget_requests(ctx.user),
-        "can_write_budget_requests": has_permission(
-            current_user=ctx.user, permission_key=access.BUDGET_WRITE
+        "can_read_budget_requests": await access.may_open_budget_requests(session, ctx),
+        "can_write_budget_requests": await access.holds_in_organisation(
+            session, ctx, access.BUDGET_WRITE, at_own_desk=True
         ),
         "budget_steps_held": held,
         "is_budget_deputy": reach.is_deputy,
@@ -368,7 +368,7 @@ async def _read_request(
     *,
     lock: bool = False,
 ) -> tuple[BudgetRequest, Reach]:
-    access.require_budget_reading(ctx)
+    await access.require_budget_reading(session, ctx)
     # The organisation is in the query that takes the lock: a request of another
     # organisation is never locked, so it cannot be told from a missing one.
     statement = select(BudgetRequest).where(
@@ -399,7 +399,7 @@ async def read_visibility(
         ctx = await access.context_for(session, actor)
     except StoresPermissionError:
         return False
-    if not access.may_open_budget_requests(actor):
+    if not await access.may_open_budget_requests(session, ctx):
         return False
     req = await session.get(BudgetRequest, request_id)
     if req is None:
@@ -621,7 +621,7 @@ def _fill(req: BudgetRequest, fields: BudgetRequestFields) -> None:
 async def create_request(
     session: AsyncSession, ctx: Context, payload: BudgetRequestCreate
 ) -> BudgetRequest:
-    access.require(ctx, access.BUDGET_WRITE)
+    await access.require_at_own_desk(session, ctx, access.BUDGET_WRITE)
     audit_service.set_actor(session, ctx.user.id)
     req = BudgetRequest(
         organisation_id=ctx.organisation_id,
@@ -644,7 +644,7 @@ async def update_request(
     request_id: uuid.UUID,
     payload: BudgetRequestUpdate,
 ) -> BudgetRequest:
-    access.require(ctx, access.BUDGET_WRITE)
+    await access.require_at_own_desk(session, ctx, access.BUDGET_WRITE)
     req, _ = await _read_request(session, ctx, request_id, lock=True)
     _require_owner(ctx, req)
     if req.status not in transitions.BUDGET_EDITABLE:
@@ -652,6 +652,7 @@ async def update_request(
     _require_own_department(ctx, req)
     audit_service.set_actor(session, ctx.user.id)
     _fill(req, payload)
+    req.revision += 1
     req.updated_at = utc_now()
     await session.flush()
     await session.refresh(req)
@@ -659,13 +660,18 @@ async def update_request(
 
 
 async def submit_request(
-    session: AsyncSession, ctx: Context, request_id: uuid.UUID
+    session: AsyncSession, ctx: Context, request_id: uuid.UUID, seen: BudgetSubmit
 ) -> BudgetRequest:
-    access.require(ctx, access.BUDGET_SUBMIT)
+    await access.require_at_own_desk(session, ctx, access.BUDGET_SUBMIT)
     req, reach = await _read_request(session, ctx, request_id, lock=True)
     _require_owner(ctx, req)
     if not transitions.can_move_budget(req.status, "submit"):
         raise StoresStateError("Only a draft budget request can be submitted")
+    if (seen.revision, seen.round) != (req.revision, req.round):
+        raise StoresStateError(
+            "This budget request has changed since you opened it: reload it, read it "
+            "and submit it again"
+        )
     _require_own_department(ctx, req)
     plan = await _plan_submit(session, ctx, reach, req.department_id)
     audit_service.set_actor(session, ctx.user.id)
@@ -1010,7 +1016,7 @@ async def list_requests(
     skip: int,
     limit: int,
 ) -> tuple[list[BudgetRequest], int]:
-    access.require_budget_reading(ctx)
+    await access.require_budget_reading(session, ctx)
     reach = await read_reach(session, ctx)
     visible = (
         BudgetRequest.requester_user_id == ctx.user.id if mine else _visible(ctx, reach)
@@ -1072,11 +1078,15 @@ def can_decide(
     return holds_step(reach, rule, req.department_id)
 
 
-def read_ask_rights(ctx: Context) -> tuple[bool, bool]:
+async def read_ask_rights(session: AsyncSession, ctx: Context) -> tuple[bool, bool]:
     """Whether the caller holds the keys to change and to send a request."""
     return (
-        has_permission(current_user=ctx.user, permission_key=access.BUDGET_WRITE),
-        has_permission(current_user=ctx.user, permission_key=access.BUDGET_SUBMIT),
+        await access.holds_in_organisation(
+            session, ctx, access.BUDGET_WRITE, at_own_desk=True
+        ),
+        await access.holds_in_organisation(
+            session, ctx, access.BUDGET_SUBMIT, at_own_desk=True
+        ),
     )
 
 
@@ -1084,7 +1094,7 @@ async def to_public(
     session: AsyncSession, ctx: Context, requests: list[BudgetRequest]
 ) -> list[BudgetRequestPublic]:
     reach = await read_reach(session, ctx)
-    may_write, may_submit = read_ask_rights(ctx)
+    may_write, may_submit = await read_ask_rights(session, ctx)
     ids = [req.id for req in requests]
     all_rows = (
         list(
@@ -1182,6 +1192,7 @@ async def to_public(
                 reference=reference(req.number),
                 status=req.status,
                 round=req.round,
+                revision=req.revision,
                 organisation_id=req.organisation_id,
                 department_id=req.department_id,
                 department_name=departments.get(req.department_id, req.department_id),

@@ -195,7 +195,7 @@ class WorkOrder(WorkOrderRow, Base):
 class WorkOrderRequest(WorkOrderRow, Base):
     """A request another module made, kept so that a repeat of it does nothing.
 
-    ``order_id`` is empty when it was refused."""
+    ``order_id`` is empty when it was refused, or arrived after a newer one."""
 
     __tablename__ = "source_request"
     __table_args__ = (
@@ -212,6 +212,8 @@ class WorkOrderRequest(WorkOrderRow, Base):
     source_kind: Mapped[str] = mapped_column(sa.String(60))
     source_id: Mapped[str] = mapped_column(sa.String(100))
     request_id: Mapped[str] = mapped_column(sa.String(100))
+    #: Rises with every request for the source; empty when the sender does not count.
+    request_number: Mapped[int | None]
     order_id: Mapped[str | None] = mapped_column(
         sa.ForeignKey("workorders.work_order.id")
     )

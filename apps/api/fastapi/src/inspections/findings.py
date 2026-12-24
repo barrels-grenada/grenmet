@@ -268,6 +268,7 @@ async def order_work(
     # A new request: nothing said about an earlier one counts any more.
     request_id = new_id("wor")
     finding.work_order_request_id = request_id
+    finding.work_order_requests += 1
     finding.work_order_id = None
     finding.work_order_number = None
     finding.work_order_status = None
@@ -286,6 +287,7 @@ async def order_work(
             source_kind=FINDING_KIND,
             source_id=finding.id,
             request_id=request_id,
+            request_number=finding.work_order_requests,
             title=finding.title,
             description=description,
             place=finding.location,

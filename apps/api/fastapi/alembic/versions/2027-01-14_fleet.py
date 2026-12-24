@@ -103,6 +103,7 @@ def upgrade() -> None:
         sa.Column("holder_company", sa.String(160), nullable=True),
         sa.Column("offered_to", sa.Uuid(), nullable=True),
         sa.Column("offered_at", sa.DateTime(), nullable=True),
+        sa.Column("offer_id", sa.Uuid(), nullable=True),
         sa.Column("out_since", sa.DateTime(), nullable=True),
         sa.Column("due_back_at", sa.DateTime(), nullable=True),
         sa.Column("signed_out_by", sa.Uuid(), nullable=True),
@@ -120,9 +121,9 @@ def upgrade() -> None:
             name="holder",
         ),
         sa.CheckConstraint(
-            "(offered_to IS NULL AND offered_at IS NULL) OR "
+            "(offered_to IS NULL AND offered_at IS NULL AND offer_id IS NULL) OR "
             "(status='out' AND holder_user_id IS NOT NULL AND offered_to IS NOT NULL "
-            "AND offered_at IS NOT NULL AND offered_to <> holder_user_id)",
+            "AND offered_at IS NOT NULL AND offer_id IS NOT NULL AND offered_to <> holder_user_id)",
             name="offer",
         ),
         schema="fleet",
@@ -309,6 +310,7 @@ def upgrade() -> None:
         sa.Column("repaired_at", sa.DateTime(), nullable=True),
         sa.Column("repair_note", sa.Text(), nullable=True),
         sa.Column("request_id", sa.Uuid(), nullable=True),
+        sa.Column("work_order_requests", sa.Integer(), nullable=False),
         sa.Column("work_order_id", sa.String(100), nullable=True),
         sa.Column("work_order_number", sa.String(100), nullable=True),
         sa.Column("work_order_status", sa.String(40), nullable=False),

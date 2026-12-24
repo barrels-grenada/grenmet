@@ -396,18 +396,10 @@ async def test_member_email_queues_no_mail_to_a_real_address(
     member = await make_user(db_async, email="tester.real@example.org")
     result = await seed.seed_demo(db_async, member_email=member.email)
     assert result.created
-    rows = (
-        await db_async.scalars(
-            select(Outbox).where(Outbox.created_at >= result.started)
-        )
-    ).all()
-    addressed = [row for row in rows if row.payload.get("to_email") is not None]
-    assert addressed, "the run queued no addressed mail, so nothing was checked"
-    for row in addressed:
-        to_email = str(row.payload["to_email"])
-        # Demo mail goes only to the reserved demo domain, never the member.
-        assert to_email.rsplit("@", 1)[-1] == "example.com", row.topic
-        assert to_email != member.email
+    rows = list(await db_async.scalars(select(Outbox)))
+    assert rows, "the later mails of the demo are closed in advance"
+    assert {(row.status, row.organisation_id) for row in rows} == {("done", None)}
+    assert all(row.payload == {} for row in rows)
 
 
 @pytest.mark.asyncio
@@ -420,6 +412,7 @@ async def test_other_organisations_pending_outbox_rows_survive(
     from src.organisations.models import OrganisationKind
     from src.utils.datetime import utc_now
 
+    await seed.seed_demo(db_async)
     other_org = "demo-other-org-survives"
     await organisations.create_organisation(
         db_async,
@@ -444,6 +437,14 @@ async def test_other_organisations_pending_outbox_rows_survive(
             topic="email.send",
             payload={"to_email": "someone@example.org", "entity_id": "unrelated"},
             dedupe_key="other-org:survives:2",
+            created_at=later,
+        ),
+        # What a tester causes at the demo studio itself while the run works.
+        Outbox(
+            organisation_id=seed.STUDIO_ID,
+            topic="bookings.deposit_paid",
+            payload={"to_email": "demo-tester@example.com"},
+            dedupe_key="studio:survives:3",
             created_at=later,
         ),
     ]

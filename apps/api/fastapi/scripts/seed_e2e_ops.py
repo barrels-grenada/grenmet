@@ -3,9 +3,11 @@
 Idempotently, in a local database only: the first superuser (the journey account)
 becomes an owner of the GAA organisation, the GAA organisation gets the
 ``opslog``, ``opspicture`` and ``incidents`` entitlements, and one ops log exists
-to write to. The journey itself (tests/journeys/ops) adds the entry and the incident
-through the app. Nothing here touches a real organisation: it refuses any
-environment other than ``local`` and any database server that is not this machine.
+to write to. It also gets ``gaa-admin``, so that a staff page behind an organisation
+key (forecast verification) opens in the page walk. The journey itself
+(tests/journeys/ops) adds the entry and the incident through the app. Nothing here
+touches a real organisation: it refuses any environment other than ``local`` and any
+database server that is not this machine.
 
 Run from apps/api/fastapi (scripts/verification/e2e-api.sh prepare does):
     uv run --frozen --package fast-back python scripts/seed_e2e_ops.py
@@ -29,7 +31,7 @@ logger = logging.getLogger("seed_e2e_ops")
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 JOURNEY_MARKER = "(browser journeys)"
 ORGANISATION_ID = "gaa"
-APPS = ("opslog", "opspicture", "incidents")
+APPS = ("opslog", "opspicture", "incidents", "gaa-admin")
 LOG_NAME = "E2E duty log"
 
 

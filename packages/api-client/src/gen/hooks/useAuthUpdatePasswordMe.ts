@@ -44,6 +44,7 @@ export function authUpdatePasswordMeMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | AuthUpdatePasswordMeStatus429
     >,
@@ -71,6 +72,7 @@ export function useAuthUpdatePasswordMe<TContext>(
     mutation?: UseMutationOptions<
       Message,
       ResponseErrorConfig<
+        | ApiError
         | ApiError
         | ApiError
         | ApiError
@@ -107,6 +109,7 @@ export function useAuthUpdatePasswordMe<TContext>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | AuthUpdatePasswordMeStatus429
     >,
@@ -117,6 +120,7 @@ export function useAuthUpdatePasswordMe<TContext>(
   return useMutation<
     Message,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError
@@ -135,6 +139,7 @@ export function useAuthUpdatePasswordMe<TContext>(
   ) as UseMutationResult<
     Message,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError

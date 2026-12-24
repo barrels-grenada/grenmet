@@ -10,8 +10,12 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
-from src.auth.organisation_scope import holds_organisation_wide, permitted_departments
+from src.auth.models import RoleAssignmentScope, User
+from src.auth.organisation_scope import (
+    active_assignments,
+    holds_organisation_wide,
+    permitted_departments,
+)
 from src.auth.policy import has_permission
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 
@@ -56,17 +60,53 @@ def require(ctx: Context, key: str) -> None:
         raise StoresPermissionError("Insufficient permission")
 
 
-def may_open_budget_requests(user: User) -> bool:
-    """Holds one of the two reading keys. What they may then see is another question
-    (``budget.read_reach``)."""
+async def holds_in_organisation(
+    session: AsyncSession, ctx: Context, key: str, *, at_own_desk: bool = False
+) -> bool:
+    """The caller holds ``key`` through a grant in effect now of the organisation they
+    work for. A grant another organisation gave them counts for nothing here.
+
+    ``at_own_desk`` leaves out grants for a department that is not their own: a
+    request is always filed under the department of the person who asks."""
+    if not has_permission(current_user=ctx.user, permission_key=key):
+        return False
+    if ctx.user.is_superuser:
+        return True
+    roles = {
+        role.id
+        for role in ctx.user.roles
+        if any(p.key.lower() == key for p in role.permissions)
+    }
     return any(
-        has_permission(current_user=user, permission_key=key)
-        for key in (BUDGET_READ, BUDGET_READ_AS_DEPUTY)
+        grant.organisation_id == ctx.organisation_id
+        and grant.role_id in roles
+        and (
+            not at_own_desk
+            or grant.scope != RoleAssignmentScope.DEPARTMENT
+            or grant.department_id == ctx.department_id
+        )
+        for grant in await active_assignments(session, ctx.user.id)
     )
 
 
-def require_budget_reading(ctx: Context) -> None:
-    if not may_open_budget_requests(ctx.user):
+async def require_at_own_desk(session: AsyncSession, ctx: Context, key: str) -> None:
+    if not await holds_in_organisation(session, ctx, key, at_own_desk=True):
+        raise StoresPermissionError("Insufficient permission")
+
+
+async def may_open_budget_requests(session: AsyncSession, ctx: Context) -> bool:
+    """Holds one of the two reading keys in the organisation they work for. What they
+    may then see is another question (``budget.read_reach``)."""
+    return any(
+        [
+            await holds_in_organisation(session, ctx, key)
+            for key in (BUDGET_READ, BUDGET_READ_AS_DEPUTY)
+        ]
+    )
+
+
+async def require_budget_reading(session: AsyncSession, ctx: Context) -> None:
+    if not await may_open_budget_requests(session, ctx):
         raise StoresPermissionError("Insufficient permission")
 
 

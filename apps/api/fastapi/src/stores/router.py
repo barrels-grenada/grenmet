@@ -27,6 +27,7 @@ from .schemas import (
     BudgetRequestListPublic,
     BudgetRequestPublic,
     BudgetRequestUpdate,
+    BudgetSubmit,
     ItemCreate,
     ItemListPublic,
     ItemPublic,
@@ -547,10 +548,11 @@ async def deliver_requisition(
 async def _budget_saved(
     session: SessionDep, ctx: StoresContext, request: Any
 ) -> BudgetRequestPublic:
-    """The route owns the transaction: commit what the service flushed, then answer."""
+    """The route owns the transaction: make the answer, then commit. An answer that
+    cannot be made fails the request, so it must not leave the change behind."""
+    answer = await _budget_public(session, ctx, request)
     await session.commit()
-    await session.refresh(request)
-    return (await budget.to_public(session, ctx, [request]))[0]
+    return answer
 
 
 async def _budget_public(
@@ -660,14 +662,18 @@ async def update_budget_request(
     operation_id="storesSubmitBudgetRequest",
     response_model=BudgetRequestPublic,
     summary="Submit a draft budget request",
-    description="Requires stores.budget_request.submit. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.",
+    description="Requires stores.budget_request.submit. The body names the revision and round the caller was looking at: a draft that changed since answers 409. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.",
     responses=ERRORS,
 )
 async def submit_budget_request(
-    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetSubmit,
 ) -> Any:
     return await _budget_saved(
-        session, ctx, await budget.submit_request(session, ctx, request_id)
+        session, ctx, await budget.submit_request(session, ctx, request_id, payload)
     )
 
 

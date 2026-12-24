@@ -337,6 +337,7 @@ def upgrade() -> None:
         sa.Column("source_kind", sa.String(length=60), nullable=False),
         sa.Column("source_id", sa.String(length=100), nullable=False),
         sa.Column("request_id", sa.String(length=100), nullable=False),
+        sa.Column("request_number", sa.Integer(), nullable=True),
         sa.Column("order_id", sa.String(length=100), nullable=True),
         sa.Column("id", sa.String(length=100), nullable=False),
         sa.Column("organisation_id", sa.String(length=100), nullable=False),

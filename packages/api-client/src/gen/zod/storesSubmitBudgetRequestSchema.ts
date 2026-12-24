@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { budgetRequestPublicSchema } from "./budgetRequestPublicSchema.js";
+import { budgetSubmitSchema } from "./budgetSubmitSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -67,6 +68,13 @@ export const storesSubmitBudgetRequestErrorSchema = z.union([
   storesSubmitBudgetRequestStatus409Schema,
   storesSubmitBudgetRequestStatus422Schema,
 ]);
+
+/**
+ * BudgetSubmit
+ * The draft the caller was looking at. A draft that changed since, or a submit
+ * sent again after the request came back for changes, answers 409.
+ */
+export const storesSubmitBudgetRequestBodySchema = budgetSubmitSchema;
 
 export const storesSubmitBudgetRequestPathSchema = z.object({
   request_id: storesSubmitBudgetRequestPathRequestIdSchema,

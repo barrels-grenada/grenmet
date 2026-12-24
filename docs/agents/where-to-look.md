@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-23
 
 The full lookup table, moved out of the root `AGENTS.md` (#2765); the root keeps
 the few rows every task needs. Paths are drift-tested by `pnpm test:docs`.
@@ -17,6 +17,8 @@ the few rows every task needs. Paths are drift-tested by `pnpm test:docs`.
 | GMS service strategy (not codebase architecture) | `docs/architecture.md` |
 | Architecture decisions | `docs/adr/README.md` |
 | Building a feature end to end | `docs/playbooks/full-stack-feature.md` |
+| What every screen and route must hold to | `docs/PRODUCT.md` |
+| Checking a change in the running app before saying it is done | `.claude/skills/verify/SKILL.md` |
 | Frontend development and testing | `docs/web/development.md` |
 | FastAPI dev workflow and testing | `docs/api/development.md` |
 | API contracts and public endpoints | `docs/api/contracts.md` |

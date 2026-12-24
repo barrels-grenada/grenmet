@@ -11,6 +11,10 @@ export type OfferReply = {
   /**
    * Format: `uuid`
    */
+  offer_id: string;
+  /**
+   * Format: `uuid`
+   */
   client_key: string;
   client_time?: string | null;
 };

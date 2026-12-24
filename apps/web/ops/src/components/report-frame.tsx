@@ -4,6 +4,7 @@ import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import type { NoticeWords } from "@/lib/notice";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 /** Controls a thumb can hit, the same on every report page. */
@@ -43,7 +44,9 @@ export async function ReportFrame<T>({
 }) {
   const flash = flashOn(await cookies(), path);
   const session = await requireSession(path);
+  const safetyMenu = hasSafety(session.accessToken, org);
   const result = await load(session.accessToken);
+  const safety = await safetyMenu;
   if (result.kind === "signed-out") {
     redirect(`/signin?returnTo=${encodeURIComponent(path)}`);
   }
@@ -53,6 +56,7 @@ export async function ReportFrame<T>({
       email={session.email}
       name={session.name}
       org={org}
+      safety={safety}
       title={
         result.kind === "ok" ? `${result.organisationName}, ${title}` : title
       }

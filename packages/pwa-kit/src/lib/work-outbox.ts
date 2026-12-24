@@ -14,16 +14,9 @@
  * same person would each send the queue, so a host must keep one tab per
  * person (the job key still lets the server drop the repeat). Storage and the
  * network call are injected: this package holds no API client.
- *
- * Work that must never be lost without a word (a signed record): name its kinds
- * in `keepKinds`, show `isDurable()` when it is false, answer `signed-out` from
- * `send` when the session has ended, and close with `clear({ keepWaiting: true })`.
- * Without these a job waits 12 hours and `clear()` deletes everything.
  */
 
 export interface WorkJob<P> {
-  /** Set for a kind in `keepKinds`: no clock removes this job. */
-  keep?: "until-decided";
   /** Idempotency key: the same key always means the same job. */
   key: string;
   /** What kind of job this is; the host's `send` decides what it means. */
@@ -45,25 +38,21 @@ export interface WorkJob<P> {
  * - `rejected`: refused for good; kept for the person to read, not retried.
  * - `retry`: could not decide now. `payload` replaces the stored payload, so a
  *   job that finished its first step remembers it. The run stops here, so
- *   later jobs wait for this one.
+ *   later jobs wait for this one. `retryAfterMs` asks for another run after
+ *   that wait, as for `skip`.
  * - `skip`: could not decide now, but nothing later depends on it (a photo): the
  *   run goes on with the next job and this one is tried again on the next run.
  *   `payload` replaces the stored one, so a job can count its own attempts.
  *   `retryAfterMs` asks for a run after that wait (the earliest of all asks wins),
  *   while the outbox is started, so a backed-off job retries on its own.
- * - `signed-out`: the session has ended. The job waits, and so does everything
- *   else: the outbox pauses until `resume()` or a new outbox at the next sign-in.
  */
 export type WorkResult<P> =
   | { outcome: "sent" }
-  | { outcome: "signed-out" }
   | { outcome: "rejected"; code: string }
-  | { outcome: "retry"; payload?: P }
+  | { outcome: "retry"; payload?: P; retryAfterMs?: number }
   | { outcome: "skip"; payload?: P; retryAfterMs?: number };
 
 export interface WorkStore<P> {
-  /** False while the jobs live in memory only. A store without it counts as lasting. */
-  isDurable?: () => boolean;
   load: () => WorkJob<P>[];
   save: (jobs: WorkJob<P>[]) => void;
 }
@@ -71,13 +60,14 @@ export interface WorkStore<P> {
 export interface WorkOutboxOptions<P> {
   isOnline?: () => boolean;
   /**
-   * Kinds that never expire, waiting or refused: only the server's yes or the
-   * person removes them. Name every kind of one piece of work (its start, its
-   * answers, its end), or the rest of it still expires after 12 hours.
+   * Names one person's queue in one app. Windows that give the same name send one at a
+   * time (Web Locks), so a job of several steps is not begun twice.
    */
-  keepKinds?: readonly string[];
+  lockName?: string;
   newKey?: () => string;
   now?: () => Date;
+  /** Told of jobs dropped for their age, as they go, so the host can say so. */
+  onExpired?: (jobs: readonly WorkJob<P>[]) => void;
   /** The signed-in person's opaque server user id. Make a new outbox for each sign-in. */
   ownerId: string;
   /** Sends one job. A throw counts as `retry`. */
@@ -86,15 +76,13 @@ export interface WorkOutboxOptions<P> {
 }
 
 export interface WorkOutbox<P> {
+  /** Drops this person's queue, whatever is in it, and closes the outbox. */
+  clear: () => void;
   /**
-   * Closes the outbox and drops this person's queue. Hosts call it on sign-out.
-   * `keepWaiting` leaves what `sendBeforeSignOut` returned in storage: it goes out
-   * when the same person signs in here again. Offer that only while `isDurable()`.
-   * Only the first call counts, so a later clean-up cannot delete kept work.
+   * Stops the outbox and keeps what is stored: nothing more is sent or added. For a
+   * host that deletes only the jobs it has named to the person.
    */
-  clear: (options?: { keepWaiting?: boolean }) => void;
-  /** Throws one job away, waiting or refused. Only for a person who asked for it. */
-  discard: (key: string) => void;
+  close: () => void;
   /** Removes a refused job the person has read. */
   dismiss: (key: string) => void;
   /**
@@ -104,32 +92,18 @@ export interface WorkOutbox<P> {
   enqueue: (kind: string, payload: P, key?: string) => Promise<WorkJob<P>>;
   /** Sends every pending job in order. Concurrent calls share one run. */
   flush: () => Promise<void>;
-  /** True once `clear()` ran: nothing more is written, so a late `enqueue` is dropped. */
+  /** True once `clear()` or `close()` ran: nothing more is written, so a late `enqueue` is dropped. */
   isClosed: () => boolean;
-  /**
-   * False when the phone's storage failed and the queue lives in memory only:
-   * the person must stay on the page until it is sent. Listeners hear a change;
-   * it turns true again once a later write works.
-   */
-  isDurable: () => boolean;
-  /** True while the outbox waits for a sign-in. */
-  isPaused: () => boolean;
+  /** The jobs as of the last change this outbox made, for a screen. */
   list: () => WorkJob<P>[];
-  /** Since when the oldest waiting job waits, and for how long; null when none does. */
-  oldestWaiting: () => { since: string; waitedMs: number } | null;
-  /** Sends nothing until `resume()`; new work is still written. For an ended session. */
-  pause: () => void;
-  /** Ends the pause and, once started and online, sends what waits. */
-  resume: () => void;
-  /**
-   * Sends what it can, then returns what is still undecided: every waiting job,
-   * and refused ones of a kept kind. Empty means the person can sign out.
-   */
-  sendBeforeSignOut: () => Promise<WorkJob<P>[]>;
+  /** Drops what has expired and reads the store again, without sending. */
+  refresh: () => void;
   /** Replays on the `online` event. Returns the stop function. */
   start: (
     target?: Pick<Window, "addEventListener" | "removeEventListener">
   ) => () => void;
+  /** The jobs as they are kept now, also where the phone could not store them. */
+  stored: () => WorkJob<P>[];
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -142,14 +116,11 @@ export const PENDING_WORK_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** A refused job is dropped after this. */
 export const REJECTED_WORK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** Whether a stored job is past its life (12 h pending, 24 h refused, kept: never) at `now`. */
+/** Whether a stored job is past its life (12 h pending, 24 h refused) at `now`. */
 export function isWorkJobExpired(
-  job: Pick<WorkJob<unknown>, "keep" | "status" | "storedAt">,
+  job: Pick<WorkJob<unknown>, "status" | "storedAt">,
   now: Date
 ): boolean {
-  if (job.keep === "until-decided") {
-    return false;
-  }
   const age = now.getTime() - Date.parse(job.storedAt);
   if (Number.isNaN(age)) {
     return true;
@@ -162,14 +133,7 @@ export function isWorkJobExpired(
   );
 }
 
-/**
- * One storage key per person, so a shared phone never mixes two people's jobs.
- * `isPayload` must accept what an older version of the app wrote: a job it does
- * not know is dropped at the next write, also one that never expires.
- *
- * When storage fails the queue moves to memory, `isDurable()` says so, and every
- * later save tries the storage again (it was full, and photos have gone since).
- */
+/** One storage key per person, so a shared phone never mixes two people's jobs. */
 export function webStorageWorkStore<P>(
   storageKey: string,
   storage: Pick<Storage, "getItem" | "setItem"> | null,
@@ -177,64 +141,31 @@ export function webStorageWorkStore<P>(
 ): WorkStore<P> {
   // Once storage fails the queue lives here, so a job shown on screen is still sent.
   let memory: WorkJob<P>[] | null = storage ? null : [];
-  /** What storage held last, for when it can no longer be read. */
-  let last: WorkJob<P>[] = [];
-  /** Every key this page has known. A stored job with another key is news. */
-  const known = new Set<string>();
-
-  function remember(jobs: WorkJob<P>[]): void {
-    last = jobs;
-    for (const { key } of jobs) {
-      known.add(key);
-    }
-  }
-
-  // Throws when the phone refuses the read.
-  function read(from: Pick<Storage, "getItem">): WorkJob<P>[] {
-    const raw = from.getItem(storageKey);
-    try {
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed)
-        ? parsed.filter((job): job is WorkJob<P> => isJob(job, isPayload))
-        : [];
-    } catch {
-      // Not our text any more: there is nothing in it to save.
-      return [];
-    }
-  }
-
   return {
-    isDurable: () => memory === null,
     load() {
-      if (memory || !storage) {
-        return memory ?? [];
+      if (memory) {
+        return memory;
       }
       try {
-        remember(read(storage));
+        const raw = storage?.getItem(storageKey);
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed)
+          ? parsed.filter((job): job is WorkJob<P> => isJob(job, isPayload))
+          : [];
       } catch {
-        memory = last;
+        memory = [];
+        return memory;
       }
-      return last;
     },
     save(jobs) {
-      if (!storage) {
+      if (memory) {
         memory = jobs;
         return;
       }
       try {
-        // Back from memory: another tab, or a page before this one, may have
-        // stored jobs this page never saw. They stay; jobs known here do not
-        // come back, because they may have been sent meanwhile.
-        const unseen = memory
-          ? read(storage).filter((job) => !known.has(job.key))
-          : [];
-        const all = [...unseen, ...jobs];
-        storage.setItem(storageKey, JSON.stringify(all));
-        memory = null;
-        remember(all);
+        storage?.setItem(storageKey, JSON.stringify(jobs));
       } catch {
         memory = jobs;
-        remember(jobs);
       }
     },
   };
@@ -258,6 +189,22 @@ function isJob<P>(
   );
 }
 
+/** Runs `task` once no other window holds `name`; at once where Web Locks are missing. */
+async function inTurn(
+  name: string | undefined,
+  task: () => Promise<void>
+): Promise<void> {
+  const locks =
+    typeof navigator === "undefined"
+      ? undefined
+      : (navigator as { locks?: LockManager }).locks;
+  if (name === undefined || !locks) {
+    await task();
+    return;
+  }
+  await locks.request(name, task);
+}
+
 export function createWorkOutbox<P>(
   options: WorkOutboxOptions<P>
 ): WorkOutbox<P> {
@@ -273,7 +220,6 @@ export function createWorkOutbox<P>(
   let rerun = false;
   let stopped = false;
   let closed = false;
-  let paused = false;
   let starts = 0;
   let wake: { at: number; timer: ReturnType<typeof setTimeout> } | null = null;
 
@@ -309,43 +255,34 @@ export function createWorkOutbox<P>(
     wake = { at, timer };
   }
 
-  const { store } = options;
-  const isKept = (job: Pick<WorkJob<P>, "keep" | "kind">) =>
-    job.keep === "until-decided" ||
-    (options.keepKinds?.includes(job.kind) ?? false);
-  const isUndecided = (job: WorkJob<P>) =>
-    job.status === "pending" || isKept(job);
+  /** The job whose answer is on the way: it is not dropped before that has come. */
+  let sending: string | null = null;
   const expired = (job: WorkJob<P>) =>
-    !isKept(job) && isWorkJobExpired(job, now());
+    job.key !== sending && isWorkJobExpired(job, now());
 
-  function mine(all: WorkJob<P>[]): WorkJob<P>[] {
-    return all.filter((job) => job.ownerId === ownerId && !expired(job));
+  function fresh(): WorkJob<P>[] {
+    return options.store
+      .load()
+      .filter((job) => job.ownerId === ownerId && !expired(job));
   }
 
-  const fresh = () => mine(store.load());
-  const isDurable = () => store.isDurable?.() ?? true;
-
   let jobs = fresh();
-  let wasDurable = isDurable();
 
-  function notify(): void {
+  const tooOld = () =>
+    options.store
+      .load()
+      .filter((job) => job.ownerId === ownerId && expired(job));
+
+  function commit(change: (current: WorkJob<P>[]) => WorkJob<P>[]): void {
+    const dropped = tooOld();
+    jobs = change(fresh());
+    options.store.save(jobs);
+    if (dropped.length > 0) {
+      options.onExpired?.(dropped);
+    }
     for (const listener of listeners) {
       listener();
     }
-  }
-
-  function commit(change: (current: WorkJob<P>[]) => WorkJob<P>[]): void {
-    const all = store.load();
-    const next = change(mine(all));
-    // Kept work of somebody else under the same key is theirs to send or drop.
-    const others = all.filter((job) => job.ownerId !== ownerId && isKept(job));
-    store.save([...others, ...next]);
-    // Back from memory, the store may hold work this page never saw.
-    const current = wasDurable ? next : fresh();
-    // After sign-out nothing of this person shows, also not what was kept.
-    jobs = closed ? [] : current;
-    wasDurable = isDurable();
-    notify();
   }
 
   // Returns false when the run must stop (cannot decide now, or stopped).
@@ -354,19 +291,22 @@ export function createWorkOutbox<P>(
     if (job?.status !== "pending") {
       return true;
     }
-    let result: WorkResult<P>;
+    sending = key;
     try {
-      result = await options.send(job);
+      return settle(key, await options.send(job));
     } catch {
       return false;
+    } finally {
+      sending = null;
     }
-    if (result.outcome === "signed-out") {
-      pause();
-      return false;
-    }
+  }
+
+  /** Records what the server said about a job. Returns false when the run must stop. */
+  function settle(key: string, result: WorkResult<P>): boolean {
     if (result.outcome === "retry" || result.outcome === "skip") {
+      sending = null; // Undecided: its age counts again.
       const { payload } = result;
-      if (result.outcome === "skip" && result.retryAfterMs !== undefined) {
+      if (result.retryAfterMs !== undefined) {
         wakeIn(result.retryAfterMs);
       }
       if (payload !== undefined) {
@@ -391,13 +331,13 @@ export function createWorkOutbox<P>(
 
   async function run(): Promise<boolean> {
     let progressed = false;
-    // Expired jobs are gone from the screen as well as from the queue. While
-    // storage fails, every run tries to write again.
-    if (fresh().length !== jobs.length || !(wasDurable && isDurable())) {
+    const current = fresh();
+    if (current.length !== jobs.length || tooOld().length > 0) {
+      // Expired jobs are gone from the screen as well as from the queue.
       commit((cur) => cur);
     }
-    for (const { key } of fresh().filter((j) => j.status === "pending")) {
-      if (stopped || paused || !isOnline() || !(await sendOne(key))) {
+    for (const { key } of current.filter((j) => j.status === "pending")) {
+      if (stopped || !isOnline() || !(await sendOne(key))) {
         return progressed;
       }
       progressed = true;
@@ -418,19 +358,17 @@ export function createWorkOutbox<P>(
     if (running) {
       rerun = true;
     } else {
-      running = drain().finally(() => {
+      running = inTurn(options.lockName, drain).finally(() => {
         running = null;
       });
     }
     return running;
   }
 
-  function pause(): void {
-    if (!paused) {
-      paused = true;
-      cancelWake();
-      notify();
-    }
+  function close(): void {
+    stopped = true;
+    closed = true;
+    cancelWake();
   }
 
   return {
@@ -443,11 +381,8 @@ export function createWorkOutbox<P>(
         status: "pending",
         storedAt: now().toISOString(),
       };
-      if (isKept(job)) {
-        job.keep = "until-decided";
-      }
       if (closed) {
-        // Cleared while this call was in flight (sign-out): write nothing.
+        // Closed while this call was in flight (sign-out): write nothing.
         return job;
       }
       commit((cur) => [...cur, job]);
@@ -458,65 +393,28 @@ export function createWorkOutbox<P>(
     },
     flush,
     list: () => jobs,
+    stored: fresh,
     dismiss(key) {
       commit((cur) =>
         cur.filter((j) => !(j.key === key && j.status === "rejected"))
       );
     },
-    discard(key) {
-      commit((cur) => cur.filter((j) => j.key !== key));
-    },
     isClosed: () => closed,
-    isDurable,
-    isPaused: () => paused,
-    pause,
-    resume() {
-      if (!paused) {
-        return;
-      }
-      paused = false;
-      notify();
-      if (starts > 0 && isOnline()) {
-        void flush();
+    refresh() {
+      if (!closed && (tooOld().length > 0 || fresh().length !== jobs.length)) {
+        commit((cur) => cur);
       }
     },
-    oldestWaiting() {
-      const times = jobs
-        .filter((job) => job.status === "pending")
-        .map((job) => Date.parse(job.storedAt))
-        .filter((at) => !Number.isNaN(at));
-      if (times.length === 0) {
-        return null;
-      }
-      const since = Math.min(...times);
-      return {
-        since: new Date(since).toISOString(),
-        // A phone clock that was set back must not give a negative wait.
-        waitedMs: Math.max(0, now().getTime() - since),
-      };
+    clear() {
+      close();
+      commit(() => []);
     },
-    async sendBeforeSignOut() {
-      await flush();
-      return jobs.filter(isUndecided);
-    },
-    clear({ keepWaiting = false } = {}) {
-      if (closed) {
-        return;
-      }
-      stopped = true;
-      closed = true;
-      cancelWake();
-      commit((cur) => (keepWaiting ? cur.filter(isUndecided) : []));
-    },
+    close,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     start(target = window) {
-      if (closed) {
-        // Kept work waits for the next sign-in, never for this one.
-        return () => undefined;
-      }
       const onOnline = () => {
         void flush();
       };

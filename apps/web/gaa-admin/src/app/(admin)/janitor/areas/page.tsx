@@ -88,12 +88,20 @@ export default async function JanitorAreasPage({
       <JanitorHeader
         actions={
           <>
+            {access.canManageShifts ? (
+              <Button
+                render={<Link href={labelsHref as Route} />}
+                variant="outline"
+              >
+                <QrCode data-icon="inline-start" />
+                Print QR labels
+              </Button>
+            ) : null}
             <Button
-              render={<Link href={labelsHref as Route} />}
+              render={<Link href={`/janitor/programme?site=${site}`} />}
               variant="outline"
             >
-              <QrCode data-icon="inline-start" />
-              Print QR labels
+              Programme figures
             </Button>
             <SiteSwitcher
               current={site}

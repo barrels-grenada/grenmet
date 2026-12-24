@@ -819,7 +819,7 @@ An operator opt-in for the staging API container only; it is not in the deploy w
 
 | Variable | Description |
 | --- | --- |
-| `SAMPLE_SEED_ENABLED` | Set to `true` on the command line to allow the made-up sample data on staging (`docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python scripts/seed_sample.py --apply`). Anything else, or unset, refuses. On staging the name of every database it writes to must end with `_staging`. Locally the variable is not needed, but every database must be on the same machine. Any other `ENVIRONMENT` is refused. Never set it in a GitHub environment or a `.env*` file. |
+| `SAMPLE_SEED_ENABLED` | Set to `true` on the command line to allow the made-up sample data on staging (`docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python scripts/seed_sample.py --apply`). Anything else, or unset, refuses. On staging the name of every database it writes to must end with `_staging`. Locally the variable is not needed, but every database must be on one server and port of the same machine. Any other `ENVIRONMENT` is refused. Never set it in a GitHub environment or a `.env*` file. |
 
 ### Scrapy script (`scripts/scrapy-wxwatch/.env.local`)
 

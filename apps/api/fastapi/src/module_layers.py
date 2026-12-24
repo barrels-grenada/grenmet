@@ -100,6 +100,14 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
     }
 )
 
+# Products taken out on purpose. To take one out, add its name here and delete its
+# folder in the same change; it stays in PRODUCT_MODULES. ``src/domains.py`` stops
+# the API and the workers when a product folder is missing and not named here, so
+# a packaging mistake never starts with routes missing. Not usable yet:
+# tests/test_product_removal.py lists what must be settled before the first name
+# goes in.
+REMOVED_PRODUCTS: frozenset[str] = frozenset()
+
 # Imports that are never allowed, whatever the layers say, with no allowlist.
 # HR and the staff directory never read safety cases or incidents: ICAO Annex 19
 # protects safety reports from being used against the people who file them

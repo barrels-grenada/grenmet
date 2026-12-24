@@ -6,10 +6,10 @@ a ``Domain`` manifest, and this module holds the one shared, ordered list.
 public OpenAPI contract (path order in ``openapi.json``), so it is written out
 here rather than discovered from the filesystem.
 
-Every router is mounted from a manifest (#2873 slice 4). Models,
-``register()`` calls and the per-module database engines are still wired by
-hand in ``src/database.py``, ``alembic/env.py`` and ``src/main.py`` while
-those modules migrate (ADR-0031). ``permission_catalogue()`` collects every
+Every router is mounted and every ``register()`` hook runs from a manifest
+(#2873). Some models (``src/model_registry.py``) and the per-module database
+engines (``src/main.py``) are still listed by hand while those modules migrate
+(ADR-0031). ``permission_catalogue()`` collects every
 manifest's permission keys for ``src/auth/permissions.py``, and
 ``upload_reference_columns()`` every manifest's upload-id columns for the
 storage sweep.
@@ -21,23 +21,17 @@ paths; ``worker_jobs()`` imports job modules when called), so
 
 from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
+from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from src.almanac.register import DOMAIN as ALMANAC
 from src.analytics.register import DOMAIN as ANALYTICS
-from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.approvals.register import DOMAIN as APPROVALS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
-from src.aviation_reports.register import DOMAIN as AVIATION_REPORTS
-from src.aviationmet.register import DOMAIN as AVIATIONMET
 from src.baseline.register import DOMAIN as BASELINE
 from src.billing.register import DOMAIN as BILLING
-from src.bookings.register import DOMAIN as BOOKINGS
-from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
-from src.climate_bulletins.register import DOMAIN as CLIMATE_BULLETINS
 from src.commerce.register import DOMAIN as COMMERCE
 from src.contact_forms.register import DOMAIN as CONTACT_FORMS
 from src.contacts.register import DOMAIN as CONTACTS
@@ -51,23 +45,14 @@ from src.domain_manifest import (
     resolve_function,
 )
 from src.environmental.register import DOMAIN as ENVIRONMENTAL
-from src.eregister.register import DOMAIN as EREGISTER
-from src.events.register import DOMAIN as EVENTS
 from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
-from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
-from src.forecasts.register import DOMAIN as FORECASTS
 from src.hazard_library.register import DOMAIN as HAZARD_LIBRARY
-from src.hr.register import DOMAIN as HR
-from src.incidents.register import DOMAIN as INCIDENTS
-from src.janitorial.register import DOMAIN as JANITORIAL
-from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
+from src.module_layers import PRODUCT_MODULES, REMOVED_PRODUCTS
 from src.monitoring.register import DOMAIN as MONITORING
-from src.nhc.register import DOMAIN as NHC
 from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.operations.register import DOMAIN as OPERATIONS
-from src.opslog.register import DOMAIN as OPSLOG
 from src.opspicture.register import DOMAIN as OPSPICTURE
 from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
@@ -76,17 +61,75 @@ from src.push.register import DOMAIN as PUSH
 from src.rewards.register import DOMAIN as REWARDS
 from src.rewards_gamification.register import DOMAIN as REWARDS_GAMIFICATION
 from src.rewards_social.register import DOMAIN as REWARDS_SOCIAL
-from src.salesbus.register import DOMAIN as SALESBUS
 from src.storage.register import DOMAIN as STORAGE
-from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
-from src.ticketing.register import DOMAIN as TICKETING
-from src.transport.register import DOMAIN as TRANSPORT
-from src.tropical_systems.register import DOMAIN as TROPICAL_SYSTEMS
 from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
-from src.wxproducts.register import DOMAIN as WXPRODUCTS
-from src.wxwatch.register import DOMAIN as WXWATCH
+
+
+class ProductPackagesError(RuntimeError):
+    """The product folders and ``REMOVED_PRODUCTS`` disagree."""
+
+
+def installed(module: str) -> bool:
+    """False only for a product named in ``REMOVED_PRODUCTS`` (#2873)."""
+    return module not in REMOVED_PRODUCTS
+
+
+def _has_package(product: str) -> bool:
+    """Whether the product's code is there; a folder left with no code is not."""
+    spec = find_spec(f"src.{product}")
+    return spec is not None and spec.origin is not None
+
+
+def check_products() -> None:
+    """Refuse to start when a product is missing and nobody named its removal.
+
+    Runs in every environment, so a bad image fails before production. A name
+    whose folder is still there fails too: left behind, it would hide the day
+    that folder goes missing by accident.
+    """
+    problems: list[str] = []
+    unknown = sorted(REMOVED_PRODUCTS - PRODUCT_MODULES)
+    if unknown:
+        problems.append(f"REMOVED_PRODUCTS names no product module: {unknown}")
+    missing = sorted(
+        name for name in PRODUCT_MODULES - REMOVED_PRODUCTS if not _has_package(name)
+    )
+    if missing:
+        problems.append(f"product folders are missing: {missing}")
+    present = sorted(
+        name for name in REMOVED_PRODUCTS & PRODUCT_MODULES if _has_package(name)
+    )
+    if present:
+        problems.append(f"named in REMOVED_PRODUCTS but still there: {present}")
+    if problems:
+        raise ProductPackagesError(
+            "Refusing to start: "
+            + "; ".join(problems)
+            + ". A product is taken out by deleting its folder and naming it in "
+            "REMOVED_PRODUCTS (src/module_layers.py) in the same change."
+        )
+
+
+# Before any manifest loads: the API, the workers and Alembic all import this file.
+check_products()
+
+
+def _product(manifest: str) -> tuple[Domain, ...]:
+    """A product's manifest, or nothing when the product was taken out.
+
+    A platform module is imported above and must be there; a product that is
+    there but broken still fails here. The path is written in full because
+    ``tests/test_deploy_compose_env.py`` follows it to find what a worker loads.
+    """
+    name = manifest.split(".")[1]
+    if name not in PRODUCT_MODULES:
+        raise ValueError(f"{name!r} is not a product module (src/module_layers.py)")
+    if not installed(name):
+        return ()
+    return (import_module(manifest).DOMAIN,)
+
 
 # Registered manifests, one line per domain. Leaving a line out drops everything
 # that manifest declares, its permission keys included; a domain with mounts must
@@ -96,22 +139,22 @@ DOMAINS: tuple[Domain, ...] = (
     CONTACTS,
     FLIGHTS,
     PROFILE_IMAGES,
-    TICKETING,
+    *_product("src.ticketing.register"),
     MONITORING,
-    OPSLOG,
+    *_product("src.opslog.register"),
     ANALYTICS,
-    INCIDENTS,
-    AVIATIONMET,
-    AVIATION_REPORTS,
-    CLIMATE_BULLETINS,
-    TROPICAL_SYSTEMS,
-    FORECASTS,
-    FORECAST_VERIFICATION,
+    *_product("src.incidents.register"),
+    *_product("src.aviationmet.register"),
+    *_product("src.aviation_reports.register"),
+    *_product("src.climate_bulletins.register"),
+    *_product("src.tropical_systems.register"),
+    *_product("src.forecasts.register"),
+    *_product("src.forecast_verification.register"),
     OPSPICTURE,
     APPROVALS,
     CASES,
     COMMERCE,
-    SALESBUS,
+    *_product("src.salesbus.register"),
     ORGANISATIONS,
     OPERATIONS,
     STORAGE,
@@ -121,32 +164,32 @@ DOMAINS: tuple[Domain, ...] = (
     FEEDBACK,
     CONTENT_DISTRIBUTION,
     ENVIRONMENTAL,
-    ALMANAC,
-    WXWATCH,
-    NHC,
+    *_product("src.almanac.register"),
+    *_product("src.wxwatch.register"),
+    *_product("src.nhc.register"),
     AUTH,
     AUDIT,
     BASELINE,
     BILLING,
-    BOOKINGS,
-    CAP,
+    *_product("src.bookings.register"),
+    *_product("src.cap.register"),
     HAZARD_LIBRARY,
-    EREGISTER,
-    EVENTS,
+    *_product("src.eregister.register"),
+    *_product("src.events.register"),
     FEATURE_FLAGS,
-    HR,
-    JANITORIAL,
-    MODELS_GUIDANCE,
+    *_product("src.hr.register"),
+    *_product("src.janitorial.register"),
+    *_product("src.models_guidance.register"),
     NOTIFICATIONS,
     PAYMENTS,
     REWARDS,
     REWARDS_GAMIFICATION,
     REWARDS_SOCIAL,
-    STORES,
+    *_product("src.stores.register"),
     SUBSCRIPTIONS,
-    APP_WAITLISTS,
-    TRANSPORT,
-    WXPRODUCTS,
+    *_product("src.app_waitlists.register"),
+    *_product("src.transport.register"),
+    *_product("src.wxproducts.register"),
 )
 
 if TYPE_CHECKING:
@@ -274,7 +317,10 @@ MOUNT_ORDER: tuple[str, ...] = (
 
 
 def ordered_mounts(domains: Iterable[Domain] = DOMAINS) -> list[Mount]:
-    """Every mount in ``MOUNT_ORDER``; fails on a gap, a duplicate or a stray key."""
+    """Every mount in ``MOUNT_ORDER``; fails on a gap, a duplicate or a stray key.
+
+    The keys of a product that was taken out are passed over.
+    """
     by_key: dict[str, Mount] = {}
     names: set[str] = set()
     for domain in domains:
@@ -291,14 +337,15 @@ def ordered_mounts(domains: Iterable[Domain] = DOMAINS) -> list[Mount]:
             by_key[mount.key] = mount
     if len(set(MOUNT_ORDER)) != len(MOUNT_ORDER):
         raise ValueError("MOUNT_ORDER lists a mount twice")
-    missing = sorted(set(by_key) - set(MOUNT_ORDER))
-    unknown = sorted(set(MOUNT_ORDER) - set(by_key))
+    order = [key for key in MOUNT_ORDER if installed(key.partition(".")[0])]
+    missing = sorted(set(by_key) - set(order))
+    unknown = sorted(set(order) - set(by_key))
     if missing or unknown:
         raise ValueError(
             f"MOUNT_ORDER and the mounts disagree: not in MOUNT_ORDER {missing}, "
             f"no router for {unknown}"
         )
-    return [by_key[key] for key in MOUNT_ORDER]
+    return [by_key[key] for key in order]
 
 
 def tracked_schemas(domains: Iterable[Domain] = DOMAINS) -> set[str]:
@@ -313,6 +360,17 @@ def import_models(domains: Iterable[Domain] = DOMAINS) -> None:
             import_module(module)
 
 
+# The notification catalogue keeps registration order and the API lists it, so
+# these run first, in this order (tests/test_domain_registry.py).
+NOTIFICATION_CATALOGUE_ORDER: tuple[str, ...] = (
+    "src.hr.notifications",
+    "src.wxwatch.alerts",
+    "src.notifications.gms",
+    "src.notifications.notices",
+    "src.events.notifications",
+    "src.stores.notifications",
+)
+
 _registered: set[str] = set()
 
 
@@ -321,15 +379,16 @@ def run_registrations(domains: Iterable[Domain] = DOMAINS) -> None:
 
     ``src.database`` calls this at import time, before any session exists. A
     module already registered in this process is skipped, so a retry after a
-    failure does not run the earlier hooks twice. Order is not a contract:
-    registrations fill lookup tables.
+    failure does not run the earlier hooks twice. Registrations fill lookup
+    tables, so order matters only for ``NOTIFICATION_CATALOGUE_ORDER``.
     """
-    for domain in domains:
-        for module in domain.registrations:
-            if module in _registered:
-                continue
-            import_module(module).register()
-            _registered.add(module)
+    declared = [module for domain in domains for module in domain.registrations]
+    rank = {module: place for place, module in enumerate(NOTIFICATION_CATALOGUE_ORDER)}
+    for module in sorted(declared, key=lambda module: rank.get(module, len(rank))):
+        if module in _registered:
+            continue
+        import_module(module).register()
+        _registered.add(module)
 
 
 def worker_modules(domains: Iterable[Domain] = DOMAINS) -> tuple[str, ...]:
@@ -416,6 +475,8 @@ def declared_domains() -> tuple[Domain, ...]:
     found: list[Domain] = []
     for path in sorted(Path(__file__).resolve().parent.glob("*/register.py")):
         name = path.parent.name
+        if not installed(name):
+            continue
         domain = registered.get(name)
         if domain is None:
             domain = import_module(f"src.{name}.register").DOMAIN

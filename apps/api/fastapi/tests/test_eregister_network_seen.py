@@ -205,15 +205,22 @@ def _bufr(content: str, **changes: str) -> bytes:
     return bufr.to_bufr(out.getvalue())
 
 
-async def _set_send(db_async: AsyncSession, observation: str, **values: Any) -> None:
+async def _set_send(
+    db_async: AsyncSession,
+    observation: str,
+    *,
+    only: UUID | None = None,
+    **values: Any,
+) -> None:
+    """Change every send of the hour to wis2box, or one of them."""
+    change = update(ERegisterSend).where(
+        ERegisterSend.observation_id == UUID(observation),
+        ERegisterSend.target == TARGET_WIS2,
+    )
+    if only is not None:
+        change = change.where(ERegisterSend.id == only)
     await db_async.execute(
-        update(ERegisterSend)
-        .where(
-            ERegisterSend.observation_id == UUID(observation),
-            ERegisterSend.target == TARGET_WIS2,
-        )
-        .values(**values)
-        .execution_options(synchronize_session=False)
+        change.values(**values).execution_options(synchronize_session=False)
     )
     await db_async.commit()
 
@@ -806,13 +813,25 @@ async def test_a_new_send_has_thirty_minutes_of_its_own_and_each_state_is_told(
         now = start + timedelta(minutes=minutes)
         return await _look(db_async, network, redis, now) >= 1
 
+    # Sending again makes a second record. The failed one stays, and is the older one.
+    repeated = await send_client[0].post(
+        f"/api/v1/eregister/observations/{observation}/publish"
+    )
+    assert repeated.status_code == 202, repeated.text
+    # Plain values: a record held here would keep its old times in this session.
+    failed, second = await db_async.execute(
+        select(ERegisterSend.id, ERegisterSend.status)
+        .where(
+            ERegisterSend.observation_id == UUID(observation),
+            ERegisterSend.target == TARGET_WIS2,
+        )
+        .order_by(ERegisterSend.created_at)
+    )
+    assert (failed.status, second.status) == (STATUS_FAILED, STATUS_QUEUED)
+
     again = LATER + timedelta(minutes=5)
     await _set_send(
-        db_async,
-        observation,
-        status=STATUS_QUEUED,
-        created_at=again.replace(tzinfo=None),
-        sent_at=None,
+        db_async, observation, only=second.id, created_at=again.replace(tzinfo=None)
     )
     assert not await told_after(5, again)
     assert not await told_after(29, again)
@@ -822,6 +841,7 @@ async def test_a_new_send_has_thirty_minutes_of_its_own_and_each_state_is_told(
     await _set_send(
         db_async,
         observation,
+        only=second.id,
         status=STATUS_SENT,
         sent_at=handed_over.replace(tzinfo=None),
         updated_at=handed_over.replace(tzinfo=None),
@@ -1688,9 +1708,10 @@ async def test_only_the_cache_topic_and_the_station_are_asked_and_counted(
     assert str(asked).startswith(wis2_replay.ITEMS_URL)
     assert asked.params["topic"] == TOPIC
     assert asked.params["wigos_station_identifier"] == WIGOS
-    # It ends now, so that no cache can hand over an older answer. The usage policy of
-    # the source forbids the header for that.
-    assert asked.params["datetime"] == "2026-03-30T11:00:00Z/2026-03-30T12:36:00Z"
+    # The end moves with the time of the look (12:36), so that no cache can hand over an
+    # older answer: the usage policy of the source forbids the header for that. It lies
+    # an hour ahead, so that a slow clock here hides no report.
+    assert asked.params["datetime"] == "2026-03-30T11:00:00Z/2026-03-30T13:36:00Z"
     for request in network.requests:
         assert request.headers["Accept-Encoding"] == "identity"
         assert not {"cache-control", "pragma"} & set(request.headers)

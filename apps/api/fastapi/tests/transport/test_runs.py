@@ -178,6 +178,7 @@ class World:
         key: str | None = None,
         user: User | None = None,
         stop: int | None = None,
+        corrects: str | None = None,
     ) -> httpx.Response:
         """In the seed a stop's id is its place in the list; ``stop`` is another id."""
         return await self.client.post(
@@ -188,6 +189,7 @@ class World:
                 "stopSequence": sequence,
                 "stopId": stop or sequence,
                 "deviceTime": "2026-03-10T09:00:00-04:00",
+                "correctsKey": corrects,
             },
             headers=headers_for(user or self.driver)
             | {"Idempotency-Key": key or uuid.uuid4().hex},
@@ -1342,6 +1344,77 @@ async def test_only_the_last_stop_mark_is_undone_and_only_for_a_short_time(
     back = (await world.step(run, "undo", 1)).json()["run"]
     assert (back["status"], back["startedAt"]) == ("scheduled", None)
     assert (await world.step(run, "undo", 1)).json()["applied"] is False
+
+
+async def test_a_late_undo_leaves_a_newer_mark_of_the_same_stop(world: World) -> None:
+    run = await world.run(1)
+    marked = (await world.step(run, "stop", 1, key="first")).json()["run"]
+    assert marked["undoStopKey"] == "first"
+    # Another phone takes the mark back and makes it again.
+    undone = (await world.step(run, "undo", 1, corrects="first")).json()
+    assert undone["applied"] is True
+    assert undone["run"]["undoStopKey"] is None
+    await world.step(run, "stop", 1, key="second")
+
+    late = (await world.step(run, "undo", 1, corrects="first")).json()
+    assert late["applied"] is False
+    assert late["run"]["stops"][0]["reachedAt"] is not None
+    assert late["run"]["undoStopKey"] == "second"
+    right = (await world.step(run, "undo", 1, corrects="second")).json()
+    assert right["applied"] is True
+    assert right["run"]["status"] == "scheduled"
+
+
+async def test_an_undo_of_a_mark_that_changed_nothing_leaves_the_stop(
+    world: World,
+) -> None:
+    run = await world.run(1)
+    await world.step(run, "stop", 1, key="first")
+    # Pressed without signal on a second phone, and sent after the first one's.
+    double = (await world.step(run, "stop", 1, key="double")).json()
+    assert (double["applied"], double["run"]["undoStopKey"]) == (False, "first")
+    late = (await world.step(run, "undo", 1, corrects="double")).json()
+    assert (late["applied"], late["run"]["undoStopKey"]) == (False, "first")
+
+
+async def test_a_late_reopen_leaves_a_run_that_was_ended_again(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "start")
+    ended = (await world.step(run, "end", key="first")).json()["run"]
+    assert ended["reopenKey"] == "first"
+    opened = (await world.step(run, "reopen", corrects="first")).json()
+    assert (opened["applied"], opened["run"]["reopenKey"]) == (True, None)
+    await world.step(run, "end", key="second")
+
+    late = (await world.step(run, "reopen", corrects="first")).json()
+    assert (late["applied"], late["run"]["status"]) == (False, "ended")
+    assert late["run"]["reopenKey"] == "second"
+    right = (await world.step(run, "reopen", corrects="second")).json()
+    assert (right["applied"], right["run"]["status"]) == (True, "under_way")
+
+
+async def test_a_late_correction_of_an_older_mark_is_no_error_after_the_window(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:00")
+    await world.step(run, "stop", 1, key="stop")
+    await world.step(run, "end", key="end")
+    clock["now"] = at(f"{TUESDAY}T11:06")
+    for step, sequence, key in (("undo", 1, "stop"), ("reopen", None, "end")):
+        gone = await world.step(run, step, sequence, corrects="another")
+        assert (gone.status_code, gone.json()["applied"]) == (200, False)
+        late = await world.step(run, step, sequence, corrects=key)
+        assert late.status_code == 409
+
+
+@pytest.mark.parametrize(("step", "sequence"), [("start", None), ("stop", 1)])
+async def test_only_a_correction_names_another_mark(
+    world: World, step: str, sequence: int | None
+) -> None:
+    run = await world.run(1)
+    refused = await world.step(run, step, sequence, corrects="first")
+    assert refused.status_code == 422
 
 
 async def test_undoing_a_mark_keeps_a_run_that_was_started(world: World) -> None:

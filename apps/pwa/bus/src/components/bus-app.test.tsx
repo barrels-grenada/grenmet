@@ -506,6 +506,30 @@ describe("a driver's mistake", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the mark it takes back, also one that was not sent yet", async () => {
+    setTime("04:23");
+    const server = busServer({
+      runs: () => driverRuns([underWay()]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    setOnline(false);
+    pressLater(RE_AT_THIS_STOP);
+    pressLater("Undo Old Mill Junction");
+    pressLater(RE_AT_THIS_STOP);
+    setOnline(true);
+    await waitFor(() => expect(server.marks).toHaveLength(3));
+    // This one is taken back by the name the server gives.
+    pressLater("Undo Old Mill Junction");
+    await waitFor(() => expect(server.marks).toHaveLength(4));
+    const [first, undo, second, secondUndo] = server.marks;
+    expect(first?.body.correctsKey ?? null).toBeNull();
+    expect(undo?.body.correctsKey).toBe(first?.key);
+    expect(second?.key).not.toBe(first?.key);
+    expect(secondUndo?.body.correctsKey).toBe(second?.key);
+  });
+
   it("offers no undo after the server's time for it", async () => {
     setTime("04:20");
     busServer({
@@ -547,6 +571,8 @@ describe("a driver's mistake", () => {
         "reopen",
       ])
     );
+    const [end, reopen] = server.marks;
+    expect(reopen?.body.correctsKey).toBe(end?.key);
   });
 
   it("keeps an ended run on screen when it leaves the list", async () => {

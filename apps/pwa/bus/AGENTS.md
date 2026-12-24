@@ -37,7 +37,8 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
 - **Taking back**: `undo` (the last stop) and `reopen` (an ended run) are run steps
   and also go through the outbox. The server allows them until `undoStopUntil` and
   `reopenUntil`, counted from the arrival, so a mark that still waits can always be
-  taken back. A check-in goes to `/me/check-in-undos` until its `undoUntil`.
+  taken back. Each names the mark it was made on by that mark's key (`corrects`), which
+  a waiting mark already has. A check-in goes to `/me/check-in-undos` until its `undoUntil`.
 - **Rider** (`use-rider.ts`, `rider-answer.ts`, `timetable.ts`, `next-bus.tsx`):
   `answerRider` joins the next-bus answer of one direction (fresh for 3 minutes)
   with the saved timetable (`GET /timetable/current` and `/catalogue`), which also

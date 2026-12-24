@@ -132,6 +132,8 @@ class DayRun:
     #: When the server got each mark; order and undo go by this.
     reached: dict[int, datetime]
     pressed: dict[int, datetime]
+    #: The Idempotency-Key of the mark that stands: by stop, and None for the end.
+    keys: dict[int | None, str]
     #: Cancelled, and several buses of the timetable in force could be this one.
     in_doubt: bool = False
 
@@ -301,6 +303,20 @@ async def _day_runs(
         reached[arrival.run_id][arrival.stop_sequence] = arrival.reached_at
         if arrival.pressed_at:
             pressed[arrival.run_id][arrival.stop_sequence] = arrival.pressed_at
+    keys: dict[int, dict[int | None, str]] = defaultdict(dict)
+    for run_id, sequence, key in (
+        await session.execute(
+            select(RunStep.run_id, RunStep.stop_sequence, RunStep.idempotency_key)
+            .where(
+                RunStep.run_id.in_([run.id for _, run in chosen.values() if run]),
+                RunStep.step.in_((RunStepKind.STOP, RunStepKind.END)),
+                RunStep.applied,
+            )
+            .order_by(RunStep.id)
+        )
+    ).tuples():
+        # A mark made again after an undo takes the place of the first.
+        keys[run_id][sequence] = key
     routes = {route.id: route for route in await session.scalars(select(Route))}
     shifts = {shift.id: shift.name for shift in await session.scalars(select(Shift))}
     return sorted(
@@ -314,6 +330,7 @@ async def _day_runs(
                 stops=stops[trip.id],
                 reached=reached[run.id] if run else {},
                 pressed=pressed[run.id] if run else {},
+                keys=keys[run.id] if run else {},
                 in_doubt=run is not None and run.id in in_doubt,
             )
             for trip, run in chosen.values()
@@ -365,8 +382,10 @@ def _view(item: DayRun) -> schemas.RunView:
         cancelledAt=run.cancelled_at if run else None,
         cancelReason=run.cancel_reason if run else None,
         undoStopSequence=item.last_mark if item.undo_stop_until else None,
+        undoStopKey=item.keys.get(item.last_mark) if item.undo_stop_until else None,
         undoStopUntil=item.undo_stop_until,
         reopenUntil=item.reopen_until,
+        reopenKey=item.keys.get(None) if item.reopen_until else None,
         stops=[
             schemas.RunStopView(
                 sequence=stop.stop_sequence,
@@ -529,6 +548,9 @@ async def _apply(
     moment: datetime,
 ) -> bool:
     before = RunStatus(run.status)
+    # The mark it was made on is gone, and another may stand in its place.
+    if payload.correctsKey not in (None, item.keys.get(payload.stopSequence)):
+        return False
     if payload.step is RunStepKind.UNDO:
         assert payload.stopSequence is not None
         return await _undo_stop(session, run, item, payload.stopSequence, moment)

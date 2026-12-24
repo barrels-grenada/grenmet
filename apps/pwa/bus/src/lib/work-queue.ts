@@ -202,6 +202,8 @@ export function workSender(session: OwnedSession, listener: SentListener) {
       const outcome = await sendRunStep(
         caller,
         {
+          // The server leaves a newer mark in the same place alone.
+          correctsKey: mark.corrects,
           deviceTime: mark.madeAt,
           runId: mark.runId,
           step: mark.step,

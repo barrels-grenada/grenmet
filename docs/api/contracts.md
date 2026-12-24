@@ -3458,6 +3458,9 @@ A run is one published trip on one service date. Service dates are from
 - `POST /transport/me/run-steps`: a `stop` or `undo` names the stop by `stopSequence` and
   `stopId`, one never without the other (422). When a new timetable has put another stop at
   that place, the answer is 409 and nothing is marked.
+- `correctsKey` (optional, `undo` and `reopen` only, else 422) is the `Idempotency-Key` of
+  the mark that is taken back; a run gives it as `undoStopKey` and `reopenKey`. When
+  another mark stands in its place, nothing changes (`applied: false`).
 - `POST /transport/me/check-in-undos` takes back the check-in of the named trip, or of the
   same bus in a newer timetable (409 when two buses fit). It never deletes two.
 - `pressedAt` (optional, the phone's time) on `POST /transport/me/check-ins` and

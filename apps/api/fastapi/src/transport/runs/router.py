@@ -114,7 +114,8 @@ async def _publish(
         "offline is applied once per Idempotency-Key; marks may arrive in any "
         "order, and one the run has passed answers 200 with applied false. undo "
         "takes back the last stop mark and reopen opens an ended run, both only "
-        "for a short time (409 after it)."
+        "for a short time (409 after it). With correctsKey they take back that "
+        "mark only: when another has taken its place, applied is false."
         " Takes the account sign-in or the Bus app's."
     ),
     responses={**WRITE, **BAD_REQUEST},

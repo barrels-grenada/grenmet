@@ -73496,7 +73496,7 @@
           "transport"
         ],
         "summary": "Start a run, mark a stop, end a run or take a mark back",
-        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. undo takes back the last stop mark and reopen opens an ended run, both only for a short time (409 after it). Takes the account sign-in or the Bus app's.",
+        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. undo takes back the last stop mark and reopen opens an ended run, both only for a short time (409 after it). With correctsKey they take back that mark only: when another has taken its place, applied is false. Takes the account sign-in or the Bus app's.",
         "operationId": "transportAddRunStep",
         "security": [
           {
@@ -152308,6 +152308,18 @@
             "title": "Undostopsequence",
             "description": "The stop mark that step undo can still take back."
           },
+          "undoStopKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopkey",
+            "description": "The Idempotency-Key of that stop mark, for correctsKey."
+          },
           "undoStopUntil": {
             "anyOf": [
               {
@@ -152332,6 +152344,18 @@
             ],
             "title": "Reopenuntil",
             "description": "Until when step reopen can open this ended run again."
+          },
+          "reopenKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenkey",
+            "description": "The Idempotency-Key of the end that reopen would take back."
           },
           "stops": {
             "items": {
@@ -152433,8 +152457,10 @@
           "cancelledAt",
           "cancelReason",
           "undoStopSequence",
+          "undoStopKey",
           "undoStopUntil",
           "reopenUntil",
+          "reopenKey",
           "stops",
           "standing",
           "startedLate",
@@ -171499,6 +171525,20 @@
             "format": "date-time",
             "title": "Devicetime",
             "description": "The phone's time of the mark, kept as evidence only."
+          },
+          "correctsKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correctskey",
+            "description": "Only with step undo or reopen: the Idempotency-Key of the mark it takes back. When another mark has taken its place, nothing changes."
           }
         },
         "type": "object",
@@ -171759,6 +171799,18 @@
             "title": "Undostopsequence",
             "description": "The stop mark that step undo can still take back."
           },
+          "undoStopKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopkey",
+            "description": "The Idempotency-Key of that stop mark, for correctsKey."
+          },
           "undoStopUntil": {
             "anyOf": [
               {
@@ -171783,6 +171835,18 @@
             ],
             "title": "Reopenuntil",
             "description": "Until when step reopen can open this ended run again."
+          },
+          "reopenKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenkey",
+            "description": "The Idempotency-Key of the end that reopen would take back."
           },
           "stops": {
             "items": {
@@ -171814,8 +171878,10 @@
           "cancelledAt",
           "cancelReason",
           "undoStopSequence",
+          "undoStopKey",
           "undoStopUntil",
           "reopenUntil",
+          "reopenKey",
           "stops"
         ],
         "title": "RunView"

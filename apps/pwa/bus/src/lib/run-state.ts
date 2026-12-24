@@ -12,12 +12,19 @@ export function isStep(value: unknown): value is RunStepKind {
 
 /** One press of the driver, with the time it was made. */
 export interface Mark {
+  /** For an undo or a reopen: the key of the mark it was made on, when known. */
+  readonly corrects?: string;
   readonly madeAt: string;
   readonly runId: number;
   readonly step: RunStepKind;
   /** The stop on the driver's screen: a new timetable can move its place. */
   readonly stopId: number | null;
   readonly stopSequence: number | null;
+}
+
+/** A mark that is not sent yet. The server will know it by the same key. */
+export interface WaitingMark extends Mark {
+  readonly key: string;
 }
 
 /**
@@ -34,7 +41,10 @@ const waitingUndo = (mark: Mark): string =>
  * The run as the driver knows it. `waiting` are marks the server has not
  * answered yet: they move the run on.
  */
-export function withMarks(run: RunView, waiting: readonly Mark[]): RunView {
+export function withMarks(
+  run: RunView,
+  waiting: readonly WaitingMark[]
+): RunView {
   let next = run;
   for (const mark of waiting) {
     if (mark.runId === run.runId) {
@@ -57,7 +67,11 @@ export function endOf(run: RunView): string | null {
   return run.endedAt && (run.endedPressedAt ?? run.endedAt);
 }
 
-function moved(run: RunView, mark: Mark): RunView {
+/** Whether a correction was made on the mark that stands now, as the server asks. */
+const isMeant = (mark: Mark, standing: string | null): boolean =>
+  mark.corrects === undefined || mark.corrects === standing;
+
+function moved(run: RunView, mark: WaitingMark): RunView {
   // Transport's word is final: no mark moves a cancelled run.
   if (run.status === "cancelled") {
     return run;
@@ -71,11 +85,15 @@ function moved(run: RunView, mark: Mark): RunView {
             status: "ended",
             endedAt: mark.madeAt,
             endedPressedAt: mark.madeAt,
+            reopenKey: mark.key,
             reopenUntil: waitingUndo(mark),
           };
     case "reopen":
-      return reopened(run);
+      return isMeant(mark, run.reopenKey) ? reopened(run) : run;
     case "undo":
+      if (!isMeant(mark, run.undoStopKey)) {
+        return run;
+      }
       return {
         ...run,
         stops: run.stops.map((stop) =>
@@ -83,6 +101,7 @@ function moved(run: RunView, mark: Mark): RunView {
             ? { ...stop, reachedAt: null, reachedLate: false }
             : stop
         ),
+        undoStopKey: null,
         undoStopSequence: null,
         undoStopUntil: null,
       };
@@ -100,12 +119,13 @@ function reopened(run: RunView): RunView {
     ...run,
     endedAt: null,
     endedPressedAt: null,
+    reopenKey: null,
     reopenUntil: null,
     status: started ? "under_way" : "scheduled",
   };
 }
 
-function drivenOn(run: RunView, mark: Mark): RunView {
+function drivenOn(run: RunView, mark: WaitingMark): RunView {
   const started: RunView =
     run.status === "scheduled"
       ? {
@@ -123,6 +143,7 @@ function drivenOn(run: RunView, mark: Mark): RunView {
     stops: started.stops.map((stop) =>
       isMarked(stop, mark) ? { ...stop, reachedAt: mark.madeAt } : stop
     ),
+    undoStopKey: mark.key,
     undoStopSequence: mark.stopSequence,
     undoStopUntil: waitingUndo(mark),
   };

@@ -471,8 +471,10 @@ ahead appears when it begins, and an aerodrome whose TAF was cancelled has none)
 The METAR read returns `{ metar: null | { icao, raw_text, observed_at, wind,
 visibility_m, ceiling_ft, ceiling_unknown, flight_category } }` for TGPY: the newest
 accepted observation with a METAR, flight category from NWS/AWC thresholds.
-`ceiling_unknown` (additive, 24 Dec 2026) is true when the height of a ceiling was not
-observed (`BKN///`, `VV///`) or the report has no cloud group; `ceiling_ft` null means
+`ceiling_unknown` (additive, 24 Dec 2026) is true when a height (`BKN///`,
+`VV///`) or an amount (`///015`, unless it is above a stated ceiling) was not observed,
+when a group in the place of the cloud cannot be read (`BKN0I5`), or when the report has
+no cloud group; `ceiling_ft` null means
 no ceiling only when it is false. When it is true the category is IFR (read it as IFR or
 worse), LIFR or null, never VFR or MVFR. The warnings read
 returns `{ data: GmsProWarning[] }`: published public CAP alerts not yet expired.

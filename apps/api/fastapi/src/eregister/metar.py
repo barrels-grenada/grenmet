@@ -44,6 +44,10 @@ GUST_EXCESS_KT = 10
 CALM_BELOW_KT = 1
 OBSCURED = 9
 CUMULONIMBUS = 9
+# CL 3 and 9 are cumulonimbus, and CL 2 can be towering cumulus.
+LOW_TYPES_NOT_SIGNIFICANT = frozenset({0, 1, 4, 5, 6, 7, 8})
+LOW_GENERA = frozenset({6, 7, 8})  # Sc, St and Cu (Code table 0500)
+LOWEST_HEIGHTS_ABOVE_1500_M = frozenset({7, 8, 9})  # Code table 1600
 VISIBILITY_TEN_KM = 10_000
 VISIBILITY_METAR_TOP = 9999
 VISIBILITY_FINE_LIMIT = 800
@@ -363,10 +367,44 @@ def _layers(
         allowed, shown = cloud_hundreds(code) or ((), 0)
         quiet = height[0] > OPERATIONAL_CLOUD_M and not is_cb
         layers.append(Layer(word, allowed, shown, is_cb, optional=quiet))
-    if obscured is None and total == OBSCURED and not layers:
-        obscured = ()
+    if obscured is None and total == OBSCURED:
+        obscured = ()  # also beside a layer: the vertical visibility can be lower
     placeholder = None if obscured is not None or layers else _placeholder(total)
     return False, tuple(layers), obscured, placeholder
+
+
+def _no_significant_cloud(workbook: SynopWorkbook, want: Expected) -> bool:
+    """Whether the entry says there is only cloud above 1500 m, no Cb or TCU.
+
+    A blank or a slash can hide a low cloud or a cumulonimbus, so it is never read as
+    their absence: the layers have to be complete, and the total cloud, the low cloud
+    amount Nh, type CL and lowest height h have to be keyed and agree with them.
+    """
+    total = _digits(workbook.total_cloud, 1)
+    low_amount = _digits(workbook.low_cloud_amount, 1)
+    low_type = _digits(workbook.low_cloud_type, 1)
+    if total is None or not 0 < total < OBSCURED or low_amount not in range(total + 1):
+        return False
+    keyed = 0
+    for n in (1, 2, 3, 4):
+        amount, form, height = (
+            (getattr(workbook, f"s3_layer{n}_{part}") or "").strip()
+            for part in ("amount", "form", "height")
+        )
+        if amount or form or height:
+            keyed += 1
+            genus = _digits(form, 1)
+            if genus is None or (genus in LOW_GENERA and low_type == 0):
+                return False
+            if (_digits(amount, 1) or 0) > total:
+                return False
+    return (
+        # A layer that cannot be decoded is not among ``want.layers``.
+        0 < keyed == len(want.layers)
+        and all(layer.optional for layer in want.layers)
+        and low_type in LOW_TYPES_NOT_SIGNIFICANT
+        and _digits(workbook.cloud_base, 1) in LOWEST_HEIGHTS_ABOVE_1500_M
+    )
 
 
 def expected(workbook: SynopWorkbook, decoded: SynopDecoded) -> Expected:
@@ -436,8 +474,10 @@ def text(
         parts.append("NSC")
     elif want.cloud_placeholder:
         parts.append(want.cloud_placeholder)
-    else:
-        parts += [_layer_text(layer) for layer in want.layers if not layer.optional]
+    elif shown := [layer for layer in want.layers if not layer.optional]:
+        parts += [_layer_text(layer) for layer in shown]
+    elif _no_significant_cloud(workbook, want):
+        parts.append("NSC")
     temperature = _choice(want.temperature)
     dew = _choice(want.dew_point)
     parts.append(f"{temperature}/{dew}")
@@ -467,6 +507,11 @@ def _is_group(token: str, tokens: list[str], at: int) -> bool:
 def _is_number(token: str) -> bool:
     """A wind or temperature in another form, which can still be read for its number."""
     return bool(_ANY_WIND.match(token) or _ANY_TEMPERATURE.match(token))
+
+
+def is_readable(groups: list[str], at: int) -> bool:
+    """Whether the typed group ``at`` this place is one that a report can have."""
+    return _is_group(groups[at], groups, at) or _is_number(groups[at])
 
 
 def _can_be_visibility(token: str) -> bool:

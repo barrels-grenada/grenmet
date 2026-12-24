@@ -10,14 +10,13 @@ from src.organisations.models import Membership
 from src.storage import holds
 
 from .models import Answer, Finding, Inspection, SubjectKind
-from .readers import readable
 
 
 async def is_held(
     session: AsyncSession, reader: Membership, file_id: uuid.UUID
 ) -> bool:
     """Whether the photo belongs to a person's work that ``reader`` may not read about.
-    A finding they raised themselves shows them its photos."""
+    Their own uploads and the inspections they started are theirs to see."""
     if await grants.has_org_permission(
         session, membership=reader, permission_key="inspections.persons.read"
     ):
@@ -37,20 +36,17 @@ async def is_held(
         ),
         select(Finding.id)
         .join(Inspection, Inspection.id == Finding.inspection_id)
-        .where(*of_a_person, Finding.photo_ids.contains(photo)),
+        .where(
+            *of_a_person,
+            Inspection.started_by != reader.user_id,
+            Finding.photo_ids.contains(photo),
+        ),
     ).limit(1)
     if await session.scalar(hidden) is None:
         return False
-    shown = await session.scalar(
-        select(Finding.id)
-        .where(
-            Finding.organisation_id == reader.organisation_id,
-            Finding.photo_ids.contains(photo),
-            readable(viewer_id=reader.user_id, sees_persons=False),
-        )
-        .limit(1)
-    )
-    return shown is None
+    from src.storage import uploads  # needs the database, and this loads at start
+
+    return not await uploads.uploaded_by(session, reader.user_id, [file_id])
 
 
 def register() -> None:

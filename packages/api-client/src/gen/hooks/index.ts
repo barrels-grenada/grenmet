@@ -4552,6 +4552,12 @@ export {
   inspectionsListPlacesQueryOptions,
   useInspectionsListPlaces,
 } from "./useInspectionsListPlaces.js";
+export type { InspectionsListPlanAssigneesQueryKey } from "./useInspectionsListPlanAssignees.js";
+export {
+  inspectionsListPlanAssigneesQueryKey,
+  inspectionsListPlanAssigneesQueryOptions,
+  useInspectionsListPlanAssignees,
+} from "./useInspectionsListPlanAssignees.js";
 export type { InspectionsListPlansQueryKey } from "./useInspectionsListPlans.js";
 export {
   inspectionsListPlansQueryKey,

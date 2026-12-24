@@ -12,7 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import integration_events, outbox
 from src.auth.models import User
 from src.notifications.models import Notification
+from src.organisations.models import MembershipRole
+from src.organisations.service import add_member
 from src.utils.datetime import utc_now
+from tests.factories import make_user
 from tests.inspections.support import grant
 from tests.inspections.test_inspections import CRITERIA, Org
 from tests.organisations.support import headers_for
@@ -138,6 +141,36 @@ async def test_a_change_before_the_order_exists_is_not_lost(pair: Pair) -> None:
     assert _steps(order) == ["opened", "finding_changed"]
 
 
+async def test_a_change_while_the_order_was_closed_reaches_it_when_it_is_reopened(
+    org: Org, pair: Pair
+) -> None:
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.owner.id))
+    for step in ("/start", "/complete"):
+        await pair.press(step)
+    checker = await make_user(org.db)
+    await add_member(
+        org.db,
+        organisation_id=org.id,
+        user_id=checker.id,
+        role=MembershipRole.ADMIN,
+    )
+    await org.db.commit()
+    order = await pair.order()
+    closed = {"version": order["version"]}
+    await pair._ask("POST", f"/{order['id']}/close", closed, by=checker)
+    await pair.drain()
+    order = await pair.order()
+    assert order["status"] == "closed"
+    await pair.change(severity="critical")
+    await pair.drain()
+    assert (await pair.order())["priority"] == "normal"
+    await pair.press("/reopen")
+    await pair.drain()
+    order = await pair.order()
+    assert (order["priority"], _steps(order)[-1]) == ("urgent", "finding_changed")
+
+
 async def test_older_news_of_a_finding_changes_nothing(org: Org, pair: Pair) -> None:
     await pair.drain()
     await pair.change(severity="high")
@@ -185,10 +218,20 @@ async def test_done_work_can_still_be_checked_after_a_change(
 async def test_the_photos_of_a_persons_work_stay_where_they_are(org: Org) -> None:
     template = await org.template()
     inspection = await org.start(
-        template, subject={"kind": "person_work", "reference": "S-1", "name": "J. X"}
+        template,
+        subject={"kind": "person_work", "reference": "S-1", "name": "J. X"},
+        location="Terminal",
     )
     photos = [await org.photo()]
-    await org.answer(inspection, CRITERIA[0]["key"], result="fail", photo_ids=photos)
+    await org.answer(
+        inspection,
+        CRITERIA[0]["key"],
+        result="fail",
+        photo_ids=photos,
+        location="Room 4",
+        latitude=12.0,
+        longitude=-61.7,
+    )
     await org.answer(inspection, "depth", number=1)
     finding = (await org.finish(inspection))["findings"][0]["id"]
     await org.call("POST", f"/findings/{finding}/work-order")
@@ -198,6 +241,8 @@ async def test_the_photos_of_a_persons_work_stay_where_they_are(org: Org) -> Non
     await pair.drain()
     order = await pair.order()
     assert (order["priority"], order["lines"]) == ("high", [])
+    # The place of the round, not the one written with the fault.
+    assert (order["place"], order["latitude"]) == ("Terminal", None)
 
 
 async def _told(org: Org) -> list[uuid.UUID]:

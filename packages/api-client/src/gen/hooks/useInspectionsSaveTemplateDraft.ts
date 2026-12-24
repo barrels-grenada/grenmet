@@ -68,7 +68,7 @@ export function inspectionsSaveTemplateDraftMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/inspections/org/templates/{template_id}/draft`
- * @description Replaces the draft checklist; running inspections keep their version.
+ * @description Replaces the draft checklist; running inspections keep their version. With `based_on` a save over somebody else's is refused (409 `draft_changed`).
  * @summary Save a template's draft
  */
 export function useInspectionsSaveTemplateDraft<TContext>(

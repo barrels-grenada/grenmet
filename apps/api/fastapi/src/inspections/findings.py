@@ -148,6 +148,38 @@ def public(finding: Finding) -> FindingPublic:
     )
 
 
+async def shown(
+    session: AsyncSession,
+    rows: Sequence[Finding],
+    *,
+    viewer_id: uuid.UUID,
+    sees_persons: bool,
+) -> list[FindingPublic]:
+    """Findings the viewer may read, each with the photos that open for them
+    (``holds.py``): of a person's work, whoever only raised it sees their own."""
+    found = [public(row) for row in rows]
+    if sees_persons or not found:
+        return found
+    others = set(
+        await session.scalars(
+            select(Finding.id)
+            .join(Inspection, Inspection.id == Finding.inspection_id)
+            .where(
+                Finding.id.in_([row.id for row in rows]),
+                Inspection.subject_kind == SubjectKind.PERSON_WORK.value,
+                Inspection.started_by != viewer_id,
+            )
+        )
+    )
+    held = [row for row in found if row.id in others and row.photo_ids]
+    if held:
+        photos = {uuid.UUID(photo) for row in held for photo in row.photo_ids}
+        own = await uploads.uploaded_by(session, viewer_id, photos)
+        for row in held:
+            row.photo_ids = [p for p in row.photo_ids if uuid.UUID(p) in own]
+    return found
+
+
 async def get_readable(
     session: AsyncSession,
     organisation_id: str,
@@ -305,10 +337,10 @@ async def tell_the_order(
     finding: Finding,
     *,
     changed_by: uuid.UUID | None = None,
-    first_news: bool = False,
+    again: str | None = None,
 ) -> None:
-    """Say how the finding stands. ``first_news`` says it again to an order that was
-    not there yet when it changed."""
+    """Say how the finding stands. ``again`` names the news of the order that asks for
+    it once more: it was not there, or closed, when the finding changed."""
     of_a_person = await _person_work_label(session, finding) is not None
     key = f"{finding.id}:{finding.work_order_changes}"
     await integration_events.publish(
@@ -316,7 +348,7 @@ async def tell_the_order(
         publisher="inspections",
         event=FINDING_CHANGED_EVENT,
         organisation_id=finding.organisation_id,
-        key=f"{key}:{finding.work_order_request_id}" if first_news else key,
+        key=f"{key}:{again}" if again else key,
         data=FindingChanged(
             organisation_id=finding.organisation_id,
             finding_id=finding.id,
@@ -330,19 +362,17 @@ async def tell_the_order(
 
 
 async def tell_accepted(
-    session: AsyncSession, finding: Finding, *, first_news: bool = False
+    session: AsyncSession, finding: Finding, *, again: str | None = None
 ) -> None:
-    """Tell whoever has the order that the fault was accepted. ``first_news`` says it
-    again to an order that was not there yet."""
+    """Tell whoever has the order that the fault was accepted. ``again`` is as in
+    ``tell_the_order``."""
     assert finding.closed_by is not None  # an accepted finding
     await integration_events.publish(
         session,
         publisher="inspections",
         event=FINDING_ACCEPTED_EVENT,
         organisation_id=finding.organisation_id,
-        key=f"{finding.id}:{finding.work_order_request_id}"
-        if first_news
-        else finding.id,
+        key=f"{finding.id}:{again}" if again else finding.id,
         data=FindingAccepted(
             organisation_id=finding.organisation_id,
             finding_id=finding.id,
@@ -404,13 +434,22 @@ async def order_work(
         finding.description,
         finding.photo_ids,
     )
+    place: Any = finding
     if finding.immediate_action:
         description = "\n\n".join(
             part for part in (description, finding.immediate_action) if part
         )
     if (label := await _person_work_label(session, finding)) is not None:
-        # Everybody who reads work orders reads these.
+        # Everybody who reads work orders reads these. The place is that of the round,
+        # which every reader of inspections sees, not the one written with the fault.
         title, description, photo_ids = label, SEE_FINDING, []
+        place = (
+            await session.execute(
+                select(
+                    Inspection.location, Inspection.latitude, Inspection.longitude
+                ).where(Inspection.id == finding.inspection_id)
+            )
+        ).one()
         not_solved_note = not_solved_note and SEE_FINDING
     await outbox.enqueue(
         session,
@@ -426,12 +465,12 @@ async def order_work(
             change_number=finding.work_order_changes,
             title=title,
             description=description,
-            place=finding.location,
+            place=place.location,
             priority=PRIORITIES[finding.severity],
             solve_before=due_date(finding).isoformat(),
             photo_ids=photo_ids,
-            latitude=finding.latitude,
-            longitude=finding.longitude,
+            latitude=place.latitude,
+            longitude=place.longitude,
             reason=not_solved_note,
         ).model_dump(),
     )
@@ -564,20 +603,22 @@ async def page(
     count = await session.scalar(
         select(func.count()).select_from(Finding).where(*where)
     )
-    rows = await session.scalars(
-        select(Finding)
-        .where(*where)
-        .order_by(_RANK, Finding.raised_at, Finding.id)
-        .offset(skip)
-        .limit(limit)
-    )
+    rows = (
+        await session.scalars(
+            select(Finding)
+            .where(*where)
+            .order_by(_RANK, Finding.raised_at, Finding.id)
+            .offset(skip)
+            .limit(limit)
+        )
+    ).all()
     counts = await session.execute(
         select(Finding.severity, func.count())
         .where(*mine, Finding.status.in_(UNSOLVED))
         .group_by(Finding.severity)
     )
     return (
-        [public(f) for f in rows],
+        await shown(session, rows, viewer_id=viewer_id, sees_persons=sees_persons),
         count or 0,
         SeverityCounts(**dict(counts.tuples().all())),
     )

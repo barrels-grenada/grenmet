@@ -840,6 +840,7 @@ export { inspectionsListFindings } from "./inspectionsListFindings.js";
 export { inspectionsListInspections } from "./inspectionsListInspections.js";
 export { inspectionsListOccurrences } from "./inspectionsListOccurrences.js";
 export { inspectionsListPlaces } from "./inspectionsListPlaces.js";
+export { inspectionsListPlanAssignees } from "./inspectionsListPlanAssignees.js";
 export { inspectionsListPlans } from "./inspectionsListPlans.js";
 export { inspectionsListTemplates } from "./inspectionsListTemplates.js";
 export { inspectionsOrderWork } from "./inspectionsOrderWork.js";

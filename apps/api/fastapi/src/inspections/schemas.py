@@ -148,10 +148,25 @@ class TemplateCreate(TextInput):
     sections: Sections
 
 
+class TemplateEdited(BaseModel):
+    """The content that was on the screen when the editing began: the draft, or the
+    published version where there was no draft."""
+
+    version: int = Field(ge=1)
+    revision: int = Field(ge=1)
+
+
 class TemplateDraftUpdate(TextInput):
     name: Name | None = None
     description: LongText | None = None
     sections: Sections
+    based_on: TemplateEdited | None = Field(
+        default=None,
+        description=(
+            "Refuses the save (409 `draft_changed`) when somebody saved or published "
+            "since. Without it the save replaces whatever is there."
+        ),
+    )
 
 
 class TemplatePublish(BaseModel):
@@ -580,6 +595,22 @@ class InspectionMe(BaseModel):
     can: list[str] = Field(description="The permission keys of this product you hold")
 
 
+class PlanAssigneeRole(str, Enum):
+    INSPECTOR = "inspector"
+    #: Also sets up checklists and plans; an administrator of the organisation too.
+    SUPERVISOR = "supervisor"
+
+
+class PlanAssignee(BaseModel):
+    user_id: uuid.UUID
+    name: str | None
+    role: PlanAssigneeRole
+
+
+class PlanAssigneeList(BaseModel):
+    data: list[PlanAssignee]
+
+
 class PlaceList(BaseModel):
     data: list[str]
 
@@ -612,7 +643,9 @@ class InspectionConflict(BaseModel):
     started_by: uuid.UUID | None = None
     #: ``still_needed``
     needed: list[Needed] | None = None
-    #: ``version_changed``
+    #: ``version_changed`` and ``draft_changed``
     version: int | None = None
+    #: ``draft_changed``
+    revision: int | None = None
     points_added: int | None = None
     points_removed: int | None = None

@@ -16,6 +16,7 @@ from src.integration_events import IntegrationEvent
 from . import findings
 from .messages import (
     CANCELLED_STATUS,
+    CLOSED_STATUS,
     DONE_STATUSES,
     FINDING_KIND,
     REFUSED_STATUS,
@@ -81,7 +82,7 @@ async def _changed(
 ) -> None:
     if finding.work_order_id not in (None, payload.order_id):
         return
-    stored = finding.work_order_version
+    stored, before = finding.work_order_version, finding.work_order_status
     if stored is not None and (payload.version or 0) <= stored:
         return
     finding.work_order_id = payload.order_id
@@ -101,10 +102,12 @@ async def _changed(
         return
     if finding.status == FindingStatus.OPEN.value:
         move_finding(finding, FindingStatus.WORK_ORDERED)
-    if stored is not None:
+    reopened = before == CLOSED_STATUS and payload.status != CLOSED_STATUS
+    if stored is not None and not reopened:
         return
-    # What happened to the finding while there was no order to hear of it.
+    # What happened to the finding while no order heard of it.
+    again = f"{finding.work_order_request_id}:{payload.version}"
     if finding.status == FindingStatus.ACCEPTED.value:
-        await findings.tell_accepted(session, finding, first_news=True)
+        await findings.tell_accepted(session, finding, again=again)
     elif finding.work_order_changes and finding.status in findings.UNSOLVED:
-        await findings.tell_the_order(session, finding, first_news=True)
+        await findings.tell_the_order(session, finding, again=again)

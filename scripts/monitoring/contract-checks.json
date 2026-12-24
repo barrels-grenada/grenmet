@@ -276,6 +276,7 @@
       "/api/v1/inspections/org/me",
       "/api/v1/inspections/org/places",
       "/api/v1/inspections/org/plans",
+      "/api/v1/inspections/org/plans/assignees",
       "/api/v1/inspections/org/templates",
       "/api/v1/inspections/org/today",
       "/api/v1/janitorial/access",

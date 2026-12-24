@@ -132780,7 +132780,7 @@
           "inspections"
         ],
         "summary": "Save a template's draft",
-        "description": "Replaces the draft checklist; running inspections keep their version.",
+        "description": "Replaces the draft checklist; running inspections keep their version. With `based_on` a save over somebody else's is refused (409 `draft_changed`).",
         "operationId": "inspectionsSaveTemplateDraft",
         "security": [
           {
@@ -133253,6 +133253,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InspectionConflict"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspections/org/plans/assignees": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "Who may be named on a plan",
+        "description": "The members who may do an inspection, with name and role only.",
+        "operationId": "inspectionsListPlanAssignees",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAssigneeList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -175394,6 +175481,17 @@
             ],
             "title": "Version"
           },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "points_added": {
             "anyOf": [
               {
@@ -197075,6 +197173,60 @@
           "generated_at"
         ],
         "title": "PlainSummary"
+      },
+      "PlanAssignee": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/PlanAssigneeRole"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "role"
+        ],
+        "title": "PlanAssignee"
+      },
+      "PlanAssigneeList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PlanAssignee"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PlanAssigneeList"
+      },
+      "PlanAssigneeRole": {
+        "type": "string",
+        "enum": [
+          "inspector",
+          "supervisor"
+        ],
+        "title": "PlanAssigneeRole"
       },
       "PlanCreate": {
         "properties": {
@@ -222137,6 +222289,17 @@
             "maxItems": 30,
             "minItems": 1,
             "title": "Sections"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateEdited"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Refuses the save (409 `draft_changed`) when somebody saved or published since. Without it the save replaces whatever is there."
           }
         },
         "type": "object",
@@ -222144,6 +222307,27 @@
           "sections"
         ],
         "title": "TemplateDraftUpdate"
+      },
+      "TemplateEdited": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "revision"
+        ],
+        "title": "TemplateEdited",
+        "description": "The content that was on the screen when the editing began: the draft, or the\npublished version where there was no draft."
       },
       "TemplateList": {
         "properties": {

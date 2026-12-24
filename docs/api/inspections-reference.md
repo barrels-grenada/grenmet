@@ -21,7 +21,7 @@ Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
 | `POST /templates`, `POST /templates/starters/daily-airfield`, `PUT /templates/{id}/draft` | `templates.write` | S |
 | `POST /templates/{id}/publish` | `templates.publish` | S |
 | `GET /plans` | `plans.read` | I S V |
-| `POST /plans`, `PATCH /plans/{id}` | `plans.write` | S |
+| `GET /plans/assignees`, `POST /plans`, `PATCH /plans/{id}` | `plans.write` | S |
 | `GET /today`, `GET /places`, `GET /occurrences`, `GET /inspections`, `GET /inspections/{id}` | `inspections.read` | I S V |
 | `POST /inspections`, `POST /inspections/{id}/answers`, `PUT /inspections/{id}/paused` | `inspections.write` | I S |
 | `POST /inspections/{id}/finish` | `inspections.finish` | I S |
@@ -57,6 +57,14 @@ times already missed stay missed.
   `max_value`, `unit`), `text` or `choice` (`choices: [{value, fails}]`);
   `required`; `require_photo` and `require_note` (`never`, `on_fail`, `always`);
   `severity` of the finding a failure raises.
+- **Saving a draft.** `PUT /templates/{id}/draft` takes `based_on: {version, revision}`,
+  the content that was opened: the draft, or the published version where there was no
+  draft. When somebody saved or published since, the answer is 409 `draft_changed` with
+  the `version` and `revision` there now, and nothing is saved. The same save sent twice
+  is saved once. Without `based_on` nothing is compared.
+- **Who to name on a plan.** `GET /plans/assignees` is `{data: [{user_id, name, role}]}`
+  by name: the members who may do an inspection. `role` is `supervisor` for whoever may
+  also change plans, else `inspector`.
 - **Start.** `POST /inspections` with `client_key`, `template_id`, and for a
   planned one `plan_id` and `due_at` (from `/today`, at most 12 hours ahead).
   Optional `subject` (`kind`: `place`, `asset`, `vehicle`, `contractor`,
@@ -158,14 +166,15 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - Once an order was asked for, a new severity, date to solve or photo publishes
   `inspections.finding_changed` with how the finding stands now: `number` (one higher
   for every change), `priority`, `solve_before` and every photo. It is said once more when
-  the first news of an order arrives. The finding of a person's work sends no photos.
+  the first news of an order arrives, and when a closed order is opened again. The finding of a person's work sends no photos,
+  and its order the place of the round only.
 - Accepting a finding an order was asked for publishes `inspections.finding_accepted`,
   without the reason, and once more when the first news of an order arrives after that.
 - Solving publishes `inspections.finding_solved` with the order and the last version of
   it that was heard of.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
-  `version_changed`.
+  `version_changed`, `draft_changed`.
 
 ## The starter checklist
 

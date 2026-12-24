@@ -813,6 +813,7 @@ it.each([
           ...source,
           // Tonight's maximum is hidden on the evening form; older issues hold it.
           maxTemperature: "31",
+          rainChance: "Not given",
           summary: "Tonight as before.",
         },
         revision: 2,
@@ -830,6 +831,7 @@ it.each([
     expect(values).toMatchObject({
       summary: "Tonight as before.",
       maxTemperature: "",
+      rainChance: "",
       day1Date: "2026-11-16",
       day4Date: "2026-11-19",
     });

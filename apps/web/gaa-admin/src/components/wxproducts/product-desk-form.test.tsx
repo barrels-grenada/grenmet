@@ -154,3 +154,69 @@ it("keeps the action bar sticky and Publish disabled while a failed save leaves 
     within(bar).getByRole("button", { name: "Publish to GMS" })
   ).toBeDisabled();
 });
+
+/** Previews a forecast with these values, confirms it and presses Publish. */
+async function pressPublish(kind: "morning" | "evening", values: object) {
+  actions.previewProductAction.mockImplementation(async (sent) => ({
+    ok: true,
+    preview: {
+      values: { ...sent.values, ...values },
+      errors: [],
+      checked_at: "2026-09-17T12:00:00Z",
+    },
+  }));
+  actions.saveProductAction.mockResolvedValue({ ok: false, error: "Stop" });
+  render(<ProductDesk description="Desk." kinds={[kind]} title="Forecasts" />);
+  const check = await screen.findByRole("button", {
+    name: "Validate and preview",
+  });
+  await waitFor(() => expect(check).toBeEnabled());
+  fireEvent.click(check);
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: PUBLICATION_CONFIRMATION })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+}
+const published = () => actions.saveProductAction.mock.calls[0]?.[0];
+
+it("asks for a missing chance of rain and publishes with the answer or without", async () => {
+  await pressPublish("evening", { day2RainChance: "High" });
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "No chance of rain entered",
+  });
+  expect(actions.saveProductAction).not.toHaveBeenCalled();
+  expect(
+    within(dialog)
+      .getAllByRole("combobox")
+      .map((box) => box.closest("label")?.firstChild?.textContent)
+  ).toEqual(["Tonight", "Day 1", "Day 3", "Day 4"]);
+  fireEvent.change(within(dialog).getByRole("combobox", { name: "Day 1" }), {
+    target: { value: "Medium" },
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Publish forecast" })
+  );
+  await waitFor(() => expect(actions.saveProductAction).toHaveBeenCalledOnce());
+  expect(published()).toMatchObject({
+    action: "publish",
+    values: {
+      rainChance: "Not given",
+      day1RainChance: "Medium",
+      day2RainChance: "High",
+      day3RainChance: "Not given",
+      day4RainChance: "Not given",
+    },
+  });
+});
+
+it.each(["Low", "Not given"])(
+  "publishes at once with the chance of rain set to %s",
+  async (rainChance) => {
+    await pressPublish("morning", { rainChance });
+    await waitFor(() =>
+      expect(actions.saveProductAction).toHaveBeenCalledOnce()
+    );
+    expect(published().values.rainChance).toBe(rainChance);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  }
+);

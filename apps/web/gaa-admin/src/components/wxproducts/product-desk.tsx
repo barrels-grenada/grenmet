@@ -13,12 +13,14 @@ import type {
 import {
   capInsertTargets,
   emptyProduct,
+  emptyRainChances,
   forecastSchedule,
   grenadaDate,
   isBulletin,
   isComposedForecastField,
   isForecastKind,
   isMarineKind,
+  isRainChanceNotGiven,
   localDateTime,
   MARINE_FORECAST_AREA,
   PRODUCT_KINDS,
@@ -59,6 +61,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
+import { RainChanceDialog } from "@/components/wxproducts/rain-chance-dialog";
 import { reportError } from "@/lib/report-error";
 import {
   ABOVE_GREEN_MESSAGE,
@@ -428,6 +431,7 @@ function ProductEditor({
   const [baseline, setBaseline] = useState(start);
   const can = useEregisterCan();
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [rainChanceOpen, setRainChanceOpen] = useState(false);
   const [raiseOpen, setRaiseOpen] = useState(false);
   const canRaise = useCanRaiseToWarning();
   const [raisedKey, setRaisedKey] = useState("");
@@ -721,7 +725,10 @@ function ProductEditor({
         .flatMap((key) => {
           const from = sourceKey(key, fresh, last.values);
           const value = from === null ? undefined : last.values[from];
-          return value === undefined ? [] : [[key, value]];
+          // The gap belongs to that issue: this one asks again.
+          return value === undefined || isRainChanceNotGiven(key, value)
+            ? []
+            : [[key, value]];
         })
     );
     replaceValues({ ...fresh, ...carried });
@@ -1109,6 +1116,18 @@ function ProductEditor({
                     dirty={dirty || changeSummary.trim() !== ""}
                     onDirty={onDirty}
                   />
+                  {preview ? (
+                    <RainChanceDialog
+                      empty={emptyRainChances(kind, preview)}
+                      onConfirm={(answers) => {
+                        setRainChanceOpen(false);
+                        submit({ ...preview, ...answers }, "publish");
+                      }}
+                      onOpenChange={setRainChanceOpen}
+                      open={rainChanceOpen}
+                      pending={pending}
+                    />
+                  ) : null}
                   <ProductWithdrawDialog
                     onConfirm={() => {
                       setWithdrawOpen(false);
@@ -1692,7 +1711,10 @@ function ProductEditor({
                         !can("wxproducts.products.publish")
                       }
                       onClick={() => {
-                        if (preview) submit(preview, "publish");
+                        if (!preview) return;
+                        if (emptyRainChances(kind, preview).length)
+                          setRainChanceOpen(true);
+                        else submit(preview, "publish");
                       }}
                       type="button"
                     >

@@ -104,6 +104,25 @@ describe("saving the daily report", () => {
     ]);
   });
 
+  it("sends the key of what the person read, not of a later read", async () => {
+    request
+      .mockResolvedValueOnce({ revision: 4, seen_key: "later" })
+      .mockRejectedValueOnce(new OpsApiError(409, "Read it again first."));
+    const result = await saveReport(
+      "tok",
+      "gaa",
+      "olr_1",
+      form({ seen_key: "read" })
+    );
+    expect(calls().at(0)?.body).not.toHaveProperty("seen_key");
+    expect(calls().at(1)?.body).toMatchObject({ seen_key: "read" });
+    expect(result).toEqual({
+      kind: "partial",
+      message:
+        "Your text is saved, but the report was not sent. Read it again first.",
+    });
+  });
+
   it("does not send when only saving", async () => {
     request.mockResolvedValueOnce({ revision: 4 });
     const result = await saveReport(

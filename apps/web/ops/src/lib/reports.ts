@@ -192,7 +192,7 @@ export function saveReport(
   token: string,
   slug: string,
   id: string,
-  { intent, reason, ...fields }: SaveReport
+  { intent, reason, seen_key, ...fields }: SaveReport
 ) {
   return write(token, slug, REPORT_CONFLICTS.report, async (orgId) => {
     const path = { report_id: safeId(id) };
@@ -216,7 +216,7 @@ export function saveReport(
       return { kind: "ok", message: "The report is saved." };
     }
     try {
-      const body = { revision: saved.revision, reason };
+      const body = { revision: saved.revision, reason, seen_key };
       await orgRequest(token, orgId, opsLogReportPublicSchema, (client) =>
         opslogSubmitDailyReport({ client, path, body }).unwrap()
       );

@@ -232,6 +232,7 @@ describe("completing a daily report", () => {
   const draft = {
     ...report,
     revision: 7,
+    seen_key: "read-1",
     cannot_send: null as string | null,
     updated_at: "2026-12-23T10:00:00Z",
     updated_by_name: "Alex Sample",
@@ -243,6 +244,7 @@ describe("completing a daily report", () => {
     expect(screen.getByLabelText("Why does the report change?")).toBeRequired();
     expect(screen.getByLabelText("Staffing")).toHaveValue("One short");
     expect(document.querySelector('[name="revision"]')).toHaveValue("7");
+    expect(document.querySelector('[name="seen_key"]')).toHaveValue("read-1");
   });
 
   it("does not offer to send what would lose a part", async () => {

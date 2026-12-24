@@ -44,6 +44,8 @@ export const startReportSchema = z.object({ day, airport });
 export const saveReportSchema = z.object({
   intent: z.enum(["save", "send"]),
   revision: z.coerce.number().int().min(1),
+  // The gathered part as the sender read it, from the page and not from a later read.
+  seen_key: z.string().max(200).optional(),
   staffing: optionalWords(OWN_MAX),
   equipment: optionalWords(OWN_MAX),
   works: optionalWords(OWN_MAX),

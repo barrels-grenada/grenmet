@@ -63,6 +63,7 @@ export default async function EditDailyReportPage({
               reported&rdquo;. If there is nothing to tell, write so.
             </p>
             <input name="revision" type="hidden" value={draft.revision} />
+            <input name="seen_key" type="hidden" value={draft.seen_key} />
             {OWN_FIELDS.map(({ hint, name, title }) => (
               <div key={name}>
                 <label className="font-medium" htmlFor={name}>

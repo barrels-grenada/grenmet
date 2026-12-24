@@ -6,6 +6,7 @@ attempt is final, and whether a mail may be sent is decided before the provider 
 called. The random walk tries steps in any order.
 """
 
+import dataclasses
 import logging
 import uuid
 from collections.abc import Callable
@@ -748,8 +749,8 @@ async def test_an_outage_past_the_useful_time_ends_the_tries(
         db_async, topic, recovered_after=None, provider=None
     )
 
-    # Tried at 0, 1, 3 and 7 minutes; the next would come after 15.
-    assert (message.status, failed) == ("dead", 4)
+    # Tried at 0, 1, 3 and 7 minutes, then once more half way to the end.
+    assert (message.status, failed) == ("dead", 5)
     row = await db_async.scalar(
         select(OutboundEmail).where(OutboundEmail.to_email == address)
     )
@@ -810,10 +811,62 @@ async def test_no_try_is_planned_after_a_notification_email_is_useless(
         db_async,
         status="failed",
         attempts=8,
-        created_at=utc_now() - timedelta(hours=21),
+        created_at=utc_now() - timedelta(hours=23, minutes=59),
         next_retry_at=utc_now() - timedelta(minutes=1),
     )
     await dispatch.process_due_deliveries(session=db_async, sender=_outage, limit=500)
     await db_async.refresh(delivery)
-    # The next pause is four hours, past the day this mail is useful.
+    # Less than a minute is left of the day this mail is useful.
     assert transitions.state_of(delivery) is MailState.GAVE_UP
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_no_try_comes_after_the_provider_forgot_the_key(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A digest is useful for three days, but its first try may have been accepted. The
+    worker then stands still for a day: a second try could be a second copy."""
+    provider = _Provider()
+    topic, address = await _outbox_mail(
+        db_async,
+        monkeypatch,
+        "deliver",
+        useless_after=datetime.now(UTC) + timedelta(days=3),
+    )
+    monkeypatch.setitem(outbox._RETRY_RULES, topic, retry.rule)
+    monkeypatch.setattr(email_module, "send_email", _outage)
+    await outbox.drain(db_async, only_topics=[topic])
+    message = await db_async.scalar(select(Outbox).where(Outbox.topic == topic))
+    assert message is not None
+    last = usefulness.from_payload(message.payload)
+    assert last is not None
+    assert timedelta(hours=22) < last - utc_now() <= retry.KEY_WINDOW
+
+    monkeypatch.setattr(email_module, "send_email", provider)
+    later = last + timedelta(hours=2)
+    monkeypatch.setattr(dispatch, "utc_now", lambda: later)
+    await outbox.drain(db_async, now=later, only_topics=[topic])
+
+    assert provider.inbox == []
+    row = await db_async.scalar(
+        select(OutboundEmail).where(OutboundEmail.to_email == address)
+    )
+    assert row is not None
+    assert row.last_error == dispatch.TOO_LATE_ERROR
+
+
+def test_a_warning_gets_no_last_moment_from_a_failure() -> None:
+    message = outbox.OutboxMessage(uuid.uuid4(), None, "email.deliver", {}, "k", 0)
+    policy = retry.rule(message, outbox.WARNING)
+    assert (policy.until, policy.remember) == (None, {})
+
+
+def test_the_pauses_use_the_time_before_the_end() -> None:
+    start = utc_now()
+    policy = dataclasses.replace(retry.ORDINARY, until=start + timedelta(hours=2))
+    tries = [start]
+    while (moment := policy.next_try(len(tries), tries[-1])) is not None:
+        tries.append(moment)
+    assert policy.until is not None
+    assert tries[-1] < policy.until
+    assert policy.until - tries[-1] <= timedelta(minutes=10)

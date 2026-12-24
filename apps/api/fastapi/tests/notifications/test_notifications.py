@@ -33,7 +33,7 @@ from src.hr.workflow.models import (
 )
 from src.hr.workflow.schemas import WorkflowActionRequest
 from src.hr.workflow.service import apply_workflow_action
-from src.notifications import dispatch
+from src.notifications import dispatch, retry
 from src.notifications import service as notification_service
 from src.notifications.config import notification_settings
 from src.notifications.models import (
@@ -48,6 +48,7 @@ from src.notifications.schemas import (
     NotificationSettingUpdate,
 )
 from src.organisations.models import OrganisationKind, PlatformOrganisation
+from src.outbox import retry_delay_seconds
 from src.push import service as push_service
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
@@ -692,7 +693,8 @@ async def test_a_retried_notification_email_keeps_its_key_and_no_address(
 def test_email_retry_delay_doubles_from_a_minute_and_caps_at_four_hours(
     attempts: int, seconds: int
 ) -> None:
-    assert dispatch._retry_delay_seconds(attempts) == seconds
+    pause = retry_delay_seconds(attempts, retry.ORDINARY.max_pause_seconds)
+    assert pause == seconds
 
 
 @pytest.mark.usefixtures("email_on")

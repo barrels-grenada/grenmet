@@ -26,6 +26,10 @@ def _naive(moment: datetime) -> datetime:
     return moment.astimezone(UTC).replace(tzinfo=None)
 
 
+def entry(moment: datetime) -> dict[str, str]:
+    return {PAYLOAD_KEY: _naive(moment).isoformat()}
+
+
 def in_payload(
     useless_after: datetime | None,
     *,
@@ -38,7 +42,7 @@ def in_payload(
         if template in _CHECKED_BY_ITS_OWNER:
             return {}
         useless_after = (run_at or utc_now()) + DEFAULT
-    return {PAYLOAD_KEY: _naive(useless_after).isoformat()}
+    return entry(useless_after)
 
 
 def from_payload(payload: Mapping[str, Any]) -> datetime | None:

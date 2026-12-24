@@ -7,18 +7,35 @@ hours.
 
 The whole time must stay under a day. A try that timed out may have been accepted, and
 only the idempotency key then stops a second copy; Resend keeps a key for 24 hours.
+The pauses alone cannot promise that: a stopped worker, or a queue too long for a run,
+puts a try off. So the first failure writes a last moment into the message
+(``KEY_WINDOW``), and ``usefulness`` refuses a try after it.
+
+A warning has no last moment. One still in force after a day of failures goes out,
+because a second copy does less harm than none.
+
+A server from before this module gives up at five attempts. After a rollback it takes no
+``notification_delivery`` with more, as with any mail that used up its attempts there.
 """
 
 from dataclasses import replace
+from datetime import timedelta
 
 from src import outbox
+from src.utils.datetime import utc_now
 
 from . import usefulness
 
 ORDINARY = outbox.RetryPolicy(max_attempts=11, max_pause_seconds=4 * 3600)
 URGENT = outbox.RetryPolicy(max_attempts=52, max_pause_seconds=15 * 60)
+KEY_WINDOW = timedelta(hours=23)
 
 
 def rule(message: outbox.OutboxMessage, rank: int) -> outbox.RetryPolicy:
     policy = ORDINARY if rank == outbox.ORDINARY else URGENT
-    return replace(policy, until=usefulness.from_payload(message.payload))
+    until = usefulness.from_payload(message.payload)
+    if rank == outbox.WARNING or message.attempts > 0:
+        return replace(policy, until=until)
+    last = utc_now() + KEY_WINDOW
+    until = last if until is None else min(until, last)
+    return replace(policy, until=until, remember=usefulness.entry(until))

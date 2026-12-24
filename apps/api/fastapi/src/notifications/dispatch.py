@@ -8,7 +8,8 @@ when the render service is unavailable. Delivery itself goes through
 
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -23,10 +24,9 @@ from src import email_layout, operational_metrics, recipients
 from src.auth import apps, placeholders
 from src.auth.models import User
 from src.email_config import email_settings
-from src.outbox import Outbox, OutboxStatus, retry_delay_seconds
+from src.outbox import Outbox, OutboxStatus
 from src.subscriptions.constants import NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
-from src.utils.retry_state import is_exhausted
 
 from . import events, retry, service, transitions, usefulness
 from .config import notification_settings
@@ -224,20 +224,18 @@ def _next_try(
 ) -> datetime | None:
     """When to try a failed mail again; None when no attempt is left, or when it would
     come too late to be useful."""
-    if is_exhausted(row.attempts, max_attempts):
-        return None
-    moment = utc_now() + timedelta(seconds=_retry_delay_seconds(row.attempts))
-    return moment if moment < row.created_at + usefulness.DEFAULT else None
+    policy = replace(
+        retry.ORDINARY,
+        max_attempts=max_attempts,
+        until=row.created_at + usefulness.DEFAULT,
+    )
+    return policy.next_try(row.attempts, utc_now())
 
 
 def outbound_idempotency_key(row: OutboundEmail) -> str:
     """Resend idempotency key for an ``outbound_email`` row that keeps its id
     across retries (``email.deliver`` and the legacy drain)."""
     return f"outbound-email/{row.id}"
-
-
-def _retry_delay_seconds(attempts: int) -> int:
-    return retry_delay_seconds(attempts, retry.ORDINARY.max_pause_seconds)
 
 
 def _origin(url: str) -> str:

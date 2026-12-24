@@ -29,8 +29,8 @@ import logging
 import time
 import uuid
 from collections import deque
-from collections.abc import Awaitable, Callable, Collection, Iterator
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
@@ -152,11 +152,27 @@ class OutboxMessage:
 
 @dataclass(frozen=True)
 class RetryPolicy:
-    """How long a failing message is tried. ``until``: no try is planned at or after it."""
+    """How long a failing message is tried. ``until``: no try is planned at or after it.
+    ``remember`` is written into the payload with the failure, for the next try."""
 
     max_attempts: int = MAX_ATTEMPTS
     max_pause_seconds: int = _RETRY_MAX_SECONDS
     until: datetime | None = None
+    remember: Mapping[str, Any] = field(default_factory=dict)
+
+    def next_try(self, attempts: int, moment: datetime) -> datetime | None:
+        """When to try again after the ``attempts``-th failure; None to give up.
+
+        A pause that would pass ``until`` becomes half of what is left, so the last
+        part of that time is used too, while the half is at least the first pause."""
+        if is_exhausted(attempts, self.max_attempts):
+            return None
+        pause = timedelta(seconds=retry_delay_seconds(attempts, self.max_pause_seconds))
+        if self.until is not None and moment + pause >= self.until:
+            pause = (self.until - moment) / 2
+            if pause < timedelta(seconds=_RETRY_BASE_SECONDS):
+                return None
+        return moment + pause
 
 
 Handler = Callable[[AsyncSession, OutboxMessage], Awaitable[None]]
@@ -511,27 +527,23 @@ async def _record_failure(
         and email_module.is_short_rate_limit(error)
         and moment < row.created_at + _WARNING_FREE_RETRY
     ):
-        delay = timedelta(seconds=_RETRY_BASE_SECONDS)
-        dead = False
+        next_try: datetime | None = moment + timedelta(seconds=_RETRY_BASE_SECONDS)
     else:
         row.attempts += 1
-        delay = timedelta(
-            seconds=retry_delay_seconds(row.attempts, policy.max_pause_seconds)
-        )
-        dead = (
-            is_exhausted(row.attempts, policy.max_attempts)
-            or isinstance(error, TerminalFailure)
-            or (policy.until is not None and moment + delay >= policy.until)
-        )
+        next_try = policy.next_try(row.attempts, moment)
+        if isinstance(error, TerminalFailure):
+            next_try = None
+        if policy.remember:
+            row.payload = {**row.payload, **policy.remember}
     # The exception type only: messages can quote the payload's personal data.
     row.last_error = type(error).__name__
     row.updated_at = moment
-    if dead:
+    if next_try is None:
         STATUS_MOVES.require(row.status, OutboxStatus.DEAD)
         row.status = OutboxStatus.DEAD.value
         await _run_dead_handler(session, message, error)
     else:
-        row.next_attempt_at = moment + delay
+        row.next_attempt_at = next_try
         logger.warning(
             "Outbox handler failed; will retry",
             extra={
@@ -542,7 +554,7 @@ async def _record_failure(
         )
     attempts = row.attempts
     await session.commit()
-    if dead:
+    if next_try is None:
         # After the commit, so the signal only fires for a row that is really dead.
         await operational_metrics.outbox_dead_lettered(
             "platform", message.topic, outbox_id=message.id, attempts=attempts

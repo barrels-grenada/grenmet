@@ -71,7 +71,8 @@ times already missed stay missed.
   same `client_key` until answered. A 409 on finish names what is still needed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo`; the
   uploader must be the person who sends the answer or finding. Reading one needs
-  `findings.read`. Location metadata is removed.
+  `findings.read`; one about a person's work follows the rule of that inspection (404).
+  Location metadata is removed.
 - **Finish.** `{"signature_name": "..."}`. Failed criteria become open findings.
 - **Lists.** `/today` has `occurrences` and `ad_hoc`; `/occurrences?date_from&date_to&state`
   (up to 62 days); `/findings?status&severity&open_only&awaiting_check` (worst then oldest, with

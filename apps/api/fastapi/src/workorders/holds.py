@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.organisations.models import Membership
 from src.storage import holds
 
 from .models import WorkOrderLine
@@ -24,5 +25,11 @@ async def is_held(
     return found is not None
 
 
+async def _held_from(
+    session: AsyncSession, reader: Membership, file_id: uuid.UUID
+) -> bool:
+    return await is_held(session, reader.organisation_id, file_id)
+
+
 def register() -> None:
-    holds.register("workorder-photo", is_held)
+    holds.register("workorder-photo", _held_from)

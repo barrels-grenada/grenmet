@@ -26,7 +26,11 @@ DOMAIN = Domain(
     mounts=(Mount("inspections.org", "src.inspections.router:router"),),
     schemas=("inspections",),
     model_modules=("src.inspections.models",),
-    registrations=("src.inspections.audit", "src.inspections.record_links"),
+    registrations=(
+        "src.inspections.audit",
+        "src.inspections.record_links",
+        "src.inspections.holds",
+    ),
     account_deletion=("src.inspections.account_deletion:on_account_deleted",),
     upload_references=("src.inspections.models:Photo.file_id",),
     events=(

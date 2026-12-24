@@ -8,11 +8,16 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.auth.shown_names import name_of
 from src.inspections import execution, service
 from src.organisations.models import OrganisationApp
+from src.storage import service as storage
 from src.utils.datetime import utc_now
+from tests.inspections.support import grant
 from tests.inspections.test_inspections import DRAFT, Org, _asked, _hear, _local
+from tests.organisations.support import headers_for
+from tests.storage.test_uploads import FakeStore
 
 pytestmark = pytest.mark.asyncio
 
@@ -214,3 +219,54 @@ async def test_places_to_suggest(org: Org) -> None:
     places = (await org.call("GET", "/places", by=org.viewer))["data"]
     assert places == ["Runway 10", "Taxiway B", "Apron"]
     await org.call("GET", "/places", by=org.plain, status=403)
+
+
+async def test_a_photo_follows_the_rule_of_its_inspection(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(storage, "storage_service", FakeStore())
+
+    async def opens(photo: str, *readers: User) -> list[bool]:
+        found = [
+            await org.client.get(
+                f"/api/v1/storage/files/{photo}", headers=headers_for(user, org.id)
+            )
+            for user in readers
+        ]
+        assert {row.status_code for row in found} <= {200, 404}
+        return [row.status_code == 200 for row in found]
+
+    template = await org.template()
+    person = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    place = await org.start(template)
+    work = await org.start(template, subject=person)
+    of_place, of_work = await org.photo(), await org.photo()
+    everybody = (org.owner, org.inspector, org.viewer)
+    # Not sent with anything yet: the read key alone decides, as before.
+    assert await opens(of_work, *everybody) == [True, True, True]
+    for inspection, photo in ((place, of_place), (work, of_work)):
+        await org.answer(inspection, "surface", result="fail", photo_ids=[photo])
+        await org.answer(inspection, "depth", number=1)
+    assert await opens(of_place, *everybody) == [True, True, True]
+    # The supervisor's key, the inspector who started it, and nobody else.
+    assert await opens(of_work, *everybody) == [True, True, False]
+    # Its finding, made at the finish, says the same.
+    await org.finish(work)
+    assert await opens(of_work, *everybody) == [True, True, False]
+    # Whoever raises a finding about it reads their own.
+    await grant(org.db, org.id, org.plain, "inspections-inspector")
+    raiser, org.inspector = org.plain, org.plain
+    own = await org.photo()
+    await org.call(
+        "POST",
+        "/findings",
+        {
+            "client_key": "own",
+            "inspection_id": work,
+            "title": "Left open",
+            "severity": "low",
+            "photo_ids": [own],
+        },
+        by=raiser,
+    )
+    assert await opens(own, org.owner, raiser, org.viewer) == [True, True, False]

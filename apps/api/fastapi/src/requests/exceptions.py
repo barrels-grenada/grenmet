@@ -36,6 +36,19 @@ class TooManyRequestsError(AppException):
         )
 
 
+class SendingBusyError(AppException):
+    """Too many senders wait for the same organisation's lock (503)."""
+
+    report_to_sentry = False  # anybody can cause it by sending many forms at once
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The form is busy. Please try again in a minute.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Retry-After": "60"},
+        )
+
+
 class FormNotOpenError(AppException):
     """The organisation does not take this kind of request from the public."""
 

@@ -136,9 +136,10 @@ async def test_the_work_on_a_request_is_kept_as_history_and_mailed(
         .order_by(OutboundEmail.created_at)
     )
     texts = [json.dumps(mail.props) for mail in mails.all()]
-    assert len(texts) == 3
-    assert "What colour is the tag?" in texts[1]
-    assert "We found your bag." in texts[2]
+    # The confirmation had not left yet, so the first answer took its place.
+    assert len(texts) == 2
+    assert "What colour is the tag?" in texts[0]
+    assert "We found your bag." in texts[1]
     assert not any("Internal" in text for text in texts)
 
 

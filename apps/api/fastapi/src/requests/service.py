@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import shown_names
 from src.auth.models import User
 from src.exceptions import AppValidationError
+from src.notifications import dispatch
 from src.notifications import service as notification_service
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext
@@ -51,6 +52,7 @@ from .transitions import is_closed, move_request
 
 READ_KEY = "requests.requests.read"
 ASSISTANCE_KEY = "requests.assistance.read"
+ANSWERED_FIRST = "Answered before the confirmation was sent"
 _APPROVAL_VALUES = frozenset(kind.value for kind in APPROVAL_KINDS)
 
 
@@ -247,7 +249,7 @@ def _record(
     )
 
 
-def _mail_sender(
+async def _mail_sender(
     session: AsyncSession,
     request: SenderRequest,
     context: OrgContext,
@@ -256,6 +258,10 @@ def _mail_sender(
 ) -> bool:
     if request.email is None:
         return False
+    # In a flood the confirmation can still be waiting: after an answer it only confuses.
+    await dispatch.drop_unsent_by_key(
+        session, dedupe_key=mail.received_key(request), reason=ANSWERED_FIRST
+    )
     mail.queue(
         session,
         request=request,
@@ -288,7 +294,9 @@ async def wait_for_sender(
     if request.email is None:
         raise RequestConflictError("The sender's contact details were removed")
     move_request(request, RequestState.WAITING_FOR_SENDER)
-    sent = _mail_sender(session, request, context, RequestAction.WAITING, question)
+    sent = await _mail_sender(
+        session, request, context, RequestAction.WAITING, question
+    )
     _record(session, request, context, RequestAction.WAITING, question, sent=sent)
     await session.flush()
 
@@ -320,7 +328,7 @@ async def finish(
         )
     granted = action in (RequestAction.APPROVED, RequestAction.COMPLETED)
     move_request(request, RequestState.DONE if granted else RequestState.DECLINED)
-    sent = _mail_sender(session, request, context, action, answer)
+    sent = await _mail_sender(session, request, context, action, answer)
     # After removal an answer could bring back what was removed, so it is not kept.
     kept = answer if request.contact_removed_at is None else None
     _record(session, request, context, action, kept, sent=sent)
@@ -337,7 +345,7 @@ async def reopen(
         raise RequestConflictError("Only a closed request can be reopened")
     move_request(request, RequestState.IN_PROGRESS)
     # The reason is for staff: the mail says only that it is looked at again.
-    _mail_sender(session, request, context, RequestAction.REOPENED)
+    await _mail_sender(session, request, context, RequestAction.REOPENED)
     _record(session, request, context, RequestAction.REOPENED, reason)
     await session.flush()
 

@@ -14,6 +14,11 @@ from .models import SenderRequest
 KEY_PREFIX = "request:"
 
 
+def received_key(request: SenderRequest) -> str:
+    """The key of a request's one confirmation, so an answer can drop it unsent."""
+    return f"{KEY_PREFIX}{request.id}:received"
+
+
 def queue(
     session: AsyncSession,
     *,
@@ -21,6 +26,7 @@ def queue(
     to: str,
     card: layout.EmailCard,
     run_at: datetime | None = None,
+    key: str | None = None,
 ) -> None:
     # The outbox row carries the delivery log's id only.
     row = notification_service.enqueue_email(
@@ -33,4 +39,4 @@ def queue(
         organisation_id=request.organisation_id,
         run_at=run_at,
     )
-    row.dedupe_key = f"{KEY_PREFIX}{request.id}:{row.id}"
+    row.dedupe_key = key or f"{KEY_PREFIX}{request.id}:{row.id}"

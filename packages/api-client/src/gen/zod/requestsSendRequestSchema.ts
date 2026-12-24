@@ -64,6 +64,12 @@ export const requestsSendRequestStatus429Schema = z.union([
   errorMessageSchema,
 ]);
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsSendRequestStatus503Schema = apiErrorSchema;
+
 export const requestsSendRequestResponseSchema =
   requestsSendRequestStatus201Schema;
 
@@ -75,6 +81,7 @@ export const requestsSendRequestErrorSchema = z.union([
   requestsSendRequestStatus413Schema,
   requestsSendRequestStatus422Schema,
   requestsSendRequestStatus429Schema,
+  requestsSendRequestStatus503Schema,
 ]);
 
 /**

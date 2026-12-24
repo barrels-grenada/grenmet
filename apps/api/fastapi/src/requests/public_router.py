@@ -14,6 +14,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Request, Response, status
 from fastapi.routing import APIRoute
 from limits import parse
+from sqlalchemy.exc import DBAPIError
 from starlette.concurrency import run_in_threadpool
 
 from src.db_io import end_transaction
@@ -24,7 +25,7 @@ from src.rate_limit import limiter, visitor_address
 from src.turnstile import require_turnstile
 
 from . import public
-from .exceptions import PublicBodyError, TooManyRequestsError
+from .exceptions import PublicBodyError, SendingBusyError, TooManyRequestsError
 from .models import RequestKind, RequestState
 from .schemas import (
     RequestFormsPublic,
@@ -40,6 +41,8 @@ logger = logging.getLogger(__name__)
 #: The longest form with every character escaped, and a bot check token.
 MAX_BODY_BYTES = 32 * 1024
 SENDS_PER_MINUTE = "10/minute"
+#: Postgres ``lock_not_available``: a lock was not free within ``public.LOCK_WAIT``.
+LOCK_NOT_AVAILABLE = "55P03"
 #: Counted only after the bot check, so failed tries cannot use it up.
 PASSED_PER_HOUR = "60/hour"
 
@@ -136,9 +139,15 @@ async def read_request_forms(
         "reference. Applies the site's Turnstile policy. The same request again with "
         "the same `request_key` answers the first reference; other answers with that "
         "key are a 409. 404 when the site takes no requests or this kind is not open. "
-        "At most 10 a minute, and 60 an hour that passed the bot check, per visitor."
+        "At most 10 a minute, and 60 an hour that passed the bot check, per visitor. "
+        "503 when many people send at once and this one waited too long: nothing is "
+        "stored, and the same request may be sent again."
     ),
-    responses={**FORM_ERRORS, **CONFLICT},
+    responses={
+        **FORM_ERRORS,
+        **CONFLICT,
+        503: {"model": ApiError, "description": "Too many people are sending at once"},
+    },
 )
 @limiter.limit(SENDS_PER_MINUTE)
 async def send_request(
@@ -160,8 +169,15 @@ async def send_request(
     # The session would answer from memory, so make it read again.
     session.expire_all()
     site = await public.require_site(session, site_key)
-    stored = await public.submit(session, site, body)
-    await session.commit()
+    try:
+        stored = await public.submit(session, site, body)
+        await session.commit()
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) != LOCK_NOT_AVAILABLE:
+            raise
+        await session.rollback()
+        logger.warning("Public request refused: a lock was not free in time")
+        raise SendingBusyError() from error
     return SenderRequestReceived(
         reference=stored.reference,
         kind=RequestKind(stored.kind),

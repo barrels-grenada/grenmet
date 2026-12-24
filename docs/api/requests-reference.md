@@ -24,7 +24,7 @@ messages, or its organisation is suspended or has no `requests` entitlement.
 | Route | Limit per address | Answer |
 | --- | --- | --- |
 | `GET /public/{site_key}/forms` | 60 a minute | `kinds` open today, `airports` to choose from, `retention_days` |
-| `POST /public/{site_key}/requests` | 10 a minute, and 60 an hour that passed the bot check | 201 `reference`, `kind`, `state`, `received_at`; 404 when the kind is closed |
+| `POST /public/{site_key}/requests` | 10 a minute, and 60 an hour that passed the bot check | 201 `reference`, `kind`, `state`, `received_at`; 404 when the kind is closed; 503 with `Retry-After` when too many people send at once |
 | `POST /public/{site_key}/status` | 10 a minute | body `reference`, `email`; answers `state`, `decision` (`approved`, `declined`, `done` or null) and `state_changed_at` only; every mismatch is the same 404 |
 
 Both POST routes apply the site's Turnstile policy (`turnstile_token`, 400 when refused)
@@ -38,6 +38,12 @@ Sending works in this order: size, fields, the limit a minute, the site and form
 check with no transaction open, the limit an hour, the site and form again, the write. The
 number of saved requests never closes a form. Past 30 an hour in one organisation its mails
 go out one request a minute, each after the last one waiting, and inbox readers get one notice an hour.
+When the next free minute is more than 4 hours away the request is stored without its two
+mails; the sender has the reference from the answer. A confirmation that still waits when
+staff answer is not sent.
+
+The write waits at most 5 seconds for each lock. After that the answer is 503, nothing is
+stored and the same request, with the same `request_key`, may be sent again.
 
 One mailbox gets at most 5 confirmations a day from an organisation, counted across dots
 and `+` tags. A suppressed address gets none.

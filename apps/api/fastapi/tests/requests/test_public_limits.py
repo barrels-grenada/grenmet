@@ -239,6 +239,88 @@ async def test_a_long_flood_still_mails_one_request_a_minute(
     assert last == waiting + timedelta(minutes=1)
 
 
+async def test_a_full_mail_queue_stores_the_request_without_mails(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A flood of days must not leave days of mail behind it."""
+    monkeypatch.setattr(public, "BUSY_AN_HOUR", 0)
+    desk = await open_desk(db_async, async_client)
+    inbox = (await site_of(db_async, desk.site_key)).contact_recipient
+    assert inbox is not None
+    assert (await desk.send("feedback")).status_code == 201
+    last = utc_now() + public.MAX_MAIL_WAIT
+    await db_async.execute(
+        update(SenderRequest)
+        .where(SenderRequest.organisation_id == desk.org_id)
+        .values(mails_at=last)
+    )
+    await db_async.commit()
+    address = form()["email"]
+    assert (await desk.send("feedback", email=address)).status_code == 201
+    assert await _count(db_async, desk) == 2
+    assert await _mails_to(db_async, desk, address) == 0
+    assert await _mails_to(db_async, desk, inbox) == 1
+    # It took no minute, so the queue opens again as it empties.
+    newest = await db_async.scalar(
+        select(func.max(SenderRequest.mails_at)).where(
+            SenderRequest.organisation_id == desk.org_id
+        )
+    )
+    assert newest == last
+
+
+async def test_a_lock_that_is_not_free_in_time_is_a_503(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A sender must not hold a database connection for as long as a flood lasts."""
+    monkeypatch.setattr(public, "LOCK_WAIT", "100ms")
+    desk = await open_desk(db_async, async_client)
+    payload = form("feedback")
+    url = f"{API}/public/{desk.site_key}/requests"
+    await db_async.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:name, 0))"),
+        {"name": f"requests-pace:{desk.org_id}"},
+    )
+    refused = await async_client.post(url, json=payload)
+    await db_async.rollback()
+    assert refused.status_code == 503
+    assert refused.headers["retry-after"] == "60"
+    assert await _count(db_async, desk) == 0
+    assert (await async_client.post(url, json=payload)).status_code == 201
+
+
+async def test_an_answer_drops_a_confirmation_that_still_waits(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(public, "BUSY_AN_HOUR", 0)
+    desk = await open_desk(db_async, async_client)
+    address = form()["email"]
+    assert (await desk.send("feedback", email=address)).status_code == 201
+    request_id = await db_async.scalar(
+        select(SenderRequest.id).where(SenderRequest.organisation_id == desk.org_id)
+    )
+    done = await desk.post(
+        f"/requests/{request_id}/complete", desk.owner_headers, {"answer": "Thank you."}
+    )
+    assert done.status_code == 200, done.text
+    mails = await db_async.execute(
+        select(OutboundEmail.dedupe_key, OutboundEmail.status).where(
+            OutboundEmail.organisation_id == desk.org_id,
+            OutboundEmail.dedupe_key.startswith(f"request:{request_id}:"),
+        )
+    )
+    states = {key.rsplit(":", 1)[1]: state for key, state in mails.all() if key}
+    assert states.pop("received") == "skipped"
+    # The staff mail and the answer still go out.
+    assert list(states.values()) == ["pending", "pending"]
+
+
 async def test_spellings_of_one_mailbox_share_the_confirmation_limit(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

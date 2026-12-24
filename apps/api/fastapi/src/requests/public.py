@@ -7,7 +7,7 @@ the delivery log. Functions flush; the router commits.
 import logging
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contact_forms import service as contact_service
@@ -38,6 +38,11 @@ PRODUCT = "requests"
 MAX_CONFIRMATIONS_A_DAY = 5
 #: Requests one organisation gets in an hour before its mails slow down.
 BUSY_AN_HOUR = 30
+#: The longest a mail waits in a flood. A request past it is stored without mails, so a
+#: flood that lasts for days leaves no queue of days behind it.
+MAX_MAIL_WAIT = timedelta(hours=4)
+#: How long one wait for a lock may last before the sender is asked to try again.
+LOCK_WAIT = "5s"
 
 
 async def require_site(session: AsyncSession, site_key: str) -> ResolvedSite:
@@ -141,11 +146,15 @@ async def _may_confirm(session: AsyncSession, request: SenderRequest) -> bool:
     return today <= MAX_CONFIRMATIONS_A_DAY
 
 
-async def _pace(session: AsyncSession, request: SenderRequest) -> datetime | None:
-    """When this request's mails go out: now (None), or later in a flood.
+async def _pace(
+    session: AsyncSession, request: SenderRequest
+) -> tuple[bool, datetime | None]:
+    """Whether this request is mailed about, and when: now (None), or later in a flood.
 
     A flood never closes a form: past ``BUSY_AN_HOUR`` the mails go one request a
-    minute and staff hear of it once in each clock hour. One lock covers the count, the
+    minute and staff hear of it once in each clock hour. When the next free minute is
+    past ``MAX_MAIL_WAIT`` the request takes none: the sender has the reference on the
+    page and staff have the inbox and the notice. One lock covers the count, the
     minute taken and the notice: without it two requests at once would take the same
     minute, and the second notice would fail on its unique key and undo its request."""
     await _lock(session, f"requests-pace:{request.organisation_id}")
@@ -155,7 +164,7 @@ async def _pace(session: AsyncSession, request: SenderRequest) -> datetime | Non
         - BUSY_AN_HOUR
     )
     if over <= 0:
-        return None
+        return True, None
     people = await service.readers(
         session, request.organisation_id, frozenset({service.READ_KEY})
     )
@@ -173,14 +182,22 @@ async def _pace(session: AsyncSession, request: SenderRequest) -> datetime | Non
             SenderRequest.organisation_id == request.organisation_id
         )
     )
-    request.mails_at = max(now, last or now) + timedelta(minutes=1)
-    return request.mails_at
+    due = max(now, last or now) + timedelta(minutes=1)
+    if due - now > MAX_MAIL_WAIT:
+        return False, None
+    request.mails_at = due
+    return True, due
 
 
 async def submit(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> SenderRequest:
-    """Store the request, tell the site's inbox and confirm to the sender."""
+    """Store the request, tell the site's inbox and confirm to the sender.
+
+    Raises the driver's ``lock_not_available`` after ``LOCK_WAIT``; the router answers it."""
+    await session.execute(
+        text("SELECT set_config('lock_timeout', :value, true)"), {"value": LOCK_WAIT}
+    )
     await _lock(session, f"requests-send:{site.key}:{body.request_key}")
     stored = await _already_stored(session, site, body)
     if stored is not None:
@@ -210,7 +227,17 @@ async def submit(
             action=RequestAction.RECEIVED.value,
         )
     )
-    run_at = await _pace(session, request)
+    logger.info(
+        "Public request received",
+        extra={"organisation_id": site.organisation_id, "subject_id": request.id},
+    )
+    mailed, run_at = await _pace(session, request)
+    if not mailed:
+        logger.warning(
+            "Public request stored without mails: the queue of a flood is full",
+            extra={"organisation_id": site.organisation_id, "subject_id": request.id},
+        )
+        return request
     inbox = contact_service.site_recipient(site.key, site)
     if inbox:
         mail.queue(
@@ -234,11 +261,8 @@ async def submit(
                 site_name=site.name, kind=request.kind, reference=request.reference
             ),
             run_at=run_at,
+            key=mail.received_key(request),
         )
-    logger.info(
-        "Public request received",
-        extra={"organisation_id": site.organisation_id, "subject_id": request.id},
-    )
     return request
 
 

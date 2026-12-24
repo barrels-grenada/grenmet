@@ -20,11 +20,12 @@ type RequestsSendRequestResponses = {
   "413": ApiError;
   "422": ValidationErrorResponse;
   "429": ApiError | ErrorMessage;
+  "503": ApiError;
 };
 
 /**
  * `POST /api/v1/requests/public/{site_key}/requests`
- * @description Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. The same request again with the same `request_key` answers the first reference; other answers with that key are a 409. 404 when the site takes no requests or this kind is not open. At most 10 a minute, and 60 an hour that passed the bot check, per visitor.
+ * @description Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. The same request again with the same `request_key` answers the first reference; other answers with that key are a 409. 404 when the site takes no requests or this kind is not open. At most 10 a minute, and 60 an hour that passed the bot check, per visitor. 503 when many people send at once and this one waited too long: nothing is stored, and the same request may be sent again.
  * @summary Send a request to a site
  */
 export function requestsSendRequest<ThrowOnError extends boolean = true>(

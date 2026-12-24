@@ -80,8 +80,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
    newest first, with a day picker, a search box and (for several logs) a log
    picker, all one plain GET form. An entry shows its updates and a form to add
    one. Same tokens as the incident screens; no wall variant. From it, "Airports of
-   the logs" (`/<org>/log/airports`) lists the open logs, each with an airport choice
-   and its own Save; a refusal stands beside that button.
+   the logs" (`/<org>/log/airports`) lists the open logs, each with an airport choice,
+   a box to confirm it and its own Save; a refusal stands beside that button.
 
 6. **Shift handover (`/<org>/log/handovers`, `.../<id>`):** reached from the ops
    log. A form (shift start and end, note) and past handovers; one handover shows

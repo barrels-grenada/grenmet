@@ -121,14 +121,23 @@ describe("the airport of a log", () => {
     expect(airportChoices("TBPB")).toEqual([null, "TGPY", "TGPZ", "TBPB"]);
   });
 
-  it("needs both fields, and a code of four letters", () => {
-    expect(logAirportSchema.parse({ airport: "", seen: "TGPY" })).toEqual({
-      airport: null,
+  it("needs a confirmation, both fields and a code of four letters", () => {
+    const confirmed = "yes";
+    expect(
+      logAirportSchema.parse({ airport: "", confirmed, seen: "TGPY" })
+    ).toEqual({ airport: null, confirmed, seen: "TGPY" });
+    const unconfirmed = logAirportSchema.safeParse({
+      airport: "TGPZ",
       seen: "TGPY",
     });
-    expect(logAirportSchema.safeParse({ airport: "TGPY" }).success).toBe(false);
-    expect(logAirportSchema.safeParse({ airport: "x", seen: "" }).success).toBe(
-      false
+    expect(unconfirmed.error?.issues[0]?.message).toBe(
+      "Tick the box to confirm the airport first."
     );
+    expect(
+      logAirportSchema.safeParse({ airport: "TGPY", confirmed }).success
+    ).toBe(false);
+    expect(
+      logAirportSchema.safeParse({ airport: "x", confirmed, seen: "" }).success
+    ).toBe(false);
   });
 });

@@ -33,8 +33,7 @@ export default async function LogAirportsPage({
             <h1 className="text-2xl font-semibold">Airports of the logs</h1>
             <p className="text-muted-foreground">
               A log stands in the daily report of its airport. Set the airport
-              before the first daily report is sent: after that, the log keeps
-              it.
+              before the first daily report is sent.
             </p>
           </header>
           {logs.length === 0 ? (
@@ -70,6 +69,20 @@ export default async function LogAirportsPage({
                           </option>
                         ))}
                       </select>
+                    </label>
+                    <label className="flex min-h-12 items-center gap-3">
+                      <input
+                        className="size-5 shrink-0"
+                        name="confirmed"
+                        required
+                        type="checkbox"
+                        value="yes"
+                      />
+                      <span>
+                        This is the right airport
+                        <span className="sr-only"> for {log.name}</span>. It
+                        can’t be changed once a daily report of it is sent.
+                      </span>
                     </label>
                     <button className={BUTTON} type="submit">
                       Save<span className="sr-only"> for {log.name}</span>

@@ -25,7 +25,7 @@ function post(body: BodyInit, headers: Record<string, string> = {}) {
 }
 
 const json = { "content-type": "application/json" };
-const fields = { airport: "TGPZ", seen: "" };
+const fields = { airport: "TGPZ", confirmed: "yes", seen: "" };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -52,8 +52,16 @@ describe("POST .../log/<id>/airport", () => {
     expect(await response.json()).toMatchObject({ message: "It stays." });
     expect(setLogAirport).toHaveBeenCalledWith("tok", "gaa", "olg_1", {
       airport: "TGPZ",
+      confirmed: "yes",
       seen: null,
     });
+  });
+
+  it("saves nothing without the confirmation", async () => {
+    const { confirmed: _confirmed, ...rest } = fields;
+    const response = await POST(post(JSON.stringify(rest), json), { params });
+    expect(response.status).toBe(422);
+    expect(setLogAirport).not.toHaveBeenCalled();
   });
 
   it("sends a scripts-off post back to the page with a fixed code", async () => {

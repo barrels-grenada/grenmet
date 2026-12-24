@@ -16,7 +16,11 @@ const airport = z
   .transform((v) => v || null);
 
 /** `seen` is the airport the page showed, so a stale page changes nothing. */
-export const logAirportSchema = z.object({ airport, seen: airport });
+export const logAirportSchema = z.object({
+  airport,
+  seen: airport,
+  confirmed: z.literal("yes", "Tick the box to confirm the airport first."),
+});
 export type LogAirport = z.output<typeof logAirportSchema>;
 
 /** The choices for one log; null is "not named". Its own airport is always one. */
@@ -59,7 +63,7 @@ export async function setLogAirport(
   token: string,
   slug: string,
   id: string,
-  input: LogAirport
+  input: Omit<LogAirport, "confirmed">
 ): Promise<ActionResult> {
   let log: OpsLogPublic | undefined;
   try {

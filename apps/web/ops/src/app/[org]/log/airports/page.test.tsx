@@ -80,6 +80,9 @@ describe("the airports of the logs", () => {
       "/api/org/gaa/log/olg_2/airport"
     );
     expect(new FormData(first.form ?? undefined).get("seen")).toBe("TGPY");
+    const confirm = within(first.form ?? document.body).getByRole("checkbox");
+    expect(confirm).toHaveProperty("required", true);
+    expect(confirm).toHaveProperty("checked", false);
     expect(screen.getByRole("button", { name: FOR_NIGHT_DESK })).toBeTruthy();
   });
 

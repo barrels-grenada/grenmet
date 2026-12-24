@@ -17,11 +17,15 @@ export function DocsNav({
 }) {
   const pathname = usePathname();
   const nav = useRef<HTMLElement>(null);
+  const shown = useRef<string | null>(null);
 
-  // Keep the current page in sight in the menu's own scroll box, without
-  // moving the page.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each page change
+  // On each page change, keep the current page in sight in the menu's own
+  // scroll box, without moving the page.
   useEffect(() => {
+    if (shown.current === pathname) {
+      return;
+    }
+    shown.current = pathname;
     const box = nav.current?.parentElement;
     const current = nav.current?.querySelector<HTMLElement>(
       '[aria-current="page"]'

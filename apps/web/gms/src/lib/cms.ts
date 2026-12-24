@@ -66,7 +66,9 @@ export const contentSchema = z.object({
   /** The audio or video share link of a desk post; played only on request. */
   mediaUrl: z.string().nullable().optional(),
   category: z.string().nullable().optional(),
+  /** Plain words; `bodyMarkdown` carries the headings, lists and links. */
   body: z.string(),
+  bodyMarkdown: z.string().optional(),
   imageUrl: z.string().nullable(),
   imageAlt: z.string().nullable().optional(),
   imageCredit: z.string().nullable().optional(),

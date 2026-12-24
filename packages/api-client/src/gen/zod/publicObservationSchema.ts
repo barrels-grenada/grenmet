@@ -123,6 +123,30 @@ export const publicObservationSchema = z.object({
    */
   min_temperature_c: z.union([z.number(), z.null().nullable()]).optional(),
   /**
+   * Max Temperature Provisional
+   * `max_temperature_c` comes from an hour that is not accepted yet.
+   */
+  max_temperature_provisional: z.boolean().optional().default(false),
+  /**
+   * Min Temperature Provisional
+   * `min_temperature_c` comes from an hour that is not accepted yet.
+   */
+  min_temperature_provisional: z.boolean().optional().default(false),
+  /**
+   * Max Temperature Due At
+   * When the day's first maximum is read, while `observed_at` is before it. `max_temperature_c` is null until then.
+   */
+  max_temperature_due_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Min Temperature Due At
+   * When the day's first minimum is read, while `observed_at` is before it. `min_temperature_c` is null until then.
+   */
+  min_temperature_due_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * Cloud Base Min M
    */
   cloud_base_min_m: z.union([z.int(), z.null().nullable()]).optional(),

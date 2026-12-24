@@ -46,10 +46,12 @@ describe("loadLatestMetar", () => {
       response: { status: 200 },
     });
     expect(await loadLatestMetar()).toEqual({ data: [], ok: true });
-    expect(mocks.list.mock.calls[0]?.[0].query).toMatchObject({
-      kind: "METAR",
-      station_id: "78958",
-    });
+    const query = mocks.list.mock.calls[0]?.[0].query;
+    expect(query).toMatchObject({ limit: 100, station_id: "78958" });
+    // A METAR may be typed in a SYNOP row, and a correction of any state hides
+    // its original, so neither the kind nor the state is filtered here.
+    expect(query).not.toHaveProperty("kind");
+    expect(query).not.toHaveProperty("state");
   });
 
   it.each([401, 403])(

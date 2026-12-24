@@ -34,12 +34,25 @@ const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
   succeeded: "Delivered",
 };
 
-/** A part without an expiry stays in effect; the API ends a warning later, in a sweep. */
-function inEffect(alert: Reach): boolean {
+/**
+ * The website lists a part from its publication to its end, before its start
+ * under "Alerts that start later" (`select_public_warnings`). One without an end
+ * stays; the API ends a warning later, in a sweep.
+ */
+function drillWords(alert: Reach): string {
   const now = Date.now();
-  return (alert.info ?? []).some(
+  const left = (alert.info ?? []).filter(
     (part) => !part.expires || Date.parse(part.expires) > now
   );
+  if (alert.lifecycle_state !== "PUBLISHED" || left.length === 0) {
+    return "No longer on the website";
+  }
+  const start = Math.min(
+    ...left.map((part) => (part.effective ? Date.parse(part.effective) : now))
+  );
+  return start > now
+    ? `On the website now, marked as a drill; starts ${grenadaTime(new Date(start).toISOString())}`
+    : "On the website, marked as a drill";
 }
 
 /**
@@ -54,21 +67,48 @@ function publicFeedWords(alert: Reach): string {
   const listed =
     (alert.status === "Exercise" || alert.status === "Test") &&
     (alert.msg_type === "Alert" || alert.msg_type === "Update");
-  if (!listed) return "Not on the website";
-  return alert.lifecycle_state === "PUBLISHED" && inEffect(alert)
-    ? "On the website, marked as a drill"
-    : "No longer on the website";
+  return listed ? drillWords(alert) : "Not on the website";
 }
+
+const MAIL_OUTCOMES = ["accepted", "failed", "waiting", "skipped"] as const;
 
 function statusWords(
   channel: CapDeliveryChannelPublic,
   alert: Reach | undefined
 ): string {
+  if (channel.key === "email" && channel.status === "succeeded") {
+    const { recipients } = channel;
+    // The numbers go after 90 days. An answer without the field is from an older API.
+    if (recipients === null) return "Result no longer kept";
+    if (recipients)
+      return MAIL_OUTCOMES.some((key) => recipients[key] > 0)
+        ? "Sent"
+        : "No subscribers";
+  }
   return channel.key === "public_feed" &&
     channel.status === "succeeded" &&
     alert
     ? publicFeedWords(alert)
     : STATUS_WORDS[channel.status];
+}
+
+function MailCounts({
+  counts,
+}: {
+  counts: NonNullable<CapDeliveryChannelPublic["recipients"]>;
+}) {
+  const words = MAIL_OUTCOMES.filter((key) => counts[key] > 0)
+    .map((key) => `${counts[key]} ${key}`)
+    .join(", ");
+  if (!words) return null;
+  return (
+    <span className="block tabular-nums">
+      {words}
+      {counts.accepted > 0 ? (
+        <span className="sr-only"> Accepted by the mail service.</span>
+      ) : null}
+    </span>
+  );
 }
 
 /**
@@ -128,7 +168,12 @@ export function AlertDelivery({
                   <th className="py-1 pr-3 font-normal" scope="row">
                     {channel.label}
                   </th>
-                  <td className="py-1 pr-3">{statusWords(channel, alert)}</td>
+                  <td className="py-1 pr-3">
+                    {statusWords(channel, alert)}
+                    {channel.key === "email" && channel.recipients ? (
+                      <MailCounts counts={channel.recipients} />
+                    ) : null}
+                  </td>
                   <td className="py-1 pr-3">{channel.attempts}</td>
                   <td className="py-1 pr-3">
                     {channel.updated_at ? grenadaTime(channel.updated_at) : "-"}
@@ -144,6 +189,7 @@ export function AlertDelivery({
                   {canRetry ? (
                     <td className="py-1">
                       {channel.status === "failed" &&
+                      !channel.recipients &&
                       (!picturesOnly || PICTURE_CHANNELS.has(channel.key)) ? (
                         <RetryDeliveryButton
                           alertId={alertId}

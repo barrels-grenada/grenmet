@@ -37,7 +37,6 @@ function Host({
   retry = () => undefined,
   ...options
 }: {
-  cancelled?: string;
   notMade?: string;
   onCancel?: () => void;
   retry?: () => unknown;
@@ -202,8 +201,7 @@ describe("useStepUpRetry prompt", () => {
 
   it.each([
     [{}, STEP_UP_NOT_MADE_MESSAGE],
-    [{ cancelled: "The account exists." }, "The account exists."],
-    [{ cancelled: "The account exists.", notMade: "Not for A." }, "Not for A."],
+    [{ notMade: "Not for A." }, "Not for A."],
   ])(
     "says once that a waiting change was not made when its screen goes away (%o)",
     (options, words) => {
@@ -301,11 +299,4 @@ describe("useStepUpRetry prompt", () => {
       expect(retry).not.toHaveBeenCalled();
     }
   );
-
-  it("says what the screen asked it to when a cancel means more there", () => {
-    render(<Host cancelled="The account exists." />);
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
-    expect(toast.info).toHaveBeenCalledExactlyOnceWith("The account exists.");
-  });
 });

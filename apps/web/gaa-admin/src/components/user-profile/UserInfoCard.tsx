@@ -34,12 +34,9 @@ interface Draft {
   emergencyName: string;
   emergencyPhone: string;
   emergencyRelationship: string;
-  firstName: string;
   gender: Gender | "";
-  lastName: string;
   middleName: string;
   nationality: string;
-  phone: string;
   title: Title | "";
 }
 
@@ -47,10 +44,7 @@ interface Draft {
 function draftFrom(profile: UserProfilePublic): Draft {
   return {
     title: profile.profile.title || "",
-    firstName: profile.profile.first_name,
     middleName: profile.profile.middle_name || "",
-    lastName: profile.profile.last_name,
-    phone: profile.identity.phone || "",
     nationality: profile.profile.nationality || "",
     gender: profile.profile.gender || "",
     emergencyName: profile.emergency_contact.name || "",
@@ -64,10 +58,7 @@ function payloadFrom(draft: Draft): UserProfileUpdateMe {
   return {
     profile: {
       title: draft.title || null,
-      first_name: draft.firstName,
       middle_name: draft.middleName || null,
-      last_name: draft.lastName,
-      phone: draft.phone || null,
       nationality: draft.nationality || null,
       gender: draft.gender || null,
     },
@@ -99,10 +90,7 @@ export default function UserInfoCard({
   const closeModal = () => setIsOpen(false);
   const initial = draftFrom(profile);
   const [title, setTitle] = useState<Title | "">(initial.title);
-  const [firstName, setFirstName] = useState(initial.firstName);
   const [middleName, setMiddleName] = useState(initial.middleName);
-  const [lastName, setLastName] = useState(initial.lastName);
-  const [phone, setPhone] = useState(initial.phone);
   const [nationality, setNationality] = useState(initial.nationality);
   const [gender, setGender] = useState<Gender | "">(initial.gender);
   const [emergencyName, setEmergencyName] = useState(initial.emergencyName);
@@ -115,10 +103,7 @@ export default function UserInfoCard({
     const draft = draftFrom(profile);
     setError("");
     setTitle(draft.title);
-    setFirstName(draft.firstName);
     setMiddleName(draft.middleName);
-    setLastName(draft.lastName);
-    setPhone(draft.phone);
     setNationality(draft.nationality);
     setGender(draft.gender);
     setEmergencyName(draft.emergencyName);
@@ -134,10 +119,7 @@ export default function UserInfoCard({
       await onSave(
         payloadFrom({
           title,
-          firstName,
           middleName,
-          lastName,
-          phone,
           nationality,
           gender,
           emergencyName,
@@ -152,8 +134,6 @@ export default function UserInfoCard({
       setSubmitting(false);
     }
   };
-
-  const fullName = `${profile.profile.first_name} ${profile.profile.last_name}`;
 
   return (
     <div className="border-border rounded-xl border p-5 lg:p-6">
@@ -218,21 +198,6 @@ export default function UserInfoCard({
                     <div className="col-span-2 lg:col-span-1">
                       <Label
                         className="mb-1.5"
-                        htmlFor={`${fieldId}-first-name`}
-                      >
-                        First Name
-                      </Label>
-                      <Input
-                        id={`${fieldId}-first-name`}
-                        onChange={(event) => setFirstName(event.target.value)}
-                        type="text"
-                        value={firstName}
-                      />
-                    </div>
-
-                    <div className="col-span-2 lg:col-span-1">
-                      <Label
-                        className="mb-1.5"
                         htmlFor={`${fieldId}-middle-name`}
                       >
                         Middle Name
@@ -242,48 +207,6 @@ export default function UserInfoCard({
                         onChange={(event) => setMiddleName(event.target.value)}
                         type="text"
                         value={middleName}
-                      />
-                    </div>
-
-                    <div className="col-span-2 lg:col-span-1">
-                      <Label
-                        className="mb-1.5"
-                        htmlFor={`${fieldId}-last-name`}
-                      >
-                        Last Name
-                      </Label>
-                      <Input
-                        id={`${fieldId}-last-name`}
-                        onChange={(event) => setLastName(event.target.value)}
-                        type="text"
-                        value={lastName}
-                      />
-                    </div>
-
-                    <div className="col-span-2 lg:col-span-1">
-                      <Label
-                        className="mb-1.5"
-                        htmlFor={`${fieldId}-email-address`}
-                      >
-                        Email Address
-                      </Label>
-                      <Input
-                        defaultValue={profile.identity.email}
-                        disabled
-                        id={`${fieldId}-email-address`}
-                        type="text"
-                      />
-                    </div>
-
-                    <div className="col-span-2 lg:col-span-1">
-                      <Label className="mb-1.5" htmlFor={`${fieldId}-phone`}>
-                        Phone
-                      </Label>
-                      <Input
-                        id={`${fieldId}-phone`}
-                        onChange={(event) => setPhone(event.target.value)}
-                        type="text"
-                        value={phone}
                       />
                     </div>
 
@@ -416,55 +339,10 @@ export default function UserInfoCard({
 
               <div>
                 <p className="text-muted-foreground mb-2 text-xs leading-normal">
-                  First Name
-                </p>
-                <p className="text-foreground text-sm font-medium">
-                  {profile.profile.first_name}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-muted-foreground mb-2 text-xs leading-normal">
                   Middle Name
                 </p>
                 <p className="text-foreground text-sm font-medium">
                   {profile.profile.middle_name || "-"}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-muted-foreground mb-2 text-xs leading-normal">
-                  Last Name
-                </p>
-                <p className="text-foreground text-sm font-medium">
-                  {profile.profile.last_name}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-muted-foreground mb-2 text-xs leading-normal">
-                  Email address
-                </p>
-                <p className="text-foreground text-sm font-medium">
-                  {profile.identity.email}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-muted-foreground mb-2 text-xs leading-normal">
-                  Phone
-                </p>
-                <p className="text-foreground text-sm font-medium">
-                  {profile.identity.phone || "-"}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-muted-foreground mb-2 text-xs leading-normal">
-                  Display Name
-                </p>
-                <p className="text-foreground text-sm font-medium">
-                  {profile.profile.display_name || fullName}
                 </p>
               </div>
 

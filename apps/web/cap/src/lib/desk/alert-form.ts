@@ -18,6 +18,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { SectorKey } from "@barrelsgd/gms/sectors";
 import { parseSectors } from "@barrelsgd/gms/sectors";
+import { partLevel } from "@barrelsgd/gms/warning-parts";
 import type { GmsCatalogue, GmsProduct } from "./cap/cap-levels";
 import {
   AWARENESS_PARAMETER,
@@ -27,6 +28,7 @@ import {
   SECTORS_PARAMETER,
   sectorParameters,
 } from "./cap/cap-levels";
+import { grenadaInputNow, grenadaInputToIso } from "./dissemination";
 
 /**
  * The desk editor's form, and the conversions between it and the API. Pure:
@@ -55,6 +57,13 @@ export interface AlertFields {
 }
 
 export interface AlertFormState {
+  /**
+   * Only for a saved text with the All Clear mark: does the text still say that the
+   * danger is over? Null until the forecaster answers, at every edit, because every
+   * edit can change what the text says; a yes is taken back when the words or the
+   * level change.
+   */
+  allClear?: boolean | null;
   areas: CapAreaCreate[];
   categories: CapCategory[];
   colour: GmsColour | null;
@@ -155,23 +164,14 @@ export function emptyForm(
   };
 }
 
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-/** A saved UTC instant as a datetime-local value in the browser's time zone. */
-export function toLocalInput(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** datetime-local (browser local time) to the UTC ISO string the API expects. */
-export function toIsoOrNull(local: string): string | null {
-  if (!local) return null;
-  const date = new Date(local);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+/**
+ * A saved instant as the value of a time field. The fields hold Grenada time on
+ * every computer: a warning must not end at another hour because the computer
+ * is set to another zone.
+ */
+function grenadaInput(iso: string | null | undefined): string {
+  const date = new Date(iso ?? Number.NaN);
+  return Number.isNaN(date.getTime()) ? "" : grenadaInputNow(date);
 }
 
 function parameterValue(
@@ -273,14 +273,34 @@ function importedLevel(
   );
 }
 
+/** The text carries the All Clear mark: it warns of nothing, whatever its severity. */
+export const isAllClear = (
+  info: Pick<CapInfoPublic, "response_types" | "severity">
+): boolean => partLevel(info) === "all-clear";
+
+/** The words and the level that an answer "still an All Clear" is given for. */
+const judged = ({ colour, fields, product }: AlertFormState): string =>
+  JSON.stringify([
+    product,
+    colour,
+    fields.severity,
+    fields.headline,
+    fields.event,
+    fields.description,
+    fields.instruction,
+  ]);
+
 /**
- * The form does not show an All Clear mark, so a warning written over the text must not
- * keep it: the public list would leave the warning out. Another service's own draft is
- * kept as sent for as long as its severity says that it does not warn.
+ * A yes does not outlive what it was said about: after any change of the words or the
+ * level it is asked again. A no stays: the text warns.
  */
-const withoutAllClear = (types: CapInfoCreate["response_types"]) =>
-  types?.filter((type) => type !== "AllClear");
-const WARNS: readonly CapSeverity[] = ["Extreme", "Severe", "Moderate"];
+export const answerReconsidered = (
+  prev: AlertFormState,
+  next: AlertFormState
+): AlertFormState =>
+  next.allClear && judged(prev) !== judged(next)
+    ? { ...next, allClear: null }
+    : next;
 
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
@@ -293,6 +313,7 @@ export function formFromAlert(
   const product = PRODUCTS.find((item) => item === productValue) ?? null;
   return {
     form: {
+      ...(first && isAllClear(first) && { allClear: null }),
       areas: (first?.areas ?? []).map(areaToCreate),
       categories: first?.categories ?? [],
       colour: colourFromAwareness(
@@ -303,14 +324,14 @@ export function formFromAlert(
         certainty: first?.certainty ?? "Unknown",
         contact: first?.contact ?? "",
         description: first?.description ?? "",
-        effective: toLocalInput(first?.effective),
+        effective: grenadaInput(first?.effective),
         event: first?.event ?? "",
-        expires: toLocalInput(first?.expires),
+        expires: grenadaInput(first?.expires),
         headline: first?.headline ?? "",
         instruction: first?.instruction ?? "",
         language: first?.language ?? "en",
         note: alert.note ?? "",
-        onset: toLocalInput(first?.onset),
+        onset: grenadaInput(first?.onset),
         scope: alert.scope,
         senderName: first?.sender_name ?? "",
         severity: first?.severity ?? "Unknown",
@@ -331,9 +352,7 @@ export function formFromAlert(
         audience: first?.audience,
         event_codes: first?.event_codes,
         resources: first ? infoToCreate(first).resources : [],
-        response_types: alert.import_source
-          ? first?.response_types
-          : withoutAllClear(first?.response_types),
+        response_types: first?.response_types,
       },
       otherInfo: rest.map((info) =>
         carriedInfo(info, Boolean(alert.import_source))
@@ -363,6 +382,9 @@ export function blockingError(
   ) {
     return "Headline, event, and description are required.";
   }
+  if (form.allClear === null) {
+    return "Say whether this text is still an All Clear, at the top of the form.";
+  }
   if (form.categories.length === 0) {
     return "Select at least one CAP category.";
   }
@@ -387,21 +409,25 @@ function buildInfo(
   const extras = carryOver?.infoExtras;
   return {
     ...extras,
-    ...(WARNS.includes(fields.severity) && {
-      response_types: withoutAllClear(extras?.response_types),
-    }),
+    // Without a clear yes the text warns: with the mark no list of warnings would show it.
+    ...(!form.allClear &&
+      extras?.response_types && {
+        response_types: extras.response_types.filter(
+          (type) => type !== "AllClear"
+        ),
+      }),
     areas: form.areas,
     categories: form.categories,
     certainty: fields.certainty,
     contact: fields.contact.trim() || null,
     description: fields.description.trim(),
-    effective: toIsoOrNull(fields.effective),
+    effective: grenadaInputToIso(fields.effective),
     event: fields.event.trim(),
-    expires: toIsoOrNull(fields.expires),
+    expires: grenadaInputToIso(fields.expires),
     headline: fields.headline.trim(),
     instruction: fields.instruction.trim() || null,
     language: fields.language.trim() || "en",
-    onset: toIsoOrNull(fields.onset),
+    onset: grenadaInputToIso(fields.onset),
     parameters: [
       ...(form.product
         ? levelParameters(catalogue, form.product, form.colour)

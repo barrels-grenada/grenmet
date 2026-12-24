@@ -12,8 +12,7 @@ export const metadata: Metadata = {
 
 type SearchParams = Promise<{ token?: string | string[] }>;
 
-const NOTICE =
-  "mb-6 rounded-gm-card border border-gm-border p-4 text-body leading-body";
+const NOTICE = "ui-card mb-6 p-4 text-body leading-body";
 
 /** A preview of one unpublished post, behind a signed link from the CMS. */
 export default async function PreviewPage({

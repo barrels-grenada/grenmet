@@ -1,5 +1,5 @@
 import type { TidesResponse } from "@barrelsgd/api-client";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
@@ -78,20 +78,19 @@ describe("marine tides page", () => {
     await renderPage();
 
     expect(screen.getByRole("note").textContent).toBe(NOTE);
-    // Seven days from today, in Grenada time.
-    expect(mocks.fetch).toHaveBeenCalledWith("2026-11-09", "2026-11-15");
-    const nine = screen.getByRole("heading", { name: NOV_9 });
-    const table = nine.nextElementSibling;
-    if (!table) throw new Error("no table under the 9 Nov heading");
-    const rows = within(table as HTMLElement).getAllByRole("row");
-    expect(rows[1]?.textContent).toContain("Low");
-    expect(rows[1]?.textContent).toContain("03:12");
-    expect(rows[2]?.textContent).toContain("High");
-    expect(rows[2]?.textContent).toContain("09:26");
+    // From yesterday, for the turn before now, to seven days from today.
+    expect(mocks.fetch).toHaveBeenCalledWith("2026-11-08", "2026-11-15");
+    // The answer first: what the water does now and until when.
+    expect(document.body.textContent).toContain("Rising until 9:26 a.m.");
+    const week = screen.getByRole("heading", { name: NOV_9 }).parentElement;
+    if (!week) throw new Error("no day around the 9 Nov heading");
+    expect(week.textContent).toContain("Low");
+    expect(week.textContent).toContain("3:12 a.m.");
+    expect(week.textContent).toContain("High");
+    expect(week.textContent).toContain("9:26 a.m.");
     // Heights are metres, with feet in the imperial rendering.
-    expect(screen.getByText("1.2 m")).toBeTruthy();
-    expect(screen.getByText("0.2 m")).toBeTruthy();
-    expect(screen.getByText("3.9 ft")).toBeTruthy();
+    for (const height of ["1.2 m", "0.2 m", "3.9 ft"])
+      expect(week.textContent).toContain(height);
     expect(screen.getByRole("heading", { name: NOV_12 })).toBeTruthy();
     expect(
       screen.queryByText("No predictions available for these dates.")

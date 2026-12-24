@@ -4,14 +4,15 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from src.dependencies import CurrentUser, SessionDep
-from src.hr.filenames import signed_document_filename
+from src.hr.filenames import blank_filename, signed_document_filename
 from src.models import ApiError
 from src.pagination import PaginationDep
-from src.utils.pdf_response import pdf_response
+from src.utils.pdf_response import PDF_HEADERS_DOC, pdf_response
 
 from . import service
 from .models import SavedSignature
 from .schemas import (
+    BlankFormType,
     SignatureInput,
     SignaturePublic,
     SignedDocumentList,
@@ -158,3 +159,33 @@ async def download_signed_document(
         ),
         "attachment",
     )
+
+
+@router.get(
+    "/forms/{form_type}/blank-pdf",
+    operation_id="hrGetBlankFormPdf",
+    response_model=None,
+    response_class=Response,
+    status_code=200,
+    summary="Download a blank form for printing",
+    description="The empty GAA sheet for a form, to fill in by hand. Requires the permission that files that form, and department_id must be the department you work in. Stores nothing.",
+    responses={
+        200: {
+            "content": {"application/pdf": {}},
+            "description": "Blank PDF form",
+            "headers": PDF_HEADERS_DOC,
+        },
+        401: {"model": ApiError, "description": "Authentication required"},
+        403: {"model": ApiError, "description": "Permission or department mismatch"},
+        404: {"model": ApiError, "description": "Department not found"},
+    },
+)
+async def download_blank_form(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    form_type: BlankFormType,
+    department_id: Annotated[str, Query(max_length=100)],
+) -> Response:
+    pdf = await service.blank_form_pdf(session, current_user, form_type, department_id)
+    return pdf_response(pdf, blank_filename(form_type.value))

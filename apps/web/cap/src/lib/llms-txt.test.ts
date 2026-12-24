@@ -42,6 +42,22 @@ describe("cap llms.txt", () => {
     );
   });
 
+  it("says of an All Clear that it warns of nothing, in every list", () => {
+    const clear = { ...alert, level: "all-clear" as const };
+    for (const lists of [
+      { active: [clear], past: [] },
+      { active: [], later: [clear], past: [] },
+      { active: [], past: [clear] },
+    ]) {
+      expect(buildLlmsText(SITE, lists)).toContain(
+        "All clear: it warns of nothing. Issued 2026-11-28T10:00:00-04:00."
+      );
+    }
+    expect(buildLlmsText(SITE, { active: [alert], past: [] })).not.toContain(
+      "All clear"
+    );
+  });
+
   it("says when no alert is in force, and never says so when the feed failed", () => {
     expect(buildLlmsText(SITE, { active: [], past: [] })).toContain(
       "No alert is in force right now."

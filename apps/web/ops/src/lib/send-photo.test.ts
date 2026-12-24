@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  PHOTO_EMPTY,
   PHOTO_FAILED,
   PHOTO_MAX_BYTES,
   PHOTO_NO_SESSION,
@@ -94,6 +95,10 @@ describe("a photo from the camera", () => {
       problem: PHOTO_WRONG_TYPE,
     });
   });
+});
+
+it("that could not be read is not sent", async () => {
+  await expect(readyPhoto(blob(0))).resolves.toEqual({ problem: PHOTO_EMPTY });
 });
 
 describe("sending it", () => {

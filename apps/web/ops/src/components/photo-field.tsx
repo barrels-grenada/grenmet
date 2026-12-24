@@ -2,20 +2,11 @@
 
 import { Camera } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { LINK } from "@/components/controls";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { PHOTOS_MOST } from "@/lib/photo-rules";
 import { readyPhoto, sendPhoto } from "@/lib/send-photo";
-
-/** Warns before the page is left while a photo is not where it belongs. */
-export function useLeaveWarning(open: boolean) {
-  useEffect(() => {
-    if (!open) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [open]);
-}
 
 /** One photo; words instead when it is gone or not for this person. */
 function Photo({ name, src }: Readonly<{ name: string; src: string }>) {
@@ -72,6 +63,12 @@ export function Photos({
   );
 }
 
+interface Unsent {
+  photo: Blob;
+  /** Made small already, so only the sending is left. */
+  ready: boolean;
+}
+
 /**
  * Photos for a form. Each goes out as soon as it is taken; the form then carries
  * only their ids, in the field `photo_ids`.
@@ -84,6 +81,7 @@ export function PhotoField({
   ids,
   onBusy,
   onChange,
+  onUnsent,
   product,
 }: Readonly<{
   /** What the photos are of, for people who cannot see them. */
@@ -96,37 +94,45 @@ export function PhotoField({
   ids: string[];
   onBusy: (busy: boolean) => void;
   onChange: (ids: string[]) => void;
+  /** Whether a photo waits here that did not go out. */
+  onUnsent?: (waits: boolean) => void;
   product: "inspections" | "workorders";
 }>) {
   const [problem, setProblem] = useState<string | null>(null);
-  /** Not sent yet. The camera keeps no copy, so it stays here to send again. */
-  const [unsent, setUnsent] = useState<Blob | null>(null);
-  useLeaveWarning(unsent !== null);
+  /** Not sent yet. The camera keeps no copy, so it stays here to try again. */
+  const [unsent, setUnsent] = useState<Unsent | null>(null);
+  const words = useRef<HTMLParagraphElement>(null);
+  useLeaveWarning(unsent !== null, words);
 
-  async function send(photo: Blob) {
-    onBusy(true);
-    setProblem(null);
-    setUnsent(photo);
-    const sent = await sendPhoto(`${address}?product=${product}`, photo);
-    if ("problem" in sent) {
-      setProblem(sent.problem);
-    } else {
-      setUnsent(null);
-      onChange([...ids, sent.id]);
-    }
-    onBusy(false);
+  function hold(next: Unsent | null) {
+    setUnsent(next);
+    onUnsent?.(next !== null);
   }
 
-  async function add(file: File) {
+  async function add(given: Unsent) {
     onBusy(true);
     setProblem(null);
-    const ready = await readyPhoto(file);
+    hold(given);
+    const ready = given.ready
+      ? { photo: given.photo }
+      : await readyPhoto(given.photo);
     if ("photo" in ready) {
-      await send(ready.photo);
+      // The small one is kept from here on: the whole one takes much memory.
+      hold({ photo: ready.photo, ready: true });
+      const sent = await sendPhoto(
+        `${address}?product=${product}`,
+        ready.photo
+      );
+      if ("problem" in sent) {
+        setProblem(sent.problem);
+      } else {
+        hold(null);
+        onChange([...ids, sent.id]);
+      }
     } else {
       setProblem(ready.problem);
-      onBusy(false);
     }
+    onBusy(false);
   }
 
   return (
@@ -147,7 +153,7 @@ export function PhotoField({
               disabled={busy}
               onChange={(event) => {
                 const [file] = event.target.files ?? [];
-                if (file) add(file);
+                if (file) add({ photo: file, ready: false });
                 event.target.value = "";
               }}
               type="file"
@@ -165,16 +171,25 @@ export function PhotoField({
           </button>
         ) : null}
       </div>
-      {problem ? <p role="alert">{problem}</p> : null}
+      {unsent && busy ? (
+        <p className="sr-only" ref={words} role="status" tabIndex={-1}>
+          The photo is on its way. Wait a moment.
+        </p>
+      ) : null}
+      {problem ? (
+        <p className="outline-none" ref={words} role="alert" tabIndex={-1}>
+          {problem}
+        </p>
+      ) : null}
       {unsent && !busy ? (
         <div className="flex flex-wrap gap-2">
-          <button className={LINK} onClick={() => send(unsent)} type="button">
+          <button className={LINK} onClick={() => add(unsent)} type="button">
             Send this photo again
           </button>
           <button
             className={LINK}
             onClick={() => {
-              setUnsent(null);
+              hold(null);
               setProblem(null);
             }}
             type="button"

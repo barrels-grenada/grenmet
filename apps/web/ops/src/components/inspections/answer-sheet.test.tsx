@@ -154,9 +154,15 @@ describe("answering a point", () => {
     expect(await lights.findByRole("alert")).toHaveTextContent(
       "Too many photos"
     );
-    expect(
-      lights.getByRole("button", { name: "Save the fault" })
-    ).toBeEnabled();
+    // Saved now, the fault would stand without its photo.
+    const save = lights.getByRole("button", { name: "Save the fault" });
+    expect(save).toBeDisabled();
+    const link = document.createElement("a");
+    link.href = "/gaa/inspections/ins_1/finish";
+    document.body.append(link);
+    expect(fireEvent.click(link)).toBe(false);
+    expect(lights.getByRole("alert")).toHaveFocus();
+    link.remove();
     // The camera keeps no copy, so the same photo can go again.
     reply(201, { id: PHOTO });
     fireEvent.click(
@@ -164,7 +170,21 @@ describe("answering a point", () => {
     );
     await lights.findByRole("img", { name: "Edge lights, photo 1" });
     expect(lights.queryByRole("alert")).toBeNull();
+    expect(save).toBeEnabled();
     expect(post.mock.calls[1]?.[1].body).toBe(post.mock.calls[0]?.[1].body);
+  });
+
+  it("gives up an unsent photo together with its answer", async () => {
+    const { lights } = draw();
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    reply(502, { message: "No storage" });
+    fireEvent.change(lights.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    await lights.findByRole("alert");
+    fireEvent.click(lights.getByRole("button", { name: "Cancel" }));
+    expect(lights.queryByText("Send this photo again")).toBeNull();
+    expect(lights.getByRole("button", { name: "In order" })).toBeEnabled();
   });
 
   it("asks why a point was not checked", () => {

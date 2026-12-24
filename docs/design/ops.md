@@ -176,7 +176,8 @@ it waits for text that is not saved yet.
      right with the server's.
    - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser
      (1600 px, 2 MB at most), and the answer carries its id. One that did not go out stays
-     on the page to be sent again. The bytes pass through `/api/photos/<org>`, so the page
+     on the page to be sent again; until it is sent or left out, the answer cannot be
+     saved and a link does not leave the page. The bytes pass through `/api/photos/<org>`, so the page
      policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
      would cut a body at the 64 KB of the forms, and the Worker entry gives it 2 MB; the route checks origin, session, type
      and size itself. A photo is read through the same address and never cached.

@@ -16,10 +16,11 @@ export const PHOTO_TOO_LARGE =
   "This photo is too large to send (more than 2 MB).";
 /** The browser could not draw the photo, so it could not make it smaller. */
 export const PHOTO_NOT_SMALLER =
-  "This phone could not make the photo small enough to send (2 MB at most). Set the camera to a smaller photo size, then take it again.";
+  "This phone could not make the photo small enough to send (2 MB at most). Try again. If that does not help, set the camera to a smaller photo size and take it again.";
 /** The Worker entry gives a photo room only with a session (`photoBodyLimit`). */
 export const PHOTO_NO_SESSION =
   "The photo was not sent. Your session may have ended: sign in again in a new tab, then send it again.";
+export const PHOTO_EMPTY = "The photo could not be read. Take it again.";
 export const PHOTO_WRONG_TYPE = "Choose a photo in JPEG, PNG or WebP.";
 export const PHOTO_FAILED =
   "The photo could not be saved. Check your connection and try again.";

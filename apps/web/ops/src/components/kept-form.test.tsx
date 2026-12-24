@@ -202,7 +202,7 @@ describe("KeptForm", () => {
     const save = screen.getByRole("button", { name: "Save" });
     fireEvent.click(save);
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Another form on this page"
+      "Another part of this page"
     );
     fireEvent.click(save);
     expect(fetchMock).toHaveBeenCalledTimes(1);

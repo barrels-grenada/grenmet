@@ -1,4 +1,5 @@
 import {
+  PHOTO_EMPTY,
   PHOTO_FAILED,
   PHOTO_MAX_BYTES,
   PHOTO_NO_SESSION,
@@ -71,6 +72,7 @@ async function smaller(file: Blob): Promise<Blob | null> {
 export async function readyPhoto(
   file: Blob
 ): Promise<{ photo: Blob } | { problem: string }> {
+  if (file.size === 0) return { problem: PHOTO_EMPTY };
   const photo = (await smaller(file)) ?? file;
   if (!PHOTO_TYPES.includes(photo.type)) return { problem: PHOTO_WRONG_TYPE };
   return photo.size > PHOTO_MAX_BYTES

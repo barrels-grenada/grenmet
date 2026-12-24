@@ -158,11 +158,14 @@ function SaveRow({
   answer,
   disabled,
   onCancel,
+  waiting,
   words,
 }: Readonly<{
   answer: string;
   disabled: boolean;
   onCancel: () => void;
+  /** Something is on its way: even giving up has to wait. */
+  waiting: boolean;
   words: string;
 }>) {
   return (
@@ -178,7 +181,7 @@ function SaveRow({
       </button>
       <button
         className={`${LINK} disabled:opacity-60`}
-        disabled={disabled}
+        disabled={waiting}
         onClick={onCancel}
         type="reset"
       >
@@ -187,6 +190,18 @@ function SaveRow({
     </div>
   );
 }
+
+function PhotoFirst({ waits }: Readonly<{ waits: boolean }>) {
+  return waits ? (
+    <p>
+      A photo did not go out. Send it again or leave it out before you save.
+    </p>
+  ) : null;
+}
+
+/** The saved photos this person may send again with a new answer. */
+const photosOf = (own: boolean, saved: Shown | undefined) =>
+  own ? (saved?.photo_ids ?? []) : [];
 
 /** The number or the words that were saved, as the field shows them. */
 function savedValue(saved: Shown | undefined) {
@@ -321,13 +336,19 @@ export function PointForm({
   const [draft, setDraft] = useState<string | null>(null);
   const [value, setValue] = useState(savedValue(saved));
   const [note, setNote] = useState(saved?.note ?? "");
-  const [photos, setPhotos] = useState(own ? (saved?.photo_ids ?? []) : []);
+  const [photos, setPhotos] = useState(photosOf(own, saved));
   /** Saved from this page, so its photos are this person's. */
   const [answeredHere, setAnsweredHere] = useState(false);
   const [sending, setSending] = useState(false);
+  /** A photo did not go out: saving now would leave it behind. */
+  const [unsent, setUnsent] = useState(false);
+  const locked = sending || unsent;
+  /** Counts up to empty the photo field. */
+  const [emptied, setEmptied] = useState(0);
   const send = useSameSend(() => Date.now() + skew());
   const measured = criterion.kind === "number" || criterion.kind === "text";
   const fault = draft !== null && fails(criterion, { answer: draft, value });
+  const drafting = draft !== null;
   const needed = noteNeeded(criterion, draft ?? "", fault);
   const photo = photoNeeded(criterion, draft ?? "", fault);
 
@@ -355,7 +376,9 @@ export function PointForm({
     setDraft(null);
     setValue(savedValue(saved));
     setNote(saved?.note ?? "");
-    setPhotos(own || answeredHere ? (saved?.photo_ids ?? []) : []);
+    setPhotos(photosOf(own || answeredHere, saved));
+    setUnsent(false);
+    setEmptied((times) => times + 1);
   }
 
   const stay = {
@@ -393,8 +416,8 @@ export function PointForm({
           choose={choose}
           chosen={draft ?? (saved ? answerOf(saved) : null)}
           criterion={criterion}
-          disabled={sending}
-          drafting={draft !== null}
+          disabled={locked}
+          drafting={drafting}
         />
         {fault ? (
           <FaultFields
@@ -412,7 +435,7 @@ export function PointForm({
         />
         <NoteAndPhotos
           asked={{ note: needed, photo: photo && photos.length === 0 }}
-          drafting={draft !== null}
+          drafting={drafting || unsent}
           filled={Boolean(note) || photos.length > 0}
           note={note}
           onNote={setNote}
@@ -422,16 +445,20 @@ export function PointForm({
             address={photosAt}
             busy={sending}
             ids={photos}
+            key={emptied}
             onBusy={setSending}
             onChange={setPhotos}
+            onUnsent={setUnsent}
             product="inspections"
           />
         </NoteAndPhotos>
+        <PhotoFirst waits={unsent && !sending} />
         {draft === null ? null : (
           <SaveRow
             answer={draft}
-            disabled={sending}
+            disabled={locked}
             onCancel={cancel}
+            waiting={sending}
             words={fault ? "Save the fault" : "Save"}
           />
         )}

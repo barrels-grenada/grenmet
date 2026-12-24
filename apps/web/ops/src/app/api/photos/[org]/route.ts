@@ -2,8 +2,10 @@ import { isRequestBodyLimitError } from "@barrelsgd/ui/lib/request-body-limit";
 import { NextResponse } from "next/server";
 import { OpsApiError } from "@/lib/api";
 import {
+  PHOTO_EMPTY,
   PHOTO_FAILED,
   PHOTO_MAX_BYTES,
+  PHOTO_NO_SESSION,
   PHOTO_TOO_LARGE,
   PHOTO_TYPES,
   PHOTO_WRONG_TYPE,
@@ -43,7 +45,7 @@ async function readCapped(request: Request) {
 /** What the API's refusal means to the person. */
 function refused(error: OpsApiError) {
   if (error.status === 401) {
-    return answer(401, { message: "Your session ended. Sign in again." });
+    return answer(401, { message: PHOTO_NO_SESSION });
   }
   // The limit of a day comes with its own words, the one of a minute without.
   const message =
@@ -68,7 +70,7 @@ export async function POST(
   }
   const session = await getSession();
   if (!session) {
-    return answer(401, { message: "Your session ended. Sign in again." });
+    return answer(401, { message: PHOTO_NO_SESSION });
   }
   const product = new URL(request.url).searchParams.get("product") ?? "";
   const type = request.headers.get("content-type") ?? "";
@@ -79,7 +81,7 @@ export async function POST(
   try {
     const bytes = await readCapped(request);
     if (!bytes) return answer(413, { message: PHOTO_TOO_LARGE });
-    if (bytes.byteLength === 0) return answer(422, { message: PHOTO_FAILED });
+    if (bytes.byteLength === 0) return answer(422, { message: PHOTO_EMPTY });
     const id = await keepPhoto(session.accessToken, org, {
       bytes,
       product: product as PhotoProduct,

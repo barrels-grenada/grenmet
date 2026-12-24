@@ -4,12 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
+import { unsaved } from "@/lib/unsaved";
 
 /** Longer than the server waits for FastAPI, twice. */
 const STAY_TIMEOUT_MS = 30_000;
-
-/** Forms on this page with text that is not saved yet. */
-const unsaved = new Set<HTMLFormElement>();
 
 interface Said {
   good?: boolean;
@@ -40,7 +38,7 @@ const TYPED_SINCE_HERE: Said = {
   text: "Saved as it was when you pressed the button. What you changed after that is not saved yet: save again.",
 };
 const OTHER_FORM: Said = {
-  text: "Saved. Another form on this page has text that is not saved yet, so the page was not refreshed. Save that text too, or copy it if this record is closed now.",
+  text: "Saved. Another part of this page has text or a photo that is not saved yet, so the page was not refreshed. Save that too, or copy the text if this record is closed now.",
 };
 const NO_ANSWER: Said = {
   next: "look",

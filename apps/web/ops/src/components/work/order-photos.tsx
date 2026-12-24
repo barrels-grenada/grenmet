@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LINK } from "@/components/controls";
-import { PhotoField, useLeaveWarning } from "@/components/photo-field";
+import { PhotoField } from "@/components/photo-field";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { useWriter } from "@/components/writer";
 import { PHOTO_FAILED } from "@/lib/photo-rules";
 import { useSameSend } from "@/lib/same-send";
@@ -28,7 +29,8 @@ export function OrderPhotos({
   const [problem, setProblem] = useState<string | null>(null);
 
   // Leaving now would lose the photo, also when another form reloads the page.
-  useLeaveWarning(busy || waiting !== null);
+  const words = useRef<HTMLParagraphElement>(null);
+  useLeaveWarning(waiting !== null, words);
 
   async function attach(id: string) {
     setBusy(true);
@@ -75,7 +77,7 @@ export function OrderPhotos({
         />
       ) : null}
       {problem ? (
-        <p role="alert">
+        <p className="outline-none" ref={words} role="alert" tabIndex={-1}>
           {problem}{" "}
           {waiting ? (
             <button
@@ -90,7 +92,9 @@ export function OrderPhotos({
         </p>
       ) : null}
       {waiting && !problem ? (
-        <p role="status">Putting the photo on the work order…</p>
+        <p className="outline-none" ref={words} role="status" tabIndex={-1}>
+          Putting the photo on the work order…
+        </p>
       ) : null}
     </div>
   );

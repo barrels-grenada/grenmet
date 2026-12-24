@@ -501,11 +501,17 @@ async def _commit(session: AsyncSession, user: User) -> None:
 
 
 async def _lock(session: AsyncSession, user: User) -> None:
-    """Lock the account row and re-read the fields the decision depends on, so two
+    """Lock the account row and re-read the fields the decision depends on (the address too: a change that
+    committed while this request waited is the one to act on), so two
     requests for the same account are decided one after the other, not on stale state."""
     await session.refresh(
         user,
-        attribute_names=["username", "username_chosen_at", "username_change_count"],
+        attribute_names=[
+            "username",
+            "username_chosen_at",
+            "username_change_count",
+            "email",
+        ],
         with_for_update=True,
     )
 

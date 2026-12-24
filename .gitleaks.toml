@@ -48,6 +48,8 @@ regexes = [
   # line 115 of commit 58e73ed5 (#2902). HEAD no longer has it; this exact value only
   # matches in that commit, which the new-commits scan still covers.
   '''^correct-horse-battery-9xq$''',
+  # A made-up account id in apps/pwa/bus/src/lib/session.test.ts (#2895), an opaque id, not a credential.
+  '''^7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e$''',
 ]
 
 [[allowlists]]

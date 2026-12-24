@@ -195,6 +195,11 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 | `TRANSPORT_DB_NAME` | Database name for the staff transportation timetable |
 | `TRANSPORT_DB_USER` | Database user for transport |
 | `TRANSPORT_DB_PASSWORD` | Password for the transport DB user |
+| `TRANSPORT_OFFICE_PHONE` | The number the Bus phone app offers to call; unset shows no call button. Set by whoever runs the environment |
+| `TRANSPORT_LATE_START_MINUTES` | Minutes after its departure when a bus run that has not started counts as late (default 10) |
+| `TRANSPORT_UNDO_MINUTES` | Minutes in which a stop mark, a check-in or the end of a bus run can be taken back (default 5) |
+| `TRANSPORT_CHECK_IN_PURGE_ENABLED` | Switches on the nightly deletion of old bus check-ins (default off). The worker reads it; to switch it on, add the line to `infra/docker/<environment>.env` |
+| `TRANSPORT_CHECK_IN_RETENTION_DAYS` | Days a bus check-in is kept once that deletion is on (default 90, at least 30) |
 | `EREGISTER_DB_NAME` / `EREGISTER_DB_USER` / `EREGISTER_DB_PASSWORD` | Database, user and password for the eRegister manual observation register |
 | `AWC_CROSSCHECK_ENABLED` | Advisory METAR cross-check against the Aviation Weather Center (#2424). Default `true`; `false` stops the worker job and every request. Results never change an official product |
 | `AWC_BASE_URL`, `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` | Free keyless AWC data API base (default `https://aviationweather.gov/api/data`), request timeout (default 10 s), Redis cache of the payload (default 600 s) and hours requested per run (default 3) |
@@ -283,6 +288,7 @@ the API image and the local source mount contain the same migration assets.
 | `SALESBUS_APP_URL` | Public URL of the Salesbus van-sales app (`salesbus.barrels.gd`, ADR-0063, #2670; browser-only, signs in at auth.barrels.gd as a public PKCE client, 30-day session, no client secret, ADR-0086; its return address is this URL plus `/`, so on staging set it to the staging Salesbus address). Default `https://salesbus.barrels.gd`; `docker-compose.deploy.yml` sets `https://salesbus.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
 | `NEXT_PUBLIC_AUTH_URL` | Salesbus and Shop Keeper build setting (`apps/pwa/salesbus`, `apps/pwa/shopkeeper`, ADR-0086): the sign-in site the app sends people to. `https://auth.barrels.gd` when unset; set `https://auth.staging.barrels.gd` on the staging Pages project. Only https, or http on localhost. |
 | `JANITOR_APP_URL` | Public URL of the Janitor cleaners' app (`janitor.barrels.gd`, ADR-0079, #2891; browser-only, sign-in by emailed code, 12-hour session cap, no client secret, role `janitor-member`). Default `https://janitor.barrels.gd`; `docker-compose.deploy.yml` sets `https://janitor.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. The gaa-admin variable of the same name (area QR labels, below) is the same origin. |
+| `BUS_APP_URL` | Public URL of the staff Bus app (`bus.barrels.gd`, ADR-0079, #2894; browser-only, sign-in by emailed code, no client secret, role `bus-member`). Default `https://bus.barrels.gd`; `docker-compose.deploy.yml` sets `https://bus.${BASE_DOMAIN}` and lists it in `AUTH_ALLOWED_RETURN_HOSTS`. Before the app is deployed, its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Secret the account web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/account`. |
 | `MODELS_GUIDANCE_ENABLED` | Worker fetch of ECMWF IFS/AIFS and NOAA GFS point guidance (`src/models_guidance`). Default `false`; a run downloads hundreds of MB, so enable deliberately. |
 | `MODELS_GUIDANCE_MODELS` / `MODELS_GUIDANCE_POINTS` / `MODELS_GUIDANCE_POLL_MINUTE` / `MODELS_GUIDANCE_HORIZON_HOURS` / `MODELS_GUIDANCE_RETENTION_DAYS` / `MODELS_GUIDANCE_CACHE_DIR` | Optional. Models (`ifs,aifs,gfs`), JSON list of points (key, name, latitude, longitude; default MBIA, Lauriston, Petite Martinique), the minute of each hourly check (default 20), forecast length (default 240 h), stored-run retention (default 7 days) and the parent directory for temporary GRIB files. |
@@ -401,11 +407,14 @@ Set the list before the first deploy that reads it. Without a list the deploy go
 on and says so in one line, and staging holds everything that nobody asked for.
 
 Sign-in, confirmation, password, email change and two-step messages requested
-by the recipient bypass this list, as do invitations and order and booking
-confirmations. What an administrator does for somebody else uses the list: a new
-account, a password they set, a verification link sent again, a deletion. So does the
-copy of a ticket confirmation for staff roles that an organisation added. `tests/test_mail_kind_guard.py` names
-every place that bypasses the list. Mail without a declared kind is held even for
+by the recipient bypass this list, as do invitations, order confirmations and mail
+about a booking whose address is proven ([what counts](api/bookings-reference.md)).
+The list decides about other mail for a booking and about the answer to a data request
+without an account. It also decides about what an administrator does for somebody else:
+a new account, a password they set, a verification link sent again, a deletion. The same
+goes for the copy of a ticket confirmation for staff roles that an organisation added.
+`tests/test_mail_kind_guard.py` names every place that bypasses the list. Mail without
+a declared kind is held even for
 a listed address, and the same test fails when a sending place names none. The
 `transactional` flag governs suppression separately.
 Local SMTP capture on port 1025 still shows broadcast copies. A real mail
@@ -790,7 +799,7 @@ No runtime variables. The Pages build passes the Turnstile site key to `build.mj
 | `VITE_API_URL` | Origin of the FastAPI service the scanner calls with its pairing secret. Build time: Vite writes `VITE_*` values into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); anything else, or unset, becomes empty and the scanner shows "not connected". Production build: `VITE_API_URL=https://api.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`. The example file sets the local API |
 | `VITE_AUTH_URL` | Origin of auth.barrels.gd, where scanner organisers sign in (ADR-0086). Build time, never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); a bad or unset value falls back to `https://auth.barrels.gd`. Staging build: `VITE_AUTH_URL=https://auth.staging.barrels.gd`. The example file leaves it unset |
 
-### Shop Keeper, Salesbus and Janitor (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`, `apps/pwa/janitor`, Cloudflare Pages)
+### Shop Keeper, Salesbus, Janitor and Bus (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`, `apps/pwa/janitor`, `apps/pwa/bus`, Cloudflare Pages)
 
 Static exports with no server and no secret. Each Pages project sets its values as build variables ([deployment guide](deployment.md#shop-keeper-and-salesbus-cloudflare-pages)); there is no committed example file.
 

@@ -11,7 +11,6 @@ pnpm/Turborepo monorepo holds Next.js 16 / React 19 web apps, a FastAPI
 (Python 3.14) modular-monolith API, shared packages, and GMS operational
 tooling.
 
-
 ## Instruction map — read the nested file before editing its directory
 
 | Path | Covers |
@@ -21,13 +20,12 @@ tooling.
 | `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: Barrels Events Scanner (ADR-0076) |
 | `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa-admin, games, gms, gmsdash, hr, mbia, ops, signal |
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
-| `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website (Next.js, Cloudflare Pages) |
-| `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release; static, Cloudflare Pages) |
-| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): Events Scanner (ticket scanner, directory `printix` until renamed to `events-scanner`, ADR-0076; 3064), shopkeeper, salesbus, janitor |
+| `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website |
+| `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release) |
+| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): Events Scanner (ticket scanner, directory `printix` until renamed to `events-scanner`, ADR-0076; 3064), shopkeeper, salesbus, janitor, bus |
 | `packages/bookings-web/AGENTS.md` | Public booking flow (slot picker, booking form, manage-booking, Turnstile) used by the bookings app; host owns server calls |
 | `packages/<pkg>/AGENTS.md`, `tests/kit/AGENTS.md` | api-client, auth, bookings-web, email-templates, gms, pwa-kit, theme, ui; shared Playwright kit |
 | `docs/playbooks/full-stack-feature.md` | End to end, from model to tests |
-
 
 ## Commands
 
@@ -95,4 +93,4 @@ Design: read the lane spec `docs/design/<lane>.md` before building UI; style wit
 | Frontend / FastAPI development and testing | `docs/web/development.md`, `docs/api/development.md` |
 | Code conventions (frontend, backend, errors, telemetry) | `docs/agents/code-conventions.md` |
 | Agent workflow, git, blast radius, hooks | `docs/agents/workflow.md` |
-| Everything else (env, ports, deployment, security, ADRs, design, HR, agent docs) | `docs/agents/where-to-look.md` |
+| Everything else | `docs/agents/where-to-look.md` |

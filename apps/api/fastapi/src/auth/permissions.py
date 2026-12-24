@@ -632,6 +632,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
         ("app.janitor.access",),
     ),
+    # Bus app access (ADR-0079, #2894). Not self-service: an administrator grants it.
+    # Sign-in only: driving and riding need the transport roles.
+    "bus-member": (
+        "Bus app member: sign in to the Bus app; transport roles are separate",
+        ("app.bus.access",),
+    ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",
         ("app.bookings.access",),

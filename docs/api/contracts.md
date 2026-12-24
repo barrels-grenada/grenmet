@@ -825,6 +825,7 @@ their own host-only cookie. All routes are public and rate-limited:
 | `GET /api/v1/auth/apps/{app}/me/apps`                                 | Zone `me`, the shared Apps sheet (ADR-0072 decision 5, #2542): with this app's own bearer token, `{app_keys}` for the signed-in person only, in registry order: self-service apps with an open connection that the person can still use, plus staff or admin-granted apps they can use now (never `account`, never a superuser-only tool for anyone else). Keys only: no labels, sessions or personal data. Another app's token, an account session token, a revoked session or no token is 401; an unknown app 404; 60 a minute (429)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `POST /api/v1/auth/apps/{app}/handoff`                                | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. A public client (phone app, ADR-0086) also sends `code_challenge` (S256, 43 characters), `code_challenge_method: "S256"` and a registered `redirect_uri`: 400 when any is missing, `plain`, or the URI is not an exact registry match (the schema refuses `plain` with 422); `callback_url` is then that URI. A self-service app gets its code with no join step (the default role is granted at redeem, #3081); a staff app answers 409 "Request access" until `join: true`; 403 = no access. An app that declares profile fields (`photo`, `phone`) answers 409 `code=app_consent_required` until the person answered its consent screen (before first use, again when the declared list changes, and after Leave); the retry sends `consent_fields` (the ticked fields) with `consent_version` (the `version` the screen showed), both or neither (422), a stale version is 409 again and an undeclared field 400; the answer is recorded at redeem |
 | `POST /api/v1/auth/apps/{app}/handoff/redeem`                         | The app's server swaps `code`, `state` and its `client_secret` for a new session in that app only (401 for a wrong or missing secret). A public client (ADR-0086) sends `code_verifier` and the same `redirect_uri` instead of a secret and gets the same `SessionLoginResponse` as email-code verify; a missing verifier or redirect URI is 400 and leaves the code usable, while a wrong verifier, state, redirect URI or app is 400 and spends it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST /api/v1/auth/apps/{app}/deleted-accounts/check` | For the server of a staff app that keeps its own copy of the people who opened it (the CMS): it sends its `client_secret` and up to 500 `account_ids`, and gets back `deleted`, the ids of those who deleted their account. 401 for a wrong secret and for an app that has none. An unknown id is left out, so an app that talks to the wrong server clears nothing (#1986) |
 
 Responses are `SessionLoginResponse`. Access tokens from these sessions carry an
 `app` claim: staff routes return 401 for them, and app routes accept only their own
@@ -3448,6 +3449,42 @@ Times are `HH:MM` after service-day midnight and may pass `24:00` (GTFS
 convention) for night trips. Stop `timepoint: false` marks an approximate time;
 the v1 group times are migrated as approximate. Route 6 trips are migrated as
 `awaiting_confirmation` pending GAA HR.
+
+Publishing also moves runs that already have a driver, a check-in or a
+cancellation, and that are not due yet, to the same bus in the new version. The
+answer is the version plus `lostAssignments`: the drivers whose bus is not in it.
+Cancelled runs move in the same way. Of several buses that leave together, the one with
+the same stops is the same bus. When that leaves a doubt, nothing moves: the run is in
+`lostAssignments`, a cancelled one with `cancelled: true` and maybe without a driver.
+A run that one version dropped does not come back with a later one.
+
+### Staff bus runs
+
+A run is one published trip on one service date. Service dates are from
+2000-01-01 to 2199-12-31 (422 outside).
+
+- `GET /transport/admin/runs` (`transport.view`): the office board of one day, with
+  `lostAssignments` of that day.
+- `GET /transport/me/stops/{stop_id}/next-bus`: up to three buses still to call today.
+  With fewer than three, `firstBusTomorrow` is given too; null then means that no bus
+  calls there tomorrow. No arrival time is estimated. `justCalled` names the buses whose
+  driver marked the rider's boarding stop in the last ten minutes: a check-in is still
+  taken.
+- `POST /transport/me/run-steps`: a `stop` or `undo` names the stop by `stopSequence` and
+  `stopId`, one never without the other (422). When a new timetable has put another stop at
+  that place, the answer is 409 and nothing is marked.
+- `POST /transport/me/check-in-undos` takes back the check-in of the named trip, or of the
+  same bus in a newer timetable (409 when two buses fit). It never deletes two.
+- `pressedAt` (optional, the phone's time) on `POST /transport/me/check-ins` and
+  `/check-in-undos` names one check-in. An undo that names an older one leaves a newer
+  check-in alone (`removed: false`); a check-in that was taken back answers 409 when it is
+  sent again.
+- `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was
+  deleted meanwhile.
+- `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when
+  the bus leaves its first stop.
+- `scheduledAt` (next bus and cancelled buses) and `time` (timetable of a stop) are null
+  when the timetable gives no time for a stop on the way from the airport.
 
 ### Stores requisition
 

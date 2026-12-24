@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels platform  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 How the auth domain works, moved unchanged out of `apps/api/fastapi/src/auth/AGENTS.md` so
 agents load it only when they work on that area. The AGENTS.md file keeps the rules in
@@ -29,6 +29,13 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 - **Passwords max 72 bytes (bcrypt 5):** every new-password field is `Annotated[str, BcryptSafe]`; login and verification fields must not use it; `verify_password` never raises and cuts to 72 bytes. Tests `test_password_length.py`.
 - **Email verification never gates access;** a code sign-in is the verification and sets `email_verified_at`. Admin approval never sets it. Gates by ADR-0018: doc.
 - **Terms gate on handoff (#3661):** `app_service._require_current_terms` refuses `POST /auth/apps/{app}/handoff` (join or not) with 403 `code=terms_acceptance_required` while `terms.needs_acceptance` holds, for every app except `account` (exempt, as on the pages). The auth pages route that code to the Agree screen. Tests: `tests/auth/test_handoff_terms_gate.py` (`real_terms_gate` marker; other tests open the gate in `tests/conftest.py`). The same gate (#4047) also runs in app-scoped password sign-in (`/login`), Google `/google/finish` (before the identity is linked), `/phone-code/verify` (before the code is spent) and the account page's `/auth/account/apps/{app}/join`; tests `tests/auth/test_app_sign_in_terms_gate.py`. App-scoped `/email-code/*` is not gated: it records the agreement itself and is retired under #3777 (ADR-0086 step 5).
+
+### Personal data
+
+- **A new personal column:** a column holding a name, address or free text about a person must be declared in `tests/personal_data/map.py` (the guard `tests/auth/test_personal_data_guard.py` fails otherwise) and seeded in `tests/personal_data/people.py`. In a table declared `PERSON` every column that can carry words, a date or a file is placed, whatever its name; in any other table the look of the name decides.
+- **What stays is on the delete page:** `tests/auth/test_deletion_page_words.py` holds the list of what a deletion keeps against `apps/web/account/src/lib/delete-account.ts`.
+- **Notices to other people** that name the person lose their words (`notifications/named_people.py`); `tests/notifications/test_named_people.py` fails for a new notice that names somebody. `tests/auth/test_deletion_leaves_nothing.py` deletes a fully marked person and fails on any table that still holds the mark and is in none of its lists.
+- **Audit copies** are redacted in `redact_address_audit` and `redact_phone_audit`.
 
 ### Routes, Google, app consent, joining, sign-in setup, terms agreement
 

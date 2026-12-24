@@ -1722,6 +1722,7 @@ UNCLASSIFIED: dict[Call, str] = {
         "_require_person_exporter",
         "tenancies.people.export",
     ): GUARD,
+    ("src/transport/runs/router.py", "require_board_reader", "transport.view"): GUARD,
 }
 
 #: Function name -> kind, for every ``UNCLASSIFIED`` entry that is a real action. The

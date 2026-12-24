@@ -40,6 +40,14 @@
       "audit_reads": false,
       "description": "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key"
     },
+    "app.bus.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Bus app"
+    },
     "app.bookings.access": {
       "binding": "global",
       "entitlement": "app",
@@ -4802,6 +4810,12 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
+      ]
+    },
+    "bus-member": {
+      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
+      "keys": [
+        "app.bus.access"
       ]
     },
     "janitor-member": {

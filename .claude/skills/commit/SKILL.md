@@ -116,8 +116,8 @@ Reviews, the merge gate, landing and the alert belong to the lead.
 
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
    Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. The
-   staging PR is opened and merged by `promote-staging.yml` at the daily cuts
-   (hourly on weekdays; `docs/scrum.md`). Agents never open or merge it by hand
+   staging PR is opened and merged by `promote-staging.yml` at the cuts
+   (every three hours; `docs/scrum.md`). Agents never open or merge it by hand
    and do not arm auto-merge; a manual cut happens only when the owner asks
    (`/release`).
    Main merges and production publication or deployment still require separate

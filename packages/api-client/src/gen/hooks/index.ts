@@ -245,6 +245,11 @@ export {
   useAuthBrowserSession,
 } from "./useAuthBrowserSession.js";
 export {
+  authCheckDeletedAccountsMutationKey,
+  authCheckDeletedAccountsMutationOptions,
+  useAuthCheckDeletedAccounts,
+} from "./useAuthCheckDeletedAccounts.js";
+export {
   authChooseMyUsernameMutationKey,
   authChooseMyUsernameMutationOptions,
   useAuthChooseMyUsername,
@@ -6483,10 +6488,25 @@ export {
   useTicketingVoidTicket,
 } from "./useTicketingVoidTicket.js";
 export {
+  transportAddCheckInMutationKey,
+  transportAddCheckInMutationOptions,
+  useTransportAddCheckIn,
+} from "./useTransportAddCheckIn.js";
+export {
+  transportAddRunStepMutationKey,
+  transportAddRunStepMutationOptions,
+  useTransportAddRunStep,
+} from "./useTransportAddRunStep.js";
+export {
   transportAddTimetableTripMutationKey,
   transportAddTimetableTripMutationOptions,
   useTransportAddTimetableTrip,
 } from "./useTransportAddTimetableTrip.js";
+export {
+  transportAssignRunDriverMutationKey,
+  transportAssignRunDriverMutationOptions,
+  useTransportAssignRunDriver,
+} from "./useTransportAssignRunDriver.js";
 export {
   transportCreateRouteEntryMutationKey,
   transportCreateRouteEntryMutationOptions,
@@ -6530,12 +6550,60 @@ export {
   transportGetCurrentTimetableQueryOptions,
   useTransportGetCurrentTimetable,
 } from "./useTransportGetCurrentTimetable.js";
+export type { TransportGetMyAccessQueryKey } from "./useTransportGetMyAccess.js";
+export {
+  transportGetMyAccessQueryKey,
+  transportGetMyAccessQueryOptions,
+  useTransportGetMyAccess,
+} from "./useTransportGetMyAccess.js";
+export type { TransportGetSavedStopQueryKey } from "./useTransportGetSavedStop.js";
+export {
+  transportGetSavedStopQueryKey,
+  transportGetSavedStopQueryOptions,
+  useTransportGetSavedStop,
+} from "./useTransportGetSavedStop.js";
+export type { TransportGetStopTimetableQueryKey } from "./useTransportGetStopTimetable.js";
+export {
+  transportGetStopTimetableQueryKey,
+  transportGetStopTimetableQueryOptions,
+  useTransportGetStopTimetable,
+} from "./useTransportGetStopTimetable.js";
 export type { TransportGetTimetableVersionQueryKey } from "./useTransportGetTimetableVersion.js";
 export {
   transportGetTimetableVersionQueryKey,
   transportGetTimetableVersionQueryOptions,
   useTransportGetTimetableVersion,
 } from "./useTransportGetTimetableVersion.js";
+export type { TransportListDriversQueryKey } from "./useTransportListDrivers.js";
+export {
+  transportListDriversQueryKey,
+  transportListDriversQueryOptions,
+  useTransportListDrivers,
+} from "./useTransportListDrivers.js";
+export type { TransportListMyRunsQueryKey } from "./useTransportListMyRuns.js";
+export {
+  transportListMyRunsQueryKey,
+  transportListMyRunsQueryOptions,
+  useTransportListMyRuns,
+} from "./useTransportListMyRuns.js";
+export type { TransportListNextBusesQueryKey } from "./useTransportListNextBuses.js";
+export {
+  transportListNextBusesQueryKey,
+  transportListNextBusesQueryOptions,
+  useTransportListNextBuses,
+} from "./useTransportListNextBuses.js";
+export type { TransportListRunBoardQueryKey } from "./useTransportListRunBoard.js";
+export {
+  transportListRunBoardQueryKey,
+  transportListRunBoardQueryOptions,
+  useTransportListRunBoard,
+} from "./useTransportListRunBoard.js";
+export type { TransportListStopsQueryKey } from "./useTransportListStops.js";
+export {
+  transportListStopsQueryKey,
+  transportListStopsQueryOptions,
+  useTransportListStops,
+} from "./useTransportListStops.js";
 export type { TransportListTimetableVersionsQueryKey } from "./useTransportListTimetableVersions.js";
 export {
   transportListTimetableVersionsQueryKey,
@@ -6552,6 +6620,31 @@ export {
   transportReplaceTimetableTripMutationOptions,
   useTransportReplaceTimetableTrip,
 } from "./useTransportReplaceTimetableTrip.js";
+export {
+  transportSetCancellationMutationKey,
+  transportSetCancellationMutationOptions,
+  useTransportSetCancellation,
+} from "./useTransportSetCancellation.js";
+export {
+  transportSetCheckInOffMutationKey,
+  transportSetCheckInOffMutationOptions,
+  useTransportSetCheckInOff,
+} from "./useTransportSetCheckInOff.js";
+export {
+  transportSetDriverSeriesMutationKey,
+  transportSetDriverSeriesMutationOptions,
+  useTransportSetDriverSeries,
+} from "./useTransportSetDriverSeries.js";
+export {
+  transportSetHandlerMutationKey,
+  transportSetHandlerMutationOptions,
+  useTransportSetHandler,
+} from "./useTransportSetHandler.js";
+export {
+  transportSetSavedStopMutationKey,
+  transportSetSavedStopMutationOptions,
+  useTransportSetSavedStop,
+} from "./useTransportSetSavedStop.js";
 export type { TransportSpecQueryKey } from "./useTransportSpec.js";
 export {
   transportSpecQueryKey,

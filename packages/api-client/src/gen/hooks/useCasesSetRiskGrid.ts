@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesSetRiskGrid } from "../clients/casesSetRiskGrid.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { CaseRiskGridPublic } from "../models/CaseRiskGridPublic.js";
 import type { CaseRiskGridUpdate } from "../models/CaseRiskGridUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function casesSetRiskGridMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,
@@ -79,7 +80,7 @@ export function useCasesSetRiskGrid<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesSetRiskGridOptions,
@@ -113,7 +114,7 @@ export function useCasesSetRiskGrid<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,
@@ -127,7 +128,7 @@ export function useCasesSetRiskGrid<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,
@@ -146,7 +147,7 @@ export function useCasesSetRiskGrid<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,

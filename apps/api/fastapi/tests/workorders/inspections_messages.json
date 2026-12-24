@@ -1,0 +1,66 @@
+{
+  "open": {
+    "organisation_id": "org_example",
+    "source_kind": "inspections.finding",
+    "source_id": "finding_example",
+    "request_id": "r1",
+    "request_number": 1,
+    "title": "Cracked sign",
+    "description": "The sign at the stand is cracked",
+    "place": "Stand 7",
+    "priority": "high",
+    "photo_ids": ["00000000-0000-4000-8000-000000000002"],
+    "latitude": 12.0042,
+    "longitude": -61.7862,
+    "solve_before": "2027-01-31",
+    "reason": null
+  },
+  "done": {
+    "organisation_id": "org_example",
+    "source_kind": "inspections.finding",
+    "source_id": "finding_example",
+    "request_id": "r1",
+    "order_id": "wo_example",
+    "order_number": "WO-2027-0001",
+    "status": "done",
+    "version": 4,
+    "reason": null,
+    "repaired_by": "00000000-0000-4000-8000-000000000001"
+  },
+  "closed": {
+    "organisation_id": "org_example",
+    "source_kind": "inspections.finding",
+    "source_id": "finding_example",
+    "request_id": "r1",
+    "order_id": "wo_example",
+    "order_number": "WO-2027-0001",
+    "status": "closed",
+    "version": 5,
+    "reason": null,
+    "repaired_by": "00000000-0000-4000-8000-000000000001"
+  },
+  "cancelled": {
+    "organisation_id": "org_example",
+    "source_kind": "inspections.finding",
+    "source_id": "finding_example",
+    "request_id": "r2",
+    "order_id": "wo_example_2",
+    "order_number": "WO-2027-0002",
+    "status": "cancelled",
+    "version": 2,
+    "reason": "Sign is replaced next week",
+    "repaired_by": null
+  },
+  "refused": {
+    "organisation_id": "org_example",
+    "source_kind": "inspections.finding",
+    "source_id": "finding_example",
+    "request_id": "r3",
+    "order_id": null,
+    "order_number": null,
+    "status": "refused",
+    "version": null,
+    "reason": "product_off",
+    "repaired_by": null
+  }
+}

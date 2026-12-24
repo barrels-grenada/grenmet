@@ -13,6 +13,13 @@ import { caseStatusSchema } from "./caseStatusSchema.js";
  */
 export const caseStatusChangeSchema = z.object({
   /**
+   * Expected Updated At
+   * Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * CaseStatus
    */
   status: caseStatusSchema,
@@ -24,4 +31,11 @@ export const caseStatusChangeSchema = z.object({
    * Reason
    */
   reason: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Expected Latest Id
+   * The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.
+   */
+  expected_latest_id: z
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
 });

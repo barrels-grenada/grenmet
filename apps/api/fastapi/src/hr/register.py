@@ -15,6 +15,7 @@ DOMAIN = Domain(
         "src.hr.exchange.models",
         "src.hr.leave.models",
         "src.hr.models",
+        "src.hr.read_sign.models",
         "src.hr.roster.models",
         "src.hr.signatures.models",
         "src.hr.timesheet.models",
@@ -29,6 +30,8 @@ DOMAIN = Domain(
         "src.hr.notifications",
         "src.hr.roster.duty",
         "src.hr.baseline_setup",
+        # Public holidays for the bus calendar (src.public_holidays hook).
+        "src.hr.roster.public_holiday_source",
     ),
     # Account deletion step (src/auth/account_deletion.py): HR personal details are cleared (ADR-0058 section 7).
     account_deletion=("src.hr.account_deletion:on_account_deleted",),
@@ -43,6 +46,7 @@ DOMAIN = Domain(
         Mount("hr.terminal", "src.hr.attendance.terminal_router:router"),
         Mount("hr.payroll", "src.hr.payroll.router:router"),
         Mount("hr.training", "src.hr.training.router:router"),
+        Mount("hr.read_sign", "src.hr.read_sign.router:router"),
         Mount("hr.signatures", "src.hr.signatures.router:router"),
         Mount("hr.leave", "src.hr.leave.router:router"),
         Mount("hr.absentee", "src.hr.absentee.router:router"),
@@ -236,6 +240,32 @@ DOMAIN = Domain(
         PermissionDef(
             "hr.training.read.department",
             "Read training history within assigned departments",
+        ),
+        # The training a department or position needs (#1890).
+        PermissionDef(
+            "hr.training_requirements.set",
+            "Say which training a department or position needs and how long it counts",
+        ),
+        PermissionDef(
+            "hr.training_requirements.remove",
+            "Stop requiring a training of a department or position",
+        ),
+        # HR — read and sign (#1890)
+        PermissionDef(
+            "hr.read_sign.publish",
+            "Put out a document, or a new version of one, that staff must read and confirm",
+        ),
+        PermissionDef(
+            "hr.read_sign.withdraw",
+            "Withdraw a document that staff were asked to read and confirm",
+        ),
+        PermissionDef(
+            "hr.read_sign.read",
+            "See who has and has not confirmed a document, within assigned departments",
+        ),
+        PermissionDef(
+            "hr.read_sign.remind",
+            "Remind people who have not confirmed a document, within assigned departments",
         ),
         # HR — employee documents
         PermissionDef("hr.document.create", "Upload employee documents"),

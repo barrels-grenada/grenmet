@@ -4,7 +4,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel as PydanticBaseModel
-from pydantic import ConfigDict, PlainSerializer, WithJsonSchema
+from pydantic import ConfigDict, PlainSerializer, WithJsonSchema, field_validator
+
+from src.utils.text import refuse_nul_inside
 
 
 def datetime_to_gmt_str(dt: datetime) -> str:
@@ -42,6 +44,15 @@ class CustomModel(PydanticBaseModel):
 
 # Export CustomModel as BaseModel for consistency across the app
 BaseModel = CustomModel
+
+
+# A body whose text goes to the database: 422 for a NUL character, never a database
+# error. A comment, not a docstring: a docstring would reach the OpenAPI schemas.
+class TextInput(BaseModel):
+    @field_validator("*")
+    @classmethod
+    def _text_is_storable(cls, value: object) -> object:
+        return refuse_nul_inside(value)
 
 
 class ApiError(BaseModel):

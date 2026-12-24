@@ -24,11 +24,19 @@ export type InvestigationPublic = {
   no_investigation_reason: string | null;
   return_reason: string | null;
   returned_by: string | null;
+  returned_by_name?: string | null;
   returned_at: string | null;
   submitted_by: string | null;
+  submitted_by_name?: string | null;
   submitted_at: string | null;
   decided_by: string | null;
+  decided_by_name?: string | null;
   decided_at: string | null;
+  /**
+   * @description Whether the caller may approve or return it now.
+   * @default false
+   */
+  can_decide?: boolean;
   /**
    * Format: `date-time`
    */

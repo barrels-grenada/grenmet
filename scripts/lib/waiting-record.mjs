@@ -14,19 +14,14 @@ const FULL_SHA = /^[0-9a-f]{40}$/u;
 const FORBIDDEN = /[@`<>]/u;
 const FIELDS = new Set(["at", "for", "head", "number", "on", "reason"]);
 
-const unsafe = (code) =>
-  code <= 0x1f ||
-  (code >= 0x7f && code <= 0x9f) ||
-  (code >= 0x20_0b && code <= 0x20_0f) ||
-  (code >= 0x20_28 && code <= 0x20_2e) ||
-  (code >= 0x20_66 && code <= 0x20_69) ||
-  code === 0xfe_ff;
+// Control characters, line separators and every invisible format character: text
+// that a person cannot see must not reach a terminal or an agent.
+const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
 /** Text from GitHub made safe for one terminal line. */
 export function oneLine(text, limit = REASON_LIMIT) {
-  const safe = [...String(text ?? "")]
-    .map((char) => (unsafe(char.codePointAt(0)) ? " " : char))
-    .join("")
+  const safe = String(text ?? "")
+    .replace(UNSAFE, " ")
     .trim();
   return safe.length > limit ? `${safe.slice(0, limit - 1)}…` : safe;
 }
@@ -82,7 +77,8 @@ const trusted = (comment) =>
   !comment.user?.login?.endsWith("[bot]");
 
 function parse(body, number) {
-  const block = RECORD_BLOCK.exec(body.slice(MARKER.length));
+  // A comment edited in the browser comes back with Windows line endings.
+  const block = RECORD_BLOCK.exec(body.replaceAll("\r\n", "\n"));
   if (!block) return null;
   try {
     const record = JSON.parse(block[1]);
@@ -95,7 +91,7 @@ function parse(body, number) {
 }
 
 /**
- * The newest record among an issue's comments: {id, record}. `record` is null when
+ * The newest record among an issue's comments: {author, id, record, url}. `record` is null when
  * that comment does not parse, so a damaged one is reported and not passed over.
  * The marker has to open the comment: a quoted record is not a record.
  */
@@ -104,5 +100,11 @@ export function findRecord(comments, number) {
     .filter((c) => trusted(c) && (c.body ?? "").startsWith(MARKER))
     .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)))
     .at(-1);
-  return mine ? { id: mine.id, record: parse(mine.body, number) } : null;
+  if (!mine) return null;
+  return {
+    author: oneLine(mine.user?.login, 40),
+    id: mine.id,
+    record: parse(mine.body, number),
+    url: oneLine(mine.html_url),
+  };
 }

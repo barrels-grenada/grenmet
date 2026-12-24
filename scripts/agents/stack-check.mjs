@@ -36,7 +36,6 @@ const EXIT_ERROR = 2;
 const PULL_NUMBER = /^#?(?<number>\d{1,6})$/u;
 const LOCKFILE = /(?:^|\/)(?:pnpm-lock\.yaml|uv\.lock)$/u;
 const STALE_COPIES = /both changed generated files since their merge base/u;
-const LISTED_SHA = /^[0-9a-f]{40}/u;
 const SHORT_SHA = 9;
 const NUMSTAT = /^(?<added>\d+)\t(?<removed>\d+)\t(?<path>.+)$/u;
 // The rehearsal commits are never published; a fixed name keeps them working on a
@@ -75,8 +74,12 @@ function resolve(cwd, name, fetch) {
     throw new Error(`#${number} has to be fetched; leave out --no-fetch`);
   // Asked by name and fetched by sha: another fetch in the same clone rewrites
   // FETCH_HEAD, so reading that file could give a different pull request.
-  const listed = must(cwd, ["ls-remote", "origin", `refs/pull/${number}/head`]);
-  const sha = LISTED_SHA.exec(listed)?.[0];
+  // ls-remote also matches a branch whose name ends the same way.
+  const ref = `refs/pull/${number}/head`;
+  const sha = must(cwd, ["ls-remote", "origin", ref])
+    .split("\n")
+    .map((line) => line.split("\t"))
+    .find(([, name]) => name === ref)?.[0];
   if (!sha) throw new Error(`#${number} is not a pull request on origin`);
   must(cwd, ["fetch", "-q", "origin", sha]);
   return { label: `#${number}`, number, sha };
@@ -95,17 +98,16 @@ export function handWrittenLines(numstat) {
 }
 
 /**
- * The one state both sides started from. After an earlier part of a stack lands,
- * they share two merge bases (dev as it was, and that part); their merge is what
- * both histories hold, as in git's own recursive merge. Null when that is not a
- * clean answer: no base, more than two, or two that conflict.
+ * The states to compare both sides with. After an earlier part of a stack lands,
+ * they share two merge bases (dev as it was, and that part); the merge of the two is
+ * what both histories hold, as in git's own recursive merge. When that is not a
+ * clean answer every merge base is returned, and a change since any of them counts.
  */
-function commonStart(cwd, base, head) {
+function commonStarts(cwd, base, head) {
   const bases = must(cwd, ["merge-base", "--all", base, head]).split("\n");
-  if (bases.length === 1) return bases[0];
-  if (bases.length !== 2) return null;
+  if (bases.length !== 2) return bases;
   const merged = git(cwd, ["merge-tree", "--write-tree", ...bases]);
-  return merged.ok ? merged.out.split("\n")[0] : null;
+  return merged.ok ? [merged.out.split("\n")[0]] : bases;
 }
 
 /** Generated files both sides changed since `start`, or null. */
@@ -119,11 +121,12 @@ export function staleCopies({ base, cwd = process.cwd(), head, start }) {
  * land.mjs looks at one merge base. With two it can refuse a head that is fine
  * (JOIN) or accept one that is stale (REPAIR), so both answers are checked here.
  */
-function judge(cwd, { base, head, number, start }) {
+function judge(cwd, { base, head, number, starts }) {
   const problem = mergeResultProblem({ base, cwd, fetch: false, head, number });
-  if (!start || (problem && !STALE_COPIES.test(problem)))
-    return { problem, state: problem ? "REPAIR" : "LANDS" };
-  const stale = staleCopies({ base, cwd, head, start });
+  if (problem && !STALE_COPIES.test(problem))
+    return { problem, state: "REPAIR" };
+  let stale = null;
+  for (const start of starts) stale ??= staleCopies({ base, cwd, head, start });
   if (!stale) return { problem, state: problem ? "JOIN" : "LANDS" };
   return {
     problem:
@@ -158,20 +161,15 @@ export function rehearse({
       rows.push({ ...item, contains, lines: 0, problem: "", state: "IN" });
       continue;
     }
-    const start = commonStart(cwd, current, item.sha);
+    const starts = commonStarts(cwd, current, item.sha);
     const lines = handWrittenLines(
-      must(
-        cwd,
-        start
-          ? ["diff", "--numstat", "--no-renames", start, item.sha]
-          : ["diff", "--numstat", "--no-renames", `${current}...${item.sha}`]
-      )
+      must(cwd, ["diff", "--numstat", "--no-renames", starts[0], item.sha])
     );
     const { problem, state } = judge(cwd, {
       base: current,
       head: item.sha,
       number: item.number,
-      start,
+      starts,
     });
     rows.push({ ...item, contains, lines, problem, state });
     // A row that needs work lands later than planned: the next one is tried

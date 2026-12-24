@@ -97,7 +97,7 @@ test("an upper branch lands after the lower one it contains", (t) => {
 
 // lower lands first, so dev-later and upper share two merge bases: dev as it was
 // when upper joined it, and lower.
-function landedStack(t, { lower, upper }) {
+function landedStack(t, { both = false, lower, upper }) {
   const repo = fixture(t);
   const { branch, git, root } = repo;
   branch("lower", "dev", lower);
@@ -106,13 +106,22 @@ function landedStack(t, { lower, upper }) {
   t.after(() => Reflect.deleteProperty(process.env, "GIT_COMMITTER_DATE"));
   branch("dev-later", "dev", { "src/other.txt": "x\n" });
   git("switch", "-q", "-c", "upper", "lower");
-  git("merge", "-q", "--no-edit", "dev-later");
+  // `both`: the two sides wrote the same line, and the merge was settled by hand.
+  const settle = both ? ["-X", "ours"] : [];
+  git("merge", "-q", "--no-edit", ...settle, "dev-later");
   for (const [file, text] of Object.entries(upper))
     writeFileSync(join(root, file), text);
   git("add", "-A");
   git("commit", "-q", "--allow-empty", "-m", "upper's own");
   git("switch", "-q", "dev-later");
-  git("merge", "-q", "--no-ff", "--no-edit", "lower");
+  git(
+    "merge",
+    "-q",
+    "--no-ff",
+    "--no-edit",
+    ...(both ? ["-X", "theirs"] : []),
+    "lower"
+  );
   const bases = git("merge-base", "--all", "dev-later", "upper").split("\n");
   assert.equal(bases.length, 2, "the case needs two merge bases");
   const options = { base: "dev-later", cwd: root, fetch: false };
@@ -151,6 +160,22 @@ test("a generated file put back to an older copy is a change", (t) => {
   });
   assert.equal(row.state, "REPAIR");
   assert.match(row.problem, UNSEEN);
+});
+
+test("merge bases that conflict with each other do not hide a stale copy", (t) => {
+  const { branch, root } = landedStack(t, {
+    both: true,
+    lower: { [OPENAPI]: '{"v":1}\n', "src/other.txt": "lower\n" },
+    upper: { [OPENAPI]: '{"v":0}\n' },
+  });
+  branch("more", "dev-later", { "docs/api/routes.md": "routes\n" });
+  const [row] = rehearse({
+    base: "more",
+    cwd: root,
+    fetch: false,
+    names: ["upper"],
+  });
+  assert.equal(row.state, "REPAIR");
 });
 
 test("a generated copy made before dev changed its own is still stale", (t) => {

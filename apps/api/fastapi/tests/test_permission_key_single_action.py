@@ -1289,6 +1289,7 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/dependencies.py", "get_current_user_manager", "user.manage"): GUARD,
     ("src/dependencies.py", "is_user_manager", "user.manage"): GUARD,
     ("src/eregister/router.py", "_require_register_access", "eregister.observe"): GUARD,
+    ("src/inspections/holds.py", "is_held", "inspections.persons.read"): READ_ONLY,
     (
         "src/eregister/router.py",
         "correct_register_observation",

@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 
 ORGANISATION_ID: Final = "gaa"
 LOG_NAME: Final = "Sample duty log (made-up data)"
+LOG_DESCRIPTION: Final = "Made-up entries for testing."
 CATEGORY_NAME: Final = "Sample incidents (made-up data)"
 MARK: Final = "SAMPLE:"
 ACCOUNTS: Final = PEOPLE_ACCOUNTS[:3]
@@ -154,7 +155,7 @@ async def _log(
             organisation_id=ORGANISATION_ID,
             payload=OpsLogCreate(
                 name=LOG_NAME,
-                description="Made-up entries for testing.",
+                description=LOG_DESCRIPTION,
                 automatic_entries=False,
             ),
         )
@@ -168,6 +169,11 @@ async def _log(
         result.created.append("log")
     if log.archived_at is not None:
         result.skipped.append("log: somebody archived it")
+        return
+    if log.automatic_entries or log.description != LOG_DESCRIPTION:
+        result.skipped.append(
+            f"log: somebody else made '{LOG_NAME}', or has changed its settings"
+        )
         return
     categories = {
         category.name: category.id

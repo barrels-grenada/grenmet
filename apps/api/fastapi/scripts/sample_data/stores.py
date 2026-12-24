@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from scripts.sample_data.common import (
     SampleSeedRefusedError,
@@ -85,29 +85,30 @@ def databases() -> list[Database | None]:
 
 
 async def check(session: AsyncSession) -> None:
-    """Refuse the run when somebody else uses one of the ``SAMPLE`` codes."""
+    """Refuse the run when somebody else uses one of the ``SAMPLE`` codes.
+
+    In capitals or not: the service allows only one of the two."""
     await check_department(session)
-    names = dict([LOCATION, *((sku, name) for sku, name, *_ in ITEMS)])
-    held = [
-        *await session.execute(
-            select(StoreLocation.code, StoreLocation.name).where(
-                StoreLocation.organisation_id == ORGANISATION_ID,
-                StoreLocation.code == LOCATION[0],
-            )
-        ),
-        *await session.execute(
-            select(StoreItem.sku, StoreItem.name).where(
-                StoreItem.organisation_id == ORGANISATION_ID,
-                StoreItem.sku.in_([item[0] for item in ITEMS]),
-            )
-        ),
-    ]
-    for code, name in held:
-        if names[code] != name:
-            raise SampleSeedRefusedError(
-                f"The stores code {code} is called '{name}': this tool did not make "
-                "it, or somebody has changed it since"
-            )
+    own_items = {(sku, name) for sku, name, *_ in ITEMS}
+    rooms = await session.execute(
+        select(StoreLocation.code, StoreLocation.name).where(
+            StoreLocation.organisation_id == ORGANISATION_ID,
+            func.lower(StoreLocation.code) == LOCATION[0].lower(),
+        )
+    )
+    items = await session.execute(
+        select(StoreItem.sku, StoreItem.name).where(
+            StoreItem.organisation_id == ORGANISATION_ID,
+            func.lower(StoreItem.sku).in_([sku.lower() for sku, _name in own_items]),
+        )
+    )
+    foreign = [room for room in rooms.tuples() if room != LOCATION]
+    foreign += [item for item in items.tuples() if item not in own_items]
+    for code, name in foreign:
+        raise SampleSeedRefusedError(
+            f"The stores code {code} is called '{name}': this tool did not make it, or "
+            "somebody has changed it since"
+        )
 
 
 async def seed(session: AsyncSession, result: SeedResult) -> None:

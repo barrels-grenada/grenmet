@@ -25,7 +25,8 @@ from src.organisations.models import (
     PlatformOrganisation,
 )
 from src.outbox import Outbox
-from src.salesbus.models import SalesbusRun, SalesbusVisit
+from src.salesbus import service as salesbus
+from src.salesbus.models import SalesbusRoute, SalesbusRun, SalesbusVisit
 from src.staff.models import Department
 from src.stores import service as stores_service
 from src.stores.models import (
@@ -35,6 +36,7 @@ from src.stores.models import (
     StockLevel,
     StockMovement,
     StoreItem,
+    StoreLocation,
 )
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_today
@@ -111,6 +113,29 @@ async def test_the_sample_log_never_receives_what_other_modules_post(
     assert receiver is None
 
 
+@pytest.mark.parametrize(
+    "change", [{"automatic_entries": True}, {"description": "The log of a tester"}]
+)
+async def test_a_log_that_is_not_the_samples_own_is_left_alone(
+    db_async: AsyncSession, change: dict[str, object]
+) -> None:
+    db_async.add(
+        OpsLog(
+            **{
+                "organisation_id": ops.ORGANISATION_ID,
+                "name": ops.LOG_NAME,
+                "description": ops.LOG_DESCRIPTION,
+                "automatic_entries": False,
+                **change,
+            }
+        )
+    )
+    await db_async.commit()
+    result = await load(db_async, ops.seed)
+    assert [line.split(":")[0] for line in result.skipped] == ["log"]
+    assert (await counts(db_async))["OpsLogEntry"] == 0
+
+
 async def test_every_line_of_the_log_and_incidents_says_sample(
     db_async: AsyncSession,
 ) -> None:
@@ -179,13 +204,25 @@ async def test_a_requisition_left_half_way_is_finished(
     assert states == {purpose: end for purpose, end, _ in stores.REQUISITIONS}
 
 
+async def test_a_room_with_the_code_of_a_sample_item_is_no_clash(
+    db_async: AsyncSession,
+) -> None:
+    db_async.add(
+        StoreLocation(
+            organisation_id=people.ORGANISATION_ID, code="SAMPLE-PENS", name="Pen room"
+        )
+    )
+    await db_async.commit()
+    await stores.check(db_async)
+
+
 async def test_a_code_or_business_of_somebody_else_is_refused(
     db_async: AsyncSession,
 ) -> None:
     db_async.add(
         StoreItem(
             organisation_id=people.ORGANISATION_ID,
-            sku="SAMPLE-PENS",
+            sku="Sample-Pens",
             name="Pens for the desk",
             category="Office",
             unit="box",
@@ -247,6 +284,20 @@ async def test_a_tester_who_is_added_sees_the_shop_in_both_apps(
 
     assert await seen("shopkeeper") == [shop.ORGANISATION_ID]
     assert await seen("salesbus") == [shop.ORGANISATION_ID]
+
+    # The other route already has today's run, by the invented shopkeeper.
+    free = await db_async.scalar(
+        select(SalesbusRoute.id).where(SalesbusRoute.name == shop.FREE_ROUTE)
+    )
+    assert free is not None
+    run, created = await salesbus.start_run(
+        db_async,
+        organisation_id=shop.ORGANISATION_ID,
+        actor_id=tester.id,
+        route_id=free,
+    )
+    assert created
+    assert len(run.stops) == len(shop.STOPS)
 
     # An app that an admin switches off stays off.
     await organisations.set_app_enabled(

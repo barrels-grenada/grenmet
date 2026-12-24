@@ -174,9 +174,14 @@ async def _deliver(
         else None
     )
     skip_reason = None
-    kind: recipients.EmailKind = (
-        events.email_kind(notification.event_key) if notification else "broadcast"
-    )
+    kind: recipients.EmailKind = "broadcast"
+    if notification is not None and recipients.uses_test_list():
+        kind = await events.email_kind(
+            session,
+            notification.event_key,
+            receiver=notification.recipient_user_id,
+            entity_id=notification.entity_id,
+        )
     if notification is None or user is None or not user.is_active:
         skip_reason = "Recipient no longer active"
     elif not user.email:

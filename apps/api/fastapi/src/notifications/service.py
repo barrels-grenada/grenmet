@@ -1,6 +1,6 @@
 import logging
 import uuid
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -291,25 +291,37 @@ async def count_reachable(
     )
 
 
-async def _held_copies(
-    session: AsyncSession, event: events.EventDef, added: set[uuid.UUID]
-) -> set[uuid.UUID]:
-    """Of the people whom only the event's roles add, those whose email is held.
-
-    The person an event is about may have asked for the mail; staff who hear of it too
-    did not. Production holds nothing, so nothing is read there."""
-    if (
-        event.email_kind != "requested"
-        or not added
-        or not recipient_policy.uses_test_list()
-    ):
-        return set()
-    rows = await session.execute(select(User.id, User.email).where(User.id.in_(added)))
-    return {
-        user_id
-        for user_id, email in rows
-        if recipient_policy.held("broadcast", email=email)
-    }
+async def _deliveries(
+    session: AsyncSession, notices: Sequence[Notification]
+) -> list[NotificationDelivery]:
+    """The email of each notice, for the worker. One that a test environment holds is
+    final at once, so no worker finds it. Production holds nothing and reads nothing."""
+    held: set[uuid.UUID] = set()
+    if notices and recipient_policy.uses_test_list():
+        people = {notice.recipient_user_id for notice in notices}
+        rows = await session.execute(
+            select(User.id, User.email).where(User.id.in_(people))
+        )
+        emails = dict(rows.tuples().all())
+        for notice in notices:
+            kind = await events.email_kind(
+                session,
+                notice.event_key,
+                receiver=notice.recipient_user_id,
+                entity_id=notice.entity_id,
+            )
+            if recipient_policy.held(kind, email=emails.get(notice.recipient_user_id)):
+                held.add(notice.id)
+    return [
+        NotificationDelivery(
+            notification_id=notice.id,
+            status=(
+                DeliveryStatus.SKIPPED if notice.id in held else DeliveryStatus.PENDING
+            ).value,
+            last_error=recipient_policy.HELD if notice.id in held else None,
+        )
+        for notice in notices
+    ]
 
 
 async def notify(
@@ -343,7 +355,6 @@ async def notify(
     Returns how many people were notified.
     """
     event = events.get(event_key)
-    named = set(recipients)
     setting = await effective_setting(session, organisation_id, event_key)
     if not setting.enabled:
         return 0
@@ -357,7 +368,7 @@ async def notify(
         session,
         roles=() if recipients_only else setting.roles,
         organisation_id=organisation_id,
-        recipients=named,
+        recipients=recipients,
         department_id=department_id,
         exclude=exclude,
     )
@@ -400,7 +411,6 @@ async def notify(
     if not active:
         return 0
     choices = await _choices(session, active, event_key)
-    held = await _held_copies(session, event, active - named)
     title = events.render(setting.title, context)[:200]
     body = events.render(setting.body, context)[:1000]
     folded: dict[uuid.UUID, Notification] = {}
@@ -424,7 +434,7 @@ async def notify(
         for row in open_rows:
             folded.setdefault(row.recipient_user_id, row)
     refresh: list[Notification] = []
-    deliveries: list[NotificationDelivery] = []
+    emailed: list[Notification] = []
     occurrences: list[tuple[str, uuid.UUID | None]] = []
     queued = 0
     now = utc_now()
@@ -469,21 +479,12 @@ async def notify(
         if event.grouped and keys.get(user_id):
             occurrences.append((keys[user_id], notification.id))
         if email:
-            status = (
-                DeliveryStatus.SKIPPED if user_id in held else DeliveryStatus.PENDING
-            )
-            deliveries.append(
-                NotificationDelivery(
-                    notification_id=notification.id,
-                    status=status.value,
-                    last_error=recipient_policy.HELD if user_id in held else None,
-                )
-            )
+            emailed.append(notification)
     # No ORM relationship orders the inserts, so land parents before the outbox.
     await session.flush()
     for row in refresh:
         await session.refresh(row, ["repeat_count"])
-    session.add_all(deliveries)
+    session.add_all(await _deliveries(session, emailed))
     session.add_all(
         NotificationOccurrence(dedupe_key=key, notification_id=notification_id)
         for key, notification_id in occurrences
@@ -1170,7 +1171,8 @@ def enqueue_email(
     The ``OutboundEmail`` row holds the content and is the delivery log; an
     ``email.deliver`` outbox row (same transaction) sends it and owns retry and
     backoff. Non-transactional mail is dropped at send time for suppressed
-    addresses.
+    addresses. Mail that a test environment holds is final at once: no content is
+    kept and no worker finds it.
 
     Pass ``organisation_id`` whenever the mail may go to an organisation's contact.
     Contact erasure matches mail on the address AND this organisation, so a row
@@ -1179,18 +1181,24 @@ def enqueue_email(
     success. Leave it out only for mail that belongs to no business (staff,
     superuser, account or public mail; see ``contacts/AGENTS.md``, erasure).
     """
+    held = recipient_policy.held(kind, email=to_email)
     row = OutboundEmail(
         id=uuid.uuid4(),
         to_email=normalise_email(to_email),
         subject=subject[:300],
         template=template,
-        props=props or {},
-        html=html,
+        props={} if held else props or {},
+        html=None if held else html,
         transactional=transactional,
         organisation_id=organisation_id,
+        status=(
+            OutboundEmailStatus.SKIPPED if held else OutboundEmailStatus.PENDING
+        ).value,
+        last_error=recipient_policy.HELD if held else None,
     )
     session.add(row)
-    _queue_delivery(session, row.id, kind=kind)
+    if not held:
+        _queue_delivery(session, row.id, kind=kind)
     return row
 
 
@@ -1225,6 +1233,8 @@ async def enqueue_email_once(
     email = normalise_email(to_email)
     if await is_suppressed(session=session, email=email):
         return False
+    if recipient_policy.held("broadcast", email=email):
+        skip_reason = recipient_policy.HELD
     email_id = uuid.uuid4()
     result = await session.execute(
         pg_insert(OutboundEmail)

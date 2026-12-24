@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from botocore.exceptions import EndpointConnectionError
 
-from src import provider_health
+from src import provider_health, recipients
 from src.storage.service import StorageService
 from src.storage.wis2box_incoming import (
     Wis2boxIncomingConfig,
@@ -68,6 +68,22 @@ def test_directory_sink_refuses_a_key_outside_the_incoming_directory(
     with pytest.raises(ValueError, match="escapes"):
         put("../outside.xml", b"x", "application/xml")
     assert not (tmp_path / "outside.xml").exists()
+
+
+@pytest.mark.parametrize("environment", ["local", "staging", "production"])
+def test_only_production_writes_to_a_bucket(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, environment: str
+) -> None:
+    """The bucket may be that of the wis2box that publishes to the world."""
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    production = environment == "production"
+    bucket = Wis2boxIncomingConfig(_env_file=None, **S3)
+    assert bucket.sink == ("s3" if production else None)
+    assert (default_sink(bucket) is not None) is production
+    folder = Wis2boxIncomingConfig(
+        _env_file=None, WIS2BOX_INCOMING_DIR=str(tmp_path), **S3
+    )
+    assert folder.sink == "dir"
 
 
 def test_s3_sink_puts_the_key_bytes_and_content_type(

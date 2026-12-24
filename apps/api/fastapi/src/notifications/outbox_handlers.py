@@ -101,7 +101,9 @@ async def enqueue_email(
 
     Structured mail passes ``template`` and ``props`` (rendered at delivery).
     ``from_name`` and ``reply_to`` are the business sender identity (see
-    ``notifications.sender_identity.business_identity``); the sender cleans and checks both at send time."""
+    ``notifications.sender_identity.business_identity``); the sender cleans and checks both at send time.
+    Mail that a test environment holds is logged at once, without its content, and leaves
+    nothing for a worker to send."""
     if html is None and template is None:
         raise ValueError("An email needs html or a template")
     payload: dict[str, Any] = {
@@ -120,18 +122,26 @@ async def enqueue_email(
         payload["from_name"] = from_name
     if reply_to:
         payload["reply_to"] = reply_to
-    return await outbox.enqueue(
+    held = recipients.held(kind, email=to_email)
+    added = await outbox.enqueue(
         session,
         topic=EMAIL_SEND,
         dedupe_key=dedupe_key,
         organisation_id=organisation_id,
         run_at=run_at,
-        payload=payload,
+        payload={} if held else payload,
+        settled=held,
     )
+    if held and added:
+        row = _log_row(payload, organisation_id)
+        row.status, row.last_error = OutboundEmailStatus.SKIPPED.value, recipients.HELD
+        row.props, row.html = {}, None
+        _scrub_if_logged_as(row, payload)
+        session.add(row)
+    return added
 
 
-def _log_row(message: outbox.OutboxMessage) -> OutboundEmail:
-    payload = message.payload
+def _log_row(payload: dict[str, Any], organisation_id: str | None) -> OutboundEmail:
     return OutboundEmail(
         id=uuid.uuid4(),
         to_email=service.normalise_email(payload["to_email"]),
@@ -141,14 +151,14 @@ def _log_row(message: outbox.OutboxMessage) -> OutboundEmail:
         html=payload.get("html"),
         transactional=bool(payload.get("transactional", False)),
         # The business that queued the mail (#1963): the outbox row carries it.
-        organisation_id=message.organisation_id,
+        organisation_id=organisation_id,
     )
 
 
-def _scrub_if_logged_as(row: OutboundEmail, message: outbox.OutboxMessage) -> None:
+def _scrub_if_logged_as(row: OutboundEmail, payload: dict[str, Any]) -> None:
     """Write the delivery-log row under ``log_as`` with nothing that names the
     person, the same shape ``address_log.clear_address`` leaves."""
-    placeholder = message.payload.get("log_as")
+    placeholder = payload.get("log_as")
     if not placeholder:
         return
     from .address_log import DELETED_SUBJECT  # address_log imports this module
@@ -163,13 +173,13 @@ def _scrub_if_logged_as(row: OutboundEmail, message: outbox.OutboxMessage) -> No
 async def _email_send_dead(
     session: AsyncSession, message: outbox.OutboxMessage, error: Exception
 ) -> None:
-    row = _log_row(message)
+    row = _log_row(message.payload, message.organisation_id)
     row.status = OutboundEmailStatus.FAILED.value
     row.attempts = message.attempts + 1
     row.last_error = f"Delivery failed: {type(error).__name__}"
     row.props = {}
     row.html = None
-    _scrub_if_logged_as(row, message)
+    _scrub_if_logged_as(row, message.payload)
     session.add(row)
     if message.payload.get("log_as"):
         # A dead row keeps its payload for an operator's retry; this one holds a
@@ -194,7 +204,7 @@ async def _email_send_dead(
     ),
 )
 async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
-    row = _log_row(message)
+    row = _log_row(message.payload, message.organisation_id)
     await dispatch.send_outbound_row(
         session,
         row,
@@ -206,7 +216,7 @@ async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> No
         # Each attempt logs a new row, so the outbox message is the stable id.
         idempotency_key=f"outbox/{message.id}",
     )
-    _scrub_if_logged_as(row, message)
+    _scrub_if_logged_as(row, message.payload)
     session.add(row)
     await session.flush()
 

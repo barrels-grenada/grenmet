@@ -5,6 +5,7 @@ event documents. Keep them to a summary: emails leave the portal, so reasons,
 medical details and approver comments must never be template variables.
 """
 
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -14,6 +15,9 @@ from jinja2.sandbox import SandboxedEnvironment
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import recipients
+
+# (session, the receiver, the ``entity_id`` of the notice)
+AskedFor = Callable[[AsyncSession, uuid.UUID, str | None], Awaitable[bool]]
 
 
 @dataclass(frozen=True)
@@ -69,9 +73,10 @@ class EventDef:
     # What a person gets before they choose: the bell and the email.
     default_bell: bool = True
     default_email: bool = True
-    # For the people the event is about. The roles an organisation adds did not ask:
-    # outside production their copy goes to the test list only (``service.notify``).
-    email_kind: recipients.EmailKind = "broadcast"
+    # Did this person ask for the email? The roles that an organisation adds hear of the
+    # event too and did not. Without it nobody did: outside production the email goes to
+    # the test list only.
+    asked_for: AskedFor | None = None
 
 
 Sweep = Callable[[AsyncSession], Awaitable[int]]
@@ -95,9 +100,18 @@ def get(key: str) -> EventDef:
     return _events[key]
 
 
-def email_kind(key: str) -> recipients.EmailKind:
+async def email_kind(
+    session: AsyncSession, key: str, *, receiver: uuid.UUID, entity_id: str | None
+) -> recipients.EmailKind:
+    """What the email of a notice is to its receiver. Read outside production only."""
     event = _events.get(key)
-    return event.email_kind if event else "broadcast"
+    if (
+        event
+        and event.asked_for
+        and await event.asked_for(session, receiver, entity_id)
+    ):
+        return "requested"
+    return "broadcast"
 
 
 def all_events() -> list[EventDef]:

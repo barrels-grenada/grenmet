@@ -31,13 +31,13 @@ def uses_test_list() -> bool:
 
 
 def held(
-    kind: EmailKind | Literal["push", "webhook", "social"] | None = None,
+    kind: EmailKind | Literal["push", "webhook", "social", "wis2"] | None = None,
     *,
     email: str | None = None,
 ) -> bool:
     """Only explicit self-service mail bypasses the list outside production.
 
-    A push endpoint, webhook or public audience has no recipient mailbox.
+    A push endpoint, webhook, public audience or the weather network has no mailbox.
     A provider's domain cannot identify the people behind it. The bell in the portal
     is not asked about: it reaches nobody outside.
     """

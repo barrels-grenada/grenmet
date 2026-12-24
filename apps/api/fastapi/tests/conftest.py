@@ -1014,9 +1014,12 @@ def stub_email_sender(
     return record_send
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def production_delivery(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Exercise production delivery without changing auth or email hashing."""
+    """Every test delivers as production does, whatever else the environment is.
+
+    A test about a test environment sets ``recipients.settings.ENVIRONMENT``: this is a
+    copy of the settings, so sign-in and hashing keep theirs."""
     production = settings.model_copy(update={"ENVIRONMENT": "production"})
     monkeypatch.setattr(recipients, "settings", production)
 

@@ -7,8 +7,10 @@ from typing import Any
 
 import pytest
 import resend
-from sqlalchemy import select
+from fakeredis import FakeAsyncRedis
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import Request
 
 from src import email, outbox, recipients
 from src.auth import (
@@ -20,13 +22,19 @@ from src.auth import (
     totp_enrolment,
 )
 from src.auth import service as auth_service
+from src.auth.lockout import LoginLockout, normalised_address
 from src.auth.modern_models import AuthChallenge
+from src.auth.modern_schemas import EmailRequest
 from src.auth.routers import login, users
 from src.auth.schemas import UserUpdate
 from src.database import async_session_factory
 from src.email_config import email_settings
 from src.notifications import dispatch, outbox_handlers, service
-from src.notifications.models import OutboundEmail
+from src.notifications.models import (
+    Notification,
+    NotificationDelivery,
+    OutboundEmail,
+)
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -123,7 +131,17 @@ async def test_a_link_that_an_administrator_sends_again_goes_to_the_list_only(
     every_module_sends: list[str],
     listed: bool,
 ) -> None:
-    """The receiver did not ask. A held mail ends no link that they have already."""
+    """The receiver did not ask. A held mail ends no link that they have already, and
+    takes none of the few that they may ask for themselves."""
+    one_link = LoginLockout(
+        redis_url=None,
+        max_attempts=1,
+        lockout_seconds=60,
+        window_seconds=60,
+        client=FakeAsyncRedis(decode_responses=True),
+        prefix="t-3041-send",
+    )
+    monkeypatch.setattr(modern_service, "password_setup_send_limit", one_link)
     person = await make_user(db_async)
     older = await modern_service.issue(
         db_async, "email", user_id=person.id, data={"email": person.email}
@@ -133,8 +151,11 @@ async def test_a_link_that_an_administrator_sends_again_goes_to_the_list_only(
         email_settings, "NON_PRODUCTION_RECIPIENTS", person.email if listed else ""
     )
     async with async_session_factory() as session:
-        send = modern_service._deliver_setup_link_now(
-            session, user_id=person.id, email=person.email
+        send = modern_service.email_request(
+            Request({"type": "http", "headers": [], "client": ("203.0.113.9", 1)}),
+            session,
+            EmailRequest(email=person.email),
+            await_delivery=True,
         )
         if listed:
             await send
@@ -151,6 +172,7 @@ async def test_a_link_that_an_administrator_sends_again_goes_to_the_list_only(
     assert len(links) == 1
     assert (links == [modern_service.digest(older)]) is not listed
     assert every_module_sends == ([person.email] if listed else [])
+    assert await one_link.allow(normalised_address(person.email)) is not listed
 
 
 async def test_a_change_by_the_holder_is_told_and_one_by_an_administrator_is_held(
@@ -287,9 +309,93 @@ async def test_untyped_mail_is_held_even_for_a_listed_domain(
         html="content",
     )
     await db_async.commit()
-    assert await outbox.drain(db_async, only_topics=[service.EMAIL_DELIVER]) == 1
+    assert await outbox.drain(db_async, only_topics=[service.EMAIL_DELIVER]) == 0
     await db_async.refresh(row)
     assert (row.status, row.last_error) == ("skipped", HELD)
+    assert provider == []
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+async def test_a_held_mail_waits_for_no_worker(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: list[str],
+    environment: str,
+) -> None:
+    """While a deploy goes on, the worker of the older release still runs, and it does
+    not know the list. So it must find nothing that it could send."""
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    address = f"unlisted-{uuid.uuid4().hex}@example.test"
+    content: dict[str, Any] = {"template": "newsletter", "props": {"text": "content"}}
+    key = uuid.uuid4().hex
+
+    async def queue_all() -> list[bool]:
+        return [
+            await service.enqueue_email_once(
+                session=db_async,
+                to_email=address,
+                subject="once",
+                dedupe_key=key,
+                **content,
+            ),
+            await outbox_handlers.enqueue_email(
+                db_async,
+                to_email=address,
+                subject="outbox",
+                dedupe_key=key,
+                transactional=True,
+                kind="broadcast",
+                **content,
+            ),
+        ]
+
+    assert await queue_all() == [True, True]
+    assert await queue_all() == [False, False]
+    service.enqueue_email(
+        session=db_async,
+        to_email=address,
+        subject="plain",
+        transactional=False,
+        kind="broadcast",
+        **content,
+    )
+    person = await make_user(db_async)
+    await service.notify(
+        db_async,
+        event_key="notifications.notice",
+        organisation_id="gaa",
+        recipients=[person.id],
+        context={"title": "Notice"},
+    )
+    await db_async.commit()
+
+    waiting = await db_async.scalar(
+        select(func.count(Outbox.id)).where(
+            Outbox.status == "pending",
+            Outbox.topic.in_([service.EMAIL_DELIVER, outbox_handlers.EMAIL_SEND]),
+        )
+    )
+    mails = {
+        mail.subject: (mail.status, mail.last_error, bool(mail.props))
+        for mail in await db_async.scalars(
+            select(OutboundEmail).where(OutboundEmail.to_email == address)
+        )
+    }
+    delivery = await db_async.scalar(
+        select(NotificationDelivery)
+        .join(Notification, Notification.id == NotificationDelivery.notification_id)
+        .where(Notification.recipient_user_id == person.id)
+    )
+    assert delivery is not None
+    if environment == "production":
+        assert waiting == 3
+        assert mails == dict.fromkeys(["once", "plain"], ("pending", None, True))
+        assert (delivery.status, delivery.last_error) == ("pending", None)
+    else:
+        assert waiting == 0
+        held = ("skipped", HELD, False)
+        assert mails == dict.fromkeys(["once", "outbox", "plain"], held)
+        assert (delivery.status, delivery.last_error) == ("skipped", HELD)
     assert provider == []
 
 

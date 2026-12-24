@@ -202,8 +202,12 @@ async def email_request(
     """Request a verification link. The public route never waits on mail.
 
     ``await_delivery=True`` is for an administrator's resend, which must report
-    a failed delivery; it sends first and raises VerificationDeliveryError.
+    a failed delivery; it sends first and raises VerificationDeliveryError. The
+    receiver did not ask for that mail, so outside production it goes to the list only.
+    That is decided first: a held one counts against no limit and ends no older link.
     """
+    if await_delivery and recipients.held("broadcast", email=str(body.email)):
+        raise VerificationHeldError(recipients.HELD)
     # Same reply, same limits and no SMTP wait for every address, so the reply
     # reveals nothing: known, unknown, capped and failed delivery all look alike.
     ip = mail_limit_address(request)
@@ -252,12 +256,7 @@ async def _deliver_setup_link_now(
     the second, short transaction: a delivered link replaces the older ones, and an
     undelivered one is deleted, so the older link keeps working, as before. Only the
     links that existed before this send are replaced: one a concurrent request issued
-    while the mail was being sent is newer and keeps working (#2866).
-
-    The receiver did not ask for this mail, so outside production it goes to the list
-    only. That is decided before anything is written: a held mail ends no older link."""
-    if recipients.held("broadcast", email=email):
-        raise VerificationHeldError(recipients.HELD)
+    while the mail was being sent is newer and keeps working (#2866)."""
     token = await issue(session, "email", user_id=user_id, data={"email": email})
     token_hash = digest(token)
     older = list(

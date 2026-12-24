@@ -411,7 +411,9 @@ Local SMTP capture on port 1025 still shows broadcast copies. A real mail
 provider uses the list even during local development.
 
 Web Push, live social posts and outgoing webhooks have no recipient mailbox.
-Outside production they are held even with a populated list. A hold is final
+Outside production they are held even with a populated list, and nothing is written to
+a wis2box bucket (`WIS2BOX_S3_*`); the directory stays. The list is asked when a mail is
+queued and again when it leaves. A hold is final
 and carries the reason “Held: test environment”. Organisation webhooks use
 their terminal `dead` state without counting a delivery failure.
 

@@ -569,63 +569,6 @@ async def test_the_bell_rings_while_the_email_and_the_browser_alert_are_held(
 
 
 @pytest.mark.usefixtures("email_on")
-@pytest.mark.parametrize("environment", ["staging", "production"])
-async def test_staff_who_hear_of_a_ticket_too_did_not_ask_for_the_mail(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, environment: str
-) -> None:
-    """The member who claims a ticket gets the mail everywhere. A role that the
-    organisation added gets it from production, and elsewhere only from the list."""
-    await make_department(db_async, "dept_ntf_ticket")
-    member, listed, other = [await make_user(db_async) for _ in range(3)]
-    for person in (listed, other):
-        await assign_role(
-            db_async,
-            user=person,
-            role=await _hr_admin_role(db_async),
-            scope=RoleAssignmentScope.ALL,
-        )
-    db_async.add(
-        NotificationSetting(
-            organisation_id="gaa",
-            event_key="events.ticket_issued",
-            enabled=True,
-            email_enabled=True,
-            recipient_roles=["hr-admin"],
-            params={},
-        )
-    )
-    await db_async.commit()
-    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
-    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", listed.email)
-
-    told = await notification_service.notify(
-        db_async,
-        event_key="events.ticket_issued",
-        organisation_id="gaa",
-        recipients=iter([member.id]),
-        context={"title": "Concert", "count": "2", "starts": "Friday"},
-    )
-    await db_async.commit()
-    await dispatch.process_due_deliveries(session=db_async)
-
-    assert told == 3
-    outcome = {}
-    for person in (member, listed, other):
-        [notice] = await _inbox(db_async, person)
-        assert notice.in_bell
-        [delivery] = await _deliveries(db_async, notice)
-        await db_async.refresh(delivery)
-        outcome[person.id] = (delivery.status, delivery.last_error)
-    sent = (DeliveryStatus.SENT.value, None)
-    held = (DeliveryStatus.SKIPPED.value, recipients.HELD)
-    assert outcome == {
-        member.id: sent,
-        listed.id: sent,
-        other.id: sent if environment == "production" else held,
-    }
-
-
-@pytest.mark.usefixtures("email_on")
 async def test_unlisted_staff_mail_is_held_without_a_retry(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -20,7 +20,8 @@ current in the PR that changes the behaviour.
 
 ### Inventory and money
 
-- Ticket claims and paid order confirmations use the `requested` mail kind.
+- Ticket claims and paid order confirmations use the `requested` mail kind for the member
+  whose order it is (`EventDef.asked_for`). Staff roles that an organisation added follow the list.
   Event reminders use the [test recipient list](../env.md) outside production.
 
 - **Inventory:** sold never exceeds allocation. Claims and outlet sales lock tier rows `FOR UPDATE` in id order, count `valid` tickets plus `pending_payment` items, and take a shared lock on the listing row; cancel takes it exclusively. Lock order: listing, then order, then intent or tickets. Door admission is once per ticket (unique `admissions.ticket_id`, row locked). The QR token `BT1.<code>.<hmac>` holds no personal data.

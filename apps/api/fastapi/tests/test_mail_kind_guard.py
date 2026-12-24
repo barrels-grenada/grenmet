@@ -64,6 +64,7 @@ PROVIDERS = {
 # module that imports a web library is listed. These write to people or partners and
 # ask ``recipients.held``, here or in the one module that calls them.
 ASKS_THE_RULE = {
+    "cap/publish/wis2_channel.py",  # asked in storage/wis2box_incoming.py
     "content_distribution/meta_graph.py",  # asked in content_distribution/service.py
     "email.py",
     "push/service.py",
@@ -81,7 +82,6 @@ WRITES_TO_NOBODY = {
     "cap/publish/last_known_good.py",
     "cap/publish/publishers.py",  # its webhooks ask the rule
     "cap/publish/push_channel.py",
-    "cap/publish/wis2_channel.py",
     "cap/safe_fetch.py",
     "cap/service.py",
     "environmental/eonet_events.py",
@@ -148,7 +148,8 @@ def _says_requested(node: ast.AST | None) -> bool:
 
 
 def asked_for(tree: ast.Module) -> set[str]:
-    """Functions that name ``requested``, in a call or as the default of ``kind``."""
+    """Functions that name ``requested``, in a call or as the default of ``kind``, or
+    that say who asked for a notice (``asked_for``)."""
     found: set[str] = set()
     for function in ast.walk(tree):
         if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -162,13 +163,15 @@ def asked_for(tree: ast.Module) -> set[str]:
             )
         )
         keywords = [
-            keyword.value
+            keyword
             for node in ast.walk(function)
             if isinstance(node, ast.Call)
             for keyword in node.keywords
-            if keyword.arg in {"kind", "email_kind"}
         ]
-        if any(_says_requested(node) for node in [defaults.get("kind"), *keywords]):
+        kinds = [keyword.value for keyword in keywords if keyword.arg == "kind"]
+        if any(_says_requested(node) for node in [defaults.get("kind"), *kinds]) or any(
+            keyword.arg == "asked_for" for keyword in keywords
+        ):
             found.add(function.name)
     return found
 
@@ -180,11 +183,12 @@ async def welcome(session):
     await run_send(send_email, kind="requested", email_to=a)
     service.enqueue_email(session, **values)
 def later(*, kind="requested"): ...
-def staff(): EventDef(email_kind="broadcast")
+def staff(): EventDef(key="a")
+def ticket(): EventDef(key="b", asked_for=own)
 """
     tree = ast.parse(source)
     assert unnamed(tree) == [3, 5]
-    assert asked_for(tree) == {"welcome", "later"}
+    assert asked_for(tree) == {"welcome", "later", "ticket"}
 
 
 def test_every_sending_place_names_its_kind() -> None:

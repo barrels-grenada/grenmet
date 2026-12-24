@@ -749,8 +749,8 @@ def mark_notified(row: ListSubscription, now: datetime) -> None:
 
 
 def set_aside_row(row: ListSubscription, reason: str, now: datetime) -> None:
-    """Set a claimed row aside (``no_address``, ``suppressed``, ``deduped``) so the
-    next claim skips it. The caller flushes and commits."""
+    """Set a claimed row aside (``no_address``, ``suppressed``, ``deduped``, ``held``)
+    so the next claim skips it. The caller flushes and commits."""
     row.set_aside = reason
     row.updated_at = now
 

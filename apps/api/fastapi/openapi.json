@@ -173545,6 +173545,13 @@
             },
             "type": "array",
             "title": "Collected Items"
+          },
+          "collected_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collected By"
           }
         },
         "type": "object",
@@ -173560,7 +173567,8 @@
           "created_at",
           "closed_at",
           "texts",
-          "collected_items"
+          "collected_items",
+          "collected_by"
         ],
         "title": "RequestPersonRecord",
         "description": "Everything held about one person's request. Staff are not named."

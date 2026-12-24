@@ -499,6 +499,7 @@ describe("tafAccess", () => {
       canCancel: false,
       canCheck: false,
       canIssue: false,
+      canManage: false,
       canRead: false,
       canWrite: false,
     });

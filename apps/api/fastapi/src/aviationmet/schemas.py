@@ -3,6 +3,7 @@
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -233,3 +234,9 @@ class AviationSettingsUpdate(BaseModel):
 
     require_second_person: bool | None = None
     taf_issue_time: TafIssueTime | None = None
+
+    @model_validator(mode="after")
+    def _changes_something(self) -> Self:
+        if self.require_second_person is None and self.taf_issue_time is None:
+            raise ValueError("Say which setting to change")
+        return self

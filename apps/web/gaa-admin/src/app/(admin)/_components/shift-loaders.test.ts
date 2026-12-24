@@ -209,6 +209,8 @@ it("counts the issue time of TAFs as not decided when nobody can read it", async
   expect(await loadTafIssueTime()).toBe("undecided");
   mocks.settings.mockResolvedValue(ok({ taf_issue_time: "one_hour" }));
   expect(await loadTafIssueTime()).toBe("one_hour");
+  mocks.summary.mockResolvedValue(ok({}));
+  expect(await loadTafIssueTime()).toBe("undecided");
   mocks.summary.mockResolvedValue(ok({ taf_issue_time: "two_hours" }));
   expect(await loadTafIssueTime()).toBe("two_hours");
 });

@@ -361,6 +361,27 @@ async def test_the_issue_time_is_a_setting(
         settings, headers=world.h(world.owner), json={"require_second_person": True}
     )
     assert second.json()["taf_issue_time"] == "one_hour"
+    for nothing in ({}, {"taf_issue_time": None}):
+        empty = await async_client.put(
+            settings, headers=world.h(world.owner), json=nothing
+        )
+        assert empty.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_switched_off_the_next_taf_is_two_hours_before_whatever_was_chosen(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_taf, "code_rules_on", _off)
+    world = await _world(db_async)
+    window = (
+        await async_client.get(f"{TAFS}/next-window", headers=world.h(world.forecaster))
+    ).json()
+    assert window["issue_from"] == window["issue_at"]
+    start = datetime.fromisoformat(window["valid_from"])
+    assert start - datetime.fromisoformat(window["issue_at"]) == timedelta(hours=2)
 
 
 @pytest.mark.asyncio

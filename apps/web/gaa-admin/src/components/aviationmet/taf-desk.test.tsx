@@ -1771,5 +1771,15 @@ describe("when routine TAFs go out", () => {
     expect(posts).toEqual([
       { body: { taf_issue_time: "one_hour" }, url: "settings" },
     ]);
+
+    server.use(
+      http.put(`${API}/settings`, () => HttpResponse.json({}, { status: 500 }))
+    );
+    fireEvent.change(screen.getByLabelText(CHOICE), {
+      target: { value: "two_hours" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The issue time was not saved. Try again.");
+    expect(screen.getByText(RE_ONE_HOUR)).toBeTruthy();
   });
 });

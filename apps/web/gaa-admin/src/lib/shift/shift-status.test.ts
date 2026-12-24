@@ -78,12 +78,14 @@ describe("the duty settings", () => {
   });
 
   it("cover each routine TAF once and every hour once", () => {
-    const starts = dutiesFor("two_hours").flatMap((one) =>
-      one.type === "taf"
-        ? [(Number(one.time.slice(0, 2)) + 4 + one.leadHours) % 24]
-        : []
-    );
-    expect(starts.sort((a, b) => a - b)).toEqual([...START_HOURS]);
+    for (const office of ["two_hours", "one_hour", "undecided"] as const) {
+      const starts = dutiesFor(office).flatMap((one) =>
+        one.type === "taf"
+          ? [(Number(one.time.slice(0, 2)) + 4 + one.leadHours) % 24]
+          : []
+      );
+      expect(starts.sort((a, b) => a - b)).toEqual([...START_HOURS]);
+    }
     const hours = dutiesFor("two_hours").flatMap((one) =>
       one.type === "observation" ? [Number(one.time.slice(0, 2))] : []
     );

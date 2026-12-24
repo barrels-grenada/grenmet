@@ -12,6 +12,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
+import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { organisationKey } from "@/lib/organisation-key";
 
@@ -44,14 +45,16 @@ export function TafIssueTimeSetting({
 }) {
   const id = useId();
   const headers = { "X-Barrels-Organisation": organisationId };
+  const client = useQueryClient();
+  const queryKey = organisationKey(
+    aviationmetGetSettingsQueryKey(),
+    organisationId
+  );
   const settings = useAviationmetGetSettings(
     { headers },
     {
       query: {
-        queryKey: organisationKey(
-          aviationmetGetSettingsQueryKey(),
-          organisationId
-        ),
+        queryKey,
         retry: false,
       },
     }
@@ -75,8 +78,8 @@ export function TafIssueTimeSetting({
             update.mutate(
               { body: { taf_issue_time: shown }, headers },
               {
-                onSuccess: async () => {
-                  await settings.refetch();
+                onSuccess: (saved) => {
+                  client.setQueryData(queryKey, saved);
                   setChosen(null);
                   onChanged();
                 },

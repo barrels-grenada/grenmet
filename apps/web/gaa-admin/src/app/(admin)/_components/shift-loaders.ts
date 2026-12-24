@@ -198,7 +198,8 @@ const loadSummary = cache(async () => {
  */
 export async function loadTafIssueTime(): Promise<TafIssueTime> {
   const summary = await loadSummary();
-  if (summary) return summary.taf_issue_time;
+  // An API of before the setting does not send it.
+  if (summary) return summary.taf_issue_time ?? "undecided";
   const settings = await readMet(
     "when TAFs go out",
     async (organisationId) =>
@@ -207,7 +208,7 @@ export async function loadTafIssueTime(): Promise<TafIssueTime> {
         headers: { "X-Barrels-Organisation": organisationId },
         throwOnError: false,
       }),
-    (found) => found.taf_issue_time
+    (found) => found.taf_issue_time ?? "undecided"
   );
   return settings.ok ? settings.data : "undecided";
 }

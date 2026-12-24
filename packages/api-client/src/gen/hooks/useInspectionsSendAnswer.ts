@@ -70,7 +70,7 @@ export function inspectionsSendAnswerMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/inspections/org/inspections/{inspection_id}/answers`
- * @description Safe to send again with the same client_key. The newest client_time wins; a finished inspection takes nothing new.
+ * @description Safe to send again with the same client_key. The newest client_time wins; one more than 5 minutes in the future counts as its time of arrival. A finished inspection takes nothing new.
  * @summary Send one answer
  */
 export function useInspectionsSendAnswer<TContext>(

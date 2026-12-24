@@ -9,7 +9,7 @@ are naive UTC.
 
 import secrets
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
 from typing import Any
 
@@ -22,6 +22,8 @@ from src.orm import Base
 from src.utils.datetime import utc_now
 
 SCHEMA = "inspections"
+#: How far a phone's clock may differ from ours before we stop believing it.
+CLOCK_SLACK = timedelta(minutes=5)
 
 
 class VersionStatus(str, Enum):
@@ -262,7 +264,7 @@ class Inspection(Base):
 
 class Answer(Base):
     """One thing a phone said. The current answer of a criterion is the newest by
-    the phone's own time, then by arrival; the others stay readable."""
+    ``ANSWERED``, then by arrival; the others stay readable."""
 
     __tablename__ = "answer"
     __table_args__ = (
@@ -304,6 +306,14 @@ class Answer(Base):
     answered_by: Mapped[uuid.UUID]
     client_time: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+#: The time that orders the answers of a point: the phone's, or the arrival when the
+#: phone's clock ran ahead. Such a clock would win over every later answer.
+ANSWERED = sa.case(
+    (Answer.client_time > Answer.received_at + CLOCK_SLACK, Answer.received_at),
+    else_=Answer.client_time,
+)
 
 
 class Correction(Base):

@@ -22,6 +22,8 @@ from . import findings, service
 from .exceptions import InspectionConflictError, InspectionNotFoundError
 from .messages import MAX_PHOTOS
 from .models import (
+    ANSWERED,
+    CLOCK_SLACK,
     Answer,
     Correction,
     Finding,
@@ -61,8 +63,6 @@ from .transitions import move_inspection
 EARLY_START = timedelta(hours=12)
 #: A due time sent this much before the plan's own is that due time.
 _SAME_DUE = timedelta(seconds=1)
-#: How far a phone's clock may differ when a version was published or retired.
-CLOCK_SLACK = timedelta(minutes=5)
 #: Answers that judge nothing: no evidence is owed and results leave them out.
 _NOT_JUDGED = (AnswerResult.NOT_APPLICABLE.value, AnswerResult.NOT_CHECKED.value)
 
@@ -141,9 +141,13 @@ def _as_seen(periods: Sequence[PlanPeriod], began: datetime) -> list[PlanPeriod]
 
 
 async def _shown_version(
-    session: AsyncSession, template_id: str, body: InspectionStart
+    session: AsyncSession,
+    template_id: str,
+    body: InspectionStart,
+    earliest: datetime | None,
 ) -> TemplateVersion:
-    """The version the phone showed, if it was published when the phone started."""
+    """The version the phone showed, if it was published when the phone started. A
+    planned round starts at ``earliest`` or after, whatever its phone says."""
     version = await session.scalar(
         select(TemplateVersion).where(
             TemplateVersion.template_id == template_id,
@@ -164,8 +168,12 @@ async def _shown_version(
     # A time in the future is no evidence of when the phone started.
     if claimed is not None and claimed <= now + CLOCK_SLACK:
         began, slack = min(claimed, now), CLOCK_SLACK
-    if began < version.published_at - slack or (
-        retired_at is not None and began >= retired_at + slack
+        if earliest is not None:
+            began = max(began, earliest)
+    # Whoever shows the current version saw it after it was published, whatever the
+    # phone's clock says.
+    if retired_at is not None and not (
+        version.published_at - slack <= began < retired_at + slack
     ):
         raise await _version_changed(session, template_id, version)
     return version
@@ -231,7 +239,6 @@ async def start(
     if existing := await started_with(session, organisation_id, body.client_key):
         return await _same_start(session, existing, body)
     template = await service.get_template(session, organisation_id, body.template_id)
-    version = await _shown_version(session, template.id, body)
     subject = body.subject
     values = body.model_dump(exclude={"subject", "template_version"})
     now = utc_now()
@@ -247,6 +254,7 @@ async def start(
             missed_after=missed_after,
             location=plan.location or body.location,
         )
+    version = await _shown_version(session, template.id, body, earliest)
     inspection = Inspection(
         organisation_id=organisation_id,
         template_version_id=version.id,
@@ -591,7 +599,7 @@ async def current_answers(
             .distinct(Answer.criterion_key)
             .order_by(
                 Answer.criterion_key,
-                Answer.client_time.desc(),
+                ANSWERED.desc(),
                 Answer.received_at.desc(),
             )
         )
@@ -861,7 +869,7 @@ async def detail(
             Answer.inspection_id == inspection.id,
             Answer.id.not_in([a.id for a in answers]),
         )
-        .order_by(Answer.criterion_key, Answer.client_time, Answer.received_at)
+        .order_by(Answer.criterion_key, ANSWERED, Answer.received_at)
     )
     shown = _shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
     return InspectionDetail(
@@ -1015,7 +1023,7 @@ async def results_by_criterion(
         .order_by(
             Answer.inspection_id,
             Answer.criterion_key,
-            Answer.client_time.desc(),
+            ANSWERED.desc(),
             Answer.received_at.desc(),
         )
         .subquery()

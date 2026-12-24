@@ -482,8 +482,9 @@ async def read_inspection(
     status_code=status.HTTP_200_OK,
     summary="Send one answer",
     description=(
-        "Safe to send again with the same client_key. The newest client_time wins; "
-        "a finished inspection takes nothing new."
+        "Safe to send again with the same client_key. The newest client_time wins; one "
+        "more than 5 minutes in the future counts as its time of arrival. "
+        "A finished inspection takes nothing new."
     ),
     responses=WRITE_ERRORS,
 )

@@ -192,9 +192,11 @@ test("checks that run only on pull requests never gate a dev commit", () => {
   const required = dev.rules
     .find(({ type }) => type === "required_status_checks")
     .parameters.required_status_checks.map(({ context }) => context);
-  assert.ok(required.includes("Apply risk tier"));
-  assert.ok(!CHECKS.some(({ name }) => name === "Apply risk tier"));
-  assert.equal(CHECKS.length, required.length - 1);
+  for (const skipped of ["Apply risk tier", "Dependency review"]) {
+    assert.ok(required.includes(skipped), skipped);
+    assert.ok(!CHECKS.some(({ name }) => name === skipped), skipped);
+  }
+  assert.equal(CHECKS.length, required.length - 2);
 });
 
 test("source commit is the newest dev commit with the same tree", () => {

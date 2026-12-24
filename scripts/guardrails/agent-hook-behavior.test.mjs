@@ -52,8 +52,8 @@ import {
   findShellWriteViolation,
 } from "../../.claude/hooks/protect-files.mjs";
 import {
-  MAX_OUTPUT_CHARS,
   entrySortKey,
+  MAX_OUTPUT_CHARS,
   renderHandoff,
 } from "../../.claude/hooks/session-handoff.mjs";
 import {
@@ -2138,6 +2138,12 @@ test("verify-before-stop: a rename back onto a verified path still needs verific
 const MERGE_ARGS = `--repo Marcus100/grenmet --merge --match-head-commit ${HEAD_SHA}`;
 const MERGE_COMMAND = `gh pr merge 3279 ${MERGE_ARGS}`;
 const NOT_PASSED = /required checks have not passed/u;
+const NOT_STARTED = /\(not started\)/u;
+const NEW_GATE_NOT_STARTED = /Brand New Gate \(not started\)/u;
+const UNREADABLE_FROM_GITHUB = /could not be read from GitHub/u;
+const DEV_RULES_PATH = /repos\/Marcus100\/grenmet\/rules\/branches\/dev/u;
+const DISARM_DEV_ONLY = /agents may disarm only PRs into dev/u;
+const DISARM_ALONE = /disarm on its own/u;
 const checkedWith = (checks, extra = {}) =>
   findBlockedPatternWithLookups(MERGE_COMMAND, {
     ...baseIs("dev"),
@@ -2148,7 +2154,7 @@ const checkedWith = (checks, extra = {}) =>
   });
 
 test("the required checks come from the Protect dev ruleset", () => {
-  assert.equal(REQUIRED_CHECKS.length, 7);
+  assert.equal(REQUIRED_CHECKS.length, 8);
   assert.ok(REQUIRED_CHECKS.includes("CI Success"));
   assert.equal(requiredCheckNames("/nonexistent/rulesets.json"), null);
 });
@@ -2189,7 +2195,7 @@ test("merge: refused when one required check failed", () => {
 test("merge: refused when a required check has not started", () => {
   const hit = checkedWith(allGreen().slice(1));
   assert.match(hit, NOT_PASSED);
-  assert.match(hit, /\(not started\)/u);
+  assert.match(hit, NOT_STARTED);
 });
 
 test("merge: only the newest run of a check counts", () => {
@@ -2262,13 +2268,13 @@ test("merge: a check GitHub requires but this checkout's snapshot lacks still bl
     required: REQUIRED_CHECKS.slice(0, 2),
   });
   assert.match(hit, NOT_PASSED);
-  assert.match(hit, /Brand New Gate \(not started\)/u);
+  assert.match(hit, NEW_GATE_NOT_STARTED);
 });
 
 test("merge: refused when GitHub's live required checks cannot be read", () => {
   assert.match(
     checkedWith(allGreen(), { lookupRequired: () => null }),
-    /could not be read from GitHub/u
+    UNREADABLE_FROM_GITHUB
   );
 });
 
@@ -2282,7 +2288,7 @@ test("lookupLiveRequiredChecks reads the active branch rules for dev", () => {
     lookupLiveRequiredChecks(["3279", "--repo", "Marcus100/grenmet"], spawn),
     ["CI Success", "Apply risk tier"]
   );
-  assert.match(calls[0][2], /repos\/Marcus100\/grenmet\/rules\/branches\/dev/u);
+  assert.match(calls[0][2], DEV_RULES_PATH);
   assert.equal(
     lookupLiveRequiredChecks(["3279"], () => ({ status: 1, stdout: "" })),
     null
@@ -2302,15 +2308,15 @@ test("merge: --disable-auto only on a PR into dev, and alone", () => {
   for (const base of ["staging", "main", null]) {
     assert.match(
       findBlockedPatternWithLookups(disable, baseIs(base)),
-      /agents may disarm only PRs into dev/u
+      DISARM_DEV_ONLY
     );
   }
   assert.match(
     findBlockedPatternWithLookups(`${disable} --merge`, baseIs("dev")),
-    /disarm on its own/u
+    DISARM_ALONE
   );
   assert.match(
     findBlockedPatternWithLookups(`${disable} --delete-branch`, baseIs("dev")),
-    /disarm on its own/u
+    DISARM_ALONE
   );
 });

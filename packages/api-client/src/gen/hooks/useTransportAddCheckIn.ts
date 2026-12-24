@@ -14,7 +14,10 @@ import { transportAddCheckIn } from "../clients/transportAddCheckIn.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CheckInInput } from "../models/CheckInInput.js";
 import type { CheckInView } from "../models/CheckInView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportAddCheckInStatus429 = ApiError | ErrorMessage;
 
 type TransportAddCheckInOptions = {
   body: CheckInInput;
@@ -43,6 +46,7 @@ export function transportAddCheckInMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportAddCheckInStatus429
       | ApiError
     >,
     TransportAddCheckInOptions,
@@ -61,7 +65,7 @@ export function transportAddCheckInMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/transport/me/check-ins`
- * @description Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's.
+ * @description Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's. At most 10 check-ins and undos a minute per person.
  * @summary Check in on boarding
  */
 export function useTransportAddCheckIn<TContext>(
@@ -74,6 +78,7 @@ export function useTransportAddCheckIn<TContext>(
         | ApiError
         | ApiError
         | ValidationErrorResponse
+        | TransportAddCheckInStatus429
         | ApiError
       >,
       TransportAddCheckInOptions,
@@ -108,6 +113,7 @@ export function useTransportAddCheckIn<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportAddCheckInStatus429
       | ApiError
     >,
     TransportAddCheckInOptions,
@@ -122,6 +128,7 @@ export function useTransportAddCheckIn<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportAddCheckInStatus429
       | ApiError
     >,
     TransportAddCheckInOptions,
@@ -141,6 +148,7 @@ export function useTransportAddCheckIn<TContext>(
       | ApiError
       | ApiError
       | ValidationErrorResponse
+      | TransportAddCheckInStatus429
       | ApiError
     >,
     TransportAddCheckInOptions,

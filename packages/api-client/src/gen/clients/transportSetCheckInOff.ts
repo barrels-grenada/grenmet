@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { CheckInUndoInput } from "../models/CheckInUndoInput.js";
 import type { CheckInUndoView } from "../models/CheckInUndoView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TransportSetCheckInOffResponses = {
@@ -22,12 +23,13 @@ type TransportSetCheckInOffResponses = {
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
   "503": ApiError;
 };
 
 /**
  * `POST /api/v1/transport/me/check-in-undos`
- * @description The rider's own check-in, for a short time after making it.
+ * @description The rider's own check-in, for a short time after making it. Counts with the check-ins towards 10 a minute per person.
  * @summary Take back a check-in
  */
 export function transportSetCheckInOff<ThrowOnError extends boolean = true>(

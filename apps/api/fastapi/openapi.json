@@ -74089,7 +74089,7 @@
           "transport"
         ],
         "summary": "Check in on boarding",
-        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's.",
+        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's. At most 10 check-ins and undos a minute per person.",
         "operationId": "transportAddCheckIn",
         "requestBody": {
           "content": {
@@ -74171,6 +74171,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many check-ins; try later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Transportaddcheckin"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -74190,7 +74208,7 @@
           "transport"
         ],
         "summary": "Take back a check-in",
-        "description": "The rider's own check-in, for a short time after making it.",
+        "description": "The rider's own check-in, for a short time after making it. Counts with the check-ins towards 10 a minute per person.",
         "operationId": "transportSetCheckInOff",
         "requestBody": {
           "content": {
@@ -74269,6 +74287,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many check-ins; try later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Transportsetcheckinoff"
                 }
               }
             }

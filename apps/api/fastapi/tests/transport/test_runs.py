@@ -24,6 +24,7 @@ from src.auth.utils import create_access_token
 from src.database import async_session_factory
 from src.hr.roster.models import PublicHoliday
 from src.main import app
+from src.rate_limit import limiter
 from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
@@ -1125,6 +1126,37 @@ async def test_a_bus_home_stays_open_shortly_after_it_left_the_first_stop(
     assert (bus["tripId"], bus["lastStopName"]) == (2, "Gate")
     # Nobody gets on where the bus home does not call.
     assert (await world.next_bus(3))["justCalled"] == []
+
+
+async def test_a_rider_has_ten_check_ins_and_undos_a_minute(
+    world: World,
+    clock: dict[str, datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+
+    async def take_back() -> httpx.Response:
+        return await world.client.post(
+            f"{ME}/check-in-undos",
+            json={"tripId": 1, "serviceDate": TUESDAY},
+            headers=headers_for(world.rider),
+        )
+
+    # Both kinds, and also one that is refused, count together.
+    statuses = [(await world.check_in(1, 4)).status_code]
+    for _ in range(4):
+        statuses.append((await world.check_in(1)).status_code)
+        statuses.append((await take_back()).status_code)
+    statuses.append((await world.check_in(1)).status_code)
+    assert statuses == [404, *[200] * 9]
+    assert (await world.check_in(1)).status_code == 429
+    assert (await take_back()).status_code == 429
+    # Counted for the person, not for the address; the board stays open.
+    assert (await world.check_in(1, user=world.other_rider)).status_code == 200
+    assert (await world.next_bus(1))["buses"]
+    limiter.reset()
 
 
 async def test_a_check_in_is_taken_back_under_the_old_trip(

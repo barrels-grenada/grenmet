@@ -14955,6 +14955,7 @@ export {
   transportAddCheckInStatus404Schema,
   transportAddCheckInStatus409Schema,
   transportAddCheckInStatus422Schema,
+  transportAddCheckInStatus429Schema,
   transportAddCheckInStatus503Schema,
 } from "./transportAddCheckInSchema.js";
 export {
@@ -15245,6 +15246,7 @@ export {
   transportSetCheckInOffStatus404Schema,
   transportSetCheckInOffStatus409Schema,
   transportSetCheckInOffStatus422Schema,
+  transportSetCheckInOffStatus429Schema,
   transportSetCheckInOffStatus503Schema,
 } from "./transportSetCheckInOffSchema.js";
 export {

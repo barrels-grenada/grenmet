@@ -47,6 +47,11 @@ only reviews the result on staging. This covers `staging` only. `staging` to
    failed check fails the workflow. If the pipeline itself failed, it opens or
    updates the issue "Staging deploy failed" with the run link.
 
+A run that opens a new staging pull request can step back with "latest run still
+running", because that pull request starts its own checks on the same commit. The
+pull request stays open and the next run merges it; start the workflow again to
+have it at once. The repair of `scripts/ops/promote-staging.mjs` is a follow-up.
+
 Add a smoke check by appending an object to the JSON file (fields are listed in
 its `_comment`); only `staging.barrels.gd` hosts are allowed.
 

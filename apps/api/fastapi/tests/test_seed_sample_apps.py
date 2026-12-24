@@ -36,6 +36,7 @@ from src.stores.models import (
     StockLevel,
     StockMovement,
     StoreItem,
+    StoreLocation,
 )
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_today
@@ -201,6 +202,18 @@ async def test_a_requisition_left_half_way_is_finished(
     rows = await db_async.execute(select(Requisition.purpose, Requisition.status))
     states = dict(rows.tuples().all())
     assert states == {purpose: end for purpose, end, _ in stores.REQUISITIONS}
+
+
+async def test_a_room_with_the_code_of_a_sample_item_is_no_clash(
+    db_async: AsyncSession,
+) -> None:
+    db_async.add(
+        StoreLocation(
+            organisation_id=people.ORGANISATION_ID, code="SAMPLE-PENS", name="Pen room"
+        )
+    )
+    await db_async.commit()
+    await stores.check(db_async)
 
 
 async def test_a_code_or_business_of_somebody_else_is_refused(

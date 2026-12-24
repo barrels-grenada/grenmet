@@ -6,7 +6,7 @@ Today: ``weather``, ``people``, ``ops``, ``stores``, ``shop`` and
 
 Without ``--apply`` it only says what it would do. With ``--apply`` it adds what is
 missing: a second run adds nothing twice, and nothing that is already there is changed
-or deleted. Everything is invented and marked SAMPLE; accounts are
+or deleted, except that the demo studio gets its payment link back when it was cleared. Everything is invented and marked SAMPLE; accounts are
 ``sample-*@example.com``, have no role and a random password that nobody knows.
 
 Nothing leaves the system. The run stops with an error if a sample would queue mail, a

@@ -89,28 +89,26 @@ async def check(session: AsyncSession) -> None:
 
     In capitals or not: the service allows only one of the two."""
     await check_department(session)
-    own = {LOCATION, *((sku, name) for sku, name, *_ in ITEMS)}
-    codes = [code.lower() for code, _name in own]
-    held = [
-        *await session.execute(
-            select(StoreLocation.code, StoreLocation.name).where(
-                StoreLocation.organisation_id == ORGANISATION_ID,
-                func.lower(StoreLocation.code).in_(codes),
-            )
-        ),
-        *await session.execute(
-            select(StoreItem.sku, StoreItem.name).where(
-                StoreItem.organisation_id == ORGANISATION_ID,
-                func.lower(StoreItem.sku).in_(codes),
-            )
-        ),
-    ]
-    for code, name in held:
-        if (code, name) not in own:
-            raise SampleSeedRefusedError(
-                f"The stores code {code} is called '{name}': this tool did not make "
-                "it, or somebody has changed it since"
-            )
+    own_items = {(sku, name) for sku, name, *_ in ITEMS}
+    rooms = await session.execute(
+        select(StoreLocation.code, StoreLocation.name).where(
+            StoreLocation.organisation_id == ORGANISATION_ID,
+            func.lower(StoreLocation.code) == LOCATION[0].lower(),
+        )
+    )
+    items = await session.execute(
+        select(StoreItem.sku, StoreItem.name).where(
+            StoreItem.organisation_id == ORGANISATION_ID,
+            func.lower(StoreItem.sku).in_([sku.lower() for sku, _name in own_items]),
+        )
+    )
+    foreign = [room for room in rooms.tuples() if room != LOCATION]
+    foreign += [item for item in items.tuples() if item not in own_items]
+    for code, name in foreign:
+        raise SampleSeedRefusedError(
+            f"The stores code {code} is called '{name}': this tool did not make it, or "
+            "somebody has changed it since"
+        )
 
 
 async def seed(session: AsyncSession, result: SeedResult) -> None:

@@ -35,7 +35,7 @@ that breaks off never leaves an order without its payment.
 Idempotent: every item is looked up by a stable key first, so a second run
 creates nothing and never overwrites edits. Bookings are found by their notes
 (``[demo] <key>``): editing or clearing those notes in the studio makes the next
-run create the booking again, which can then fail on a slot conflict. Unpaid
+run create the booking again, or skip it when its hour is taken. Unpaid
 bookings and orders are released by the platform's own expiry jobs after about 30
 minutes (that is the behaviour under test); they are not recreated on a re-run.
 Concurrent runs are serialised for their whole length by a session-level advisory
@@ -69,6 +69,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Iterator, Sequence
     from contextlib import AbstractAsyncContextManager
 
+    from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from src.auth.models import User
@@ -244,6 +245,11 @@ def manual_rail_only() -> Iterator[None]:
     finally:
         payments_settings.STRIPE_SECRET_KEY = key
         payments_service.wipay_ready = ready
+
+
+def usernames_for(key: str) -> tuple[str, str]:
+    """The username of a demo account, and the one it got before 5 December 2026."""
+    return username_for(key), f"demo_{key}"
 
 
 def username_for(key: str) -> str:
@@ -536,22 +542,27 @@ async def seed_bookings(
                     source_type=deposit_payments.SOURCE_TYPE,
                     source_id=str(booking_id),
                 )
-                assert intent is not None
-                await payments_service.record_manual_payment(
-                    session,
-                    organisation_id=STUDIO_ID,
-                    intent_id=intent.id,
-                    actor=actor,
-                    payload=payment_schemas.ManualPaymentCreate(
-                        method=payment_schemas.ManualMethod.CASH,
-                        reference="demo deposit",
-                    ),
-                )
-                # What the outbox handler does in production: paying an accepted
-                # request confirms it.
-                await deposits.confirm_paid(
-                    session, organisation_id=STUDIO_ID, booking_id=booking_id
-                )
+                if intent is None:
+                    result.skipped.append(
+                        f"booking:{key}: made without its deposit, because somebody "
+                        "switched payments or the Barrels deposit off for the studio"
+                    )
+                else:
+                    await payments_service.record_manual_payment(
+                        session,
+                        organisation_id=STUDIO_ID,
+                        intent_id=intent.id,
+                        actor=actor,
+                        payload=payment_schemas.ManualPaymentCreate(
+                            method=payment_schemas.ManualMethod.CASH,
+                            reference="demo deposit",
+                        ),
+                    )
+                    # What the outbox handler does in production: paying an accepted
+                    # request confirms it.
+                    await deposits.confirm_paid(
+                        session, organisation_id=STUDIO_ID, booking_id=booking_id
+                    )
         else:
             _status, detail = await studio.create_booking(
                 session,
@@ -582,6 +593,59 @@ async def seed_bookings(
                 )
         await session.commit()
         result.add(f"studio:booking:{key}")
+
+
+async def seed_booking_set(
+    session: AsyncSession,
+    now: datetime,
+    result: SeedResult,
+    bookings: Sequence[BookingSpec] = BOOKINGS,
+) -> None:
+    """One by one: a booking that the studio refuses is reported, and the rest made."""
+    from src.exceptions import AppException
+
+    for booking in bookings:
+        try:
+            owner = await _user(session, "studio")
+            await seed_bookings(session, owner, now, result, [booking])
+        except AppException as error:
+            # Somebody tried the studio and took that hour, or closed it.
+            await session.rollback()
+            result.skipped.append(f"booking:{booking[0]}: {error}")
+
+
+async def check_organisers(session: AsyncSession) -> None:
+    """Refuse the run when somebody else made an organiser with a demo address: it
+    must not get payments or an approval."""
+    from sqlalchemy import select
+
+    from src.auth.models import User
+    from src.events.models import Organiser
+    from src.organisations.models import Membership, MembershipRole
+
+    for slug, name, key in (
+        (ORGANISER_SLUG, ORGANISER_NAME, "organiser"),
+        (PENDING_ORGANISER_SLUG, PENDING_ORGANISER_NAME, "pending"),
+    ):
+        organiser = await session.scalar(
+            select(Organiser).where(Organiser.slug == slug)
+        )
+        if organiser is None:
+            continue
+        owner = await session.scalar(
+            select(Membership.id)
+            .join(User, User.id == Membership.user_id)
+            .where(
+                Membership.organisation_id == organiser.organisation_id,
+                Membership.role == MembershipRole.OWNER.value,
+                User.email == email_for(key),
+            )
+        )
+        if organiser.name != name or owner is None:
+            raise DemoSeedRefusedError(
+                f"The organiser '{organiser.name}' has the address '{slug}' of the "
+                "demo: the demo did not make it, or somebody has changed it"
+            )
 
 
 async def seed_organisers(
@@ -667,6 +731,7 @@ async def seed_events(
     from src.events import order_fulfilment, order_payments, schemas
     from src.events.models import Listing, Order, Organiser, TicketTier
     from src.events.service import create_listing, ticketing
+    from src.organisations import service as organisations
     from src.organisations import verification
     from src.payments import schemas as payment_schemas
     from src.payments import service as payments_service
@@ -680,6 +745,14 @@ async def seed_events(
     if not await verification.organisation_is_verified(org_id):
         result.skipped.append(f"events: '{organiser.name}' is not approved any more")
         return
+    for app_key in ("events", "payments"):
+        if not await organisations.is_app_enabled(
+            session, organisation_id=org_id, app_key=app_key
+        ):
+            result.skipped.append(
+                f"events: somebody switched '{app_key}' off for '{organiser.name}'"
+            )
+            return
 
     listings: list[Listing] = []
     for title, summary, category, venue, days, tiers in specs:
@@ -722,6 +795,9 @@ async def seed_events(
     for l_idx, tier_name, quantity, buyer_key, paid in ORDERS:
         buyer = buyers[buyer_key]
         listing = listings[l_idx]
+        if listing.status != "published" or listing.ends_at <= now:
+            # An older run broke off before its orders, or somebody took it down.
+            continue
         if await session.scalar(
             select(Order.id).where(
                 Order.listing_id == listing.id, Order.user_id == buyer.id
@@ -769,6 +845,27 @@ async def seed_events(
         result.add(f"events:order:{listing.slug}:{buyer_key}:{state}")
 
 
+def own_bookings() -> Select[tuple[uuid.UUID]]:
+    """The ids of the bookings of the demo's own invented customers. The notes alone do
+    not tell: a tester can write the same."""
+    from sqlalchemy import select
+
+    from src.bookings.models import Booking, Customer
+    from src.contacts.models import Contact
+
+    customers = {email_for(f"customer-{booking[-1]}") for booking in BOOKINGS}
+    return (
+        select(Booking.id)
+        .join(Customer, Customer.id == Booking.customer_id)
+        .join(Contact, Contact.id == Customer.contact_id)
+        .where(
+            Booking.organisation_id == STUDIO_ID,
+            Booking.notes.like(f"{NOTE_PREFIX}%"),
+            Contact.email.in_(customers),
+        )
+    )
+
+
 async def close_later_mail(session: AsyncSession) -> None:
     """Take the keys of the mail that the hourly jobs would queue later: the reminder
     of each demo booking and demo ticket, and the notices that a request or a deposit
@@ -780,27 +877,15 @@ async def close_later_mail(session: AsyncSession) -> None:
     from sqlalchemy.dialects.postgresql import insert
 
     from src.auth.models import User
-    from src.bookings.models import Booking, Customer
+    from src.bookings.models import Booking
     from src.bookings.reminders import REMINDER_DEDUPE_PREFIX
-    from src.contacts.models import Contact
     from src.events.models import Listing, Organiser, Ticket
     from src.events.reminders import reminder_key
     from src.notifications.outbox_handlers import EMAIL_SEND
     from src.outbox import Outbox, OutboxStatus
 
     now = _utc_now()
-    customers = {email_for(f"customer-{booking[-1]}") for booking in BOOKINGS}
-    bookings = await session.scalars(
-        select(Booking.id)
-        .join(Customer, Customer.id == Booking.customer_id)
-        .join(Contact, Contact.id == Customer.contact_id)
-        .where(
-            Booking.organisation_id == STUDIO_ID,
-            Booking.notes.like(f"{NOTE_PREFIX}%"),
-            Contact.email.in_(customers),
-            Booking.starts_at > now,
-        )
-    )
+    bookings = await session.scalars(own_bookings().where(Booking.starts_at > now))
     keys = [
         f"{prefix}{booking_id}"
         for booking_id in bookings
@@ -935,6 +1020,7 @@ async def seed_businesses(
     session: AsyncSession, result: SeedResult, *, member_email: str | None = None
 ) -> None:
     """The accounts, the studio and the organisers. Saved before the rest."""
+    await check_organisers(session)
     member = await _verified_member(session, member_email) if member_email else None
     users = {key: await _user(session, key) for key in USERS}
     await seed_studio(session, users["studio"], member, result)
@@ -951,8 +1037,8 @@ async def seed_businesses(
 async def seed_activity(session: AsyncSession, result: SeedResult) -> None:
     """The bookings, the events and their orders."""
     now = result.started  # naive UTC, like every service-layer timestamp
+    await seed_booking_set(session, now, result)
     users = {key: await _user(session, key) for key in USERS}
-    await seed_bookings(session, users["studio"], now, result)
     await seed_events(session, users["organiser"], users, result, now)
 
 

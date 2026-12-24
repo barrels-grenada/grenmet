@@ -18,9 +18,10 @@ from sqlalchemy import or_, select
 
 from scripts import seed_staging_demo as demo
 from scripts.sample_data.common import SampleSeedRefusedError, own_account
+from src.auth.models import User
 from src.bookings.models import Booking, BookingStatus
 from src.events.models import Listing, Organiser
-from src.exceptions import AppException
+from src.events.transitions import ListingStatus
 from src.organisations.models import PlatformOrganisation
 
 if TYPE_CHECKING:
@@ -49,7 +50,10 @@ def databases() -> list[Database | None]:
 async def check(session: AsyncSession) -> None:
     """Refuse the run when an account, an id or an address of the demo is not its own."""
     for key, names in demo.USERS.items():
-        await own_account(session, demo.email_for(key), demo.username_for(key), names)
+        email = demo.email_for(key)
+        held = await session.scalar(select(User.username).where(User.email == email))
+        new, old = demo.usernames_for(key)
+        await own_account(session, email, old if held == old else new, names)
     own = (demo.STUDIO_ID, demo.STUDIO_SLUG, demo.STUDIO_NAME)
     for business in await session.scalars(
         select(PlatformOrganisation).where(
@@ -59,21 +63,16 @@ async def check(session: AsyncSession) -> None:
     ):
         if (business.id, business.slug, business.name) != own:
             raise _taken(business.name)
-    organisers = {
-        demo.ORGANISER_SLUG: demo.ORGANISER_NAME,
-        demo.PENDING_ORGANISER_SLUG: demo.PENDING_ORGANISER_NAME,
-    }
-    for organiser in await session.scalars(
-        select(Organiser).where(Organiser.slug.in_(organisers))
-    ):
-        if organiser.name != organisers[organiser.slug]:
-            raise _taken(organiser.name)
+    try:
+        await demo.check_organisers(session)
+    except demo.DemoSeedRefusedError as error:
+        raise SampleSeedRefusedError(str(error)) from error
 
 
 def _taken(name: str) -> SampleSeedRefusedError:
     return SampleSeedRefusedError(
-        f"'{name}' has the id or the address of the demo studio or of a demo "
-        "organiser: the demo did not make it, or somebody has changed it"
+        f"'{name}' has the id or the address of the demo studio: "
+        "the demo did not make it, or somebody has changed it"
     )
 
 
@@ -85,10 +84,10 @@ async def seed(session: AsyncSession, result: SeedResult) -> None:
             await demo.seed_businesses(own, done)
         async with whole() as own:
             await demo.seed_activity(own, done)
-            approved = not done.skipped
+            events_open = not any(line.startswith("events:") for line in done.skipped)
             if not await _booking_ahead(own, now):
                 await _bookings(own, now, done)
-            if approved and not await _event_ahead(own, now):
+            if events_open and not await _event_ahead(own, now):
                 await _events(own, now, done)
     result.created += done.created
     result.skipped += done.skipped
@@ -96,10 +95,8 @@ async def seed(session: AsyncSession, result: SeedResult) -> None:
 
 async def _booking_ahead(session: AsyncSession, now: datetime) -> bool:
     found = await session.scalar(
-        select(Booking.id)
+        demo.own_bookings()
         .where(
-            Booking.organisation_id == demo.STUDIO_ID,
-            Booking.notes.like(f"{demo.NOTE_PREFIX}%"),
             Booking.starts_at > now,
             Booking.status != BookingStatus.CANCELLED,
         )
@@ -115,6 +112,7 @@ async def _event_ahead(session: AsyncSession, now: datetime) -> bool:
         .where(
             Organiser.slug == demo.ORGANISER_SLUG,
             or_(*(Listing.title.startswith(spec[0]) for spec in demo.LISTINGS)),
+            Listing.status == ListingStatus.PUBLISHED.value,
             Listing.starts_at > now,
         )
         .limit(1)
@@ -125,18 +123,11 @@ async def _event_ahead(session: AsyncSession, now: datetime) -> bool:
 async def _bookings(
     session: AsyncSession, now: datetime, result: demo.SeedResult
 ) -> None:
-    owner = await demo._user(session, "studio")
-    for booking in demo.BOOKINGS:
-        key = booking[0]
-        # The date keeps the key of every set apart, and a second run today finds it.
-        dated: demo.BookingSpec = (f"{key} {now:%Y-%m-%d}", *booking[1:])
-        try:
-            await demo.seed_bookings(session, owner, now, result, [dated])
-        except AppException as error:
-            # Somebody tried the studio and took that hour, or closed it.
-            await session.rollback()
-            result.skipped.append(f"booking:{key}: {error}")
-            owner = await demo._user(session, "studio")
+    # The date keeps the keys of every set apart, and a second run today finds them.
+    dated: list[demo.BookingSpec] = [
+        (f"{spec[0]} {now:%Y-%m-%d}", *spec[1:]) for spec in demo.BOOKINGS
+    ]
+    await demo.seed_booking_set(session, now, result, dated)
 
 
 async def _events(

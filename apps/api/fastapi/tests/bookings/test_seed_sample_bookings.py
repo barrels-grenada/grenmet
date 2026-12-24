@@ -4,18 +4,20 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from scripts import seed_staging_demo as demo
 from scripts.sample_data import bookings, common
+from src.auth.models import User
 from src.bookings import deposits, lifecycle, reminders, studio
 from src.bookings.models import Booking, BookingProfile
 from src.bookings.schemas import BookingStudioCreate
 from src.events import reminders as event_reminders
-from src.events.models import Listing, Order, Organiser
+from src.events.models import Listing, Order, OrderItem, Organiser, Ticket
+from src.events.service import create_organiser
 from src.organisations import service as organisations
-from src.organisations.models import PlatformOrganisation
+from src.organisations.models import OrganisationApp, PlatformOrganisation
 from src.outbox import Outbox, OutboxStatus
 from src.payments import service as payments_service
 from src.payments.models import Intent
@@ -112,7 +114,8 @@ async def test_an_hour_somebody_took_is_left_to_them(db_async: AsyncSession) -> 
     )
     await db_async.commit()
     result = await load(db_async)
-    assert [line.split(":")[1] for line in result.skipped] == ["confirmed-1"]
+    [line] = result.skipped
+    assert line.startswith("booking:confirmed-1 ")
     kept = await db_async.get(Booking, uuid.UUID(str(taken["id"])))
     assert kept is not None
     assert kept.booked_name == "A Tester"
@@ -240,6 +243,177 @@ async def test_no_payment_provider_is_called(
     await load(db_async)
     assert set(await db_async.scalars(select(Intent.provider))) == {"manual"}
     assert payments_service.wipay_ready is ready
+
+
+@pytest.mark.parametrize("old_names", [False, True])
+async def test_the_demos_own_accounts_are_accepted(
+    db_async: AsyncSession, old_names: bool
+) -> None:
+    """Also with the usernames they got before 5 December 2026, which staging has."""
+    await load(db_async)
+    if old_names:
+        for key in ("moderator", "customer-cf", "customer-cg", "customer-ch"):
+            await db_async.execute(
+                update(User)
+                .where(User.email == demo.email_for(key))
+                .values(username=f"demo_{key}")
+            )
+        await db_async.commit()
+    names = set(await db_async.scalars(select(User.username)))
+    assert ("demo_customer-cf" in names) is old_names
+
+    await bookings.check(db_async)
+    result = await load(db_async)
+
+    assert (result.created, result.skipped) == ([], [])
+    assert set(await db_async.scalars(select(User.username))) == names
+
+
+async def test_a_demo_account_with_another_username_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    await load(db_async)
+    await db_async.execute(
+        update(User)
+        .where(User.email == demo.email_for("moderator"))
+        .values(username="demo_mod")
+    )
+    await db_async.commit()
+    with pytest.raises(common.SampleSeedRefusedError, match="demo-moderator@"):
+        await bookings.check(db_async)
+
+
+@pytest.mark.parametrize(
+    ("slug", "name"),
+    [
+        (demo.ORGANISER_SLUG, demo.ORGANISER_NAME),
+        (demo.PENDING_ORGANISER_SLUG, demo.PENDING_ORGANISER_NAME),
+    ],
+)
+async def test_an_organiser_of_somebody_else_gets_nothing(
+    db_async: AsyncSession, slug: str, name: str
+) -> None:
+    tester = await make_user(db_async)
+    organiser = await create_organiser(db_async, tester, name=name, slug=slug, bio="")
+    await db_async.commit()
+    apps = select(OrganisationApp.app_key).where(
+        OrganisationApp.organisation_id == organiser.organisation_id
+    )
+    before = set(await db_async.scalars(apps))
+
+    with pytest.raises(common.SampleSeedRefusedError, match=name):
+        await bookings.check(db_async)
+    with pytest.raises(demo.DemoSeedRefusedError, match=name):
+        await demo.seed_demo(db_async)
+
+    assert set(await db_async.scalars(apps)) == before
+    verified = select(PlatformOrganisation.verified_at).where(
+        PlatformOrganisation.id == organiser.organisation_id
+    )
+    assert await db_async.scalar(verified) is None
+    assert await db_async.get(PlatformOrganisation, demo.STUDIO_ID) is None
+
+
+async def test_an_ended_event_without_orders_stops_nothing(
+    db_async: AsyncSession,
+) -> None:
+    """An older version of the script broke off before the orders."""
+    await load(db_async)
+    await move_back(db_async)
+    await db_async.execute(delete(Ticket))
+    await db_async.execute(delete(OrderItem))
+    await db_async.execute(delete(Order))
+    await db_async.commit()
+
+    first = await load(db_async)
+    assert first.skipped == []
+    assert await count(db_async, Order) == len(demo.ORDERS)
+    second = await load(db_async)
+    assert (second.created, second.skipped) == ([], [])
+
+
+async def test_events_that_were_taken_down_are_replaced(
+    db_async: AsyncSession,
+) -> None:
+    await load(db_async)
+    await db_async.execute(update(Listing).values(status="cancelled"))
+    await db_async.commit()
+    result = await load(db_async)
+    assert result.skipped == []
+    published = select(func.count()).where(Listing.status == "published")
+    assert await db_async.scalar(published) == len(demo.LISTINGS)
+
+
+async def test_a_testers_booking_does_not_count_as_one_of_the_demos(
+    db_async: AsyncSession,
+) -> None:
+    await load(db_async)
+    await move_back(db_async)
+    svc, provider = (
+        await db_async.execute(
+            select(Booking.service_id, Booking.provider_id).where(
+                Booking.notes == f"{demo.NOTE_PREFIX}confirmed-2"
+            )
+        )
+    ).one()
+    now = utc_now()
+    await studio.create_booking(
+        db_async,
+        demo.STUDIO_ID,
+        BookingStudioCreate(
+            service_id=svc,
+            provider_id=provider,
+            starts_at=demo.at(now, 20, 14, demo.PROVIDERS[1][1]),
+            customer_name="A Tester",
+            customer_email="tester@example.com",
+            notes=f"{demo.NOTE_PREFIX}mine",
+        ),
+        actor_user_id=None,
+        now=now,
+    )
+    await db_async.commit()
+    await load(db_async)
+    assert await count(db_async, Booking) == 2 * len(demo.BOOKINGS) + 1
+
+
+@pytest.mark.parametrize("app_key", ["events", "payments"])
+async def test_what_a_tester_switched_off_is_skipped(
+    db_async: AsyncSession, app_key: str
+) -> None:
+    await load(db_async)
+    await move_back(db_async)
+    organisation_id = await db_async.scalar(
+        select(Organiser.organisation_id).where(Organiser.slug == demo.ORGANISER_SLUG)
+    )
+    assert organisation_id is not None
+    for owner in (organisation_id, demo.STUDIO_ID):
+        await organisations.set_app_enabled(
+            db_async, organisation_id=owner, app_key=app_key, enabled=False
+        )
+    await db_async.commit()
+    before = await count(db_async, Listing)
+
+    result = await load(db_async)
+
+    [events] = [line for line in result.skipped if line.startswith("events:")]
+    assert app_key in events
+    assert await count(db_async, Listing) == before
+    assert await count(db_async, Booking) == 2 * len(demo.BOOKINGS)
+    without = [line for line in result.skipped if "without its deposit" in line]
+    assert len(without) == (app_key == "payments")
+
+
+async def test_a_studio_that_collects_deposits_itself_is_no_error(
+    db_async: AsyncSession,
+) -> None:
+    await load(db_async)
+    await move_back(db_async)
+    await db_async.execute(update(BookingProfile).values(deposit_collection="business"))
+    await db_async.commit()
+    result = await load(db_async)
+    [line] = result.skipped
+    assert "without its deposit" in line
+    assert await count(db_async, Booking) == 2 * len(demo.BOOKINGS)
 
 
 async def test_an_account_of_somebody_else_is_refused(db_async: AsyncSession) -> None:

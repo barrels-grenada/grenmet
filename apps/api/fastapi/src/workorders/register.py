@@ -34,11 +34,12 @@ DOMAIN = Domain(
     ),
     schemas=("workorders",),
     model_modules=("src.workorders.models",),
-    registrations=("src.workorders.audit",),
+    registrations=("src.workorders.audit", "src.workorders.holds"),
     account_deletion=("src.workorders.account_deletion:on_account_deleted",),
     upload_references=(
         "src.workorders.models:WorkOrderLine.file_id",
         "src.workorders.models:WorkOrderLine.source_file_id",
+        "src.workorders.models:WorkOrderLine.hidden_file_id",
     ),
     worker_modules=("src.workorders.outbox_handlers", "src.workorders.photos"),
     jobs=(WorkerJob("src.workorders.jobs:generate_work_orders", cron={"minute": {5}}),),

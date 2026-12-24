@@ -420,6 +420,8 @@ async def test_a_manager_hides_a_line_and_its_photo_even_when_closed(
             json={"version": row["version"]},
         )
     )
+    read = f"/api/v1/storage/files/{file_id}"
+    assert (await async_client.get(read, headers=officer)).status_code == 200
     reason = {"reason": "Names a visitor"}
     for line in noted["lines"]:
         hide = f"{url}/lines/{line['id']}/hide"
@@ -437,6 +439,16 @@ async def test_a_manager_hides_a_line_and_its_photo_even_when_closed(
         assert line["hidden_at"]
         assert line["hidden_by"] == str(w.manager.id)
         assert line["hidden_reason"] == "Names a visitor"
+    for reader in (officer, w.headers()):
+        assert (await async_client.get(read, headers=reader)).status_code == 404
+    other = await create(async_client, w, "orders", **ORDER)
+    attached = await post(
+        async_client,
+        f"{API}/orders/{other['id']}/attachments",
+        headers=officer,
+        json={"file_id": str(file_id)},
+    )
+    assert attached.status_code == 409
     # The first press replayed: it must not bring the words back.
     replay = await post(
         async_client,

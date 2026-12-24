@@ -251,6 +251,7 @@ class WorkOrderLine(WorkOrderRow, Base):
         sa.Index("wo_line_org_idx", "organisation_id"),
         sa.Index("wo_line_file_idx", "file_id"),
         sa.Index("wo_line_source_file_idx", "source_file_id"),
+        sa.Index("wo_line_hidden_file_idx", "hidden_file_id"),
         {"schema": SCHEMA},
     )
     order_id: Mapped[str] = mapped_column(sa.ForeignKey("workorders.work_order.id"))
@@ -266,6 +267,8 @@ class WorkOrderLine(WorkOrderRow, Base):
     hidden_by: Mapped[uuid.UUID | None]
     hidden_at: Mapped[datetime | None]
     hidden_reason: Mapped[str | None] = mapped_column(sa.String(500))
+    #: The photo the line had (``holds``).
+    hidden_file_id: Mapped[uuid.UUID | None]
 
 
 class WorkOrderEvent(WorkOrderRow, Base):

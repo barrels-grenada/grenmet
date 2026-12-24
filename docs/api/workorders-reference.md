@@ -93,7 +93,8 @@ The organisation audit retains actor ids and status changes, excluding free text
   not raise it.
 - POST `/lines/{line_id}/hide` with `reason` empties a line and detaches its
   photo, on a locked order too. It cannot be undone. The stored text stays in the
-  database and the photo in storage. No route returns them through the order.
+  database and the photo in storage. No route returns them through the order,
+  and `GET /storage/files/{file_id}` answers 404 for that photo.
 - Complete a private `workorder-photo` upload for app `workorders` through
   [storage](contracts.md#operations-photos-and-record-links-adr-0067). POST its
   `file_id` to `/attachments`. Up to 50 distinct photos are allowed per order.

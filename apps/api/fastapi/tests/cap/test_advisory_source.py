@@ -328,7 +328,11 @@ async def test_parts_are_one_entry_only_when_everything_they_say_is_the_same(
 
 @pytest.mark.parametrize(
     ("certainty", "product", "expected"),
-    [("Likely", "Watch", 1), ("Observed", "Watch", 2), ("Likely", "Warning", 2)],
+    [
+        ("Likely", "Watch", [("Likely", "Watch")]),
+        ("Observed", "Watch", [("Likely", "Watch"), ("Observed", "Watch")]),
+        ("Likely", "Warning", [("Likely", "Watch"), ("Likely", "Warning")]),
+    ],
     ids=["the same", "another certainty", "another product"],
 )
 async def test_parts_with_another_certainty_or_product_are_two_entries(
@@ -345,9 +349,9 @@ async def test_parts_with_another_certainty_or_product_are_two_entries(
         )
 
     monkeypatch.setattr(public_queries, "public_latest_active", latest)
-    assert (
-        len((await advisory_source.active_warnings(SESSION, NOW)).warnings) == expected
-    )
+    found = await advisory_source.active_warnings(SESSION, NOW)
+    told = [(w.certainty, w.parameters["GMS:product"]) for w in found.warnings]
+    assert told == expected
 
 
 async def test_a_part_in_effect_whose_weather_starts_later_is_an_entry(monkeypatch):

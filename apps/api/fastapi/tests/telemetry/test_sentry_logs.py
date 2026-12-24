@@ -1,11 +1,38 @@
-"""Sentry Logs carry where and how severe, never the values a log call formatted in."""
+"""What a real Sentry client sends: logs without values, and no headers to others."""
 
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 
+import httpx
+import sentry_sdk
+from sentry_sdk.envelope import Envelope
 from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.transport import Transport
 
 from src.telemetry import LOG_BODY_LIMIT, scrub_sentry_log, sentry_options
+
+
+@contextmanager
+def _sentry_on(transport: type[Transport]) -> Iterator[None]:
+    """A real client with our options; the client from before is back afterwards.
+
+    Another ``init()`` at the end would leave a client whose integrations change the
+    requests of later tests.
+    """
+    scope = sentry_sdk.get_global_scope()
+    before = scope.client
+    sentry_sdk.init(
+        dsn="https://key@o0.ingest.sentry.io/0",
+        transport=transport,
+        **sentry_options(),
+    )
+    try:
+        yield
+    finally:
+        scope.client.close()
+        scope.set_client(before)
 
 
 def _log(body: str, **attributes: object) -> dict[str, object]:
@@ -124,10 +151,6 @@ def test_logs_can_be_switched_off(monkeypatch):
 
 def test_a_real_warning_reaches_the_transport_scrubbed_and_info_does_not():
     """End to end through the SDK: level threshold, hook and envelope."""
-    import sentry_sdk
-    from sentry_sdk.envelope import Envelope
-    from sentry_sdk.transport import Transport
-
     sent: list[dict[str, object]] = []
 
     class Capture(Transport):
@@ -136,24 +159,35 @@ def test_a_real_warning_reaches_the_transport_scrubbed_and_info_does_not():
                 if item.type == "log":
                     sent.extend(item.payload.json["items"])
 
-    scope = sentry_sdk.get_global_scope()
-    client_before = scope.client
-    sentry_sdk.init(
-        dsn="https://key@o0.ingest.sentry.io/0",
-        transport=Capture,
-        **sentry_options(),
-    )
-    try:
+    before = sentry_sdk.get_global_scope().client
+    with _sentry_on(Capture):
         logger = logging.getLogger("tests.sentry_logs")
         logger.setLevel(logging.INFO)
         logger.info("Routine note for %s", "pat@example.com")
         logger.warning("Invite for %s failed after %d tries", "pat@example.com", 3)
         sentry_sdk.flush()
-    finally:
-        sentry_sdk.get_client().close()
-        # Another init() would leave a client whose integrations add headers to the
-        # requests of later tests.
-        scope.set_client(client_before)
     bodies = [item["body"] for item in sent]
     assert bodies == ["Invite for <text> failed after 3 tries"]
     assert "pat@example.com" not in json.dumps(sent)
+    assert sentry_sdk.get_global_scope().client is before
+
+
+async def test_requests_to_other_services_carry_no_trace_headers():
+    class Nowhere(Transport):
+        def capture_envelope(self, envelope: Envelope) -> None:
+            pass
+
+    requests: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200)
+
+    before = sentry_sdk.get_global_scope().client
+    with _sentry_on(Nowhere), sentry_sdk.start_transaction(name="test"):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            await client.get("https://service.example/hook")
+    [request] = requests
+    assert "sentry-trace" not in request.headers
+    assert "baggage" not in request.headers
+    assert sentry_sdk.get_global_scope().client is before

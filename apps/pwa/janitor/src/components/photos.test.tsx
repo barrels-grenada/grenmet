@@ -12,12 +12,7 @@ import { CleanerWork } from "@/components/cleaner-work";
 import { MAX_WAITING_PHOTOS, memoryPhotos } from "@/lib/photo-store";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
-import {
-  clearOthersWork,
-  clearWorkOf,
-  workSender,
-  workStore,
-} from "@/lib/work-queue";
+import { deleteJobs, workSender, workStore } from "@/lib/work-queue";
 import type { Handler } from "@/test/janitor-fetch";
 import {
   countCalls,
@@ -376,7 +371,7 @@ describe("photo proof", () => {
     expect(queue.list()).toEqual([]);
   });
 
-  it("deletes a person's waiting photos with their queue, and only theirs", async () => {
+  it("deletes the photos of the counted jobs, and no others", async () => {
     const photos = memoryPhotos();
     await photos.put({
       blob: new Blob(["x"]),
@@ -391,11 +386,39 @@ describe("photo proof", () => {
       storedAt: "2026-12-10T10:00:00Z",
     });
     const left = async () => (await photos.all()).map((photo) => photo.id);
-    clearWorkOf("nobody", undefined, photos);
-    clearWorkOf(OWNER, undefined, photos);
+    const storedAt = new Date().toISOString();
+    const jobOf = (blobId: string, ownerId: string) => ({
+      key: `job-${blobId}`,
+      kind: "photo",
+      ownerId,
+      payload: {
+        areaName: "Lobby",
+        blobId,
+        organisationId: "org",
+        target: { id: "v", kind: "visit" },
+        type: "photo",
+      },
+      status: "pending",
+      storedAt,
+    });
+    window.localStorage.setItem(
+      `janitor.work.${OWNER}`,
+      JSON.stringify([jobOf("a", OWNER)])
+    );
+    window.localStorage.setItem(
+      "janitor.work.someone-else",
+      JSON.stringify([jobOf("b", "someone-else")])
+    );
+    deleteJobs(
+      [{ key: "job-a", ownerId: OWNER, refused: false }],
+      undefined,
+      photos
+    );
     await waitFor(async () => expect(await left()).toEqual(["b"]));
-    clearOthersWork(OWNER, undefined, photos);
-    await waitFor(async () => expect(await left()).toEqual([]));
+    expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toBeNull();
+    expect(window.localStorage.getItem("janitor.work.someone-else")).toContain(
+      "job-b"
+    );
   });
 });
 

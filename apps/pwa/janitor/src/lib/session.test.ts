@@ -139,7 +139,7 @@ describe("JanitorSession refresh", () => {
       session.call(async () => {
         runs += 1;
         // While the first request is pending, one cleaner leaves and another arrives.
-        await session.signOut();
+        await session.signOut(session.person()?.id ?? null);
         session.adopt(
           parseLogin(
             loginBody({ sessionToken: "second", accessToken: "access-second" })
@@ -212,7 +212,7 @@ describe("JanitorSession sign-out", () => {
     session.adopt(parseLogin(loginBody({ sessionToken: "bye" })));
     const spy = routeFetch({ [LOGOUT]: () => json(500, {}) });
 
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
 
     expect(countCalls(spy, LOGOUT)).toBe(1);
     expect(session.hasSession()).toBe(false);
@@ -227,10 +227,10 @@ describe("JanitorSession sign-out", () => {
     const session = sessionWith(storage);
     session.adopt(parseLogin(loginBody({ sessionToken: "one" })));
     routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
     expect(session.needsFreshCredential()).toBe(true);
 
-    session.adopt(parseLogin(loginBody({ sessionToken: "two" })));
+    await session.takeOver(parseLogin(loginBody({ sessionToken: "two" })));
     expect(session.needsFreshCredential()).toBe(false);
   });
 
@@ -328,7 +328,7 @@ describe("JanitorSession with storage that refuses a write", () => {
     const session = sessionWith(storage);
     session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
     routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
     // The next sign-in cannot be stored (quota or a refusing browser).
     storage.setItem = () => {
       throw new Error("quota");
@@ -342,5 +342,176 @@ describe("JanitorSession with storage that refuses a write", () => {
 
     expect(countCalls(spy, REFRESH)).toBe(1);
     expect(session.hasSession()).toBe(true);
+  });
+});
+
+describe("JanitorSession taking over from a session already on the phone", () => {
+  const SECOND_ID = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+
+  /** Answers a refresh with `next` and lists the tokens a logout named. */
+  function server(next: Parameters<typeof loginBody>[0]) {
+    const ended: string[] = [];
+    routeFetch({
+      [LOGOUT]: async (request) => {
+        const body = (await request.json()) as { session_token: string };
+        ended.push(body.session_token);
+        return json(200, { message: "ok" });
+      },
+      [REFRESH]: () => json(200, loginBody(next)),
+    });
+    return ended;
+  }
+
+  it("ends the stored session on the server, not a copy this window read earlier", async () => {
+    const storage = fakeStorage();
+    storage.setItem(SESSION_STORAGE_KEY, "s-1");
+    const session = sessionWith(storage);
+    // The first person's window renewed while this one was signing in.
+    storage.setItem(SESSION_STORAGE_KEY, "s-2");
+    const ended = server({});
+
+    await session.takeOver(
+      parseLogin(loginBody({ sessionToken: "s-9", userId: SECOND_ID }))
+    );
+
+    expect(ended).toEqual(["s-2"]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-9");
+  });
+
+  it("ends nothing when no session was stored", async () => {
+    const storage = fakeStorage();
+    const ended = server({});
+    await sessionWith(storage).takeOver(
+      parseLogin(loginBody({ sessionToken: "s-9" }))
+    );
+    expect(ended).toEqual([]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-9");
+  });
+
+  it("leaves the first window signed in when both sign-ins are the same person", async () => {
+    const storage = fakeStorage();
+    const first = sessionWith(storage);
+    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const reasons: EndReason[] = [];
+    first.onEnded((reason) => reasons.push(reason));
+    const ended = server({ accessToken: "access-3", sessionToken: "s-10" });
+
+    await sessionWith(storage).takeOver(
+      parseLogin(loginBody({ sessionToken: "s-9" }))
+    );
+    await first.refresh(null);
+
+    expect(ended).toEqual(["s-1"]);
+    expect(reasons).toEqual([]);
+    expect(first.authorisation()).toEqual({ Authorization: "Bearer access-3" });
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-10");
+  });
+});
+
+describe("JanitorSession after another person signed in", () => {
+  const OTHER = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+  const theirs = (sessionToken: string) =>
+    loginBody({
+      accessToken: "access-other",
+      email: "second@example.test",
+      sessionToken,
+      userId: OTHER,
+    });
+
+  /** The first person's window; the second one's sign-in is stored since. */
+  function replaced() {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    const login = parseLogin(loginBody({ sessionToken: "s-1" }));
+    session.adopt(login);
+    storage.setItem(SESSION_STORAGE_KEY, "s-other");
+    return { first: login.user.id, session, storage };
+  }
+
+  it("signs nobody out when it cannot ask who is here", async () => {
+    const { first, session, storage } = replaced();
+    routeFetch({ [REFRESH]: () => Promise.reject(new TypeError("offline")) });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("not-checked");
+    expect(sure).not.toHaveBeenCalled();
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other");
+  });
+
+  it("asks again when another sign-in lands while a sign-out asks who is here", async () => {
+    const { first, session, storage } = replaced();
+    const ended: unknown[] = [];
+    const answers = [
+      () => {
+        // No Web Locks here: another window stores its sign-in meanwhile.
+        storage.setItem(SESSION_STORAGE_KEY, "s-third");
+        return loginBody({ sessionToken: "s-late" });
+      },
+      () => theirs("s-third-2"),
+    ];
+    routeFetch({
+      [LOGOUT]: async (request) => {
+        ended.push(await request.json());
+        return json(200, {});
+      },
+      [REFRESH]: () => json(200, answers.shift()?.()),
+    });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("somebody-else");
+    expect(sure).not.toHaveBeenCalled();
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-third-2");
+    expect(ended).toEqual([{ session_token: "s-late" }]);
+  });
+
+  it("does not bring a session back that ended while a sign-out asks who is here", async () => {
+    const { first, session, storage } = replaced();
+    routeFetch({
+      [LOGOUT]: () => json(200, {}),
+      [REFRESH]: () => {
+        storage.removeItem(SESSION_STORAGE_KEY);
+        return json(200, loginBody({ sessionToken: "s-late" }));
+      },
+    });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("ended");
+    expect(sure).not.toHaveBeenCalled();
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+
+  it("names the new person when they take over while two calls are under way", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(
+      parseLogin(loginBody({ accessToken: "access-1", sessionToken: "s-1" }))
+    );
+    const told: unknown[] = [];
+    session.onReplaced((...what) => told.push(what));
+    session.onEnded((...what) => told.push(what));
+    const answers = [
+      loginBody({ accessToken: "access-2", sessionToken: "s-2" }),
+      theirs("s-other-2"),
+    ];
+    routeFetch({ [REFRESH]: () => json(200, answers.shift()) });
+    const run = vi.fn(async () => {
+      // Two calls at once: the other one renews first. Then somebody takes over,
+      // which ends both access tokens.
+      if (run.mock.calls.length === 1) {
+        await session.refresh("access-1");
+        storage.setItem(SESSION_STORAGE_KEY, "s-other");
+      }
+      throw Object.assign(new Error("401"), {
+        data: {},
+        name: "ResponseError",
+        response: new Response(null, { status: 401 }),
+        status: 401,
+      });
+    });
+    await expect(session.call(run)).rejects.toThrow();
+    expect(told).toEqual([
+      [
+        expect.objectContaining({ id: OTHER }),
+        expect.objectContaining({ email: "cleaner@example.test" }),
+      ],
+    ]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other-2");
   });
 });

@@ -53,17 +53,12 @@ describe("ForecastReading", () => {
     const { container } = render(
       <ForecastReading kind="evening" values={values} />
     );
-    expect(container.querySelector("p")?.textContent).toBe(values.summary);
     expect(texts(container, "section:first-child > dl dd")).toEqual([
-      `${values.maxTemperature}\u00a0°C`,
-      `${values.minTemperature}\u00a0°C`,
-      values.rainChance,
-      values.wind,
       values.seaState,
-      values.highTides,
-      values.lowTides,
-      values.sunrise,
-      values.sunset,
+      "5:18 a.m. and 5:32 p.m.",
+      "11:01 a.m. and 11:46 p.m.",
+      "6:18 a.m.",
+      "5:49 p.m.",
     ]);
     const rows = container.querySelectorAll("tbody tr");
     const cards = container.querySelectorAll("li");
@@ -141,7 +136,7 @@ describe("ForecastReading", () => {
     }
   );
 
-  it("shows the reading at noon of a midday issue before what is expected", () => {
+  it("shows the reading at noon and leaves the maximum to the top of the report", () => {
     const { container } = render(
       <ForecastReading
         kind="midday"
@@ -151,8 +146,6 @@ describe("ForecastReading", () => {
     expect(texts(container, "dl dt, dl dd")).toEqual([
       "Midday temperature at MBIA",
       "29.4\u00a0°C",
-      "Maximum temperature",
-      "31\u00a0°C",
     ]);
   });
 
@@ -178,9 +171,9 @@ describe("ForecastReading", () => {
     );
     expect(texts(container, "dl dt, dl dd")).toEqual([
       "Sunset today",
-      "17:52",
+      "5:52 p.m.",
       "Sunrise tomorrow",
-      "06:27",
+      "6:27 a.m.",
     ]);
   });
 

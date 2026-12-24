@@ -7,7 +7,7 @@ action permission scoped to that subject, and anyone named on its approval chain
 
 import uuid
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import registry
@@ -40,7 +40,7 @@ from .models import (
     UserAddress,
     UserProfile,
 )
-from .organisations import permitted_departments
+from .organisations import permitted_departments, works_where_filed
 from .parking.models import ParkingPermit
 from .payroll.models import (
     DeductionType,
@@ -106,16 +106,35 @@ async def _named_on_current_approval(
 
     Earlier rounds do not count, and a name is not a grant: the approval's detail page
     decides. It must be this form's own approval, matched as a decision matches it
-    (``workflow/finalize.py``)."""
+    (``workflow/finalize.py``). A form that is being written again is its author's: the
+    approval that returned it opens nothing until it is sent."""
     from .workflow.service import read_workflow_instance_details
 
     entity_type = APPROVAL_ENTITY_TYPES.get(type(record))
-    if entity_type is None:
+    if entity_type is None or getattr(record, "status", None) in EDITABLE_STATUSES:
         return False
     record_id, department_id, approval_id = (
         getattr(record, attr)
         for attr in ("id", "department_id", "workflow_instance_id")
     )
+    its_own = and_(
+        WorkflowInstance.entity_type == entity_type,
+        WorkflowInstance.entity_id == record_id,
+    )
+    if isinstance(record, AttendanceRecord):
+        # An approved correction leaves the attendance pointing to its approval.
+        its_own = or_(
+            its_own,
+            and_(
+                WorkflowInstance.entity_type == "attendance_correction",
+                WorkflowInstance.entity_id.in_(
+                    select(AttendanceCorrection.id).where(
+                        AttendanceCorrection.attendance_id == record_id,
+                        AttendanceCorrection.workflow_instance_id == approval_id,
+                    )
+                ),
+            ),
+        )
     named = await session.scalar(
         select(WorkflowStepInstance.id)
         .join(
@@ -124,8 +143,7 @@ async def _named_on_current_approval(
         )
         .where(
             WorkflowInstance.id == approval_id,
-            WorkflowInstance.entity_type == entity_type,
-            WorkflowInstance.entity_id == record_id,
+            its_own,
             WorkflowInstance.department_id == department_id,
             or_(
                 WorkflowStepInstance.approver_user_id == actor.id,
@@ -494,14 +512,25 @@ def register() -> None:
         sensitive=("comments",),
     )
 
-    registry.register_entity(
-        "parking_permit",
-        _owned(
-            ParkingPermit,
-            ("user_id", "submitted_by_user_id"),
-            ("parking.permit.read.department",),
-        ),
+    permit_check = _owned(
+        ParkingPermit,
+        ("user_id", "submitted_by_user_id"),
+        ("parking.permit.read.department",),
     )
+
+    # Filed for somebody else: as long as it is in the filer's own list.
+    async def _permit(session: AsyncSession, actor: User, entity_id: str) -> bool:
+        left_the_list = await session.scalar(
+            select(ParkingPermit.id).where(
+                ParkingPermit.id == parse_uuid(entity_id),
+                ParkingPermit.submitted_by_user_id == actor.id,
+                ParkingPermit.user_id != actor.id,
+                not_(works_where_filed(actor, ParkingPermit.department_id)),
+            )
+        )
+        return left_the_list is None and await permit_check(session, actor, entity_id)
+
+    registry.register_entity("parking_permit", _permit)
     registry.track(
         ParkingPermit,
         record_type="parking_permit",

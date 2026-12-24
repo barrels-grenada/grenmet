@@ -59,6 +59,14 @@ describe("<AerodromeReports>", () => {
     expect(screen.getByText(METAR_TEXT)).toBeTruthy();
   });
 
+  it("calls the TAF issued, not verified", () => {
+    const { container } = render(
+      <AerodromeReports now={NOW} weather={weather()} />
+    );
+    expect(container).toHaveTextContent("Status: Issued by GMS");
+    expect(container).not.toHaveTextContent("Verified");
+  });
+
   it("hides the card but keeps the reports when the summary is null", () => {
     render(<AerodromeReports now={NOW} weather={weather({ summary: null })} />);
     expect(screen.queryByText(SUMMARY_LABEL)).toBeNull();

@@ -44,6 +44,7 @@ const API_MESSAGES = [
   "info[1].area[2] circle centre is outside latitude ±90 or longitude ±180",
   "info[1].area[2] circle radius must not be negative",
   "info[1].area[2] geometry has a coordinate outside latitude ±90 or longitude ±180",
+  "The warning it replaces ends when this Update is published. Until 2026-11-01T22:00Z neither of them is in effect.",
   "A warning with the same event, headline and areas (urn:grenmet:cap:1) was published at 02:05 UTC. Issue an Update of it instead of a new warning, unless this is a separate hazard.",
 ];
 const SENTENCE = /^[A-Z].*[.)]$/u;

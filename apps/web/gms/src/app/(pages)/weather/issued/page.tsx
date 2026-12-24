@@ -6,6 +6,8 @@ import {
 } from "@/components/pages/published-products";
 export const metadata = {
   title: "Issued forecasts",
+  description:
+    "Every forecast, outlook and bulletin issued by the Grenada Meteorological Service, to read online or download as a PDF.",
   alternates: {
     types: { "application/rss+xml": "/weather/issued/feed.xml" },
   },

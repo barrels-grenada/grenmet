@@ -19,9 +19,9 @@ import {
  */
 
 const HOUR_MS = 3_600_000;
-export const VALIDITY_MS = 24 * HOUR_MS;
+const VALIDITY_MS = 24 * HOUR_MS;
 export const START_HOURS = [0, 6, 12, 18] as const;
-export const MAX_START_AHEAD_MS = 24 * HOUR_MS;
+const MAX_START_AHEAD_MS = 24 * HOUR_MS;
 export const MAX_CHANGES = 12;
 
 export const TAF_READ_KEY = "aviationmet.tafs.read";
@@ -131,7 +131,9 @@ export type TafMode = { kind: "new" } | { kind: "amend"; original: TafPublic };
 
 const ICAO = /^[A-Z]{4}$/u;
 const DIGITS = /^\d+$/u;
-const WEATHER = /^[-+]?[A-Z]{2,8}$/u;
+/** The weather groups the API accepts (`_is_weather` in aviationmet's schemas_taf.py). */
+const WEATHER =
+  /^(?=[-+]?[A-Z]{2,8}$)(?:NS[WC]|VCSH|(?:[-+]|VC)?(?:TS|(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:(?:DZ|RA|SN|SG|PL|GR|GS|UP)+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)))$/u;
 const SPLIT = /[\s,]+/u;
 const CLOUD = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/u;
 
@@ -340,6 +342,49 @@ function windowErrors(
   return out;
 }
 
+function hourOf(time: Date): Date {
+  return new Date(Math.floor(time.getTime() / HOUR_MS) * HOUR_MS);
+}
+
+/** A time that is not given has its own message. */
+function isWholeHour(time: Date | null): boolean {
+  return time === null || time.getTime() % HOUR_MS === 0;
+}
+
+interface ChangeTimes {
+  end: Date | null;
+  from: Date | null;
+  /** The text of a TEMPO, BECMG or PROB gives hours only; an FM gives minutes. */
+  hoursOnly: boolean;
+  start: Date | null;
+  to: Date | null;
+}
+
+function fromTimeError(times: ChangeTimes): string | null {
+  const { end, from, hoursOnly, start, to } = times;
+  if (!start) return "Give the start time in UTC";
+  if (hoursOnly && !(isWholeHour(start) && isWholeHour(end))) {
+    return "TEMPO, BECMG and PROB times are whole hours";
+  }
+  if (!(from && to)) return null;
+  // A group may begin in the hour the TAF begins: an amendment begins now, not on
+  // the hour.
+  const earliest = hoursOnly ? hourOf(from) : from;
+  if (start < earliest || start >= to || (end ?? start) > to) {
+    return "A change group must lie inside the TAF's validity";
+  }
+  return null;
+}
+
+function toTimeError(times: ChangeTimes, given: boolean): string | null {
+  const { end, hoursOnly, start } = times;
+  if (!hoursOnly) return given ? "FM has a start time only" : null;
+  if (end === null || (start && end <= start)) {
+    return "A change group needs an end time after its start";
+  }
+  return null;
+}
+
 function changeErrors(
   change: ChangeValues,
   from: Date | null,
@@ -349,20 +394,11 @@ function changeErrors(
   const errors = { ...result.errors };
   const start = parseUtcInput(change.fromTime);
   const end = change.toTime === "" ? null : parseUtcInput(change.toTime);
-  if (!start) errors.fromTime = "Give the start time in UTC";
-  if (change.indicator === "FM") {
-    if (change.toTime !== "") errors.toTime = "FM has a start time only";
-  } else if (end === null) {
-    errors.toTime = "A change group needs an end time after its start";
-  } else if (start && end <= start) {
-    errors.toTime = "A change group needs an end time after its start";
-  }
-  if (start && from && to) {
-    const last = end ?? start;
-    if (start < from || last > to) {
-      errors.fromTime = "A change group must lie inside the TAF's validity";
-    }
-  }
+  const times = { end, from, hoursOnly: change.indicator !== "FM", start, to };
+  const fromTime = fromTimeError(times);
+  const toTime = toTimeError(times, change.toTime !== "");
+  if (fromTime) errors.fromTime = fromTime;
+  if (toTime) errors.toTime = toTime;
   if (Object.keys(errors).length > 0 || !(start && result.group)) {
     return { errors };
   }
@@ -523,38 +559,108 @@ export function issueRule(
   return { allowed: true };
 }
 
-function open(taf: TafPublic, now: Date): boolean {
-  return (
-    taf.status === "issued" &&
-    taf.message_type !== "CNL" &&
-    new Date(taf.valid_to) > now
-  );
+/** Where a TAF stands. The API says it (`taf_in_force.py`); the desk works out nothing. */
+export type TafPlace = NonNullable<TafPublic["place"]>;
+/** Null: not known, so no TAF is called in force and none can be amended or cancelled. */
+export type TafPlaces = ReadonlyMap<string, TafPlace> | null;
+
+/** A TAF begins or ends at a full hour, whether or not the desk was read since. */
+const PLACE_HOLDS_MS = 2 * 60_000;
+
+/** The places in a reading: `current` holds every TAF that is in force, next or cancelled. */
+export function placesIn(
+  current: TafPublic[],
+  others: TafPublic[],
+  readAt: number,
+  now: Date
+): TafPlaces {
+  if (now.getTime() - readAt > PLACE_HOLDS_MS) return null;
+  // During a release the page can be newer than the API.
+  if (current.some((taf) => taf.place === undefined)) return null;
+  const places = new Map<string, TafPlace>();
+  // The lists are not read in one moment, so the others only say what was replaced.
+  for (const { id, place } of others) {
+    if (place === "replaced") places.set(id, place);
+  }
+  for (const { id, place } of current) {
+    if (place) places.set(id, place);
+  }
+  return places;
 }
 
-/** Only an issued TAF or AMD that has not ended can be amended. */
-export function amendRule(taf: TafPublic, now: Date): boolean {
-  return open(taf, now);
+/** A TAF or AMD that is in force or will be. Only that one can be cancelled. */
+export function cancelRule(taf: TafPublic, places: TafPlaces): boolean {
+  const place = places?.get(taf.id);
+  return taf.status === "issued" && (place === "in_force" || place === "next");
 }
 
-/** Only an issued TAF or AMD that has not ended can be cancelled. */
-export function cancelRule(taf: TafPublic, now: Date): boolean {
-  return open(taf, now);
+/**
+ * It can be amended too. So can a cancelled TAF while its cancellation counts, or the
+ * aerodrome would have none until the next routine TAF.
+ */
+export function amendRule(taf: TafPublic, places: TafPlaces): boolean {
+  if (taf.status !== "cancelled") return cancelRule(taf, places);
+  return places?.get(taf.id) === "cancelled";
+}
+
+/** Why a TAF that could be amended or cancelled no longer can. */
+export function notStandingReason(taf: TafPublic, places: TafPlaces): string {
+  if (places === null) return "We cannot tell which TAF is in force.";
+  const place = places.get(taf.id);
+  if (taf.status === "cancelled" || place === "cancelled") {
+    return "This TAF was cancelled.";
+  }
+  if (taf.status === "superseded" || place === "replaced") {
+    return "A later TAF replaced this one.";
+  }
+  return "This TAF is no longer in force.";
+}
+
+/** Whether the lists say something else about a TAF than the page that shows it. */
+export function hasMoved(
+  shown: TafPublic,
+  listed: TafPublic | undefined
+): boolean {
+  const place = shown.place ?? null;
+  // Only a TAF that counts is always listed; an old one leaves the newest fifty.
+  if (!listed) return place !== null && place !== "replaced";
+  return listed.status !== shown.status || (listed.place ?? null) !== place;
 }
 
 export function canEditDraft(taf: TafPublic, me: string | null): boolean {
   return taf.status === "draft" && me !== null && taf.drafted_by === me;
 }
 
-export type TafSection = "waiting" | "issued" | "recent";
+/** A draft, or an amendment that can no longer be issued, also after its check. */
+export function canDiscard(
+  taf: TafPublic & { overtaken?: boolean },
+  me: string | null
+): boolean {
+  if (canEditDraft(taf, me)) return true;
+  const stranded = taf.status === "checked" && taf.overtaken === true;
+  return stranded && me !== null && taf.drafted_by === me;
+}
 
-export function sectionOf(taf: TafPublic, now: Date): TafSection {
+export type TafSection = "waiting" | "issued" | "upcoming" | "recent";
+
+export function sectionOf(
+  taf: TafPublic,
+  now: Date,
+  places: TafPlaces
+): TafSection {
   if (taf.status === "draft" || taf.status === "checked") {
     return new Date(taf.valid_to) > now ? "waiting" : "recent";
   }
-  return open(taf, now) ? "issued" : "recent";
+  if (!cancelRule(taf, places)) return "recent";
+  return places?.get(taf.id) === "next" ? "upcoming" : "issued";
 }
 
-export function statusLabel(taf: TafPublic, now: Date): string {
+export function statusLabel(
+  taf: TafPublic,
+  now: Date,
+  place?: TafPlace
+): string {
+  if (place === "replaced") return "Replaced by a later TAF";
   switch (taf.status) {
     case "draft":
       return "Draft, waiting for a check";
@@ -583,6 +689,31 @@ export function leadTimeText(minutes: number | null): string {
     return `issued ${hoursMinutes(minutes)} late, after its validity began`;
   }
   return `issued ${hoursMinutes(minutes)} before validity`;
+}
+
+/**
+ * The lead time of an issued TAF, in words. An amendment of a running TAF begins at
+ * the moment it is drafted, so it is always issued after that: it is not late.
+ */
+export function issuedLeadText(taf: TafPublic): string {
+  const minutes = taf.lead_time_minutes;
+  if (taf.message_type === "AMD" && minutes !== null && minutes < 0) return "";
+  return leadTimeText(minutes);
+}
+
+/** The parts of a TAF that an amendment can change, in the words of the form. */
+const PART_WORDS: Record<string, string> = {
+  base: "base forecast",
+  changes: "change groups",
+  valid_from: "start of validity",
+  valid_to: "end of validity",
+};
+
+export function changedText(delta: NonNullable<TafPublic["delta"]>): string {
+  const parts = Object.values(delta).flat();
+  if (parts.length === 0) return "Nothing";
+  const text = parts.map((part) => PART_WORDS[part] ?? part).join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The lead time an issue made right now would record. */

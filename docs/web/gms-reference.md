@@ -165,8 +165,13 @@ src/app/
   `nav-sections.test.ts` fails if a built link has no route or a planned link is
   shadowed by one. Build the page, then drop `planned`.
   A built page whose product is not issued yet (its page says "Not yet available
-  from GMS") is marked `coming()` instead: it keeps its real route and shows a
-  "Coming" label in the menu, drawer, sitemap and section index (`isComing`).
+  from GMS") is marked `coming()` instead: it keeps its real route (`isComing`).
+  The helper name (`link`, `coming`, `planned`) is the only record of a page's
+  status, so a finished page moves by changing it to `link`. An unfinished page
+  is left out of the menu, the drawer, the section index pages and the footer
+  (`isUnfinishedPath`) and out of the HTML sitemap; no page announces it (owner,
+  23 Dec 2026). Its sentence (the fourth argument; no dates) says for the team
+  what it will hold. Site search and its address keep working.
   Moved or retired addresses go into `ROUTE_MOVES` (for example the product
   archive moves to `/weather/archive`, disaster management, construction, education
   and media move to `/about/…`, and `/alerts/marine`, `/alerts/advisories`,
@@ -178,7 +183,9 @@ src/app/
   also names the real warnings that it does not list ("Other warnings in effect",
   `AlertGroups` with `only`), with or without a list of its own. While another real
   warning is in effect an empty list says only "No warnings are listed under this
-  category", never that there is no warning for the hazard. A Cancel message with a
+  category", never that there is no warning for the hazard. A warning that starts later
+  (`later`) has its own list with its start, turns the calm colour grey and gives no level
+  or number: "1 alert starts later" stands in place of "No active alerts". A Cancel message with a
   text of its own has a page: grey, "Cancelled", its own instructions, the reason and
   a link to the warning; without a text its address opens the warning it cancels
   (`cancelledWarning`: the first it names, since it also names replaced messages). The text of a warning is chosen as the feed chooses it
@@ -214,7 +221,10 @@ src/app/
   lists may be incomplete (the notices sit together in one status region); the
   card ends with "Updated" and the outlook's `as_of` in Grenada time; an empty
   sector says "No alert or warning impacts published for this sector", never
-  "minimal". Nothing is typed in the CMS.
+  "minimal". With nothing published, the card says the sectors can plan as
+  normal only while a public forecast is in force (`hasForecastInForce`, the
+  desk briefing's rule); otherwise it says there are no alerts or warnings this week
+  and there is no current public forecast to show. Nothing is typed in the CMS.
   Tests: `placeholder-notice.test.tsx`, the "hero readings" block in
   `sky-hero-panels.test.tsx` and `data-sections.test.tsx` guard this.
 - **Home hero:** a card for the selected tab
@@ -223,9 +233,11 @@ src/app/
   stack card, tabs, panel and keep one height on every tab (`ByTab` stacks the
   panels); wider screens put the card on the left and the tabs over the panel
   on the right, as short as the selected tab (`ByTab fit`). Now card: "Now ·
-  station" (or "Last observed …" past two hours), temperature with today's
-  lowest and highest so far either side, sky (observer's words, else cloud),
-  feels like and wind with gusts, and a link to today's forecast. Day card:
+  station" (or "Last observed …" past two hours), temperature with the day's
+  lowest and highest so far either side (an older reading names its day), sky (observer's words, else cloud),
+  feels like and wind with gusts, one line when the lowest or highest is provisional
+  (its hour is not accepted yet) or still to come ("Highest today: first reading at
+  14:00"), and a link to today's forecast. Day card:
   date, on today the time of issue (day, date and time; marked when it is from
   another day or missing), low, high, chance of rain, sky, wind with gusts, the forecaster's
   sentence. Tabs: high, a filled sky icon (`sky-glyph.tsx`) on the line, rain
@@ -237,7 +249,9 @@ src/app/
   moon card, live posts, desk cards and the seven-day table on
   `/weather/sun-and-sky` use a.m./p.m. (`lib/clock.ts`). Day tabs keep the
   24-hour clock. Times use the body font. No UV, air quality or warnings here.
-  The table and the homepage use `sunTimes` for Point Salines. The table starts
+  The table and the homepage use `sunTimes` for Point Salines. The separate
+  `moonPhase` helper in `lib/sky.ts` follows the almanac's Grenada phase dates
+  and uses the marine form's names. The table starts
   on today's Grenada date at request time. The almanac API exists (`/api/v1/almanac/public/astronomy`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other hero tabs
   (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.
@@ -295,7 +309,7 @@ src/app/
 
 - **Provenance and staleness (foundations plan NFRs):** every public data block
   carries `<Provenance>` (`components/pages/provenance.tsx`): source, observed or
-  issued time in Grenada time, status (provisional, verified, external) and, for
+  issued time in Grenada time, status (issued for a forecast, which is verified only afterwards; checked and accepted, or provisional, for an observation; external) and, for
   external sources such as NOAA GOES, "Not a GMS product". Limits live in
   `lib/freshness.ts`: observations two hours (`OBSERVATION_STALE_AFTER_MS`,
   hourly SYNOP), forecasts judged by their valid-to time (`forecastValidity`;
@@ -340,7 +354,7 @@ src/app/
 
 ## Forms
 
-`/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/data-requests` (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; hidden honeypot field `website`; consent is required.
+`/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/me/data-requests` with the token of the signed-in account (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; a sign-in and consent are required.
 
 `/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. CAP stays the source. WhatsApp and SMS are not offered.
 
@@ -364,6 +378,8 @@ Every form route reads its body through `src/lib/read-json-body.ts` (`applicatio
 
 ## Special conventions
 
+- Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open forecast pages render `ForecastRefresh`, so a page moves on after midnight.
+- A forecast without chosen Conditions takes its sky from known words (`conditionFor`), never from "clear"; with none it shows no condition word and no picture.
 - Forecast days come from the FastAPI public forecast (`src/lib/weather-snapshot.ts`); `src/lib/forecast-days.ts` maps them to `/weather/YYYY/MM/DD`.
 - `src/lib/utils.ts` contains date utilities shared across components.
 - Interactive components use Base UI primitives (`@base-ui/react`, via `@barrelsgd/ui` where wrapped): the mega menu, drawer accordion.

@@ -19,7 +19,7 @@ from markupsafe import Markup
 
 from src import advisory_snapshot, sheet_renderers
 from src import weather_units as units
-from src.nhc.schemas import ProductGuidance
+from src.guidance_schemas import ProductGuidance
 from src.product_presentation import conditions as _conditions
 from src.product_presentation import weather_text
 from src.product_values import optional_number, period_values
@@ -52,15 +52,15 @@ TEMPLATES = BASE / "templates"
 # Mirrors of the `--gm-*` tokens in packages/gms/src/styles/foundation.css
 # (tests/wxproducts/test_forecast_pdf.py fails if they drift).
 PALETTE = {
-    "navy": "#0b132b",
-    "sky-ink": "#0f70b5",
-    "blue-ink": "#0b63ee",
-    "lime": "#b9ee63",
-    "surface": "#f3f8fc",
-    "border": "#d0d5dd",
+    "navy": "#150578",
+    "sky-ink": "#0b6bbd",
+    "blue-ink": "#1565e6",
+    "cloud": "#a2d6f9",
+    "pale": "#f5fafe",
+    "border": "#cfe0f3",
     "text-primary": "#111827",
     "text-secondary": "#4b5563",
-    "text-muted": "#6b7280",
+    "text-muted": "#5d6472",
     "risk-green": "#00843d",
     "risk-yellow": "#ffe923",
     "risk-amber": "#ff9900",

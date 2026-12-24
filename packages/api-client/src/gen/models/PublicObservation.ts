@@ -46,6 +46,24 @@ export type PublicObservation = {
   wind_gust_mph?: number | null;
   max_temperature_c?: number | null;
   min_temperature_c?: number | null;
+  /**
+   * @description `max_temperature_c` comes from an hour that is not accepted yet.
+   * @default false
+   */
+  max_temperature_provisional?: boolean;
+  /**
+   * @description `min_temperature_c` comes from an hour that is not accepted yet.
+   * @default false
+   */
+  min_temperature_provisional?: boolean;
+  /**
+   * @description When the day's first maximum is read, while `observed_at` is before it. `max_temperature_c` is null until then.
+   */
+  max_temperature_due_at?: string | null;
+  /**
+   * @description When the day's first minimum is read, while `observed_at` is before it. `min_temperature_c` is null until then.
+   */
+  min_temperature_due_at?: string | null;
   cloud_base_min_m?: number | null;
   cloud_base_max_m?: number | null;
 };

@@ -65,4 +65,11 @@ export const staffInputSchema = z.object({
    * Mailbox Ready
    */
   mailbox_ready: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Expected Version
+   * Optional: the version of the row the page showed. When the stored state has changed since, nothing is written and the answer is 409.
+   */
+  expected_version: z
+    .union([z.string().max(64), z.null().nullable()])
+    .optional(),
 });

@@ -28,6 +28,7 @@ async def test_transfer_keeps_original_and_revision_in_filing_department(db_asyn
     employment = await make_employee(
         db_async, user=subject, department_id=old_department.id
     )
+    await make_employee(db_async, user=signer, department_id=old_department.id)
     old_manager = await make_user(db_async)
     new_manager = await make_user(db_async)
     self_only = await make_user(db_async)

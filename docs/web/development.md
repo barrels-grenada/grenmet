@@ -182,6 +182,7 @@ in production mode (`next start`) and runs its Playwright suite:
 | cap | `e2e/desk-a11y.spec.ts` | `@smoke`. Checks 12 signed-in desk pages for serious or critical axe violations (WCAG 2.1 A/AA) on pull requests that affect CAP (#3190, #4750). The read-only checks sign in once per worker. |
 | cap | `e2e/cap-forecaster-cycle.signed-in.spec.ts` | `@smoke`. A forecaster who is not a superuser and holds only `cap-author`, `cap-approver` and `cap-publisher` (seeded by `scripts/seed_e2e_cap.py`) drafts, requests review, approves, publishes and cancels an Exercise warning on the desk (#4566). The superuser journey (`cap-publish`) cannot catch a missing role key. Local privileged two-step checks are off, so staging covers that. |
 | gaa-admin | `e2e/a11y.signed-in.spec.ts` | The same axe check on signed-in GMS portal pages (dashboard, users, roles, weather products, quality limits, HR) in light and dark (#3190). Shared helper: `tests/kit/axe.ts`. |
+| gaa-admin | `e2e/offline-press.signed-in.spec.ts` | A clock-in pressed without signal says at once that it was not sent, keeps the code, and is not sent when the network returns; a new press is. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |
 
 Not covered: a booking that takes a deposit. The emailed booking code exists only

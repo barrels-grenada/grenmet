@@ -4,7 +4,15 @@
 // order, when the connection returns. Photos wait as blobs in IndexedDB
 // (`photo-store.ts`) and as `photo` jobs here.
 
-import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
+import type {
+  CleanerProblemPropertiesCategoryEnum,
+  CleanerVisit,
+} from "@barrelsgd/api-client";
+import type {
+  OwnedSession,
+  SessionCaller,
+} from "@barrelsgd/pwa-kit/lib/owner-call";
+import { ownedSender } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { WorkJob, WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   isWorkJobExpired,
@@ -14,15 +22,38 @@ import { completeVisit, reportProblem, startVisit } from "@/lib/cleaner-api";
 import type { PhotoStore } from "@/lib/photo-store";
 import { indexedDbPhotos, purgeUnreferencedPhotos } from "@/lib/photo-store";
 import { attachPhoto, uploadPhoto } from "@/lib/photo-upload";
-import type { Problem } from "@/lib/problems";
-import type { JanitorSession } from "@/lib/session";
+import type { Outcome, Problem } from "@/lib/problems";
+import { sessionEnded } from "@/lib/problems";
+
+/**
+ * A label scanned without signal. `key` is its waiting job's key: starting the
+ * visit again with it always answers with the one visit, so later steps can
+ * find a visit whose id this phone never heard.
+ */
+export interface ScanRef {
+  readonly key: string;
+  readonly qrToken: string;
+  /** The phone's clock when the label was read, ISO 8601. */
+  readonly scannedAt: string;
+}
 
 export type WorkPayload =
-  | { readonly type: "scan"; readonly qrToken: string }
+  | {
+      readonly type: "scan";
+      readonly qrToken: string;
+      /** Missing on a job kept by an older version; `storedAt` stands in. */
+      readonly scannedAt?: string;
+    }
   | {
       readonly type: "complete";
       readonly visitId: string;
       readonly areaName: string;
+    }
+  | {
+      /** "Done" at an area whose scan had no signal, so its visit id is unknown. */
+      readonly type: "complete-scan";
+      readonly areaName: string;
+      readonly scan: ScanRef;
     }
   | {
       readonly type: "report";
@@ -30,6 +61,8 @@ export type WorkPayload =
       readonly areaName: string;
       readonly category: CleanerProblemPropertiesCategoryEnum;
       readonly description: string;
+      /** When "Send" was pressed. Missing on a job kept by an older version; `storedAt` stands in. */
+      readonly scannedAt?: string;
     }
   | {
       readonly type: "photo";
@@ -49,6 +82,7 @@ export type WorkPayload =
 /** What a waiting photo attaches to: a record the server knows, or a report still waiting. */
 export type PhotoTarget =
   | { readonly kind: "visit"; readonly id: string }
+  | { readonly kind: "visit-key"; readonly scan: ScanRef }
   | { readonly kind: "problem"; readonly id: string }
   | {
       readonly kind: "problem-key";
@@ -58,12 +92,25 @@ export type PhotoTarget =
         readonly areaId: number;
         readonly category: CleanerProblemPropertiesCategoryEnum;
         readonly description: string;
+        readonly scannedAt?: string;
       };
     };
 
 export type WorkJobOf = WorkJob<WorkPayload>;
 
 const STORAGE_PREFIX = "janitor.work.";
+
+function isScanRef(value: unknown): value is ScanRef {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.key === "string" &&
+    typeof v.qrToken === "string" &&
+    typeof v.scannedAt === "string"
+  );
+}
 
 export function isWorkPayload(value: unknown): value is WorkPayload {
   if (typeof value !== "object" || value === null || !("type" in value)) {
@@ -72,7 +119,12 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
   const v = value as Record<string, unknown>;
   switch (v.type) {
     case "scan":
-      return typeof v.qrToken === "string";
+      return (
+        typeof v.qrToken === "string" &&
+        (v.scannedAt === undefined || typeof v.scannedAt === "string")
+      );
+    case "complete-scan":
+      return typeof v.areaName === "string" && isScanRef(v.scan);
     case "complete":
       return typeof v.visitId === "string" && typeof v.areaName === "string";
     case "report":
@@ -80,7 +132,8 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
         typeof v.areaId === "number" &&
         typeof v.areaName === "string" &&
         typeof v.category === "string" &&
-        typeof v.description === "string"
+        typeof v.description === "string" &&
+        (v.scannedAt === undefined || typeof v.scannedAt === "string")
       );
     case "photo":
       return (
@@ -113,97 +166,210 @@ export function workStore(ownerId: string, storage = localStorageOrNull()) {
   );
 }
 
-async function wipePhotos(photos: PhotoStore, keepOwner?: string) {
+/** One stored job, as counted on a screen before a press deletes it. */
+export interface CountedJob {
+  readonly key: string;
+  readonly ownerId: string;
+  /** The server did not accept it, and its owner has not dismissed the notice. */
+  readonly refused: boolean;
+}
+
+/** The jobs on this phone, waiting or refused, of everyone `whose` accepts. */
+export function jobsOf(
+  whose: (ownerId: string) => boolean,
+  storage = localStorageOrNull()
+): CountedJob[] {
   try {
-    if (keepOwner === undefined) {
-      await photos.clear();
-      return;
-    }
-    for (const photo of await photos.all()) {
-      if (photo.ownerId !== keepOwner) {
-        await photos.remove(photo.id);
+    const owners: string[] = [];
+    for (let i = 0; i < (storage?.length ?? 0); i += 1) {
+      const key = storage?.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) {
+        owners.push(key.slice(STORAGE_PREFIX.length));
       }
     }
+    const now = new Date();
+    return owners.filter(whose).flatMap((ownerId) =>
+      workStore(ownerId, storage)
+        .load()
+        .filter((job) => !isWorkJobExpired(job, now))
+        .map((job) => ({
+          key: job.key,
+          ownerId,
+          refused: job.status === "rejected",
+        }))
+    );
   } catch {
-    // No IndexedDB, nothing to wipe.
+    return []; // A phone that refuses storage has nothing waiting in it.
   }
 }
 
 /**
- * Wipes queued jobs on this phone: all of them on sign-out and session end, or
- * everyone's but `keepOwner` when a person signs in (a different person's
- * waiting work is never left behind).
+ * Deletes exactly these jobs and their photos. The only way work leaves this phone
+ * unsent, apart from its age: whatever a screen did not count stays under the person
+ * who made it.
  */
-export function clearQueuedWork(
+export function deleteJobs(
+  counted: readonly CountedJob[],
   storage = localStorageOrNull(),
-  keepOwner?: string,
   photos: PhotoStore = indexedDbPhotos
 ): void {
-  // Waiting photos go with the jobs (all of them, or everyone's but the keeper's).
-  void wipePhotos(photos, keepOwner);
-  if (!storage) {
-    return;
-  }
   try {
-    const keys: string[] = [];
-    for (let i = 0; i < storage.length; i += 1) {
-      const key = storage.key(i);
-      if (
-        key?.startsWith(STORAGE_PREFIX) &&
-        key !== `${STORAGE_PREFIX}${keepOwner}`
-      ) {
-        keys.push(key);
+    for (const ownerId of new Set(counted.map((job) => job.ownerId))) {
+      const keys = new Set(
+        counted.filter((job) => job.ownerId === ownerId).map((job) => job.key)
+      );
+      const store = workStore(ownerId, storage);
+      const jobs = store.load();
+      for (const { key, payload } of jobs) {
+        if (keys.has(key) && payload.type === "photo") {
+          void photos.remove(payload.blobId).catch(() => undefined);
+        }
+      }
+      const left = jobs.filter((job) => !keys.has(job.key));
+      if (left.length > 0) {
+        store.save(left);
+      } else {
+        storage?.removeItem(`${STORAGE_PREFIX}${ownerId}`);
       }
     }
-    for (const key of keys) {
-      storage.removeItem(key);
-    }
   } catch {
-    // A phone that refuses storage has nothing stored to wipe.
+    // A phone that refuses storage has nothing stored to delete.
   }
 }
+
+/** A phone that says it is online but gets no answer tries again by itself. */
+const RETRY_AFTER_MS = 30_000;
 
 /** Whether a failed call may be tried again later, or is the server's final answer. */
 function decide(
   problem: Problem,
   refusals: readonly Problem["kind"][]
 ): WorkResult<WorkPayload> {
-  return refusals.includes(problem.kind)
-    ? { outcome: "rejected", code: problem.kind }
-    : { outcome: "retry" };
+  if (refusals.includes(problem.kind)) {
+    return { outcome: "rejected", code: problem.kind };
+  }
+  return {
+    outcome: "retry",
+    retryAfterMs:
+      problem.kind === "rate-limited"
+        ? problem.retryAfterSeconds * 1000
+        : RETRY_AFTER_MS,
+  };
+}
+
+/** What the server says for good about a label. */
+const SCAN_REFUSALS: readonly Problem["kind"][] = [
+  "label-unknown",
+  "scan-too-old",
+  "not-on-shift",
+  "visit-open",
+  "forbidden",
+];
+const DONE_REFUSALS: readonly Problem["kind"][] = ["forbidden", "visit-gone"];
+const REPORT_REFUSALS: readonly Problem["kind"][] = [
+  "not-on-shift",
+  "report-invalid",
+  "report-too-old",
+  "forbidden",
+];
+
+type VisitListener = (
+  visit: CleanerVisit,
+  scanKey: string | null,
+  ownerId: string
+) => void;
+const visitListeners = new Set<VisitListener>();
+
+/**
+ * Tells the screens what the server answered about a visit when waiting work went
+ * out, with the key of the scan that started it and whose work it was. The list may not load right
+ * after, and it does not say which scan a visit came from. Returns the stop.
+ */
+export function onQueuedVisit(listener: VisitListener): () => void {
+  visitListeners.add(listener);
+  return () => {
+    visitListeners.delete(listener);
+  };
+}
+
+/** Passes the answer on, and tells the screens when it holds a visit. */
+function heard(
+  outcome: Outcome<CleanerVisit>,
+  scanKey: string | null,
+  ownerId: string
+): Outcome<CleanerVisit> {
+  if (outcome.ok) {
+    for (const listener of visitListeners) {
+      listener(outcome.value, scanKey, ownerId);
+    }
+  }
+  return outcome;
+}
+
+/** "Done" for a visit this phone knows only by its scan: ask for its id, then finish it. */
+async function finishScannedVisit(
+  session: SessionCaller,
+  scan: ScanRef,
+  ownerId: string
+): Promise<WorkResult<WorkPayload>> {
+  const visit = await startVisit(session, scan);
+  if (!visit.ok) {
+    return decide(visit.problem, SCAN_REFUSALS);
+  }
+  const outcome = heard(
+    await completeVisit(session, visit.value.id),
+    scan.key,
+    ownerId
+  );
+  return outcome.ok
+    ? { outcome: "sent" }
+    : decide(outcome.problem, DONE_REFUSALS);
 }
 
 /**
  * Sends one job as the signed-in cleaner. A label that is not recognised, an
  * area off the shift and a refused report are final; no connection, a busy
- * server and an ended session are tried again (an ended session wipes the queue).
+ * server and an ended session are tried again (the work waits for its owner).
+ * A job is only ever sent as the person who made it (`ownedSender`).
  * A scan whose key the server knows returns the first visit (sent); an open
  * visit from another start is a refusal the cleaner reads.
  */
 export function workSender(
-  session: JanitorSession,
+  signedIn: OwnedSession,
   photos: PhotoStore = indexedDbPhotos
 ) {
-  return async (job: WorkJobOf): Promise<WorkResult<WorkPayload>> => {
+  const send = async (
+    job: WorkJobOf,
+    session: SessionCaller
+  ): Promise<WorkResult<WorkPayload>> => {
     const { payload } = job;
     if (payload.type === "scan") {
       // The job's key matches a start whose answer was lost, exactly.
-      const outcome = await startVisit(session, payload.qrToken, job.key);
-      if (outcome.ok) {
-        return { outcome: "sent" };
-      }
-      return decide(outcome.problem, [
-        "label-unknown",
-        "not-on-shift",
-        "visit-open",
-        "forbidden",
-      ]);
-    }
-    if (payload.type === "complete") {
-      const outcome = await completeVisit(session, payload.visitId);
+      const outcome = heard(
+        await startVisit(session, {
+          key: job.key,
+          qrToken: payload.qrToken,
+          scannedAt: payload.scannedAt ?? job.storedAt,
+        }),
+        job.key,
+        job.ownerId
+      );
       return outcome.ok
         ? { outcome: "sent" }
-        : decide(outcome.problem, ["forbidden", "visit-gone"]);
+        : decide(outcome.problem, SCAN_REFUSALS);
+    }
+    if (payload.type === "complete") {
+      const outcome = heard(
+        await completeVisit(session, payload.visitId),
+        null,
+        job.ownerId
+      );
+      return outcome.ok
+        ? { outcome: "sent" }
+        : decide(outcome.problem, DONE_REFUSALS);
+    }
+    if (payload.type === "complete-scan") {
+      return await finishScannedVisit(session, payload.scan, job.ownerId);
     }
     if (payload.type === "photo") {
       return await sendPhoto(session, photos, payload, new Date());
@@ -213,15 +379,13 @@ export function workSender(
       category: payload.category,
       description: payload.description,
       idempotencyKey: job.key,
+      scannedAt: payload.scannedAt ?? job.storedAt,
     });
     return outcome.ok
       ? { outcome: "sent" }
-      : decide(outcome.problem, [
-          "not-on-shift",
-          "report-invalid",
-          "forbidden",
-        ]);
+      : decide(outcome.problem, REPORT_REFUSALS);
   };
+  return ownedSender(signedIn, send, sessionEnded);
 }
 
 type PhotoPayload = Extract<WorkPayload, { type: "photo" }>;
@@ -233,6 +397,10 @@ const PHOTO_REFUSALS: readonly Problem["kind"][] = [
   "forbidden",
   "not-on-shift",
   "report-invalid",
+  "report-too-old",
+  "label-unknown",
+  "scan-too-old",
+  "visit-open",
 ];
 
 /** A photo is given up after this many failed tries (missing bucket CORS, a refused PUT, a busy store). */
@@ -251,6 +419,10 @@ async function photoLater(
   problem: Problem,
   now: Date
 ): Promise<WorkResult<WorkPayload>> {
+  if (problem.kind === "session-ended") {
+    // Says nothing about the photo: it waits for its owner, with what is done so far.
+    return { outcome: "retry", payload: { ...payload, fileId } };
+  }
   const attempts = (payload.attempts ?? 0) + 1;
   if (PHOTO_REFUSALS.includes(problem.kind) || attempts >= MAX_PHOTO_ATTEMPTS) {
     await photos.remove(payload.blobId).catch(() => undefined);
@@ -272,9 +444,37 @@ async function photoLater(
   };
 }
 
+interface PhotoRecord {
+  readonly id: string;
+  readonly kind: "visit" | "problem";
+}
+
+/** The record a photo attaches to. One known only by its key is asked for again: same key, same record. */
+async function recordOf(
+  session: SessionCaller,
+  target: PhotoTarget
+): Promise<Outcome<PhotoRecord>> {
+  if (target.kind === "problem-key") {
+    const report = await reportProblem(session, {
+      ...target.report,
+      idempotencyKey: target.key,
+    });
+    return report.ok
+      ? { ok: true, value: { kind: "problem", id: report.value.id } }
+      : report;
+  }
+  if (target.kind === "visit-key") {
+    const visit = await startVisit(session, target.scan);
+    return visit.ok
+      ? { ok: true, value: { kind: "visit", id: visit.value.id } }
+      : visit;
+  }
+  return { ok: true, value: { kind: target.kind, id: target.id } };
+}
+
 /** Sends one photo: find the record, upload, attach, then forget the bytes. */
 async function sendPhoto(
-  session: JanitorSession,
+  session: SessionCaller,
   photos: PhotoStore,
   payload: PhotoPayload,
   now: Date
@@ -289,25 +489,17 @@ async function sendPhoto(
   if (!stored) {
     return { outcome: "rejected", code: "photo-refused" };
   }
-  let target: { kind: "visit" | "problem"; id: string };
-  if (payload.target.kind === "problem-key") {
-    const report = await reportProblem(session, {
-      ...payload.target.report,
-      idempotencyKey: payload.target.key,
-    });
-    if (!report.ok) {
-      return await photoLater(
-        photos,
-        payload,
-        payload.fileId,
-        report.problem,
-        now
-      );
-    }
-    target = { kind: "problem", id: report.value.id };
-  } else {
-    target = { kind: payload.target.kind, id: payload.target.id };
+  const record = await recordOf(session, payload.target);
+  if (!record.ok) {
+    return await photoLater(
+      photos,
+      payload,
+      payload.fileId,
+      record.problem,
+      now
+    );
   }
+  const target = record.value;
   let { fileId } = payload;
   if (fileId === undefined) {
     const uploaded = await uploadPhoto(
@@ -341,6 +533,7 @@ export function jobLabel(payload: WorkPayload): string {
     case "scan":
       return "Area visit";
     case "complete":
+    case "complete-scan":
       return `${payload.areaName} marked done`;
     case "report":
       return `Problem report, ${payload.areaName}`;
@@ -356,8 +549,12 @@ export function refusalMessage(code: string | undefined): string {
   switch (code) {
     case "label-unknown":
       return "The label was not recognised, so no visit was recorded.";
+    case "scan-too-old":
+      return "The scan was too old to send, so no visit was recorded. Tell your supervisor.";
+    case "report-too-old":
+      return "The report was too old to send. Tell your supervisor what you saw.";
     case "not-on-shift":
-      return "The area was not on your shift when this was sent.";
+      return "The area was not on your shift then, so this was not taken. Tell your supervisor.";
     case "photo-failed":
       return "The photo could not be sent after several tries. Take it again.";
     case "photo-refused":
@@ -426,31 +623,5 @@ export function purgeExpiredWork(
     void purgeUnreferencedPhotos(photos, referenced).catch(() => undefined);
   } catch {
     // An unreadable key is wiped with the next sign-out.
-  }
-}
-
-/** The keys of the jobs on this phone with this status, of everyone `whose` accepts. */
-export function jobKeys(
-  whose: (ownerId: string) => boolean,
-  status: WorkJobOf["status"],
-  storage = localStorageOrNull()
-): string[] {
-  try {
-    const owners: string[] = [];
-    for (let i = 0; i < (storage?.length ?? 0); i += 1) {
-      const key = storage?.key(i);
-      if (key?.startsWith(STORAGE_PREFIX)) {
-        owners.push(key.slice(STORAGE_PREFIX.length));
-      }
-    }
-    const now = new Date();
-    return owners.filter(whose).flatMap((ownerId) =>
-      workStore(ownerId, storage)
-        .load()
-        .filter((job) => job.status === status && !isWorkJobExpired(job, now))
-        .map((job) => job.key)
-    );
-  } catch {
-    return []; // A phone that refuses storage has nothing waiting in it.
   }
 }

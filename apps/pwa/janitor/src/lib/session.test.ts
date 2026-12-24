@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { callerFor } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sessionEnded } from "@/lib/problems";
 import type { EndReason, SessionStorageLike } from "@/lib/session";
 import {
   browserLocalStorage,
@@ -137,7 +139,7 @@ describe("JanitorSession refresh", () => {
       session.call(async () => {
         runs += 1;
         // While the first request is pending, one cleaner leaves and another arrives.
-        await session.signOut();
+        await session.signOut(session.person()?.id ?? null);
         session.adopt(
           parseLogin(
             loginBody({ sessionToken: "second", accessToken: "access-second" })
@@ -151,6 +153,19 @@ describe("JanitorSession refresh", () => {
     expect(countCalls(spy, REFRESH)).toBe(0);
     expect(session.hasSession()).toBe(true);
     expect(reasons).toEqual([]);
+  });
+
+  it("lives on when a call is refused because somebody else is signed in", async () => {
+    const session = sessionWith(null);
+    session.adopt(parseLogin(loginBody({ sessionToken: "second" })));
+    const spy = routeFetch({});
+    const run = vi.fn();
+    await expect(
+      callerFor(session, "somebody-else", sessionEnded).call(run)
+    ).rejects.toThrow();
+    expect(run).not.toHaveBeenCalled();
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(true);
   });
 
   it("returns to sign-in when the server refuses the session", async () => {
@@ -197,7 +212,7 @@ describe("JanitorSession sign-out", () => {
     session.adopt(parseLogin(loginBody({ sessionToken: "bye" })));
     const spy = routeFetch({ [LOGOUT]: () => json(500, {}) });
 
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
 
     expect(countCalls(spy, LOGOUT)).toBe(1);
     expect(session.hasSession()).toBe(false);
@@ -212,10 +227,10 @@ describe("JanitorSession sign-out", () => {
     const session = sessionWith(storage);
     session.adopt(parseLogin(loginBody({ sessionToken: "one" })));
     routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
     expect(session.needsFreshCredential()).toBe(true);
 
-    session.adopt(parseLogin(loginBody({ sessionToken: "two" })));
+    await session.takeOver(parseLogin(loginBody({ sessionToken: "two" })));
     expect(session.needsFreshCredential()).toBe(false);
   });
 
@@ -313,7 +328,7 @@ describe("JanitorSession with storage that refuses a write", () => {
     const session = sessionWith(storage);
     session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
     routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
     // The next sign-in cannot be stored (quota or a refusing browser).
     storage.setItem = () => {
       throw new Error("quota");

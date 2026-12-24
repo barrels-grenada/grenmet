@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ATTEMPT_MAX_AGE_MS,
-  clearSaleAttempts,
+  deleteRecords,
   sweepExpiredAttempts,
+  unsettledRecords,
   voidSlot,
 } from "@/lib/sale-attempt";
 
@@ -102,13 +103,22 @@ describe("sweepExpiredAttempts", () => {
   });
 });
 
-describe("clearSaleAttempts", () => {
-  it("removes void records too and leaves other keys", () => {
+describe("deleteRecords", () => {
+  it("removes the counted records of one person and nothing else", () => {
     const store = window.localStorage;
     store.setItem("shopkeeper.sale.u-1.b-1", "{}");
     store.setItem(KEY, "{}");
+    store.setItem("shopkeeper.sale.u-2.b-1", "{}");
     store.setItem("pwa-kit.install.shopkeeper", "{}");
-    clearSaleAttempts(store, null);
-    expect(Object.keys(store)).toEqual(["pwa-kit.install.shopkeeper"]);
+    const counted = unsettledRecords(store, "u-1").map((key) => ({ key }));
+    expect(counted).toHaveLength(2);
+    // Sent from another window after the screen had counted.
+    store.setItem("shopkeeper.sale.u-1.b-2", "{}");
+    deleteRecords(store, counted);
+    expect(Object.keys(store).sort()).toEqual([
+      "pwa-kit.install.shopkeeper",
+      "shopkeeper.sale.u-1.b-2",
+      "shopkeeper.sale.u-2.b-1",
+    ]);
   });
 });

@@ -126,8 +126,8 @@ Scanner, which follows the everyday rule (a privileged person: 12 hours) and kee
 Shop Keeper's possibly-recorded sale (request body, basket, cash typed; no token, no customer
 details) is also in `localStorage`, under `shopkeeper.sale.<user>.<business>` (owner decision,
 14 Dec 2026, #3778): an app restart must not lose the record that lets the till ask the server
-about the same idempotency key. It expires after 24 hours and is removed on a definite server
-answer and on sign-out (same exposure class as the session token above).
+about the same idempotency key. It is removed on a definite server answer, by a sign-out that has
+named it, and otherwise at the next start of the app after 24 hours (same exposure class as the session token above).
 
 ## Sign-out on a shared phone: `prompt=login`
 
@@ -176,9 +176,22 @@ signed in is ignored: the session stays and the address is cleaned. A return thi
 window started itself (its stored attempt matches) is redeemed even then: the person
 who just signed in takes over and the session they replace is revoked on the server.
 Where an app keeps waiting work (Janitor), it is first sent as the person who made it,
-for at most ten seconds; if some is left, or a refusal was not dismissed, the app asks, with the new session in memory
-only, and deletes nothing before the answer. A refused return signs nobody out: the
-sign-in screen says who is still signed in and offers to sign them out.
+for at most ten seconds. If work of anybody else is left, or a refusal nobody dismissed,
+the app asks, with the new session in memory only, whether or not the old session still
+lives. A refused return, or a window reloaded before the sign-in finished, signs nobody
+out: the sign-in screen says who is still signed in and offers to sign them out.
+
+The rules on a shared phone:
+
+- **What is deleted is what was counted.** A press deletes exactly the pieces the screen
+  counted, per person. Work that arrives later stays under its own person until it expires,
+  and the end of a session deletes none.
+- **A sign-out ends only the person it names.** It first checks that they are still the one
+  signed in. If not, or if the phone gets no answer, nobody is signed out.
+- **A window whose person was replaced is finished.** Its open calls and later steps fail and
+  never run as the new person, until a sign-in finishes in it.
+- **"Stay"** ends the new session on the server and sets the fresh-credential flag, so the
+  next sign-in in that app cannot continue as the person who was turned away.
 
 ## Amendment, 14 Dec 2026 (owner decisions on #3630, after an industry-practice check)
 

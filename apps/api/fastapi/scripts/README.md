@@ -76,7 +76,7 @@ Staging only: `seed_staging_demo.py` creates a synthetic studio (bookings in eve
 
 ### Sample data for local and staging
 
-`seed_sample.py` loads the same made-up set into a local or a staging system. It previews by default, `--apply` writes and `--only <area>` picks one area. It only adds: a second run adds nothing twice, and a record that is already there is never changed or deleted. The one exception is a sample the tool has not finished itself, such as last month's draft roster, and only while nobody else has worked on it.
+`seed_sample.py` loads the same made-up set into a local or a staging system. It previews by default, `--apply` writes and `--only <area>` picks one area. It only adds: a second run adds nothing twice, and a record that is already there is never changed or deleted. There are two exceptions: a sample the tool has not finished itself, such as last month's draft roster, and only while nobody else has worked on it; and the payment link of the demo studio, which a run puts back when somebody cleared it.
 
 ```bash
 # local, from apps/api/fastapi
@@ -90,6 +90,10 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 | --- | --- |
 | `weather` | Seven past UTC days of hourly readings as `historical` (archive) rows, which are never sent and never the current reading; published forecasts marked SAMPLE; one outlook and two bulletins as drafts; three CAP Exercise warnings as drafts |
 | `people` | A department of its own, `sample-services`, with eight invented staff; this month's duty roster published and next month's as a draft; leave requests in every state except waiting; absence, daily status and training records. A later run publishes that draft, adds the next month's roster, and finishes what a run that broke off left half done |
+| `ops` | A log of its own in the GAA organisation, with entries on the last three days, and four incidents: closed, open, an exercise and a draft. A later run fills the last three days again, so days further back without a run stay empty, and a run later the same day adds the hours passed since |
+| `stores` | One store room and five items whose codes start with `SAMPLE`, their opening stock, and six requisitions of `sample-services` in different states. Needs `people` first |
+| `shop` | A business of its own, "Sample Corner Shop (made-up data)": six priced products, today's three cash sales, a sales route with today's run, and a second route that a tester can drive. A later run adds that day's sales and run |
+| `bookings` | The demo studio and events organiser of `seed_staging_demo.py`, now also for local development. When no demo booking or event is still to come, a new set with current dates is added beside the old one |
 
 - Readings go only into UTC days without any reading, and the newest two days stay empty. `rehearse_observation_day.py` needs an empty day: use one of those two, or one older than nine days.
 - The daily newsletter leaves out every forecast marked SAMPLE (`src/forecasts/newsletter_source.py`). A real forecast keeps its place: no sample land forecast is published for a day that has a real one of any kind, nor while a real evening forecast runs. A real one that is published after the samples is not protected: a later sample of the same day still replaces it at 12:00 and 18:00, so withdraw that sample first. The sample evening forecast also supplies the four following days until a real evening forecast is issued.
@@ -99,7 +103,10 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 - The samples are signed by accounts of the seed's own. When such an address or username belongs to an account it did not make, or that somebody has signed in to or given a role since, the run is refused.
 - Nothing may leave the system: the run stops with an error if a sample would queue mail, a notification, a warning delivery, a social post or a WMO send. The check watches the main database's session; it does not see SQL written as text, so a new area must not insert that way.
 - Locally every database must be on the same server and port, on this machine, with the server written the same way (`localhost` and `127.0.0.1` count as two). This stops a run when one address goes through a tunnel to a deployed database.
-- The sample staff have no role, and their addresses are on the do-not-mail list. None of their forms waits for a decision and none of their courses is about to run out, because the daily HR reminders tell everyone with the `hr-admin` role. To try approvals, make a form with a tester's own account. As with any form, its final approval tells the `hr-admin` holders.
+- The sample staff have no role, and their addresses are on the do-not-mail list. None of their forms waits for a decision and none of their courses is about to run out, because the daily HR reminders tell everyone with the `hr-admin` role. If a run stops with an error, run it again the same day: it finishes the forms that the first one left waiting. To try approvals, make a form with a tester's own account. As with any form, its final approval tells the `hr-admin` holders.
+- The seed gives nobody access. To see the shop, add a tester to that business in the admin app and give them the role of the Shop Keeper or Salesbus app. They must be an owner or admin of the business: a plain member finds it in the list but cannot open its products and sales. The log and the incidents show only while those apps are switched on for GAA.
+- The sample log takes no automatic entries. Its daily summary goes to whoever subscribes to that log. The seed leaves a log of that name alone when somebody else made it or lets it take automatic entries. Also, loading the sample incidents posts nothing to the other logs. Opening, closing or reopening one by hand does: like any incident, it writes a line in the real GAA log.
+- `bookings` queues nothing while it runs, and saves its bookings and events all together or not at all. The reminders and expiry notices that the hourly jobs would send later for the demo's own bookings and tickets are closed in advance, for the invented customers and for the studio. What a tester books is mailed as usual. If a tester sets a web hook or the waiting list at the demo studio, a demo booking that runs out reaches those like any other. An organiser that a moderator has decided about stays as decided; without approval no events are added. When somebody switched Events or payments off for the demo, or lets the studio collect deposits itself, that part is skipped and reported.
 - A new area is one module in `scripts/sample_data/` and one line in `AREAS`. Invented names and `example.com` addresses only, never an export of a real database.
 
 **Taking samples away.** There is no clean-up command, because most of these records are append-only.
@@ -110,4 +117,7 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 | Forecast, bulletin, outlook | Its texts start with `SAMPLE DATA` | Withdraw a published one at the forecast desk. Its revisions stay |
 | Forecast from `--evening-file` | The same | The same, so the private text stays in that database and in its backups for good. Load only text that may stay there |
 | Roster, leave and other HR forms | They belong to the department `sample-services` | Ordinary HR actions. The department and its people stay |
+| Log, incidents | The log and the incident category say "made-up data"; texts start with `SAMPLE:` | Archive the log and the category. Incidents keep their number in the organisation's series |
+| Stores | Codes start with `SAMPLE` | Make the items and the store room inactive. Stock movements stay |
+| Shop | The business "Sample Corner Shop" | Switch the app off for that business. Sales are append-only |
 | Warning | Its note and headline start with `SAMPLE` | It is a draft and nothing sends it. There is no delete; leave it |

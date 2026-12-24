@@ -3,8 +3,9 @@
 // localStorage, per person and business (owner decision, #3778), from the moment
 // it is sent until the server gives a definite answer, so leaving the screen,
 // switching business, reloading or closing the app cannot mint a second id or
-// change a byte of the sale. It holds no token and no customer details, expires
-// after 24 hours and is swept on sign-out. Never IndexedDB (AGENTS.md).
+// change a byte of the sale. It holds no token and no customer details. A sign-out
+// that has said so deletes it; otherwise it goes at the first start of the app after
+// 24 hours. Never IndexedDB (AGENTS.md).
 
 import { saleCreateSchema } from "@barrelsgd/api-client";
 import type { Cart, CartLine } from "@/lib/cart";
@@ -271,39 +272,34 @@ function sweep(
   }
 }
 
-function belongsTo(key: string, userId: string | null): boolean {
-  return (
-    userId === null ||
-    key.startsWith(`${ATTEMPT_KEY_PREFIX}${userId}.`) ||
-    key.startsWith(`${VOID_KEY_PREFIX}${userId}.`)
-  );
-}
-
-/**
- * Removes the stored sale attempts and voids of the person who signs out, or
- * everyone's when nobody is known. A sale of somebody whose session another
- * sign-in replaced stays theirs until its 24 hours are over.
- */
-export function clearSaleAttempts(
+/** The keys of this person's stored sales and voids: what their sign-out would delete. */
+export function unsettledRecords(
   storage: SessionStorageLike | null,
-  userId: string | null
-): void {
-  sweep(storage, (key) => belongsTo(key, userId));
-}
-
-/** The keys `clearSaleAttempts` would remove now. */
-export function unsettledKeys(
-  storage: SessionStorageLike | null,
-  userId: string | null
+  userId: string
 ): string[] {
   const keys: string[] = [];
   sweep(storage, (key) => {
-    if (belongsTo(key, userId)) {
+    if (
+      key.startsWith(`${ATTEMPT_KEY_PREFIX}${userId}.`) ||
+      key.startsWith(`${VOID_KEY_PREFIX}${userId}.`)
+    ) {
       keys.push(key);
     }
     return false;
   });
   return keys;
+}
+
+/**
+ * Removes exactly the records a screen has counted. Any other stays under its own
+ * person until the first start of the app after its 24 hours are over.
+ */
+export function deleteRecords(
+  storage: SessionStorageLike | null,
+  counted: readonly { readonly key: string }[]
+): void {
+  const keys = new Set(counted.map((record) => record.key));
+  sweep(storage, (key) => keys.has(key));
 }
 
 /**

@@ -31,19 +31,30 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
     afresh on each opening.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
     loop. It reports cleaned reads and never decides what they mean. Words
-    come from the app (`text`), with neutral defaults.
-  - `shared-phone.tsx`: the question before a new sign-in deletes the last person's waiting work, and
-    "still signed in" after a failed sign-in with the way to sign them out.
+    come from the app (`text`), with neutral defaults. `screen` makes it fill
+    the screen, start by itself and put the light button on top (Janitor); keep `formats` one constant array.
+  - `shared-phone.tsx`: the question when a new sign-in finds other people's work, "still signed in"
+    after a failed sign-in, and the question before a sign-out. A press deletes exactly the work it
+    counted (`useCounted`): the host gets those pieces and deletes them, nothing else.
   - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
     shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
     `@barrelsgd/api-client`; a section with no loader says "Not available yet";
     contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()`, stop it (the function `start()` returned) and call `clearAllPunchOutboxes()` on sign-out: the last reaches localStorage only, not a queue held in memory after a storage failure. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
-    (idempotency key, device time, accuracy; replayed on `online`, sent once). `MeTab` takes `clock` (default `true`; `false` hides clock-in for a host whose people cannot clock in through it). `useOutboxReplay(outbox)` (same file) starts replay above the tabs so a punch queued offline still sends after the person leaves the Me tab; it is safe next to the Me tab's own replay (the outbox counts starts). Known gap: a send in flight when `clear()` runs writes an empty list back under `pwa-kit.punches.<id>` (harmless, no punch).
-- `lib/sign-in-client.ts`: framework-free sign-in through auth.barrels.gd with PKCE (ADR-0086, #3611): `createChallenge`, `startSignIn`, `readCallback` (state check, one use), `redeemCode`. Every phone app uses it. Pass `readCallback` whether a session is stored (`signedIn`): a return this window did not start is then ignored, one it did start never is.
+    (idempotency key, device time, accuracy; replayed on `online`, sent once). `MeTab` takes `clock` (default `true`; `false` hides clock-in for a host whose people cannot clock in through it) and `notices` (default `true`; `false` leaves Notices out: `GET /notifications` refuses app tokens). `useOutboxReplay(outbox)` (same file) starts replay above the tabs so a punch queued offline still sends after the person leaves the Me tab; it is safe next to the Me tab's own replay (the outbox counts starts). Known gap: a send in flight when `clear()` runs writes an empty list back under `pwa-kit.punches.<id>` (harmless, no punch).
+- `lib/sign-in-client.ts`: framework-free sign-in through auth.barrels.gd with PKCE (ADR-0086, #3611): `createChallenge`, `startSignIn`, `readCallback` (state check, one use), `redeemCode`. Every phone app uses it. Pass `readCallback` whether a session is stored (`signedIn`): a return this window did not start is then ignored, one it did start never is. An app whose session is in `localStorage` reads with `readSignIn` and calls `signInFinished` on every outcome, so a reload in between is said and not taken for the last person's start.
+- `lib/side-call.ts`: `sideCall(session, run)` for a call that only fills part of a
+  screen (every Me loader). A 401 renews the session once; if the route still refuses,
+  only that section fails. A refused renewal still ends the session. Never use the session's
+  own `call` there: its second 401 signs the person out.
+- `lib/owner-call.ts`: work that waited goes out only as the person who made it. Wrap the
+  outbox's `send` in `ownedSender(session, send, refusal?)` and make every call through the
+  `SessionCaller` it gives `send` (never the session itself): the owner is checked before the
+  job, before each call and again after a token renewal. `callerFor(session, ownerId)` does the
+  same for a screen's own calls. `refusal()` must not read as a 401 to the app's session. The session needs `call` and `person()`. Used by Janitor.
 - `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
   staff work other than punches: ordered, one run at a time, stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished
-  step); `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
+  step) and `retryAfterMs`; `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` (deletes the queue) or `close()` (keeps it) `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
   host injects `send` and a store (`webStorageWorkStore`, per person; the host picks session or local storage) and calls
   `clear()` on sign-out. Used by Janitor (`apps/pwa/janitor`).
 - `lib/scan-engine.ts`, `scan-token.ts`, `scan-queue.ts`: the shared scan decision (ADR-0076 amendment 2, #4001). `createScanEngine` turns a camera read into a typed result (valid, already-seen, wrong-job, unknown, queue-full) using on-device HMAC token checks (`createTokenVerifier`, no network) and a per-job queue in web storage that survives reload. Results hold the ticket code and times only; never log them. The host supplies a per-job verification key, never the application secret. `apps/pwa/printix` has not moved onto it yet (live gate 26 Dec). On sign-out call `clear()` on every job queue the host made (one per job, not only the open one) so a shared phone keeps no one else's scans; the queue re-reads storage before each change so two tabs do not drop each other's scans, but that sync is best effort: a tab whose last write failed (`unsaved`) keeps its memory and can write it back over another tab's `clear()`. `tagBytes` must be 8 to 32 (matches the API); `createTokenVerifier` throws a `RangeError` at construction on a bad format, so build it where a throw is handled; `signScanToken` is async and rejects with the same error when called.
@@ -58,6 +69,9 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
   (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
   `src/headers/csp-headers.ts`.
+- `scripts/build-service-worker.mjs` (bin `pwa-kit-service-worker`, Janitor only,
+  #2584): writes `out/sw.js`, which keeps the listed public shell files only,
+  never API answers, sign-in returns or queued work. No app registers it yet.
 
 ## Install hint
 

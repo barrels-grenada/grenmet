@@ -176,6 +176,135 @@ describe("a second sign-in on a shared phone", () => {
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-1");
   });
 
+  it("says so when the window is reloaded before the sign-in is finished", async () => {
+    comeBack();
+    const spy = routes({
+      [REDEEM]: () => new Promise<Response>(() => undefined),
+    });
+    const view = render(<ShopApp />);
+    view.unmount();
+    render(<ShopApp />);
+
+    expect(await screen.findByText(RE_NOT_FINISHED)).toBeInTheDocument();
+    expect(await screen.findByText(RE_STILL)).toBeInTheDocument();
+    expect(countCalls(spy, ORGS)).toBe(0);
+  });
+
+  it("signs nobody out for a button of the first person's window, and names who is here", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    const sale = `shopkeeper.sale.${FIRST.user.id}.${BUSINESS.id}`;
+    window.localStorage.setItem(sale, JSON.stringify({ savedAt: Date.now() }));
+    let signedIn = FIRST;
+    const spy = routes({ [REFRESH]: () => json(200, signedIn) });
+    render(<ShopApp navigate={vi.fn()} />);
+    await screen.findByRole("button", { name: RE_BUSINESS });
+    signedIn = SECOND;
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    // It first says what goes.
+    expect(screen.getByText(RE_UNCONFIRMED)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out and delete it" })
+    );
+
+    expect(
+      await screen.findByText(
+        "Someone else signed in on this phone: second@example.test. Sign in again to go on."
+      )
+    ).toBeInTheDocument();
+    expect(countCalls(spy, LOGOUT)).toBe(0);
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-second");
+    expect(window.localStorage.getItem(sale)).not.toBeNull();
+  });
+
+  it("deletes no sale while it cannot say whose session it ends", async () => {
+    comeBack();
+    const sale = `shopkeeper.sale.${FIRST.user.id}.${BUSINESS.id}`;
+    window.localStorage.setItem(sale, JSON.stringify({ savedAt: Date.now() }));
+    const offline = () => Promise.reject(new TypeError("offline"));
+    routes({ [REDEEM]: offline, [REFRESH]: offline });
+    render(<ShopApp navigate={vi.fn()} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign them out" })
+    );
+    await waitFor(() =>
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
+    );
+    expect(window.localStorage.getItem(sale)).not.toBeNull();
+  });
+
+  it("deletes on sign-out the unconfirmed sale it named, and not one sent since", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    const at = (business: string) =>
+      `shopkeeper.sale.${FIRST.user.id}.${business}`;
+    const record = JSON.stringify({ savedAt: Date.now() });
+    window.localStorage.setItem(at("b-1"), record);
+    routes({
+      [LOGOUT]: () => {
+        window.localStorage.setItem(at("b-2"), record);
+        return json(200, { message: "ok" });
+      },
+    });
+    render(<ShopApp navigate={vi.fn()} />);
+    await screen.findByRole("button", { name: RE_BUSINESS });
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out and delete it" })
+    );
+    await screen.findByRole("button", { name: "Sign in with Barrels" });
+    expect(window.localStorage.getItem(at("b-1"))).toBeNull();
+    expect(window.localStorage.getItem(at("b-2"))).not.toBeNull();
+  });
+
+  it("stops asking about the first person's unconfirmed sale for good", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    window.localStorage.setItem(BUSINESS_STORAGE_KEY, BUSINESS.id);
+    const id = "3d5f7b9c-2e4a-4c6b-8d0e-1f3a5b7c9d2e";
+    const line = {
+      description: "Bag",
+      key: "l-1",
+      kind: "custom",
+      quantity: 1,
+      unitPriceMinor: 100,
+    };
+    const body = {
+      id,
+      lines: [
+        {
+          description: "Bag",
+          quantity: 1,
+          unit_price_minor: 100,
+          vat_rate_bp: 0,
+        },
+      ],
+      tendered_minor: 100,
+    };
+    const sale = `shopkeeper.sale.${FIRST.user.id}.${BUSINESS.id}`;
+    const attempt = { body, cart: [line], cashText: "1.00", sent: true };
+    window.localStorage.setItem(
+      sale,
+      JSON.stringify({ ...attempt, savedAt: Date.now() - 1000 })
+    );
+    const askedAs: (string | null)[] = [];
+    let signedIn = FIRST;
+    routes({
+      [`GET /api/v1/commerce/org/sales/${id}`]: (request) => {
+        askedAs.push(request.headers.get("Authorization"));
+        signedIn = SECOND;
+        window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+        return json(401, { detail: "no" });
+      },
+      [REFRESH]: () => json(200, signedIn),
+    });
+    render(<ShopApp />);
+
+    expect(await screen.findByText(RE_REPLACED)).toBeInTheDocument();
+    window.dispatchEvent(new Event("online"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(askedAs).toEqual(["Bearer access-first"]);
+    expect(window.localStorage.getItem(sale)).not.toBeNull();
+  });
+
   it("ignores the same address opened again", async () => {
     comeBack();
     routes();

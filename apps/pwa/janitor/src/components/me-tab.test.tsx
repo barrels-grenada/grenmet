@@ -28,6 +28,7 @@ const SHIFTS = "GET /api/v1/janitorial/me/shift-assignments";
 const NOTICES = "GET /api/v1/notifications";
 const WARNINGS = "GET /api/cap/warnings";
 const CLOCK = "POST /api/v1/hr/attendance/clock";
+const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const USER_ID = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
 
 const SHIFT = {
@@ -40,19 +41,6 @@ const SHIFT = {
   zoneName: "Terminal",
   note: null,
   areas: [],
-};
-const NOTICE = {
-  id: "aaaaaaaa-2222-4333-8444-555555555555",
-  event_key: "k",
-  title: "Rota change",
-  body: "Read it",
-  link_path: null,
-  entity_type: null,
-  entity_id: null,
-  repeat_count: 1,
-  urgent: false,
-  read_at: null,
-  created_at: "2026-12-10T10:00:00Z",
 };
 const WARNING_FEED = {
   as_of: "2026-12-10T10:00:00Z",
@@ -97,10 +85,11 @@ function outboxFor(active: JanitorSession): PunchOutbox {
 
 const RE_SYSTEM_PING = /Internal ping/u;
 const RE_DRAFT_TEXT = /Unsent text/u;
-const RE_WAITING_WARNING = /2 waiting to send. Signing out deletes it/u;
+const WARNING =
+  "2 waiting to send for Test Cleaner. 1 not accepted for Test Cleaner. Signing out deletes it. Wait for signal first.";
 const RE_WAITING = /waiting to send/u;
 
-function renderMe(active: JanitorSession, onSignOut = vi.fn(), waiting = 0) {
+function renderMe(active: JanitorSession, onSignOut = vi.fn()) {
   render(
     <MeTab
       busy={false}
@@ -108,7 +97,6 @@ function renderMe(active: JanitorSession, onSignOut = vi.fn(), waiting = 0) {
       outbox={outboxFor(active)}
       person={PERSON}
       session={active}
-      waiting={waiting}
     />
   );
   return onSignOut;
@@ -116,8 +104,6 @@ function renderMe(active: JanitorSession, onSignOut = vi.fn(), waiting = 0) {
 
 const allRoutes = {
   [SHIFTS]: () => json(200, [SHIFT]),
-  [NOTICES]: () =>
-    json(200, { data: [NOTICE], count: 1, page: 1, size: 20, total_pages: 1 }),
   [WARNINGS]: () => json(200, WARNING_FEED),
 };
 
@@ -132,13 +118,14 @@ afterEach(() => {
 });
 
 describe("Me tab in Janitor", () => {
-  it("shows roster, notices and warnings from the API", async () => {
-    routeFetch(allRoutes);
+  it("shows roster and warnings from the API, and never asks for notices", async () => {
+    const spy = routeFetch(allRoutes);
     renderMe(session());
     expect(await screen.findByText(RE_TERMINAL)).toBeInTheDocument();
-    expect(await screen.findByText("Rota change")).toBeInTheDocument();
     expect(await screen.findByText("High wind")).toBeInTheDocument();
     expect(screen.getByText("Gusts to 60 km/h (Grenada)")).toBeInTheDocument();
+    expect(screen.queryByText("Notices")).toBeNull();
+    expect(countCalls(spy, NOTICES)).toBe(0);
   });
 
   it("labels drills and hides messages that are not for the public", async () => {
@@ -178,10 +165,26 @@ describe("Me tab in Janitor", () => {
     expect(screen.queryByText(RE_DRAFT_TEXT)).toBeNull();
   });
 
-  it("warns before sign-out when work is still waiting to send", () => {
+  it("warns before sign-out what it deletes, and hands over just that", () => {
     routeFetch(allRoutes);
-    renderMe(session(), vi.fn(), 2);
-    expect(screen.getByText(RE_WAITING_WARNING)).toBeInTheDocument();
+    const jobs = ["a", "b", "c"].map((key) => ({
+      key,
+      kind: "scan",
+      ownerId: USER_ID,
+      payload: { qrToken: "x", type: "scan" },
+      status: key === "c" ? "rejected" : "pending",
+      storedAt: new Date().toISOString(),
+    }));
+    window.localStorage.setItem(
+      `janitor.work.${USER_ID}`,
+      JSON.stringify(jobs)
+    );
+    const onSignOut = renderMe(session());
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(
+      onSignOut.mock.calls[0]?.[0].map((job: { key: string }) => job.key)
+    ).toEqual(["a", "b", "c"]);
   });
 
   it("says nothing about waiting work when there is none", () => {
@@ -193,7 +196,7 @@ describe("Me tab in Janitor", () => {
   it("gives a contractor no payslip section and calls no HR route", async () => {
     const spy = routeFetch(allRoutes);
     renderMe(session());
-    await screen.findByText("Rota change");
+    await screen.findByText("High wind");
     expect(screen.queryByText("Payslips")).toBeNull();
     const paths = spy.mock.calls.map(([r]) => new URL(r.url).pathname);
     expect(paths.some((p) => p.includes("/hr/"))).toBe(false);
@@ -202,38 +205,66 @@ describe("Me tab in Janitor", () => {
   it("says each section is empty, without sample data", async () => {
     routeFetch({
       [SHIFTS]: () => json(200, []),
-      [NOTICES]: () =>
-        json(200, { data: [], count: 0, page: 1, size: 20, total_pages: 1 }),
       [WARNINGS]: () =>
         json(200, { ...WARNING_FEED, activeCount: 0, groups: [] }),
     });
     renderMe(session());
     await waitFor(() =>
-      expect(screen.getAllByText("Nothing to show")).toHaveLength(3)
+      expect(screen.getAllByText("Nothing to show")).toHaveLength(2)
     );
+  });
+
+  it("keeps the cleaner signed in when a section's route refuses the app's token", async () => {
+    // What the API answers to an app token on a staff route, however fresh it is.
+    const refused = () =>
+      json(401, { detail: "This sign-in is limited to another app" });
+    const spy = routeFetch({
+      [SHIFTS]: refused,
+      [WARNINGS]: refused,
+      [REFRESH]: () => json(200, loginBody({ accessToken: "access-two" })),
+    });
+    const active = session();
+    const ended = vi.fn();
+    active.onEnded(ended);
+    renderMe(active);
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(
+        2
+      )
+    );
+    expect(countCalls(spy, REFRESH)).toBeGreaterThanOrEqual(1);
+    expect(ended).not.toHaveBeenCalled();
+    expect(active.hasSession()).toBe(true);
+  });
+
+  it("returns to sign-in when the session itself has expired", async () => {
+    const refused = () => json(401, { detail: "no" });
+    routeFetch({
+      [SHIFTS]: refused,
+      [WARNINGS]: refused,
+      [REFRESH]: refused,
+    });
+    const active = session();
+    const ended = vi.fn();
+    active.onEnded(ended);
+    renderMe(active);
+    await waitFor(() => expect(ended).toHaveBeenCalledWith("expired"));
+    expect(active.hasSession()).toBe(false);
   });
 
   it("shows an error for a failed section and loads it again on retry", async () => {
     let fail = true;
     const spy = routeFetch({
       ...allRoutes,
-      [NOTICES]: () =>
-        fail
-          ? json(500, { detail: "x" })
-          : json(200, {
-              data: [NOTICE],
-              count: 1,
-              page: 1,
-              size: 20,
-              total_pages: 1,
-            }),
+      [WARNINGS]: () =>
+        fail ? json(500, { detail: "x" }) : json(200, WARNING_FEED),
     });
     renderMe(session());
     const retry = await screen.findByRole("button", { name: "Try again" });
     fail = false;
     fireEvent.click(retry);
-    expect(await screen.findByText("Rota change")).toBeInTheDocument();
-    expect(countCalls(spy, NOTICES)).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByText("High wind")).toBeInTheDocument();
+    expect(countCalls(spy, WARNINGS)).toBeGreaterThanOrEqual(2);
   });
 
   it("treats a response that does not match the schema as an error", async () => {
@@ -247,20 +278,18 @@ describe("Me tab in Janitor", () => {
   it("does not show clock-in until cleaners have their own", async () => {
     routeFetch(allRoutes);
     renderMe(session());
-    await screen.findByText("Rota change");
+    await screen.findByText("High wind");
     expect(screen.queryByLabelText("Clock point code")).toBeNull();
   });
 
-  it("signs out through the host and wipes this person's queued punches", () => {
+  it("leaves what a sign-out deletes to the host, which first checks who is here", () => {
     routeFetch(allRoutes);
-    window.localStorage.setItem(`pwa-kit.punches.${USER_ID}`, "[]");
+    const punches = `pwa-kit.punches.${USER_ID}`;
+    window.localStorage.setItem(punches, "[]");
     const onSignOut = renderMe(session());
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
-    expect(
-      window.localStorage.getItem(`pwa-kit.punches.${USER_ID}`)
-    ).toBeNull();
-    expect(window.localStorage.length).toBe(0);
+    expect(window.localStorage.getItem(punches)).toBe("[]");
   });
 });
 
@@ -338,6 +367,16 @@ describe("punchSender", () => {
     expect(await punchSender(session())(punch)).toEqual({ outcome: "retry" });
   });
 
+  it("ends the session as other work does when a fresh token is refused too", async () => {
+    routeFetch({
+      [CLOCK]: () => json(401, { detail: "no" }),
+      [REFRESH]: () => json(200, loginBody({ accessToken: "access-two" })),
+    });
+    const active = session();
+    expect(await punchSender(active)(punch)).toEqual({ outcome: "retry" });
+    expect(active.hasSession()).toBe(false);
+  });
+
   it("does not send when another person signs in during the renewal", async () => {
     const active = session();
     const spy = routeFetch({ [CLOCK]: () => json(200, result(false)) });
@@ -363,10 +402,14 @@ describe("punchSender", () => {
 
 describe("shiftTimes", () => {
   it("marks a shift that ends after midnight", () => {
-    expect(shiftTimes("2026-12-11", "22:00", "06:00").ends).toBe(
-      "06:00 (next day)"
-    );
-    expect(shiftTimes("2026-12-11", "06:00", "14:00").ends).toBe("14:00");
+    expect(shiftTimes("2026-12-11", "22:00", "06:00")).toEqual({
+      ends: "6:00\u00a0am (next day)",
+      starts: "11 December 10:00\u00a0pm",
+    });
+    expect(shiftTimes("2026-12-11", "00:00", "23:59")).toEqual({
+      ends: "11:59\u00a0pm",
+      starts: "11 December 12:00\u00a0am",
+    });
   });
 });
 

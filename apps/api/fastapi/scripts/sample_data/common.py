@@ -12,6 +12,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.sql.dml import Insert
 
+from src import outbox
 from src.auth.models import User, UserRoleAssignment
 from src.auth.schemas import UserCreate
 from src.auth.service import create_user
@@ -292,22 +293,27 @@ async def do_not_mail(session: AsyncSession, user: User) -> None:
 
 
 @contextmanager
-def notifications_off() -> Iterator[None]:
-    """Services called in this block tell nobody: in this process only, and only here.
+def nothing_queued() -> Iterator[None]:
+    """Services called in this block tell nobody, and post nothing to other modules.
 
-    ``forbid_outgoing`` still stands behind it. Every module calls ``notify`` through
-    its service module, so replacing it there covers them all.
+    In this process only, and only here. ``forbid_outgoing`` still stands behind it: a
+    module that reaches either function by another name stops the run.
     """
-    notify = notification_service.notify
+    notify, enqueue = notification_service.notify, outbox.enqueue
 
     async def tell_nobody(*_args: Any, **_kwargs: Any) -> int:
         return 0
 
+    async def queue_nothing(*_args: Any, **_kwargs: Any) -> bool:
+        return False
+
     notification_service.notify = tell_nobody
+    outbox.enqueue = queue_nothing
     try:
         yield
     finally:
         notification_service.notify = notify
+        outbox.enqueue = enqueue
 
 
 def acting_as(user: User) -> User:

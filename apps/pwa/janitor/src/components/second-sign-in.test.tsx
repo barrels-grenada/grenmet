@@ -10,7 +10,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JanitorApp } from "@/components/janitor-app";
+import { grenadaDates } from "@/lib/cleaner-api";
 import { keepLabelFromPath } from "@/lib/pending-label";
+import { indexedDbPhotos } from "@/lib/photo-store";
 import { SESSION_STORAGE_KEY } from "@/lib/session";
 import type { Routes } from "@/test/janitor-fetch";
 import { countCalls, json, loginBody, routeFetch } from "@/test/janitor-fetch";
@@ -31,6 +33,11 @@ const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const LOGOUT = "POST /api/v1/auth/sessions/logout";
 const REDEEM = "POST /api/v1/auth/apps/janitor/handoff/redeem";
 const START = "POST /api/v1/janitorial/me/visits";
+const UPLOADS = "POST /api/v1/storage/uploads";
+const SIGN_IN = "Sign in with Barrels";
+const RE_REPORT = /Report a problem/u;
+const RE_SPILL = /Spill/u;
+const RE_SEND = /^Send/u;
 const PENDING_KEY = "barrels:sign-in:pending";
 const STATE = "state-value-0123456789";
 const SECOND_ID = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
@@ -236,6 +243,95 @@ describe("a second sign-in on a shared phone", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("says so when the window is reloaded before the sign-in is finished", async () => {
+    comeBack();
+    routes({ [REDEEM]: () => new Promise<Response>(() => undefined) });
+    const view = render(<JanitorApp />);
+    view.unmount();
+    render(<JanitorApp />);
+
+    expect(await screen.findByText(RE_NOT_FINISHED)).toBeInTheDocument();
+    expect(await screen.findByText(RE_STILL)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Today" })).toBeNull();
+  });
+
+  describe("in the first person's own window, open meanwhile", () => {
+    const KEPT = `janitor.work.${FIRST.user.id}`;
+    const REPORT = "POST /api/v1/janitorial/me/problems";
+
+    /** Opens it as the first person; the second one signs in elsewhere after. */
+    async function open(overrides: Routes = {}) {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+      let signedIn = FIRST;
+      const spy = routes({
+        [REFRESH]: () => json(200, signedIn),
+        ...overrides,
+      });
+      render(<JanitorApp navigate={vi.fn()} />);
+      await screen.findByRole("heading", { name: "Today" });
+      signedIn = SECOND;
+      window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+      return spy;
+    }
+
+    it("signs nobody out for the first person's button, and shows who is here", async () => {
+      const spy = await open();
+      const job = {
+        key: "k",
+        kind: "scan",
+        ownerId: FIRST.user.id,
+        payload: { qrToken: "x", type: "scan" },
+        status: "rejected",
+        storedAt: new Date().toISOString(),
+      };
+      window.localStorage.setItem(KEPT, JSON.stringify([job]));
+      fireEvent.click(screen.getByRole("button", { name: "Me" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+      expect(
+        await screen.findByText("Second Cleaner signed in on this phone.")
+      ).toBeInTheDocument();
+      expect(countCalls(spy, LOGOUT)).toBe(0);
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-second");
+      expect(window.localStorage.getItem(KEPT)).toContain('"k"');
+    });
+
+    it("sends a report that meets a 401 only as its writer, and keeps it for them", async () => {
+      const sentAs: (string | null)[] = [];
+      const shift = {
+        areas: [{ buildingId: 1, code: "a7", id: 7, name: "Washroom 1" }],
+        endsAt: "23:59",
+        id: "44444444-2222-4333-8444-555555555555",
+        note: null,
+        shiftName: "Day",
+        startsAt: "00:00",
+        workDate: grenadaDates(new Date()).today,
+        zoneId: 1,
+        zoneName: "Terminal",
+      };
+      await open({
+        "GET /api/v1/janitorial/me/problems": () => json(200, []),
+        "GET /api/v1/janitorial/me/shift-assignments": () => json(200, [shift]),
+        [REPORT]: (request) => {
+          sentAs.push(request.headers.get("Authorization"));
+          return json(401, { detail: "no" });
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Reports" }));
+      fireEvent.click(await screen.findByRole("button", { name: RE_REPORT }));
+      fireEvent.click(await screen.findByText(RE_SPILL));
+      fireEvent.click(await screen.findByRole("button", { name: RE_SEND }));
+
+      expect(
+        await screen.findByText("Second Cleaner signed in on this phone.")
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(window.localStorage.getItem(KEPT)).toContain('"report"')
+      );
+      expect(sentAs).toEqual(["Bearer access-first"]);
+    });
+  });
+
   describe("with work of the first person still waiting", () => {
     const KEPT = `janitor.work.${FIRST.user.id}`;
     const REPORT = "POST /api/v1/janitorial/me/problems";
@@ -292,6 +388,27 @@ describe("a second sign-in on a shared phone", () => {
       return { ended, sentAs, spy };
     }
 
+    const THIRD = "janitor.work.person-c";
+
+    /** One more job of somebody, stored by another window. */
+    function add(at: string, key: string, status = "pending") {
+      const jobs = JSON.parse(window.localStorage.getItem(at) ?? "[]");
+      const ownerId = at.slice("janitor.work.".length);
+      const payload = { qrToken: "v1.a7.sig", type: "scan" };
+      const storedAt = new Date().toISOString();
+      window.localStorage.setItem(
+        at,
+        JSON.stringify([
+          ...jobs,
+          { key, kind: "scan", ownerId, payload, status, storedAt },
+        ])
+      );
+    }
+    const keysAt = (at: string) =>
+      JSON.parse(window.localStorage.getItem(at) ?? "[]").map(
+        (job: { key: string }) => job.key
+      );
+
     const waiting = () =>
       (JSON.parse(window.localStorage.getItem(KEPT) ?? "[]") as unknown[])
         .length;
@@ -338,7 +455,7 @@ describe("a second sign-in on a shared phone", () => {
       render(<JanitorApp />);
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "2 refused for Test Cleaner, who may not have seen that yet. Signing in as Second Cleaner deletes it."
+        "2 not accepted for Test Cleaner. Signing in as Second Cleaner deletes it."
       );
       expect(waiting()).toBe(2);
       expect(ended).toEqual([]);
@@ -370,7 +487,7 @@ describe("a second sign-in on a shared phone", () => {
       render(<JanitorApp />);
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "1 waiting to send for the person before you."
+        "1 waiting to send, this phone cannot say for whom."
       );
       expect(waiting()).toBe(1);
       expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-1");
@@ -392,6 +509,182 @@ describe("a second sign-in on a shared phone", () => {
       ]);
       expect(kept).not.toContain("s-second");
       expect(kept).not.toContain("access-second");
+    });
+
+    it("still asks when the first person's session is refused, and keeps the work", async () => {
+      comeBack();
+      keepReports(2);
+      signalFor(0, { [REFRESH]: () => json(401, { detail: "no" }) });
+      render(<JanitorApp />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "2 waiting to send, this phone cannot say for whom. Signing in as Second Cleaner deletes it."
+      );
+      expect(waiting()).toBe(2);
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Keep it, do not sign in as Second Cleaner",
+        })
+      );
+      expect(
+        await screen.findByRole("button", { name: SIGN_IN })
+      ).toBeInTheDocument();
+      expect(waiting()).toBe(2);
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    });
+
+    it("counts everybody but the person who signs in, each apart, and deletes just that", async () => {
+      comeBack();
+      keepReports(1);
+      add(THIRD, "c-1");
+      add(THIRD, "c-2", "rejected");
+      add(`janitor.work.${SECOND_ID}`, "own");
+      signalFor(0, {
+        [START]: () => Promise.reject(new TypeError("offline")),
+        [LOGOUT]: () => {
+          // Made in the first person's own window after the answer.
+          add(KEPT, "late");
+          return new Response(null, { status: 204 });
+        },
+      });
+      render(<JanitorApp />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "1 waiting to send for Test Cleaner. 1 waiting to send, this phone cannot say for whom. 1 not accepted, this phone cannot say for whom."
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Go on as Second Cleaner" })
+      );
+      await screen.findByRole("heading", { name: "Today" });
+      expect(keysAt(KEPT)).toEqual(["late"]);
+      expect(keysAt(THIRD)).toEqual([]);
+      expect(keysAt(`janitor.work.${SECOND_ID}`)).toEqual(["own"]);
+    });
+
+    it("keeps work that arrives when nothing waited at first", async () => {
+      comeBack();
+      signalFor(0, {
+        [LOGOUT]: () => {
+          add(KEPT, "late");
+          return new Response(null, { status: 204 });
+        },
+      });
+      render(<JanitorApp />);
+      await screen.findByRole("heading", { name: "Today" });
+      expect(keysAt(KEPT)).toEqual(["late"]);
+    });
+
+    it("says everything that signing an unknown person out deletes, under no one name", async () => {
+      comeBack();
+      keepReports(2);
+      add(THIRD, "c-1", "rejected");
+      const offline = () => Promise.reject(new TypeError("offline"));
+      signalFor(0, { [REDEEM]: offline, [REFRESH]: offline });
+      render(<JanitorApp navigate={vi.fn()} />);
+
+      const button = await screen.findByRole("button", {
+        name: "Sign them out",
+      });
+      expect(
+        screen.getByText(
+          "2 waiting to send, this phone cannot say for whom. 1 not accepted, this phone cannot say for whom. Signing them out deletes it."
+        )
+      ).toBeInTheDocument();
+      fireEvent.click(button);
+      await waitFor(() => expect(waiting()).toBe(0));
+      expect(keysAt(THIRD)).toEqual([]);
+    });
+
+    it("asks for a fresh sign-in after 'stay', also once the first person's session was renewed", async () => {
+      comeBack();
+      keepReports(1);
+      signalFor(0);
+      const first = render(<JanitorApp />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Stay with Test Cleaner" })
+      );
+      await screen.findByRole("heading", { name: "Today" });
+      first.unmount();
+      // Opened again: the stored session is renewed. Then the server ends it.
+      const again = render(<JanitorApp />);
+      await screen.findByRole("heading", { name: "Today" });
+      again.unmount();
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      const navigate = vi.fn();
+      render(<JanitorApp navigate={navigate} />);
+      fireEvent.click(await screen.findByRole("button", { name: SIGN_IN }));
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      expect(navigate.mock.calls[0]?.[0]).toContain("prompt=login");
+    });
+
+    it("stops a slow photo of the first person for good after 'go on'", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        comeBack();
+        // jsdom has no IndexedDB.
+        vi.spyOn(indexedDbPhotos, "get").mockResolvedValue({
+          blob: new Blob(["x"], { type: "image/jpeg" }),
+          id: "blob-1",
+          ownerId: FIRST.user.id,
+          storedAt: new Date().toISOString(),
+        });
+        const payload = {
+          areaName: "Washroom 1",
+          blobId: "blob-1",
+          organisationId: "22222222-2222-4333-8444-555555555555",
+          target: { id: "33333333-2222-4333-8444-555555555555", kind: "visit" },
+          type: "photo",
+        };
+        window.localStorage.setItem(
+          KEPT,
+          JSON.stringify([
+            {
+              key: "p",
+              kind: "photo",
+              ownerId: FIRST.user.id,
+              payload,
+              status: "pending",
+              storedAt: new Date().toISOString(),
+            },
+          ])
+        );
+        let answer: (response: Response) => void = () => undefined;
+        const calls: string[] = [];
+        const note = (request: Request) => {
+          calls.push(
+            `${new URL(request.url).pathname} ${request.headers.get("Authorization")}`
+          );
+        };
+        signalFor(0, {
+          [UPLOADS]: (request) => {
+            note(request);
+            return new Promise<Response>((resolve) => {
+              answer = resolve;
+            });
+          },
+        });
+        render(<JanitorApp />);
+        await waitFor(() => expect(calls).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(10_000);
+        fireEvent.click(
+          await screen.findByRole("button", { name: "Go on as Second Cleaner" })
+        );
+        await screen.findByRole("heading", { name: "Today" });
+        const spy = vi.mocked(fetch);
+        const before = spy.mock.calls.length;
+        // The first step answers at last, with a 401: the old session is over.
+        answer(json(401, { detail: "no" }));
+        await vi.advanceTimersByTimeAsync(5000);
+        const later = spy.mock.calls
+          .slice(before)
+          .map(([request]) => new URL((request as Request).url).pathname);
+        expect(later.filter((path) => path.includes("/storage/"))).toEqual([]);
+        expect(calls).toEqual(["/api/v1/storage/uploads Bearer access-first"]);
+        expect(keysAt(KEPT)).toEqual([]);
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
     });
 
     it("asks after ten seconds when an answer does not come", async () => {

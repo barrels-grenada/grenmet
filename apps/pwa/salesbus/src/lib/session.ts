@@ -59,6 +59,26 @@ export function browserLocalStorage(): SessionStorageLike | null {
  */
 export type EndReason = "dropped" | "expired" | "replaced";
 
+/** `by` is the email of the person who signed in, for "replaced". */
+export type EndListener = (reason: EndReason, by?: string) => void;
+
+/** Who is signed in, for the screens that name them. */
+export interface SignedIn {
+  readonly email: string;
+  readonly id: string;
+}
+
+/**
+ * What a sign-out did. "somebody-else": the person it named is not the one signed in.
+ * "not-checked": no answer to who that is. "ended": their session was over already.
+ * Only "signed-out" ended a session.
+ */
+export type SignOutResult =
+  | "ended"
+  | "not-checked"
+  | "signed-out"
+  | "somebody-else";
+
 interface AccessToken {
   readonly expiresAt: number;
   readonly token: string;
@@ -80,7 +100,7 @@ export class VanSession {
   private readonly origin: string;
   private readonly storage: SessionStorageLike | null;
   private readonly now: () => number;
-  private readonly listeners = new Set<(reason: EndReason) => void>();
+  private readonly listeners = new Set<EndListener>();
   private token: string | null;
   private access: AccessToken | null = null;
   private email: string | null = null;
@@ -92,6 +112,14 @@ export class VanSession {
   private refreshMayBeLost = false;
   /** Bumped on sign-out, so a refresh that finishes afterwards is discarded. */
   private epoch = 0;
+  /** The stored token when this window last knew whose session it is. */
+  private known: string | null;
+  /**
+   * True once this window's session is over. Whatever its screens still do then
+   * fails, also when somebody else's token is stored later: only a sign-in that
+   * finishes here opens it again.
+   */
+  private over = false;
 
   constructor(options: {
     readonly origin: string;
@@ -102,6 +130,7 @@ export class VanSession {
     this.storage = options.storage;
     this.now = options.now ?? Date.now;
     this.token = this.readStoredToken();
+    this.known = this.token;
     this.persisted = this.token !== null;
   }
 
@@ -129,7 +158,7 @@ export class VanSession {
   }
 
   /** Called when the server ends the session. */
-  onEnded(listener: (reason: EndReason) => void): () => void {
+  onEnded(listener: EndListener): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
@@ -154,7 +183,10 @@ export class VanSession {
     ) => void;
   }): () => void {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== SESSION_STORAGE_KEY) {
+      if (
+        this.over ||
+        (event.key !== null && event.key !== SESSION_STORAGE_KEY)
+      ) {
         return;
       }
       const stored = this.readStoredToken();
@@ -162,7 +194,7 @@ export class VanSession {
         return;
       }
       if (stored === null) {
-        this.end(this.epoch);
+        this.end(this.epoch, null);
         return;
       }
       this.token = stored;
@@ -201,6 +233,8 @@ export class VanSession {
   /** Stores a sign-in: the session token in localStorage, the rest in memory. */
   adopt(login: SessionLoginResponse): void {
     this.token = login.session_token;
+    this.known = login.session_token;
+    this.over = false;
     this.access = {
       token: login.access_token,
       expiresAt: Date.parse(login.access_token_expires_at),
@@ -209,7 +243,6 @@ export class VanSession {
     this.user = login.user.id;
     this.refreshMayBeLost = false;
     try {
-      this.storage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
       this.persisted = this.storage !== null;
     } catch (error) {
@@ -231,6 +264,7 @@ export class VanSession {
       // A call of the last person still under way must not try again as this one.
       this.epoch += 1;
       this.adopt(login);
+      this.askFresh(false);
       return Promise.resolve(stored);
     });
     if (before === null || before === login.session_token) {
@@ -246,15 +280,22 @@ export class VanSession {
     }
   }
 
-  /** Asks the server whose session is stored: their email, or null when it cannot say. */
-  async whoIsSignedIn(): Promise<string | null> {
+  /** Asks the server whose session is stored, or null when it cannot say. */
+  async whoIsSignedIn(): Promise<SignedIn | null> {
     this.prepare();
     try {
       await this.renewIfNeeded();
     } catch {
       return null; // No connection, or the session has ended (`hasSession` tells).
     }
-    return this.email;
+    return this.person();
+  }
+
+  /** Who is signed in here, once a sign-in or refresh has answered. */
+  person(): SignedIn | null {
+    return this.user === null || this.email === null
+      ? null
+      : { email: this.email, id: this.user };
   }
 
   /**
@@ -263,10 +304,13 @@ export class VanSession {
    */
   async call<T>(run: () => Promise<T>): Promise<T> {
     this.prepare();
-    await this.renewIfNeeded();
-    // The call belongs to the person signed in now; a retry must not run for
-    // whoever signs in while it is pending.
+    // The call belongs to the person signed in now; neither it nor its retry may
+    // run for whoever signs in while it waits.
     const epoch = this.epoch;
+    await this.renewIfNeeded();
+    if (epoch !== this.epoch) {
+      throw sessionEnded();
+    }
     const used = this.access?.token ?? null;
     try {
       return await run();
@@ -283,7 +327,7 @@ export class VanSession {
         return await run();
       } catch (retryError) {
         if (isUnauthorised(retryError)) {
-          this.end(epoch);
+          this.end(epoch, this.known);
           throw sessionEnded();
         }
         throw retryError;
@@ -292,35 +336,69 @@ export class VanSession {
   }
 
   /**
-   * Signs out: revokes the session on the server, then clears this tab even if
-   * that fails. It runs inside the refresh lock and revokes the token read from
-   * storage under that lock, so a refresh in another instance finishes first and
-   * its new token is the one revoked, not the old one it replaced (#3780).
+   * Signs out the person the screen names (their id, or null when it could not say
+   * who), and only them. Another window may have signed somebody else in since: then
+   * nobody is signed out and nothing is deleted. `sure` runs once that is settled and
+   * before the session ends: the place to delete what the screen counted.
+   *
+   * It runs inside the refresh lock and revokes the token read from storage under
+   * that lock, so a refresh in another instance finishes first and its new token is
+   * the one revoked, not the old one it replaced (#3780).
    */
-  async signOut(): Promise<void> {
+  async signOut(
+    named: string | null,
+    sure: () => void = () => undefined
+  ): Promise<SignOutResult> {
     this.prepare();
-    this.epoch += 1;
-    try {
-      await withRefreshLock(async () => {
-        const token = this.readStoredToken() ?? this.token;
-        // Out of storage first: a refresh in another instance that was waiting
-        // for the lock then finds it empty and ends, and one that answers later
-        // is revoked (it only adopts a token that is still stored).
-        this.removeStoredToken();
+    return await withRefreshLock(async () => {
+      const result = await this.whoLeaves(named);
+      if (result !== "signed-out") {
+        return result;
+      }
+      sure();
+      this.epoch += 1;
+      const token = this.readStoredToken() ?? this.token;
+      // Out of storage first: a refresh in another instance that was waiting for the
+      // lock then finds it empty and ends, and one that answers later is revoked (it
+      // only adopts a token that is still stored).
+      this.removeStoredToken();
+      this.askFresh(true);
+      try {
         if (token !== null) {
           await requestLogout(token);
         }
-      });
-    } catch (error) {
-      reportError(error, "salesbus-sign-out");
-    } finally {
-      this.clear();
-      try {
-        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
       } catch (error) {
-        reportError(error, "salesbus-storage");
+        reportError(error, "salesbus-sign-out");
+      }
+      this.clear(null);
+      return result;
+    });
+  }
+
+  /** Whether the stored session is still that of the person a sign-out names. */
+  private async whoLeaves(named: string | null): Promise<SignOutResult> {
+    if (this.over) {
+      return "ended";
+    }
+    const stored = this.readStoredToken();
+    if (stored !== null && stored !== this.known) {
+      // Another window replaced the token: only the server can say whose it is.
+      const epoch = this.epoch;
+      this.token = stored;
+      try {
+        this.settle(await requestRefresh(stored));
+      } catch (error) {
+        if (isRefusedSession(error)) {
+          this.end(epoch, stored);
+          return "ended";
+        }
+        if (isLostAnswer(error)) {
+          this.refreshMayBeLost = true;
+        }
+        return "not-checked";
       }
     }
+    return (this.user ?? null) === named ? "signed-out" : "somebody-else";
   }
 
   private async renewIfNeeded(): Promise<void> {
@@ -335,6 +413,9 @@ export class VanSession {
    * one is already in place, no second refresh runs.
    */
   refresh(stale: string | null): Promise<void> {
+    if (this.over) {
+      return Promise.reject(sessionEnded());
+    }
     if (this.pending) {
       return this.pending;
     }
@@ -359,6 +440,9 @@ export class VanSession {
   }
 
   private async renewWithLatestToken(): Promise<void> {
+    if (this.over) {
+      throw sessionEnded(); // It ended while this waited for the lock.
+    }
     const epoch = this.epoch;
     const stored = this.readStoredToken();
     if (stored !== null) {
@@ -366,7 +450,7 @@ export class VanSession {
     } else if (this.persisted) {
       // The stored token was removed: another instance signed out (or was
       // refused). Do not bring a signed-out session back from memory.
-      this.end(epoch);
+      this.end(epoch, null);
       throw sessionEnded();
     }
     const sessionToken = this.token;
@@ -378,7 +462,7 @@ export class VanSession {
       login = await requestRefresh(sessionToken);
     } catch (error) {
       if (isRefusedSession(error)) {
-        this.end(epoch);
+        this.end(epoch, sessionToken);
         throw sessionEnded();
       }
       // The answer may have been lost after the server revoked the old token.
@@ -399,15 +483,22 @@ export class VanSession {
       // replaced. Revoke the new one rather than write it back over theirs.
       revokeIssued(login.session_token);
       if (now === null) {
-        this.end(epoch);
+        this.end(epoch, null);
       }
       throw sessionEnded();
     }
+    this.settle(login);
+    if (this.over) {
+      throw sessionEnded();
+    }
+  }
+
+  /** Keeps a renewed session, or leaves it alone when it is somebody else's now. */
+  private settle(login: SessionLoginResponse): void {
     const before = this.user;
     this.adopt(login);
-    if (before !== null && before !== this.user) {
-      this.leave();
-      throw sessionEnded();
+    if (before !== null && before !== login.user.id) {
+      this.leave(login.user.email);
     }
   }
 
@@ -416,21 +507,24 @@ export class VanSession {
    * This window forgets it without touching the storage, so nothing the first
    * person has on the screen goes out in the other one's name.
    */
-  private leave(): void {
+  private leave(by: string): void {
     this.forget();
     for (const listener of this.listeners) {
-      listener("replaced");
+      listener("replaced", by);
     }
   }
 
-  /** The server refused the session: clear this tab and tell the screen. */
-  private end(epoch: number): void {
+  /**
+   * The session is over: clear this tab and tell the screen. `refused` is the token
+   * the server refused; another one stored since is somebody's live session and stays.
+   */
+  private end(epoch: number, refused: string | null): void {
     if (epoch !== this.epoch) {
       return;
     }
     const hadSession = this.token !== null;
     const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
-    this.clear();
+    this.clear(refused);
     if (hadSession) {
       for (const listener of this.listeners) {
         listener(reason);
@@ -438,19 +532,20 @@ export class VanSession {
     }
   }
 
-  private clear(): void {
+  private clear(refused: string | null): void {
     this.forget();
-    try {
-      this.storage?.removeItem(SESSION_STORAGE_KEY);
-    } catch (error) {
-      reportError(error, "salesbus-storage");
+    const stored = this.readStoredToken();
+    if (stored !== null && stored !== refused) {
+      return; // Somebody signed in meanwhile: their session and business stay.
     }
+    this.removeStoredToken();
     this.forgetBusiness();
   }
 
   /** Drops what this window holds in memory. */
   private forget(): void {
     this.epoch += 1;
+    this.over = true;
     this.token = null;
     this.persisted = false;
     this.access = null;
@@ -471,6 +566,19 @@ export class VanSession {
   private removeStoredToken(): void {
     try {
       this.storage?.removeItem(SESSION_STORAGE_KEY);
+    } catch (error) {
+      reportError(error, "salesbus-storage");
+    }
+  }
+
+  /** Whether the next sign-in on this phone must ask for a fresh credential. */
+  private askFresh(on: boolean): void {
+    try {
+      if (on) {
+        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+      } else {
+        this.storage?.removeItem(FRESH_SIGN_IN_KEY);
+      }
     } catch (error) {
       reportError(error, "salesbus-storage");
     }

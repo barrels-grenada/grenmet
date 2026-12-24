@@ -175,6 +175,39 @@ describe("a second sign-in on a shared phone", () => {
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-1");
   });
 
+  it("says so when the window is reloaded before the sign-in is finished", async () => {
+    comeBack();
+    const spy = routes({
+      [REDEEM]: () => new Promise<Response>(() => undefined),
+    });
+    const view = render(<VanApp />);
+    view.unmount();
+    render(<VanApp />);
+
+    expect(await screen.findByText(RE_NOT_FINISHED)).toBeInTheDocument();
+    expect(await screen.findByText(RE_STILL)).toBeInTheDocument();
+    expect(countCalls(spy, ORGS)).toBe(0);
+  });
+
+  it("signs nobody out for a button of the first person's window, and names who is here", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    let signedIn = FIRST;
+    const spy = routes({ [REFRESH]: () => json(200, signedIn) });
+    render(<VanApp navigate={vi.fn()} />);
+    await screen.findByRole("button", { name: RE_BUSINESS });
+    signedIn = SECOND;
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(
+      await screen.findByText(
+        "Someone else signed in on this phone: second@example.test. Sign in again to go on."
+      )
+    ).toBeInTheDocument();
+    expect(countCalls(spy, LOGOUT)).toBe(0);
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-second");
+  });
+
   it("ignores the same address opened again", async () => {
     comeBack();
     routes();

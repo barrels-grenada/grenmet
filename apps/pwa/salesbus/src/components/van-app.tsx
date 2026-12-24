@@ -3,7 +3,8 @@
 import { StillSignedIn } from "@barrelsgd/pwa-kit/components/shared-phone";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
-  readCallback,
+  readSignIn,
+  signInFinished,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import type { Dispatch, SetStateAction } from "react";
@@ -13,7 +14,7 @@ import { SignInScreen } from "@/components/sign-in-screen";
 import { Workspace } from "@/components/workspace";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
-import type { EndReason } from "@/lib/session";
+import type { EndReason, SignedIn } from "@/lib/session";
 import { browserLocalStorage, VanSession } from "@/lib/session";
 import type { BusinessChoice } from "@/lib/van-api";
 import {
@@ -32,7 +33,11 @@ type Screen =
       readonly notice: string | null;
       readonly problem?: Problem | null;
       /** Set when a sign-in failed while this person's session is on the phone. */
-      readonly still?: { readonly email: string | null };
+      readonly still?: {
+        /** After a sign-out that found somebody else, no sign-in failed. */
+        readonly afterSignOut?: boolean;
+        readonly person: SignedIn | null;
+      };
     }
   | {
       readonly name: "businesses";
@@ -42,6 +47,8 @@ type Screen =
   | { readonly name: "work"; readonly business: BusinessChoice };
 
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
+const NOT_CHECKED_NOTICE =
+  "No answer, so this phone cannot check who is signed in. Nobody was signed out. Try again when the signal is back.";
 
 /** This tab's sessionStorage (the sign-in attempt lives only for the round trip). */
 function attemptStorage(): PendingStorage | null {
@@ -72,6 +79,13 @@ const ENDED_NOTICE: Record<EndReason, string> = {
   dropped: "You were signed out because the connection dropped. Sign in again.",
   replaced: "Someone else signed in on this phone. Sign in again to go on.",
 };
+
+/** Why the session ended, with the email of the person who signed in since. */
+function endedNotice(reason: EndReason, by?: string): string {
+  return reason === "replaced" && by
+    ? `Someone else signed in on this phone: ${by}. Sign in again to go on.`
+    : ENDED_NOTICE[reason];
+}
 
 /** True while the device reports no network. A banner, never a blocker. */
 function useOnline(): boolean {
@@ -108,6 +122,7 @@ export function VanApp({
   const sessionRef = useRef<VanSession | null>(null);
   const online = useOnline();
   const returnHandled = useRef(false);
+  const [notSignedOut, setNotSignedOut] = useState(false);
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -124,8 +139,8 @@ export function VanApp({
     });
     const next = sessionRef.current;
     setSession(next);
-    const stopEnded = next.onEnded((reason) =>
-      setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })
+    const stopEnded = next.onEnded((reason, by) =>
+      setScreen({ name: "sign-in", notice: endedNotice(reason, by) })
     );
     const stopWatching = next.watchStorage(window);
     const stop = () => {
@@ -134,12 +149,13 @@ export function VanApp({
     };
     // A return from auth.barrels.gd is read once, even where React runs this
     // effect twice. The address is cleaned inside readCallback, before any request.
-    // With a session stored, only a return this window started counts.
+    // With a session stored, only a return this window started counts. A window
+    // reloaded while it finished one says so (`readSignIn`).
     const handledBefore = returnHandled.current;
     const attempt = attemptStorage();
     const returned = handledBefore
       ? { kind: "none" as const }
-      : readCallback(
+      : readSignIn(
           window.location.href,
           attempt ?? NO_STORAGE,
           (url) => window.history.replaceState(null, "", url),
@@ -155,6 +171,7 @@ export function VanApp({
       setScreen({ name: "checking" });
       void redeemSignIn(next, origin, env.AUTH_URL, returned).then(
         (outcome) => {
+          signInFinished(attempt);
           if (outcome.ok) {
             void openBusinesses(next, setScreen, true);
           } else {
@@ -192,19 +209,34 @@ export function VanApp({
     );
   }
 
-  async function signOut() {
-    if (session) {
-      await session.signOut();
+  /** Signs `leaving` out. When somebody else is signed in by now it says who instead. */
+  async function signOut(leaving: SignedIn | null) {
+    if (!session) {
+      return;
     }
+    setNotSignedOut(false);
+    const result = await session.signOut(leaving?.id ?? null);
+    if (result !== "signed-out") {
+      setNotSignedOut(result === "not-checked");
+      const person = session.person();
+      if (result === "somebody-else" && person) {
+        setScreen({
+          name: "sign-in",
+          notice: null,
+          still: { afterSignOut: true, person },
+        });
+      }
+      return;
+    }
+    // The signed-in view goes first, so a Back from the next page cannot show it.
+    setScreen({ name: "sign-in", notice: null });
     // Online, go on to auth.barrels.gd, which offers to end this browser's Barrels
     // account session too (ADR-0086): otherwise the next person on a shared phone
     // would still find the account signed in. Offline, the fresh-credential flag
     // set by `signOut` makes the next sign-in ask for one.
     if (navigator.onLine) {
       navigate(signedOutAddress(env.AUTH_URL));
-      return;
     }
-    setScreen({ name: "sign-in", notice: null });
   }
 
   const signedIn = screen.name === "businesses" || screen.name === "work";
@@ -226,7 +258,7 @@ export function VanApp({
             ) : null}
             <button
               className="text-pwa-accent min-h-11 px-2 font-semibold"
-              onClick={signOut}
+              onClick={() => void signOut(session?.person() ?? null)}
               type="button"
             >
               Sign out
@@ -245,6 +277,15 @@ export function VanApp({
         </p>
       )}
 
+      {notSignedOut ? (
+        <p
+          className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg font-semibold"
+          role="alert"
+        >
+          {NOT_CHECKED_NOTICE}
+        </p>
+      ) : null}
+
       {screen.name === "checking" ? (
         <p className="text-pwa-muted text-lg" role="status">
           Loading…
@@ -260,13 +301,10 @@ export function VanApp({
 
       {screen.name === "sign-in" && screen.still && session ? (
         <StillSignedIn
-          key={screen.still.email}
-          name={screen.still.email}
-          onSignOut={() =>
-            void signOut().then(() =>
-              setScreen({ name: "sign-in", notice: null })
-            )
-          }
+          failed={!screen.still.afterSignOut}
+          key={screen.still.person?.id}
+          name={screen.still.person?.email ?? null}
+          onSignOut={() => signOut(screen.still?.person ?? null)}
         />
       ) : null}
 
@@ -321,10 +359,10 @@ async function showFailedSignIn(
   why: { readonly notice: string | null; readonly problem?: Problem }
 ): Promise<void> {
   if (session.hasSession()) {
-    setScreen({ name: "sign-in", ...why, still: { email: null } });
-    const email = await session.whoIsSignedIn();
+    setScreen({ name: "sign-in", ...why, still: { person: null } });
+    const person = await session.whoIsSignedIn();
     if (session.hasSession()) {
-      setScreen({ name: "sign-in", ...why, still: { email } });
+      setScreen({ name: "sign-in", ...why, still: { person } });
       return;
     }
   }

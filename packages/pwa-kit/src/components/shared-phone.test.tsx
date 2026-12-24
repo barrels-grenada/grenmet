@@ -1,93 +1,129 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StillSignedIn, WaitingWorkQuestion } from "./shared-phone";
+import type { CountedWork } from "./shared-phone";
+import {
+  SignOutQuestion,
+  StillSignedIn,
+  WaitingWorkQuestion,
+  workWords,
+} from "./shared-phone";
 
 afterEach(cleanup);
 
-const RE_ONE = /1 waiting to send for Ann/u;
-const RE_TWO = /2 waiting to send for Ann/u;
-const REFUSED = "1 refused for Ann, who may not have seen that yet.";
+const of = (key: string, name: string | null, refused = false) => ({
+  key,
+  name,
+  refused,
+});
 
-describe("WaitingWorkQuestion", () => {
-  it("asks again when more work came in after it said how much", () => {
-    const keys = ["a"];
-    const onGoOn = vi.fn();
-    render(
-      <WaitingWorkQuestion
-        before="Ann"
-        onGoOn={onGoOn}
-        onStay={vi.fn()}
-        person="Ben"
-        waiting={() => [...keys]}
-      />
+describe("workWords", () => {
+  it("counts per person, and refused work apart", () => {
+    expect(
+      workWords([
+        of("a", "Ann"),
+        of("b", "Ann"),
+        of("c", "Ann", true),
+        of("d", null),
+      ])
+    ).toBe(
+      "2 waiting to send for Ann. 1 not accepted for Ann. 1 waiting to send, this phone cannot say for whom."
     );
-    expect(screen.getByText(RE_ONE)).toBeInTheDocument();
-    keys.push("b");
-    const button = screen.getByRole("button", { name: "Go on as Ben" });
-    fireEvent.click(button);
-    expect(onGoOn).not.toHaveBeenCalled();
-    expect(screen.getByText(RE_TWO)).toBeInTheDocument();
-    fireEvent.click(button);
-    fireEvent.click(button);
-    expect(onGoOn).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("work the server refused", () => {
-  it("is named, and a job refused after it was shown as waiting is asked about again", () => {
-    let waiting = ["a"];
-    let refused: string[] = [];
+describe("WaitingWorkQuestion", () => {
+  function ask(read: () => CountedWork[], before: string | null = "Ann") {
     const onGoOn = vi.fn();
     render(
       <WaitingWorkQuestion
-        before="Ann"
+        before={before}
         onGoOn={onGoOn}
         onStay={vi.fn()}
         person="Ben"
-        refused={() => refused}
-        waiting={() => waiting}
+        work={read}
       />
     );
-    waiting = [];
-    refused = ["a"];
-    const button = screen.getByRole("button", { name: "Go on as Ben" });
-    fireEvent.click(button);
+    return onGoOn;
+  }
+  const goOn = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Go on as Ben" }));
+
+  it("asks again when more came in, then hands over exactly what it counted", async () => {
+    const work = [of("a", "Ann")];
+    const onGoOn = ask(() => [...work]);
+    work.push(of("b", null));
+    goOn();
     expect(onGoOn).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      `${REFUSED} Signing in as Ben deletes it.`
+      "1 waiting to send for Ann. 1 waiting to send, this phone cannot say for whom. Signing in as Ben deletes it."
     );
-    fireEvent.click(button);
-    expect(onGoOn).toHaveBeenCalledTimes(1);
+    goOn();
+    await waitFor(() => expect(onGoOn).toHaveBeenCalledTimes(1));
+    expect(onGoOn).toHaveBeenCalledWith(work);
   });
 
-  it("is named before signing somebody out", () => {
-    render(
-      <StillSignedIn name="Ann" onSignOut={vi.fn()} refused={() => ["a"]} />
+  it("asks again when a job it showed as waiting was refused meanwhile", () => {
+    let work = [of("a", "Ann")];
+    const onGoOn = ask(() => work);
+    work = [of("a", "Ann", true)];
+    goOn();
+    expect(onGoOn).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "1 not accepted for Ann. Signing in as Ben deletes it."
     );
-    expect(screen.getByRole("status")).toHaveTextContent(
-      `${REFUSED} Signing Ann out deletes it.`
-    );
+  });
+
+  it("offers to keep the work when nobody can be named", () => {
+    ask(() => [of("a", null)], null);
+    expect(
+      screen.getByRole("button", { name: "Keep it, do not sign in as Ben" })
+    ).toBeInTheDocument();
   });
 });
 
 describe("StillSignedIn", () => {
-  it("says what signing out deletes, and asks again when there is more", () => {
-    const keys = ["a"];
+  it("says what signing out deletes, and asks again when there is more", async () => {
+    const work = [of("a", "Ann")];
     const onSignOut = vi.fn();
     render(
-      <StillSignedIn
-        name="Ann"
-        onSignOut={onSignOut}
-        waiting={() => [...keys]}
-      />
+      <StillSignedIn name="Ann" onSignOut={onSignOut} work={() => [...work]} />
     );
-    expect(screen.getByText(RE_ONE)).toBeInTheDocument();
-    keys.push("b");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1 waiting to send for Ann. Signing Ann out deletes it."
+    );
+    work.push(of("b", "Ann"));
     const button = screen.getByRole("button", { name: "Sign Ann out" });
     fireEvent.click(button);
     expect(onSignOut).not.toHaveBeenCalled();
     fireEvent.click(button);
-    expect(onSignOut).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onSignOut).toHaveBeenCalledWith(work));
+    // The host may find that Ann is not here any more: the button works again.
+    await waitFor(() => expect(button).toBeEnabled());
+  });
+});
+
+describe("SignOutQuestion", () => {
+  it("names what goes and offers to stay", () => {
+    const onStay = vi.fn();
+    render(
+      <SignOutQuestion
+        onSignOut={vi.fn()}
+        onStay={onStay}
+        waitingWords="not confirmed"
+        work={() => [of("a", "Ann")]}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "1 not confirmed for Ann. Signing out deletes it."
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    expect(onStay).toHaveBeenCalledTimes(1);
   });
 });

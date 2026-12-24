@@ -137,7 +137,7 @@ describe("VanSession sign-out", () => {
     session.chooseBusiness("biz-1");
     routeFetch({ [LOGOUT]: () => json(500, {}) });
 
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
 
     expect(session.hasSession()).toBe(false);
     expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
@@ -152,10 +152,10 @@ describe("VanSession sign-out", () => {
     const session = sessionWith(storage);
     session.adopt(parseLogin(loginBody({ sessionToken: "one" })));
     routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
     expect(session.needsFreshCredential()).toBe(true);
 
-    session.adopt(parseLogin(loginBody({ sessionToken: "two" })));
+    await session.takeOver(parseLogin(loginBody({ sessionToken: "two" })));
     expect(session.needsFreshCredential()).toBe(false);
   });
 
@@ -282,7 +282,7 @@ describe("VanSession after another instance signed out", () => {
     const session = sessionWith(storage);
     session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
     routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
+    await session.signOut(session.person()?.id ?? null);
     storage.setItem = () => {
       throw new Error("quota");
     };
@@ -330,7 +330,7 @@ describe("VanSession sign-out racing a refresh in another instance (#3780)", () 
     });
 
     const refresh = first.refresh(null);
-    await second.signOut();
+    await second.signOut(second.person()?.id ?? null);
     refreshing.open();
     await expect(refresh).rejects.toThrow();
     await vi.waitFor(() => expect(revoked).toContain("s-2"));
@@ -372,7 +372,7 @@ describe("VanSession sign-out racing a refresh in another instance (#3780)", () 
     });
 
     const refresh = first.refresh(null);
-    const signedOut = second.signOut();
+    const signedOut = second.signOut(first.person()?.id ?? null);
     refreshing.open();
     await Promise.all([refresh, signedOut]);
 
@@ -404,7 +404,7 @@ describe("VanSession sign-out racing a refresh in another instance (#3780)", () 
     });
 
     const refresh = first.refresh(null);
-    const signedOut = second.signOut();
+    const signedOut = second.signOut(second.person()?.id ?? null);
     refreshing.open();
     await expect(refresh).rejects.toThrow();
     loggingOut.open();
@@ -475,5 +475,90 @@ describe("VanSession taking over from a session already on the phone", () => {
     expect(reasons).toEqual([]);
     expect(first.authorisation()).toEqual({ Authorization: "Bearer access-3" });
     expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-10");
+  });
+});
+
+describe("VanSession after another person signed in", () => {
+  const OTHER = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+  const theirs = (sessionToken: string) =>
+    loginBody({
+      accessToken: "access-other",
+      email: "second@example.test",
+      sessionToken,
+      userId: OTHER,
+    });
+
+  /** The first person's window; the second one's sign-in is stored since. */
+  function replaced() {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    const login = parseLogin(loginBody({ sessionToken: "s-1" }));
+    session.adopt(login);
+    storage.setItem(SESSION_STORAGE_KEY, "s-other");
+    const told: unknown[] = [];
+    session.onEnded((...what) => told.push(what));
+    return { first: login.user.id, session, storage, told };
+  }
+
+  it("signs nobody out for a button of the first person, and says who is here", async () => {
+    const { first, session, storage, told } = replaced();
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, theirs("s-other-2")),
+      [LOGOUT]: () => json(200, {}),
+    });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("somebody-else");
+    expect(sure).not.toHaveBeenCalled();
+    expect(countCalls(spy, LOGOUT)).toBe(0);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other-2");
+    expect(told).toEqual([["replaced", "second@example.test"]]);
+  });
+
+  it("signs nobody out when it cannot ask who is here", async () => {
+    const { first, session, storage } = replaced();
+    routeFetch({ [REFRESH]: () => Promise.reject(new TypeError("offline")) });
+    const sure = vi.fn();
+    expect(await session.signOut(first, sure)).toBe("not-checked");
+    expect(sure).not.toHaveBeenCalled();
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other");
+  });
+
+  it("runs nothing more in that window, whatever is stored, until a new sign-in", async () => {
+    const { session, storage } = replaced();
+    routeFetch({ [REFRESH]: () => json(200, theirs("s-other-2")) });
+    await expect(session.refresh(null)).rejects.toThrow();
+    const run = vi.fn(() => Promise.resolve("ran"));
+    storage.setItem(SESSION_STORAGE_KEY, "s-other-3");
+    await expect(session.call(run)).rejects.toThrow();
+    expect(run).not.toHaveBeenCalled();
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other-3");
+    await session.takeOver(parseLogin(loginBody({ sessionToken: "s-new" })));
+    await expect(session.call(run)).resolves.toBe("ran");
+  });
+
+  it("does not run a call that waited for its renewal while somebody took over", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(
+      parseLogin(loginBody({ accessExpiresInMs: 1000, sessionToken: "s-1" }))
+    );
+    let open: () => void = () => undefined;
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    routeFetch({
+      [LOGOUT]: () => json(200, {}),
+      [REFRESH]: async () => {
+        await opened;
+        return json(200, loginBody({ sessionToken: "s-2" }));
+      },
+    });
+    const run = vi.fn(() => Promise.resolve("ran"));
+    const call = session.call(run);
+    await session.takeOver(parseLogin(theirs("s-other")));
+    open();
+    await expect(call).rejects.toThrow();
+    expect(run).not.toHaveBeenCalled();
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-other");
   });
 });

@@ -12,6 +12,7 @@ import sqlalchemy as sa
 from fastapi.concurrency import run_in_threadpool
 from lxml import etree
 from sqlalchemy import select
+from sqlalchemy.exc import DataError, DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -157,6 +158,7 @@ from src.cap.validation import (
 from src.cap.xml import alert_to_cap_xml, ensure_well_formed, xml_to_alert_data
 from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
+from src.db_io import end_transaction
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from src.feature_flags.service import is_enabled as is_flag_enabled
 from src.hazard_library.levels import GmsProduct
@@ -418,10 +420,14 @@ async def _fetch_document(
         async with asyncio.timeout_at(deadline):
             address = await ensure_public_host(urlparse(url).hostname or "")
     except TimeoutError as exc:
-        raise CapImportError("source did not finish within the deadline") from exc
+        raise CapImportError(
+            "source did not finish within the deadline", temporary=True
+        ) from exc
     remaining = deadline - loop.time()
     if remaining <= 0:
-        raise CapImportError("source did not finish within the deadline")
+        raise CapImportError(
+            "source did not finish within the deadline", temporary=True
+        )
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
         trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT
@@ -457,24 +463,17 @@ def _prepare_import(raw: bytes) -> tuple[CapAlertCreate, str | None]:
     return payload, "; ".join(problems)[:1000] or None
 
 
-async def import_alert(
+async def _read_import(
     *,
-    session: AsyncSession,
-    current_user: User,
     source: str,
     value: str,
-    http_client: httpx.AsyncClient | None = None,
-    origin: str = "manual",
-) -> CapAlertPublic:
-    """Import a CAP alert from a source URL or pasted XML, and store it.
+    http_client: httpx.AsyncClient | None,
+    origin: str,
+) -> tuple[CapAlertCreate, str | None]:
+    """Fetch or take a document and parse it: the alert, and the problems to record.
 
-    Only malformed XML and a DTD are refused (400). A document that breaks the CAP
-    1.2 schema, or that had to be changed to be stored, is kept with
-    ``schema_conformant`` false and every problem listed in ``schema_error``. It is
-    never published without the author's confirmation. ``origin`` records whether the
-    alert came from a feed or a manual import.
+    Asks no database, so a feed fetches each entry with no transaction open.
     """
-    require_permission(current_user=current_user, permission_key="cap.alert.import")
     if source == "url":
         validate_import_url(value)
         _, _, body = await _fetch_document(value, http_client=http_client)
@@ -494,12 +493,43 @@ async def import_alert(
                 "schema_error": import_problem,
             },
         )
+    return payload, import_problem
+
+
+async def _refuse_stored(*, session: AsyncSession, payload: CapAlertCreate) -> None:
     if payload.identifier:
         existing = await session.execute(
             select(CapAlert).where(CapAlert.identifier == payload.identifier)
         )
         if existing.scalars().first() is not None:
             raise CapImportError(f"alert {payload.identifier} already exists")
+
+
+async def import_alert(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    source: str,
+    value: str,
+    http_client: httpx.AsyncClient | None = None,
+    origin: str = "manual",
+) -> CapAlertPublic:
+    """Import a CAP alert from a source URL or pasted XML, and store it.
+
+    Only malformed XML and a DTD are refused (400). A document that breaks the CAP
+    1.2 schema, or that had to be changed to be stored, is kept with
+    ``schema_conformant`` false and every problem listed in ``schema_error``. It is
+    never published without the author's confirmation. ``origin`` records whether the
+    alert came from a feed or a manual import.
+    """
+    require_permission(current_user=current_user, permission_key="cap.alert.import")
+    if source == "url":
+        # Nothing is written yet: no transaction while the source answers (#2842).
+        await end_transaction(session)
+    payload, import_problem = await _read_import(
+        source=source, value=value, http_client=http_client, origin=origin
+    )
+    await _refuse_stored(session=session, payload=payload)
     return await create_alert(
         session=session,
         current_user=current_user,
@@ -536,7 +566,7 @@ def _refuse_bad_names(
         raise CapValidationFailedError(problems)
 
 
-async def create_alert(
+async def _add_draft(
     *,
     session: AsyncSession,
     current_user: User,
@@ -544,8 +574,11 @@ async def create_alert(
     schema_error: str | None = None,
     import_source: str | None = None,
     permission_key: str = "cap.alert.create",
-) -> CapAlertPublic:
-    """Create a draft. Import and escalation pass their own key (#3424)."""
+) -> CapAlert:
+    """Add a draft with its parts and its audit entry, and flush.
+
+    The caller commits it together with what else belongs to the same step (ADR-0090).
+    """
     require_permission(current_user=current_user, permission_key=permission_key)
     # Another service's warning is stored as it was sent.
     if import_source is None:
@@ -585,6 +618,28 @@ async def create_alert(
         action="create",
         previous_state=None,
         next_state=alert.lifecycle_state.value,
+    )
+    await session.flush()
+    return alert
+
+
+async def create_alert(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    payload: CapAlertCreate,
+    schema_error: str | None = None,
+    import_source: str | None = None,
+    permission_key: str = "cap.alert.create",
+) -> CapAlertPublic:
+    """Create a draft. Import and escalation pass their own key (#3424)."""
+    alert = await _add_draft(
+        session=session,
+        current_user=current_user,
+        payload=payload,
+        schema_error=schema_error,
+        import_source=import_source,
+        permission_key=permission_key,
     )
     await session.commit()
     await session.refresh(alert)
@@ -848,7 +903,7 @@ async def issue_update(
         return await _to_public(session=session, alert=existing), False
     public = await _to_public(session=session, alert=original)
     public = CapAlertPublic.model_validate(public.model_dump(mode="json"))
-    draft = await create_alert(
+    draft = await _add_draft(
         session=session,
         current_user=current_user,
         payload=_copy_payload(
@@ -877,7 +932,9 @@ async def issue_update(
         note=f"Update drafted as {draft.identifier}",
         payload={"update_alert_id": str(draft.id)},
     )
+    # The draft and the entry on the original warning, or neither of them.
     await session.commit()
+    await session.refresh(draft)
     logger.info(
         "CAP update drafted",
         extra={
@@ -886,7 +943,7 @@ async def issue_update(
             "user_id": str(current_user.id),
         },
     )
-    return draft, True
+    return await _to_public(session=session, alert=draft), True
 
 
 async def validate_alert(
@@ -2254,7 +2311,40 @@ async def flag_insecure_feed(
     return flagged
 
 
-async def ingest_feed(
+async def _import_entry(
+    *,
+    session: AsyncSession,
+    system_user: User,
+    payload: CapAlertCreate,
+    import_problem: str | None,
+) -> None:
+    """Add one entry of a feed, unless it is stored already. Flushes only."""
+    await _refuse_stored(session=session, payload=payload)
+    await _add_draft(
+        session=session,
+        current_user=system_user,
+        payload=payload,
+        schema_error=import_problem,
+        import_source="feed",
+        permission_key="cap.alert.import",
+    )
+
+
+def _entry_is_at_fault(exc: Exception) -> bool:
+    """True when the content of an entry failed: a value that Python or the database
+    refuses, so the next look would end the same way. Anything else (no connection, a
+    full pool, a lock, a timeout, a fault of ours) says nothing about the entry."""
+    if isinstance(exc, (ValueError, IntegrityError, DataError)):
+        return True
+    # The driver itself refuses some values, such as a number too large for its column.
+    return (
+        isinstance(exc, DBAPIError)
+        and exc.orig is not None
+        and isinstance(exc.orig.__cause__, ValueError)
+    )
+
+
+async def import_feed(
     *,
     session: AsyncSession,
     feed: CapFeedImport,
@@ -2263,9 +2353,10 @@ async def ingest_feed(
 ) -> dict[str, int]:
     """Fetch a feed, then import each entry (dedupe by identifier).
 
-    The feed and every entry go through the same SSRF guard and size cap. A bad entry
-    is skipped and the loop carries on, so one poison entry cannot stop the feed. The
-    feed's etag and progress are saved at the end.
+    The feed and every entry go through the same SSRF guard and size cap. Each entry is
+    saved on its own. A bad one is undone and skipped and the loop carries on, so one
+    poison entry cannot stop the feed. The feed's progress is saved at the end, and its
+    new etag only when no entry was missed for a reason that may pass.
     """
     now = utc_now()
     if is_plain_http(feed.url) and feed.insecure_since is None:
@@ -2286,9 +2377,14 @@ async def ingest_feed(
             session.add(feed)
             await session.commit()
         return {"created": 0, "skipped": 0}
+    # The importing account's right is checked once, before anything is fetched: without
+    # it the feed fails as a whole (marked, the next feed is still read) and is never
+    # counted as read with every entry skipped.
+    require_permission(current_user=system_user, permission_key="cap.alert.import")
     try:
         validate_import_url(feed.url)
         headers = {"If-None-Match": feed.last_etag} if feed.last_etag else None
+        await end_transaction(session)
         status, response_headers, body = await _fetch_document(
             feed.url,
             http_client=http_client,
@@ -2325,23 +2421,42 @@ async def ingest_feed(
         links = links[:MAX_FEED_ENTRIES]
     created = 0
     skipped = 0
+    unread = False
     for link in links:
         try:
-            await import_alert(
-                session=session,
-                current_user=system_user,
-                source="url",
-                value=link,
-                http_client=http_client,
-                origin="feed",
+            payload, import_problem = await _read_import(
+                source="url", value=link, http_client=http_client, origin="feed"
             )
-            created += 1
-        except CapImportError:  # malformed, a DTD, or a duplicate: skip, keep going
+            async with session.begin_nested():
+                await _import_entry(
+                    session=session,
+                    system_user=system_user,
+                    payload=payload,
+                    import_problem=import_problem,
+                )
+        except CapImportError as exc:
+            # Malformed, a DTD or a duplicate: skip, keep going. When its source did not
+            # answer just now, this look must not count as complete.
             skipped += 1
+            unread = unread or exc.temporary
+        except Exception as exc:  # refused by the database, for example: the same
+            skipped += 1
+            unread = unread or not _entry_is_at_fault(exc)
+            logger.warning(
+                "CAP feed entry could not be stored",
+                extra={"feed_id": str(feed.id), "error_type": type(exc).__name__},
+            )
+        else:
+            created += 1
+        # commit: each entry is a unit of its own, and a later one must not undo it
+        await session.commit()
 
     feed.last_checked_at = utc_now()
     feed.last_error = None
-    feed.last_etag = response_headers.get("etag") or feed.last_etag
+    if not unread:
+        # The old one stays when an entry was missed for a reason that may pass: the next
+        # look then reads the feed again (what is stored counts as a duplicate), not a 304.
+        feed.last_etag = response_headers.get("etag") or feed.last_etag
     session.add(feed)
     await session.commit()
     return {"created": created, "skipped": skipped}
@@ -2350,38 +2465,60 @@ async def ingest_feed(
 async def ingest_all_active_feeds(
     *, session: AsyncSession, http_client: httpx.AsyncClient | None = None
 ) -> int:
-    """Worker entrypoint: ingest every ACTIVE feed. Returns count processed."""
-    system_user = await _system_user(session=session)
-    if system_user is None:
+    """Worker entrypoint: ingest every ACTIVE feed. Returns count processed.
+
+    A feed that fails is undone and marked, and the feeds behind it are still read.
+    """
+    if await _system_user(session=session) is None:
         logger.warning("CAP feed ingestion skipped: no superuser seeded")
         return 0
-    result = await session.execute(
-        select(CapFeedImport).where(CapFeedImport.status == CapIntegrationStatus.ACTIVE)
+    feed_ids = list(
+        await session.scalars(
+            select(CapFeedImport.id).where(
+                CapFeedImport.status == CapIntegrationStatus.ACTIVE
+            )
+        )
     )
-    feeds = list(result.scalars().all())
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
         trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT
     )
     try:
-        for feed in feeds:
+        for feed_id in feed_ids:
             try:
-                await ingest_feed(
+                # Read for each feed: a rollback expires what was read before it, and
+                # somebody may have deleted the feed, switched it off or given it
+                # another address while the ones before it were read.
+                feed = await session.get(CapFeedImport, feed_id, populate_existing=True)
+                system_user = await _system_user(session=session)
+                if (
+                    feed is None
+                    or feed.status != CapIntegrationStatus.ACTIVE
+                    or system_user is None
+                ):
+                    continue
+                await import_feed(
                     session=session,
                     feed=feed,
                     system_user=system_user,
                     http_client=client,
                 )
             except Exception as exc:
-                feed.last_error = FEED_ERROR_INGEST
-                feed.last_checked_at = utc_now()
-                session.add(feed)
+                # Undone first: a commit would keep what is half done, and after a
+                # database error it would fail and stop the feeds behind this one.
+                await session.rollback()
+                await session.execute(
+                    sa.update(CapFeedImport)
+                    .where(CapFeedImport.id == feed_id)
+                    .values(last_error=FEED_ERROR_INGEST, last_checked_at=utc_now())
+                )
+                # commit: each feed is a unit of its own, and its failure is kept
                 await session.commit()
                 logger.warning(
                     "CAP feed ingest failed",
-                    extra={"feed_id": str(feed.id), "detail": repr(exc)},
+                    extra={"feed_id": str(feed_id), "detail": repr(exc)},
                 )
     finally:
         if owns_client:
             await client.aclose()
-    return len(feeds)
+    return len(feed_ids)

@@ -784,6 +784,7 @@ export { incidentsUpdateCheck } from "./clients/incidentsUpdateCheck.js";
 export { incidentsUpdateChecklistItem } from "./clients/incidentsUpdateChecklistItem.js";
 export { incidentsUpdateIncident } from "./clients/incidentsUpdateIncident.js";
 export { incidentsUpdateParty } from "./clients/incidentsUpdateParty.js";
+export { janitorialAcknowledgeProblem } from "./clients/janitorialAcknowledgeProblem.js";
 export { janitorialAttachProblemPhoto } from "./clients/janitorialAttachProblemPhoto.js";
 export { janitorialAttachVisitPhoto } from "./clients/janitorialAttachVisitPhoto.js";
 export { janitorialClockIn } from "./clients/janitorialClockIn.js";
@@ -802,6 +803,7 @@ export { janitorialGetAccess } from "./clients/janitorialGetAccess.js";
 export { janitorialGetAreaQr } from "./clients/janitorialGetAreaQr.js";
 export { janitorialGetCatalogue } from "./clients/janitorialGetCatalogue.js";
 export { janitorialGetShiftBoard } from "./clients/janitorialGetShiftBoard.js";
+export { janitorialGetShiftOverview } from "./clients/janitorialGetShiftOverview.js";
 export { janitorialGetSiteLinks } from "./clients/janitorialGetSiteLinks.js";
 export { janitorialListGrants } from "./clients/janitorialListGrants.js";
 export { janitorialListMyProblems } from "./clients/janitorialListMyProblems.js";
@@ -5325,6 +5327,11 @@ export {
   useIncidentsUpdateParty,
 } from "./hooks/useIncidentsUpdateParty.js";
 export {
+  janitorialAcknowledgeProblemMutationKey,
+  janitorialAcknowledgeProblemMutationOptions,
+  useJanitorialAcknowledgeProblem,
+} from "./hooks/useJanitorialAcknowledgeProblem.js";
+export {
   janitorialAttachProblemPhotoMutationKey,
   janitorialAttachProblemPhotoMutationOptions,
   useJanitorialAttachProblemPhoto,
@@ -5418,6 +5425,12 @@ export {
   janitorialGetShiftBoardQueryOptions,
   useJanitorialGetShiftBoard,
 } from "./hooks/useJanitorialGetShiftBoard.js";
+export type { JanitorialGetShiftOverviewQueryKey } from "./hooks/useJanitorialGetShiftOverview.js";
+export {
+  janitorialGetShiftOverviewQueryKey,
+  janitorialGetShiftOverviewQueryOptions,
+  useJanitorialGetShiftOverview,
+} from "./hooks/useJanitorialGetShiftOverview.js";
 export type { JanitorialGetSiteLinksQueryKey } from "./hooks/useJanitorialGetSiteLinks.js";
 export {
   janitorialGetSiteLinksQueryKey,
@@ -8220,11 +8233,18 @@ export type { JanitorialFrequency } from "./models/JanitorialFrequency.js";
 export type { JanitorialFrequencyPropertiesPeriodUnitEnum } from "./models/JanitorialFrequencyPropertiesPeriodUnitEnum.js";
 export { janitorialFrequencyPropertiesPeriodUnitEnum } from "./models/JanitorialFrequencyPropertiesPeriodUnitEnum.js";
 export type { JanitorialGrant } from "./models/JanitorialGrant.js";
+export type { JanitorialOverviewArea } from "./models/JanitorialOverviewArea.js";
+export type { JanitorialOverviewAreaPropertiesStatusEnum } from "./models/JanitorialOverviewAreaPropertiesStatusEnum.js";
+export { janitorialOverviewAreaPropertiesStatusEnum } from "./models/JanitorialOverviewAreaPropertiesStatusEnum.js";
+export type { JanitorialOverviewCounts } from "./models/JanitorialOverviewCounts.js";
+export type { JanitorialOverviewPerson } from "./models/JanitorialOverviewPerson.js";
+export type { JanitorialOverviewVisit } from "./models/JanitorialOverviewVisit.js";
 export type { JanitorialSection } from "./models/JanitorialSection.js";
 export type { JanitorialShiftAssignment } from "./models/JanitorialShiftAssignment.js";
 export type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./models/JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export { janitorialShiftAssignmentPropertiesStatusEnum } from "./models/JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export type { JanitorialShiftBoard } from "./models/JanitorialShiftBoard.js";
+export type { JanitorialShiftOverview } from "./models/JanitorialShiftOverview.js";
 export type { JanitorialShiftPattern } from "./models/JanitorialShiftPattern.js";
 export type { JanitorialSite } from "./models/JanitorialSite.js";
 export type { JanitorialSiteContractor } from "./models/JanitorialSiteContractor.js";
@@ -11124,6 +11144,7 @@ export {
   authUpdatePasswordMeStatus400Schema,
   authUpdatePasswordMeStatus401Schema,
   authUpdatePasswordMeStatus403Schema,
+  authUpdatePasswordMeStatus409Schema,
   authUpdatePasswordMeStatus422Schema,
   authUpdatePasswordMeStatus429Schema,
 } from "./zod/authUpdatePasswordMeSchema.js";
@@ -19745,6 +19766,19 @@ export { itemListPublicSchema } from "./zod/itemListPublicSchema.js";
 export { itemPublicSchema } from "./zod/itemPublicSchema.js";
 export { itemUpdateSchema } from "./zod/itemUpdateSchema.js";
 export { janitorialAccessSchema } from "./zod/janitorialAccessSchema.js";
+export {
+  janitorialAcknowledgeProblemErrorSchema,
+  janitorialAcknowledgeProblemPathProblemIdSchema,
+  janitorialAcknowledgeProblemPathSchema,
+  janitorialAcknowledgeProblemResponseSchema,
+  janitorialAcknowledgeProblemStatus200Schema,
+  janitorialAcknowledgeProblemStatus401Schema,
+  janitorialAcknowledgeProblemStatus403Schema,
+  janitorialAcknowledgeProblemStatus404Schema,
+  janitorialAcknowledgeProblemStatus409Schema,
+  janitorialAcknowledgeProblemStatus422Schema,
+  janitorialAcknowledgeProblemStatus503Schema,
+} from "./zod/janitorialAcknowledgeProblemSchema.js";
 export { janitorialAreaSchema } from "./zod/janitorialAreaSchema.js";
 export {
   janitorialAttachProblemPhotoBodySchema,
@@ -19977,6 +20011,21 @@ export {
   janitorialGetShiftBoardStatus503Schema,
 } from "./zod/janitorialGetShiftBoardSchema.js";
 export {
+  janitorialGetShiftOverviewErrorSchema,
+  janitorialGetShiftOverviewPathBuildingIdSchema,
+  janitorialGetShiftOverviewPathSchema,
+  janitorialGetShiftOverviewQueryDateSchema,
+  janitorialGetShiftOverviewQuerySchema,
+  janitorialGetShiftOverviewQueryShiftPatternIdSchema,
+  janitorialGetShiftOverviewResponseSchema,
+  janitorialGetShiftOverviewStatus200Schema,
+  janitorialGetShiftOverviewStatus401Schema,
+  janitorialGetShiftOverviewStatus403Schema,
+  janitorialGetShiftOverviewStatus404Schema,
+  janitorialGetShiftOverviewStatus422Schema,
+  janitorialGetShiftOverviewStatus503Schema,
+} from "./zod/janitorialGetShiftOverviewSchema.js";
+export {
   janitorialGetSiteLinksErrorSchema,
   janitorialGetSiteLinksPathSchema,
   janitorialGetSiteLinksPathSiteIdSchema,
@@ -20051,6 +20100,11 @@ export {
   janitorialListStaffStatus422Schema,
   janitorialListStaffStatus503Schema,
 } from "./zod/janitorialListStaffSchema.js";
+export { janitorialOverviewAreaPropertiesStatusEnumSchema } from "./zod/janitorialOverviewAreaPropertiesStatusEnumSchema.js";
+export { janitorialOverviewAreaSchema } from "./zod/janitorialOverviewAreaSchema.js";
+export { janitorialOverviewCountsSchema } from "./zod/janitorialOverviewCountsSchema.js";
+export { janitorialOverviewPersonSchema } from "./zod/janitorialOverviewPersonSchema.js";
+export { janitorialOverviewVisitSchema } from "./zod/janitorialOverviewVisitSchema.js";
 export {
   janitorialPhotoUploadSetupErrorSchema,
   janitorialPhotoUploadSetupResponseSchema,
@@ -20167,6 +20221,7 @@ export {
 export { janitorialShiftAssignmentPropertiesStatusEnumSchema } from "./zod/janitorialShiftAssignmentPropertiesStatusEnumSchema.js";
 export { janitorialShiftAssignmentSchema } from "./zod/janitorialShiftAssignmentSchema.js";
 export { janitorialShiftBoardSchema } from "./zod/janitorialShiftBoardSchema.js";
+export { janitorialShiftOverviewSchema } from "./zod/janitorialShiftOverviewSchema.js";
 export { janitorialShiftPatternSchema } from "./zod/janitorialShiftPatternSchema.js";
 export { janitorialSiteContractorSchema } from "./zod/janitorialSiteContractorSchema.js";
 export { janitorialSiteLinksSchema } from "./zod/janitorialSiteLinksSchema.js";

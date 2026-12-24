@@ -50,6 +50,8 @@ export type CallbackResult =
   /** Wrong or missing `state`, no sign-in pending, or an error reply. */
   | { kind: "invalid" };
 
+/** Set while a sign-in that came back is being finished in this window. Not a secret. */
+export const FINISHING_KEY = "barrels:sign-in:finishing";
 /** The sessionStorage key of the attempt in flight. */
 export const PENDING_KEY = "barrels:sign-in:pending";
 const VERIFIER_BYTES = 32;
@@ -182,7 +184,7 @@ export function readCallback(
 ): CallbackResult {
   const params = new URL(location).searchParams;
   const code = params.get("code");
-  if (!(code || params.has("error"))) {
+  if (!(params.has("code") || params.has("error"))) {
     return { kind: "none" };
   }
   replaceUrl(cleanCallbackUrl(location));
@@ -195,6 +197,41 @@ export function readCallback(
     return { kind: "invalid" };
   }
   return { code, kind: "code", state, verifier: pending.verifier };
+}
+
+/**
+ * `readCallback` for an app whose session other windows share. It leaves a mark
+ * (`FINISHING_KEY`) before it hands out a code. A window that is reloaded before the
+ * app calls `signInFinished` reads as `invalid`: the code is gone, and without this
+ * the app would open as the last person and not say so.
+ */
+export function readSignIn(
+  location: string,
+  storage: PendingStorage,
+  replaceUrl: ReplaceUrl,
+  signedIn = false
+): CallbackResult {
+  const result = readCallback(location, storage, replaceUrl, signedIn);
+  try {
+    if (result.kind === "code") {
+      storage.setItem(FINISHING_KEY, "1");
+    } else if (storage.getItem(FINISHING_KEY) !== null) {
+      storage.removeItem(FINISHING_KEY);
+      return { kind: "invalid" };
+    }
+  } catch {
+    // Without the mark a reload is not noticed; the sign-in itself still works.
+  }
+  return result;
+}
+
+/** The sign-in has an outcome (signed in, refused, or answered "stay"): the mark goes. */
+export function signInFinished(storage: PendingStorage | null): void {
+  try {
+    storage?.removeItem(FINISHING_KEY);
+  } catch {
+    // Nothing to forget.
+  }
 }
 
 export class RedeemError extends Error {

@@ -1,12 +1,12 @@
 """Load made-up sample data into a local or staging system. Production is refused.
 
 The same set for local development and staging, one area at a time or all of them.
-Today: ``weather`` (hourly readings, forecasts, practice warnings) and ``people``
-(staff, duty rosters, leave and other HR forms in a department of their own).
+Today: ``weather``, ``people``, ``ops``, ``stores``, ``shop`` and
+``bookings`` (see scripts/README.md).
 
 Without ``--apply`` it only says what it would do. With ``--apply`` it adds what is
 missing: a second run adds nothing twice, and nothing that is already there is changed
-or deleted. Everything is invented and marked SAMPLE; accounts are
+or deleted, except that the demo studio gets its payment link back when it was cleared. Everything is invented and marked SAMPLE; accounts are
 ``sample-*@example.com``, have no role and a random password that nobody knows.
 
 Nothing leaves the system. The run stops with an error if a sample would queue mail, a
@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from scripts.sample_data import people, weather
+from scripts.sample_data import bookings, ops, people, shop, stores, weather
 from scripts.sample_data.common import (
     Account,
     Database,
@@ -73,6 +73,14 @@ AREAS: dict[str, Area] = {
     ),
     "people": Area(
         people.plan, people.seed, people.databases, people.ACCOUNTS, people.check
+    ),
+    "ops": Area(ops.plan, ops.seed, ops.databases, ops.ACCOUNTS),
+    "stores": Area(
+        stores.plan, stores.seed, stores.databases, stores.ACCOUNTS, stores.check
+    ),
+    "shop": Area(shop.plan, shop.seed, shop.databases, [shop.SHOPKEEPER], shop.check),
+    "bookings": Area(
+        bookings.plan, bookings.seed, bookings.databases, (), bookings.check
     ),
 }
 

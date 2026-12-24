@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /*
- * Two screens for a phone that several people use. Both name what a press deletes,
- * and look again at the press: another window may have added work since, and then
- * the screen says so and waits for a new press.
+ * Screens for a phone that several people use. One rule: a press deletes exactly
+ * the work that was counted on the screen, per person, and nothing else. So each
+ * press looks again, asks again when there is more, and hands the counted work to
+ * the app, which deletes those pieces only.
  */
 
 const BUTTON =
@@ -11,106 +12,124 @@ const BUTTON =
 const MAIN = `bg-pwa-accent text-pwa-on-accent ${BUTTON}`;
 const OTHER = `border-pwa-muted border-2 ${BUTTON}`;
 
-/** The keys of the work a press would delete, read when asked. */
-type ReadWaiting = () => readonly string[];
-
-const NOTHING: ReadWaiting = () => [];
-
-/** What a press deletes, in words: work still to send, then refusals nobody dismissed. */
-function leftWords(
-  name: string,
-  waiting: number,
-  refused: number,
-  waitingWords = "waiting to send"
-): string {
-  const words: string[] = [];
-  if (waiting > 0) {
-    words.push(`${waiting} ${waitingWords} for ${name}.`);
-  }
-  if (refused > 0) {
-    words.push(
-      `${refused} refused for ${name}, who may not have seen that yet.`
-    );
-  }
-  return words.join(" ");
+/** One piece of work on this phone that a press would delete. */
+export interface CountedWork {
+  readonly key: string;
+  /** Whose it is, or null when this phone cannot say. */
+  readonly name: string | null;
+  /** The server did not accept it, and its owner has not dismissed the notice. */
+  readonly refused?: boolean;
 }
 
-/** The keys shown, and a press that acts only when they are still all there is. */
-function useWaiting(waiting: ReadWaiting, refused: ReadWaiting) {
-  // A job refused since it was shown as waiting counts as new.
-  const read = () => [
-    ...waiting().map((key) => `waiting:${key}`),
-    ...refused().map((key) => `refused:${key}`),
-  ];
+/** What a press would delete now. */
+export type ReadWork<T extends CountedWork> = () => readonly T[];
+
+const idOf = (work: CountedWork) =>
+  JSON.stringify([work.name, work.refused === true, work.key]);
+
+/**
+ * The counted work, and a press that acts on it only when there is no more by then.
+ * `subscribe` tells of changes this window makes itself (a queue that sends).
+ */
+export function useCounted<T extends CountedWork>(
+  read: ReadWork<T>,
+  subscribe?: (listener: () => void) => () => void
+) {
   const [shown, setShown] = useState(read);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    // A browser tells this window of what the others store.
+    const again = () => setShown(read());
+    window.addEventListener("storage", again);
+    const stop = subscribe?.(again);
+    return () => {
+      window.removeEventListener("storage", again);
+      stop?.();
+    };
+  }, [read, subscribe]);
   return {
     busy,
-    refusedCount: shown.filter((key) => key.startsWith("refused:")).length,
-    waitingCount: shown.filter((key) => key.startsWith("waiting:")).length,
-    press(act: () => void) {
+    async press(act: (counted: readonly T[]) => unknown): Promise<void> {
       const now = read();
-      if (now.every((key) => shown.includes(key))) {
-        setBusy(true);
-        act();
-      } else {
+      const seen = new Set(shown.map(idOf));
+      if (!now.every((work) => seen.has(idOf(work)))) {
         setShown(now);
+        return;
+      }
+      setBusy(true);
+      try {
+        await act(now);
+      } finally {
+        setBusy(false);
       }
     },
-    setBusy,
+    shown,
   };
 }
 
+/** "2 waiting to send for Ann. 1 not accepted for Ann.", a sentence per person and kind. */
+export function workWords(
+  work: readonly CountedWork[],
+  waitingWords = "waiting to send"
+): string {
+  const counts = new Map<string, number>();
+  for (const { name, refused } of work) {
+    const what = refused ? "not accepted" : waitingWords;
+    const whose =
+      name === null ? ", this phone cannot say for whom" : ` for ${name}`;
+    const words = `${what}${whose}.`;
+    counts.set(words, (counts.get(words) ?? 0) + 1);
+  }
+  return [...counts].map(([words, count]) => `${count} ${words}`).join(" ");
+}
+
 /**
- * Somebody signed in while `before` still has work on the phone that could not be
- * sent. Nothing is deleted before the answer.
+ * Somebody signed in while work of other people is still on the phone. Nothing is
+ * deleted before the answer.
  */
-export function WaitingWorkQuestion({
+export function WaitingWorkQuestion<T extends CountedWork>({
   before,
   onGoOn,
   onStay,
   person,
-  refused = NOTHING,
-  waiting,
+  work,
 }: {
-  /** Null when the phone could not ask who it is (no connection). */
+  /** The person signed in until now; null when nobody is, or the phone cannot say who. */
   readonly before: string | null;
-  readonly onGoOn: () => void;
-  readonly onStay: () => void;
+  readonly onGoOn: (counted: readonly T[]) => unknown;
+  readonly onStay: () => unknown;
   readonly person: string;
-  /** Work the server refused whose notice is still on the phone. */
-  readonly refused?: ReadWaiting;
-  readonly waiting: ReadWaiting;
+  readonly work: ReadWork<T>;
 }) {
-  const { busy, press, refusedCount, setBusy, waitingCount } = useWaiting(
-    waiting,
-    refused
-  );
-  const first = before ?? "the person before you";
+  const { busy, press, shown } = useCounted(work);
+  const [staying, setStaying] = useState(false);
   return (
     <section className="flex flex-col gap-3">
       <p
         className="bg-pwa-surface rounded-xl p-4 text-lg font-semibold break-words"
         role="alert"
       >
-        {leftWords(first, waitingCount, refusedCount)} Signing in as {person}{" "}
-        deletes it.
+        {shown.length > 0
+          ? `${workWords(shown)} Signing in as ${person} deletes it.`
+          : `Nothing waits on this phone any more. Go on as ${person}?`}
       </p>
       <button
         className={MAIN}
-        disabled={busy}
+        disabled={busy || staying}
         onClick={() => {
-          setBusy(true);
+          setStaying(true);
           onStay();
         }}
         type="button"
       >
-        Stay with {first}
+        {before === null
+          ? `Keep it, do not sign in as ${person}`
+          : `Stay with ${before}`}
       </button>
       <button
         className={OTHER}
-        disabled={busy}
-        onClick={() => press(onGoOn)}
+        disabled={busy || staying}
+        onClick={() => void press(onGoOn)}
         type="button"
       >
         Go on as {person}
@@ -119,52 +138,85 @@ export function WaitingWorkQuestion({
   );
 }
 
+const nothing = () => [];
+
 /** Under a sign-in that failed: who is still signed in, and the way to sign them out. */
-export function StillSignedIn({
+export function StillSignedIn<T extends CountedWork>({
+  failed = true,
   name,
   onSignOut,
-  refused = NOTHING,
-  waiting = NOTHING,
-  waitingWords = "waiting to send",
+  waitingWords,
+  work = nothing,
 }: {
+  /** False when this screen follows a sign-out that found somebody else signed in. */
+  readonly failed?: boolean;
   /** Null until it is known, or when the phone could not ask (no connection). */
   readonly name: string | null;
-  readonly onSignOut: () => void;
-  /** Work the server refused whose notice is still on the phone. */
-  readonly refused?: ReadWaiting;
-  readonly waiting?: ReadWaiting;
+  readonly onSignOut: (counted: readonly T[]) => unknown;
   readonly waitingWords?: string;
+  readonly work?: ReadWork<T>;
 }) {
-  const { busy, press, refusedCount, waitingCount } = useWaiting(
-    waiting,
-    refused
-  );
+  const { busy, press, shown } = useCounted(work);
   return (
     <section className="bg-pwa-surface flex flex-col gap-3 rounded-xl p-4">
       <div className="text-lg break-words" role="status">
         <p>
-          The sign-in did not work. {name ?? "Somebody"} is still signed in on
-          this phone.
+          {failed
+            ? `The sign-in did not work. ${name ?? "Somebody"} is still signed in on this phone.`
+            : `Nobody was signed out. ${name ?? "Somebody"} is signed in on this phone.`}
         </p>
-        {waitingCount + refusedCount > 0 ? (
+        {shown.length > 0 ? (
           <p className="text-pwa-bad font-semibold">
-            {leftWords(
-              name ?? "them",
-              waitingCount,
-              refusedCount,
-              waitingWords
-            )}{" "}
-            Signing {name ?? "them"} out deletes it.
+            {workWords(shown, waitingWords)} Signing {name ?? "them"} out
+            deletes it.
           </p>
         ) : null}
       </div>
       <button
         className={OTHER}
         disabled={busy}
-        onClick={() => press(onSignOut)}
+        onClick={() => void press(onSignOut)}
         type="button"
       >
         Sign {name ?? "them"} out
+      </button>
+    </section>
+  );
+}
+
+/** Before a sign-out that deletes something: what, and the way back. */
+export function SignOutQuestion<T extends CountedWork>({
+  onSignOut,
+  onStay,
+  waitingWords,
+  work,
+}: {
+  readonly onSignOut: (counted: readonly T[]) => unknown;
+  readonly onStay: () => void;
+  readonly waitingWords?: string;
+  readonly work: ReadWork<T>;
+}) {
+  const { busy, press, shown } = useCounted(work);
+  return (
+    <section className="bg-pwa-surface flex flex-col gap-3 rounded-xl p-4">
+      <p
+        className="text-pwa-bad text-lg font-semibold break-words"
+        role="alert"
+      >
+        {shown.length > 0
+          ? `${workWords(shown, waitingWords)} Signing out deletes it.`
+          : "Sign out of this phone?"}
+      </p>
+      <button className={MAIN} disabled={busy} onClick={onStay} type="button">
+        Stay signed in
+      </button>
+      <button
+        className={OTHER}
+        disabled={busy}
+        onClick={() => void press(onSignOut)}
+        type="button"
+      >
+        Sign out and delete it
       </button>
     </section>
   );

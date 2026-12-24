@@ -27,8 +27,8 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   - **Shared phone:** a sign-in this window started wins over a stored session (`ShopSession.takeOver`:
     replaced under the refresh lock, then revoked on the server). The other window's next renewal
     answers for somebody else, so it goes to sign-in (`replaced`) and sends nothing. A sale it may
-    have sent stays stored under its own person for its 24 hours: sign-out sweeps only the sales of
-    the person who leaves. A failed sign-in signs nobody out and says who is still signed in. Tests: `second-sign-in.test.tsx`.
+    have sent stays stored under its own person; a sign-out deletes only the records it has named
+    (`deleteRecords`), none while the person is unknown, and ends only the person it names. A failed sign-in signs nobody out and says who is still signed in. Tests: `second-sign-in.test.tsx`.
   - **Sign out** ends the app session, then (online) opens `auth.barrels.gd/signed-out?app=shopkeeper&device=1`
     so the person can end this phone's Barrels account session; `shopkeeper.fresh-sign-in`
     (a not-secret flag in `localStorage`) makes the next sign-in send `prompt=login` until a
@@ -95,12 +95,12 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   the not-secret fresh-sign-in flag and the install hint's own record
   (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
   sale completes, never at sign-in; a snooze must outlive the tab). The possibly-recorded
-  sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; dropped when older than 24 hours, on a definite server answer and on sign-out, #3778). The pending void (`shopkeeper.void.<user>.<business>.<sale>`: the void id and a save time) follows the same rules (#3881). Expired sale and void records are swept at app start (`sweepExpiredAttempts`); a forced session end keeps its records so the same person can still ask the server after signing in again. `sessionStorage` holds
-  the sign-in attempt (verifier, state) for the round trip only. The access token stays in memory. Nothing in IndexedDB, a
+  sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; removed on a definite server answer, by a sign-out that has named it, and otherwise at the next start of the app after 24 hours, #3778). The pending void (`shopkeeper.void.<user>.<business>.<sale>`: the void id and a save time) follows the same rules (#3881). Expired sale and void records are swept at app start (`sweepExpiredAttempts`); a forced session end keeps its records so the same person can still ask the server after signing in again. `sessionStorage` holds
+  the sign-in attempt (verifier, state) for the round trip only, and a mark until it is finished. The access token stays in memory. Nothing in IndexedDB, a
   service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.
   `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
   slices) need their own decision before they are stored on the phone. The selling exceptions are the
-  possibly-recorded sale and void above (`localStorage`, per person and business, 24 hours, swept on sign-out and at app start).
+  possibly-recorded sale and void above (`localStorage`, per person and business, deleted by a sign-out that has named them, or at the next start of the app after 24 hours).
 - Everything stays static: no server actions, no route handlers, no API
   logic in the app. Backend logic goes in FastAPI (`src/commerce/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`

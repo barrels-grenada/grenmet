@@ -63,6 +63,10 @@ scoped: the airport authority is one organisation like any other.
   Everything reads as it stood at the end of the day (`Day.moment`). `report_scope.py`
   decides which entries stand in it: an automatic entry keeps its module's read key and
   its record's airport (`day_sections.EntrySource`), at gathering and for each reader.
+- **Airport of a log** (`service.update_log`): a log without one can always be given
+  one. It can be changed or cleared only until a daily report of that airport is sent
+  for a day on or after the log's first entry; then 409: archive the log and start a new
+  one. `daily_report._moved_away` covers a report sent while the log had no airport.
 - **Projects** (`projects.py`, #1873): a name and an insert-only weekly note.
 - Routes of these three: `report_router.py`; bodies: `report_schemas.py`; migration
   `2027-01-14_opslog_daily_report.py`.

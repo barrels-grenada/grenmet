@@ -21,6 +21,7 @@ from src.auth import shown_names
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.utils.datetime import utc_now
+from src.utils.timezones import GRENADA, utc_to_local
 
 from .events import publish_entry_posted, publish_entry_updated
 from .exceptions import (
@@ -35,9 +36,12 @@ from .models import (
     OpsLog,
     OpsLogCategory,
     OpsLogComment,
+    OpsLogDailyReport,
+    OpsLogDailyReportVersion,
     OpsLogEditRule,
     OpsLogEntry,
     OpsLogEntrySource,
+    OpsLogHandover,
 )
 from .schemas import (
     OpsLogCategoryCreate,
@@ -122,6 +126,48 @@ async def create_log(
     return log
 
 
+async def _require_airport_not_reported(session: AsyncSession, log: OpsLog) -> None:
+    """The airport of a log stays once a daily report of it was sent for a day this
+    log was in use: its days would move to another airport, and stand in two reports
+    or, with the next version, in none. A log without an airport may be given one."""
+    if log.airport is None:
+        return
+    began = [
+        await session.scalar(
+            select(func.min(OpsLogEntry.occurred_at)).where(
+                OpsLogEntry.log_id == log.id, OpsLogEntry.private.is_(False)
+            )
+        ),
+        await session.scalar(
+            select(func.min(OpsLogHandover.period_from)).where(
+                OpsLogHandover.log_id == log.id
+            )
+        ),
+    ]
+    used = [moment for moment in began if moment is not None]
+    if not used:
+        return
+    sent = await session.scalar(
+        select(OpsLogDailyReportVersion.id)
+        .join(
+            OpsLogDailyReport,
+            OpsLogDailyReport.id == OpsLogDailyReportVersion.report_id,
+        )
+        .where(
+            OpsLogDailyReport.organisation_id == log.organisation_id,
+            OpsLogDailyReport.airport == log.airport,
+            OpsLogDailyReport.day >= utc_to_local(min(used), GRENADA).date(),
+        )
+        .limit(1)
+    )
+    if sent is not None:
+        raise OpsLogConflictError(
+            f"A daily report of {log.airport} was sent since this log began, so the "
+            "log keeps that airport. Archive it and start a new log, under another "
+            "name, for the other airport."
+        )
+
+
 async def update_log(
     session: AsyncSession, *, organisation_id: str, log_id: str, payload: OpsLogUpdate
 ) -> OpsLog:
@@ -144,7 +190,8 @@ async def update_log(
         log.edit_window_minutes = payload.edit_window_minutes
     if "automatic_entries" in sent and payload.automatic_entries is not None:
         log.automatic_entries = payload.automatic_entries
-    if "airport" in sent:
+    if "airport" in sent and payload.airport != log.airport:
+        await _require_airport_not_reported(session, log)
         log.airport = payload.airport
     if "archived" in sent and payload.archived is not None:
         if payload.archived and log.archived_at is None:

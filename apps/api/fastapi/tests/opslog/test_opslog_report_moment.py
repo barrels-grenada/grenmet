@@ -849,3 +849,36 @@ async def test_an_entry_saved_while_the_report_is_sent_counts_as_later(
         f"{REPORTS}/{draft['id']}", headers=world.h(world.owner)
     )
     assert read.json()["entries_since"] == 1
+
+
+async def test_a_log_keeps_the_airport_it_was_reported_for(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    owner = world.h(world.owner)
+    log = await _log(async_client, world, airport="TGPY")
+    await _entry(
+        async_client, world, log["id"], world.writer, text="Closed", occurred_at=NOON
+    )
+    url = f"{API}/logs/{log['id']}"
+    # A report of a day before the log began holds nothing of it.
+    earlier = await _start(async_client, world, airport="TGPY", day="2026-11-23")
+    assert (await _send(async_client, world, earlier)).status_code == 200
+    for airport in ("TGPZ", "TGPY"):
+        changed = await async_client.patch(
+            url, headers=owner, json={"airport": airport}
+        )
+        assert changed.status_code == 200, changed.text
+    draft = await _start(async_client, world, airport="TGPY")
+    assert (await _send(async_client, world, draft)).status_code == 200
+    for airport in ("TGPZ", None):
+        refused = await async_client.patch(
+            url, headers=owner, json={"airport": airport}
+        )
+        assert refused.status_code == 409
+        assert "Archive it and start a new log" in refused.json()["detail"]
+    # A form that sends the same airport with another change is not refused.
+    renamed = await async_client.patch(
+        url, headers=owner, json={"airport": "TGPY", "name": "Tower log"}
+    )
+    assert (renamed.status_code, renamed.json()["airport"]) == (200, "TGPY")

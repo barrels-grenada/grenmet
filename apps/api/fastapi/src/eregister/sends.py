@@ -330,7 +330,7 @@ async def _received(
                 or_(
                     and_(
                         OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
-                        OutboundEmail.attempts == 0,
+                        OutboundEmail.attempts <= 1,  # the skip itself counts
                     ),
                     and_(
                         mail_transitions.gave_up(OutboundEmail),
@@ -424,6 +424,7 @@ async def _require_unchanged(
 
 
 _MAIL_KEY = "eregister-mail:"
+_LOST_EMAIL_LOOKBACK = timedelta(days=7)
 REPLACED_MAIL = "Replaced by another report of the same hour before it was sent"
 
 
@@ -501,10 +502,11 @@ async def _return_replaced_emails(
 
     Its emails that still wait may go out again, and take the place of the waiting ones
     of the rejected report. One that was already stopped cannot be sent by itself any
-    more: the row then counts as not sent, and duty staff are told to decide. The caller
-    holds the lock of the hour and commits.
+    more: the row then counts as not sent, and duty staff are told to decide. Only the
+    newest report of the original returns: an entry that was edited in place replaced
+    its own earlier emails. The caller holds the lock of the hour and commits.
     """
-    rows = await session.scalars(
+    found = await session.scalars(
         select(ERegisterSend)
         .where(
             ERegisterSend.station_id == station_id,
@@ -516,9 +518,15 @@ async def _return_replaced_emails(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    for row in rows.all():
+    rows = [row for row in found.all() if row.observation_id == original_id]
+    if not rows:
+        return
+    newest = max(rows, key=lambda row: (row.created_at, row.id)).detail or {}
+    for row in rows:
         detail = row.detail or {}
-        if row.observation_id != original_id or not detail.get("replaced_email_ids"):
+        if not detail.get("replaced_email_ids"):
+            continue
+        if detail.get("report") != newest.get("report"):
             continue
         # As it was before the stop, then read from the mails again.
         dropped = ("replaced_email_ids", "refused", "policy", "not_sent")
@@ -816,6 +824,49 @@ async def release_held_wis2(
             original_id=original_id,
         )
     await session.commit()
+
+
+async def return_lost_emails(session: AsyncSession, register: AsyncSession) -> None:
+    """Do for emails what a crash right after the reject of a correction left undone.
+
+    ``release_held_wis2`` runs after the register has committed the reject. This finds
+    the original that is accepted while its emails are still marked as replaced. Also
+    without WIS2, so it is a step of the five-minute sweep, which commits. A busy hour
+    waits for the next run.
+    """
+    marked = (
+        await session.execute(
+            select(
+                ERegisterSend.observation_id,
+                ERegisterSend.station_id,
+                ERegisterSend.observed_at,
+            )
+            .where(
+                ERegisterSend.target == TARGET_EMAIL,
+                ERegisterSend.updated_at >= utc_now() - _LOST_EMAIL_LOOKBACK,
+                ERegisterSend.detail["replaced_email_ids"].is_not(None),
+            )
+            .distinct()
+        )
+    ).all()
+    for original_id, station_id, observed_at in marked:
+        moment = observed_at.replace(tzinfo=UTC)
+        if not await try_lock_wis2_hour(session, station_id, moment):
+            continue
+        # Read under the lock: a correction can be approved at this moment.
+        state = await register.scalar(
+            text("SELECT state::text FROM register_observations WHERE id = :id"),
+            {"id": str(original_id)},
+        )
+        if state == "accepted" and await stations.sends_enabled(
+            register, station_id, lock=True
+        ):
+            await _return_replaced_emails(
+                session,
+                station_id=station_id,
+                observed_at=moment,
+                original_id=original_id,
+            )
 
 
 async def release_lost_holds(session: AsyncSession, register: AsyncSession) -> int:
@@ -1122,9 +1173,21 @@ async def list_sends(
     )
     logs = list(result)
     changed = False
-    for log in logs:
-        if log.target == TARGET_EMAIL and log.status == STATUS_QUEUED:
-            changed |= await settle_email(session, log)
+    # Read again under the row lock, so that a change made meanwhile is not undone. A row
+    # that somebody else is changing is shown as it was.
+    open_mail = await session.scalars(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.observation_id == observation_id,
+            ERegisterSend.target == TARGET_EMAIL,
+            ERegisterSend.status == STATUS_QUEUED,
+        )
+        .order_by(ERegisterSend.id)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    for log in open_mail.all():
+        changed |= await settle_email(session, log)
     if changed:
         await session.commit()
     return [_to_read(log) for log in logs]

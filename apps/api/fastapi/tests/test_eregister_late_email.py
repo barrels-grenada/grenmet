@@ -389,14 +389,34 @@ async def _reject_after_reopening(client: httpx.AsyncClient, observation: str) -
         assert answer.status_code == 200, answer.text
 
 
+async def _never_ran(*_args: object, **_kwargs: object) -> None:
+    return None
+
+
+@pytest.mark.parametrize("crash", [False, True])
 async def test_a_rejected_correction_gives_the_waiting_original_its_place_back(
-    send_client: Client, db_async: AsyncSession, provider: Provider
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+    crash: bool,
 ) -> None:
+    """Also when the server stops right after the register has saved the reject."""
     client, _ = send_client
     original, correction = await _original_and_correction(client)
     await _accept(client, correction)
 
-    await _reject_after_reopening(client, correction)
+    async with async_session_factory() as session:  # approved: nothing to return
+        await gms_sweeps.run(session)
+    assert "replaced_email_ids" in (await _log(db_async, original)).detail
+
+    with monkeypatch.context() as patch:
+        if crash:
+            patch.setattr(sends, "release_held_wis2", _never_ran)
+        await _reject_after_reopening(client, correction)
+    if crash:
+        async with async_session_factory() as session:
+            await gms_sweeps.run(session)
     provider.down = False
     await _drain(utc_now() + timedelta(minutes=30))
 
@@ -462,3 +482,49 @@ async def test_an_unknown_outcome_is_not_told_as_not_sent(
     [(_, body)] = await _told(db_async, duty)
     assert body.startswith("It is not known whether")
     assert "NOT sent" not in body
+
+
+async def test_an_edited_original_returns_with_its_newest_report_only(
+    send_client: Client, db_async: AsyncSession, provider: Provider
+) -> None:
+    """The first report was replaced by the edited one before the correction came."""
+    client, _ = send_client
+    original = await send_tests.save(client)
+    await _accept(client, original)
+    await _drain()
+    await send_tests.set_body(original, {**send_tests.FULL_ROW, "air_temp": "0275"})
+    again = await client.post(
+        send_tests.qc_url(original, "email"), json={"resend": True}
+    )
+    assert again.status_code == 202, again.text
+    correction = await _replace(client, original, "0290")
+    await _accept(client, correction)
+    await _reject_after_reopening(client, correction)
+
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert len(provider.got) == 2  # one for each address
+    rows = await db_async.scalars(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.observation_id == UUID(original),
+            ERegisterSend.target == TARGET_EMAIL,
+        )
+        .order_by(ERegisterSend.created_at)
+        .execution_options(populate_existing=True)
+    )
+    first, second = rows.all()
+    assert {mail.status for mail in await _mails(db_async, first)} == {"skipped"}
+    assert {mail.status for mail in await _mails(db_async, second)} == {"sent"}
+
+
+async def test_a_mail_stopped_before_any_try_reached_nobody(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    log = await _emailed(send_client[0], db_async)
+    for attempts, received in ((1, []), (2, [log.id])):
+        for mail in await _mails(db_async, log):
+            mail.status, mail.attempts = "skipped", attempts
+        await db_async.flush()
+        assert [row.id for row in await sends._received(db_async, [log])] == received

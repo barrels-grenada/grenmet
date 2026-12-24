@@ -320,6 +320,11 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
     return told
 
 
+async def _return_lost_emails(session: AsyncSession, register: AsyncSession) -> int:
+    await sends.return_lost_emails(session, register)
+    return 0
+
+
 async def run(session: AsyncSession, now: datetime | None = None) -> int:
     """Failed sends always, first, so a broken eRegister database setting cannot
     hold back the WIS2 and observation email alerts; then missing observations, review
@@ -343,6 +348,7 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
         total += await gms_sweeps.run_steps(
             session,
             {
+                "return_lost_emails": lambda: _return_lost_emails(session, register),
                 "observation_missing": lambda: observation_missing(
                     session, register, now
                 ),

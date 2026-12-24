@@ -1614,8 +1614,11 @@ async def fleet_out(w: World) -> Params:
         f"/fleet/org/keys/{params['key_id']}/sign-out",
         fleet_phone(holder_user_id=str(w.a.owner.id)),
     )
-    # A sign-out starts a loan: the same id names both until the key changes hands.
-    return params | {"custody_id": entry["id"], "loan_id": entry["loan_id"]}
+    return params | {"loan_id": entry["loan_id"], "custody_id": entry["id"]}
+
+
+def fleet_take_back(params: Params) -> dict[str, Any]:
+    return fleet_phone(loan_id=params["loan_id"], custody_id=params["custody_id"])
 
 
 async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
@@ -1634,10 +1637,6 @@ async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
 
 def fleet_loan(params: Params) -> dict[str, Any]:
     return fleet_phone(custody_id=params["custody_id"])
-
-
-def fleet_take_back(params: Params) -> dict[str, Any]:
-    return fleet_phone(custody_id=params["custody_id"], loan_id=params["loan_id"])
 
 
 def fleet_answer(params: Params) -> dict[str, Any]:

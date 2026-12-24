@@ -115,9 +115,10 @@ async def update_settings(
     before = values.pop("offices_to_tell_before", None)
     if "offices_to_tell" in values:
         # Row lock: two saves from the same list run one after the other, so the
-        # second sees the first and is refused.
+        # second sees the first and is refused. The list that is already stored is
+        # not a conflict: the answer to the first save can have been lost.
         await session.refresh(settings, with_for_update=True)
-        if settings.offices_to_tell != before:
+        if settings.offices_to_tell not in (before, values["offices_to_tell"]):
             raise CapOfficesChangedError()
     changes: list[dict[str, Any]] = []
     for key, value in values.items():

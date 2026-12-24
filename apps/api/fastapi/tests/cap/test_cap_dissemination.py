@@ -1,5 +1,6 @@
 """Per-warning dissemination log and post-event review (#4104)."""
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -22,6 +23,7 @@ from src.cap.models import (
     CapDisseminationEntry,
     CapLifecycleState,
     CapPostEventReview,
+    CapSettings,
 )
 from src.cap.register import DOMAIN
 from src.cap.schemas import (
@@ -35,6 +37,7 @@ from src.cap.service import create_alert
 from src.exceptions import AppException
 from tests.cap import test_cap_state_machine as machine
 from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.utils.lock_waits import wait_until_blocked
 
 
 @pytest.fixture(autouse=True)
@@ -584,6 +587,15 @@ async def test_the_log_carries_the_offices_to_tell(
         "Each office can be on the list only once."
     ]
 
+    # The answer to the first save was lost and the person presses Save again.
+    again = await async_client.patch(
+        "/api/v1/cap/settings",
+        headers=superuser_token_headers_async,
+        json={"offices_to_tell": offices, "offices_to_tell_before": []},
+    )
+    assert again.status_code == 200, again.text
+    assert again.json()["offices_to_tell"] == expected
+
     # A second page still holds the empty list: its save would drop both offices.
     stale = await async_client.patch(
         "/api/v1/cap/settings",
@@ -613,6 +625,35 @@ async def test_the_log_carries_the_offices_to_tell(
     assert listed == [
         {"field": "offices_to_tell", "old": [], "new": expected, "sensitive": False}
     ]
+
+
+async def test_a_save_waits_for_another_one_and_then_sees_its_list(
+    async_client: AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+) -> None:
+    url = "/api/v1/cap/settings"
+    await async_client.get(url, headers=superuser_token_headers_async)
+    settings = (
+        await db_async.execute(select(CapSettings).with_for_update())
+    ).scalar_one()
+    settings.offices_to_tell = [{"name": "Airport tower", "channel": "airport"}]
+    await db_async.flush()
+
+    # Read the list while it was still empty, and saves before the other commits.
+    save = asyncio.create_task(
+        async_client.patch(
+            url,
+            headers=superuser_token_headers_async,
+            json={
+                "offices_to_tell": [{"name": "Port office", "channel": "phone"}],
+                "offices_to_tell_before": [],
+            },
+        )
+    )
+    await wait_until_blocked()
+    await db_async.commit()
+    assert (await save).status_code == 409
 
 
 @pytest.mark.parametrize(

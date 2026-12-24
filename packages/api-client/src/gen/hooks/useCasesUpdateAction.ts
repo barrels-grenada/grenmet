@@ -14,6 +14,7 @@ import { casesUpdateAction } from "../clients/casesUpdateAction.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CaseActionPublic } from "../models/CaseActionPublic.js";
 import type { CaseActionUpdate } from "../models/CaseActionUpdate.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesUpdateActionOptions = {
@@ -50,7 +51,7 @@ export function casesUpdateActionMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateActionOptions,
@@ -71,7 +72,7 @@ export function casesUpdateActionMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}`
- * @description Only the fields sent change. A new owner is told.
+ * @description Only the fields sent change. A new owner is told. Once the action is done, its title, description, owner and due date are fixed until it is opened again (409).
  * @summary Change a corrective action
  */
 export function useCasesUpdateAction<TContext>(
@@ -83,7 +84,7 @@ export function useCasesUpdateAction<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesUpdateActionOptions,
@@ -117,7 +118,7 @@ export function useCasesUpdateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateActionOptions,
@@ -131,7 +132,7 @@ export function useCasesUpdateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateActionOptions,
@@ -150,7 +151,7 @@ export function useCasesUpdateAction<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateActionOptions,

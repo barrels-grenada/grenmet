@@ -78,6 +78,11 @@ class IncidentCreate(BaseModel):
     category_id: str | None = Field(default=None, max_length=100)
     summary: str | None = Field(default=None, max_length=10000)
     location: str | None = Field(default=None, max_length=200)
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator of the airport it happened at.",
+    )
     exercise: bool = False
 
 
@@ -89,6 +94,11 @@ class IncidentUpdate(BaseModel):
     category_id: str | None = Field(default=None, max_length=100)
     summary: str | None = Field(default=None, max_length=10000)
     location: str | None = Field(default=None, max_length=200)
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator of the airport it happened at.",
+    )
 
 
 class IncidentWeather(BaseModel):
@@ -120,6 +130,7 @@ class IncidentPublic(BaseModel):
     title: str
     summary: str | None
     location: str | None
+    airport: str | None = None
     occurred_at: UtcDateTime
     exercise: bool
     status: IncidentStatus

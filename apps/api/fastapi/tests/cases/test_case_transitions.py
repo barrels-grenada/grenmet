@@ -52,13 +52,17 @@ def test_close_and_reopen_stamp_and_clear() -> None:
 
 
 def test_action_moves() -> None:
-    action = CaseAction(status=CaseActionStatus.OPEN.value)
+    owner = uuid.uuid4()
+    action = CaseAction(status=CaseActionStatus.OPEN.value, owner_user_id=owner)
     with pytest.raises(CaseConflictError):
         move_action(action, CaseActionStatus.VERIFIED, actor_id=ACTOR)
     move_action(action, CaseActionStatus.DONE, actor_id=ACTOR)
     assert action.done_at is not None
+    assert action.done_by == ACTOR
     move_action(action, CaseActionStatus.VERIFIED, actor_id=ACTOR)
     assert action.verified_by == ACTOR
     move_action(action, CaseActionStatus.OPEN, actor_id=ACTOR)
     assert action.done_at is None
     assert action.verified_at is None
+    assert action.done_by is None
+    assert set(action.doer_ids) == {str(owner), str(ACTOR)}

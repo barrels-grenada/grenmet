@@ -21,7 +21,7 @@ Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/ga
 
 ## Shell (ADR-0068)
 
-Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit` through `src/components/shell.tsx` (`Shell`; `opsNavigation(org)` builds and filters the sidebar: the organisation list at `/`, Now, Incidents, Ops log and, inside an organisation, the items of `report-navigation.tsx` and, with `safety`, Safety). The root layout mounts `ThemeBootScript` and `PreferencesStoreProvider` from `@barrelsgd/theme`; the kit draws the skip link, so the wall frame draws its own. Never fork the shell: the owner improves it in the kit. Palette stays the GMS one (`docs/design/ops.md`).
+Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit` through `src/components/shell.tsx` (`Shell`; `opsNavigation(org)` builds and filters the sidebar: the organisation list at `/`, Now, Incidents, Ops log and, inside an organisation, the items of `report-navigation.tsx` and, by permission, Safety, Inspections, Work orders). The root layout mounts `ThemeBootScript` and `PreferencesStoreProvider` from `@barrelsgd/theme`; the kit draws the skip link, so the wall frame draws its own. Never fork the shell: the owner improves it in the kit. Palette stays the GMS one (`docs/design/ops.md`).
 
 ## Auth (ADR-0016/0017)
 

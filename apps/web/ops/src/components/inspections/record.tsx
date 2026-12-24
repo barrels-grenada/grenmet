@@ -4,6 +4,7 @@ import type {
   InspectionDetail,
 } from "@barrelsgd/api-client";
 import { CircleCheck, CircleX, Minus } from "lucide-react";
+import { Photos } from "@/components/photo-field";
 import type { Shown } from "@/lib/inspections/answer";
 import { RESULT_WORDS, SEVERITY_WORDS } from "@/lib/inspections/words";
 import { shortDay, when } from "@/lib/report-format";
@@ -25,7 +26,13 @@ export function answerWords(criterion: Criterion, answer: Shown) {
 export function Answered({
   answer,
   criterion,
-}: Readonly<{ answer: Shown; criterion: Criterion }>) {
+  photos,
+}: Readonly<{
+  answer: Shown;
+  criterion: Criterion;
+  /** `/api/photos/<org>`. */
+  photos: string;
+}>) {
   const judged = { fail: CircleX, pass: CircleCheck };
   const Icon =
     answer.result === "fail" || answer.result === "pass"
@@ -47,6 +54,7 @@ export function Answered({
           Done at once: {answer.immediate_action}
         </p>
       ) : null}
+      <Photos about={criterion.label} address={photos} ids={answer.photo_ids} />
     </div>
   );
 }

@@ -19,6 +19,7 @@ vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({
       accessToken: "tok",
+      name: "Example Person",
       email: "a@example.com",
       userId: "u-me",
     }),
@@ -26,10 +27,12 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/inspections/data", () => ({
   ...loads,
   ANSWER_CONFLICT: "",
+  FINISH_CONFLICT: "",
   START_CONFLICT: "",
 }));
 
 import { ReportFrame } from "@/components/report-frame";
+import FinishPage from "./[id]/finish/page";
 import InspectionPage from "./[id]/page";
 import InspectionsPage from "./page";
 
@@ -69,6 +72,8 @@ const round = (extra: object) => ({
 });
 const template = { id: TEMPLATE, name: "Runway", published_version: 3 };
 const today = (occurrences: object[], ad_hoc: object[] = []) => ({
+  may: { finish: true, write: true },
+  places: ["Apron"],
   templates: [template],
   today: { ad_hoc, day: "2026-12-24", occurrences },
 });
@@ -129,6 +134,14 @@ describe("the inspections of today", () => {
     ).toBeVisible();
   });
 
+  it("offers no start to somebody who only reads", async () => {
+    loads.loadToday.mockResolvedValue(
+      ok({ ...today([round({})]), may: { finish: false, write: false } })
+    );
+    await show(InspectionsPage({ params }));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("names the product that is missing", async () => {
     loads.loadToday.mockResolvedValue({ kind: "no-access" });
     await show(InspectionsPage({ params }));
@@ -137,6 +150,7 @@ describe("the inspections of today", () => {
 });
 
 const criterion = { key: "lights", kind: "pass_fail", label: "Edge lights" };
+const ALL = { finish: true, write: true };
 const inspection = {
   answers: [],
   due_at: DUE,
@@ -158,7 +172,7 @@ const inspection = {
 
 describe("one inspection", () => {
   it("opens to be filled in while it is under way", async () => {
-    loads.loadInspection.mockResolvedValue(ok(inspection));
+    loads.loadInspection.mockResolvedValue(ok({ inspection, may: ALL }));
     await show(InspectionPage({ params }));
     expect(screen.getByRole("button", { name: "In order" })).toBeVisible();
   });
@@ -166,17 +180,59 @@ describe("one inspection", () => {
   it("never calls a finished one in order when points were left out", async () => {
     loads.loadInspection.mockResolvedValue(
       ok({
-        ...inspection,
-        finished_at: DUE,
-        not_checked: 1,
-        result: "none",
-        signature_name: "Example Person",
-        status: "finished",
+        inspection: {
+          ...inspection,
+          finished_at: DUE,
+          not_checked: 1,
+          result: "none",
+          signature_name: "Example Person",
+          status: "finished",
+        },
+        may: ALL,
       })
     );
     await show(InspectionPage({ params }));
     const result = screen.getByRole("region", { name: "Result" });
     expect(within(result).getByText("No overall result")).toBeVisible();
     expect(within(result).getByText("Points 1 not checked.")).toBeVisible();
+  });
+});
+
+describe("looking it over", () => {
+  const answer = {
+    client_key: "k1",
+    criterion_key: "lights",
+    known_finding_id: null,
+    location: "Light 14",
+    note: "Dark",
+    photo_ids: [],
+    result: "fail",
+    severity: "high",
+  };
+  const finish = (answers: object[], may = ALL) => {
+    loads.loadInspection.mockResolvedValue(
+      ok({ inspection: { ...inspection, answers }, may })
+    );
+    return show(FinishPage({ params }));
+  };
+
+  it("shows what is needed and no signature until it is there", async () => {
+    await finish([]);
+    expect(screen.getByText("Needs an answer")).toBeVisible();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("shows the faults, and leaves the signature empty", async () => {
+    await finish([answer]);
+    const faults = screen.getByRole("region", { name: "Faults" });
+    expect(within(faults).getByText("High, Light 14")).toBeVisible();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    const form = screen.getByRole("button").closest("form");
+    expect(new FormData(form ?? undefined).get("answer_keys")).toBe('["k1"]');
+  });
+
+  it("does not let somebody sign who may not", async () => {
+    await finish([answer], { finish: false, write: true });
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 });

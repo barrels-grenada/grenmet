@@ -1,9 +1,14 @@
 import "server-only";
 
-import { inspectionsListTemplates } from "@barrelsgd/api-client";
+import {
+  inspectionMeSchema,
+  inspectionsGetMe,
+  workOrderMeSchema,
+  workordersGetMe,
+} from "@barrelsgd/api-client";
 import { cache } from "react";
 import { membershipFor } from "@/lib/actions";
-import { send } from "@/lib/api";
+import { orgRequest } from "@/lib/api";
 import { rightsOf } from "@/lib/fleet/data";
 import { getSession } from "@/lib/session";
 
@@ -13,13 +18,29 @@ export interface FieldMenu {
   /** Everybody can hold a key, so this follows the product, not a role. */
   keys: boolean;
   vehicles: boolean;
+  work: boolean;
 }
 
 export const NO_FIELD_WORK: FieldMenu = {
   inspections: false,
   keys: false,
   vehicles: false,
+  work: false,
 };
+
+/** The rights in one product, or null when it is off or does not answer. */
+async function held(
+  asked: Promise<ReadonlySet<string>>
+): Promise<ReadonlySet<string> | null> {
+  try {
+    return await asked;
+  } catch {
+    return null;
+  }
+}
+
+const rights = async (asked: Promise<{ can: string[] }>) =>
+  new Set((await asked).can);
 
 /** What to show in the menu. No answer means no menu item, never an error. */
 export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
@@ -30,19 +51,30 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
     const membership = await membershipFor(accessToken, slug);
     if (!membership) return NO_FIELD_WORK;
     const { id } = membership.organisation;
-    const [inspections, fleet] = await Promise.all([
-      send(accessToken, id, (client) =>
-        inspectionsListTemplates({ client, query: { size: 1 } }).unwrap()
-      ).then(
-        () => true,
-        () => false
+    // Each product answers for itself: one that is off hides only its own items.
+    const [inspections, work, fleet] = await Promise.all([
+      held(
+        rights(
+          orgRequest(accessToken, id, inspectionMeSchema, (client) =>
+            inspectionsGetMe({ client }).unwrap()
+          )
+        )
       ),
-      rightsOf(accessToken, id).then(
-        (can) => ({ keys: true, vehicles: can.has("fleet.vehicles.read") }),
-        () => ({ keys: false, vehicles: false })
+      held(
+        rights(
+          orgRequest(accessToken, id, workOrderMeSchema, (client) =>
+            workordersGetMe({ client }).unwrap()
+          )
+        )
       ),
+      held(rightsOf(accessToken, id)),
     ]);
-    return { inspections, ...fleet };
+    return {
+      inspections: inspections?.has("inspections.inspections.read") ?? false,
+      keys: fleet !== null,
+      vehicles: fleet?.has("fleet.vehicles.read") ?? false,
+      work: work?.has("workorders.orders.read") ?? false,
+    };
   } catch {
     return NO_FIELD_WORK;
   }

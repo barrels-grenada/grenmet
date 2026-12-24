@@ -5,6 +5,7 @@ import { fleetFormPage } from "@/lib/fleet/pages";
 import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { reportFormPage } from "@/lib/report-pages";
+import { workFormPage } from "@/lib/work/pages";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
@@ -58,6 +59,7 @@ function formPage(pathname: string): string {
     reportFormPage(org, route) ??
     inspectionFormPage(org, route) ??
     fleetFormPage(org, route) ??
+    workFormPage(org, route) ??
     "/"
   );
 }

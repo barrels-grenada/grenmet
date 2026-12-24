@@ -17,6 +17,7 @@ import { INSPECTION_PAGE } from "@/lib/inspections/pages";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
+import { WORK_PAGE } from "@/lib/work/pages";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -106,6 +107,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     REPORT_PAGE,
     INSPECTION_PAGE,
     FLEET_PAGE,
+    WORK_PAGE,
   ];
   if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
@@ -171,10 +173,14 @@ function route(
   return next();
 }
 
-/** Skip static assets so JS/CSS chunks are not redirected to /signin. */
+/**
+ * Skip static assets so JS/CSS chunks are not redirected to /signin, and photos:
+ * passing through here would cut them at `proxyClientMaxBodySize`. Their routes
+ * check the origin and the session themselves.
+ */
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|api/photos/).*)",
   ],
 };

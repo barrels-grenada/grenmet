@@ -77,6 +77,11 @@ function See({
   );
 }
 
+function Whose({ mine, name }: { mine: boolean; name?: string | null }) {
+  if (mine) return <strong>Yours</strong>;
+  return name ? <span>For {name}</span> : null;
+}
+
 function Start({
   api,
   round,
@@ -112,12 +117,14 @@ function Start({
 function Round({
   api,
   base,
+  may,
   mine,
   round,
   template,
 }: {
   api: string;
   base: string;
+  may: boolean;
   mine: boolean;
   round: Occurrence;
   template: TemplatePublic | undefined;
@@ -128,7 +135,7 @@ function Round({
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <State late={round.overdue} state={round.state} />
           <span>{when(round.due_at)}</span>
-          {mine ? <strong>Yours</strong> : null}
+          <Whose mine={mine} name={round.assignee_name} />
         </p>
         <p className="text-lg font-semibold break-words">{round.name}</p>
         {round.location ? (
@@ -145,20 +152,19 @@ function Round({
           name={round.name}
           state={round.state}
         />
-      ) : (
+      ) : null}
+      {may && !round.inspection_id ? (
         <Start api={api} round={round} template={template} />
-      )}
+      ) : null}
     </li>
   );
 }
 
 function Unplanned({
   base,
-  names,
   rounds,
 }: {
   base: string;
-  names: ReadonlyMap<string, string>;
   rounds: AdHocInspection[];
 }) {
   if (rounds.length === 0) return null;
@@ -169,7 +175,7 @@ function Unplanned({
       </h2>
       <ul className="divide-y">
         {rounds.map((round) => {
-          const name = names.get(round.template_id) ?? "Inspection";
+          const name = round.template_name;
           return (
             <li
               className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4"
@@ -178,9 +184,19 @@ function Unplanned({
               <div className="min-w-0 space-y-1">
                 <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <State state={round.state} />
-                  <span>Started {when(round.started_at)}</span>
+                  <span>
+                    Started {when(round.started_at)}
+                    {round.started_by_name
+                      ? ` by ${round.started_by_name}`
+                      : ""}
+                  </span>
                 </p>
                 <p className="text-lg font-semibold break-words">{name}</p>
+                {round.location ? (
+                  <p className="text-muted-foreground break-words">
+                    {round.location}
+                  </p>
+                ) : null}
               </div>
               <See
                 base={base}
@@ -278,10 +294,9 @@ export default async function InspectionsPage({
       what="The inspections"
       words={{ "inspection-start": { conflict: START_CONFLICT } }}
     >
-      {({ templates, today }) => {
+      {({ may, places, templates, today }) => {
         const byId = new Map(templates.map((t) => [t.id, t]));
         const rounds = today.occurrences;
-        const places = rounds.flatMap((r) => (r.location ? [r.location] : []));
         return (
           <>
             <header>
@@ -302,6 +317,7 @@ export default async function InspectionsPage({
                         api={api}
                         base={base}
                         key={`${round.plan_id} ${round.due_at}`}
+                        may={may.write}
                         mine={round.assignee_user_id === userId}
                         round={round}
                         template={byId.get(round.template_id)}
@@ -311,16 +327,10 @@ export default async function InspectionsPage({
                 </section>
               );
             })}
-            <Unplanned
-              base={base}
-              names={new Map(templates.map((t) => [t.id, t.name]))}
-              rounds={today.ad_hoc}
-            />
-            <StartUnplanned
-              api={api}
-              places={[...new Set(places)]}
-              templates={templates}
-            />
+            <Unplanned base={base} rounds={today.ad_hoc} />
+            {may.write ? (
+              <StartUnplanned api={api} places={places} templates={templates} />
+            ) : null}
           </>
         );
       }}

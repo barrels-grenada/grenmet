@@ -7,6 +7,7 @@ import {
   answerSchema,
   answerShown,
   fails,
+  stillNeeded,
 } from "./answer";
 
 const point = (extra: Partial<Criterion>): Criterion => ({
@@ -54,6 +55,7 @@ describe("what is sent", () => {
     expect(fine).toEqual({
       criterion_key: "p1",
       note: undefined,
+      photo_ids: [],
       result: "pass",
     });
   });
@@ -66,6 +68,7 @@ describe("what is sent", () => {
     expect(body).toEqual({
       criterion_key: "p1",
       note: "Rain",
+      photo_ids: [],
       result: "not_checked",
     });
   });
@@ -105,5 +108,32 @@ describe("what stops an answer", () => {
     [point({}), { answer: "pass", severity: "low" }, null],
   ])("is said in words (%#)", (criterion, answer, problem) => {
     expect(answerProblem(criterion, form(answer))).toBe(problem);
+  });
+});
+
+describe("what is needed before the end", () => {
+  const given = (extra: object) => [
+    {
+      criterion_key: "p1",
+      note: null,
+      photo_ids: [],
+      result: "fail" as const,
+      ...extra,
+    },
+  ];
+  const strict = point({ require_note: "always", require_photo: "on_fail" });
+
+  it.each([
+    [point({}), [], ["answer"]],
+    [point({ required: false }), [], []],
+    [point({}), given({}), []],
+    [strict, given({}), ["photo", "note"]],
+    [strict, given({ result: "pass" }), ["note"]],
+    [strict, given({ result: "not_checked" }), []],
+    [strict, given({ note: "Two out", photo_ids: ["f1"] }), []],
+  ])("is what FastAPI would refuse (%#)", (criterion, answers, needs) => {
+    expect(stillNeeded([criterion], answers).map((n) => n.needs)).toEqual(
+      needs
+    );
   });
 });

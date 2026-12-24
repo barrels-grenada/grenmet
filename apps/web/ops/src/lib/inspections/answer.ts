@@ -7,6 +7,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { requestId, STALE_FORM } from "@/lib/once";
+import { PHOTOS_MOST } from "@/lib/photo-rules";
 
 /** `answer` of a form: a judgement, `value` (a number or text) or `choice:<words>`. */
 export const VALUE = "value";
@@ -57,6 +58,12 @@ export const answerSchema = z.object({
   known_finding_id: words(40),
   location: words(200),
   note: words(4000),
+  /** The ids of the photos, with commas between them. */
+  photo_ids: z
+    .string()
+    .optional()
+    .transform((sent) => (sent ? sent.split(",") : []))
+    .pipe(z.array(z.uuid(STALE_FORM)).max(PHOTOS_MOST, STALE_FORM)),
   raise_now: z
     .literal("on")
     .optional()
@@ -119,6 +126,7 @@ export function answerBody(
   return {
     criterion_key: criterion.key,
     note: form.note,
+    photo_ids: form.photo_ids,
     ...given(criterion, form),
     // FastAPI refuses these with an answer that is not a fault.
     ...(fails(criterion, form) ? fault : {}),
@@ -134,6 +142,7 @@ export type Shown = Pick<
   | "location"
   | "note"
   | "number"
+  | "photo_ids"
   | "raise_now"
   | "result"
   | "severity"
@@ -152,6 +161,7 @@ export function answerShown(criterion: Criterion, form: AnswerForm): Shown {
     location: body.location ?? null,
     note: body.note ?? null,
     number: body.number ?? null,
+    photo_ids: form.photo_ids,
     raise_now: body.raise_now ?? false,
     result: body.result ?? judged,
     severity: body.severity ?? null,
@@ -164,4 +174,47 @@ export function answerShown(criterion: Criterion, form: AnswerForm): Shown {
 export function answerOf(shown: Shown): string {
   if (shown.choice !== null) return `${CHOICE}${shown.choice}`;
   return shown.number !== null || shown.text !== null ? VALUE : shown.result;
+}
+
+/** Whether the checklist wants a note or a photo with a judged answer. */
+export function isAsked(
+  when: Criterion["require_note"],
+  fault: boolean
+): boolean {
+  return when === "always" || (when === "on_fail" && fault);
+}
+
+export type Needs = "answer" | "note" | "photo";
+
+interface Need {
+  criterion: Criterion;
+  needs: Needs;
+}
+
+/** What each point still needs before FastAPI lets the inspection be finished. */
+export function stillNeeded(
+  criteria: Criterion[],
+  answers: Pick<
+    AnswerPublic,
+    "criterion_key" | "note" | "photo_ids" | "result"
+  >[]
+): Need[] {
+  const given = new Map(answers.map((a) => [a.criterion_key, a]));
+  return criteria.flatMap((criterion): Need[] => {
+    const answer = given.get(criterion.key);
+    if (!answer) {
+      return criterion.required === false
+        ? []
+        : [{ criterion, needs: "answer" }];
+    }
+    if (UNJUDGED.has(answer.result)) return [];
+    const fault = answer.result === "fail";
+    const photo =
+      isAsked(criterion.require_photo, fault) && !answer.photo_ids.length;
+    const note = isAsked(criterion.require_note, fault) && !answer.note;
+    return [
+      ...(photo ? [{ criterion, needs: "photo" as const }] : []),
+      ...(note ? [{ criterion, needs: "note" as const }] : []),
+    ];
+  });
 }

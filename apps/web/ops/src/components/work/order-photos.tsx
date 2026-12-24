@@ -1,0 +1,103 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { LINK } from "@/components/controls";
+import { PhotoField } from "@/components/photo-field";
+import { useWriter } from "@/components/writer";
+import { PHOTO_FAILED } from "@/lib/photo-rules";
+import { useSameSend } from "@/lib/same-send";
+
+/** Photos of the work: taken, sent and put on the order in one go. */
+export function OrderPhotos({
+  action,
+  address,
+  number,
+}: Readonly<{
+  /** `/api/org/<org>/work/<id>/photo`. */
+  action: string;
+  /** `/api/photos/<org>`. */
+  address: string;
+  number: string;
+}>) {
+  const writer = useWriter();
+  const send = useSameSend();
+  const [added, setAdded] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  /** Sent, but not on the order yet. */
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // Leaving now would lose the photo, also when another form reloads the page.
+  const open = busy || waiting !== null;
+  useEffect(() => {
+    if (!open) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [open]);
+
+  async function attach(id: string) {
+    setBusy(true);
+    setProblem(null);
+    setWaiting(id);
+    try {
+      const response = await fetch(action, {
+        body: JSON.stringify({ file_id: id, request: send.for(id).id, writer }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      });
+      const said = (await response.json()) as {
+        kind?: string;
+        message?: string;
+      };
+      if (said.kind === "ok") {
+        send.wentIn();
+        setWaiting(null);
+        setAdded((now) => [...now, id]);
+      } else {
+        setProblem(said.message ?? PHOTO_FAILED);
+      }
+    } catch {
+      setProblem(PHOTO_FAILED);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="space-y-2">
+      {waiting === null ? (
+        <PhotoField
+          about={`Work order ${number}`}
+          address={address}
+          busy={busy}
+          fixed
+          ids={added}
+          onBusy={setBusy}
+          onChange={(ids) => {
+            const id = ids.at(-1);
+            if (id) attach(id);
+          }}
+          product="workorders"
+        />
+      ) : null}
+      {problem ? (
+        <p role="alert">
+          {problem}{" "}
+          {waiting ? (
+            <button
+              className={LINK}
+              disabled={busy}
+              onClick={() => attach(waiting)}
+              type="button"
+            >
+              Try again
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+      {waiting && !problem ? (
+        <p role="status">Putting the photo on the work order…</p>
+      ) : null}
+    </div>
+  );
+}

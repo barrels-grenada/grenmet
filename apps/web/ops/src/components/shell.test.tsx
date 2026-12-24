@@ -45,7 +45,7 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
 const fieldMenu = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/field-menu", () => ({
   fieldMenu,
-  NO_FIELD_WORK: { inspections: false, keys: false, vehicles: false },
+  NO_FIELD_WORK: {},
 }));
 
 import { opsNavigation, Shell } from "./shell";
@@ -78,6 +78,7 @@ describe("ops shell", () => {
     ["Inspections", "inspections"],
     ["Vehicles", "vehicles"],
     ["Keys", "keys"],
+    ["Work orders", "work"],
   ])("shows %s only to a person who may read them", async (name, part) => {
     for (const may of [true, false]) {
       fieldMenu.mockResolvedValueOnce({ [part]: may });
@@ -96,7 +97,7 @@ describe("ops shell", () => {
   });
 
   it("draws the admin shell with its main, user and sign-out", async () => {
-    fieldMenu.mockResolvedValueOnce({ inspections: false });
+    fieldMenu.mockResolvedValueOnce({ inspections: false, work: false });
     render(
       await Shell({
         children: <p>Page</p>,

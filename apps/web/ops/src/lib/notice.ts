@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { FLEET_SUBJECT, FLEET_TYPED } from "@/lib/fleet/pages";
 import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
+import { WORK_SUBJECT } from "@/lib/work/pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
@@ -62,6 +63,7 @@ const SUBJECT = {
   ...REPORT_SUBJECT,
   ...INSPECTION_SUBJECT,
   ...FLEET_SUBJECT,
+  ...WORK_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",
   "issue-stage": "The issue moved to its next step.",

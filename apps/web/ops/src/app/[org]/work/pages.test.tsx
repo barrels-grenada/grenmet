@@ -1,0 +1,251 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const loads = vi.hoisted(() => ({
+  loadAllWork: vi.fn(),
+  loadMyWork: vi.fn(),
+  loadOrder: vi.fn(),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: vi.fn() }),
+}));
+vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
+vi.mock("@/components/shell", () => ({
+  Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}));
+vi.mock("@/lib/safety/load", () => ({ hasSafety: vi.fn() }));
+vi.mock("@/lib/session", () => ({
+  requireSession: () =>
+    Promise.resolve({
+      accessToken: "tok",
+      name: "Example Person",
+      email: "a@example.com",
+      userId: "u-me",
+    }),
+}));
+vi.mock("@/lib/work/data", () => ({
+  ...loads,
+  ORDERS_ON_PAGE: 50,
+  WORK_CONFLICT: "",
+}));
+
+import { ReportFrame } from "@/components/report-frame";
+import WorkOrderPage from "./[id]/page";
+import WorkOrdersPage from "./page";
+
+const TAKE = /^Take it/u;
+const CLOSE = /^I checked it/u;
+const OTHER = /Somebody else checks it/u;
+const START = /^Start/u;
+const DONE = /^Done: Lamp/u;
+const FINISH = "The work is finished";
+const NEEDED = /^Before you can finish: Lamp works/u;
+const ALL = {
+  close: true,
+  complete: true,
+  id: "u-me",
+  note: true,
+  pause: true,
+  photo: true,
+  start: true,
+  take: true,
+  tick: true,
+};
+const ONLY_READS = {
+  ...ALL,
+  close: false,
+  complete: false,
+  note: false,
+  pause: false,
+};
+const READER = {
+  ...ONLY_READS,
+  photo: false,
+  start: false,
+  take: false,
+  tick: false,
+};
+
+async function show(page: Promise<React.ReactElement>) {
+  const element = await page;
+  render(await ReportFrame(element.props as Parameters<typeof ReportFrame>[0]));
+}
+const ok = (data: unknown) => ({
+  data,
+  kind: "ok",
+  organisationName: "Example Airport",
+});
+const params = Promise.resolve({ id: "wor_1", org: "gaa" });
+
+const order = (extra: object = {}) => ({
+  assigned_to: null,
+  cancel_reason: null,
+  checks: [],
+  completed_at: null,
+  created_at: "2026-12-24T10:00:00Z",
+  description: "",
+  due_at: null,
+  history: [],
+  id: "wor_1",
+  lines: [],
+  number: "WO-2026-0001",
+  place: "Apron 2",
+  status: "open",
+  team: null,
+  title: "Light out",
+  version: 4,
+  ...extra,
+});
+const check = (extra: object = {}) => ({
+  done_at: null,
+  id: "chk_1",
+  label: "Lamp works",
+  required: true,
+  ...extra,
+});
+const list = (...data: object[]) => ({ count: data.length, data });
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("the list of work orders", () => {
+  const open = (me: object, show?: string) => {
+    loads.loadMyWork.mockResolvedValue(
+      ok({
+        finished: null,
+        free: list(order()),
+        me,
+        mine: list(order({ assigned_to: "u-me", status: "assigned" })),
+      })
+    );
+    return WorkOrdersPage({ params, searchParams: Promise.resolve({ show }) });
+  };
+
+  it("offers the next step of each, with the version that was shown", async () => {
+    await show(open(ALL));
+    const mine = within(screen.getByRole("region", { name: "Yours" }));
+    expect(mine.getByRole("button", { name: START })).toBeVisible();
+    const free = screen.getByRole("region", { name: "Nobody has these yet" });
+    const take = within(free).getByRole("button", { name: TAKE });
+    const sent = new FormData(take.closest("form") ?? undefined);
+    expect(sent.get("version")).toBe("4");
+  });
+
+  it("offers no step to a person without the key", async () => {
+    await show(open(READER));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("asks for the page that was chosen", async () => {
+    loads.loadAllWork.mockResolvedValue(
+      ok({ me: ALL, orders: { count: 120, data: [order()] } })
+    );
+    await show(
+      WorkOrdersPage({
+        params,
+        searchParams: Promise.resolve({ page: "2", show: "over" }),
+      })
+    );
+    expect(loads.loadAllWork).toHaveBeenCalledWith("tok", "gaa", {
+      over: true,
+      page: 2,
+    });
+    expect(screen.getByText("Page 2 of 3")).toBeVisible();
+  });
+});
+
+describe("one work order", () => {
+  const open = (extra: object, me: object = ALL) => {
+    loads.loadOrder.mockResolvedValue(ok({ me, order: order(extra) }));
+    return show(WorkOrderPage({ params }));
+  };
+  const mine = { assigned_to: "u-me", status: "in_progress" };
+
+  it("can be finished only once the needed checks are done", async () => {
+    await open({ ...mine, checks: [check()] });
+    expect(screen.getByText(NEEDED)).toBeVisible();
+    expect(screen.queryByRole("button", { name: FINISH })).toBeNull();
+    const post = vi.fn(() => Promise.resolve(Response.json({ kind: "ok" })));
+    vi.stubGlobal("fetch", post);
+    fireEvent.click(screen.getByRole("button", { name: DONE }));
+    await screen.findByRole("button", { name: FINISH });
+    expect(screen.queryByText(NEEDED)).toBeNull();
+  });
+
+  it("does not wait for an optional check", async () => {
+    await open({ ...mine, checks: [check({ required: false })] });
+    expect(screen.getByRole("button", { name: FINISH })).toBeVisible();
+  });
+
+  it("does not let one person start the work of another", async () => {
+    await open({
+      assigned_to: "u2",
+      assigned_to_name: "Ada",
+      status: "assigned",
+    });
+    expect(screen.queryByRole("button", { name: START })).toBeNull();
+    expect(screen.getByText("With Ada.")).toBeVisible();
+  });
+
+  it("takes nothing more once it is closed", async () => {
+    await open({ status: "closed" });
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  describe("finished work", () => {
+    const done = {
+      completed_by: "u2",
+      completed_by_name: "Ada",
+      status: "done",
+    };
+
+    it("is closed or sent back by somebody else", async () => {
+      await open(done);
+      expect(screen.getByRole("button", { name: CLOSE })).toBeVisible();
+      expect(screen.getByLabelText("What is not right?")).toBeRequired();
+    });
+
+    it("is not closed by the person who did it, or without the key", async () => {
+      await open({ ...done, completed_by: "u-me" });
+      expect(screen.queryByRole("button", { name: CLOSE })).toBeNull();
+      cleanup();
+      await open(done, { ...ALL, close: false });
+      expect(screen.queryByRole("button", { name: CLOSE })).toBeNull();
+      expect(screen.getByText(OTHER)).toBeVisible();
+    });
+  });
+
+  it("puts a photo on the order, and tries again under the same key", async () => {
+    await open(mine);
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: "f1" }))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(Response.json({ kind: "ok" }));
+    vi.stubGlobal("fetch", post);
+    fireEvent.change(screen.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByRole("img");
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    const [, first, second] = post.mock.calls.map(([, init]) => init.body);
+    expect(second).toBe(first);
+    expect(JSON.parse(first as string)).toMatchObject({
+      file_id: "f1",
+      writer: "u-me",
+    });
+  });
+});

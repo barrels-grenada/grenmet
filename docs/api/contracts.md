@@ -23,6 +23,8 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`), a release names the block it lifts (`block_id`); a stale one is 409.
+
 ## Scoped HR account administration
 
 `GET /api/v1/auth/users` calculates rows and counts from the caller's active employer and department `user.manage` assignments; per-ID reads and profile corrections use the same boundary. Global account creation, activation, credentials, app/platform privilege changes and deletion require a superuser. Since #3424 (D2) the account actions have their own keys, copied to every `user.manage` role: `user.accounts.create` (`POST /auth/users` and the account step of `POST /hr/org/staff`), `user.accounts.deactivate` (`is_active: false`), `user.roles.assign` (`/auth/role-assignments` and the delegation ceiling), `user.sign_in_setup.issue` (sign-in setup links) and `hr.departments.manage` (`POST`/`PATCH /hr/departments`); `user.manage` alone keeps listing, reading and name corrections. `POST /api/v1/auth/users` and `PATCH /api/v1/auth/users/{user_id}` never grant superuser status: `is_superuser: true` is refused with 403 (use a superuser invitation). `is_superuser: false` needs a superuser with an authenticator and a two-step sign-in, leaves one audit row, emails the other active superusers, and is refused with 409 when it would leave no active superuser. Deactivating the last active superuser (`is_active: false`) and `DELETE /api/v1/auth/users/{user_id}` are refused with 409 in the same way (#1481). `POST /api/v1/hr/setup/staff/{user_id}/offboard` needs `hr.setup.manage` but, for a superuser target, also a superuser caller with a two-step sign-in (403 otherwise, #1491); its last-superuser 409 uses generic wording, not the auth routes' text. Unplaced and personal accounts are excluded from departmental management.
@@ -35,7 +37,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. It answers 409 "Your password was changed meanwhile. Sign in again." when the password changed between the current-password check and the save (during the breach check); nothing is saved. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
 
-**Download your data (#2921, #2732).** `POST /api/v1/auth/users/me/export` takes an optional `{format: "json" | "html"}` (`json` when left out) and answers the file as an attachment (`Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`); the body is `PersonalExportFile` for `json` (`{format_version, made_at, about_this_file, sections: [{key, title, note, rows}], not_included: [{what, why, ask}]}`, `rows` being plain values whose fields differ per section), or one plain page for `html`. Uploads, access keys, a business's staff list and the payments themselves are the organisation's own records and are not in it, nor are bookings and business records that are not linked to the account. Rows found through an address or a business's contact record are stricter still: no contact form, data request or request form (lost property, assistance and the like), no staff bus record (its own database is not read yet), no note, name or reason typed with a booking, no name, phone or address of a business's record, only the names of confirmed mailing lists, and bookings, waiting lists and consents only from the latest link or merge of the contact on (after a claim that is the contact's first link, unlink or merge row, all of them, never the typed text; a contact with no date for the link gives none). The file says so, as it does for employer records. The 403 for an old sign-in speaks of downloading, not of deleting. The person's own sign-in, as the profile routes accept it: a token limited to another app is refused, an ordinary sign-in is not; a staff account that needs two-step sign-in gets the usual 403 (`mfa_enrolment_required` in `detail` when it has none); 403 `recent_sign_in_required` unless the session was signed in to in the last 10 minutes or confirmed it's you (as `DELETE /auth/users/me`); 404 for a deleted account; 429 with `Retry-After` for a sixth download in 24 hours. One audit line per download (`personal_export`: actor, time, format) and one security notice by mail to the account's address, without content. Sections are added by domains (`Domain.personal_data`) and empty ones are left out, so a client reads sections by `key` and never expects a fixed list.
+**Download your data (#2921, #2732).** `POST /api/v1/auth/users/me/export` takes an optional `{format: "json" | "html"}` (`json` when left out) and answers the file as an attachment (`Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`); the body is `PersonalExportFile` for `json` (`{format_version, made_at, about_this_file, sections: [{key, title, note, rows}], not_included: [{what, why, ask}]}`, `rows` being plain values whose fields differ per section), or one plain page for `html`. Uploads, access keys, a business's staff list and the payments themselves are the organisation's own records and are not in it, nor are bookings and business records that are not linked to the account. Rows found through an address or a business's contact record are stricter still: no contact form, data request or request form (lost property, assistance and the like), no work order, inspection, fleet or tenancy record, no reason given on a pass request (the person's own pass requests are in), no staff bus record (its own database is not read yet), no note, name or reason typed with a booking, no name, phone or address of a business's record, only the names of confirmed mailing lists, and bookings, waiting lists and consents only from the latest link or merge of the contact on (after a claim that is the contact's first link, unlink or merge row, all of them, never the typed text; a contact with no date for the link gives none). The file says so, as it does for employer records. The 403 for an old sign-in speaks of downloading, not of deleting. The person's own sign-in, as the profile routes accept it: a token limited to another app is refused, an ordinary sign-in is not; a staff account that needs two-step sign-in gets the usual 403 (`mfa_enrolment_required` in `detail` when it has none); 403 `recent_sign_in_required` unless the session was signed in to in the last 10 minutes or confirmed it's you (as `DELETE /auth/users/me`); 404 for a deleted account; 429 with `Retry-After` for a sixth download in 24 hours. One audit line per download (`personal_export`: actor, time, format) and one security notice by mail to the account's address, without content. Sections are added by domains (`Domain.personal_data`) and empty ones are left out, so a client reads sections by `key` and never expects a fixed list.
 
 **Terms agreement (#3419).** `GET /api/v1/auth/terms/current` is public (60 a minute, `no-store`) and answers the two versions in force, `{terms_version, privacy_version}`; the API is the only source of versions. Sign-up and sign-in start (`POST /auth/email-code/start`, `POST /auth/google/start`) take them back as optional `terms_version` and `privacy_version`. A new account needs a version this API has published (current or past): anything else, or nothing, is a 400 and no account is made. A returning account signs in with or without them. A version is recorded only after the second factor passed. `GET` and `POST /auth/users/me/terms` report and record the signed-in account's agreement (409 when the versions posted are not the current ones); an account with no row or an older version is sent to the Agree screen.
 
@@ -1404,7 +1406,9 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `team.manage` key (owner and admin implicitly); the grant rules (hold the bundle,
   no self-grant and no revoking one's own grant, both 403; expiry cap 422; duplicate
   or lost race 409) live in
-  `grants.py`. Responses carry display names, never emails. Removing a member also
+  `grants.py`. For grant-only bundles an organisation owner with a two-step
+  account session can grant or revoke the bundle without holding it. This gives
+  the owner no access to pass records. Responses carry display names, never emails. Removing a member also
   revokes live grants they issued, transitively, and so does a demotion (#527). Revoking
   a grant ends the downstream grants that lose support from an owner or admin, and the
   response's `cascaded_revocations` counts them (409 above 200 roles, nothing ended).
@@ -1513,6 +1517,17 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
 - **Organisation contacts** (PF3, ADR-0028): `/contacts/org/contacts` (upsert, list,
   get, patch, consents, merge, erase) and `/contacts/admin/contacts` (needs `contacts.admin.read`, held by every superuser). There
   are no public contact routes.
+
+## Airport inspections (#1881)
+
+`/api/v1/inspections/org/*`, described in
+[inspections-reference.md](inspections-reference.md). A request that changes a
+record names what the sender saw: publishing names the draft's `version` and
+`revision`, a start names `template_version`, a finish names `answer_keys`, and
+a finding raised by hand or a correction carries a `client_key`. A 409 of a
+change may carry `code` and data beside `detail`.
+Publishing needs `severity` and `fault_label` on every point that can fail,
+and solving a finding publishes `inspections.finding_solved`.
 
 ## Pagination
 
@@ -3519,6 +3534,61 @@ record; a client never supplies an organisation or department.
 | `POST …/{id}/approve`, `POST …/{id}/reject`                                                           | `stores.approve` for the requisition's department | Never the requester (403); approval may lower line quantities; rejection needs a note                                                                                                     |
 | `POST …/{id}/deliver`                                                                                 | `stores.manage` for the requisition's department  | Partial delivery allowed; stock is decremented in the same transaction; shortfall 409, over-delivery 422                                                                                  |
 
+### Stores budget requests
+
+A department asks to spend from its budget on one item (#1894, API only). Same
+tenancy as requisitions: organisation and department come from the asker's
+employment record, never from the client. A request is decided in three steps
+in a fixed order (department manager, director, general manager), then the
+accounts office receives it. All under `/stores`.
+
+- `GET /stores/budget-requests` (`stores.budget_request.read`, or
+  `stores.budget_request.read_as_deputy`, which opens no department): own requests plus the
+  non-draft ones of departments in scope. Filters: `status`, `department_id`,
+  `mine`, `waiting_for_me` (exactly the requests the caller can decide now, worked
+  out in the query before paging). A request outside the caller's reach, and another
+  person's draft, is 404 on `GET …/{id}`.
+- `POST /stores/budget-requests`, `PATCH …/{id}` (`stores.budget_request.write`,
+  asker only, draft only): amounts are minor units with a three-letter currency;
+  balance and `over_budget` are worked out in the answer. A `substitute` needs
+  `replaces_item` and `substitute_reason` (422).
+- `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
+  only, until the first yes of the round). A submit names the `revision` and `round` of
+  the draft the asker was looking at (required; every change of the draft moves
+  `revision` on); another one is 409. A submit starts a round: a step the asker
+  holds for that department is recorded as `not_needed` and nobody signs it. When
+  the asker holds the last step, the organisation's deputy signs it; with no deputy
+  named, or the deputy being the asker, submit answers 409.
+- `POST …/{id}/approve`, `…/reject`, `…/return` (the key of the step the request
+  waits at: `approve_manager` and `approve_director` for the request's department,
+  `approve_general` for the whole organisation, or the named deputy): never the
+  asker's own request (403), never twice in one round (409), a caller who holds
+  another step of the request or arrives after it moved on gets 409. The body names
+  the `step` and `round` the caller was looking at (required); checked under the row
+  lock, a request that moved on since answers 409. When nobody else is left to sign,
+  the organisation gives the role to one more person, and the request goes on. A
+  deputy reads a request only while it waits for them or after deciding on it.
+  Submit and change need the asker's present department to equal the request's (409
+  otherwise; cancel stays possible), and submit checks the deputy again. Reject and
+  return need a note; a return makes the request a draft again and starts a new round.
+  Every decision is an inserted row, listed in `decisions` with names, every round.
+- `POST …/{id}/receive` (`stores.budget_request.receive`, whole organisation): the
+  accounts office takes over an approved request; optional `note` up to 100 characters.
+- `GET` and `PUT /stores/budget-deputy` (`stores.budget_deputy.manage`, whole
+  organisation): read and set the deputy, an active employee of the organisation who
+  already holds a role with `stores.budget_request.read_as_deputy` (the seeded role
+  `stores-budget-deputy`) or `stores.budget_request.read`, else 422 with that role named. Nobody names themselves (422).
+  A deputy named by the person who asks does not count for that person's own requests
+  (submit answers 409; another administrator names the person again). A request keeps the deputy it reached the last step
+  with while that person can still sign; with none who can sign it says
+  `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
+  only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
+  carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
+  above zero and the currency is XCD, USD, EUR or GBP.
+- `GET /stores/access` also answers `can_read_budget_requests`,
+  `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
+  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+
 ## OpenAPI and generated-client rules
 
 FastAPI is the source of truth for the committed OpenAPI document. Regenerate it
@@ -4142,6 +4212,23 @@ Four route zones, all under `/api/v1/ticketing/`.
 
 Adding an outcome code or an optional field is additive; removing one is breaking.
 
+## Airport tenancies (ADR-0067, issue #1898)
+
+See the [tenancies reference](tenancies-reference.md) for `/api/v1/tenancies/org`,
+explicit membership grants (given by an owner with a two-step session) and private `tenancy-document` uploads. Storage requires
+`tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
+to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
+body: `reason` is needed while items are out, otherwise send `{}`.
+
+## Airport passes (ADR-0067, issue #1888)
+
+[Pass applications, security checks and visitors](passes-reference.md) use
+`/api/v1/passes/org/`, an account session, the organisation header and the
+`passes` entitlement. Owners and administrators can apply; the work of the desk and the
+manager requires an explicit role grant.
+`GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
+past their time.
+
 ## Operations log (ADR-0067, issue #1874)
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.
@@ -4167,6 +4254,62 @@ private entry for a member without `opslog.entries.private`.
   oldest active log with `automatic_entries`; with no such log, or no entitlement,
   the message is dropped. A bad payload or another organisation's `log_id` is
   dead-lettered.
+- Airport: a log carries an optional `airport` (ICAO, four letters; `POST /logs`,
+  `PATCH /logs/{log_id}`), and so does an incident. A log without one belongs to the
+  report of "no airport named".
+
+### Actions, daily report and projects (issue #1873)
+
+Same organisation header and `opslog` entitlement; one key for each step. Bundle
+`opslog-report-writer` holds them all with `opslog.entries.read`, and is given by hand;
+`opslog-supervisor` holds none of them. `opslog-report-reader` holds
+`opslog.entries.read` and `opslog.reports.read`.
+
+- Actions are the log's open items with an owner and a last day, not a second list:
+  `GET /actions` (`opslog.entries.read`; `show=unfinished|finished`, `mine`, `airport`,
+  `skip`, `limit`; late ones first), `POST /logs/{log_id}/actions` and
+  `PATCH /actions/{entry_id}` (`opslog.actions.assign`), `POST /actions/{entry_id}/start`
+  (`opslog.entries.write`), `POST /actions/{entry_id}/drop` with a `reason`
+  (`opslog.actions.drop`), `GET /people` (`opslog.people.read`; id and shown name of the
+  active members who may read the log, `sees_private`, and `left_out` when the list is
+  cut). A private action given to somebody who may not see private entries is 422. Done and open again stay
+  `PUT /entries/{entry_id}/follow-up`. A closed action answers 409. `source` links the
+  record it comes from by kind and id; one the writer may not read is 422.
+  `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
+  `expected_updated_at`: the `updated_at` you read. When the action was changed since
+  they answer 409 with the current `updated_at`; a form always sends it.
+- `GET /logs` answers `can_manage`: whether the reader holds `opslog.settings.manage`.
+- `PATCH /logs/{log_id}`: a log without an `airport` can be given one. Once a daily
+  report of its airport was sent for a day since the log's first entry, changing or
+  clearing it is 409: archive the log and start a new one.
+- A new action, project or project note takes an optional `Idempotency-Key` header
+  (ADR-0026): a repeat by the same person within 24 hours makes nothing new and answers
+  the record as it is now, with `Idempotency-Replayed: true`.
+- Daily report: `GET|POST /daily-reports` (`opslog.reports.read`; `.write`, one for each
+  airport and Grenada day, a repeated POST opens the same one),
+  `GET /daily-reports/{report_id}` (as sent; `version` for an earlier one),
+  `GET .../draft` (gathered live) and `PATCH` (`opslog.reports.write`; `revision` guards
+  against overwriting, 409), `POST .../submit` (`opslog.reports.submit`; from the second
+  time on a `reason` is required), `GET .../pdf`. Versions are never changed.
+  Each part has a `state`: `reported`, `not_reported` with a `note`, or `hidden` when the
+  reader lacks the module's own read key. Private entries are never in a report.
+  Actions, incidents and warnings read as they stood at the end of that day (or now,
+  while it is not over), also in a version sent later; only an action's owner, team and
+  last day are today's. An automatic log entry keeps the read key and the airport of the
+  record it is about. `gaps` says in words what a part leaves out. The draft's
+  `cannot_send`, and a 403 on submit, name who can send when the sender may not read a
+  part the last version holds. Days before 2000 are 422.
+  `past_airports` of the list names those of archived logs and projects only: a POST for
+  an earlier day takes them too.
+  The draft's `seen_key` stands for the gathered parts; sent back on submit (optional, a
+  form always sends it) it answers 409 when they changed since. A 409 also says when a
+  log was set to another airport after the last version, which a new one would lose.
+- Projects: `GET /projects` (`opslog.reports.read`), `POST /projects` and
+  `PATCH /projects/{project_id}` (`opslog.projects.manage`),
+  `POST /projects/{project_id}/notes` (`opslog.projects.write`; state, percent, next step,
+  risk; the newest note of a week counts). A note takes an optional
+  `expected_latest_id`: the `id` of the `latest` note you read, null for none; when there
+  is a newer one it answers 409. A form always sends it.
 
 ## Incidents (ADR-0067, issue #1876)
 
@@ -4191,6 +4334,16 @@ Another organisation's records are 404.
 - Opening, closing and reopening enqueue `opslog.entry_post` with record
   `incidents.incident`, so the operations log gets an automatic entry when the
   organisation has it.
+
+## Work orders (ADR-0067, issue #1880)
+
+[Work orders API](workorders-reference.md) covers the organisation routes under
+`/api/v1/workorders/org`, maintenance roles, private photos, asset labels, preventive
+schedules, the `workorders.open` outbox message and the `workorders.order_changed`
+integration event.
+Every POST on an order needs an `Idempotency-Key`. Status moves also need the order
+`version`; comments, lines, photos and ticks do not. The person who completed the work cannot
+close it. Nothing of this product was released before these rules.
 
 ## Operations photos and record links (ADR-0067)
 
@@ -4238,24 +4391,84 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
 `safety-officer` and `safety-manager`; owners and admins hold all; `safety.cases.approve`
 is no longer checked by any route, bundles still hold it).
 
+- `GET /me` needs `cases.read`. It returns `permission_keys`, the sorted keys
+  declared by the case engine for this programme that the caller holds here.
+- `GET /members` needs `cases.write`. Search active members of this organisation
+  by display name with `q`. The response has `data`, `count`, `page` and `size`
+  (100 by default, up to 1000). Each choice has `user_id`, nullable `name` (people
+  without a name to show come last) and `can_open_issues`: whether that person may
+  read this programme's cases, without naming a role or key. Use the id as
+  `owner_user_id`; a person who cannot open cases can still own an action.
+- `GET /work` needs `cases.read` and is one call for all open cases: `open_cases`,
+  `late_actions`, `waiting` (the total for the caller) and `waiting_groups` (`kind`,
+  the full `count`, and the first 20 `items` with `case_id`, `reference`, `title` and,
+  for an action, `action_id`, `action_title`, `due_date`). Kinds: `own_action` (open
+  and theirs), `returned` (their investigation sent back; needs `cases.write`),
+  `approve` (`investigation.approve`), `accept` (`risk.accept`; only when that
+  residual is the newest assessment and was made since the last reopening) and
+  `verify` (`cases.write` and `actions.verify`). Never a decision on the caller's own
+  work. A kind with nothing in it is left out.
+- To guard an edit, send the row's exact `updated_at` as `expected_updated_at`
+  in the JSON body. Keep all six fractional digits. This applies to PATCH,
+  grid PUT, case and action status, risk acceptance and investigation decisions
+  including submit. Submit and approve also accept an empty request as before.
+  Omission skips the check. Explicit null expects no stored row, for the default
+  grid or an unwritten investigation. A mismatch returns 409 with `detail` and
+  the current `updated_at` (null if absent), without saving. The comparison and the
+  write share one row lock, and every write moves `updated_at` on by at least a
+  microsecond, so of two writers with one version exactly one passes.
+  Acceptance uses the assessment's version, derived from creation then acceptance.
+  A risk assessment, a risk acceptance, an action status and the investigation's submit,
+  approve, return and waiver also take the case's own `updated_at` as
+  `expected_case_updated_at`, so that a correction of the case stops a decision made on
+  the old text. The 409 then carries the case's `updated_at`.
+  Selected factors count as an investigation edit. A case version does not cover
+  changes to its children. Stage changes still check the current records.
+- Reporting a case, adding a corrective action and assessing a risk accept an
+  `Idempotency-Key` (ADR-0026, 24 hours). A repeat by the same person with the same
+  body answers with the record of the first request and `Idempotency-Replayed: true`;
+  another body or person is 409. Only the record's id is kept with the key.
+- The same display-name rules as for `reported_by_name` apply to
+  `assessed_by_name`, `accepted_by_name`, `done_by_name`, `verified_by_name`, `submitted_by_name`,
+  `returned_by_name` and `decided_by_name`. Missing or hidden names are null.
 - Risk grid: `GET|PUT /risk-grid`. The default is the ICAO Doc 9859 example grid
   (`custom: false`). A custom grid has 2 to 7 levels each way and one band
   (`acceptable`, `tolerable`, `intolerable`) per cell.
 - Cases: `GET|POST /cases`, `GET|PATCH /cases/{case_id}`. References are
   `SAF-<year>-<nnnn>`. `source` names the record a case came from; it must be visible to
   the reporter (422 otherwise) and is returned with `title` and `available`.
-- Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`): reported,
+  Filter the list by `source_kind` and `source_id` together. List and detail
+  include `investigation_status`, `overdue_actions` (open and due before today
+  in Grenada), `next_due_date` (earliest open date, including overdue),
+  `current_risk` (`band` and `index` of the newest assessment of either kind) and
+  `reopened_at` (closing needs a residual assessment made since). Missing values are
+  null and an empty count is zero. The list is newest first; `order=urgent` puts late
+  actions first, then the highest risk now (not rated comes before acceptable), then
+  the oldest, as one order over all pages. `open_only=true` leaves closed cases out and
+  `risk` (`intolerable`, `tolerable`, `acceptable`, `none`) keeps one level.
+- Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`, optional
+  `expected_latest_id` as for a rating below): reported,
   assessing, investigating, actions, monitoring, closed. Closing and reopening need
   `safety.cases.close`. Closing is 409 unless every action is verified and the latest residual
-  risk is acceptable, or tolerable and accepted; `no_risk` with a `reason` closes a
+  risk is acceptable, or tolerable and accepted, and no initial assessment above
+  acceptable is newer than it; `no_risk` with a `reason` closes a
   report with no hazard. Closed cases refuse every write (409).
 - Risk: `POST /cases/{case_id}/risk-assessments` (`kind` initial or residual,
-  `likelihood`, `severity`); `POST .../risk-assessments/{assessment_id}/acceptance`
+  `likelihood`, `severity`, optional `expected_band`: 409 with `current_band` when
+  the grid gives that square another band by now, optional `expected_grid_updated_at`:
+  409 when the grid changed at all, null for the example grid, and optional
+  `expected_latest_id`: 409 when another assessment of either kind is the newest by
+  now, null for none); `POST .../risk-assessments/{assessment_id}/acceptance`
   (`safety.risk.accept`, `note`; only the latest residual, only `tolerable`).
 - Corrective actions: `POST /cases/{case_id}/actions`, `PATCH .../actions/{action_id}`,
   `POST .../actions/{action_id}/status` (open, done, verified; verifying needs
-  `safety.actions.verify` and someone other than the owner). The owner is notified
-  (`cases.action_assigned`). `overdue` is true for an open action past its due date.
+  `safety.actions.verify` and someone who never owned the action or marked it done, also
+  before it was handed on or opened again: 403). While an
+  action is done or verified its title, description, owner and due date are fixed (409,
+  open it again first). `done_by` says who marked it done and `can_verify` whether the
+  caller may verify it. An action done before that was recorded has no `done_by` and is
+  opened and marked done again before anybody verifies it (409). The owner is notified
+  (`cases.action_assigned`). `overdue` is true for an open action past its due date (the date in Grenada).
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
   never writes: until the organisation first writes a factor or an investigation, the
@@ -4278,7 +4491,8 @@ is no longer checked by any route, bundles still hold it).
   `POST .../investigation/submit` (`cases.write`) needs what happened, a root cause and
   at least one why with every answer. `POST .../investigation/approve` and
   `.../return` (`reason`) need `investigation.approve`. Neither may be done by anyone who
-  created, edited (at any point) or submitted the investigation (403). `POST
+  created, edited (at any point) or submitted the investigation (403); `can_decide`
+  says whether the caller may do either now. `POST
   .../investigation/waiver` (`reason`, `investigation.approve`) records that no investigation is
   needed; it is 409 when the draft already has content, 403 for those parties, and it is
   allowed while the case is assessing or investigating. Approved and not-needed

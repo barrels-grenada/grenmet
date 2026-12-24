@@ -32,6 +32,7 @@ ON_THE_PAGE = {
     "A business's private notes": "the remarks its staff wrote about your bookings",
     "Notes, names and reasons typed with a booking": "Notes, names and reasons typed with a booking",
     "Messages and data requests sent through a contact form": "Messages and data requests sent through a contact form, and request forms such as lost property or assistance",
+    "The organisation's own records of its work": "The organisation's own records of its work, such as work orders",
     "Your saved stop, your check-ins": "Your saved stop, your check-ins and your undone check-ins on the staff bus",
     "Mailing lists that are not confirmed": "Mailing lists that are not confirmed",
     "Bookings and business records that are not linked": "that are not linked to your account",

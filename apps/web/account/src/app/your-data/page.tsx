@@ -16,6 +16,7 @@ const IN_FILE = [
   "The organisations you belong to, and your role in each.",
   "Your notification settings, and when you were sent which kind of notice.",
   "Each business that holds a record of you linked to your account, with the time it was linked.",
+  "Your airport pass requests, as you typed them, with where each one stands.",
   "The names of the mailing lists confirmed on your verified email address.",
 ];
 
@@ -25,6 +26,7 @@ const NOT_IN_FILE = [
   "A business's private notes about you, and the remarks its staff wrote about your bookings. Ask the business.",
   "Notes, names and reasons typed with a booking, and the name, phone and address a business has for you. The booking does not show which account typed them. Ask the business.",
   "Messages and data requests sent through a contact form, and request forms such as lost property or assistance. A form does not prove who typed the address, and a request is the record of the organisation asked. Ask Barrels Grenada, or the organisation you wrote to.",
+  "The organisation's own records of its work, such as work orders, inspections, vehicles, keys and tenant handovers, and the reason given for a decision on a pass request. They belong to the organisation or the employer. Staff: ask your HR team. Others: ask the organisation.",
   "Your saved stop, your check-ins and your undone check-ins on the staff bus. The staff bus keeps them in its own database, which this download does not read yet. Ask Barrels Grenada.",
   "Mailing lists that are not confirmed, or that have ended. An address does not show who joined or left a list. Ask Barrels Grenada.",
   "Bookings and business records that are not linked to your account. Claim past bookings in My bookings, or ask the business.",

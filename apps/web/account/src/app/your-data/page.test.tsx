@@ -36,9 +36,9 @@ const CONTACT_FORMS = /contact forms/u;
 const FORMS =
   /Messages and data requests sent through a contact form\. A form does not prove who typed the address\. Ask Barrels Grenada\./u;
 const TYPED =
-  /Notes, names and reasons typed with a booking, and the name and phone a business has for you\. The booking does not show which account typed them\. Ask the business\./u;
+  /Notes, names and reasons typed with a booking, and the name, phone and address a business has for you\. The booking does not show which account typed them\. Ask the business\./u;
 const BEFORE_LINK =
-  /from before the business's record was linked to your account, unless you claimed them\. If we have no date for the link, none are in the file\. Ask the business\./u;
+  /from before the business's record was linked to your account, unless you claimed them\. If we have no date for the link, none are in the file\. Some older bookings that you claimed may be missing\. Ask the business\./u;
 const LISTS = /Mailing lists that are not confirmed, or that have ended\./u;
 
 describe("YourDataPage", () => {

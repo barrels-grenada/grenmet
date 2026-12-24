@@ -55,7 +55,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Ask the business.",
     },
     {
-        "what": "Notes, names and reasons typed with a booking, and the name and phone a business has for you",
+        "what": "Notes, names and reasons typed with a booking, and the name, phone and address a business has for you",
         "why": "The booking does not show which account typed them.",
         "ask": "Ask the business.",
     },
@@ -77,7 +77,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
     {
         "what": "Bookings and business records from before the business's record was linked to your account, unless you claimed them",
         "why": "The link is what shows that they are yours, and it counts from the time it was made. The file has what was made since then, and what you claimed. If we have no date for the link, none are in the file.",
-        "ask": "Ask the business.",
+        "ask": "Some older bookings that you claimed may be missing. Ask the business.",
     },
     {
         "what": "The payments themselves, for tickets and for the deposit of a booking: what was paid, the payment method, refunds and payment dates, except the day a business marked a deposit as received",

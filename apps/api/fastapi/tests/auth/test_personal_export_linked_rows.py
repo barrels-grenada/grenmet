@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth import personal_export
+from src.auth.models import User
 from src.bookings.models import (
     Booking,
     Customer,
@@ -299,6 +300,49 @@ async def test_a_claim_that_is_the_first_row_gives_older_rows_but_no_typed_text(
     assert "or that you claimed" in said
     assert "unless you claimed them" in said
     assert "If we have no date for the link, none are in the file." in said
+
+
+async def test_a_merge_made_by_the_service_dates_the_rows_that_follow(
+    db_async: AsyncSession,
+) -> None:
+    """The merge row is written by ``merge_contacts`` itself, so a renamed action fails here."""
+    user_id, b = await _account_with_business(db_async)
+    await _row(db_async, b, "link_account", LINK_AT)
+    other = Contact(
+        organisation_id=b.org_id,
+        source="test",
+        email="marker-other@example.com",
+        email_hash=hash_email("marker-other@example.com"),
+    )
+    db_async.add(other)
+    await db_async.flush()
+    other_id = other.id
+    other_customer = Customer(organisation_id=b.org_id, contact_id=other_id)
+    db_async.add(other_customer)
+    await db_async.flush()
+    await _made(db_async, b, AFTER, "REF-OWN")
+    kept_customer = b.customer_id
+    b.customer_id = other_customer.id
+    await _made(db_async, b, AFTER, "REF-OTHER")
+    b.customer_id = kept_customer
+    actor_id = (await make_user(db_async)).id
+    await db_async.commit()
+    assert _refs((await _file_of(db_async, user_id))[0]) == ["REF-OWN"]
+
+    actor = await db_async.get(User, actor_id)
+    assert actor is not None
+    await contacts_service.merge_contacts(
+        db_async, actor, b.contact_id, other_id, organisation_id=b.org_id
+    )
+    await db_async.commit()
+    made, dump = await _file_of(db_async, user_id)
+    assert _rows(made, "bookings") == []
+
+    await _made(db_async, b, utc_now(), "REF-AFTER-MERGE")
+    await db_async.commit()
+    made, dump = await _file_of(db_async, user_id)
+    assert _refs(made) == ["REF-AFTER-MERGE"]
+    assert "marker-other@example.com" not in dump
 
 
 @pytest.mark.parametrize("earlier", ["unlink_account", "link_account", "merge"])

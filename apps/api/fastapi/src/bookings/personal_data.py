@@ -30,8 +30,7 @@ from src.contacts.models import Contact
 from src.organisations.models import PlatformOrganisation
 from src.utils.timezones import DEFAULT_TIMEZONE
 
-#: Only a note typed on the public booking page is the customer's own. The Studio and the
-#: import write the business's words into the same column, so any other source stays out.
+#: Whether the booking was made on the public booking page, and not entered by the business.
 _TYPED_ONLINE = Booking.source == BookingSource.ONLINE.value
 
 

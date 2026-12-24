@@ -584,10 +584,8 @@ export function parseArgs(argv) {
     throw new Error(USAGE);
   while (rest.length > 0) {
     const [flag, value] = rest.splice(0, 2);
-    if (flag === "--for") wanted.for = value;
-    else if (flag === "--reason") wanted.reason = value;
-    else if (flag === "--on") wanted.on = toNumber(value);
-    else throw new Error(USAGE);
+    if (!["--for", "--on", "--reason"].includes(flag)) throw new Error(USAGE);
+    wanted[flag.slice(2)] = flag === "--on" ? toNumber(value) : value;
   }
   if (command === "set" && !DECLARED.includes(wanted.for))
     throw new Error(`--for must be one of ${DECLARED.join(", ")}`);

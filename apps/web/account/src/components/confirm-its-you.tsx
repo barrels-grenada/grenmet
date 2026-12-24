@@ -105,13 +105,12 @@ export function ConfirmItsYou({
           ) : null}
         </div>
       )}
+      {/* A form of its own: draw this box beside another form, not in it. */}
       <form
         className="space-y-4"
+        method="post"
         onSubmit={(event) => {
           event.preventDefault();
-          // This box can sit inside the form that asked for it: without this, that
-          // form would send its change too, before the check is accepted.
-          event.stopPropagation();
           if (onCheck?.() === false) return;
           const data = new FormData(event.currentTarget);
           // run catches failed checks and shows the error here.

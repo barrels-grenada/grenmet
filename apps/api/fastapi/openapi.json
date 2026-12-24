@@ -2045,6 +2045,16 @@
               }
             }
           },
+          "409": {
+            "description": "The password was changed meanwhile (during the breach check); sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many attempts; try again later",
             "content": {
@@ -61870,7 +61880,7 @@
           "eregister"
         ],
         "summary": "Latest accepted METAR at TGPY (GMS Pro)",
-        "description": "The newest accepted METAR of Maurice Bishop International (TGPY): the text, the observation time and the decoded wind, visibility, ceiling and flight category. `metar` is null when none is accepted. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "description": "The newest accepted METAR of Maurice Bishop International (TGPY): the text, the observation time and the decoded wind, visibility, ceiling and flight category. `ceiling_unknown` is true when the report does not give the height of a ceiling or says nothing about the cloud: `ceiling_ft` null is then not a sky without a ceiling. `metar` is null when none is accepted. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
         "operationId": "eregisterGmsProLatestMetar",
         "security": [
           {
@@ -137792,6 +137802,11 @@
               }
             ],
             "title": "Ceiling Ft"
+          },
+          "ceiling_unknown": {
+            "type": "boolean",
+            "title": "Ceiling Unknown",
+            "default": false
           },
           "flight_category": {
             "anyOf": [

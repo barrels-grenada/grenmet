@@ -830,7 +830,12 @@ async def release_held_wis2(
             row.detail = {
                 k: v for k, v in row.detail.items() if k != "held_for_correction"
             }
-    if not off:
+    # Read under the lock: a new correction can have taken its place since the reject.
+    state = await register.scalar(
+        text("SELECT state::text FROM register_observations WHERE id = :id"),
+        {"id": str(original_id)},
+    )
+    if not off and state != "superseded":
         await _return_replaced_emails(
             session,
             station_id=station_id,

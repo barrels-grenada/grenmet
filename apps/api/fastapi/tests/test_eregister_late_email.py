@@ -594,3 +594,29 @@ async def test_a_refused_hand_off_does_not_hide_the_original(
     await _drain(utc_now() + timedelta(minutes=30))
 
     assert sorted(provider.got) == [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]
+
+
+async def test_a_new_correction_right_after_the_reject_keeps_its_place(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It is approved between the reject and the return of the original's emails."""
+    client, _ = send_client
+    original, first = await _original_and_correction(client)
+    await _accept(client, first)
+    release = sends.release_held_wis2
+
+    async def after_a_new_correction(*args: Any, **kwargs: Any) -> None:
+        monkeypatch.setattr(sends, "release_held_wis2", release)
+        await _accept(client, await _replace(client, original, "0275"))
+        await release(*args, **kwargs)
+
+    monkeypatch.setattr(sends, "release_held_wis2", after_a_new_correction)
+    await _reject_after_reopening(client, first)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "COR")]
+    assert "replaced_email_ids" in (await _log(db_async, original)).detail

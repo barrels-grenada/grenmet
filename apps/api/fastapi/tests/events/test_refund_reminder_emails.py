@@ -20,6 +20,7 @@ from src.notifications.config import notification_settings
 from src.outbox import Outbox
 from src.payments import schemas as payment_schemas
 from src.payments import service as payments_service
+from src.utils.datetime import utc_now
 from tests.email_payload import card_html, payload_html
 from tests.events.support import SessionFactory
 from tests.events.test_org_orders import ORG, _desk, _h, _paid, _shop_with_events
@@ -438,13 +439,15 @@ async def test_reminder_and_order_confirmation_take_different_paths(
     monkeypatch.setattr(
         notification_settings, "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS", ""
     )
-    _, buyer = await _rsvp_shop(db_async, events_db, NOW + timedelta(hours=10))
+    # The real clock: the mail is dropped once the event has started.
+    now = utc_now()
+    _, buyer = await _rsvp_shop(db_async, events_db, now + timedelta(hours=10))
     await db_async.execute(
         update(User).where(User.id == buyer).values(email="demo-buyer1@example.com")
     )
     await db_async.commit()
-    assert await _run(db_async) == 1
-    assert await _run(db_async, NOW + timedelta(hours=1)) == 0
+    assert await _run(db_async, now) == 1
+    assert await _run(db_async, now + timedelta(hours=1)) == 0
     await outbox.drain(db_async, only_topics={"email.send"})
     rows = list(await db_async.scalars(select(OutboundEmail)))
     [reminder] = [row for row in rows if row.subject.startswith("Reminder:")]

@@ -4,14 +4,14 @@ import { emailOf, office, phone, picture } from "./day-people";
 
 // A cleaning day on the real API: the manager describes the building and sets
 // the shift, a cleaner works it (part of it without signal), a supervisor sees
-// and sorts what was reported, and the cleaner reads the answer. The second test
-// is what must not work. One clean database per walk (walk.sh makes it).
+// and sorts what was reported, and the cleaner reads that it is sorted. The
+// second test is what must not work. One clean database per walk (walk.sh makes it).
 
 const BUILDING = "North hall";
 const FIRST = "Arrivals restroom";
 const SECOND = "Departures lounge";
 const CLEANER = "Casey Rowe";
-const ANSWER = "New soap fitted, thank you";
+const NOTE = "New soap fitted, thank you";
 const GRENADA_DAY = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Grenada",
   weekday: "short",
@@ -291,7 +291,7 @@ test.describe
         await expect(
           supervisor.getByText("Owen Marsh is handling this").first()
         ).toBeVisible();
-        await supervisor.getByLabel("Note (optional)").fill(ANSWER);
+        await supervisor.getByLabel("Note (optional)").fill(NOTE);
         await picture(supervisor, "18-office-handling");
         await supervisor
           .getByRole("button", { name: "Mark as sorted" })
@@ -300,10 +300,10 @@ test.describe
         await picture(supervisor, "19-office-sorted");
       });
 
-      await test.step("the cleaner reads who sorted it and the answer", async () => {
+      await test.step("the cleaner reads who sorted it, and not the note", async () => {
         await cleaner.getByRole("button", { name: "Reports" }).click();
-        await expect(cleaner.getByText(ANSWER)).toBeVisible();
         await expect(cleaner.getByText(SORTED_BY)).toBeVisible();
+        await expect(cleaner.getByText(NOTE)).toHaveCount(0);
         await picture(cleaner, "20-phone-answer");
       });
     });

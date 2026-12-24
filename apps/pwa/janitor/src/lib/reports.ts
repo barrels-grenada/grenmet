@@ -1,5 +1,5 @@
 // A cleaner's own report as the Reports tab shows it: where it is now, who has
-// it and what the supervisor answered.
+// it and who sorted it. The supervisor's note is theirs; the server does not send it.
 
 import type {
   CleanerProblem,
@@ -28,8 +28,6 @@ export function categoryLabel(
 }
 
 export interface ReportView {
-  /** The supervisor's words. */
-  readonly answer: string | null;
   readonly areaName: string;
   readonly handledSince: string | null;
   /** Who has it now. */
@@ -52,7 +50,6 @@ function handlerOf(report: CleanerProblem): string | null {
 
 export function reportView(report: CleanerProblem): ReportView {
   return {
-    answer: report.resolutionNote || null,
     areaName: report.areaName,
     handledSince: report.handledSince ?? null,
     handler: handlerOf(report),
@@ -74,7 +71,6 @@ export function waitingReports(jobs: readonly WorkJobOf[]): ReportView[] {
     job.status === "pending" && job.payload.type === "report"
       ? [
           {
-            answer: null,
             areaName: job.payload.areaName,
             handledSince: null,
             handler: null,

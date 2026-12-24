@@ -43,10 +43,6 @@ export const cleanerProblemSchema = z.object({
    */
   resolvedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
-   * Resolutionnote
-   */
-  resolutionNote: z.union([z.string(), z.null().nullable()]).optional(),
-  /**
    * Handledby
    */
   handledBy: z.union([z.string(), z.null().nullable()]).optional(),

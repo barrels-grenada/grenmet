@@ -26,6 +26,7 @@ import {
   janitorialStartVisit,
   janitorialStartVisitResponseSchema,
 } from "@barrelsgd/api-client";
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { Outcome } from "@/lib/problems";
 import {
   detailOf,
@@ -34,7 +35,6 @@ import {
   isHttpError,
   problemOf,
 } from "@/lib/problems";
-import type { JanitorSession } from "@/lib/session";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -110,7 +110,7 @@ export function relevantShifts(
 
 /** Today's and yesterday's shifts with their areas (filtered to what is relevant), and today's visits. */
 export async function loadToday(
-  session: JanitorSession,
+  session: SessionCaller,
   now: Date
 ): Promise<Outcome<TodayData>> {
   const { today, yesterday } = grenadaDates(now);
@@ -183,16 +183,17 @@ function reportFailure(error: unknown) {
 }
 
 /**
- * Records a visit from a scanned label. The phone's time of the scan always goes
- * along: one that waited for signal counts for the shift it was made on.
+ * Records a visit from a scanned label. Only a scan that waited for signal sends
+ * the phone's time, so it counts for the shift it was made on; a slow phone clock
+ * must not move a scan sent at once.
  */
 export async function startVisit(
-  session: JanitorSession,
+  session: SessionCaller,
   scan: {
     /** The same key always answers with the same visit. */
     readonly key: string;
     readonly qrToken: string;
-    readonly scannedAt: string;
+    readonly scannedAt?: string;
   }
 ): Promise<Outcome<CleanerVisit>> {
   try {
@@ -219,7 +220,7 @@ export async function startVisit(
 
 /** Marks a visit done. Repeating it returns the same record. */
 export async function completeVisit(
-  session: JanitorSession,
+  session: SessionCaller,
   visitId: string
 ): Promise<Outcome<CleanerVisit>> {
   try {
@@ -246,7 +247,7 @@ export async function completeVisit(
 
 /** Reports a problem in an area of the cleaner's own shift (no photo yet). */
 export async function reportProblem(
-  session: JanitorSession,
+  session: SessionCaller,
   report: {
     readonly areaId: number;
     readonly category: CleanerProblemPropertiesCategoryEnum;
@@ -278,7 +279,7 @@ export async function reportProblem(
 
 /** The cleaner's own reports, newest as the API returns them. */
 export async function loadMyProblems(
-  session: JanitorSession
+  session: SessionCaller
 ): Promise<Outcome<CleanerProblem[]>> {
   try {
     const data = await session.call(async () => {
@@ -329,7 +330,7 @@ function clockInFailure(error: unknown) {
  * phone's clock goes along as evidence only; the server sets the time.
  */
 export async function clockIn(
-  session: JanitorSession,
+  session: SessionCaller,
   shiftId: string,
   idempotencyKey: string,
   deviceTime: Date

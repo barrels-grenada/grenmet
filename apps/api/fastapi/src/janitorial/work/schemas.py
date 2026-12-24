@@ -210,8 +210,6 @@ class CleanerProblem(BaseModel):
     status: ProblemStatus
     reportedAt: UtcDateTime
     resolvedAt: UtcDateTime | None
-    # The supervisor's answer, set when resolved.
-    resolutionNote: str | None = None
     # The supervisor who took the report on, and since when; both null until one does.
     handledBy: str | None = None
     handledSince: UtcDateTime | None = None
@@ -224,7 +222,7 @@ class CleanerProblem(BaseModel):
 
 
 class SupervisorProblem(CleanerProblem):
-    # Always sent here; optional only on the cleaner's view.
+    # For supervisors only: the cleaner's view never carries it.
     resolutionNote: str | None
     buildingId: int
     source: Literal["cleaner", "public"]

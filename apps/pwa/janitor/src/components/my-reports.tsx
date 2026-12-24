@@ -1,5 +1,6 @@
 "use client";
 
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
@@ -11,7 +12,6 @@ import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 import type { ReportView } from "@/lib/reports";
 import { reportView, waitingReports } from "@/lib/reports";
-import type { JanitorSession } from "@/lib/session";
 import { dayTimeText } from "@/lib/times";
 import type { WorkPayload } from "@/lib/work-queue";
 
@@ -68,12 +68,6 @@ function ReportRow(props: { readonly now: Date; readonly report: ReportView }) {
       <p className="flex items-start gap-2 font-semibold">
         {statusLine(report, props.now)}
       </p>
-      {report.answer ? (
-        <p className="bg-pwa-surface mt-2 rounded-xl p-4 break-words">
-          <span className="text-pwa-muted block">Your supervisor's answer</span>
-          {report.answer}
-        </p>
-      ) : null}
     </li>
   );
 }
@@ -93,7 +87,7 @@ export function MyReports(props: {
   readonly onKnown?: (reports: readonly ReportView[]) => void;
   readonly onReport?: () => void;
   readonly queue?: WorkOutbox<WorkPayload> | null;
-  readonly session: JanitorSession;
+  readonly session: SessionCaller;
   readonly takeFocus?: boolean;
 }) {
   const { onKnown, session } = props;

@@ -91,7 +91,6 @@ function problemBody() {
     status: "open",
     reportedAt: "2026-12-10T10:00:00Z",
     resolvedAt: null,
-    resolutionNote: null,
     photos: [],
   };
 }

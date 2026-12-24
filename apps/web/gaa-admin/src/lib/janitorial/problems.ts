@@ -30,13 +30,24 @@ export function problemStatusParam(
 }
 
 export const SORTED_PER_PAGE = 50;
+/** The most reports the API returns in one list. */
+export const OPEN_PROBLEMS_LIMIT = 200;
+/** One less than the API gives, so asking for one more tells of an older page. */
+export const OPEN_PER_PAGE = OPEN_PROBLEMS_LIMIT - 1;
 // The API refuses an offset above 100,000.
-const LAST_PAGE = 100_000 / SORTED_PER_PAGE + 1;
+const LAST_OFFSET = 100_000;
 
 /** A page the API can serve; 1 when the URL has none or a wrong one. */
-export function pageParam(value: string | string[] | undefined): number {
+export function pageParam(
+  value: string | string[] | undefined,
+  perPage: number
+): number {
   const page = typeof value === "string" ? Number(value) : 1;
-  return Number.isInteger(page) && page > 0 && page <= LAST_PAGE ? page : 1;
+  return Number.isInteger(page) &&
+    page > 0 &&
+    (page - 1) * perPage <= LAST_OFFSET
+    ? page
+    : 1;
 }
 
 /** The Problems page as a link; the defaults stay out of the URL. */
@@ -57,12 +68,14 @@ export function problemsHref({
   return (query ? `/janitor/problems?${query}` : "/janitor/problems") as Route;
 }
 
-/** The most reports the API returns in one list. */
-export const OPEN_PROBLEMS_LIMIT = 200;
+/** A full list may go on, so it is taken as a part. */
+export function isPartial(problems: readonly unknown[]): boolean {
+  return problems.length >= OPEN_PROBLEMS_LIMIT;
+}
 
-/** A full list may go on, so a part of it never claims an exact number. */
-export function problemCount(count: number, listed = count): string {
-  return listed >= OPEN_PROBLEMS_LIMIT ? `${count} or more` : String(count);
+/** A part of the list never claims an exact number. */
+export function problemCount(count: number, partial: boolean): string {
+  return partial ? `${count} or more` : String(count);
 }
 
 /** Open reports nobody has taken on yet. */

@@ -51,12 +51,13 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     opens `/a/<token>` (404 page), kept in sessionStorage (`janitor.label`, `pending-label.ts`, read once).
   - **Area** (`area-screen.tsx`): since when, photo, "Something is wrong here", "Done here".
   - **Report** (`problem-form.tsx`): 7 kinds, photo, words if wanted. A 5xx, 429 or lost
-    signal keeps the report. It sends `scannedAt` (when "Send" was pressed); 403 and 422 are final, in plain words.
-  - **Reports** (`my-reports.tsx`): open first (who has it), then sorted (the answer).
+    signal keeps the report. One that waited sends `scannedAt` (when "Send" was pressed); 403 and 422 are final, in plain words.
+  - **Reports** (`my-reports.tsx`): open first (who has it), then sorted (by whom; the supervisor's note is not sent).
   - **No signal** (ADR-0079): scans, "done", photos and reports wait in the pwa-kit work outbox (`work-queue.ts`,
     `use-work-queue.ts`), in order, each under the key of its first try. A signed label names its area
     offline; steps after a waiting scan (`complete-scan`, photo `visit-key`) start the visit again with the
-    scan's key to learn its id. Every scan sends `scannedAt`. A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
+    scan's key to learn its id. Only work sent from the queue carries `scannedAt`; sent at once, the server's clock counts. Calls run only as the
+    person who made the work (the kit's `callerFor` and `ownedSender`). A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
     refused, purged at app start; Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.
   - **Clock in:** per shift, online only, from 15 minutes before the start to 30 after the end; the key stays in memory
@@ -67,7 +68,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   their own (#2892); `punchSender` and the outbox (`use-punch-outbox.ts`, above the tabs, in
   `localStorage` per person, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
   and active warnings (`/api/cap/warnings`). No Notices: `GET /notifications` refuses app tokens (401).
-  Every call here goes through the kit's `sideCall`, so a refused section never signs the cleaner out. Janitor is a
+  Every section here loads through the kit's `sideCall`, so a refused one never signs the cleaner out (a clock-in uses `session.call`). Janitor is a
   contractor worker kind: no payslips or leave. Telling employees apart needs
   `/hr/me/employment` with an organisation id (#2892).
 - **Addresses:** the app has one page. Every other path, including `/<org>` and an

@@ -26,6 +26,7 @@ import {
 import { getBuildingShifts, getShiftPatterns } from "@/db/janitorial/today";
 import { siteParam } from "@/lib/janitorial/catalogue";
 import {
+  isPartial,
   newProblems,
   OPEN_PROBLEMS_LIMIT,
   problemCount,
@@ -175,7 +176,7 @@ export default async function JanitorTodayPage({
             <Kpi
               icon={MessageSquareWarning}
               label="New problems"
-              value={problemCount(reports.length, problems?.length)}
+              value={problemCount(reports.length, isPartial(problems ?? []))}
             />
           ) : null}
         </section>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,6 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CleanerWork } from "@/components/cleaner-work";
+import { keepLabelFromPath } from "@/lib/pending-label";
 import { reportError } from "@/lib/report-error";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import {
@@ -44,6 +46,7 @@ const SHIFTS = "GET /api/v1/janitorial/me/shift-assignments";
 const VISITS = "GET /api/v1/janitorial/me/visits";
 const START = "POST /api/v1/janitorial/me/visits";
 const PROBLEMS = "POST /api/v1/janitorial/me/problems";
+const PROBLEM_LIST = "GET /api/v1/janitorial/me/problems";
 const COMPLETE = "POST /api/v1/janitorial/me/visits/";
 const VISIT_ID = "11111111-2222-4333-8444-555555555555";
 const CLOCK = "POST /api/v1/janitorial/me/shift-assignments/";
@@ -112,6 +115,87 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("an answer that comes after the person has gone on", () => {
+  /** An answer the test gives when it wants to. */
+  function later() {
+    let give: (response: Response) => void = () => undefined;
+    const answer = new Promise<Response>((resolve) => {
+      give = resolve;
+    });
+    return { answer, give: (response: Response) => give(response) };
+  }
+
+  it("does not open the area again once the camera was left", async () => {
+    const start = later();
+    let visits: unknown[] = [];
+    const spy = routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, visits),
+      [START]: () => start.answer,
+    });
+    render(<CleanerWork now={NOW} session={session()} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Scan the label" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read the label" }));
+    await waitFor(() => expect(countCalls(spy, START)).toBe(1));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Today" }));
+    visits = [visit(null)];
+    start.give(json(201, visit(null)));
+    // The visit is there to open, and the screen is still Today.
+    expect(
+      await screen.findByRole("button", { name: RE_IN_AREA })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Done here" })).toBeNull();
+  });
+
+  it("does not open an area on another tab", async () => {
+    const start = later();
+    const active = session();
+    keepLabelFromPath("/a/v1.x1.sig");
+    const spy = routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, []),
+      [START]: () => start.answer,
+      [PROBLEM_LIST]: () => json(200, []),
+    });
+    const view = render(<CleanerWork now={NOW} session={active} />);
+    await waitFor(() => expect(countCalls(spy, START)).toBe(1));
+    view.rerender(<CleanerWork now={NOW} session={active} tab="reports" />);
+    await screen.findByRole("heading", { name: "My reports" });
+    const asked = countCalls(spy, VISITS);
+    start.give(json(201, visit(null)));
+    await waitFor(() => expect(countCalls(spy, VISITS)).toBeGreaterThan(asked));
+    expect(
+      screen.getByRole("heading", { name: "My reports" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Done here" })).toBeNull();
+  });
+
+  it("keeps a report being written when the visit is saved as done", async () => {
+    const done = later();
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, [visit(null)]),
+      [`${COMPLETE}${VISIT_ID}/complete`]: () => done.answer,
+    });
+    const view = render(<CleanerWork now={NOW} session={session()} />);
+    fireEvent.click(await screen.findByRole("button", { name: RE_IN_AREA }));
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Something is wrong here" })
+    );
+    done.give(json(500, { detail: "x" }));
+    await act(async () => {
+      await done.answer;
+    });
+    expect(
+      screen.getByRole("radio", { name: "Spill or mess" })
+    ).toBeInTheDocument();
+    view.unmount();
+  });
+});
+
 describe("Today tab", () => {
   it("says there is no shift, without sample data", async () => {
     routeFetch({
@@ -177,7 +261,6 @@ describe("Today tab", () => {
         expect(await request.json()).toEqual({
           qrToken: "v1.x1.sig",
           idempotencyKey: expect.any(String),
-          scannedAt: NOW().toISOString(),
         });
         started = true;
         return json(201, visit(null));
@@ -249,7 +332,6 @@ describe("Today tab", () => {
           category: "spill",
           description: "Water on the floor",
           idempotencyKey: expect.any(String),
-          scannedAt: NOW().toISOString(),
         });
         return json(201, {
           id: VISIT_ID,
@@ -261,7 +343,6 @@ describe("Today tab", () => {
           status: "open",
           reportedAt: "2026-12-10T10:00:00Z",
           resolvedAt: null,
-          resolutionNote: null,
           photos: [],
         });
       },
@@ -459,7 +540,6 @@ describe("Today tab", () => {
             status: "open",
             reportedAt: "2026-12-10T10:00:00Z",
             resolvedAt: null,
-            resolutionNote: null,
             photos: [],
           },
         ]),

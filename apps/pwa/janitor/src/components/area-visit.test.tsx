@@ -109,7 +109,6 @@ function problem(body: Record<string, unknown>) {
     status: "open",
     reportedAt: "2026-12-10T10:00:00Z",
     resolvedAt: null,
-    resolutionNote: null,
     photos: [],
   };
 }
@@ -467,7 +466,6 @@ describe("a problem in the area", () => {
         category: "broken_fixture",
         description: "",
         idempotencyKey: expect.any(String),
-        scannedAt: NOW().toISOString(),
       },
     ]);
   });

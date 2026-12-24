@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   handledFor,
+  isPartial,
   newProblems,
   pageParam,
   photoCount,
@@ -93,7 +94,7 @@ describe("URL parameters", () => {
     ["2001", 2001],
     ["2002", 1],
   ])("reads page %s as %s", (value, page) => {
-    expect(pageParam(value)).toBe(page);
+    expect(pageParam(value, 50)).toBe(page);
   });
 });
 
@@ -111,14 +112,14 @@ describe("problemsHref", () => {
 });
 
 describe("problemCount", () => {
-  it("claims no exact number for a full list", () => {
-    expect(problemCount(199)).toBe("199");
-    expect(problemCount(200)).toBe("200 or more");
+  it("claims an exact number only for the whole list", () => {
+    expect(problemCount(12, false)).toBe("12");
+    expect(problemCount(12, true)).toBe("12 or more");
   });
 
-  it("claims none for a part of a full list either", () => {
-    expect(problemCount(12, 200)).toBe("12 or more");
-    expect(problemCount(12, 14)).toBe("12");
+  it("takes a list as full as the API gives for a part", () => {
+    expect(isPartial(Array.from({ length: 199 }))).toBe(false);
+    expect(isPartial(Array.from({ length: 200 }))).toBe(true);
   });
 });
 

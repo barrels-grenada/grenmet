@@ -13,7 +13,7 @@ import {
   getJanitorialStaff,
 } from "@/db/janitorial/queries";
 import {
-  OPEN_PROBLEMS_LIMIT,
+  OPEN_PER_PAGE,
   pageParam,
   problemStatusParam,
   problemsHref,
@@ -35,7 +35,8 @@ export default async function JanitorProblemsPage({
 }) {
   const params = await searchParams;
   const status = problemStatusParam(params.status);
-  const page = status === "resolved" ? pageParam(params.page) : 1;
+  const perPage = status === "open" ? OPEN_PER_PAGE : SORTED_PER_PAGE;
+  const page = pageParam(params.page, perPage);
   const selectedId =
     typeof params.problem === "string" && params.problem !== ""
       ? params.problem
@@ -59,19 +60,17 @@ export default async function JanitorProblemsPage({
     );
   }
   const [reports, catalogue, people] = await Promise.all([
-    // New reports in one list, so none hides on a second page. Sorted ones are
-    // paged, one more than shown to know whether there is an older page.
-    status === "open"
-      ? getJanitorialProblems({ limit: OPEN_PROBLEMS_LIMIT, status })
-      : getJanitorialProblems({
-          limit: SORTED_PER_PAGE + 1,
-          offset: (page - 1) * SORTED_PER_PAGE,
-          status,
-        }),
+    // One more than shown, to know whether there is an older page. Open reports
+    // come as many at a time as the API gives, so new ones stay together.
+    getJanitorialProblems({
+      limit: perPage + 1,
+      offset: (page - 1) * perPage,
+      status,
+    }),
     getJanitorialCatalogue(),
     getJanitorialStaff(),
   ]);
-  const shown = status === "open" ? reports : reports.slice(0, SORTED_PER_PAGE);
+  const shown = reports.slice(0, perPage);
   const older = shown.length < reports.length;
 
   return (
@@ -105,6 +104,7 @@ export default async function JanitorProblemsPage({
       <ProblemDesk
         now={new Date().toISOString()}
         page={page}
+        partial={page > 1 || older}
         problems={toProblemViews(shown, catalogue.buildings, people.staff)}
         selectedId={selectedId}
         status={status}

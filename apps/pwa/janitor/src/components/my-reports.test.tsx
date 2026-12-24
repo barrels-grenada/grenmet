@@ -32,7 +32,6 @@ const report = {
   status: "open",
   reportedAt: "2026-12-10T10:00:00Z",
   resolvedAt: null,
-  resolutionNote: null,
   photos: [],
 };
 
@@ -46,7 +45,6 @@ const sorted = {
   status: "resolved",
   reportedAt: "2026-12-09T13:12:00Z",
   resolvedAt: "2026-12-10T12:00:00Z",
-  resolutionNote: "New washer fitted.",
   photos: [
     {
       id: "31111111-2222-4333-8444-555555555555",
@@ -58,7 +56,6 @@ const sorted = {
 };
 
 const view: ReportView = {
-  answer: null,
   areaName: "Lobby",
   handledSince: null,
   handler: null,
@@ -108,8 +105,6 @@ describe("My reports", () => {
     ).toBeInTheDocument();
     expect(done).toHaveTextContent("Reported yesterday 9:12 am, 1 photo");
     expect(done).toHaveTextContent("Sorted today 8:00 am");
-    expect(done).toHaveTextContent("Your supervisor's answer");
-    expect(within(done).getByText("New washer fitted.")).toBeInTheDocument();
     // Nobody is named until the server says who has it.
     expect(screen.queryByText(RE_WITH)).toBeNull();
   });
@@ -138,7 +133,6 @@ describe("My reports", () => {
         json(200, [
           {
             ...sorted,
-            resolutionNote: undefined,
             resolvedBy: "Example Supervisor",
             scannedAt: "2026-12-09T12:00:00Z",
           },
@@ -148,7 +142,17 @@ describe("My reports", () => {
     const row = await screen.findByRole("listitem");
     expect(row).toHaveTextContent("Reported yesterday 8:00 am");
     expect(row).toHaveTextContent("Sorted today 8:00 am by Example Supervisor");
-    expect(row).not.toHaveTextContent("Your supervisor's answer");
+  });
+
+  it("shows no note, even if an older server still sends one", async () => {
+    routeFetch({
+      [LIST]: () =>
+        json(200, [{ ...sorted, resolutionNote: "For supervisors only" }]),
+    });
+    render(<MyReports now={NOW} session={session()} />);
+    const row = await screen.findByRole("listitem");
+    expect(row).toHaveTextContent("Sorted today 8:00 am");
+    expect(row).not.toHaveTextContent("For supervisors only");
   });
 
   it("says plainly when there are none", async () => {

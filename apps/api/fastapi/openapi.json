@@ -130632,17 +130632,6 @@
             ],
             "title": "Resolvedat"
           },
-          "resolutionNote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolutionnote"
-          },
           "handledBy": {
             "anyOf": [
               {
@@ -176381,17 +176370,6 @@
             ],
             "title": "Resolvedat"
           },
-          "resolutionNote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolutionnote"
-          },
           "handledBy": {
             "anyOf": [
               {
@@ -176445,6 +176423,17 @@
             "type": "array",
             "title": "Photos"
           },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          },
           "buildingId": {
             "type": "integer",
             "title": "Buildingid"
@@ -176476,8 +176465,8 @@
           "status",
           "reportedAt",
           "resolvedAt",
-          "resolutionNote",
           "photos",
+          "resolutionNote",
           "buildingId",
           "source",
           "reporterStaffId"

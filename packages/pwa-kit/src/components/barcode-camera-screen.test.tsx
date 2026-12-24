@@ -127,6 +127,51 @@ describe("BarcodeCamera on the whole screen", () => {
     await waitFor(() => expect(track.stop).toHaveBeenCalled());
   });
 
+  it("starts no camera from an answer that comes while the app is hidden", async () => {
+    let hidden = false;
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    const turn = (value: boolean) => {
+      hidden = value;
+      fireEvent(document, new Event("visibilitychange"));
+    };
+    const first = camera();
+    const second = camera();
+    const answers: ((value: unknown) => void)[] = [];
+    const asked = giveCamera(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        })
+    );
+    const view = render(
+      <BarcodeCamera formats={FORMATS} onRead={vi.fn()} screen={wholeScreen} />
+    );
+    turn(true);
+    answers[0]?.(first.stream);
+    await waitFor(() => expect(first.track.stop).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Light" })).toBeNull();
+    expect(asked).toHaveBeenCalledTimes(1);
+
+    // Back in the app it asks again, and that one stays on.
+    turn(false);
+    expect(asked).toHaveBeenCalledTimes(2);
+    answers[1]?.(second.stream);
+    expect(
+      await screen.findByRole("button", { name: "Light" })
+    ).toBeInTheDocument();
+    expect(second.track.stop).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("waits for the person when it opens in a hidden app", () => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const asked = giveCamera(() => Promise.resolve(camera().stream));
+    render(
+      <BarcodeCamera formats={FORMATS} onRead={vi.fn()} screen={wholeScreen} />
+    );
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("keeps one camera when React mounts twice", async () => {
     const made: ReturnType<typeof camera>[] = [];
     giveCamera(() => {

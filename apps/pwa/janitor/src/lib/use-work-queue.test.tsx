@@ -4,10 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import { useWorkQueue } from "@/lib/use-work-queue";
 import { purgeExpiredWork, workSender } from "@/lib/work-queue";
-import { json, loginBody, ORIGIN, routeFetch } from "@/test/janitor-fetch";
+import {
+  countCalls,
+  json,
+  loginBody,
+  ORIGIN,
+  routeFetch,
+} from "@/test/janitor-fetch";
 
 const ME = "user-me";
 const OTHER = "user-other";
+/** The person of `loginBody`. */
+const SIGNED_IN = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+const OTHER_ID = "0a1b2c3d-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+const START = "POST /api/v1/janitorial/me/visits";
 const NOW = new Date("2026-12-11T12:00:00Z");
 
 function job(storedAt: string, status: "pending" | "rejected" = "pending") {
@@ -97,7 +107,7 @@ describe("workSender", () => {
     const result = await workSender(session())({
       key: "k",
       kind: "complete",
-      ownerId: ME,
+      ownerId: SIGNED_IN,
       payload: {
         type: "complete",
         visitId: "11111111-2222-4333-8444-555555555555",
@@ -107,5 +117,35 @@ describe("workSender", () => {
       storedAt: NOW.toISOString(),
     });
     expect(result).toEqual({ outcome: "rejected", code: "visit-gone" });
+  });
+
+  const scan = {
+    key: "k",
+    kind: "scan",
+    ownerId: SIGNED_IN,
+    payload: { type: "scan" as const, qrToken: "tok" },
+    status: "pending" as const,
+    storedAt: NOW.toISOString(),
+  };
+
+  it("sends nothing of somebody else's", async () => {
+    const spy = routeFetch({});
+    const result = await workSender(session())({ ...scan, ownerId: OTHER });
+    expect(result).toEqual({ outcome: "retry" });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("does not send a job again as the person a token renewal brought", async () => {
+    const other = loginBody({ accessToken: "access-two" });
+    const spy = routeFetch({
+      [START]: () => json(401, { detail: "no" }),
+      "POST /api/v1/auth/sessions/refresh": () =>
+        json(200, { ...other, user: { ...other.user, id: OTHER_ID } }),
+    });
+    const active = session();
+    expect(await workSender(active)(scan)).toMatchObject({ outcome: "retry" });
+    expect(countCalls(spy, START)).toBe(1);
+    // The other person's session is not ended by it.
+    expect(active.person()?.id).toBe(OTHER_ID);
   });
 });

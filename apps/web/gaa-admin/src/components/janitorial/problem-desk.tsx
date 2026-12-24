@@ -58,7 +58,18 @@ const STEP_VARIANTS = {
   sorted: "light-success",
 } as const satisfies Record<Step, string>;
 
-function emptyText(status: ProblemStatus, page: number): string {
+function emptyText(
+  status: ProblemStatus,
+  page: number,
+  listed: number,
+  partial: boolean
+): string {
+  if (status === "open" && partial) {
+    // New reports may well stand on another page, so nothing is ruled out here.
+    return listed > 0
+      ? "None on this page. Look at the other pages too."
+      : "No reports on this page. Go back to the newer ones.";
+  }
   if (status === "open") {
     return "No new problems. Reports from cleaners and from the printed labels appear here.";
   }
@@ -72,6 +83,7 @@ function emptyText(status: ProblemStatus, page: number): string {
 export function ProblemDesk({
   now,
   page,
+  partial = false,
   problems,
   selectedId,
   status,
@@ -79,6 +91,8 @@ export function ProblemDesk({
   /** Server time of this list, so both sides write the same "Yesterday". */
   now: string;
   page: number;
+  /** There are reports on other pages. */
+  partial?: boolean;
   problems: ProblemView[];
   selectedId: string | null;
   status: ProblemStatus;
@@ -158,11 +172,13 @@ export function ProblemDesk({
               >
                 {group.title}
                 {status === "open" && group.problems.length > 0
-                  ? `, ${problemCount(group.problems.length, problems.length)}`
+                  ? `, ${problemCount(group.problems.length, partial)}`
                   : ""}
               </h2>
               {group.problems.length === 0 ? (
-                <PanelEmpty>{emptyText(status, page)}</PanelEmpty>
+                <PanelEmpty>
+                  {emptyText(status, page, listed.length, partial)}
+                </PanelEmpty>
               ) : (
                 <ul className="divide-border divide-y border-y">
                   {group.problems.map((problem) => (
@@ -216,6 +232,7 @@ export function ProblemDesk({
             <NotListed
               heading={detailHeading}
               id={selectedId}
+              partial={partial}
               status={status}
             />
           )}
@@ -407,10 +424,8 @@ function OpenActions({
           value={note}
         />
         <FieldDescription id={`${id}-help`}>
-          {problem.source === "cleaner"
-            ? "The cleaner reads this note in the Janitor app. "
-            : ""}
-          A sorted problem cannot be opened again.
+          Only supervisors read this note. A sorted problem cannot be opened
+          again.
         </FieldDescription>
       </Field>
       <FieldError>{error}</FieldError>
@@ -506,10 +521,12 @@ function SortedAnswer({ now, problem }: { now: string; problem: ProblemView }) {
 function NotListed({
   heading,
   id,
+  partial,
   status,
 }: {
   heading: RefObject<HTMLHeadingElement | null>;
   id: string;
+  partial: boolean;
   status: ProblemStatus;
 }) {
   const other = status === "open" ? "resolved" : "open";
@@ -525,7 +542,7 @@ function NotListed({
       </h2>
       <p className="text-base md:text-sm">
         {status === "open"
-          ? "Somebody may have marked it as sorted, or it is in a building you do not look after."
+          ? `Somebody may have marked it as sorted, or it is in a building you do not look after.${partial ? " It may also be on another page." : ""}`
           : "It may still be new, or further back in the list."}
       </p>
       <Button

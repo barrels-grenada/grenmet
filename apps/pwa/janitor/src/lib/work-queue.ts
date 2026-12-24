@@ -5,6 +5,8 @@
 // (`photo-store.ts`) and as `photo` jobs here.
 
 import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
+import { ownedSender } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { WorkJob, WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   isWorkJobExpired,
@@ -15,6 +17,7 @@ import type { PhotoStore } from "@/lib/photo-store";
 import { indexedDbPhotos, purgeUnreferencedPhotos } from "@/lib/photo-store";
 import { attachPhoto, uploadPhoto } from "@/lib/photo-upload";
 import type { Outcome, Problem } from "@/lib/problems";
+import { sessionEnded } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
 
 /**
@@ -246,7 +249,7 @@ const REPORT_REFUSALS: readonly Problem["kind"][] = [
 
 /** "Done" for a visit this phone knows only by its scan: ask for its id, then finish it. */
 async function finishScannedVisit(
-  session: JanitorSession,
+  session: SessionCaller,
   scan: ScanRef
 ): Promise<WorkResult<WorkPayload>> {
   const visit = await startVisit(session, scan);
@@ -263,14 +266,18 @@ async function finishScannedVisit(
  * Sends one job as the signed-in cleaner. A label that is not recognised, an
  * area off the shift and a refused report are final; no connection, a busy
  * server and an ended session are tried again (an ended session wipes the queue).
+ * A job is only ever sent as the person who made it (`ownedSender`).
  * A scan whose key the server knows returns the first visit (sent); an open
  * visit from another start is a refusal the cleaner reads.
  */
 export function workSender(
-  session: JanitorSession,
+  signedIn: JanitorSession,
   photos: PhotoStore = indexedDbPhotos
 ) {
-  return async (job: WorkJobOf): Promise<WorkResult<WorkPayload>> => {
+  const send = async (
+    job: WorkJobOf,
+    session: SessionCaller
+  ): Promise<WorkResult<WorkPayload>> => {
     const { payload } = job;
     if (payload.type === "scan") {
       // The job's key matches a start whose answer was lost, exactly.
@@ -306,6 +313,7 @@ export function workSender(
       ? { outcome: "sent" }
       : decide(outcome.problem, REPORT_REFUSALS);
   };
+  return ownedSender(signedIn, send, sessionEnded);
 }
 
 type PhotoPayload = Extract<WorkPayload, { type: "photo" }>;
@@ -367,7 +375,7 @@ interface PhotoRecord {
 
 /** The record a photo attaches to. One known only by its key is asked for again: same key, same record. */
 async function recordOf(
-  session: JanitorSession,
+  session: SessionCaller,
   target: PhotoTarget
 ): Promise<Outcome<PhotoRecord>> {
   if (target.kind === "problem-key") {
@@ -390,7 +398,7 @@ async function recordOf(
 
 /** Sends one photo: find the record, upload, attach, then forget the bytes. */
 async function sendPhoto(
-  session: JanitorSession,
+  session: SessionCaller,
   photos: PhotoStore,
   payload: PhotoPayload,
   now: Date

@@ -263,7 +263,7 @@ async def test_a_last_scan_in_another_building_stays_hidden(
     assert (person["lastScanArea"], person["lastScanAt"]) == (None, None)
 
 
-async def test_the_cleaner_reads_the_supervisors_answer(
+async def test_the_supervisors_note_stays_with_supervisors(
     api: Api, accounts: Accounts
 ) -> None:
     ids = await _roster(api, accounts)
@@ -272,16 +272,17 @@ async def test_the_cleaner_reads_the_supervisors_answer(
             f"{BASE}/me/problems",
             json={"areaId": 11, "category": "spill", "description": "Wet floor"},
         )
-    assert made.json()["resolutionNote"] is None
     async with api(*MANAGER) as client:
         done = await client.post(
             f"{BASE}/problems/{made.json()['id']}/resolve",
             json={"note": "Dried and signed."},
         )
-    assert done.status_code == 200, done.text
+    assert done.json()["resolutionNote"] == "Dried and signed."
     async with api(*WORK, user_id=ids["maria"]) as client:
         (mine,) = (await client.get(f"{BASE}/me/problems")).json()
-    assert mine["resolutionNote"] == "Dried and signed."
+    assert mine["status"] == "resolved"
+    for body in (made.json(), mine):
+        assert "resolutionNote" not in body
 
 
 async def test_a_night_shift_keeps_its_date_across_midnight(
@@ -383,6 +384,139 @@ async def test_a_late_scan_is_refused_outside_its_shift_or_when_too_old(
     # Another cleaner cannot use a time to reach an area off their own shifts.
     other = await _scan(api, ids["sam"], scannedAt=_at(TODAY, time(13, 0)).isoformat())
     assert other.status_code == 403
+
+
+async def test_a_scan_that_waited_a_minute_counts_for_the_shift_it_was_made_on(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    ids = await _roster(api, accounts)  # 06:00 to 14:00, open from 05:45 to 14:30
+    day = await _pattern_id(api)
+    evening = await _with_evening_shift(api, ids)  # opens at 13:45
+    clock(_at(TODAY, time(13, 46)))
+    recent = await _scan(
+        api, ids["maria"], scannedAt=_at(TODAY, time(13, 44)).isoformat()
+    )
+    assert recent.status_code == 201, recent.text
+    row = await _area(api, day, 10)
+    # Two minutes is not worth a "sent late".
+    assert [visit["scannedAt"] for visit in row["visits"]] == [None]
+    assert (await _area(api, evening, 10))["visits"] == []
+
+
+async def test_a_slow_phone_clock_does_not_refuse_a_scan_of_the_last_minutes(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    ids = await _roster(api, accounts)
+    clock(_at(TODAY, time(5, 46)))
+    sent = await _scan(api, ids["maria"], scannedAt=_at(TODAY, time(5, 43)).isoformat())
+    assert sent.status_code == 201, sent.text
+
+
+async def test_a_report_too_old_to_send_says_nothing_about_the_area(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    ids = await _roster(api, accounts)
+    clock(_at(TODAY, time(9, 0)))
+    old = (_at(TODAY, time(9, 0)) - timedelta(hours=13)).isoformat()
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        refused = [
+            await client.post(
+                f"{BASE}/me/problems",
+                json={"areaId": area, "category": "spill", "scannedAt": old},
+            )
+            for area in (10, 20, 999999)
+        ]
+    assert [response.status_code for response in refused] == [422, 422, 422]
+    assert len({response.json()["detail"] for response in refused}) == 1
+
+
+@pytest.mark.parametrize("work", ["clock-in", "visit", "report"])
+async def test_a_shift_cannot_move_once_work_on_it_has_begun(
+    api: Api, accounts: Accounts, clock: Clock, work: str
+) -> None:
+    clock(_at(TODAY, time(9, 0)))
+    ids = await _roster(api, accounts)
+    async with api(*MANAGER) as client:
+        board = (
+            await client.get(
+                f"{BASE}/shifts",
+                params={"site": "GND", "from": str(TODAY), "to": str(TODAY)},
+            )
+        ).json()
+        other = await client.post(
+            f"{BASE}/shift-patterns",
+            json={
+                "siteId": 1,
+                "name": "Evening",
+                "startsAt": "14:00",
+                "endsAt": "22:00",
+            },
+        )
+    shift = next(
+        a for a in board["assignments"] if a["staffId"] == str(ids["maria-staff"])
+    )
+    url = f"{BASE}/shift-assignments/{shift['id']}"
+    same = {
+        "shiftPatternId": shift["shiftPatternId"],
+        "zoneId": shift["zoneId"],
+        "status": "scheduled",
+    }
+    moved = {**same, "shiftPatternId": other.json()["id"]}
+    async with api(*MANAGER) as client:
+        # Free to move, and to move back, until somebody works on it.
+        for revision, body in ((1, moved), (2, same)):
+            ok = await client.patch(url, json={**body, "expectedRevision": revision})
+            assert ok.status_code == 200, ok.text
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        begun = {
+            "clock-in": lambda: client.post(
+                f"{BASE}/me/shift-assignments/{shift['id']}/clock-in", json={}
+            ),
+            "visit": lambda: client.post(
+                f"{BASE}/me/visits", json={"qrToken": qr.sign_area("GND-A0010")}
+            ),
+            "report": lambda: client.post(
+                f"{BASE}/me/problems", json={"areaId": 10, "category": "spill"}
+            ),
+        }
+        assert (await begun[work]()).status_code == 201
+    async with api(*MANAGER) as client:
+        refused = await client.patch(url, json={**moved, "expectedRevision": 3})
+        assert refused.status_code == 409, refused.text
+        assert "has begun" in refused.json()["detail"]
+        # The rest of it can still change.
+        noted = await client.patch(
+            url, json={**same, "note": "Bring the ladder", "expectedRevision": 3}
+        )
+    assert noted.status_code == 200, noted.text
+
+
+async def test_a_scan_made_as_the_grace_ended_is_kept(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    ids = await _roster(api, accounts)  # 06:00 to 14:00, grace to 14:30
+    clock(_at(TODAY, time(14, 32)))
+    # Made after the grace too: neither time finds a shift.
+    after = await _scan(
+        api, ids["maria"], scannedAt=_at(TODAY, time(14, 31)).isoformat()
+    )
+    assert after.status_code == 403
+    in_time = _at(TODAY, time(14, 29)).isoformat()
+    other = await _scan(api, ids["sam"], scannedAt=in_time)
+    assert other.status_code == 403
+    sent = await _scan(api, ids["maria"], scannedAt=in_time)
+    assert sent.status_code == 201, sent.text
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        report = await client.post(
+            f"{BASE}/me/problems",
+            json={
+                "areaId": 10,
+                "category": "spill",
+                "description": "Wet floor",
+                "scannedAt": in_time,
+            },
+        )
+    assert report.status_code == 201, report.text
 
 
 async def test_a_cleaner_reads_when_each_planned_area_is_due(

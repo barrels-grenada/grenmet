@@ -222,9 +222,9 @@ describe("visitFacts", () => {
 });
 
 describe("areaHref", () => {
-  it("keeps the shift in the address unless it runs now", () => {
+  it("keeps the shift in the address, also of one that runs now", () => {
     expect(areaHref(10, shiftRun(morning, "2027-01-12", NOW))).toBe(
-      "/janitor/areas/10"
+      "/janitor/areas/10?date=2027-01-12&shift=1"
     );
     expect(areaHref(10, shiftRun(night, "2027-01-11", NOW))).toBe(
       "/janitor/areas/10?date=2027-01-11&shift=2"

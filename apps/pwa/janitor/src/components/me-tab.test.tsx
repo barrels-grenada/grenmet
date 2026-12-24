@@ -353,14 +353,14 @@ describe("punchSender", () => {
     expect(await punchSender(session())(punch)).toEqual({ outcome: "retry" });
   });
 
-  it("keeps the session and the punch when the clock refuses the app's token", async () => {
+  it("ends the session as other work does when a fresh token is refused too", async () => {
     routeFetch({
       [CLOCK]: () => json(401, { detail: "no" }),
       [REFRESH]: () => json(200, loginBody({ accessToken: "access-two" })),
     });
     const active = session();
     expect(await punchSender(active)(punch)).toEqual({ outcome: "retry" });
-    expect(active.hasSession()).toBe(true);
+    expect(active.hasSession()).toBe(false);
   });
 
   it("does not send when another person signs in during the renewal", async () => {

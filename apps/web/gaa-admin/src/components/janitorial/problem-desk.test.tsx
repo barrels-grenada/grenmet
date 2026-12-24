@@ -108,11 +108,13 @@ const reports = [openProblem, visitorProblem];
 
 function desk({
   page = 1,
+  partial = false,
   problems = reports,
   selectedId = null,
   status = "open",
 }: {
   page?: number;
+  partial?: boolean;
   problems?: (typeof openProblem)[];
   selectedId?: string | null;
   status?: ProblemStatus;
@@ -121,6 +123,7 @@ function desk({
     <ProblemDesk
       now={NOW}
       page={page}
+      partial={partial}
       problems={toProblemViews(problems, [terminal, tower], staffList.staff)}
       selectedId={selectedId}
       status={status}
@@ -373,12 +376,27 @@ describe("taking a report on", () => {
     expect(screen.getByText("Reported without a text.")).toBeInTheDocument();
   });
 
-  it("tells who reads the note only where somebody does", () => {
-    const { show } = renderDesk({ selectedId: openProblem.id });
-    const reads = "The cleaner reads this note in the Janitor app.";
-    expect(screen.getByText(reads, { exact: false })).toBeInTheDocument();
-    show({ selectedId: visitorProblem.id });
-    expect(screen.queryByText(reads, { exact: false })).toBeNull();
+  it("tells who reads the note", () => {
+    renderDesk({ selectedId: openProblem.id });
+    expect(
+      screen.getByText("Only supervisors read this note.", { exact: false })
+    ).toBeInTheDocument();
+  });
+
+  it("rules out no new problem when there are other pages", () => {
+    const { show } = renderDesk({ partial: true, problems: [handledProblem] });
+    expect(
+      screen.getByText("None on this page. Look at the other pages too.")
+    ).toBeInTheDocument();
+    show({ page: 2, partial: true, problems: [] });
+    expect(
+      screen.getByText("No reports on this page. Go back to the newer ones.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(NOTHING_NEW)).toBeNull();
+    show({ partial: true });
+    expect(
+      screen.getByRole("region", { name: "New, 2 or more" })
+    ).toBeInTheDocument();
   });
 });
 

@@ -86,15 +86,22 @@ def _shift_is_on(
 def scan_time(scanned_at: datetime | None) -> datetime:
     """When the label was scanned, for choosing the shift.
 
-    A phone without signal sends the scan later with its own time. A time within a
-    few minutes of the server's, or ahead of it, is not a late send and is ignored.
+    A phone sends a time only with work that waited for signal. A time ahead of the
+    server's is not believed: the server's counts.
     """
     current = _now()
-    if scanned_at is None or current - scanned_at <= LATE_SEND_AFTER:
+    if scanned_at is None or scanned_at >= current:
         return current
     if current - scanned_at > LATE_SEND_LIMIT:
         raise AppValidationError(SCAN_TOO_OLD)
     return scanned_at.astimezone(SITE_ZONE)
+
+
+def sent_late(scanned: datetime) -> dict[str, list[str | None]]:
+    """The change-event entry of a scan that waited long enough to show as late."""
+    if _now() - scanned <= LATE_SEND_AFTER:
+        return {}
+    return {"scannedAt": [None, scanned.isoformat()]}
 
 
 def _clock(value: time) -> str:
@@ -203,20 +210,37 @@ def _visit(visit: Visit, area: Area) -> schemas.CleanerVisit:
     )
 
 
-async def current_assignment(
+async def assignment_for(
     session: AsyncSession,
     user: User,
     staff: Staff,
     area_id: int,
-    at: datetime | None = None,
+    scanned: datetime,
 ) -> ShiftAssignment:
-    """The caller's scheduled shift that is on now and covers this area, else 403.
+    """The caller's shift that covers this area at ``scanned``, else 403.
 
-    Shared by visits and problem reports: an area off the cleaner's current shift
-    window (another zone, another site, outside the grace) is refused.
+    Shared by visits and problem reports: an area off the cleaner's shift window
+    (another zone, another site, outside the grace) is refused. A scan of the last
+    few minutes may also use the shift that is on now: the phone's clock can be a
+    little slow, and the cleaner could simply scan again.
     """
-    now = at or _now()
-    today = now.date()
+    found = await _assignment_at(session, staff, area_id, scanned)
+    current = _now()
+    if found is None and current - scanned <= LATE_SEND_AFTER:
+        found = await _assignment_at(session, staff, area_id, current)
+    if found is None:
+        logger.warning(
+            "Refused work outside the cleaner's shifts",
+            extra={"user_id": str(user.id)},
+        )
+        raise AuthorizationError(NOT_ON_SHIFT)
+    return found
+
+
+async def _assignment_at(
+    session: AsyncSession, staff: Staff, area_id: int, at: datetime
+) -> ShiftAssignment | None:
+    today = at.date()
     candidates = (
         await session.execute(
             select(ShiftAssignment, ShiftPattern)
@@ -231,18 +255,11 @@ async def current_assignment(
                 ZoneArea.area_id == area_id,
             )
             .order_by(ShiftAssignment.work_date.desc())
+            # A supervisor cannot move the shift while work is being filed on it.
+            .with_for_update(read=True, key_share=True, of=ShiftAssignment)
         )
     ).all()
-    assignment: ShiftAssignment | None = next(
-        (a for a, pattern in candidates if _shift_is_on(a, pattern, now)), None
-    )
-    if assignment is None:
-        logger.warning(
-            "Refused work outside the cleaner's shifts",
-            extra={"user_id": str(user.id)},
-        )
-        raise AuthorizationError(NOT_ON_SHIFT)
-    return assignment
+    return next((a for a, pattern in candidates if _shift_is_on(a, pattern, at)), None)
 
 
 def _clock_in(row: ShiftClockIn, duplicate: bool) -> schemas.CleanerClockIn:
@@ -368,7 +385,7 @@ async def start_visit(
         if replay is not None:
             return replay
     scanned = scan_time(payload.scannedAt)
-    assignment = await current_assignment(session, user, staff, area.id, scanned)
+    assignment = await assignment_for(session, user, staff, area.id, scanned)
     open_visit = await session.scalar(
         select(Visit.id).where(
             Visit.staff_id == staff.id,
@@ -409,12 +426,7 @@ async def start_visit(
         action="started",
         actor_id=user.id,
         # The visit's own times stay the server's; a late send's is kept here.
-        changes={"areaId": [None, area.id]}
-        | (
-            {"scannedAt": [None, scanned.isoformat()]}
-            if payload.scannedAt is not None and scanned == payload.scannedAt
-            else {}
-        ),
+        changes={"areaId": [None, area.id], **sent_late(scanned)},
     )
     await history.commit(session, "You already have an open visit at this area")
     return _visit(visit, area)

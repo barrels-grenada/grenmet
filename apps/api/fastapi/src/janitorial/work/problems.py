@@ -155,7 +155,6 @@ def _cleaner_view(
         status=_STATUS.validate_python(problem.status),
         reportedAt=problem.created_at,
         resolvedAt=problem.resolved_at,
-        resolutionNote=problem.resolution_note,
         handledBy=trail.handled_by,
         handledSince=trail.handled_since,
         resolvedBy=trail.resolved_by,
@@ -172,6 +171,7 @@ def _supervisor_view(
 ) -> schemas.SupervisorProblem:
     return schemas.SupervisorProblem(
         **_cleaner_view(problem, area, photos, trail).model_dump(),
+        resolutionNote=problem.resolution_note,
         buildingId=area.building_id,
         source=_SOURCE.validate_python(problem.source),
         reporterStaffId=problem.reported_by_staff_id,
@@ -221,6 +221,9 @@ async def report_as_cleaner(
         replay = await _replay(session, main, staff_id, key, payload)
         if replay is not None:
             return replay
+    # Before the area is looked up, so a time that is too old is refused alike for
+    # an area that exists and one that does not.
+    scanned = service.scan_time(payload.scannedAt)
     area = await session.scalar(
         select(Area)
         .join(Building, Building.id == Area.building_id)
@@ -234,10 +237,7 @@ async def report_as_cleaner(
         raise AuthorizationError(service.NOT_ON_SHIFT)
     # The same rule as a visit: the time chooses among the cleaner's own shifts,
     # so it never opens an area they are not rostered on.
-    scanned = service.scan_time(payload.scannedAt)
-    assignment = await service.current_assignment(
-        session, user, staff, area.id, scanned
-    )
+    assignment = await service.assignment_for(session, user, staff, area.id, scanned)
     problem = Problem(
         area_id=area.id,
         category=payload.category,
@@ -266,12 +266,11 @@ async def report_as_cleaner(
         revision=1,
         action="reported",
         actor_id=user.id,
-        changes={"areaId": [None, area.id], "category": [None, payload.category]}
-        | (
-            {"scannedAt": [None, scanned.isoformat()]}
-            if payload.scannedAt is not None and scanned == payload.scannedAt
-            else {}
-        ),
+        changes={
+            "areaId": [None, area.id],
+            "category": [None, payload.category],
+            **service.sent_late(scanned),
+        },
     )
     await history.commit(session, "This problem was already reported")
     await session.refresh(problem)

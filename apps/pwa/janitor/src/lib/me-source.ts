@@ -6,8 +6,8 @@
 // employment, so no payslips and no leave. (Telling an employee apart needs
 // `/hr/me/employment`, which wants an organisation id this app does not read
 // yet, #2892.) The roster is the cleaner's own shifts. No notices either: the
-// API does not let an app token read them. Everything here is a side call, so a
-// section that is refused never signs the cleaner out.
+// API does not let an app token read them. Every loader here is a side call, so
+// a section that is refused never signs the cleaner out; a clock-in is not.
 
 import type { CapStatus } from "@barrelsgd/api-client";
 import {
@@ -149,7 +149,8 @@ class OwnerChangedError extends Error {
 /**
  * Sends one queued punch to the idempotent phone clock-in (`POST /hr/clock`).
  * A punch from another person is held back. A refusal that will not change
- * (the server's 400, 403, 404, 409 or 422) is final; anything else is retried.
+ * (the server's 400, 403, 404, 409 or 422) is final; anything else is retried. This
+ * is the cleaner's own work, so a lasting 401 ends the session as any work does.
  */
 export function punchSender(
   session: JanitorSession
@@ -159,7 +160,7 @@ export function punchSender(
       return { outcome: "retry" };
     }
     try {
-      const data = await sideCall(session, async () => {
+      const data = await session.call(async () => {
         // Checked again here: the call may have waited for a token renewal,
         // and a different person could have signed in meanwhile.
         if (session.person()?.id !== punch.ownerId) {

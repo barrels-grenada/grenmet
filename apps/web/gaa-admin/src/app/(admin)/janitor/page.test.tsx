@@ -144,7 +144,10 @@ describe("JanitorTodayPage", () => {
       .closest<HTMLElement>("[data-slot=card]");
     if (!first) throw new Error("no list of late areas");
     const link = within(first).getByRole("link", { name: RESTROOMS });
-    expect(link).toHaveAttribute("href", "/janitor/areas/10");
+    expect(link).toHaveAttribute(
+      "href",
+      "/janitor/areas/10?date=2027-01-12&shift=1"
+    );
     expect(link).toHaveTextContent("Air Terminal Building (ATB)");
     expect(link).toHaveTextContent("18 min late");
   });
@@ -237,6 +240,22 @@ describe("JanitorTodayPage", () => {
     expect(
       screen.getByRole("heading", { name: "New problems, 1" })
     ).toBeInTheDocument();
+  });
+
+  it("rules out no new problem when the list is only a part", async () => {
+    await renderPage({
+      problems: Array.from({ length: 200 }, (_, index) => ({
+        ...openProblem,
+        buildingId: 99,
+        id: `another-airport-${index}`,
+      })),
+    });
+
+    expect(screen.queryByText("No new problems.")).toBeNull();
+    expect(
+      screen.getByText("None among the newest reports.", { exact: false })
+    ).toBeInTheDocument();
+    expect(screen.getByText("0 or more")).toBeInTheDocument();
   });
 
   it("keeps the airport in the address", async () => {

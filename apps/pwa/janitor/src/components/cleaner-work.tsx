@@ -2,8 +2,10 @@
 
 import type { CleanerArea } from "@barrelsgd/api-client";
 import { markInstallValue } from "@barrelsgd/pwa-kit/lib/install-state";
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
+import { callerFor } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AreaScreen } from "@/components/area-screen";
 import { MyReports } from "@/components/my-reports";
 import type { NewReport } from "@/components/problem-form";
@@ -37,6 +39,7 @@ import { indexedDbPhotos } from "@/lib/photo-store";
 import type { PhotoSetup } from "@/lib/photo-upload";
 import { loadPhotoSetup } from "@/lib/photo-upload";
 import type { Outcome, Problem } from "@/lib/problems";
+import { sessionEnded } from "@/lib/problems";
 import type { ReportView } from "@/lib/reports";
 import type { JanitorSession } from "@/lib/session";
 import type { ScanRef, WorkJobOf, WorkPayload } from "@/lib/work-queue";
@@ -170,7 +173,7 @@ function useToday(props: {
   readonly clock: (() => Date) | undefined;
   readonly onLoaded: () => void;
   readonly pendingCount: number;
-  readonly session: JanitorSession;
+  readonly session: SessionCaller;
   readonly tab: Tab;
 }) {
   const { clock, onLoaded, pendingCount, session, tab } = props;
@@ -315,7 +318,7 @@ export function CleanerWork(props: {
   readonly now?: () => Date;
   /** Told when a screen takes the whole phone, so the tabs can step aside. */
   readonly onWholeScreen?: (whole: boolean) => void;
-  /** The signed-in person's id: waiting photos are kept under it. */
+  /** The signed-in person's id: waiting photos are kept under it, and calls run only as them. */
   readonly ownerId?: string | null;
   /** Where waiting photos are kept; the phone's IndexedDB unless a test says otherwise. */
   readonly photos?: PhotoStore;
@@ -324,7 +327,12 @@ export function CleanerWork(props: {
   readonly session: JanitorSession;
   readonly tab?: Tab;
 }) {
-  const { session, queue, ownerId, onWholeScreen } = props;
+  const { queue, ownerId, onWholeScreen } = props;
+  const session = useMemo(
+    () =>
+      ownerId ? callerFor(props.session, ownerId, sessionEnded) : props.session,
+    [props.session, ownerId]
+  );
   const tab = props.tab ?? "today";
   const photoStore = props.photos ?? indexedDbPhotos;
   const jobs = useJobs(queue);
@@ -360,8 +368,15 @@ export function CleanerWork(props: {
     tab,
   });
 
+  // Counts every change of screen. An answer that comes after the person has gone
+  // on must not take them back: it compares the count from before it asked.
+  const screens = useRef(0);
+  const tabs = useRef(0);
+
   // A notice belongs to the tab it was made on.
   const startTab = useCallback(() => {
+    screens.current += 1;
+    tabs.current += 1;
     setNotice(null);
     setCameBack(false);
     document.documentElement.scrollTop = 0;
@@ -376,6 +391,7 @@ export function CleanerWork(props: {
   const { areas, data, day, next } = knownDay(load, jobs, now);
 
   function show(target: Panel) {
+    screens.current += 1;
     if (target.name === "none") {
       setCameBack(true);
     }
@@ -392,6 +408,13 @@ export function CleanerWork(props: {
       stay,
     });
     show({ name: "area" });
+  }
+
+  /** Opens the area only for someone who still waits on `screen`; the list has it too. */
+  function enterFrom(screen: number, stay: Stay) {
+    if (screens.current === screen) {
+      enter(stay);
+    }
   }
 
   /** Saves work for later when the problem is one of `kinds`. True when it was kept. */
@@ -419,7 +442,10 @@ export function CleanerWork(props: {
   }
 
   /** A scan kept for later: its area opens when the list knows the label. */
-  function enterWaiting(scan: ScanRef) {
+  function enterWaiting(scan: ScanRef, screen: number) {
+    if (screens.current !== screen) {
+      return;
+    }
     const place = data ? areaOfLabel(data, scan.qrToken, now) : null;
     if (place) {
       enter(stayOfScan(place.area, scan));
@@ -432,7 +458,7 @@ export function CleanerWork(props: {
   }
 
   /** Opened on another phone, or before this list was loaded: go to that visit. */
-  async function enterOpenVisit(token: string) {
+  async function enterOpenVisit(token: string, screen: number) {
     const latest = await loadToday(session, clock ? clock() : new Date());
     if (!(latest.ok && mounted.current)) {
       return;
@@ -440,7 +466,7 @@ export function CleanerWork(props: {
     setLoad({ name: "ready", data: latest.value });
     const found = openVisitAt(token, latest.value);
     if (found) {
-      enter(found);
+      enterFrom(screen, found);
     }
   }
 
@@ -462,14 +488,16 @@ export function CleanerWork(props: {
       enter(already);
       return;
     }
+    const screen = screens.current;
     busy.current = true;
     setScanning(true);
-    // One key for the first try and any retry from the queue.
+    // One key for the first try and any retry from the queue. The phone's time
+    // goes only with a scan that waited: sent now, the server's clock is better.
     const key = crypto.randomUUID();
     const scannedAt = (clock ? clock() : new Date()).toISOString();
     const outcome = isOffline()
       ? NO_SIGNAL
-      : await startVisit(session, { key, qrToken: token, scannedAt });
+      : await startVisit(session, { key, qrToken: token });
     const kept = await keep(
       outcome.ok ? null : outcome.problem,
       { type: "scan", qrToken: token, scannedAt },
@@ -478,18 +506,18 @@ export function CleanerWork(props: {
     busy.current = false;
     setScanning(false);
     if (kept) {
-      enterWaiting({ key, qrToken: token, scannedAt });
+      enterWaiting({ key, qrToken: token, scannedAt }, screen);
       return;
     }
     if (outcome.ok) {
       markInstallValue("janitor");
-      enter(stayOf(outcome.value));
+      enterFrom(screen, stayOf(outcome.value));
       await refresh();
       return;
     }
     setScanProblem(outcome.problem);
     if (outcome.problem.kind === "visit-open") {
-      await enterOpenVisit(token);
+      await enterOpenVisit(token, screen);
     }
   }
 
@@ -545,6 +573,8 @@ export function CleanerWork(props: {
     if (busy.current) {
       return;
     }
+    const screen = screens.current;
+    const tabThen = tabs.current;
     busy.current = true;
     setSaving(true);
     setNotice(null);
@@ -568,16 +598,25 @@ export function CleanerWork(props: {
     const kept = await keep(outcome.ok ? null : outcome.problem, payload);
     busy.current = false;
     setSaving(false);
+    const stayed = screens.current === screen;
     if (!(kept || outcome.ok)) {
-      setActionProblem(outcome.problem);
+      if (stayed) {
+        setActionProblem(outcome.problem);
+      } else if (tabs.current === tabThen) {
+        setNotice(`${areaName} was not saved as done. Open it to try again.`);
+      }
       return;
     }
-    show(NO_PANEL);
-    setNotice(
-      kept
-        ? `${areaName} is saved as done. It sends by itself.`
-        : `${areaName} is done.`
-    );
+    if (stayed) {
+      show(NO_PANEL);
+    }
+    if (tabs.current === tabThen) {
+      setNotice(
+        kept
+          ? `${areaName} is saved as done. It sends by itself.`
+          : `${areaName} is done.`
+      );
+    }
     if (!kept) {
       await refresh();
     }
@@ -631,13 +670,16 @@ export function CleanerWork(props: {
     files: readonly File[],
     key: string
   ) {
+    const screen = screens.current;
+    const tabThen = tabs.current;
+    // The time is for a report that has to wait; one sent now takes the server's.
     const made = {
       ...report,
       scannedAt: (clock ? clock() : new Date()).toISOString(),
     };
     const outcome = isOffline()
       ? NO_SIGNAL
-      : await reportProblem(session, { ...made, idempotencyKey: key });
+      : await reportProblem(session, { ...report, idempotencyKey: key });
     const kept = await keep(
       outcome.ok ? null : outcome.problem,
       { type: "report", areaName, ...made },
@@ -655,11 +697,16 @@ export function CleanerWork(props: {
         ? { kind: "problem", id: outcome.value.id }
         : { kind: "problem-key", key, report: made }
     );
-    leaveProblem(from);
+    if (screens.current === screen) {
+      leaveProblem(from);
+    }
     const words = kept
       ? "Saved on this phone. Your report sends by itself."
       : "Your report was sent to your supervisor.";
-    setNotice(refused ? `${words} ${refused}` : words);
+    // Said also to someone who went back meanwhile, so they do not report it twice.
+    if (tabs.current === tabThen) {
+      setNotice(refused ? `${words} ${refused}` : words);
+    }
     return null;
   }
 

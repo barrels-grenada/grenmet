@@ -127,13 +127,15 @@ export function buildingHref(
   return `/janitor/today/${buildingId}${query}` as Route;
 }
 
-/** One area; a shift that does not run now is named in the address. */
-export function areaHref(areaId: number, run: ShiftRun): Route {
-  const query =
-    run.phase === "now"
-      ? ""
-      : `?${new URLSearchParams({ date: run.workDate, shift: String(run.patternId) })}`;
-  return `/janitor/areas/${areaId}${query}` as Route;
+/**
+ * One area on one shift. The shift is always named: two can run at once, and the
+ * one that runs now is another one when the link is opened later.
+ */
+export function areaHref(
+  areaId: number,
+  run: Pick<ShiftRun, "patternId" | "workDate">
+): Route {
+  return `/janitor/areas/${areaId}?${new URLSearchParams({ date: run.workDate, shift: String(run.patternId) })}` as Route;
 }
 
 const HOUR = 60;

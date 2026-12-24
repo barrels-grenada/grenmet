@@ -5,6 +5,7 @@ import type {
 import Link from "next/link";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import {
+  isPartial,
   newProblems,
   PROBLEM_LABELS,
   problemCount,
@@ -35,12 +36,16 @@ export function NewProblems({
       description="Reported by cleaners and visitors at this airport."
       title={
         here.length > 0
-          ? `New problems, ${problemCount(here.length, problems.length)}`
+          ? `New problems, ${problemCount(here.length, isPartial(problems))}`
           : "New problems"
       }
     >
       {here.length === 0 ? (
-        <PanelEmpty>No new problems.</PanelEmpty>
+        <PanelEmpty>
+          {isPartial(problems)
+            ? "None among the newest reports. Open all problems to see the older ones."
+            : "No new problems."}
+        </PanelEmpty>
       ) : (
         <ul className="divide-border divide-y">
           {here.slice(0, SHOWN).map((problem) => (

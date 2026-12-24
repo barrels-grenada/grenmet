@@ -65,6 +65,7 @@ describe("JanitorProblemsPage", () => {
 
     expect(queries.getJanitorialProblems).toHaveBeenCalledWith({
       limit: 200,
+      offset: 0,
       status: "open",
     });
     expect(queries.getJanitorialCatalogue).toHaveBeenCalledWith();
@@ -81,6 +82,35 @@ describe("JanitorProblemsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Supplies empty, Whole building" })
     ).toBeInTheDocument();
+  });
+
+  it("pages the open reports beyond what the API gives at once", async () => {
+    const many = Array.from({ length: 200 }, (_, index) => ({
+      ...openProblem,
+      id: `report-${index}`,
+    }));
+    await renderPage({}, { problems: many });
+    expect(
+      screen.getByRole("region", { name: "New, 199 or more" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Older" })).toHaveAttribute(
+      "href",
+      "/janitor/problems?page=2"
+    );
+  });
+
+  it("asks for the next open reports on the second page", async () => {
+    await renderPage({ page: "2" }, { problems: [openProblem] });
+    expect(queries.getJanitorialProblems).toHaveBeenCalledWith({
+      limit: 200,
+      offset: 199,
+      status: "open",
+    });
+    expect(screen.getByRole("link", { name: "Newer" })).toHaveAttribute(
+      "href",
+      "/janitor/problems"
+    );
+    expect(screen.queryByRole("link", { name: "Older" })).toBeNull();
   });
 
   it("pages the sorted reports", async () => {

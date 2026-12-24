@@ -147,6 +147,8 @@ function useCamera({
   }, [onRead]);
 
   const stopStream = useCallback(() => {
+    // A start that still waits for the phone's answer is over too.
+    run.current += 1;
     if (loop.current) {
       if (loop.current.timer) {
         clearInterval(loop.current.timer);
@@ -200,9 +202,12 @@ function useCamera({
         return;
       }
       stopStream();
-      run.current += 1;
-      const mine = run.current;
       facing.current = nextFacing;
+      // Nobody sees it: coming back starts it.
+      if (document.hidden) {
+        return;
+      }
+      const mine = run.current;
       setProblem(null);
       setStatus("starting");
       try {
@@ -213,8 +218,6 @@ function useCamera({
         }
         stream.current = media;
         await play(video.current, media);
-        const track = media.getVideoTracks()[0];
-        setTorchSupported(track ? hasTorch(track) : false);
         const reader = await createBarcodeReader({
           browser: browserDetector(),
           formats,
@@ -223,6 +226,8 @@ function useCamera({
         if (run.current !== mine) {
           return;
         }
+        const track = media.getVideoTracks()[0];
+        setTorchSupported(track ? hasTorch(track) : false);
         setDecoder(reader.source);
         setStatus("on");
         startLoop(reader);
@@ -280,7 +285,6 @@ function useCamera({
     document.addEventListener("visibilitychange", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      run.current += 1;
       stopStream();
     };
   }, [fillsScreen, startCamera, stopCamera, stopStream]);

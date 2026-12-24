@@ -43,6 +43,11 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   screen (every Me loader). A 401 renews the session once; if the route still refuses,
   only that section fails. A refused renewal still ends the session. Never use the session's
   own `call` there: its second 401 signs the person out.
+- `lib/owner-call.ts`: work that waited goes out only as the person who made it. Wrap the
+  outbox's `send` in `ownedSender(session, send, refusal?)` and make every call through the
+  `SessionCaller` it gives `send` (never the session itself): the owner is checked before the
+  job, before each call and again after a token renewal. `callerFor(session, ownerId)` does the
+  same for a screen's own calls. The session needs `call` and `person()`. Used by Janitor.
 - `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
   staff work other than punches: ordered, one run at a time, stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished

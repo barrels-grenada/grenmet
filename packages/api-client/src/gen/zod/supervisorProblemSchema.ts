@@ -44,10 +44,6 @@ export const supervisorProblemSchema = z.object({
    */
   resolvedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
-   * Resolutionnote
-   */
-  resolutionNote: z.union([z.string(), z.null().nullable()]),
-  /**
    * Handledby
    */
   handledBy: z.union([z.string(), z.null().nullable()]).optional(),
@@ -67,6 +63,10 @@ export const supervisorProblemSchema = z.object({
    * Photos
    */
   photos: z.array(proofPhotoSchema),
+  /**
+   * Resolutionnote
+   */
+  resolutionNote: z.union([z.string(), z.null().nullable()]),
   /**
    * Buildingid
    */

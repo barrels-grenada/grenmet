@@ -24,6 +24,9 @@ from . import schemas
 from .models import AccessPass, PassAction, PassLevel, PassStatus, VisitorPass
 from .transitions import PassConflict, invalid_reason, is_valid, move_pass
 
+#: This module's record kind on its log entries (``day_section.py``).
+RECORD_KIND = "passes.access_pass"
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_LEVELS = {
@@ -227,7 +230,7 @@ async def post_alert(session: AsyncSession, row: AccessPass) -> None:
         payload={
             "text": f"Access pass {row.status}.",
             "occurred_at": utc_now().isoformat() + "Z",
-            "record": {"kind": "passes.access_pass", "id": str(row.id)},
+            "record": {"kind": RECORD_KIND, "id": str(row.id)},
         },
     )
 

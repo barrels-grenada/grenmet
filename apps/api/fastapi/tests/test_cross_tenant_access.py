@@ -2397,12 +2397,7 @@ CASES: list[Case] = [
     Case(
         "POST", "/fleet/org/defects/{defect_id}/repair", fleet_defect, {"note": "Fixed"}
     ),
-    Case(
-        "POST",
-        "/fleet/org/defects/{defect_id}/work-order",
-        fleet_defect,
-        control_status=409,  # Neither organisation has work orders enabled.
-    ),
+    Case("POST", "/fleet/org/defects/{defect_id}/work-order", fleet_defect),
     # incidents
     Case(
         "PATCH",

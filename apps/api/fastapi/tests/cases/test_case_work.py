@@ -547,7 +547,7 @@ async def test_a_grant_only_key_is_not_held_by_being_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = await _world(db_async)
-    monkeypatch.setattr(grants, "_GRANT_ONLY", frozenset({"safety.cases.read"}))
+    monkeypatch.setattr(grants, "GRANT_ONLY", frozenset({"safety.cases.read"}))
 
     async def owner_can_open() -> bool:
         answer = await async_client.get(

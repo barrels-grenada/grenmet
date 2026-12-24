@@ -6,7 +6,7 @@ const membershipFor = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, request, setLogEntryFollowUp };
+  return { ...actual, orgRequest: request, setLogEntryFollowUp };
 });
 vi.mock("@/lib/actions", async () => {
   const actual =

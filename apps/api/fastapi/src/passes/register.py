@@ -11,7 +11,11 @@ DOMAIN = Domain(
     mounts=(Mount("passes.org", "src.passes.router:router"),),
     schemas=("passes",),
     model_modules=("src.passes.models",),
-    registrations=("src.passes.audit", "src.passes.expiry"),
+    registrations=(
+        "src.passes.audit",
+        "src.passes.day_section",
+        "src.passes.expiry",
+    ),
     account_deletion=("src.passes.account_deletion:on_account_deleted",),
     jobs=(WorkerJob("src.passes.jobs:process_pass_expiry", cron={"minute": {0}}),),
     permissions=(

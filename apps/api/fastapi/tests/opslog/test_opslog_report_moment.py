@@ -380,7 +380,12 @@ async def test_every_module_that_posts_to_the_log_says_who_may_read_it() -> None
             named = re.findall(r'^\w*RECORD_KIND = "([a-z_.]+)"', text, re.M)
             assert named, f"{path.name} posts to the log without a record kind"
             kinds.update(named)
-    assert {"incidents.incident", "aviationmet.warning", "cap.alert"} <= kinds
+    assert {
+        "incidents.incident",
+        "aviationmet.warning",
+        "cap.alert",
+        "passes.access_pass",
+    } <= kinds
     assert [k for k in sorted(kinds) if day_sections.entry_source(k) is None] == []
 
 

@@ -141,7 +141,7 @@ POST_VERBS: dict[str, str] = {
     "checks": "write",
     "defects": "write",
     "work-order": "write",
-    "found": "close",
+    "found": "cancel",  # undoes a reported loss, like ``unvoid``
     "retire": "close",
     "block": "close",
     "release": "close",
@@ -351,7 +351,6 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "versions",
             "visits",
             "volunteer-invites",
-            "work-order",
         ),
         "noun: creates a child record under the item (write)",
     ),
@@ -1718,6 +1717,11 @@ UNCLASSIFIED: dict[Call, str] = {
     ): GUARD,
     ("src/transport/timetable/service.py", "access", "transport.view"): GUARD,
     ("src/wxproducts/router.py", "preview_product", "hr.setup.manage"): READ_ONLY,
+    (
+        "src/tenancies/dependencies.py",
+        "_require_person_exporter",
+        "tenancies.people.export",
+    ): GUARD,
 }
 
 #: Function name -> kind, for every ``UNCLASSIFIED`` entry that is a real action. The

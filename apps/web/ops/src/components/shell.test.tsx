@@ -64,7 +64,7 @@ describe("ops shell", () => {
   });
 
   it("shows Safety only to a person who may read it", () => {
-    expect(ids("gaa", true)).toEqual(["now", "incidents", "log", "safety"]);
+    expect(ids("gaa", true)).toEqual([...ids("gaa"), "safety"]);
     expect(ids(undefined, true)).toEqual(["organisations"]);
   });
 

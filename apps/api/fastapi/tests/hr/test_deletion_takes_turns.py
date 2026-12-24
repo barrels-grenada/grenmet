@@ -24,6 +24,7 @@ from src.hr.dailystatus import service as dailystatus
 from src.hr.dependencies import lock_form
 from src.hr.exceptions import ParkingPermitNotFoundError
 from src.hr.leave import service as leave
+from src.hr.leave.schemas import LeaveRequestSubmit
 from src.hr.models import RequestStatus
 from src.hr.parking import service as parking
 from src.hr.parking.models import ParkingPermit
@@ -51,6 +52,7 @@ from tests.factories import (
 from tests.hr.test_form_locks import NAMES, _draft, _saved
 from tests.utils.lock_waits import wait_until_blocked
 
+GONE = "This account has been deleted"
 NUMBER = "+14735550151"
 NEW_NUMBER = "+14735550152"
 SERVICES: dict[str, ModuleType] = {
@@ -144,7 +146,7 @@ async def test_a_form_that_waited_for_the_deletion_is_refused(
         with pytest.raises(AppException) as refused:
             await write
 
-    assert refused.value.status_code == 409
+    assert (refused.value.status_code, refused.value.message) == (409, GONE)
     async with async_session_factory() as session:
         [saved] = await session.scalars(select(form.model))
     assert saved.id == form_id
@@ -196,7 +198,7 @@ async def test_nobody_files_or_issues_a_permit_for_a_deleted_account(
         with pytest.raises(AppException) as refused:
             await write
 
-    assert refused.value.status_code == 409
+    assert (refused.value.status_code, refused.value.message) == (409, GONE)
     async with async_session_factory() as session:
         [saved] = await session.scalars(select(ParkingPermit))
     assert (saved.phone, saved.received_by) == (None, None)
@@ -285,11 +287,11 @@ async def _officer(db: AsyncSession, department_id: str) -> User:
         (WorkflowAction.REJECT, RequestStatus.REJECTED),
     ],
 )
-async def test_a_leave_of_a_deleted_person_can_still_be_decided(
+async def test_a_superuser_can_still_decide_the_leave_of_a_deleted_person(
     db_async: AsyncSession, action: WorkflowAction, status: RequestStatus
 ) -> None:
-    """The decision is the employer's. Its notices read the name as it is now, also when the
-    person was loaded before the deletion."""
+    """The notices read the name as it is now, also when the person was loaded before the
+    deletion."""
     user, form_id, payload, _ = await _draft_of_maria(db_async, "leave")
     officer = await _officer(db_async, payload.department_id)
     await NAMES["leave"].changes["send"](db_async, user, form_id, None)
@@ -311,6 +313,41 @@ async def test_a_leave_of_a_deleted_person_can_still_be_decided(
     assert "Maria" not in "".join(told)
 
 
+@pytest.mark.parametrize("named", [True, False])
+async def test_an_approver_decides_the_leave_of_a_deleted_person_only_when_named(
+    db_async: AsyncSession, named: bool
+) -> None:
+    """A role covers people who work here, and the deletion ends that. An approver whom the
+    sender named on the step is not looked up by a role."""
+    user, form_id, _, approver = await _draft_of_maria(db_async, "leave")
+    await leave.submit_leave_request(
+        session=db_async,
+        current_user=user,
+        leave_request_id=form_id,
+        payload=LeaveRequestSubmit(co_approver_user_ids=[approver.id] if named else []),
+    )
+    sent = await _saved(NAMES["leave"], form_id)
+    await _delete(user.id)
+
+    decision = workflow.apply_workflow_action(
+        session=db_async,
+        current_user=approver,
+        workflow_instance_id=sent.workflow_instance_id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.REJECT),
+    )
+    if named:
+        await decision
+    else:
+        with pytest.raises(AppException) as refused:
+            await decision
+        assert refused.value.status_code == 403
+
+    saved = await _saved(NAMES["leave"], form_id)
+    assert saved.status == (
+        RequestStatus.REJECTED if named else RequestStatus.SUBMITTED
+    )
+
+
 async def test_a_deleted_person_decides_nothing(db_async: AsyncSession) -> None:
     user, form_id, _, _ = await _draft_of_maria(db_async, "leave")
     await NAMES["leave"].changes["send"](db_async, user, form_id, None)
@@ -328,7 +365,7 @@ async def test_a_deleted_person_decides_nothing(db_async: AsyncSession) -> None:
                 action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
             )
 
-    assert refused.value.status_code == 409
+    assert (refused.value.status_code, refused.value.message) == (409, GONE)
     saved = await _saved(NAMES["leave"], form_id)
     assert saved.status == RequestStatus.SUBMITTED
 
@@ -483,6 +520,19 @@ async def test_a_sweep_that_comes_second_reads_the_new_name(
     [told] = await _told(officer.id)
     assert "D7" in told
     assert "Maria" not in told
+
+
+async def test_deletions_do_not_wait_for_each_other_as_for_a_sweep(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await make_user(db_async)
+    monkeypatch.setattr(named_people, "_PATIENCE", "100ms")
+    async with async_session_factory() as another_deletion:
+        await named_people.wait_for_sweeps(another_deletion)
+        await _delete(user.id)
+
+    async with async_session_factory() as session:
+        assert not (await session.get_one(User, user.id)).is_active
 
 
 async def test_the_deletion_waits_for_a_sweep_only_for_a_short_time(

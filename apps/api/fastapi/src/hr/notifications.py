@@ -19,7 +19,7 @@ from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.feature_flags import service as feature_flags
 from src.feature_flags.keys import HR_APP_NOTIFICATION_LINKS
-from src.notifications import events, named_people
+from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
 from src.organisations.models import PlatformOrganisation
@@ -357,8 +357,21 @@ async def _organisation_id(session: AsyncSession, department_id: str) -> str | N
 
 
 async def _name(session: AsyncSession, user_id: uuid.UUID | None) -> str:
-    name = await named_people.name_now(session, user_id) if user_id else None
-    return name or "A staff member"
+    """As the database has it now: a loaded ``User`` can be older than a deletion that the
+    caller has waited for (``grants.hold_accounts``, ``named_people.hold_for_a_sweep``).
+    Without a name the address says whose request it is."""
+    row = (
+        await session.execute(
+            select(User.first_name, User.last_name, User.email).where(
+                User.id == user_id
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        return "A staff member"
+    return " ".join(part for part in (row.first_name, row.last_name) if part) or str(
+        row.email
+    )
 
 
 async def _summary(session: AsyncSession, instance: WorkflowInstance) -> str:

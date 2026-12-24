@@ -11,7 +11,8 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.notifications import events, named_people
+from src.auth import shown_names
+from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
 from src.staff.models import Department
@@ -108,8 +109,9 @@ async def _notify(
     actor_id: uuid.UUID,
     dedupe_suffix: str = "",
 ) -> int:
-    # The caller holds the requester's account (``service._load``).
-    requester = await named_people.name_now(session, req.requester_user_id)
+    # Read now, not from a loaded ``User``: the caller has waited for a deletion of the
+    # requester's account (``service._load``). Never an address or a part of one.
+    names = await shown_names.names_of(session, [req.requester_user_id])
     department = await session.get(Department, req.department_id)
     return await notification_service.notify(
         session,
@@ -118,7 +120,7 @@ async def _notify(
         recipients=recipients,
         context={
             "reference": reference,
-            "requester_name": requester or "",
+            "requester_name": names.get(req.requester_user_id) or "A staff member",
             "department": department.name if department else req.department_id,
         },
         link_path=link_path,

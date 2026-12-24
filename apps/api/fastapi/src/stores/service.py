@@ -370,13 +370,15 @@ async def _load(
     statement = select(Requisition).where(Requisition.id == requisition_id)
     if lock:
         # The accounts before the row, as in a deletion: the notices of a change name
-        # whoever asked, and read the name after this wait.
+        # whoever asked, and read the name after this wait. A deleted person changes and
+        # decides nothing.
         requester_id = await session.scalar(
             select(Requisition.requester_user_id).where(
                 Requisition.id == requisition_id
             )
         )
         await grants.hold_accounts(session, ctx.user.id, requester_id or ctx.user.id)
+        await grants.refuse_deleted_account(session, ctx.user.id)
         statement = statement.with_for_update(of=Requisition).execution_options(
             populate_existing=True
         )

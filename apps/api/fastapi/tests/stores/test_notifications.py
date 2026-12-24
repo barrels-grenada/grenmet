@@ -14,9 +14,12 @@ from src.auth.models import Role, RoleAssignmentScope, User
 from src.database import async_session_factory
 from src.notifications.models import Notification, NotificationDelivery
 from src.notifications.named_people import ABOUT_DELETED
+from src.organisations import grants
 from src.stores import notifications
+from src.stores.models import Requisition, RequisitionStatus
 from tests.factories import (
     assign_role,
+    drop_name,
     make_department,
     make_employee,
     make_role_with_permission,
@@ -255,8 +258,6 @@ async def test_a_notice_reads_the_name_of_whoever_asked_as_it_is_now(
 ) -> None:
     """The requester was loaded with the requisition, and the account is deleted before the
     approvers are told."""
-    from src.stores.models import Requisition, RequisitionStatus
-
     approver = await approver_with_role(db_async, "dept_late")
     requester = await make_user(db_async)
     requester.first_name, requester.last_name = "Maria", "Joseph"
@@ -333,3 +334,74 @@ async def test_a_requisition_and_the_deletion_of_whoever_asked_take_turns(
     left = str(texts.all())
     assert "Maria" not in left
     assert ABOUT_DELETED in left
+
+
+@pytest.mark.parametrize("change", ["edit", "send", "cancel"])
+async def test_a_change_of_a_requisition_that_waited_for_the_deletion_is_refused(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+) -> None:
+    """The requester was let in, and the account is deleted before the change is saved."""
+    store = await keeper(db_async)
+    item_id, _ = await stocked_item(async_client, store)
+    requester = await staff(db_async, "dept_gone", "stores.view", "stores.request")
+    requester_id = requester.id
+    lines = [{"item_id": item_id, "quantity": 1}]
+    draft = await async_client.post(
+        f"{API}/requisitions", headers=auth(requester), json={"lines": lines}
+    )
+    assert draft.status_code == 201, draft.text
+    url = f"{API}/requisitions/{draft.json()['id']}"
+    hold = grants.hold_accounts
+
+    async def deleted_meanwhile(session: AsyncSession, *user_ids: uuid.UUID) -> None:
+        monkeypatch.setattr(grants, "hold_accounts", hold)
+        async with async_session_factory() as other:
+            gone = await other.get_one(User, requester_id)
+            await auth_service.delete_user(session=other, user=gone)
+        await hold(session, *user_ids)
+
+    monkeypatch.setattr(grants, "hold_accounts", deleted_meanwhile)
+    if change == "edit":
+        late = await async_client.patch(
+            url, headers=auth(requester), json={"lines": lines, "purpose": "Too late"}
+        )
+    else:
+        step = "submit" if change == "send" else "cancel"
+        late = await async_client.post(f"{url}/{step}", headers=auth(requester))
+
+    assert late.status_code == 409, late.text
+    assert late.json()["detail"] == "This account has been deleted"
+    saved = await db_async.get_one(
+        Requisition, uuid.UUID(draft.json()["id"]), populate_existing=True
+    )
+    assert (saved.status, saved.purpose) == (RequisitionStatus.DRAFT, None)
+
+
+@pytest.mark.parametrize("signed_up_with", ["nothing", "the address"])
+async def test_a_requester_without_a_name_is_not_named_by_the_address(
+    db_async: AsyncSession, signed_up_with: str
+) -> None:
+    """A sign-up without a name can leave the start of the address as the first name."""
+    approver = await approver_with_role(db_async, "dept_unnamed")
+    requester = await make_user(db_async)
+    start = await drop_name(db_async, requester)
+    if signed_up_with == "nothing":
+        requester.first_name = ""
+    requisition = Requisition(
+        organisation_id="gaa",
+        requester_user_id=requester.id,
+        department_id="dept_unnamed",
+        status=RequisitionStatus.SUBMITTED,
+    )
+    db_async.add(requisition)
+    await db_async.commit()
+
+    await notifications.submitted(db_async, requisition, "REQ-2")
+    await db_async.commit()
+
+    [notice] = await told(db_async, approver, notifications.SUBMITTED)
+    assert notice.body.startswith("A staff member (")
+    assert start not in notice.title + notice.body

@@ -51,6 +51,7 @@ const RE_LEFT_TWO = /Not compared: visibility, weather/u;
 const RE_AGREES = /The TAF agrees with this report/u;
 const RE_METAR_NOW = /METAR TGPY 241500Z/u;
 const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
+const RE_NOT_AGAIN = /and not again since: a newer TAF may exist/u;
 const RE_AGE = /min ago$/u;
 const RE_MISSING = /^No current report: no METAR or SPECI/u;
 const RE_SECOND = /another forecaster must check/u;
@@ -403,6 +404,44 @@ describe("TafDesk what stands beside the form", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
     expect(await screen.findByText(RE_METAR_NOW)).toBeVisible();
     expect(screen.queryByText(RE_AGE)).toBeNull();
+  });
+
+  it("keeps the current report when the next answer could not read the store", async () => {
+    const client = testClient();
+    weather = {
+      ...NO_WEATHER,
+      metar: {
+        reported_at: minutes(-25.5),
+        text: "METAR TGPY 241500Z 09012KT 9999 SCT020 29/23 Q1014=",
+        valid_until: minutes(64.5),
+      },
+    };
+    renderDesk(client);
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(await screen.findByText(RE_METAR_NOW)).toBeVisible();
+    weather = { ...NO_WEATHER, metar_readable: false };
+    await act(() => client.refetchQueries());
+    expect(
+      await screen.findByText("We could not look for a newer report just now.")
+    ).toBeVisible();
+    expect(screen.getByText(RE_METAR_NOW)).toBeVisible();
+    expect(screen.getByText("25 min ago")).toBeVisible();
+  });
+
+  it("says that an answer about the TAF in force may be old, as soon as it cannot be read", async () => {
+    const client = testClient();
+    renderDesk(client);
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    expect(await screen.findByText("No TAF in force for TGPY.")).toBeVisible();
+    act(() => onlineManager.setOnline(false));
+    void client.refetchQueries();
+    expect(
+      await screen.findByText("When last read: no TAF in force for TGPY.")
+    ).toBeVisible();
+    expect(screen.getByText(RE_NOT_AGAIN)).toBeVisible();
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText("No TAF in force for TGPY.")).toBeVisible();
+    expect(screen.queryByText(RE_NOT_AGAIN)).toBeNull();
   });
 
   it("does not call a report missing when the store could not be read", async () => {

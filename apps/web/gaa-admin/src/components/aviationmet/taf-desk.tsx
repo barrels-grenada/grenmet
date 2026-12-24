@@ -261,7 +261,14 @@ function useTafLists(organisationId: string, opened: string | null, now: Date) {
 
   return {
     denied: lists.some((list) => errorStatus(list.error) === 403),
-    failed: lists.some((list) => list.isError),
+    // Without a network a read waits and gives no error, so it counts as failed here.
+    failed: lists.some((list) => list.isError || list.fetchStatus === "paused"),
+    /** Set while the last try for the TAFs in force failed: when they were last read. */
+    inForceAsOf:
+      current.dataUpdatedAt > 0 &&
+      (current.isError || current.fetchStatus === "paused")
+        ? new Date(current.dataUpdatedAt).toISOString()
+        : null,
     isPending: lists.some((list) => list.isPending),
     more: {
       current: places !== null && more(current.data),
@@ -432,6 +439,7 @@ function Desk({
   const reference = (aerodrome: string) => (
     <TafReference
       aerodrome={aerodrome}
+      asOf={read.inForceAsOf}
       inForce={places === null ? null : sections.issued}
       now={now}
     />

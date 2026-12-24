@@ -19,6 +19,17 @@ const READ: object = {
   headers: { ...BACKGROUND_READ, "cache-control": "no-cache" },
 };
 
+/**
+ * An answer that could not read the observations keeps the report that was read
+ * before, so it stays on the page with its true age until it is no longer current.
+ */
+function keepReport(before: unknown, next: unknown): unknown {
+  const old = before as AerodromeWeatherPublic | undefined;
+  const answer = next as AerodromeWeatherPublic;
+  if (answer.metar_readable !== false || !old) return answer;
+  return { ...answer, last_metar_at: old.last_metar_at, metar: old.metar };
+}
+
 /** How old a report is, in words. It is never shown without this. */
 export function reportAge(observedAt: string, now: Date): string {
   const minutes = Math.floor(
@@ -110,11 +121,13 @@ function LatestReport({ now }: { now: Date }) {
       refetchInterval: MINUTE_MS,
       refetchOnWindowFocus: "always",
       retry: false,
+      structuralSharing: keepReport,
     },
   });
   // Without a network the read waits and gives no error. After a failed first read
   // each new try counts as pending again: keep the warning instead of blinking.
   const failed =
+    read.data?.metar_readable === false ||
     read.isError ||
     read.fetchStatus === "paused" ||
     (read.isPending && read.errorUpdateCount > 0);
@@ -143,7 +156,7 @@ function LatestReport({ now }: { now: Date }) {
     <MissingReport
       last={read.data?.metar?.reported_at ?? read.data?.last_metar_at ?? null}
       now={known}
-      unread={failed || read.data?.metar_readable === false}
+      unread={failed}
     />
   );
 }
@@ -154,10 +167,13 @@ function LatestReport({ now }: { now: Date }) {
  */
 export function TafReference({
   aerodrome,
+  asOf,
   inForce,
   now,
 }: {
   aerodrome: string;
+  /** When the TAFs were last read, if they could not be read again since. */
+  asOf: string | null;
   /** The TAFs in force; null when the desk cannot tell. */
   inForce: TafPublic[] | null;
   now: Date;
@@ -192,9 +208,15 @@ export function TafReference({
           <p className="text-sm">
             {inForce === null
               ? "Not known right now."
-              : `No TAF in force for ${place || "this aerodrome"}.`}
+              : `${asOf ? "When last read: no" : "No"} TAF in force for ${place || "this aerodrome"}.`}
           </p>
         )}
+        {asOf && inForce !== null ? (
+          <p className="text-sm font-semibold" role="alert">
+            Read at {formatDesk(asOf)} and not again since: a newer TAF may
+            exist.
+          </p>
+        ) : null}
       </div>
       <p className="text-muted-foreground text-xs lg:col-span-2">
         To read beside the form. Nothing from here is filled in.

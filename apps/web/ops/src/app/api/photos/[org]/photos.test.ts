@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { RequestBodyLimitError } from "@barrelsgd/ui/lib/request-body-limit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
@@ -22,10 +23,11 @@ import { POST } from "./route";
 const SITE = "https://ops.test";
 const params = Promise.resolve({ id: "f1", org: "gaa" });
 
-function send(headers: Record<string, string> = {}, body = "12345") {
+function send(headers: Record<string, string> = {}, body: BodyInit = "12345") {
   return POST(
     new Request(`${SITE}/api/photos/gaa?product=inspections`, {
       body,
+      duplex: "half",
       headers: {
         "content-type": "image/jpeg",
         host: "ops.test",
@@ -34,7 +36,7 @@ function send(headers: Record<string, string> = {}, body = "12345") {
         ...headers,
       },
       method: "POST",
-    }),
+    } as RequestInit),
     { params }
   );
 }
@@ -67,6 +69,14 @@ describe("keeping a photo", () => {
     const large = "x".repeat(PHOTO_MAX_BYTES + 1);
     expect((await send({ "content-length": "5" }, large)).status).toBe(413);
     expect((await send({}, "")).status).toBe(422);
+    expect(keepPhoto).not.toHaveBeenCalled();
+  });
+
+  it("says too large when the Worker entry stops the body", async () => {
+    const body = new ReadableStream({
+      pull: (controller) => controller.error(new RequestBodyLimitError(5)),
+    });
+    expect((await send({}, body)).status).toBe(413);
     expect(keepPhoto).not.toHaveBeenCalled();
   });
 

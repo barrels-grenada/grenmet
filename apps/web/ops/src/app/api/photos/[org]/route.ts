@@ -1,3 +1,4 @@
+import { isRequestBodyLimitError } from "@barrelsgd/ui/lib/request-body-limit";
 import { NextResponse } from "next/server";
 import { OpsApiError } from "@/lib/api";
 import {
@@ -86,6 +87,10 @@ export async function POST(
     });
     return answer(201, { id });
   } catch (error) {
+    // The Worker entry stops a body without a declared size while it is read.
+    if (isRequestBodyLimitError(error)) {
+      return answer(413, { message: PHOTO_TOO_LARGE });
+    }
     return error instanceof OpsApiError
       ? refused(error)
       : answer(502, { message: PHOTO_FAILED });

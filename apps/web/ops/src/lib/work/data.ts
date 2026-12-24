@@ -32,7 +32,10 @@ export const WORK_CONFLICT =
 
 /** FastAPI answers without a word when a newer change of the item stands. */
 export const TICK_NOT_KEPT =
-  "This was not kept: the item was changed after it, or the work order was opened again since you opened this page. Look at the page as it is now, and set the item there if it is still right.";
+  "This was not kept: the work order was opened again, or the item was changed, since you opened this page. Look at the page as it is now, and set the item there if it is still right.";
+/** For a plain form post, which carries no reason: another refusal reads the same. */
+export const TICK_REFUSED =
+  "This may not have been kept: the work order changed since you opened this page. Look at the item below, and set it there if it is still right.";
 
 const UNDER_WAY: WorkOrderStatus[] = [
   "open",

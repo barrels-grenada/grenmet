@@ -2,10 +2,20 @@
 
 import { Camera } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LINK } from "@/components/controls";
 import { PHOTOS_MOST } from "@/lib/photo-rules";
-import { sendPhoto } from "@/lib/send-photo";
+import { readyPhoto, sendPhoto } from "@/lib/send-photo";
+
+/** Warns before the page is left while a photo is not where it belongs. */
+export function useLeaveWarning(open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [open]);
+}
 
 /** One photo; words instead when it is gone or not for this person. */
 function Photo({ name, src }: Readonly<{ name: string; src: string }>) {
@@ -89,14 +99,34 @@ export function PhotoField({
   product: "inspections" | "workorders";
 }>) {
   const [problem, setProblem] = useState<string | null>(null);
+  /** Not sent yet. The camera keeps no copy, so it stays here to send again. */
+  const [unsent, setUnsent] = useState<Blob | null>(null);
+  useLeaveWarning(unsent !== null);
+
+  async function send(photo: Blob) {
+    onBusy(true);
+    setProblem(null);
+    setUnsent(photo);
+    const sent = await sendPhoto(`${address}?product=${product}`, photo);
+    if ("problem" in sent) {
+      setProblem(sent.problem);
+    } else {
+      setUnsent(null);
+      onChange([...ids, sent.id]);
+    }
+    onBusy(false);
+  }
 
   async function add(file: File) {
     onBusy(true);
     setProblem(null);
-    const sent = await sendPhoto(`${address}?product=${product}`, file);
-    if ("problem" in sent) setProblem(sent.problem);
-    else onChange([...ids, sent.id]);
-    onBusy(false);
+    const ready = await readyPhoto(file);
+    if ("photo" in ready) {
+      await send(ready.photo);
+    } else {
+      setProblem(ready.problem);
+      onBusy(false);
+    }
   }
 
   return (
@@ -104,7 +134,7 @@ export function PhotoField({
       <input name="photo_ids" type="hidden" value={ids.join(",")} />
       <Photos about={about} address={address} ids={ids} />
       <div className="flex flex-wrap gap-2">
-        {ids.length < PHOTOS_MOST ? (
+        {ids.length < PHOTOS_MOST && (busy || !unsent) ? (
           <label
             className={`${LINK} focus-within:outline-ring cursor-pointer focus-within:outline-2`}
           >
@@ -136,6 +166,23 @@ export function PhotoField({
         ) : null}
       </div>
       {problem ? <p role="alert">{problem}</p> : null}
+      {unsent && !busy ? (
+        <div className="flex flex-wrap gap-2">
+          <button className={LINK} onClick={() => send(unsent)} type="button">
+            Send this photo again
+          </button>
+          <button
+            className={LINK}
+            onClick={() => {
+              setUnsent(null);
+              setProblem(null);
+            }}
+            type="button"
+          >
+            Leave it out
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

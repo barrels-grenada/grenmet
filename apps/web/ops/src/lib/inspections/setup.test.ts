@@ -197,6 +197,20 @@ describe("changing a checklist", () => {
     });
   });
 
+  it("stops, and says so, when it keeps losing the race", async () => {
+    request.mockImplementation(({ method }) => {
+      if (method !== "PUT") return now;
+      throw new OpsApiError(
+        409,
+        "Somebody else saved this checklist since you opened it"
+      );
+    });
+    await expect(rename(print("One"))).resolves.toMatchObject({
+      kind: "conflict",
+    });
+    expect(written()).toHaveLength(3);
+  });
+
   it("writes nothing over a change of somebody else", async () => {
     await expect(rename(print("Old"))).resolves.toEqual({
       kind: "conflict",

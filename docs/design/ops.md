@@ -174,8 +174,9 @@ it waits for text that is not saved yet.
      open faults of earlier rounds. Every point saves by itself, under a key and time
      that stay the same when the same answer goes again; a wrong device clock is put
      right with the server's.
-   - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser, and
-     the answer carries its id. The bytes pass through `/api/photos/<org>`, so the page
+   - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser
+     (1600 px, 2 MB at most), and the answer carries its id. One that did not go out stays
+     on the page to be sent again. The bytes pass through `/api/photos/<org>`, so the page
      policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
      would cut a body at the 64 KB of the forms, and the Worker entry gives it 2 MB; the route checks origin, session, type
      and size itself. A photo is read through the same address and never cached.
@@ -203,8 +204,9 @@ it waits for text that is not saved yet.
    the next step, the checklist, then notes and photos, and the history closed. Each
    check saves by itself; the button to finish comes once the needed ones are done, and
    until then the page names them. A tick goes with the version of the order on the
-   screen; when the answer shows that it was not kept, because somebody changed the
-   item or opened the order again, the page says so. A photo goes on the order as soon as it is taken.
+   screen; when the answer shows that it was not kept, because the order was
+   opened again or the item changed, the page says so. A photo goes on the order as soon
+   as it is taken.
    Whoever may start work may take an order nobody has.
    *Closing:* a person who may close work also gets "Finished, to be checked" on the
    list. The order offers them "close it" or "send it back" with a reason, never to the

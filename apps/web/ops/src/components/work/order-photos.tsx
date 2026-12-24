@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { LINK } from "@/components/controls";
-import { PhotoField } from "@/components/photo-field";
+import { PhotoField, useLeaveWarning } from "@/components/photo-field";
 import { useWriter } from "@/components/writer";
 import { PHOTO_FAILED } from "@/lib/photo-rules";
 import { useSameSend } from "@/lib/same-send";
@@ -28,13 +28,7 @@ export function OrderPhotos({
   const [problem, setProblem] = useState<string | null>(null);
 
   // Leaving now would lose the photo, also when another form reloads the page.
-  const open = busy || waiting !== null;
-  useEffect(() => {
-    if (!open) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [open]);
+  useLeaveWarning(busy || waiting !== null);
 
   async function attach(id: string) {
     setBusy(true);

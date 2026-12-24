@@ -157,6 +157,14 @@ describe("answering a point", () => {
     expect(
       lights.getByRole("button", { name: "Save the fault" })
     ).toBeEnabled();
+    // The camera keeps no copy, so the same photo can go again.
+    reply(201, { id: PHOTO });
+    fireEvent.click(
+      lights.getByRole("button", { name: "Send this photo again" })
+    );
+    await lights.findByRole("img", { name: "Edge lights, photo 1" });
+    expect(lights.queryByRole("alert")).toBeNull();
+    expect(post.mock.calls[1]?.[1].body).toBe(post.mock.calls[0]?.[1].body);
   });
 
   it("asks why a point was not checked", () => {

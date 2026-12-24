@@ -37,4 +37,11 @@ export const runStepInputSchema = z.object({
    * The phone's time of the mark, kept as evidence only.
    */
   deviceTime: z.iso.datetime(),
+  /**
+   * Correctskey
+   * Only with step undo or reopen: the Idempotency-Key of the mark it takes back. When another mark has taken its place, nothing changes.
+   */
+  correctsKey: z
+    .union([z.string().min(1).max(255), z.null().nullable()])
+    .optional(),
 });

@@ -1,7 +1,8 @@
 """Staff bus runs through the routes (#2894): driver, rider and office."""
 
+import asyncio
 import uuid
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -20,16 +21,20 @@ from src import integration_events
 from src.auth.models import Role, User
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.utils import create_access_token
+from src.database import async_session_factory
 from src.hr.roster.models import PublicHoliday
 from src.main import app
+from src.rate_limit import limiter
 from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
 from src.transport.models import CheckInUndo
-from src.transport.runs import service, transitions
+from src.transport.runs import schemas, service, transitions
+from src.transport.timetable import follow
 from src.transport.timetable import service as timetable
 from tests.factories import drop_name, make_department, make_employee, make_user
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 ROOT = Path(__file__).resolve().parents[2]
 ME = "/api/v1/transport/me"
@@ -139,6 +144,7 @@ class World:
     driver: User
     other_driver: User
     rider: User
+    other_rider: User
     plain: User
     transport: Callable[[], AsyncSession]
 
@@ -173,6 +179,7 @@ class World:
         key: str | None = None,
         user: User | None = None,
         stop: int | None = None,
+        corrects: str | None = None,
     ) -> httpx.Response:
         """In the seed a stop's id is its place in the list; ``stop`` is another id."""
         return await self.client.post(
@@ -183,6 +190,7 @@ class World:
                 "stopSequence": sequence,
                 "stopId": stop or sequence,
                 "deviceTime": "2026-03-10T09:00:00-04:00",
+                "correctsKey": corrects,
             },
             headers=headers_for(user or self.driver)
             | {"Idempotency-Key": key or uuid.uuid4().hex},
@@ -245,6 +253,7 @@ async def world(
             "transport-viewer",
             "transport-driver",
             "transport-driver",
+            "transport-rider",
             "transport-rider",
             None,
         )
@@ -700,6 +709,74 @@ async def test_a_run_that_is_due_keeps_the_stops_it_is_driven_on(
     assert (board[1]["runId"], len(board[1]["stops"])) == (run, 3)
 
 
+async def test_a_cancelled_run_that_was_driven_keeps_its_stops(
+    world: World, db_async: AsyncSession
+) -> None:
+    run = await world.run(1)
+    # Left early, and broke down after the market.
+    for sequence in (1, 2):
+        assert (await world.step(run, "stop", sequence)).status_code == 200
+    assert (await _cancel(world, 1)).status_code == 200
+    # The new timetable has the school where the market was.
+    await _run_sql(
+        world,
+        """
+        INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+          service_calendar_id, direction, depart_seconds) VALUES
+          (43, 51, 1, 1, 1, 'inbound', 39600);
+        INSERT INTO timetable_stop_times
+          (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+          (43, 1, 1, 39600), (43, 3, 2, 40000), (43, 2, 3, 41000);
+        """,
+    )
+    assert await _publish_draft(world, db_async, NEXT_DRAFT, 51, TUESDAY) == []
+
+    board = await world.board()
+    # It stands in for the bus of the new timetable, which does not run beside it.
+    assert set(board) == {1}
+    assert (board[1]["runId"], board[1]["status"]) == (run, "cancelled")
+    marked = [s["stopName"] for s in board[1]["stops"] if s["reachedAt"]]
+    assert marked == ["Gate", "Market"]
+    assert await _lost_on(world, TUESDAY) == []
+
+
+async def test_a_bus_cancelled_on_the_road_is_named_at_a_stop_added_later(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(
+        world,
+        "INSERT INTO stops (id, slug, code, name, sort_order) "
+        "VALUES (7, 'new', 'NEW', 'New stop', 5);",
+    )
+    run = await world.run(1)
+    assert (await world.step(run, "stop", 1)).status_code == 200
+    assert (await _cancel(world, 1)).status_code == 200
+    await _run_sql(
+        world,
+        """
+        INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+          service_calendar_id, direction, depart_seconds) VALUES
+          (43, 51, 1, 1, 1, 'inbound', 39600);
+        INSERT INTO timetable_stop_times
+          (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+          (43, 1, 1, 39600), (43, 2, 2, 41000), (43, 7, 3, 46800);
+        """,
+    )
+    assert await _publish_draft(world, db_async, NEXT_DRAFT, 51, TUESDAY) == []
+
+    [added] = (await world.next_bus(7))["cancelled"]
+    assert (added["runId"], added["tripId"]) == (run, 1)
+    assert instant(added["scheduledAt"]) == at(f"{TUESDAY}T13:00")
+    # A stop it was driven to is named once, and one the new timetable left stays.
+    for stop in (2, 3):
+        assert [b["runId"] for b in (await world.next_bus(stop))["cancelled"]] == [run]
+    # Until the time the timetable in force gives the last stop.
+    clock["now"] = at(f"{TUESDAY}T12:55")
+    assert [b["runId"] for b in (await world.next_bus(7))["cancelled"]] == [run]
+    clock["now"] = at(f"{TUESDAY}T13:01")
+    assert (await world.next_bus(7))["cancelled"] == []
+
+
 async def test_a_run_that_is_due_stays_when_the_new_timetable_has_no_such_bus(
     world: World, db_async: AsyncSession, clock: dict[str, datetime]
 ) -> None:
@@ -900,6 +977,134 @@ INSERT INTO timetable_stop_times
     assert (await world.step(dropped, "start")).status_code == 404
 
 
+async def _check_ins(world: World) -> list[int]:
+    """The trips that have a check-in, whatever the board shows."""
+    async with world.transport() as session:
+        rows = await session.scalars(
+            text(
+                "SELECT runs.trip_id FROM check_ins "
+                "JOIN runs ON runs.id = check_ins.run_id"
+            )
+        )
+        return list(rows)
+
+
+async def test_a_check_in_that_waited_while_a_timetable_came_out_reads_the_new_one(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    async with async_session_factory() as other:
+        await service.lock_rider(other, world.rider)
+        waiting = asyncio.create_task(world.check_in(1))
+        await wait_until_blocked()
+        await _publish_correction(world, db_async, TUESDAY)
+        await other.rollback()
+    assert (await waiting).status_code == 404
+    assert await _check_ins(world) == []
+    assert (await world.check_in(31)).status_code == 200
+    assert (await world.board())[31]["checkIns"] == 1
+
+
+async def _check_in_trip_1(world: World) -> httpx.Response:
+    return await world.check_in(1)
+
+
+async def _assign_trip_1(world: World) -> httpx.Response:
+    return await world.assign(1)
+
+
+async def _assign_trip_1_for_days(world: World) -> httpx.Response:
+    return await world.client.put(
+        f"{ADMIN}/run-driver-series",
+        json={
+            "tripId": 1,
+            "fromDate": TUESDAY,
+            "toDate": TUESDAY,
+            "driverUserId": str(world.driver.id),
+        },
+        headers=headers_for(world.office),
+    )
+
+
+async def _cancel_trip_1(world: World) -> httpx.Response:
+    return await _cancel(world, 1)
+
+
+async def _handle_trip_1(world: World) -> httpx.Response:
+    return await world.client.put(
+        f"{ADMIN}/run-handlers",
+        json={"tripId": 1, "serviceDate": TUESDAY, "handling": True},
+        headers=headers_for(world.office),
+    )
+
+
+@pytest.mark.parametrize(
+    "act",
+    [
+        _check_in_trip_1,
+        _assign_trip_1,
+        _assign_trip_1_for_days,
+        _cancel_trip_1,
+        _handle_trip_1,
+    ],
+)
+async def test_nothing_is_written_on_a_trip_while_a_timetable_comes_out(
+    world: World,
+    db_async: AsyncSession,
+    clock: dict[str, datetime],
+    monkeypatch: pytest.MonkeyPatch,
+    act: Callable[[World], Awaitable[httpx.Response]],
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    real = follow.take_runs_along
+    moved, go_on = asyncio.Event(), asyncio.Event()
+
+    async def paused(*args: Any) -> list[follow.LostRun]:
+        lost = await real(*args)
+        moved.set()
+        await go_on.wait()
+        return lost
+
+    monkeypatch.setattr(follow, "take_runs_along", paused)
+    publishing = asyncio.create_task(_publish_correction(world, db_async, TUESDAY))
+    await asyncio.wait_for(moved.wait(), timeout=10)
+    waiting = asyncio.ensure_future(act(world))
+    try:
+        await wait_until_blocked(session_factory=world.transport)
+    finally:
+        go_on.set()
+        await publishing
+        answer = await waiting
+    if act is _assign_trip_1_for_days:
+        assert answer.json()["assigned"] == []
+    else:
+        assert answer.status_code == 404, answer.text
+    async with world.transport() as session:
+        assert (await session.scalars(text("SELECT trip_id FROM runs"))).all() == []
+
+
+async def test_a_timetable_waits_for_a_check_in_and_takes_it_along(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    async with world.transport() as session, async_session_factory() as main:
+        await service.add_check_in(
+            session,
+            main,
+            world.rider,
+            schemas.CheckInInput(
+                tripId=1, serviceDate=date.fromisoformat(TUESDAY), stopId=1
+            ),
+        )
+        publishing = asyncio.create_task(_publish_correction(world, db_async, TUESDAY))
+        try:
+            await wait_until_blocked(session_factory=world.transport)
+        finally:
+            await session.commit()
+            await publishing
+    assert (await world.board())[31]["checkIns"] == 1
+
+
 @pytest.mark.parametrize(("mine", "other"), [(1, 5), (5, 1)])
 async def test_two_buses_at_one_time_only_the_named_check_in_is_taken_back(
     world: World, clock: dict[str, datetime], mine: int, other: int
@@ -960,6 +1165,53 @@ async def test_a_bus_home_stays_open_shortly_after_it_left_the_first_stop(
     assert (await world.next_bus(3))["justCalled"] == []
 
 
+async def test_a_rider_makes_five_changes_in_ten_seconds(
+    world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+
+    async def take_back() -> httpx.Response:
+        return await world.client.post(
+            f"{ME}/check-in-undos",
+            json={"tripId": 1, "serviceDate": TUESDAY},
+            headers=headers_for(world.rider),
+        )
+
+    async def save_stop() -> httpx.Response:
+        return await world.client.put(
+            f"{ME}/saved-stop",
+            json={"stopId": 1, "direction": "inbound"},
+            headers=headers_for(world.rider),
+        )
+
+    # Every kind counts together, and so does one that is refused.
+    made = [
+        await world.check_in(1, 4),
+        await world.check_in(1),
+        await take_back(),
+        await save_stop(),
+        await world.check_in(1),
+    ]
+    assert [response.status_code for response in made] == [404, 200, 200, 200, 200]
+    async with async_session_factory() as other:
+        # While the account is held, a request too many is refused and does not wait.
+        await service.lock_rider(other, world.rider)
+        async with asyncio.timeout(10):
+            for refused in (
+                await world.check_in(1),
+                await take_back(),
+                await save_stop(),
+            ):
+                assert refused.status_code == 429
+        await other.rollback()
+    # Counted for the person, not for the address; the board stays open.
+    assert (await world.check_in(1, user=world.other_rider)).status_code == 200
+    assert (await world.next_bus(1))["buses"]
+    limiter.reset()
+
+
 async def test_a_check_in_is_taken_back_under_the_old_trip(
     world: World, db_async: AsyncSession, clock: dict[str, datetime]
 ) -> None:
@@ -974,6 +1226,31 @@ async def test_a_check_in_is_taken_back_under_the_old_trip(
     )
     assert undone.json()["removed"] is True
     assert (await world.board())[31]["checkIns"] == 0
+
+
+async def test_a_repeated_undo_leaves_the_other_bus_after_a_new_timetable(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(world, TWIN)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    for trip in (1, 5):
+        assert (await world.check_in(trip)).status_code == 200
+
+    async def take_back(trip: int) -> bool:
+        response = await world.client.post(
+            f"{ME}/check-in-undos",
+            json={"tripId": trip, "serviceDate": TUESDAY},
+            headers=headers_for(world.rider),
+        )
+        assert response.status_code == 200, response.text
+        return bool(response.json()["removed"])
+
+    assert await take_back(1) is True
+    assert await _publish_draft(world, db_async, TWINS_SWAPPED, 51, TUESDAY) == []
+    # The answer was lost and the phone sends it again under the old trip.
+    assert await take_back(1) is False
+    assert (await world.board())[41]["checkIns"] == 1
+    assert await take_back(5) is True
 
 
 async def test_a_stop_on_the_way_home_without_a_time_says_so(
@@ -1154,6 +1431,89 @@ async def test_only_the_last_stop_mark_is_undone_and_only_for_a_short_time(
     assert (await world.step(run, "undo", 1)).json()["applied"] is False
 
 
+async def test_a_late_undo_leaves_a_newer_mark_of_the_same_stop(world: World) -> None:
+    run = await world.run(1)
+    marked = (await world.step(run, "stop", 1, key="first")).json()["run"]
+    assert marked["undoStopKey"] == "first"
+    # Another phone takes the mark back and makes it again.
+    undone = (await world.step(run, "undo", 1, corrects="first")).json()
+    assert undone["applied"] is True
+    assert undone["run"]["undoStopKey"] is None
+    await world.step(run, "stop", 1, key="second")
+
+    late = (await world.step(run, "undo", 1, corrects="first")).json()
+    assert late["applied"] is False
+    assert late["run"]["stops"][0]["reachedAt"] is not None
+    assert late["run"]["undoStopKey"] == "second"
+    right = (await world.step(run, "undo", 1, corrects="second")).json()
+    assert right["applied"] is True
+    assert right["run"]["status"] == "scheduled"
+
+
+async def test_an_undo_of_a_mark_that_changed_nothing_leaves_the_stop(
+    world: World,
+) -> None:
+    run = await world.run(1)
+    await world.step(run, "stop", 1, key="first")
+    # Pressed without signal on a second phone, and sent after the first one's.
+    double = (await world.step(run, "stop", 1, key="double")).json()
+    assert (double["applied"], double["run"]["undoStopKey"]) == (False, "first")
+    late = (await world.step(run, "undo", 1, corrects="double")).json()
+    assert (late["applied"], late["run"]["undoStopKey"]) == (False, "first")
+
+
+async def test_an_undo_of_a_mark_that_was_refused_leaves_the_stop(
+    world: World,
+) -> None:
+    run = await world.run(1)
+    assert (await world.step(run, "stop", 1, stop=2, key="refused")).status_code == 409
+    gone = await world.step(run, "undo", 1, corrects="refused")
+    assert (gone.status_code, gone.json()["applied"]) == (200, False)
+    await world.step(run, "stop", 1, key="right")
+    late = (await world.step(run, "undo", 1, corrects="refused")).json()
+    assert (late["applied"], late["run"]["undoStopKey"]) == (False, "right")
+
+
+async def test_a_late_reopen_leaves_a_run_that_was_ended_again(world: World) -> None:
+    run = await world.run(1)
+    await world.step(run, "start")
+    ended = (await world.step(run, "end", key="first")).json()["run"]
+    assert ended["reopenKey"] == "first"
+    opened = (await world.step(run, "reopen", corrects="first")).json()
+    assert (opened["applied"], opened["run"]["reopenKey"]) == (True, None)
+    await world.step(run, "end", key="second")
+
+    late = (await world.step(run, "reopen", corrects="first")).json()
+    assert (late["applied"], late["run"]["status"]) == (False, "ended")
+    assert late["run"]["reopenKey"] == "second"
+    right = (await world.step(run, "reopen", corrects="second")).json()
+    assert (right["applied"], right["run"]["status"]) == (True, "under_way")
+
+
+async def test_a_late_correction_of_an_older_mark_is_no_error_after_the_window(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:00")
+    await world.step(run, "stop", 1, key="stop")
+    await world.step(run, "end", key="end")
+    clock["now"] = at(f"{TUESDAY}T11:06")
+    for step, sequence, key in (("undo", 1, "stop"), ("reopen", None, "end")):
+        gone = await world.step(run, step, sequence, corrects="another")
+        assert (gone.status_code, gone.json()["applied"]) == (200, False)
+        late = await world.step(run, step, sequence, corrects=key)
+        assert late.status_code == 409
+
+
+@pytest.mark.parametrize(("step", "sequence"), [("start", None), ("stop", 1)])
+async def test_only_a_correction_names_another_mark(
+    world: World, step: str, sequence: int | None
+) -> None:
+    run = await world.run(1)
+    refused = await world.step(run, step, sequence, corrects="first")
+    assert refused.status_code == 422
+
+
 async def test_undoing_a_mark_keeps_a_run_that_was_started(world: World) -> None:
     run = await world.run(1)
     await world.step(run, "start")
@@ -1245,12 +1605,174 @@ async def test_the_office_cancels_a_run_with_a_reason(
     assert 1 not in [bus["tripId"] for bus in board["buses"]]
     [gone] = board["cancelled"]
     assert (gone["tripId"], gone["reason"]) == (1, "Bus broke down")
+    assert gone["runId"] == run
 
 
 async def test_an_ended_run_is_not_cancelled(world: World) -> None:
     run = await world.run(1)
     await world.step(run, "end")
     assert (await _cancel(world, 1)).status_code == 409
+
+
+#: The first bus of 11:00 is as before. The second, which stopped at the gate only,
+#: now goes to the school.
+SECOND_TWIN_CHANGED = (
+    NEXT_DRAFT
+    + """
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds) VALUES
+  (41, 51, 1, 1, 1, 'inbound', 39600), (42, 51, 1, 1, 1, 'inbound', 39600);
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (41, 1, 1, 39600), (41, 2, 2, 41000), (41, 3, 3, NULL),
+  (42, 1, 1, 39600), (42, 3, 2, 40000);
+"""
+)
+#: After it: the first bus now stops at the gate only, as the second did at first.
+FIRST_TWIN_CHANGED = """
+INSERT INTO timetable_versions (id, label, status) VALUES (53, 'Third', 'draft');
+INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+  service_calendar_id, direction, depart_seconds) VALUES
+  (61, 53, 1, 1, 1, 'inbound', 39600), (62, 53, 1, 1, 1, 'inbound', 39600);
+INSERT INTO timetable_stop_times
+  (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+  (61, 1, 1, 39600), (62, 1, 1, 39600), (62, 3, 2, 40000);
+"""
+
+
+async def _take_back_without_a_time(world: World, trip: int) -> httpx.Response:
+    return await world.client.post(
+        f"{ME}/check-in-undos",
+        json={"tripId": trip, "serviceDate": TUESDAY},
+        headers=headers_for(world.rider),
+    )
+
+
+async def test_an_undo_follows_its_bus_through_two_new_timetables(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(world, TWIN)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1)).status_code == 200
+    clock["now"] = at(f"{TUESDAY}T10:46")
+    await _publish_draft(world, db_async, SECOND_TWIN_CHANGED, 51, TUESDAY)
+    clock["now"] = at(f"{TUESDAY}T10:47")
+    await _publish_draft(world, db_async, FIRST_TWIN_CHANGED, 53, TUESDAY)
+    assert (await world.board())[61]["checkIns"] == 1
+
+    # The first and the last timetable side by side would say that 5 became 61.
+    other = await _take_back_without_a_time(world, 5)
+    assert (other.status_code, other.json()["removed"]) == (200, False)
+    assert (await world.board())[61]["checkIns"] == 1
+    mine = await _take_back_without_a_time(world, 1)
+    assert (mine.status_code, mine.json()["removed"]) == (200, True)
+    assert (await world.board())[61]["checkIns"] == 0
+
+
+async def test_a_cancelled_run_stands_in_for_its_own_bus_after_two_new_timetables(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(world, TWIN)
+    run = await world.run(1)
+    assert (await world.step(run, "stop", 1)).status_code == 200
+    assert (await _cancel(world, 1)).status_code == 200
+    await _publish_draft(world, db_async, SECOND_TWIN_CHANGED, 51, TUESDAY)
+    clock["now"] += timedelta(minutes=1)
+    await _publish_draft(world, db_async, FIRST_TWIN_CHANGED, 53, TUESDAY)
+
+    # Bus 62, the second one, runs; the cancelled run takes the place of 61.
+    board = await world.board()
+    assert set(board) == {1, 62}
+    assert (board[1]["runId"], board[62]["status"]) == (run, "scheduled")
+
+
+async def test_an_undo_that_names_a_trip_of_a_draft_is_refused(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(
+        world,
+        """
+        INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+          service_calendar_id, direction, depart_seconds) VALUES
+          (41, 51, 1, 1, 1, 'inbound', 39600);
+        """,
+    )
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1)).status_code == 200
+    assert (await _take_back_without_a_time(world, 41)).status_code == 409
+    assert (await world.board())[1]["checkIns"] == 1
+
+
+async def test_an_undo_that_fits_no_bus_for_certain_is_refused(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(world, TWIN)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    await _publish_draft(world, db_async, TWINS_CHANGED, 51, TUESDAY)
+    assert (await world.check_in(41)).status_code == 200
+    assert (await _take_back_without_a_time(world, 1)).status_code == 409
+    assert (await world.board())[41]["checkIns"] == 1
+
+
+@pytest.mark.parametrize("ended", [False, True])
+async def test_a_mark_is_read_with_its_own_key_while_another_takes_its_place(
+    world: World,
+    clock: dict[str, datetime],
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    ended: bool,
+) -> None:
+    async def press(step: str, key: str) -> None:
+        response = await world.client.post(
+            f"{ME}/run-steps",
+            json={
+                "runId": run,
+                "step": step,
+                "stopSequence": None if ended else 1,
+                "stopId": None if ended else 1,
+                "deviceTime": clock["now"].isoformat(),
+            },
+            headers=headers_for(world.driver) | {"Idempotency-Key": key},
+        )
+        assert response.json()["applied"] is True, response.text
+
+    run = await world.run(1)
+    clock["now"] = at(f"{TUESDAY}T11:00")
+    await press("end" if ended else "stop", "mark-one")
+    seen = {
+        "mark-one": at(f"{TUESDAY}T11:00"),
+        "mark-two": at(f"{TUESDAY}T11:02"),
+    }
+
+    async with world.transport() as session, async_session_factory() as main:
+        execute = session.execute
+        table = "FROM runs" if ended else "FROM run_stop_arrivals"
+        replaced = False
+
+        async def between(statement: Any, *args: Any, **kwargs: Any) -> Any:
+            """The driver takes the mark back and makes another, right after it is read."""
+            nonlocal replaced
+            result = await execute(statement, *args, **kwargs)
+            if not replaced and table in str(statement):
+                replaced = True
+                clock["now"] = at(f"{TUESDAY}T11:02")
+                await press("reopen" if ended else "undo", "back")
+                await press("end" if ended else "stop", "mark-two")
+            return result
+
+        monkeypatch.setattr(session, "execute", between)
+        [item] = [
+            service._view(item)
+            for item in await service._day_runs(
+                session, main, date.fromisoformat(TUESDAY)
+            )
+            if item.run and item.run.id == run
+        ]
+    assert replaced
+    key = item.reopenKey if ended else item.undoStopKey
+    made = item.endedPressedAt if ended else item.stops[0].reachedAt
+    assert key is not None
+    assert made == seen[key]
 
 
 async def test_a_rider_takes_a_check_in_back_for_a_short_time(
@@ -1266,6 +1788,7 @@ async def test_a_rider_takes_a_check_in_back_for_a_short_time(
     clock["now"] = at(f"{TUESDAY}T10:45")
     first = await world.check_in(1)
     assert instant(first.json()["undoUntil"]) == at(f"{TUESDAY}T10:50")
+    assert first.json()["runId"] == (await world.board())[1]["runId"]
     assert (await take_back(world.plain)).status_code == 403
     assert (await take_back(world.rider)).json()["removed"] is True
     assert (await take_back(world.rider)).json()["removed"] is False
@@ -1432,6 +1955,35 @@ async def test_a_rider_saves_one_stop_with_its_direction(
     assert refused.status_code == 403
 
 
+async def test_a_stop_with_only_a_bus_home_is_no_stop_to_the_airport(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(
+        world, "DELETE FROM timetable_stop_times WHERE trip_id = 1 AND stop_id = 3"
+    )
+    rider = headers_for(world.rider)
+
+    async def save(direction: str) -> httpx.Response:
+        return await world.client.put(
+            f"{ME}/saved-stop",
+            json={"stopId": 3, "direction": direction},
+            headers=rider,
+        )
+
+    assert (await save("outbound")).status_code == 200
+    assert (await save("inbound")).status_code == 404
+    kept = (await world.client.get(f"{ME}/saved-stop", headers=rider)).json()
+    assert (kept["stopId"], kept["direction"]) == (3, "outbound")
+
+    board = await world.client.get(
+        f"{ME}/stops/3/next-bus", params={"direction": "inbound"}, headers=rider
+    )
+    assert board.status_code == 200
+    assert (board.json()["buses"], board.json()["firstBusTomorrow"]) == ([], None)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1, 3)).status_code == 404
+
+
 async def test_the_stop_list_and_all_times_of_a_stop(world: World) -> None:
     client = world.client
     rider = headers_for(world.rider)
@@ -1543,27 +2095,139 @@ async def test_one_driver_for_several_days(world: World) -> None:
     assert (some["assigned"], some["skipped"]) == (["2026-03-16"], [])
 
 
-async def test_old_check_ins_are_deleted_only_when_switched_on(
+async def test_after_90_days_the_trip_stays_without_the_people(
     world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(database, "create_session", world.transport)
-    clock["now"] = at(f"{TUESDAY}T10:45")
-    assert (await world.check_in(1)).status_code == 200
+    # The same two people on two days, and a second rider on the first.
+    for day in (TUESDAY, TOMORROW):
+        clock["now"] = at(f"{day}T10:45")
+        run = await world.run(1, day)
+        assert (await world.step(run, "stop", 1)).status_code == 200
+        for rider in (world.rider, world.other_rider):
+            sent = await world.check_in(1, 2, day=day, user=rider)
+            assert sent.status_code == 200, sent.text
+    people = {world.driver.id, world.rider.id, world.other_rider.id}
 
-    async def kept() -> int:
+    async def rows(table: str, person: str, day: str) -> list[dict[str, Any]]:
+        """What is stored about the run of that day, the person apart."""
         async with world.transport() as session:
-            return len((await session.execute(text("SELECT 1 FROM check_ins"))).all())
+            found = await session.execute(
+                text(
+                    f"SELECT {table}.* FROM {table} JOIN runs ON "  # noqa: S608
+                    f"runs.id = {table}.run_id WHERE service_date = '{day}' "
+                    f"ORDER BY {person}"
+                )
+            )
+            return [dict(row) for row in found.mappings()]
 
-    # 90 days after 10 March is 8 June: that day it is still kept.
+    async def named(day: str) -> set[uuid.UUID]:
+        async with world.transport() as session:
+            driver = await session.scalar(
+                text("SELECT driver_user_id FROM runs WHERE service_date = :day"),
+                {"day": date.fromisoformat(day)},
+            )
+        return people & {
+            driver,
+            *(r["rider_user_id"] for r in await rows("check_ins", "stop_id", day)),
+            *(r["actor_user_id"] for r in await rows("run_steps", "run_id", day)),
+        }
+
+    before = await world.board(TUESDAY)
+    [mark] = await rows("run_steps", "run_id", TUESDAY)
+
+    # 90 days after 10 March is 8 June: that day the names are still there. The day
+    # changes in Grenada, four hours after it does in UTC.
     clock["now"] = at("2026-06-09T04:20")
-    assert await jobs.purge_check_ins({}) == 0
-    assert await kept() == 1
-    monkeypatch.setattr(transport_settings, "CHECK_IN_PURGE_ENABLED", True)
-    clock["now"] = at("2026-06-08T04:20")
-    assert await jobs.purge_check_ins({}) == 0
+    assert await jobs.remove_people({}) == 0
+    assert await named(TUESDAY) == people
+    monkeypatch.setattr(transport_settings, "PEOPLE_REMOVAL_ENABLED", True)
+    clock["now"] = at("2026-06-08T23:30")
+    assert await jobs.remove_people({}) == 0
     clock["now"] = at("2026-06-09T04:20")
-    assert await jobs.purge_check_ins({}) == 1
-    assert await kept() == 0
+    assert await jobs.remove_people({}) == 3
+    # A second night finds nothing left to do.
+    assert await jobs.remove_people({}) == 0
+
+    assert await named(TUESDAY) == set()
+    assert await named(TOMORROW) == people
+    check_ins = await rows("check_ins", "stop_id", TUESDAY)
+    # Every ride has a stand-in of its own, so two rides do not show one person.
+    assert len({row["rider_user_id"] for row in check_ins}) == 2
+    assert [row["stop_id"] for row in check_ins] == [2, 2]
+    assert {row["checked_in_at"] for row in check_ins} == {at(f"{TUESDAY}T10:45")}
+    [kept] = await rows("run_steps", "run_id", TUESDAY)
+    gone = {"actor_user_id", "person_removed_at"}
+    assert {k: v for k, v in kept.items() if k not in gone} == {
+        k: v for k, v in mark.items() if k not in gone
+    }
+    after = await world.board(TUESDAY)
+    assert (after[1]["checkIns"], after[1]["driverUserId"]) == (2, None)
+    for same in ("runId", "status", "startedAt", "stops"):
+        assert after[1][same] == before[1][same]
+
+    # The next day's run is old now too: nothing ties its people to the day before.
+    clock["now"] = at("2026-06-10T04:20")
+    assert await jobs.remove_people({}) == 3
+    assert await named(TOMORROW) == set()
+    riders = [
+        row["rider_user_id"]
+        for day in (TUESDAY, TOMORROW)
+        for row in await rows("check_ins", "stop_id", day)
+    ]
+    drivers = [
+        row["actor_user_id"]
+        for day in (TUESDAY, TOMORROW)
+        for row in await rows("run_steps", "run_id", day)
+    ]
+    assert (len(riders), len(drivers)) == (4, 2)
+    assert len({*riders, *drivers}) == 6
+
+
+async def test_an_old_run_without_its_driver_stays_on_the_board_of_its_day(
+    world: World,
+    db_async: AsyncSession,
+    clock: dict[str, datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(database, "create_session", world.transport)
+    monkeypatch.setattr(transport_settings, "PEOPLE_REMOVAL_ENABLED", True)
+    run = await world.run(2)
+    # Due when the new timetable, which has no such bus, came out.
+    clock["now"] = at(f"{TUESDAY}T16:04")
+    await _publish_correction(world, db_async, TUESDAY)
+    before = await world.board(TUESDAY)
+    assert before[2]["runId"] == run
+
+    clock["now"] = at("2026-06-09T04:20")
+    await jobs.remove_people({})
+    after = await world.board(TUESDAY)
+    assert set(after) == set(before)
+    assert (after[2]["runId"], after[2]["driverUserId"]) == (run, None)
+
+
+async def test_what_was_taken_back_is_forgotten_after_a_day(
+    world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(database, "create_session", world.transport)
+    clock["now"] = at(f"{TUESDAY}T10:46")
+    undone = await world.client.post(
+        f"{ME}/check-in-undos",
+        json={
+            "tripId": 1,
+            "serviceDate": TUESDAY,
+            "pressedAt": f"{TUESDAY}T10:45:00-04:00",
+        },
+        headers=headers_for(world.rider),
+    )
+    assert undone.status_code == 200, undone.text
+    clock["now"] = at(f"{TOMORROW}T10:46")
+    assert await jobs.purge_check_in_undos({}) == 0
+    # The rider takes nothing back again; the record goes all the same.
+    clock["now"] = at(f"{TOMORROW}T10:47")
+    assert await jobs.purge_check_in_undos({}) == 1
+    async with world.transport() as session:
+        assert (await session.scalars(select(CheckInUndo))).all() == []
 
 
 async def test_riders_see_the_time_the_driver_pressed_when_it_is_believable(

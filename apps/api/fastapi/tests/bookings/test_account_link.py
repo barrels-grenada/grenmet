@@ -11,14 +11,14 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.auth import service as auth_service
 from src.auth.models import User
 from src.auth.schemas import UserUpdateMe
-from src.bookings import public
+from src.bookings import public, reminders
 from src.bookings.config import bookings_settings
 from src.bookings.models import Booking, BookingStatus
 from src.contacts import service as contacts_service
@@ -162,7 +162,11 @@ async def test_a_contact_linked_to_another_account_is_not_relinked(
 
 
 async def _book_in(
-    client: httpx.AsyncClient, studio: Studio, account: User, slot: int
+    client: httpx.AsyncClient,
+    studio: Studio,
+    account: User,
+    slot: int,
+    **typed: object,
 ) -> str:
     """A booking by ``account`` under its own verified address."""
     resp = await _signed_in_book(
@@ -171,6 +175,7 @@ async def _book_in(
         headers_for(account),
         slot=slot,
         customer_email=account.email,
+        **typed,
     )
     assert resp.status_code == 201, resp.text
     return str(resp.json()["booking"]["id"])
@@ -1151,3 +1156,118 @@ async def test_a_merge_keeps_the_deleted_accounts_handle(
         db_async, owner, keep.id, drop_id, organisation_id=studio.org_id
     )
     assert merged.former_user_id == ada_id
+
+
+async def _erase_everywhere(client: httpx.AsyncClient, db: AsyncSession, user: User):
+    """The person deletes the account and asks the businesses to erase their details."""
+    gone = await client.request(
+        "DELETE",
+        "/api/v1/auth/users/me",
+        headers=await _fresh_sign_in_headers(db, user),
+        json={"erase_business_contacts": True},
+    )
+    assert gone.status_code == 200, gone.text
+
+
+@pytest.mark.parametrize("leaves", ["first", "second"])
+async def test_each_account_is_reached_by_its_own_erasure(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, leaves: str
+) -> None:
+    """Two people book at one business, one after the other. Each lists their own booking,
+    and when one of them asks for erasure, the other one's booking stays. The first one's
+    erasure leaves the second one's mail; the second one's clears all mail to the address,
+    also what was written before."""
+    studio = await _studio(db_async, async_client)
+    email = f"desk-{uuid.uuid4().hex[:6]}@example.com"
+    people: dict[str, User] = {}
+    bookings: dict[str, uuid.UUID] = {}
+    first = people["first"] = await make_user(db_async, email=email)
+    bookings["first"] = uuid.UUID(
+        await _book_in(async_client, studio, first, 0, customer_name="First Person")
+    )
+    new_email = f"moved-{uuid.uuid4().hex[:6]}@example.com"
+    await auth_service.update_user_me(
+        session=db_async,
+        current_user=first,
+        user_in=UserUpdateMe(
+            email=new_email, email_code=await code_for(db_async, first.id, new_email)
+        ),
+    )
+    await db_async.commit()
+    second = people["second"] = await make_user(db_async, email=email)
+    bookings["second"] = uuid.UUID(
+        await _book_in(async_client, studio, second, 1, customer_name="Second Person")
+    )
+    listed = await async_client.get(f"{API}/me/bookings", headers=headers_for(second))
+    assert [row["id"] for row in listed.json()["data"]] == [str(bookings["second"])]
+
+    async def mails() -> dict[str, bool]:
+        """Whether the business's mail about each booking still names the address."""
+        rows = await db_async.execute(
+            select(Outbox.dedupe_key, Outbox.payload).where(
+                Outbox.dedupe_key.like("booking-received:%")
+                | Outbox.dedupe_key.like("booking-confirmation:%")
+            )
+        )
+        found = rows.all()
+        return {
+            who: any(
+                str(booking_id) in key and email in str(payload)
+                for key, payload in found
+            )
+            for who, booking_id in bookings.items()
+        }
+
+    assert await mails() == {"first": True, "second": True}
+    await _erase_everywhere(async_client, db_async, people[leaves])
+    db_async.expire_all()
+
+    stays = "second" if leaves == "first" else "first"
+    names = {
+        who: (await db_async.get_one(Booking, booking_id)).booked_name
+        for who, booking_id in bookings.items()
+    }
+    assert names == {leaves: None, stays: f"{stays.capitalize()} Person"}
+    assert await mails() == {"first": False, "second": leaves == "first"}
+
+
+async def test_nothing_is_written_to_an_earlier_address(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """A contact can keep an address to read that belongs to another contact now."""
+    studio = await _studio(db_async, async_client)
+    email = f"desk-{uuid.uuid4().hex[:6]}@example.com"
+    account = await make_user(db_async, email=email)
+    booking_id = await _book_in(async_client, studio, account, 0)
+    contact = await _contact_for(db_async, studio.org_id, email)
+    seen = await async_client.get(
+        f"{API}/org/bookings/{booking_id}", headers=studio.headers
+    )
+    assert seen.json()["customer"]["gets_mail"] is True
+    contact.email_hash = contact.email_variant_hash = None
+    await db_async.commit()
+    booking = await db_async.get_one(Booking, uuid.UUID(booking_id))
+    before = await db_async.scalar(select(func.count()).select_from(Outbox))
+
+    reminded = await reminders.enqueue_due_reminders(
+        db_async,
+        now=booking.starts_at - timedelta(hours=1),
+        organisation_id=studio.org_id,
+    )
+    cancelled = await async_client.post(
+        f"{API}/org/bookings/{booking_id}/cancel",
+        headers=studio.headers,
+        json={"reason": "Closed that day"},
+    )
+
+    assert reminded == 0
+    assert cancelled.status_code == 200, cancelled.text
+    # Studio shows the address and learns that no mail went there.
+    customer = cancelled.json()["customer"]
+    assert (customer["email"], customer["gets_mail"]) == (email, False)
+    managed = await public.load_by_id(db_async, booking.id, studio.org_id)
+    assert public.build_mail(managed).customer_email is None
+    rows = await db_async.scalars(
+        select(Outbox.payload).order_by(Outbox.created_at).offset(before or 0)
+    )
+    assert email not in str(rows.all())

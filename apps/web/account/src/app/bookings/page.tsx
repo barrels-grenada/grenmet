@@ -127,6 +127,7 @@ export default async function MyBookingsPage({
         <Link className={textLinkClass} href="/bookings/claim">
           Claim your past bookings
         </Link>
+        . If a booking is missing here, open it with the link in its email.
       </p>
 
       <section aria-labelledby="list-heading" className="min-w-0 space-y-4">

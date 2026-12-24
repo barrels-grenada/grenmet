@@ -1264,13 +1264,6 @@ async def delete_user(
     )
     for after in after_access_ends:
         await after()
-    # The delivery log and queued mail keep the address (#1629). Runs before
-    # _anonymise_fields replaces the address, and uses the same placeholder token.
-    await address_log.clear_address(
-        session,
-        email=user.email,
-        placeholder=placeholders.placeholder_email(token),
-    )
     # Mailing lists and invitations addressed to the person go too (owner
     # decision 29 Nov 2026). Local imports: both modules import auth.
     from src.organisations import members as organisation_members
@@ -1287,6 +1280,14 @@ async def delete_user(
         session, invitation_ids=erased_invitations, email=user.email
     )
     await superuser_invitation.erase_open_to(session, email=user.email)
+    # The delivery log and queued mail keep the address (#1629). Runs after the lists and
+    # invitations, so the mail of one that was erased goes with it, and before
+    # _anonymise_fields replaces the address; the same placeholder token.
+    await address_log.clear_address(
+        session,
+        email=user.email,
+        placeholder=placeholders.placeholder_email(token),
+    )
     # One last notice to the address (#1629). Queued after the log was cleared so the
     # clearing does not erase it; its log row is written under the placeholder and
     # the outbox clears its payload once sent, so it leaves no copy of the address.

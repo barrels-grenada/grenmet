@@ -10,6 +10,7 @@ from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
     name="rewards_gamification",
+    personal_data="src.rewards_gamification.personal_data:about",
     mounts=(
         Mount(
             "rewards_gamification.gamification",

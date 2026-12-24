@@ -16,9 +16,13 @@ DOMAIN = Domain(
         for what in ("started", "stop.reached", "ended")
     ),
     jobs=(
-        # Check-in retention; does nothing until switched on.
+        # Takes the people out of old runs; does nothing until switched on.
         WorkerJob(
-            "src.transport.jobs:purge_check_ins", cron={"hour": {4}, "minute": {20}}
+            "src.transport.jobs:remove_people", cron={"hour": {4}, "minute": {20}}
+        ),
+        WorkerJob(
+            "src.transport.jobs:purge_check_in_undos",
+            cron={"hour": {4}, "minute": {25}},
         ),
     ),
     # Deletes the person's saved stop and check-ins.

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, model_validator
 
+from src.idempotency import MAX_KEY_LENGTH
 from src.models import BaseModel, UtcDateTime
 from src.transport.models import (
     RunStatus,
@@ -81,9 +82,15 @@ class RunView(BaseModel):
     undoStopSequence: int | None = Field(
         description="The stop mark that step undo can still take back."
     )
+    undoStopKey: str | None = Field(
+        description="The Idempotency-Key of that stop mark, for correctsKey."
+    )
     undoStopUntil: UtcDateTime | None
     reopenUntil: UtcDateTime | None = Field(
         description="Until when step reopen can open this ended run again."
+    )
+    reopenKey: str | None = Field(
+        description="The Idempotency-Key of the end that reopen would take back."
     )
     stops: list[RunStopView]
 
@@ -132,6 +139,15 @@ class RunStepInput(BaseModel):
     deviceTime: AwareDatetime = Field(
         description="The phone's time of the mark, kept as evidence only."
     )
+    correctsKey: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=MAX_KEY_LENGTH,
+        description=(
+            "Only with step undo or reopen: the Idempotency-Key of the mark it takes "
+            "back. When another mark has taken its place, nothing changes."
+        ),
+    )
 
     @model_validator(mode="after")
     def _stop_names_a_sequence(self) -> RunStepInput:
@@ -140,6 +156,9 @@ class RunStepInput(BaseModel):
             raise ValueError("stopSequence goes with step stop or undo, and only then")
         if (self.stopId is None) != (self.stopSequence is None):
             raise ValueError("stopId and stopSequence go together")
+        corrects = self.step in (RunStepKind.UNDO, RunStepKind.REOPEN)
+        if self.correctsKey is not None and not corrects:
+            raise ValueError("correctsKey goes with step undo or reopen only")
         return self
 
 
@@ -201,6 +220,7 @@ class CheckInInput(BaseModel):
 
 
 class CheckInView(BaseModel):
+    runId: int = Field(description="Stays the same when a new timetable moves the run.")
     tripId: int
     serviceDate: date
     stopId: int
@@ -209,6 +229,7 @@ class CheckInView(BaseModel):
 
 
 class CancelledBus(BaseModel):
+    runId: int = Field(description="The run of a check-in on this bus.")
     tripId: int
     serviceDate: date
     routeNumber: int

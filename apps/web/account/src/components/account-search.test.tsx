@@ -21,6 +21,14 @@ describe("searchAccount", () => {
     expect(searchAccount("zzzz")).toEqual([]);
   });
 
+  it('finds the download of your data for "download" and "data", above the delete page', () => {
+    expect(searchAccount("download").map((e) => e.href)).toEqual([
+      "/your-data",
+    ]);
+    const data = searchAccount("data").map((e) => e.href);
+    expect(data.slice(0, 2)).toEqual(["/your-data", "/delete-account"]);
+  });
+
   it("finds the photo, the details and the theme on their new pages (#2476)", () => {
     const hrefFor = (query: string, title: string) =>
       searchAccount(query).find((entry) => entry.title === title)?.href;

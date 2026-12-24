@@ -36,6 +36,10 @@ scoped: the airport authority is one organisation like any other.
   UTC): members subscribe per log; the notifications module delivers it (event
   `opslog.daily_summary`); private entries are never counted or quoted;
   suspended organisations and people without the read key get nothing.
+- **Category follows** (`category_follow.py`): `category_follower` records each
+  member's choice. The outbox sends `opslog.category_entry` after commit for
+  new entries only. It checks the read key again and skips private entries
+  and the author. Following a category covers its subcategories.
 - **Shift handover** (`handover.py`, #1875): the log has no shifts, so the person
   handing over states the period. An open item is an entry marked for follow-up
   (`follow_up_*` columns) and not yet closed; a handover copies the log's open
@@ -73,7 +77,7 @@ scoped: the airport authority is one organisation like any other.
   for an earlier week counts for that week.
 - Routes of these three: `report_router.py`; bodies: `report_schemas.py`; migration
   `2027-01-14_opslog_daily_report.py`.
-- **Not built yet** (issue #1875): category notifications and structured logs.
+- **Not built yet** (issue #1875): structured logs.
 
 Keyword search (`q`) is an unindexed `ILIKE` within one log; fine at airport volumes,
 add a trigram index if a log grows large.

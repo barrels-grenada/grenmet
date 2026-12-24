@@ -96,7 +96,7 @@ export type BookingPublicDetail = {
    */
   payment?: BookingPaymentSummary | null;
   /**
-   * @description Where a guest can create a free account or sign in, so this booking is listed under My bookings. Null once the booking's contact is linked to an account.
+   * @description Where a guest can create a free account or sign in, so this booking can be listed under My bookings. Null once the booking's contact is linked to an account.
    */
   account_invite_url?: string | null;
   /**

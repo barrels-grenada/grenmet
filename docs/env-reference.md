@@ -373,12 +373,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TELEMETRY_REDIS_URL` | api: operational_metrics | no | no | `"redis://localhost:6379/0"` |
 | `TELEMETRY_WORKER_HEARTBEAT_URL` | api: operational_metrics | yes | no | hidden (secret) |
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
-| `TRANSPORT_CHECK_IN_PURGE_ENABLED` | api: transport | no | no | `false` |
-| `TRANSPORT_CHECK_IN_RETENTION_DAYS` | api: transport | no | no | `90` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
 | `TRANSPORT_LATE_START_MINUTES` | api: transport | no | no | `10` |
 | `TRANSPORT_OFFICE_PHONE` | api: transport | no | no | unset |
+| `TRANSPORT_PEOPLE_REMOVAL_ENABLED` | api: transport | no | no | `false` |
+| `TRANSPORT_PEOPLE_RETENTION_DAYS` | api: transport | no | no | `90` |
 | `TRANSPORT_UNDO_MINUTES` | api: transport | no | no | `5` |
 | `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash, hr, ops | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |

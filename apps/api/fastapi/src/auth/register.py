@@ -10,6 +10,7 @@ from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="auth",
+    personal_data="src.auth.personal_account:about",
     mounts=(
         Mount("auth.login", "src.auth.routers.login:router"),
         Mount("auth.users", "src.auth.routers.users:router"),

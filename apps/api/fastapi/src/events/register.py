@@ -8,6 +8,7 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="events",
+    personal_data="src.events.personal_data:about",
     mounts=(
         Mount("events.events", "src.events.router:router"),
         Mount("events.moderation", "src.events.moderation_router:router"),

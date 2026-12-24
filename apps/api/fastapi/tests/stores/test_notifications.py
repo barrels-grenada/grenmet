@@ -336,7 +336,7 @@ async def test_a_requisition_and_the_deletion_of_whoever_asked_take_turns(
     assert ABOUT_DELETED in left
 
 
-@pytest.mark.parametrize("change", ["edit", "send", "cancel"])
+@pytest.mark.parametrize("change", ["file", "edit", "send", "cancel"])
 async def test_a_change_of_a_requisition_that_waited_for_the_deletion_is_refused(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
@@ -364,7 +364,11 @@ async def test_a_change_of_a_requisition_that_waited_for_the_deletion_is_refused
         await hold(session, *user_ids)
 
     monkeypatch.setattr(grants, "hold_accounts", deleted_meanwhile)
-    if change == "edit":
+    if change == "file":
+        late = await async_client.post(
+            f"{API}/requisitions", headers=auth(requester), json={"lines": lines}
+        )
+    elif change == "edit":
         late = await async_client.patch(
             url, headers=auth(requester), json={"lines": lines, "purpose": "Too late"}
         )
@@ -378,6 +382,8 @@ async def test_a_change_of_a_requisition_that_waited_for_the_deletion_is_refused
         Requisition, uuid.UUID(draft.json()["id"]), populate_existing=True
     )
     assert (saved.status, saved.purpose) == (RequisitionStatus.DRAFT, None)
+    count = await db_async.scalar(select(func.count()).select_from(Requisition))
+    assert count == 1
 
 
 @pytest.mark.parametrize("signed_up_with", ["nothing", "the address"])

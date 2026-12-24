@@ -1,5 +1,9 @@
+import type { SentFields } from "@/lib/sent-fields";
+
 export interface ShiftExchangeState {
   message: string;
+  /** What a refused exchange sent, so the page shows it again. */
+  sent?: SentFields;
   status: "idle" | "done" | "error";
 }
 

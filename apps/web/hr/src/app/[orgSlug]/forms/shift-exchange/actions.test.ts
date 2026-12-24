@@ -151,7 +151,9 @@ describe("fileShiftExchangeAction", () => {
       ],
     ];
     for (const [values, message] of cases) {
-      expect(await fileShiftExchangeAction("gaa", IDLE, form(values))).toEqual({
+      expect(
+        await fileShiftExchangeAction("gaa", IDLE, form(values))
+      ).toMatchObject({
         status: "error",
         message,
       });
@@ -166,7 +168,7 @@ describe("fileShiftExchangeAction", () => {
       IDLE,
       form({ ...VALID, counterpart_user_id: STRANGER })
     );
-    expect(state).toEqual({
+    expect(state).toMatchObject({
       status: "error",
       message: "Choose a colleague from your own department.",
     });
@@ -216,9 +218,18 @@ describe("fileShiftExchangeAction", () => {
       reason: "refused",
       message: "Your colleague does not work that shift",
     });
-    expect(await fileShiftExchangeAction("gaa", IDLE, form(VALID))).toEqual({
+    expect(
+      await fileShiftExchangeAction("gaa", IDLE, form(VALID))
+    ).toMatchObject({
       status: "error",
       message: "Your colleague does not work that shift",
+      sent: {
+        counterpart_user_id: COLLEAGUE,
+        source_date: "2026-12-20",
+        source_shift_code: "D",
+        target_date: "2026-12-22",
+        target_shift_code: "N",
+      },
     });
     vi.mocked(submitShiftExchange).mockResolvedValue({
       ok: false,

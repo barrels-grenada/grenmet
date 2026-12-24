@@ -13,10 +13,21 @@ import { submitAbsenteeReport } from "@/lib/hr-absentee-report";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";
 
 const NO_ACCESS = "You cannot file an absentee report in this organisation.";
 const TRY_AGAIN = "We could not send your absentee report just now. Try again.";
+const KEPT = [
+  "contact_attempted",
+  "contact_method",
+  "end_time",
+  "expected_shift_code",
+  "notes",
+  "reason",
+  "report_date",
+  "start_time",
+] as const;
 
 function text(data: FormData, key: string): string {
   const value = data.get(key);
@@ -36,17 +47,9 @@ export async function fileAbsenteeReportAction(
   data: FormData
 ): Promise<AbsenteeReportState> {
   const state = await fileReport(orgSlug, data);
-  if (state.status !== "error") {
-    return state;
-  }
-  // With scripts off the page is drawn again: it must not go back to today.
-  return {
-    ...state,
-    submitted: {
-      day: text(data, "report_date"),
-      shift: text(data, "expected_shift_code"),
-    },
-  };
+  return state.status === "error"
+    ? { ...state, sent: sentFields(data, KEPT) }
+    : state;
 }
 
 async function fileReport(

@@ -87,6 +87,7 @@ export function AbsenteeReportForm({
   }
 
   const message = problem ?? (state.status === "error" ? state.message : "");
+  const sent = state.sent ?? {};
 
   return (
     <form
@@ -103,8 +104,8 @@ export function AbsenteeReportForm({
         dayLabel="Day of the absence"
         dayName="report_date"
         id={id}
-        initialDay={state.submitted?.day || today}
-        initialShift={state.submitted?.shift}
+        initialDay={sent.report_date || today}
+        initialShift={sent.expected_shift_code}
         maxLength={SHIFT_CODE_MAX_LENGTH}
         shiftLabel="Shift you were due to work (optional)"
         shiftName="expected_shift_code"
@@ -114,8 +115,10 @@ export function AbsenteeReportForm({
         Reason
         <select
           className={FIELD_CLASS}
-          defaultValue=""
+          defaultValue={sent.reason ?? ""}
           id={`${id}-reason`}
+          // React does not move a select to a new default; a new one starts there.
+          key={sent.reason}
           name="reason"
           required
         >
@@ -130,11 +133,21 @@ export function AbsenteeReportForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1" htmlFor={`${id}-start`}>
           Absent from (optional)
-          <Input id={`${id}-start`} name="start_time" type="time" />
+          <Input
+            defaultValue={sent.start_time}
+            id={`${id}-start`}
+            name="start_time"
+            type="time"
+          />
         </label>
         <label className="grid gap-1" htmlFor={`${id}-end`}>
           Until (optional)
-          <Input id={`${id}-end`} name="end_time" type="time" />
+          <Input
+            defaultValue={sent.end_time}
+            id={`${id}-end`}
+            name="end_time"
+            type="time"
+          />
         </label>
       </div>
       <label className="grid gap-1" htmlFor={`${id}-notes`}>
@@ -142,6 +155,7 @@ export function AbsenteeReportForm({
         <textarea
           aria-describedby={`${id}-notes-hint`}
           className={`${FIELD_CLASS} py-2`}
+          defaultValue={sent.notes}
           id={`${id}-notes`}
           maxLength={ABSENTEE_NOTES_MAX_LENGTH}
           name="notes"
@@ -163,6 +177,7 @@ export function AbsenteeReportForm({
         >
           <input
             className="size-4"
+            defaultChecked={sent.contact_attempted === "on"}
             id={`${id}-contacted`}
             name="contact_attempted"
             type="checkbox"
@@ -172,6 +187,7 @@ export function AbsenteeReportForm({
         <label className="grid gap-1" htmlFor={`${id}-method`}>
           How (optional)
           <Input
+            defaultValue={sent.contact_method}
             id={`${id}-method`}
             maxLength={CONTACT_METHOD_MAX_LENGTH}
             name="contact_method"

@@ -193,12 +193,18 @@ describe("fileAbsenteeReportAction", () => {
       await fileAbsenteeReportAction(
         "gaa",
         IDLE,
-        form({ ...VALID, expected_shift_code: "N" })
+        form({ ...VALID, expected_shift_code: "N", start_time: "08:00" })
       )
     ).toEqual({
       status: "error",
       message: "A note is required for this reason",
-      submitted: { day: "2026-12-15", shift: "N" },
+      // Never the signature: the person agrees to sign again.
+      sent: {
+        expected_shift_code: "N",
+        reason: "UNCERTIFIED_SICK",
+        report_date: "2026-12-15",
+        start_time: "08:00",
+      },
     });
     vi.mocked(submitAbsenteeReport).mockResolvedValue({
       ok: false,

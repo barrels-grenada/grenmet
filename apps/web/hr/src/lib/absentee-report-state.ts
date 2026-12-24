@@ -1,11 +1,12 @@
 import type { AbsenceReason } from "@barrelsgd/api-client";
 import { absenceReasonSchema } from "@barrelsgd/api-client";
+import type { SentFields } from "@/lib/sent-fields";
 
 export interface AbsenteeReportState {
   message: string;
+  /** What a refused report sent, so the page shows it again. */
+  sent?: SentFields;
   status: "idle" | "done" | "error";
-  /** The day and shift of a refused report, so the page shows them again. */
-  submitted?: { day: string; shift: string };
 }
 
 export const ABSENTEE_REPORT_IDLE: AbsenteeReportState = {

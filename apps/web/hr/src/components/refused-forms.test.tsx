@@ -1,0 +1,116 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fileAbsenteeReportAction } from "@/app/[orgSlug]/forms/absentee/actions";
+import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
+import { sentFields } from "@/lib/sent-fields";
+import { AbsenteeReportForm } from "./absentee-report-form";
+import { ShiftExchangeForm } from "./shift-exchange-form";
+
+vi.mock("@/app/[orgSlug]/forms/absentee/actions", () => ({
+  fileAbsenteeReportAction: vi.fn(),
+}));
+vi.mock("@/app/[orgSlug]/forms/shift-exchange/actions", () => ({
+  fileShiftExchangeAction: vi.fn(),
+}));
+
+const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
+const SHARED = {
+  departmentName: "Forecasting",
+  orgSlug: "gaa",
+  shifts: { byDay: {}, end: "2027-02-22", start: "2026-11-24" },
+  signature: {
+    imageDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    state: "saved" as const,
+    version: "55555555-5555-4555-8555-555555555555",
+  },
+};
+
+function refuse(_org: string, _previous: unknown, data: FormData) {
+  return Promise.resolve({
+    message: "Refused.",
+    sent: sentFields(
+      data,
+      [...data.keys()].filter((name) => !name.startsWith("sign"))
+    ),
+    status: "error" as const,
+  });
+}
+
+function fill(values: Record<string, string>) {
+  for (const [label, value] of Object.entries(values)) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+}
+
+/** Send twice: the second time the fields start from what was kept. */
+async function sendTwice(button: string) {
+  for (let turn = 0; turn < 2; turn += 1) {
+    const form = screen.getByRole("button", { name: button }).closest("form");
+    await act(async () => form && fireEvent.submit(form));
+  }
+  expect(screen.getByRole("alert")).toHaveTextContent("Refused.");
+}
+
+function expectKept(values: Record<string, string>) {
+  for (const [label, value] of Object.entries(values)) {
+    expect(screen.getByLabelText(label)).toHaveValue(value);
+  }
+}
+
+beforeEach(() => {
+  vi.mocked(fileAbsenteeReportAction).mockImplementation(refuse);
+  vi.mocked(fileShiftExchangeAction).mockImplementation(refuse);
+});
+
+describe("a refused form", () => {
+  it("keeps the absentee report but asks to sign again", async () => {
+    render(<AbsenteeReportForm {...SHARED} today="2026-12-24" />);
+    const values = {
+      "Absent from (optional)": "08:00",
+      "Day of the absence": "2026-12-20",
+      "How (optional)": "Phone",
+      Notes: "Called at six",
+      Reason: "OTHER",
+      "Shift you were due to work (optional)": "D",
+      "Until (optional)": "12:00",
+    };
+    fill(values);
+    fireEvent.click(screen.getByLabelText("I contacted my supervisor"));
+    const sign = screen.getAllByRole("checkbox").at(-1) as HTMLInputElement;
+    fireEvent.click(sign);
+    await sendTwice("Sign and send absentee report");
+    expectKept(values);
+    expect(screen.getByLabelText("I contacted my supervisor")).toBeChecked();
+    expect(sign).not.toBeChecked();
+  });
+
+  it("keeps the shift exchange", async () => {
+    render(
+      <ShiftExchangeForm
+        {...SHARED}
+        colleagues={[{ name: "Ana Colleague", userId: COLLEAGUE }]}
+      />
+    );
+    const values = {
+      "Reason (optional)": "Family event",
+      "Swap with": COLLEAGUE,
+    };
+    fill(values);
+    const pairs = [
+      ["Day", ["2026-12-20", "2026-12-22"]],
+      ["Shift code", ["D", "N"]],
+    ] as const;
+    for (const [label, wanted] of pairs) {
+      for (const [index, input] of screen.getAllByLabelText(label).entries()) {
+        fireEvent.change(input, { target: { value: wanted[index] } });
+      }
+    }
+    await sendTwice("Sign and send shift exchange");
+    expectKept(values);
+    for (const [label, wanted] of pairs) {
+      for (const [index, input] of screen.getAllByLabelText(label).entries()) {
+        expect(input).toHaveValue(wanted[index]);
+      }
+    }
+  });
+});

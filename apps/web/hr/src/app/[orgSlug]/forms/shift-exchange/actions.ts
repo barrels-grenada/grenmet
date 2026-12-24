@@ -7,6 +7,7 @@ import type { ShiftExchangeFields } from "@/lib/hr-shift-exchange";
 import { submitShiftExchange } from "@/lib/hr-shift-exchange";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";
 import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
@@ -17,6 +18,14 @@ import {
 
 const NO_ACCESS = "You cannot file a shift exchange in this organisation.";
 const TRY_AGAIN = "We could not send your shift exchange just now. Try again.";
+const KEPT = [
+  "counterpart_user_id",
+  "reason",
+  "source_date",
+  "source_shift_code",
+  "target_date",
+  "target_shift_code",
+] as const;
 
 type ExchangeInput = Omit<
   ShiftExchangeFields,
@@ -96,6 +105,16 @@ function readSignature(
 export async function fileShiftExchangeAction(
   orgSlug: string,
   _previous: ShiftExchangeState,
+  data: FormData
+): Promise<ShiftExchangeState> {
+  const state = await fileExchange(orgSlug, data);
+  return state.status === "error"
+    ? { ...state, sent: sentFields(data, KEPT) }
+    : state;
+}
+
+async function fileExchange(
+  orgSlug: string,
   data: FormData
 ): Promise<ShiftExchangeState> {
   const session = await requireSession(`/${orgSlug}/forms/shift-exchange`);

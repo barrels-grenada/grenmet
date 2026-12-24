@@ -84,6 +84,7 @@ export function ShiftExchangeForm({
   }
 
   const message = problem ?? (state.status === "error" ? state.message : "");
+  const sent = state.sent ?? {};
 
   if (colleagues.length === 0) {
     return (
@@ -108,8 +109,10 @@ export function ShiftExchangeForm({
         Swap with
         <select
           className={FIELD_CLASS}
-          defaultValue=""
+          defaultValue={sent.counterpart_user_id ?? ""}
           id={`${id}-colleague`}
+          // React does not move a select to a new default; a new one starts there.
+          key={sent.counterpart_user_id}
           name="counterpart_user_id"
           required
         >
@@ -127,6 +130,8 @@ export function ShiftExchangeForm({
           dayLabel="Day"
           dayName="source_date"
           id={`${id}-source`}
+          initialDay={sent.source_date}
+          initialShift={sent.source_shift_code}
           maxLength={SHIFT_CODE_MAX_LENGTH}
           required
           shiftLabel="Shift code"
@@ -141,6 +146,7 @@ export function ShiftExchangeForm({
         <label className="grid gap-1" htmlFor={`${id}-target-date`}>
           Day
           <Input
+            defaultValue={sent.target_date}
             id={`${id}-target-date`}
             name="target_date"
             required
@@ -150,6 +156,7 @@ export function ShiftExchangeForm({
         <label className="grid gap-1" htmlFor={`${id}-target-shift`}>
           Shift code
           <Input
+            defaultValue={sent.target_shift_code}
             id={`${id}-target-shift`}
             maxLength={SHIFT_CODE_MAX_LENGTH}
             name="target_shift_code"
@@ -161,6 +168,7 @@ export function ShiftExchangeForm({
         Reason (optional)
         <textarea
           className={`${FIELD_CLASS} py-2`}
+          defaultValue={sent.reason}
           id={`${id}-reason`}
           maxLength={SHIFT_EXCHANGE_REASON_MAX_LENGTH}
           name="reason"

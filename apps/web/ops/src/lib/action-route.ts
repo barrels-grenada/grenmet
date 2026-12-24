@@ -19,6 +19,7 @@ import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
 const AFTER_PATH = /[?#]/u;
+const TOO_LONG = "That was too long to send.";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 const STATUS: Record<ActionResult["kind"], number> = {
@@ -36,6 +37,83 @@ export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
   return SIGNED_OUT_REASON;
+}
+
+export interface Refusal {
+  message: string;
+  /** What the record says now, when somebody else changed it. */
+  now?: { label: string; text: string }[];
+  /** What was posted; null when it was too long to read. */
+  raw: unknown;
+  status: number;
+}
+
+function nowOf(result: ActionResult): Refusal["now"] {
+  return result.kind === "conflict" ? result.again?.now : undefined;
+}
+
+/** The session of a same-origin post by a signed-in person, or the refusal. */
+async function admit(request: Request) {
+  if (!isSameOrigin(request.headers)) {
+    return NextResponse.json(
+      { error: "forbidden" },
+      { headers: NO_STORE, status: 403 }
+    );
+  }
+  const session = await getSession();
+  if (!session) {
+    if (!wantsJson(request)) return signInAfterPost(request);
+    return NextResponse.json(
+      { error: "signed-out" },
+      { headers: NO_STORE, status: 401 }
+    );
+  }
+  return session;
+}
+
+async function validateAndRun<S extends z.ZodType>(
+  schema: S,
+  raw: unknown,
+  run: (input: z.output<S>) => Promise<ActionResult>
+): Promise<{ invalid: boolean; result: ActionResult; status: number }> {
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message ?? "Check the form.";
+    return { invalid: true, result: { kind: "failed", message }, status: 422 };
+  }
+  const result = await run(parsed.data);
+  return { invalid: false, result, status: STATUS[result.kind] };
+}
+
+/** The page a script opens next: the one the action named, or, for a form that
+ * answers its own refusals, the page a plain post would have opened. */
+function scriptTarget(result: ActionResult, page: string, always: boolean) {
+  if (always) return page;
+  return result.kind === "ok" ? result.to : undefined;
+}
+
+/** The answer to a script. With `to` it also names the page to open next. */
+function answerJson(
+  request: Request,
+  form: FormKind,
+  result: ActionResult,
+  status: number,
+  to?: string
+) {
+  const next = result.kind === "ok" ? to : undefined;
+  const answer = NextResponse.json(
+    {
+      kind: result.kind,
+      message: messageOf(result),
+      ...(result.kind === "conflict" && result.again
+        ? { again: result.again }
+        : {}),
+      ...(next ? { to: next } : {}),
+    },
+    { headers: NO_STORE, status }
+  );
+  if (next) setFlash(answer, request, "ok", form, next);
+  return answer;
 }
 
 /**
@@ -57,51 +135,54 @@ export async function handleAction<S extends z.ZodType>(
   /** Where a plain form post returns to (already encoded); the Now view by default. */
   back?: string,
   /** Set to what the form is about to keep a refused plain post's fields. */
-  keep?: string
+  keep?: string,
+  /**
+   * For long or sensitive text: a refused plain post is answered in place, with
+   * the reason and what was typed, instead of a redirect that loses it. A done
+   * JSON post then also gets the flash cookie, for the page it opens next.
+   */
+  answerRefused?: (refusal: Refusal) => NextResponse
 ) {
-  if (!isSameOrigin(request.headers)) {
-    return NextResponse.json(
-      { error: "forbidden" },
-      { headers: NO_STORE, status: 403 }
-    );
-  }
-  const session = await getSession();
+  const session = await admit(request);
+  if (session instanceof NextResponse) return session;
   const json = wantsJson(request);
-  if (!session) {
-    if (!json) return signInAfterPost(request);
-    return NextResponse.json(
-      { error: "signed-out" },
-      { headers: NO_STORE, status: 401 }
-    );
-  }
   const { org } = await params;
   let raw: unknown;
   try {
     raw = await readBody(request);
   } catch (error) {
     if (!(error instanceof BodyTooLargeError)) throw error;
+    if (answerRefused && !json) {
+      return answerRefused({ message: TOO_LONG, raw: null, status: 413 });
+    }
     return tooLarge(request, org, form, json, back);
   }
-  const parsed = schema.safeParse(raw);
-  const result: ActionResult = parsed.success
-    ? await run(session.accessToken, org, parsed.data)
-    : {
-        kind: "failed",
-        message: parsed.error.issues[0]?.message ?? "Check the form.",
-      };
-  const invalid = !parsed.success;
-  const to = result.kind === "ok" ? result.to : undefined;
+  const { invalid, result, status } = await validateAndRun(
+    schema,
+    raw,
+    (input) => run(session.accessToken, org, input)
+  );
+  const page =
+    (result.kind === "ok" && result.to) ||
+    back ||
+    `/${encodeURIComponent(org)}`;
   if (json) {
-    return NextResponse.json(
-      { kind: result.kind, message: messageOf(result), to },
-      { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
-    );
+    const to = scriptTarget(result, page, Boolean(answerRefused));
+    return answerJson(request, form, result, status, to);
+  }
+  if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
+    return answerRefused({
+      message: messageOf(result),
+      now: nowOf(result),
+      raw,
+      status,
+    });
   }
   const response = answerForm(
     request,
     form,
     invalid ? { kind: "invalid" } : result,
-    to ?? back ?? `/${encodeURIComponent(org)}`
+    page
   );
   if (keep !== undefined) {
     keepDraft(response, request, raw, {
@@ -174,7 +255,7 @@ function tooLarge(
 ) {
   if (json) {
     return NextResponse.json(
-      { kind: "failed", message: "That was too long to send." },
+      { kind: "failed", message: TOO_LONG },
       { headers: NO_STORE, status: 413 }
     );
   }
@@ -193,6 +274,22 @@ function isSecure(request: Request): boolean {
   );
 }
 
+function setFlash(
+  response: NextResponse,
+  request: Request,
+  code: string,
+  form: FormKind,
+  path: string
+) {
+  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
+    httpOnly: true,
+    maxAge: FLASH_MAX_AGE,
+    path,
+    sameSite: "lax",
+    secure: isSecure(request),
+  });
+}
+
 /** 303 back to the page the form is on; the outcome rides in a flash cookie, not the address. */
 function redirectBack(
   request: Request,
@@ -202,13 +299,7 @@ function redirectBack(
 ) {
   const target = new URL(back, getRequestOrigin(request.headers));
   const response = NextResponse.redirect(target, 303);
-  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
-    httpOnly: true,
-    maxAge: FLASH_MAX_AGE,
-    path: target.pathname,
-    sameSite: "lax",
-    secure: isSecure(request),
-  });
+  setFlash(response, request, code, form, target.pathname);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

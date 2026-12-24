@@ -1,6 +1,7 @@
 import "server-only";
 
 import type {
+  CaseRiskGridPublic,
   IncidentCheckUpdate,
   IncidentDetail,
   IncidentNoteCreate,
@@ -38,6 +39,14 @@ import {
 } from "@/lib/api";
 import { findMembership } from "@/lib/organisations";
 
+export interface Again {
+  /** The risk grid as it is now, when that is what changed. */
+  grid?: CaseRiskGridPublic;
+  now?: { label: string; text: string }[];
+  /** The print of what `now` says: sent with the form, it allows the save. */
+  seen?: string;
+}
+
 export type ActionResult =
   /** `to` is the page to show next, when it is not the form's own (encoded). */
   | { kind: "ok"; message: string; to?: string }
@@ -45,7 +54,8 @@ export type ActionResult =
   | { kind: "signed-out" }
   | { kind: "not-found" }
   | { kind: "forbidden"; message: string }
-  | { kind: "conflict"; message: string }
+  /** `again` helps the person decide: what the record says now, and how to save over it. */
+  | { again?: Again; kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }
   | { kind: "failed"; message: string };
 

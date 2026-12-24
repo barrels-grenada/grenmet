@@ -79,12 +79,12 @@ async function detailOf(response: Response): Promise<string | undefined> {
 }
 
 /**
- * Server-side GET with the person's token. The shared `authApiFetch` cannot add
+ * A server-side call with the person's token. The shared `authApiFetch` cannot add
  * the `X-Barrels-Organisation` header the picture route needs, so this is the
  * one place that does.
  */
-export async function request<T>(
-  method: "GET" | "POST" | "PUT" | "PATCH",
+export async function orgRequest<T>(
+  method: "GET" | "PATCH" | "POST" | "PUT",
   path: string,
   parser: { parse: (payload: unknown) => T },
   accessToken: string,
@@ -120,7 +120,7 @@ function get<T>(
   accessToken: string,
   organisationId?: string
 ) {
-  return request("GET", path, parser, accessToken, organisationId);
+  return orgRequest("GET", path, parser, accessToken, organisationId);
 }
 
 /** The person's active organisation memberships (`GET /organisations/mine`). */
@@ -166,7 +166,7 @@ export function createLogEntry(
   logId: string,
   body: { text: string; location?: string }
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/opslog/org/logs/${safeId(logId)}/entries`,
     opsLogEntryPublicSchema,
@@ -203,7 +203,7 @@ export function createIncident(
     exercise?: boolean;
   }
 ) {
-  return request(
+  return orgRequest(
     "POST",
     "/incidents/org/incidents",
     incidentDetailSchema,
@@ -219,7 +219,7 @@ export function openIncident(
   organisationId: string,
   incidentId: string
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/incidents/org/incidents/${safeId(incidentId)}/open`,
     incidentDetailSchema,
@@ -265,7 +265,7 @@ export function createTimelineEntry(
   incidentId: string,
   body: { text: string }
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/incidents/org/incidents/${safeId(incidentId)}/timeline`,
     incidentTimelinePublicSchema,
@@ -281,7 +281,7 @@ export function closeIncident(
   organisationId: string,
   incidentId: string
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/incidents/org/incidents/${safeId(incidentId)}/close`,
     incidentDetailSchema,
@@ -330,7 +330,7 @@ export function createLogComment(
   entryId: string,
   body: { text: string }
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/opslog/org/entries/${safeId(entryId)}/comments`,
     opsLogCommentPublicSchema,
@@ -347,7 +347,7 @@ export function setLogEntryFollowUp(
   entryId: string,
   open: boolean
 ) {
-  return request(
+  return orgRequest(
     "PUT",
     `/opslog/org/entries/${safeId(entryId)}/follow-up`,
     opsLogEntryPublicSchema,
@@ -379,7 +379,7 @@ export function createHandover(
   logId: string,
   body: { period_from: string; period_to: string; note?: string }
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/opslog/org/logs/${safeId(logId)}/handovers`,
     opsLogHandoverPublicSchema,
@@ -409,7 +409,7 @@ export function acknowledgeHandover(
   organisationId: string,
   handoverId: string
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/opslog/org/handovers/${safeId(handoverId)}/acknowledge`,
     opsLogHandoverPublicSchema,
@@ -424,7 +424,7 @@ export function takeBackHandover(
   organisationId: string,
   handoverId: string
 ) {
-  return request(
+  return orgRequest(
     "POST",
     `/opslog/org/handovers/${safeId(handoverId)}/take-back`,
     opsLogHandoverPublicSchema,

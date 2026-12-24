@@ -1,8 +1,8 @@
 # Airport operations programme
 
 **Status:** Phase 1 in progress. The first API slices of `opslog`, `incidents`
-and `cases` are built (API only, no screens yet; in release tags since v1.11.0
-and v1.12.0). Phase 2 starts with the work orders API.
+and `cases` are built (the safety screens are in `apps/web/ops`; the API in release tags
+since v1.11.0 and v1.12.0). Phase 2 starts with the work orders API.  
 **Owner:** Barrels Grenada  
 **Last updated:** 2026-12-23
 

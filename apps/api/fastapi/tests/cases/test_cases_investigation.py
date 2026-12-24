@@ -178,6 +178,9 @@ async def test_draft_submit_and_approve(
         await async_client.get(f"{API}/cases/{case_id}", headers=world.h(world.officer))
     ).json()
     assert detail["investigation"]["status"] == "submitted"
+    assert detail["investigation"]["submitted_by_name"] == "Test User"
+    assert detail["investigation"]["decided_by_name"] is None
+    assert detail["investigation"]["returned_by_name"] is None
     assert detail["investigation"]["submitted_by"] == str(world.officer.id)
     assert len(detail["investigation"]["contributing_factors"]) == 2
 
@@ -189,6 +192,7 @@ async def test_draft_submit_and_approve(
     body = approved.json()
     assert body["status"] == "approved"
     assert body["decided_by"] == str(world.manager.id)
+    assert body["decided_by_name"] == "Test User"
     assert body["root_cause"] == ROOT_CAUSE
     assert body["why_steps"][1]["answer"] == "The fueller was called away"
 
@@ -216,6 +220,7 @@ async def test_return_needs_a_reason_and_sends_the_draft_back(
     assert body["status"] == "draft"
     assert body["return_reason"] == "The root cause is a symptom, not a cause"
     assert body["returned_by"] == str(world.manager.id)
+    assert body["returned_by_name"] == "Test User"
     assert body["decided_at"] is None
 
     fixed = await _write(

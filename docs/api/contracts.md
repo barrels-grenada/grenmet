@@ -4215,24 +4215,72 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
 `safety-officer` and `safety-manager`; owners and admins hold all; `safety.cases.approve`
 is no longer checked by any route, bundles still hold it).
 
+- `GET /me` needs `cases.read`. It returns `permission_keys`, the sorted keys
+  declared by the case engine for this programme that the caller holds here.
+- `GET /members` needs `cases.write`. Search active members of this organisation
+  by display name with `q`. The response has `data`, `count`, `page` and `size`
+  (100 by default, up to 1000). Each choice has `user_id`, nullable `name` (people
+  without a name to show come last) and `can_open_issues`: whether that person may
+  read this programme's cases, without naming a role or key. Use the id as
+  `owner_user_id`; a person who cannot open cases can still own an action.
+- `GET /work` needs `cases.read` and is one call for all open cases: `open_cases`,
+  `late_actions`, `waiting` (the total for the caller) and `waiting_groups` (`kind`,
+  the full `count`, and the first 20 `items` with `case_id`, `reference`, `title` and,
+  for an action, `action_id`, `action_title`, `due_date`). Kinds: `own_action` (open
+  and theirs), `returned` (their investigation sent back; needs `cases.write`),
+  `approve` (`investigation.approve`), `accept` (`risk.accept`; only when that
+  residual is the newest assessment and was made since the last reopening) and
+  `verify` (`cases.write` and `actions.verify`). Never a decision on the caller's own
+  work. A kind with nothing in it is left out.
+- To guard an edit, send the row's exact `updated_at` as `expected_updated_at`
+  in the JSON body. Keep all six fractional digits. This applies to PATCH,
+  grid PUT, case and action status, risk acceptance and investigation decisions
+  including submit. Submit and approve also accept an empty request as before.
+  Omission skips the check. Explicit null expects no stored row, for the default
+  grid or an unwritten investigation. A mismatch returns 409 with `detail` and
+  the current `updated_at` (null if absent), without saving. The comparison and the
+  write share one row lock, and every write moves `updated_at` on by at least a
+  microsecond, so of two writers with one version exactly one passes.
+  Acceptance uses the assessment's version, derived from creation then acceptance.
+  Selected factors count as an investigation edit. A case version does not cover
+  changes to its children. Stage changes still check the current records.
+- The same display-name rules as for `reported_by_name` apply to
+  `assessed_by_name`, `accepted_by_name`, `done_by_name`, `verified_by_name`, `submitted_by_name`,
+  `returned_by_name` and `decided_by_name`. Missing or hidden names are null.
 - Risk grid: `GET|PUT /risk-grid`. The default is the ICAO Doc 9859 example grid
   (`custom: false`). A custom grid has 2 to 7 levels each way and one band
   (`acceptable`, `tolerable`, `intolerable`) per cell.
 - Cases: `GET|POST /cases`, `GET|PATCH /cases/{case_id}`. References are
   `SAF-<year>-<nnnn>`. `source` names the record a case came from; it must be visible to
   the reporter (422 otherwise) and is returned with `title` and `available`.
+  Filter the list by `source_kind` and `source_id` together. List and detail
+  include `investigation_status`, `overdue_actions` (open and due before today
+  in Grenada), `next_due_date` (earliest open date, including overdue),
+  `current_risk` (`band` and `index` of the newest assessment of either kind) and
+  `reopened_at` (closing needs a residual assessment made since). Missing values are
+  null and an empty count is zero. The list is newest first; `order=urgent` puts late
+  actions first, then the highest risk now (not rated comes before acceptable), then
+  the oldest, as one order over all pages. `open_only=true` leaves closed cases out and
+  `risk` (`intolerable`, `tolerable`, `acceptable`, `none`) keeps one level.
 - Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`): reported,
   assessing, investigating, actions, monitoring, closed. Closing and reopening need
   `safety.cases.close`. Closing is 409 unless every action is verified and the latest residual
-  risk is acceptable, or tolerable and accepted; `no_risk` with a `reason` closes a
+  risk is acceptable, or tolerable and accepted, and no initial assessment above
+  acceptable is newer than it; `no_risk` with a `reason` closes a
   report with no hazard. Closed cases refuse every write (409).
 - Risk: `POST /cases/{case_id}/risk-assessments` (`kind` initial or residual,
-  `likelihood`, `severity`); `POST .../risk-assessments/{assessment_id}/acceptance`
+  `likelihood`, `severity`, optional `expected_band`: 409 with `current_band` when
+  the grid gives that square another band by now); `POST .../risk-assessments/{assessment_id}/acceptance`
   (`safety.risk.accept`, `note`; only the latest residual, only `tolerable`).
 - Corrective actions: `POST /cases/{case_id}/actions`, `PATCH .../actions/{action_id}`,
   `POST .../actions/{action_id}/status` (open, done, verified; verifying needs
-  `safety.actions.verify` and someone other than the owner). The owner is notified
-  (`cases.action_assigned`). `overdue` is true for an open action past its due date.
+  `safety.actions.verify` and someone who is neither the owner nor ever marked the
+  action done or owned it when it was, also before it was opened again: 403). While an
+  action is done or verified its title, description, owner and due date are fixed (409,
+  open it again first). `done_by` says who marked it done and `can_verify` whether the
+  caller may verify it. An action done before that was recorded has no `done_by` and is
+  opened and marked done again before anybody verifies it (409). The owner is notified
+  (`cases.action_assigned`). `overdue` is true for an open action past its due date (the date in Grenada).
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
   never writes: until the organisation first writes a factor or an investigation, the
@@ -4255,7 +4303,8 @@ is no longer checked by any route, bundles still hold it).
   `POST .../investigation/submit` (`cases.write`) needs what happened, a root cause and
   at least one why with every answer. `POST .../investigation/approve` and
   `.../return` (`reason`) need `investigation.approve`. Neither may be done by anyone who
-  created, edited (at any point) or submitted the investigation (403). `POST
+  created, edited (at any point) or submitted the investigation (403); `can_decide`
+  says whether the caller may do either now. `POST
   .../investigation/waiver` (`reason`, `investigation.approve`) records that no investigation is
   needed; it is 409 when the draft already has content, 403 for those parties, and it is
   allowed while the case is assessing or investigating. Approved and not-needed

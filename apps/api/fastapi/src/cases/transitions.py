@@ -79,11 +79,16 @@ def move_action(
     now = utc_now()
     if target is CaseActionStatus.DONE:
         action.done_at = now
+        action.done_by = actor_id
+        action.doer_ids = sorted(
+            {*(action.doer_ids or []), str(actor_id), str(action.owner_user_id)}
+        )
     elif target is CaseActionStatus.VERIFIED:
         action.verified_at = now
         action.verified_by = actor_id
     else:
         action.done_at = None
+        action.done_by = None
         action.verified_at = None
         action.verified_by = None
     action.status = target.value

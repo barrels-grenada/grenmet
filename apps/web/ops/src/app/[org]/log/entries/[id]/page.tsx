@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell";
 import { loadLogEntry } from "@/lib/actions";
 import { HANDOVER_CONFLICTS } from "@/lib/handover";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,9 @@ export default async function LogEntryPage({
   const here = `/${org}/log/entries/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
+  const safetyMenu = hasSafety(session.accessToken, org);
   const result = await loadLogEntry(session.accessToken, org, id);
+  const safety = await safetyMenu;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -47,6 +50,7 @@ export default async function LogEntryPage({
         email={session.email}
         name={session.name}
         org={org}
+        safety={safety}
         title="Ops log entry"
       >
         <FlashNotice notice={notice} />
@@ -66,6 +70,7 @@ export default async function LogEntryPage({
       email={session.email}
       name={session.name}
       org={org}
+      safety={safety}
       title={`${result.organisationName}, ops log`}
     >
       <a

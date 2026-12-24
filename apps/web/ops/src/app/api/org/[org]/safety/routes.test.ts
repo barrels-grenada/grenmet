@@ -1,0 +1,598 @@
+import type { CaseDetail } from "@barrelsgd/api-client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const getSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session", () => ({ getSession }));
+
+import { seenPrint } from "@/lib/safety/seen";
+import {
+  AT,
+  aGrid,
+  anAction,
+  anInvestigation,
+  anIssue,
+  aRisk,
+  LATER,
+  ME,
+  OTHER,
+} from "@/test/safety-fixtures";
+import { POST as change } from "./[programme]/[id]/[change]/route";
+import { POST as report } from "./new/route";
+
+const ORIGIN = "https://ops.barrels.gd";
+const PAGE = "/gaa/safety/safety/cas_1";
+const at = "2026-12-20T12:00:00Z";
+const incident = {
+  id: "inc_1",
+  reference: "INC-1",
+  status: "open",
+  title: "Debris",
+  summary: null,
+  category_id: null,
+  location: null,
+  exercise: false,
+  reported_by: OTHER,
+  reported_by_name: null,
+  occurred_at: at,
+  opened_at: at,
+  closed_at: null,
+  closed_by: null,
+  created_at: at,
+  updated_at: at,
+  checks: [],
+  timeline: [],
+  notes: [],
+};
+
+let grid: ReturnType<typeof aGrid>;
+let issue: CaseDetail;
+/** The writes that reached FastAPI: method, path and body. */
+let writes: { body: unknown; call: string }[];
+let answer: (call: string) => Response;
+
+beforeEach(() => {
+  grid = aGrid();
+  issue = anIssue();
+  writes = [];
+  answer = () => Response.json(issue);
+  getSession.mockResolvedValue({ accessToken: "tok", userId: ME });
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname.replace("/api/v1", "");
+    if (path === "/organisations/mine") {
+      return Response.json([
+        {
+          joined_at: at,
+          membership_id: "m1",
+          organisation: {
+            id: "org-1",
+            kind: "client",
+            name: "Test Airport",
+            slug: "gaa",
+            status: "active",
+          },
+          role: "member",
+          status: "active",
+        },
+      ]);
+    }
+    if (path.startsWith("/incidents/")) return Response.json(incident);
+    if (path.endsWith("/risk-grid")) return Response.json(grid);
+    if (init.method === "GET") return Response.json(issue);
+    const call = `${init.method} ${path}`;
+    writes.push({
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      call,
+    });
+    return answer(call);
+  });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+function request(path: string, body: Record<string, string>, json = false) {
+  return new Request(`${ORIGIN}/api/org/gaa/safety/${path}`, {
+    body: json ? JSON.stringify(body) : new URLSearchParams(body),
+    headers: {
+      host: "ops.barrels.gd",
+      origin: ORIGIN,
+      ...(json ? { "content-type": "application/json" } : {}),
+    },
+    method: "POST",
+  });
+}
+
+function send(
+  name: string,
+  body: Record<string, string>,
+  json = false,
+  programme = "safety"
+) {
+  return change(request(`${programme}/cas_1/${name}`, body, json), {
+    params: Promise.resolve({
+      change: name,
+      id: "cas_1",
+      org: "gaa",
+      programme,
+    }),
+  });
+}
+
+describe("the guards", () => {
+  it("refuses another origin before it asks who is there", async () => {
+    getSession.mockClear();
+    const foreign = new Request(
+      `${ORIGIN}/api/org/gaa/safety/safety/cas_1/stage`,
+      {
+        body: new URLSearchParams({ to: "assessing" }),
+        headers: { host: "ops.barrels.gd", origin: "https://cap.barrels.gd" },
+        method: "POST",
+      }
+    );
+    const response = await change(foreign, {
+      params: Promise.resolve({
+        change: "stage",
+        id: "cas_1",
+        org: "gaa",
+        programme: "safety",
+      }),
+    });
+    expect(response.status).toBe(403);
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("sends a signed-out form through sign-in, back to the issue", async () => {
+    getSession.mockResolvedValue(null);
+    const response = await send("stage", { to: "assessing" });
+    const to = new URL(response.headers.get("location") ?? "");
+    expect(to.pathname).toBe("/signin");
+    expect(to.searchParams.get("returnTo")).toBe(PAGE);
+  });
+
+  it("knows no other change and no other programme", async () => {
+    expect((await send("delete", {})).status).toBe(404);
+    const seen = seenPrint(issue, "stage");
+    const response = await send(
+      "stage",
+      { seen, to: "assessing" },
+      true,
+      "aviation-security"
+    );
+    expect(response.status).toBe(502);
+    expect(writes).toEqual([]);
+  });
+});
+
+describe("a change", () => {
+  it("goes through and returns to the issue with a fixed code", async () => {
+    const response = await send("stage", {
+      seen: seenPrint(issue, "stage"),
+      to: "assessing",
+    });
+    expect(response.status).toBe(303);
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe(PAGE);
+    expect(response.cookies.get("ops_flash")).toMatchObject({
+      path: PAGE,
+      value: "ok.issue-stage",
+    });
+    expect(writes).toEqual([
+      {
+        body: { expected_updated_at: AT, status: "assessing" },
+        call: "POST /cases/org/safety/cases/cas_1/status",
+      },
+    ]);
+  });
+
+  it("tells a script where to go and leaves the notice for that page", async () => {
+    const response = await send(
+      "stage",
+      { seen: seenPrint(issue, "stage"), to: "assessing" },
+      true
+    );
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ kind: "ok", to: PAGE });
+    expect(response.cookies.get("ops_flash")?.value).toBe("ok.issue-stage");
+  });
+
+  it("reads the grid square into likelihood and severity", async () => {
+    answer = () => Response.json(aRisk({ index: "4B" }));
+    await send("risk", {
+      kind: "initial",
+      rationale: "",
+      risk: "4B.intolerable",
+      seen: seenPrint(issue, "risk"),
+    });
+    expect(writes[0]?.body).toEqual({
+      expected_band: "intolerable",
+      kind: "initial",
+      likelihood: 4,
+      rationale: null,
+      severity: "B",
+    });
+  });
+
+  it("collects the whys in order and leaves empty pairs out", async () => {
+    issue = anIssue({
+      investigation: anInvestigation(),
+      status: "investigating",
+    });
+    answer = () => Response.json(anInvestigation());
+    await send("whys", {
+      answer1: "It was faded",
+      answer3: "No budget",
+      root_cause: "No plan",
+      seen: seenPrint(issue, "whys"),
+      why1: "Why was it missed?",
+      why2: " ",
+      why3: "Why was it faded?",
+    });
+    expect(writes[0]?.body).toEqual({
+      expected_updated_at: AT,
+      root_cause: "No plan",
+      why_steps: [
+        { answer: "It was faded", question: "Why was it missed?" },
+        { answer: "No budget", question: "Why was it faded?" },
+      ],
+    });
+  });
+
+  it("sends only the ticked factors", async () => {
+    issue = anIssue({
+      investigation: anInvestigation(),
+      status: "investigating",
+    });
+    answer = () => Response.json(anInvestigation());
+    await send("factors", {
+      factor_cfa_00000000000000ff: "on",
+      "factor_../../x": "on",
+      seen: seenPrint(issue, "factors"),
+    });
+    expect(writes[0]?.body).toEqual({
+      contributing_factor_ids: ["cfa_00000000000000ff"],
+      expected_updated_at: AT,
+    });
+  });
+
+  it("says that the note was kept when only marking as done failed", async () => {
+    issue = anIssue({ actions: [anAction()], status: "actions" });
+    answer = (call) =>
+      call.startsWith("PATCH")
+        ? Response.json(anAction())
+        : Response.json({ detail: "x" }, { status: 409 });
+    const response = await send(
+      "action-progress",
+      {
+        action: "caa_1",
+        note: "Painted",
+        seen: seenPrint(issue, "action", "caa_1"),
+        next: "done",
+      },
+      true
+    );
+    expect(response.status).toBe(207);
+    expect((await response.json()).message).toContain("note is saved");
+  });
+});
+
+describe("an action marked as done", () => {
+  it.each(["action-edit", "action-progress"])(
+    "takes no %s until it is open again",
+    async (name) => {
+      issue = anIssue({
+        actions: [anAction({ status: "done" })],
+        status: "actions",
+      });
+      const body = {
+        action: "caa_1",
+        due: "2027-01-05",
+        note: "x",
+        owner: ME,
+        seen: seenPrint(issue, "action", "caa_1"),
+        title: "Another",
+      };
+      const response = await send(name, body, true);
+      expect(response.status).toBe(409);
+      expect((await response.json()).message).toContain("marked as done");
+      expect(writes).toEqual([]);
+    }
+  );
+
+  it("does not say that marking failed when the answer never came", async () => {
+    issue = anIssue({ actions: [anAction()], status: "actions" });
+    answer = (call) => {
+      if (call.startsWith("PATCH")) return Response.json(anAction());
+      throw new TypeError("network");
+    };
+    const response = await send("action-progress", {
+      action: "caa_1",
+      next: "done",
+      note: "Painted",
+      seen: seenPrint(issue, "action", "caa_1"),
+    });
+    const html = await response.text();
+    expect(html).toContain("Only a part was saved");
+    expect(html).toContain("could not confirm whether the action");
+  });
+});
+
+describe("the version of each change", () => {
+  const working = (over: Partial<CaseDetail>) =>
+    anIssue({ status: "investigating", updated_at: LATER, ...over });
+
+  it("is null while no investigation is stored", async () => {
+    issue = working({});
+    answer = () => Response.json(anInvestigation());
+    await send("happened", { seen: seenPrint(issue, "happened") });
+    expect(writes[0]?.body).toMatchObject({ expected_updated_at: null });
+  });
+
+  it("is the one of the record that changes, not of the issue", async () => {
+    issue = working({
+      actions: [anAction()],
+      investigation: anInvestigation(),
+      risk_assessments: [aRisk()],
+    });
+    const calls: [string, Record<string, string>][] = [
+      ["approve", { seen: seenPrint(issue, "review") }],
+      [
+        "accept",
+        { assessment: "car_1", note: "x", seen: seenPrint(issue, "risk") },
+      ],
+      [
+        "action-status",
+        {
+          action: "caa_1",
+          seen: seenPrint(issue, "action", "caa_1"),
+          status: "verified",
+        },
+      ],
+    ];
+    for (const [name, body] of calls) await send(name, body);
+    expect(
+      writes.map(
+        (w) => (w.body as { expected_updated_at: string }).expected_updated_at
+      )
+    ).toEqual([AT, AT, AT]);
+  });
+
+  it("follows the note when the action is then marked as done", async () => {
+    issue = working({ actions: [anAction()] });
+    answer = () => Response.json(anAction({ updated_at: LATER }));
+    await send("action-progress", {
+      action: "caa_1",
+      next: "done",
+      note: "Painted",
+      seen: seenPrint(issue, "action", "caa_1"),
+    });
+    expect(writes.map((w) => w.body)).toEqual([
+      { expected_updated_at: AT, progress_note: "Painted" },
+      { expected_updated_at: LATER, status: "done" },
+    ]);
+  });
+});
+
+describe("two people at once", () => {
+  it("records no level the person never saw, and shows the new grid", async () => {
+    grid.cells["4B"] = "acceptable";
+    answer = () =>
+      Response.json(
+        {
+          current_band: "acceptable",
+          detail:
+            "The risk grid has changed: this square has another level now",
+        },
+        { status: 409 }
+      );
+    const response = await send(
+      "risk",
+      {
+        kind: "initial",
+        risk: "4B.intolerable",
+        seen: seenPrint(issue, "risk"),
+      },
+      true
+    );
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.message).toContain("The risk grid was changed");
+    expect(body.again.grid.cells["4B"]).toBe("acceptable");
+    expect(writes[0]?.body).toMatchObject({ expected_band: "intolerable" });
+  });
+
+  const typed = "My <b>long</b> account of the event";
+
+  it("writes nothing when the part changed since it was opened", async () => {
+    issue = anIssue({
+      investigation: anInvestigation(),
+      status: "investigating",
+    });
+    const seen = seenPrint(issue, "happened");
+    issue = anIssue({
+      investigation: anInvestigation({ what_happened: "Their words" }),
+      status: "investigating",
+    });
+    const response = await send(
+      "happened",
+      { seen, what_happened: typed },
+      true
+    );
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.message).toContain("Somebody else changed");
+    expect(body.again.now).toContainEqual({
+      label: "What happened",
+      text: "Their words",
+    });
+    expect(writes).toEqual([]);
+
+    answer = () => Response.json(anInvestigation());
+    const again = await send(
+      "happened",
+      { seen: body.again.seen, what_happened: typed },
+      true
+    );
+    expect(again.status).toBe(201);
+    expect(writes[0]?.body).toMatchObject({ what_happened: typed });
+  });
+
+  it("shows their change also when it came between our read and the write", async () => {
+    const seen = seenPrint(issue, "details");
+    answer = () => {
+      issue = anIssue({ title: "Theirs", updated_at: LATER });
+      return Response.json(
+        {
+          detail: "This record has changed. Read it again before saving.",
+          updated_at: LATER,
+        },
+        { status: 409 }
+      );
+    };
+    const response = await send("details", { seen, title: "Mine" }, true);
+    expect(response.status).toBe(409);
+    expect((await response.json()).again.now).toContainEqual({
+      label: "Short title",
+      text: "Theirs",
+    });
+    expect(writes[0]?.body).toMatchObject({ expected_updated_at: AT });
+  });
+
+  it("changes nothing in an issue that was closed meanwhile", async () => {
+    const seen = seenPrint(issue, "details");
+    issue = anIssue({ status: "closed" });
+    const response = await send("details", { seen, title: "Mine" }, true);
+    expect((await response.json()).message).toContain("This issue is closed");
+    expect(writes).toEqual([]);
+  });
+
+  it("gives the typed text back with scripts off, as text and not in a cookie", async () => {
+    issue = anIssue({ title: "Changed by them" });
+    const response = await send("details", {
+      description: typed,
+      location: "",
+      occurred: "",
+      seen: seenPrint(anIssue(), "details"),
+      title: "Mine",
+    });
+    expect(response.status).toBe(409);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("set-cookie")).toBeNull();
+    const html = await response.text();
+    expect(html).toContain("My &lt;b&gt;long&lt;/b&gt; account of the event");
+    expect(html).toContain(`href="${PAGE}"`);
+    expect(html).toContain("What the issue says now");
+    expect(html).toContain("Changed by them");
+  });
+
+  it("does not approve an investigation that is not the one on the screen", async () => {
+    issue = anIssue({
+      investigation: anInvestigation({
+        status: "submitted",
+        submitted_by: OTHER,
+      }),
+      status: "investigating",
+    });
+    const seen = seenPrint(issue, "review");
+    issue = anIssue({
+      investigation: anInvestigation({
+        root_cause: "Rewritten",
+        status: "submitted",
+        submitted_by: OTHER,
+      }),
+      status: "investigating",
+    });
+    const response = await send("approve", { seen }, true);
+    expect(response.status).toBe(409);
+    // A decision needs the whole record, so it cannot be repeated from here.
+    expect(await response.json()).not.toHaveProperty("again");
+    expect(writes).toEqual([]);
+  });
+});
+
+describe("a refusal by FastAPI", () => {
+  const accept = () =>
+    send(
+      "accept",
+      { assessment: "car_1", note: "Needed", seen: seenPrint(issue, "risk") },
+      true
+    );
+  beforeEach(() => {
+    issue = anIssue({ risk_assessments: [aRisk()] });
+  });
+
+  it.each([
+    {
+      detail: "Your role in this organisation does not allow this",
+      status: 403,
+      words: "Your role does not allow this",
+    },
+    {
+      detail:
+        "A risk is accepted by someone other than the person who assessed it",
+      status: 403,
+      words: "somebody else must accept it",
+    },
+    {
+      detail: "This risk is already accepted",
+      status: 409,
+      words: "already accepted",
+    },
+  ])("is said in plain words ($status)", async ({ detail, status, words }) => {
+    answer = () => Response.json({ detail }, { status });
+    const response = await accept();
+    expect(response.status).toBe(status);
+    expect((await response.json()).message).toContain(words);
+  });
+
+  it("never shows a reason it does not know, and does not claim to know the outcome", async () => {
+    answer = () =>
+      Response.json({ detail: "secret internals" }, { status: 409 });
+    expect((await (await accept()).json()).message).not.toContain("secret");
+    answer = () => {
+      throw new TypeError("network");
+    };
+    expect((await (await accept()).json()).message).toContain(
+      "could not confirm"
+    );
+  });
+});
+
+describe("a new issue", () => {
+  const post = (body: Record<string, string>, json = false) =>
+    report(request("new", { programme: "safety", ...body }, json), {
+      params: Promise.resolve({ org: "gaa" }),
+    });
+
+  it("opens the issue it made, in Grenada time and linked to the incident", async () => {
+    const response = await post({
+      incident: "inc_1",
+      occurred: "2026-12-23T21:05",
+      title: "Debris on the apron",
+    });
+    expect(response.status).toBe(303);
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe(PAGE);
+    expect(response.cookies.get("ops_flash")).toMatchObject({
+      path: PAGE,
+      value: "ok.issue-new",
+    });
+    expect(writes[0]?.body).toEqual({
+      description: null,
+      location: null,
+      occurred_at: "2026-12-24T01:05:00.000Z",
+      source: { id: "inc_1", kind: "incidents.incident" },
+      title: "Debris on the apron",
+    });
+  });
+
+  it("asks for a title and keeps the description", async () => {
+    const response = await post({
+      description: "Long text",
+      incident: "inc_1",
+      title: " ",
+    });
+    expect(response.status).toBe(422);
+    const html = await response.text();
+    expect(html).toContain("Give the issue a short title.");
+    expect(html).toContain('href="/gaa/safety/new?incident=inc_1"');
+    expect(html).toContain("Long text");
+    expect(writes).toEqual([]);
+  });
+});

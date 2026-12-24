@@ -41,7 +41,7 @@ A duty controller or a supervisor with the screen in the corner of their eye. So
 
 Every screen except the wall screen sits in the shared admin shell
 (`@barrelsgd/admin-kit`, ADR-0068; `docs/web/admin-kit.md`): sidebar with Now,
-Incidents and Ops log (the organisation list at `/`), top bar with the page
+Incidents, Ops log and, for people who may read it, Safety (the organisation list at `/`), top bar with the page
 title, search, theme and layout controls, and the signed-in person with sign-out
 at the foot of the sidebar. Colours stay the GMS palette.
 
@@ -102,6 +102,43 @@ at the foot of the sidebar. Colours stay the GMS palette.
 9. **Projects (`/<org>/projects`):** name, newest weekly note, and a form for this week.
 
 Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
+
+10. **Safety (`/<org>/safety`, `/new`, `/<programme>/<id>`):** the screens of the
+   `cases` module, for safety staff on a laptop and for reporters and action
+   owners on a phone. In the menu, on Now and on an incident only for a person
+   who may read safety issues.
+   - *List:* "Needs you first" (investigations that came back, my actions, then
+     the decisions I may take), then the open issues: late actions on top, then
+     the highest risk, then the oldest. FastAPI counts, orders and filters. Row:
+     title, step, risk now, number of late actions with the first date.
+     Filters: step and risk now.
+   - *Issue:* six steps, one box "What to do now", then report, risk,
+     investigation, corrective actions and closing on one page.
+   - *Risk grid:* a real table with one radio button per square. One Tab stop;
+     the arrows move the way they point. Each square is named in full
+     (likelihood, severity, level). The meaning of each level is ours only for the
+     example grid; an organisation's own grid shows its own names alone.
+   - *Two people:* each form carries a print of what the person saw. If that
+     part changed, nothing is saved and the text stays. A form with text shows
+     beside it what the issue says now, and the next save replaces that. A
+     decision (approve, accept, close) has no such second save: a link opens the
+     issue as it is now. When the risk grid changed, the form shows the new grid
+     with the chosen square kept, because a risk is saved only at the level that
+     was shown.
+     While a form saves, its fields are locked and the focus is on "Saving…".
+   - *From an incident:* the link is made, but title, place and time are copied
+     only with "Use this ...": readers of an issue may not be readers of incidents.
+   - *Failed parts:* when only "what waits for me" or the list of people cannot
+     be read, the rest of the page stays and says what is missing; it never
+     claims "nothing" then.
+   - *Rights:* a button is there only for somebody who may press it. Where a
+     decision waits for somebody else, one line says who that is. A person who
+     only reads sees one line at the top instead of "What to do now".
+   - *Dates:* "Late, was due 3 Dec 2026" or "Due 3 Dec 2026". FastAPI says what
+     is late; the page does not count days.
+   - Browser titles, addresses and logs carry no title, text or name of an issue.
+   - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
+     The Now card streams, and its waiting state is a working link.
 
 ## States
 

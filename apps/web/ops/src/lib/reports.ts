@@ -15,7 +15,7 @@ import { failure, loadFailure, membershipFor } from "@/lib/actions";
 import {
   listLogs,
   OpsApiError,
-  request,
+  orgRequest,
   safeId,
   setLogEntryFollowUp,
 } from "@/lib/api";
@@ -102,7 +102,7 @@ const REPORTS = "/opslog/org/daily-reports";
 
 export function loadReports(token: string, slug: string, skip = 0) {
   return load(token, slug, (orgId) =>
-    request(
+    orgRequest(
       "GET",
       `${REPORTS}?skip=${skip}&limit=${REPORTS_ON_PAGE}`,
       opsLogReportListSchema,
@@ -120,7 +120,7 @@ export function loadReport(
 ) {
   const query = version ? `?version=${version}` : "";
   return load(token, slug, (orgId) =>
-    request(
+    orgRequest(
       "GET",
       `${REPORTS}/${safeId(id)}${query}`,
       opsLogReportPublicSchema,
@@ -132,7 +132,7 @@ export function loadReport(
 
 export function loadDraft(token: string, slug: string, id: string) {
   return load(token, slug, (orgId) =>
-    request(
+    orgRequest(
       "GET",
       `${REPORTS}/${safeId(id)}/draft`,
       opsLogReportDraftSchema,
@@ -148,7 +148,7 @@ export function startReport(
   input: { day: string; airport: string | null }
 ) {
   return write(token, slug, REPORT_CONFLICTS.report, async (orgId) => {
-    const draft = await request(
+    const draft = await orgRequest(
       "POST",
       REPORTS,
       opsLogReportDraftSchema,
@@ -170,7 +170,7 @@ export function saveReport(
 ) {
   return write(token, slug, REPORT_CONFLICTS.report, async (orgId) => {
     const path = `${REPORTS}/${safeId(id)}`;
-    const saved = await request(
+    const saved = await orgRequest(
       "PATCH",
       path,
       opsLogReportDraftSchema,
@@ -182,7 +182,7 @@ export function saveReport(
       return { kind: "ok", message: "The report is saved." };
     }
     try {
-      await request(
+      await orgRequest(
         "POST",
         `${path}/submit`,
         opsLogReportPublicSchema,
@@ -240,7 +240,7 @@ export async function fetchReportPdf(
 /** Null when the person may not give actions to others: the forms stay away. */
 async function peopleOrNull(token: string, orgId: string) {
   try {
-    return await request(
+    return await orgRequest(
       "GET",
       "/opslog/org/people",
       opsLogPeopleSchema,
@@ -266,7 +266,7 @@ export function loadActions(
   });
   return load(token, slug, async (orgId) => {
     const [page, people, logs] = await Promise.all([
-      request(
+      orgRequest(
         "GET",
         `/opslog/org/actions?${query.toString()}`,
         opsLogActionPageSchema,
@@ -288,7 +288,7 @@ export function loadActions(
 export function addAction(token: string, slug: string, input: NewAction) {
   const { log_id, source_kind, source_id, ...body } = input;
   return write(token, slug, REPORT_CONFLICTS.action, async (orgId) => {
-    const made = await request(
+    const made = await orgRequest(
       "POST",
       `/opslog/org/logs/${safeId(log_id)}/actions`,
       opsLogActionPublicSchema,
@@ -314,7 +314,7 @@ export function changeAction(
   return write(token, slug, REPORT_CONFLICTS.action, async (orgId) => {
     const path = `/opslog/org/actions/${safeId(id)}`;
     const send = (method: "POST" | "PATCH", to: string, body?: unknown) =>
-      request(method, to, opsLogActionPublicSchema, token, orgId, body);
+      orgRequest(method, to, opsLogActionPublicSchema, token, orgId, body);
     if (input.change === "done" || input.change === "reopen") {
       await setLogEntryFollowUp(token, orgId, id, input.change === "reopen");
     } else if (input.change === "start") {
@@ -334,14 +334,14 @@ export function changeAction(
 export function loadProjects(token: string, slug: string) {
   return load(token, slug, async (orgId) => {
     const [projects, reports] = await Promise.all([
-      request(
+      orgRequest(
         "GET",
         "/opslog/org/projects",
         opsLogProjectListSchema,
         token,
         orgId
       ),
-      request(
+      orgRequest(
         "GET",
         `${REPORTS}?limit=1`,
         opsLogReportListSchema,
@@ -359,7 +359,7 @@ export function addProject(
   input: { name: string; airport: string | null }
 ) {
   return write(token, slug, REPORT_CONFLICTS.project, async (orgId) => {
-    await request(
+    await orgRequest(
       "POST",
       "/opslog/org/projects",
       opsLogProjectPublicSchema,
@@ -380,13 +380,13 @@ export function changeProject(
   return write(token, slug, REPORT_CONFLICTS.project, async (orgId) => {
     const path = `/opslog/org/projects/${safeId(id)}`;
     if (input.change === "archive") {
-      await request("PATCH", path, opsLogProjectPublicSchema, token, orgId, {
+      await orgRequest("PATCH", path, opsLogProjectPublicSchema, token, orgId, {
         archived: true,
       });
       return { kind: "ok", message: "The project left the report." };
     }
     const { change: _change, ...note } = input;
-    await request(
+    await orgRequest(
       "POST",
       `${path}/notes`,
       opsLogProjectPublicSchema,

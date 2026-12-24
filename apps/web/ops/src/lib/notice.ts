@@ -53,6 +53,20 @@ const SUBJECT = {
   close: "Incident closed.",
   comment: "Update added.",
   ...REPORT_SUBJECT,
+  // Safety (one code for each change of an issue).
+  "issue-new": "The issue is reported.",
+  "issue-stage": "The issue moved to its next step.",
+  "issue-close": "The issue is closed.",
+  "issue-reopen": "The issue is open again. Assess its risk again.",
+  "issue-details": "The issue is changed.",
+  "issue-risk": "The risk is recorded.",
+  "issue-accept": "The risk is accepted.",
+  "issue-investigation": "The investigation is saved.",
+  "issue-submit": "The investigation is sent for approval.",
+  "issue-approve": "The investigation is approved.",
+  "issue-return": "The investigation is sent back.",
+  "issue-waive": "Recorded: no investigation is needed.",
+  "issue-action": "The corrective action is saved.",
 };
 
 export type FormKind = keyof typeof SUBJECT;

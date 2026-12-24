@@ -89,7 +89,7 @@ export function proxy(request: NextRequest) {
 }
 
 const FORM_PAGE =
-  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers)\/[A-Za-z0-9_-]{1,100})?$/u;
+  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers|safety\/[a-z-]{1,40})\/[A-Za-z0-9_-]{1,100}|\/safety(?:\/new)?)?$/u;
 
 /**
  * A notice shows once: this request still carries the flash cookie, the next

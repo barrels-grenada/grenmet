@@ -319,7 +319,10 @@ async def test_the_query_that_takes_the_lock_names_the_organisation(
     finally:
         event.remove(async_engine.sync_engine, "before_cursor_execute", capture)
     assert locking
-    assert all("organisation_id" in statement for statement in locking)
+    # The column is always selected, so only the text after WHERE proves the filter.
+    for statement in locking:
+        condition = statement.split("WHERE", 1)[1]
+        assert "budget_request.organisation_id =" in condition, statement
 
 
 # --- 11. Nobody left to sign: the way out is in the words ---------------------------

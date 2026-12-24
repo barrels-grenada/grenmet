@@ -6,10 +6,10 @@
 //
 // Start the stack first (.claude/skills/verify/cap.md). It publishes Actual warnings,
 // so it refuses every API but the one scripts/verification/e2e-api.sh starts.
-import { processEnv } from "../../kit/env.ts";
 import { requireJourneyStack } from "../../kit/journey-guard.ts";
 
-const API = processEnv.E2E_API_URL ?? "http://127.0.0.1:8000/api/v1";
+// Fixed on purpose: no setting can point real warnings at another host.
+const API = "http://127.0.0.1:8000/api/v1";
 const DESK = "http://localhost:3010/desk/alerts";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

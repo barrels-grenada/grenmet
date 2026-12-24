@@ -378,7 +378,7 @@ export function mergeDev({
   if (hand.length > 0) {
     return {
       code: 1,
-      message: `merge-dev: merge left in progress, hand-written conflicts in: ${hand.join(", ")}`,
+      message: `merge-dev: merge left in progress, hand-written conflicts in: ${hand.join(", ")}. Resolve and \`git add\` them, then run merge-dev again instead of committing`,
     };
   }
   const heads = multi();

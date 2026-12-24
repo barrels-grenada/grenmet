@@ -8,13 +8,12 @@ public reads.
 ## Start it with made-up data
 
 Local Postgres and Redis run, with an empty database named `grenmet_e2e`.
-Ports 8000 and 3010 are free.
+Ports 8000 and 3010 are free. Leave the second and third command running.
 
 ```bash
-clean=(env -i HOME="$HOME" PATH="$PATH" POSTGRES_PORT=5432 POSTGRES_DB=grenmet_e2e)
-"${clean[@]}" scripts/verification/e2e-api.sh prepare
-"${clean[@]}" scripts/verification/e2e-api.sh serve              # leave running
-env -i HOME="$HOME" PATH="$PATH" pnpm --filter @barrelsgd/web-cap dev   # leave running
+env -i HOME="$HOME" PATH="$PATH" POSTGRES_PORT=5432 POSTGRES_DB=grenmet_e2e scripts/verification/e2e-api.sh prepare
+env -i HOME="$HOME" PATH="$PATH" POSTGRES_PORT=5432 POSTGRES_DB=grenmet_e2e scripts/verification/e2e-api.sh serve
+env -i HOME="$HOME" PATH="$PATH" pnpm --filter @barrelsgd/web-cap dev
 node --no-warnings tests/journeys/cap-desk/hard-cases.mjs
 ```
 
@@ -26,9 +25,14 @@ The desk needs the cookie `cap_desk_session`, which `deskContext` in
 `apps/web/cap/e2e/desk-session.ts` sets. `forecasterContext` signs in with only
 the three warning roles: use it for a change to a button, a step or a permission.
 
-Then run the journeys in the same emptied environment; they use the desk you
-started: `pnpm --filter @barrelsgd/web-cap run test:e2e`. A page that the dev server
-builds for the first time can miss its 15 seconds: run only that journey again.
+After your own walk, stop the desk you started and run the journeys, which start it
+themselves:
+
+```bash
+env -i HOME="$HOME" PATH="$PATH" pnpm --filter @barrelsgd/web-cap run test:e2e
+```
+
+A page built for the first time can miss its 15 seconds: run only that journey again.
 
 ## Try to break it
 

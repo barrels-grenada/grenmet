@@ -272,6 +272,14 @@ describe("published warnings with no part in effect", () => {
     });
   });
 
+  it("do not count an All Clear as a part in effect", () => {
+    const clear = { ...running, response_types: ["AllClear" as const] };
+    expect(marksOf([clear, later])).toEqual({
+      w: { startsAt: later.effective },
+    });
+    expect(marksOf([clear])).toEqual({});
+  });
+
   it("carry no mark while a part is in effect", () => {
     expect(marksOf([running, later])).toEqual({});
   });

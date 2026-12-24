@@ -67,11 +67,11 @@ Owner decisions, 21 Nov 2026:
 - Claim before working with `node scripts/agents/claim-issue.mjs claim <n> --as <agent>`.
   It creates the lock ref `agent-lock/<n>`, which only one claimant can win, then
   sets `agent-claimed`. Exit code 3 means someone else holds it: skip that issue.
-  Run `claim-issue.mjs release <n>` when you finish. A cloud sandbox cannot delete
+  Run `claim-issue.mjs release <n> --as <agent>` when you finish. A cloud sandbox cannot delete
   refs, so release may report that the remote refused; say so in the run record and
   carry on. The lock then stays until the issue is closed and a maintainer runs
   `pnpm agents:sweep` (it deletes the locks of closed issues), or it passes 24 hours
-  with no open PR for the issue and `claim` takes it over (it logs that it did). A lock
+  (2 once it was renewed) with no open PR for the issue and `claim` takes it over (it logs that it did). A lock
   under 24 hours, or one whose issue has an open PR (a closing reference, `#<n>` as a whole token in title or body, or an
   `agent/<n>-*` branch), is never taken over, and neither is one when `gh` cannot
   answer. Run `claim-issue.mjs beat <n> --as <agent>` after each step: a lock that

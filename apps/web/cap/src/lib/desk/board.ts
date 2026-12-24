@@ -189,9 +189,14 @@ export interface InForce {
   readonly size: number;
 }
 
-/** When the next part starts, of a warning with no part in effect; else undefined. */
+/**
+ * When the next part starts, of a warning with no part in effect; else undefined. An
+ * All Clear warns of nothing, so it is neither.
+ */
 function nextStart(alert: CapAlertPublic, now: Date): string | undefined {
-  const left = (alert.info ?? []).filter((part) => !partHasEnded(part, now));
+  const left = (alert.info ?? []).filter(
+    (part) => !partHasEnded(part, now) && partLevel(part) !== "all-clear"
+  );
   if (left.some((part) => hasStarted(part, now))) return undefined;
   return left
     .flatMap((part) => part.effective ?? [])

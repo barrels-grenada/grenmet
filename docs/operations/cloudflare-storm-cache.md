@@ -44,7 +44,7 @@ In the API rows the 8 is the most: the seconds that the read took are taken off,
 
 | Host | Path (GET) | Cache-Control |
 | --- | --- | --- |
-| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map` | with a warning: `public, max-age=8, stale-if-error=<seconds until the first warning in it ends, an hour at most>`; without one, or with only an All Clear: `public, max-age=8, stale-if-error=0`. The body says when it was written (RSS `description` and `lastBuildDate`, GeoJSON `generated_at`) |
+| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map` | with a warning: `public, max-age=8, stale-if-error=<seconds until the first warning in it ends, or for the maps begins, an hour at most>`; without one, or with only an All Clear: `public, max-age=8, stale-if-error=0`. The body says when it was written (RSS `description` and `lastBuildDate`, GeoJSON `generated_at`) |
 | api | `/api/cap/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}`, `/{identifier}.xml` | `public, max-age=8, stale-if-error=0`: they don't say when they were written, so no outage copy |
 | api | `/api/cap/event-icons` | `public, max-age=8, stale-if-error=86400` |
 | api | `/api/cap/warnings`, `/api/cap/alerts/{identifier}/attachments/{kind}` (60-second signed redirect) | `no-store` |

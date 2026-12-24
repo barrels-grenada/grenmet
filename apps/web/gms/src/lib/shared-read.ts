@@ -18,6 +18,9 @@ const FAILURE_FOR_MS = 2000;
 /** Keys can hold an identifier from the address, so the store must stay small. */
 const MAX_ENTRIES = 200;
 
+/** Answers about one warning go first: made-up identifiers never push out the rest. */
+export const ONE_WARNING = "cap:alert:";
+
 interface SharedOptions<T> {
   /** A moment (epoch ms) at which a good answer stops being true, if known. */
   changesAt?: (value: T) => number | undefined;
@@ -59,7 +62,8 @@ export async function sharedRead<T>(
   sharedAnswers.delete(key);
   sharedAnswers.set(key, entry);
   if (sharedAnswers.size > MAX_ENTRIES) {
-    const oldest = sharedAnswers.keys().next().value;
+    const keys = [...sharedAnswers.keys()];
+    const oldest = keys.find((item) => item.startsWith(ONE_WARNING)) ?? keys[0];
     if (oldest !== undefined) sharedAnswers.delete(oldest);
   }
   const forget = () => {

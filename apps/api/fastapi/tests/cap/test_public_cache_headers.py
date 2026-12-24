@@ -96,7 +96,15 @@ async def test_the_first_part_to_end_decides(db_async: AsyncSession) -> None:
         for hours in (-1, 6, 3)
     ]
     several = alert.model_copy(update={"info": parts})
-    assert edge_cache.first_expiry([several], NOW) == NOW + timedelta(hours=3)
+    ends = NOW + timedelta(hours=3)
+    assert edge_cache.first_change([several], NOW, starts=False) == ends
+
+    # The map leaves out a part that has not begun, so its copy ends there.
+    begins = NOW + timedelta(minutes=20)
+    later = parts[1].model_copy(update={"effective": begins})
+    with_later = alert.model_copy(update={"info": [*parts, later]})
+    assert edge_cache.first_change([with_later], NOW, starts=True) == begins
+    assert edge_cache.first_change([with_later], NOW, starts=False) == ends
     assert edge_cache.has_warning([several], NOW)
     assert not edge_cache.has_warning([several], NOW + timedelta(hours=6))
 

@@ -120,6 +120,25 @@ test("Ctrl+C cuts off what is under way", async () => {
   assert.ok(performance.now() - begun < 2000);
 });
 
+test("Ctrl+C also ends the opening checks", async () => {
+  const stop = new AbortController();
+  let calls = 0;
+  const result = await run({
+    fetcher: (_url, { signal }) => {
+      calls += 1;
+      setTimeout(() => stop.abort(), 50);
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      });
+    },
+    log: silent,
+    signal: stop.signal,
+  });
+  assert.equal(result.started, false);
+  assert.equal(result.stopped, "stopped by hand");
+  assert.equal(calls, 1);
+});
+
 test("it does not start behind a closed gate", async () => {
   let calls = 0;
   const result = await run({

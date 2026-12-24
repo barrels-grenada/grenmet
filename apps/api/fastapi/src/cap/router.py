@@ -1284,8 +1284,10 @@ class _KeptFeed(TypedDict):
     ends: str | None
 
 
-def _kept_feed(body: Any, alerts: list[CapAlertPublic], now: datetime) -> _KeptFeed:
-    ends = edge_cache.first_expiry(alerts, now)
+def _kept_feed(
+    body: Any, alerts: list[CapAlertPublic], now: datetime, *, starts: bool
+) -> _KeptFeed:
+    ends = edge_cache.first_change(alerts, now, starts=starts)
     return _KeptFeed(
         body=body,
         warns=edge_cache.has_warning(alerts, now),
@@ -1312,6 +1314,7 @@ async def _active_areas(session: AsyncSession) -> _KeptFeed:
         {**areas, "generated_at": f"{now.isoformat(timespec='seconds')}Z"},
         actual,
         now,
+        starts=True,
     )
     # A warning that starts later colours nothing yet, so the map would look clear.
     feed["warns"] = feed["warns"] and bool(areas["features"])
@@ -1366,7 +1369,10 @@ async def read_rss(*, session: SessionDep) -> Response:
         active = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
         entries = [*active, *cancels]
         entries.sort(key=lambda alert: alert.sent, reverse=True)
-        return _kept_feed(_rss_xml(entries[:100], written=now), active, now)
+        # Lists warnings that start later too, so a start changes nothing.
+        return _kept_feed(
+            _rss_xml(entries[:100], written=now), active, now, starts=False
+        )
 
     started = utc_now()
     feed: _KeptFeed = await cache.cached_json(

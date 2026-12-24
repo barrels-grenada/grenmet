@@ -30,12 +30,6 @@ interface StaffPage {
   path: string;
 }
 
-// The breadcrumb of these pages puts a list item inside a list item, so the
-// browser's page differs from the server's and React draws the whole page again.
-const NESTED_BREADCRUMB = {
-  fault: /^page error: Error: (?:Minified React error #418|Hydration failed)/u,
-  why: "a list item inside a list item in the breadcrumb",
-};
 // The journeys stack has no file storage, so no staff photo can be sent.
 const NO_PHOTOS = {
   fault: /^file failed: \S+\/api\/v1\/profile-images\/org\/\S+ \(503\)$/u,
@@ -76,10 +70,12 @@ const PAGES: readonly StaffPage[] = [
   { path: "/it-tickets" },
   { path: "/janitor" },
   { path: "/janitor/areas" },
-  { path: "/janitor/areas/labels", known: NESTED_BREADCRUMB },
-  { path: "/janitor/setup", known: NESTED_BREADCRUMB },
-  { path: "/janitor/shifts", known: NESTED_BREADCRUMB },
-  { path: "/janitor/staff", known: NESTED_BREADCRUMB },
+  { path: "/janitor/areas/labels" },
+  { path: "/janitor/problems" },
+  { path: "/janitor/programme" },
+  { path: "/janitor/setup" },
+  { path: "/janitor/shifts" },
+  { path: "/janitor/staff" },
   { path: "/notifications" },
   { path: "/notifications/send" },
   { path: "/profile" },

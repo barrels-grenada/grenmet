@@ -102,8 +102,11 @@ function Forecast({
 }: Readonly<Pick<BasicHomeProps, "period" | "readAt">>) {
   const source = period?.source;
   if (
-    !(period && source) ||
-    !LAND_FORECAST_KINDS.some((kind) => kind === source.kind) ||
+    !(
+      period &&
+      source &&
+      LAND_FORECAST_KINDS.some((kind) => kind === source.kind)
+    ) ||
     Date.parse(source.issued_at) > readAt ||
     Date.parse(source.published_at) > readAt ||
     Date.parse(period.valid_from) > readAt ||

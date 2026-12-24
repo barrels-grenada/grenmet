@@ -44,8 +44,8 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
       >
         <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
         <p className="text-muted-foreground" role="alert">
-          Your session may have ended or the sign-in link may have expired.
-          Try again, or contact the Grenada Meteorological Service if it keeps
+          Your session may have ended or the sign-in link may have expired. Try
+          again, or contact the Grenada Meteorological Service if it keeps
           happening.
         </p>
         <a

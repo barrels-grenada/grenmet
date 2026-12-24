@@ -15,9 +15,10 @@ class TransportConfig(BaseSettings):
     LATE_START_MINUTES: int = Field(default=10, ge=1, le=120)
     #: How long a stop mark, a check-in or the end of a run can be taken back.
     UNDO_MINUTES: int = Field(default=5, ge=1, le=60)
-    #: Delete check-ins this many days after the service date, when switched on.
-    CHECK_IN_RETENTION_DAYS: int = Field(default=90, ge=30, le=3650)
-    CHECK_IN_PURGE_ENABLED: bool = False
+    #: Remove riders and drivers from a run this many days after its service date,
+    #: when switched on. The run itself stays.
+    PEOPLE_RETENTION_DAYS: int = Field(default=90, ge=30, le=3650)
+    PEOPLE_REMOVAL_ENABLED: bool = False
     #: The number the phone apps offer to call; unset shows none.
     OFFICE_PHONE: str | None = None
 

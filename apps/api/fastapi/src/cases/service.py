@@ -54,6 +54,7 @@ from .models import (
     Programme,
     new_factor_id,
 )
+from .record_links import REPORT_KIND
 from .schemas import (
     CaseActionCreate,
     CaseActionUpdate,
@@ -242,6 +243,13 @@ async def _require_member(
     )
     if found is None:
         raise AppValidationError("The owner must be an active member")
+
+
+async def require_active_member(
+    session: AsyncSession, *, organisation_id: str, user_id: uuid.UUID
+) -> None:
+    """422 unless ``user_id`` is an active member (for owners and responsible people)."""
+    await _require_member(session, organisation_id=organisation_id, user_id=user_id)
 
 
 # --- risk grid ----------------------------------------------------------------------
@@ -555,6 +563,11 @@ async def create_case(
 ) -> Case:
     source_kind = source_id = None
     if payload.source is not None:
+        if payload.source.kind == REPORT_KIND:
+            raise AppValidationError(
+                "A report from the public form becomes an issue by sorting it. "
+                "Open the report and sort it."
+            )
         # The reporter must be able to see the record the case is raised from.
         found = await record_links.resolve(
             session,

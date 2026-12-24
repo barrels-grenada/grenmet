@@ -5,7 +5,9 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { incidentKindSchema } from "./incidentKindSchema.js";
 import { incidentPageSchema } from "./incidentPageSchema.js";
+import { incidentSeveritySchema } from "./incidentSeveritySchema.js";
 import { incidentStatusSchema } from "./incidentStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -35,6 +37,27 @@ export const incidentsListIncidentsQueryExerciseSchema = z
  */
 export const incidentsListIncidentsQueryQSchema = z
   .union([z.string().max(200), z.null().nullable()])
+  .optional();
+
+/**
+ * Kind
+ */
+export const incidentsListIncidentsQueryKindSchema = z
+  .union([incidentKindSchema, z.null().nullable()])
+  .optional();
+
+/**
+ * Severity
+ */
+export const incidentsListIncidentsQuerySeveritySchema = z
+  .union([incidentSeveritySchema, z.null().nullable()])
+  .optional();
+
+/**
+ * Report Overdue
+ */
+export const incidentsListIncidentsQueryReportOverdueSchema = z
+  .union([z.boolean(), z.null().nullable()])
   .optional();
 
 /**
@@ -119,6 +142,9 @@ export const incidentsListIncidentsQuerySchema = z.object({
   category_id: incidentsListIncidentsQueryCategoryIdSchema,
   exercise: incidentsListIncidentsQueryExerciseSchema,
   q: incidentsListIncidentsQueryQSchema,
+  kind: incidentsListIncidentsQueryKindSchema,
+  severity: incidentsListIncidentsQuerySeveritySchema,
+  report_overdue: incidentsListIncidentsQueryReportOverdueSchema,
   page: incidentsListIncidentsQueryPageSchema,
   size: incidentsListIncidentsQuerySizeSchema,
 });

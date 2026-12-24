@@ -111,6 +111,8 @@ class Purpose:
     #: once saw. ``None`` keeps the organisation-member rule (Events and Bookings).
     read_key: str | None = None
     write_key: str | None = None
+    #: Stored by the server itself: no member may upload it through the routes.
+    server_only: bool = False
     #: Sign-in apps (``auth.apps`` keys) whose app-scoped tokens may also upload this
     #: purpose, for a product whose phone app signs in under its own key: the cleaner
     #: signs in to ``janitor`` and uploads for the ``janitorial`` product. Empty means
@@ -166,6 +168,7 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="workorders.orders.read",
+        write_key="workorders.photos.attach",
     ),
     "tenancy-document": Purpose(
         app="tenancies",
@@ -184,6 +187,18 @@ PURPOSES: dict[str, Purpose] = {
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="incidents.incidents.read",
     ),
+    # A photo sent with a report without sign-in (ADR-0069 decision 9, #1878): stored by
+    # the server after the form passed its checks, owned by the organisation, private
+    # and read only by holders of the report-reading key. Metadata is stripped.
+    "safety-report-photo": Purpose(
+        app="safety",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="safety.reports.read",
+        server_only=True,
+    ),
     "inspection-photo": Purpose(
         app="inspections",
         max_bytes=10 * 1024 * 1024,
@@ -191,6 +206,7 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="inspections.findings.read",
+        write_key="inspections.findings.write",
     ),
     # Janitor photo proof (#2892): a cleaner's photo belongs to the contractor's
     # organisation, which must hold the janitorial product. Private, metadata stripped.
@@ -273,6 +289,8 @@ def validate_request(body: UploadRequest) -> Purpose:
         auth_apps.is_registered(body.app) or body.app in entitlements.PRODUCTS
     ):
         raise UploadRejectedError("That purpose does not belong to this app")
+    if purpose.server_only:
+        raise UploadRejectedError("Files for that purpose cannot be uploaded here")
     if body.content_type not in IMAGE_TYPES:
         raise UploadRejectedError("Only JPEG, PNG and WebP images are accepted")
     if body.size_bytes > purpose.max_bytes:

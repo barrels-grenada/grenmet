@@ -11,7 +11,9 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { IncidentKind } from "../models/IncidentKind.js";
 import type { IncidentPage } from "../models/IncidentPage.js";
+import type { IncidentSeverity } from "../models/IncidentSeverity.js";
 import type { IncidentStatus } from "../models/IncidentStatus.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -26,7 +28,7 @@ type IncidentsListIncidentsResponses = {
 
 /**
  * `GET /api/v1/incidents/org/incidents`
- * @description Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out.
+ * @description Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise).
  * @summary List incidents
  */
 export function incidentsListIncidents<ThrowOnError extends boolean = true>(
@@ -39,6 +41,9 @@ export function incidentsListIncidents<ThrowOnError extends boolean = true>(
         category_id?: string | null;
         exercise?: boolean | null;
         q?: string | null;
+        kind?: IncidentKind | null;
+        severity?: IncidentSeverity | null;
+        report_overdue?: boolean | null;
         page?: number;
         size?: number;
       };

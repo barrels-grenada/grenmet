@@ -3,6 +3,7 @@ import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { CodeField } from "@/components/code-field";
 import { primaryButtonClass, textLinkClass } from "@/components/form-styles";
 import { readQueryParam } from "@/lib/return-to";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 import { linkSignInAction } from "./actions";
 
 export const metadata: Metadata = {
@@ -41,7 +42,7 @@ export default async function CodeLinkPage({
           link works only once.
         </AuthHeading>
         <p className="text-sm">
-          <a className={textLinkClass} href="/">
+          <a className={textLinkClass} href={SIGN_IN_HREF}>
             Start again on this device
           </a>
         </p>

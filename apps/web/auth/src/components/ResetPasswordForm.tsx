@@ -8,6 +8,7 @@ import { initialResetPasswordState } from "@/app/actions-types";
 import { CodeField } from "@/components/code-field";
 import { errorBoxClass, primaryButtonClass } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 
 interface ResetPasswordFormProps {
   token: string;
@@ -37,7 +38,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             Sign in with an emailed code.
           </p>
         </div>
-        <Link className={cn(primaryButtonClass, "block")} href="/">
+        <Link className={cn(primaryButtonClass, "block")} href={SIGN_IN_HREF}>
           Sign in
         </Link>
       </div>

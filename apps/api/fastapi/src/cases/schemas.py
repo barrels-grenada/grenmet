@@ -9,6 +9,7 @@ from pydantic import Field, PlainSerializer, field_validator
 
 from src.models import BaseModel, TextInput, UtcDateTime
 
+from .hazard_schemas import LinkedHazardPublic
 from .models import (
     CaseActionStatus,
     CaseRiskBand,
@@ -497,3 +498,5 @@ class CaseDetail(CasePublic):
     risk_assessments: list[CaseRiskAssessmentPublic]
     actions: list[CaseActionPublic]
     investigation: InvestigationPublic | None = None
+    #: The hazards linked to this case; null when the reader may not read hazards.
+    hazards: list[LinkedHazardPublic] | None = None

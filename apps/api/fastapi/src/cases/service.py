@@ -964,7 +964,7 @@ async def update_action(
             await _require_member(
                 session, organisation_id=organisation_id, user_id=payload.owner_user_id
             )
-            action.owner_user_id = payload.owner_user_id
+            transitions.change_owner(action, payload.owner_user_id)
             new_owner = True
     action.updated_at = _next_version(action.updated_at)
     await session.flush()
@@ -974,8 +974,8 @@ async def update_action(
 
 
 def _did_the_work(action: CaseAction, actor_id: uuid.UUID) -> bool:
-    """The present owner, and whoever ever marked the action done or owned it then,
-    may not verify it, however often it was opened again or handed on."""
+    """The owner, every earlier owner and whoever ever marked the action done may not
+    verify it, however often it was opened again or handed on."""
     return actor_id == action.owner_user_id or str(actor_id) in set(action.doer_ids)
 
 

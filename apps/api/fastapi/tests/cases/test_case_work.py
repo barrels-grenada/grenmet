@@ -165,6 +165,22 @@ async def test_who_did_the_work_never_checks_it_by_any_way_round(
     ).status_code == 200
 
 
+async def test_an_action_with_two_owners(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    # Handed on while still open.
+    path = await _action(async_client, world, case_id, world.manager)
+    assert (await _give(async_client, world, path, world.officer)).status_code == 200
+    done = await _mark(async_client, world, world.officer, path, "done")
+    assert done.status_code == 200, done.text
+    refused = await _mark(async_client, world, world.manager, path, "verified")
+    assert refused.status_code == 403, refused.text
+    checked = await _mark(async_client, world, world.owner, path, "verified")
+    assert checked.status_code == 200, checked.text
+
+
 async def test_done_without_a_recorded_person_is_opened_again_first(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

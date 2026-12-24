@@ -69,6 +69,12 @@ def move_case(
     case.status = target.value
 
 
+def change_owner(action: CaseAction, owner_id: uuid.UUID) -> None:
+    """``doer_ids`` keeps every owner."""
+    action.doer_ids = sorted({*(action.doer_ids or []), str(action.owner_user_id)})
+    action.owner_user_id = owner_id
+
+
 def move_action(
     action: CaseAction, target: CaseActionStatus, *, actor_id: uuid.UUID
 ) -> None:

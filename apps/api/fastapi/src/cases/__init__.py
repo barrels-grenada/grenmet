@@ -27,8 +27,8 @@ superuser bypass.
   (``reopened_at``) the residual risk must be assessed again. Closing and reopening need ``<programme>.cases.close``; verifying an action needs ``<programme>.actions.verify``; closed cases are locked.
 - Status moves go through ``transitions.py`` (case, action and investigation tables).
 - Corrective actions: an owner (active member), a due date, open to done to
-  verified; the owner is notified (``cases.action_assigned``). Whoever is the owner,
-  or ever marked it done or owned it then (``doer_ids``, kept when it is opened
+  verified; the owner is notified (``cases.action_assigned``). Whoever is or
+  was the owner, or ever marked it done (``doer_ids``, kept when it is opened
   again), may not verify it. What the checker checks is fixed while it is done.
 - Versions: every change takes an optional ``expected_updated_at``. Lock the case,
   then its child, compare before any write (``_check_version``) and set

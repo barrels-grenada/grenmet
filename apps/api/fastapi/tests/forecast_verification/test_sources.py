@@ -434,10 +434,24 @@ async def test_a_low_that_can_be_of_the_night_before_leaves_the_day_open(
     assert await _lows() == (None, None)
 
 
+async def test_a_whole_day_waits_for_the_report_of_the_next_morning(
+    register: AsyncSession,
+) -> None:
+    await _reading(register, at(10, 12), s3_min_temp="241")
+    await _hours(register, at(10, 13), 23, at(11, 0))
+    assert await _lows() == (Decimal("24.1"), None)
+    await _reading(register, at(11, 12), s3_min_temp="250")
+    # As low as at 08:00: it can be that of the night before.
+    await _reading(register, at(11, 0), s3_min_temp="241")
+    assert await _lows() == (Decimal("24.1"), Decimal("25.0"))
+
+
 async def test_a_day_with_too_few_hours_has_no_minimum(register: AsyncSession) -> None:
     await _reading(register, at(10, 12), s3_min_temp="241")
     await _reading(register, at(11, 12), s3_min_temp="238")
     await _hours(register, at(10, 13), 17)
+    # Stored early beside the reading of the hour itself: still one hour.
+    await _reading(register, at(10, 17, 55), air_temp="270")
     assert await _lows() == (Decimal("24.1"), None)
     await _reading(register, at(11, 8), air_temp="270")
     assert await _lows() == (Decimal("24.1"), Decimal("23.8"))

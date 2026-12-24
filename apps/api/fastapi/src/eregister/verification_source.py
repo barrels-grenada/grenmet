@@ -118,6 +118,8 @@ class _Day:
     #: Hourly temperatures of the night that ends on the day, and of the 24 hours from 07:00.
     night_air: list[float] = field(default_factory=list)
     day_air: list[float] = field(default_factory=list)
+    #: The hours that ``day_air`` tells of: two readings of one hour are one.
+    day_hours: set[int] = field(default_factory=set)
     rain: list[float] = field(default_factory=list)
     #: Hour to its wind: direction (none when calm or variable), knots.
     winds: dict[int, tuple[int | None, int]] = field(default_factory=dict)
@@ -142,7 +144,7 @@ def _night_low(night: _Day) -> float | None:
 
 def _day_low(seen: _Day, following: _Day) -> float | None:
     """The lowest from 07:00 to 07:00; ``None`` when the readings cannot tell."""
-    if following.morning_low is None or len(seen.day_air) < DAY_HOURS_MIN:
+    if following.morning_low is None or len(seen.day_hours) < DAY_HOURS_MIN:
         return None
     lowest = min([following.morning_low, *seen.day_air])
     later = min(seen.later_lows, default=lowest)
@@ -234,6 +236,7 @@ def _add_temperatures(
     if air is None:
         return
     from_seven.day_air.append(air)
+    from_seven.day_hours.add(hour.hour)
     if hour.hour >= NIGHT_FROM:
         days[hour.date() + timedelta(days=1)].night_air.append(air)
     elif hour.hour <= NIGHT_TO:

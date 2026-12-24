@@ -122,7 +122,9 @@ afternoon. The hourly temperatures of the day count too, and so do the minima re
 at 20:00 (18 hours back) and 02:00 (24 hours back) when they are below that of 08:00 the
 same morning: they then came after it. A day with fewer than 18 hourly temperatures has
 no minimum (the rule of the wind), nor has one where such a lower value cannot be placed
-because the report of 08:00 that morning is missing. Without the minimum of 08:00 the next
+because the report of 08:00 that morning is missing. The 18 hours are a rule of the
+24 hour day only: Tonight needs the minimum of 08:00, which covers 20:00 to 08:00, and
+the hourly temperatures add 18:00 to 20:00. Without the minimum of 08:00 the next
 morning there is no score:
 an hourly temperature never stands in for a recorded extreme. A side that is missing gives no
 score, never zero. The later days (2 to 4) are not scored yet; day N's

@@ -103,6 +103,29 @@ async def count_mail(
     )
 
 
+async def any_failing(session: AsyncSession, *prefixes: str, tries: int) -> bool:
+    """Whether a mail under the prefixes still waits after ``tries`` failed tries."""
+    found = await session.scalar(
+        sa.select(OutboundEmail.id)
+        .join(
+            Outbox,
+            sa.and_(
+                Outbox.topic == service.EMAIL_DELIVER,
+                Outbox.dedupe_key == sa.cast(OutboundEmail.id, sa.String),
+            ),
+        )
+        .where(
+            OutboundEmail.dedupe_key.is_not(None),
+            sa.or_(*(_under(p, include_nested=False) for p in prefixes)),
+            transitions.waiting(OutboundEmail),
+            Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.attempts >= tries,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def count_skipped(session: AsyncSession, reason: str, *prefixes: str) -> int:
     """How many mails under the prefixes were skipped for one reason."""
     query = sa.select(sa.func.count(OutboundEmail.id)).where(

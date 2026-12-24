@@ -343,6 +343,48 @@ async def test_a_first_small_number_is_not_the_last_word(
         ]
 
 
+async def test_duty_hears_early_that_warning_mail_keeps_failing(
+    db_async: AsyncSession,
+) -> None:
+    """The tries of a warning mail go on for hours. Duty hears after about 15 minutes."""
+    sender = await _sender(db_async)
+    alert = await _add_published_alert(db_async)
+    now = utc_now()
+    mails = [_mail(_named(alert), "pending", now) for _ in range(3)]
+    db_async.add_all([_job(alert, 3, now), *mails])
+    await db_async.flush()
+    messages = [
+        Outbox(topic="email.deliver", payload={}, dedupe_key=str(mail.id), attempts=4)
+        for mail in mails
+    ]
+    db_async.add_all(messages)
+    await db_async.commit()
+    moment = now.replace(tzinfo=UTC)
+    await gms_sweeps.email_failed(db_async, moment)
+    assert await _told(db_async, sender) == []
+
+    messages[0].attempts = 5
+    await db_async.commit()
+    early = (
+        "Emails of a warning keep failing. After about 15 minutes of tries 3 of 3 are "
+        "still waiting. The system keeps trying while the warning is in force."
+    )
+    for _ in range(2):
+        await gms_sweeps.email_failed(db_async, moment + timedelta(minutes=16))
+        await db_async.commit()
+        assert await _told(db_async, sender) == [early]
+
+    for mail in mails:
+        mail.status = "failed"
+    await db_async.commit()
+    await gms_sweeps.email_failed(db_async, moment + timedelta(hours=12))
+    await db_async.commit()
+    assert await _told(db_async, sender) == [
+        early,
+        "None of the 3 emails of a warning could be delivered.",
+    ]
+
+
 @pytest.mark.parametrize(
     ("status", "scope"),
     [

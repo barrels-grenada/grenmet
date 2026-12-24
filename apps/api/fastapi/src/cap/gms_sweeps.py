@@ -32,6 +32,8 @@ from src.worker.config import worker_settings
 WARNING_LEAD = timedelta(hours=1)
 DELIVERY_LOOKBACK = timedelta(hours=24)
 MAIL_WAIT = timedelta(minutes=30)
+#: A mail that failed this often has been tried for about 15 minutes.
+MAIL_TRIES = 5
 
 
 async def warning_expiring(session: AsyncSession, now: datetime | None = None) -> int:
@@ -121,14 +123,15 @@ async def delivery_failed(session: AsyncSession, now: datetime | None = None) ->
 async def email_failed(session: AsyncSession, now: datetime | None = None) -> int:
     """Tell the duty team when emails of a warning failed for good after the job succeeded.
 
-    At most twice for each job: with the numbers so far when others still wait after
-    ``MAIL_WAIT``, and with the final numbers when none waits. So a first small number
-    is not the last word.
+    At most three times for each job: when mail keeps failing (``MAIL_TRIES``) while the
+    tries go on, with the numbers so far when others still wait after ``MAIL_WAIT``, and
+    with the final numbers when none waits. So a first small number is not the last word.
     """
     moment = gms_sweeps.utc_moment(now)
     end = gms_sweeps.naive_utc(moment)
     prefix = f"{gms.SEND_FAILED}:cap_mail:"
     so_far = ":so_far"
+    trying = ":trying"
 
     # The usual dedupe key is per person. Look at what an earlier shift was told
     # too, and keep each warning's link in its own notice.
@@ -145,6 +148,7 @@ async def email_failed(session: AsyncSession, now: datetime | None = None) -> in
             CapAlert.id,
             CapAlert.identifier,
             reported(so_far),
+            reported(trying),
         )
         .join(CapAlert, CapAlert.id == CapJobEvent.alert_id)
         .where(
@@ -160,13 +164,18 @@ async def email_failed(session: AsyncSession, now: datetime | None = None) -> in
     )
     recipients = None
     told = 0
-    for job_id, queued_at, alert_id, identifier, told_so_far in jobs:
-        counts = await mail_counts.count_mail(
-            session, *mail_prefixes(alert_id, identifier)
+    for job_id, queued_at, alert_id, identifier, told_so_far, told_trying in jobs:
+        prefixes = mail_prefixes(alert_id, identifier)
+        counts = await mail_counts.count_mail(session, *prefixes)
+        numbers = counts.failed and not (
+            counts.waiting and (told_so_far or queued_at + MAIL_WAIT > end)
         )
-        if not counts.failed:
-            continue
-        if counts.waiting and (told_so_far or queued_at + MAIL_WAIT > end):
+        if not numbers and (
+            told_trying
+            or told_so_far
+            or not counts.waiting
+            or not await mail_counts.any_failing(session, *prefixes, tries=MAIL_TRIES)
+        ):
             continue
         if recipients is None:
             recipients = await gms.duty_or_holders(
@@ -174,7 +183,14 @@ async def email_failed(session: AsyncSession, now: datetime | None = None) -> in
             )
         total = counts.total
         key = f"{prefix}{job_id}"
-        if counts.waiting:
+        if not numbers:
+            key += trying
+            detail = (
+                f"Emails of a warning keep failing. After about 15 minutes of tries "
+                f"{counts.waiting} of {total} are still waiting. The system keeps trying "
+                "while the warning is in force."
+            )
+        elif counts.waiting:
             key += so_far
             detail = (
                 f"{counts.failed} of {total} emails of a warning could not be delivered "

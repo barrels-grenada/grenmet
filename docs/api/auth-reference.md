@@ -97,3 +97,7 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 
 - **Google and handoff audit (#3139):** `google_finish` (account and app) writes `google_sign_in`, and the app handoff redeem writes `handoff_sign_in` (session id, app, no secrets); a refusal for a known account writes `sign_in_failed` through `audit_events.RefusedSignInAudit`, none before an account is named.
 - **Console grant and end date (#3628):** `create_user_role_assignment` caps a console role's `effective_to` at midnight Grenada time after the person's scheduled `EmploymentRecord.end_date` (open-ended or later expiry only), on create and on update, and writes an `audit_entry` action `CAP_TO_END_DATE` (old value the requested expiry), because the daily job ends roles with no actor or step-up. Tests `tests/auth/test_console_grant_end_date_cap.py`.
+
+## Leaked-password check (#2842)
+
+`breached_passwords.refuse_if_breached(password, session=...)` ends the session's transaction just before it asks the outside service (only when the check is on), so a caller calls it before its first write and, if it locked something first (`password_add`), locks and reads that again after the call. Any decision read before it is old after it: re-read under the lock. A refusal keeps the order of errors and spends no link, code or attempt. Test: `tests/auth/test_breach_check_transaction.py`.

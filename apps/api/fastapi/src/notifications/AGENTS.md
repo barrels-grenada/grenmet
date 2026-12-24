@@ -46,3 +46,7 @@ The test's covered set is `outbound_email`, the `email.send` outbox payloads, `a
 
 - Business mail (Bookings, Events) sends as "<Business> via Barrels"; Reply-To only for a verified member email (`notifications.sender_identity`); the From address never changes, and `send_email` cleans both values.
 - Staff letters (#2269) send as "<First> from Barrels" (`email.staff_sender_identity`): a first name holding a reserved term ("Support", "Security", "GMS", "Barrels", look-alikes folded) gives the default sender, and the staff Reply-To is kept only on the domain of `EMAILS_FROM_EMAIL`, else dropped.
+
+## Outside calls with a transaction open (#2842)
+
+Three exceptions, with reasons: `docs/api/worker-reference.md` → Outside calls with a transaction open.

@@ -156,7 +156,7 @@ async def create_user(
     user = await service.get_user_by_email(session=session, email=user_in.email)
     if user:
         raise AppException(ERROR_USER_EXISTS, 400)
-    await breached_passwords.refuse_if_breached(user_in.password)
+    await breached_passwords.refuse_if_breached(user_in.password, session=session)
     user = await service.create_user(session=session, user_create=user_in)
     if email_settings.EMAILS_ENABLED and user_in.email:
         # Send after the reply: the account is already committed, so a mail
@@ -725,6 +725,10 @@ async def add_password_me(
             "model": ApiError,
             "description": "Current password incorrect or new password unchanged",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The password was changed meanwhile (during the breach check); sign in again",
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
             "description": "Too many attempts; try again later",
@@ -982,7 +986,7 @@ async def update_user(
             raise AppException(ERROR_USER_EXISTS, 409)
     if "password" in user_in.model_fields_set and user_in.password:
         # Before any change in this request, so a refused password changes nothing.
-        await breached_passwords.refuse_if_breached(user_in.password)
+        await breached_passwords.refuse_if_breached(user_in.password, session=session)
     if "is_superuser" in user_in.model_fields_set:
         if user_in.is_superuser is None:
             raise AppException("is_superuser must be true or false", 422)

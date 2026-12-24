@@ -26,6 +26,7 @@ from src.cap.publish import dispatch, wis2_channel
 from src.cap.publish.publishers import PublishError
 from src.cap.schemas import CapAlertAction, CapPublishAction
 from src.cap.xml import alert_to_cap_xml
+from src.db_io import assert_no_open_transaction
 from src.exceptions import AppException
 from src.storage.wis2box_incoming import Wis2boxIncomingConfig
 from tests.cap import test_cap_delivery as delivery_tests
@@ -232,6 +233,27 @@ async def test_job_writes_the_stored_snapshot(
     assert len(files) == 1
     assert files[0].read_bytes() == snapshot.xml.encode("utf-8")
     assert files[0].name.startswith("alert_")
+
+
+async def test_the_hand_off_is_written_with_no_transaction_open(
+    db_async: AsyncSession, configured: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2842: the job read the alert and its snapshot; that transaction ends before
+    the sink writes, so no connection is held while the target answers."""
+    _ = configured
+    writes: list[str] = []
+
+    def sink(key: str, body: bytes, content_type: str) -> None:
+        _ = (body, content_type)
+        assert_no_open_transaction(db_async)
+        writes.append(key)
+
+    monkeypatch.setattr(wis2_channel, "default_sink", lambda _config: sink)
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    await _run(db_async, job)
+    assert job.status == CapJobStatus.SUCCEEDED, job.result
+    assert len(writes) == 1
 
 
 async def test_job_skips_an_imported_alert(

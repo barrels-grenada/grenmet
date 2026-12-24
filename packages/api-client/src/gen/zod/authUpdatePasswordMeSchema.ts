@@ -34,6 +34,12 @@ export const authUpdatePasswordMeStatus401Schema = apiErrorSchema;
 export const authUpdatePasswordMeStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdatePasswordMeStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -55,6 +61,7 @@ export const authUpdatePasswordMeErrorSchema = z.union([
   authUpdatePasswordMeStatus400Schema,
   authUpdatePasswordMeStatus401Schema,
   authUpdatePasswordMeStatus403Schema,
+  authUpdatePasswordMeStatus409Schema,
   authUpdatePasswordMeStatus422Schema,
   authUpdatePasswordMeStatus429Schema,
 ]);

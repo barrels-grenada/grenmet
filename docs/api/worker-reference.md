@@ -72,3 +72,11 @@ current in the PR that changes the behaviour.
 - `sweep_booking_uploads` (hourly at `:20`, `src/storage/sweep.py`): deletes unreferenced `booking-*` uploads older than 24 hours. Batched, one commit per batch; the row goes before the object. Tests: `tests/storage/test_upload_sweep.py`.
 - `score_forecasts` (`src/forecast_verification/jobs.py`, a forecast_verification manifest job, 06:20 UTC daily): scores the last seven days of published forecasts against approved MBIA observations; idempotent upsert, see `src/forecast_verification/AGENTS.md` (#4102).
 - `check_uptime` (every 5 minutes) and `purge_uptime_checks` (03:45 UTC) are monitoring manifest jobs (`src/monitoring/jobs.py`, `uptime.py`): GET the public GMS website and CAP feed (explicit timeout, redirects only within the host), store one `monitoring.uptime_check` row per target, keep `MONITORING_UPTIME_RETENTION_DAYS` (400). `uptime.availability` gives the percentage for a range; the QMS endpoint reads it for website and CAP feed availability. Tests: `tests/monitoring/test_uptime.py`.
+
+## Outside calls with a transaction open (#2842)
+
+The guard `tests/test_no_outside_calls_in_transaction_guard.py` lists these as exceptions; each reason below is checked word for word.
+
+- `dispatch.py::send_outbound_row`: Email through the platform outbox: the handler runs inside the outbox row's transaction, whose row lock is the claim, and Resend is given a stable idempotency key so a retry never sends twice. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).
+- `dispatch.py::_deliver`: Legacy notification email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
+- `dispatch.py::_deliver_outbound`: Legacy outbound email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).

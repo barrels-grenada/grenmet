@@ -37,6 +37,7 @@ from sqlalchemy import ColumnElement, and_, delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from src.db_io import end_transaction
 from src.domains import upload_reference_columns
 from src.storage import service as storage
 from src.storage.models import OrgUpload
@@ -176,6 +177,9 @@ async def sweep_unreferenced(
             break
         batches += 1
         swept += len(deleted)
+        # Committed by the batch already; said again so no transaction is ever open
+        # while storage answers (#2842).
+        await end_transaction(session)
         for upload_id, object_key in deleted:
             try:
                 await run_in_threadpool(

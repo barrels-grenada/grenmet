@@ -4,6 +4,7 @@ import {
   cappedWindow,
   dayHeading,
   eachDate,
+  grenadaHour,
   MAX_WINDOW_DAYS,
   pickPeriod,
   shiftTimes,
@@ -96,5 +97,12 @@ describe("todayInGrenada", () => {
 
   it("matches UTC by midday", () => {
     expect(todayInGrenada(new Date("2026-12-05T16:00:00Z"))).toBe("2026-12-05");
+  });
+});
+
+describe("grenadaHour", () => {
+  it("counts from midnight in Grenada", () => {
+    expect(grenadaHour(new Date("2026-12-24T04:10:00Z"))).toBe(0);
+    expect(grenadaHour(new Date("2026-12-24T03:59:00Z"))).toBe(23);
   });
 });

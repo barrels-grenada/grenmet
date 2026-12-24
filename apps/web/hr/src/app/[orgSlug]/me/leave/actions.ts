@@ -14,10 +14,18 @@ import {
   parseDaysRequested,
 } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";
 
 const NO_ACCESS = "You cannot request leave in this organisation.";
 const TRY_AGAIN = "We could not send your leave request just now. Try again.";
+const KEPT = [
+  "days_requested",
+  "end_date",
+  "leave_type",
+  "note",
+  "start_date",
+] as const;
 
 function text(data: FormData, key: string): string {
   const value = data.get(key);
@@ -36,6 +44,20 @@ function text(data: FormData, key: string): string {
 export async function requestLeaveAction(
   orgSlug: string,
   _previous: LeaveRequestState,
+  data: FormData
+): Promise<LeaveRequestState> {
+  const state = await requestLeave(orgSlug, data);
+  if (state.status !== "error") {
+    return state;
+  }
+  const coApprovers = data
+    .getAll("co_approver_user_ids")
+    .filter((value): value is string => typeof value === "string");
+  return { ...state, coApprovers, sent: sentFields(data, KEPT) };
+}
+
+async function requestLeave(
+  orgSlug: string,
   data: FormData
 ): Promise<LeaveRequestState> {
   const session = await requireSession(`/${orgSlug}/me/leave/new`);

@@ -125,7 +125,7 @@ describe("requestLeaveAction", () => {
       reason: "not-granted",
     });
     const state = await requestLeaveAction("gaa", IDLE, form(VALID));
-    expect(state).toEqual({
+    expect(state).toMatchObject({
       status: "error",
       message: "You cannot request leave in this organisation.",
     });
@@ -159,10 +159,12 @@ describe("requestLeaveAction", () => {
       ],
     ];
     for (const [values, message] of cases) {
-      expect(await requestLeaveAction("gaa", IDLE, form(values))).toEqual({
-        status: "error",
-        message,
-      });
+      expect(await requestLeaveAction("gaa", IDLE, form(values))).toMatchObject(
+        {
+          status: "error",
+          message,
+        }
+      );
     }
     expect(loadMyEmployment).not.toHaveBeenCalled();
     expect(submitLeaveRequest).not.toHaveBeenCalled();
@@ -199,7 +201,7 @@ describe("requestLeaveAction", () => {
       reason: "refused",
       message: "An administrator must verify the opening balance first",
     });
-    expect(await requestLeaveAction("gaa", IDLE, form(VALID))).toEqual({
+    expect(await requestLeaveAction("gaa", IDLE, form(VALID))).toMatchObject({
       status: "error",
       message: "An administrator must verify the opening balance first",
     });
@@ -274,9 +276,28 @@ describe("requestLeaveAction", () => {
     for (const [values, coApprovers, message] of cases) {
       expect(
         await requestLeaveAction("gaa", IDLE, form(values, coApprovers))
-      ).toEqual({ status: "error", message });
+      ).toMatchObject({ status: "error", message });
     }
     expect(loadMyEmployment).not.toHaveBeenCalled();
     expect(submitLeaveRequest).not.toHaveBeenCalled();
+  });
+
+  it("hands back what a refused request sent, never the signature", async () => {
+    const answers = {
+      days_requested: "2.5",
+      end_date: "2026-12-24",
+      leave_type: "VACATION",
+      note: "Family",
+      start_date: "2026-12-21",
+    };
+    const data = form({ ...VALID, ...answers, sign_consent: "" });
+    data.delete("co_approver_user_ids");
+    data.append("co_approver_user_ids", "one");
+    data.append("co_approver_user_ids", "two");
+    expect(await requestLeaveAction("gaa", IDLE, data)).toMatchObject({
+      coApprovers: ["one", "two"],
+      sent: answers,
+      status: "error",
+    });
   });
 });

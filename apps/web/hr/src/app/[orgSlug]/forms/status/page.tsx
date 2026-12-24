@@ -7,10 +7,16 @@ import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
-import { checkStatusPick, STATUS_SHIFTS } from "@/lib/daily-status-state";
+import {
+  checkStatusPick,
+  likelyReport,
+  STATUS_SHIFTS,
+} from "@/lib/daily-status-state";
 import { loadStatusStaffing } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyShifts } from "@/lib/hr-my-shifts";
 import { loadMySignature } from "@/lib/hr-my-signature";
+import { grenadaHour, todayInGrenada } from "@/lib/roster-format";
 
 /** Where the person saves a signature until this app has its own screen. */
 const SIGNATURE_PORTAL_PATH = "/profile?tab=signature";
@@ -107,7 +113,19 @@ async function renderBody(
   }
   const picked = pick.date !== "" || pick.shift !== "";
   const problem = picked ? checkStatusPick(pick.date, pick.shift) : null;
-  if (!picked || problem) {
+  if (!picked) {
+    const today = todayInGrenada();
+    const shifts = await loadMyShifts(pick.accessToken, today);
+    const likely = likelyReport(shifts, today, grenadaHour());
+    return (
+      <PickForm
+        hint={pickHint(shifts !== null, likely.shift)}
+        pick={likely}
+        problem={null}
+      />
+    );
+  }
+  if (problem) {
     return <PickForm pick={pick} problem={problem} />;
   }
   const roster = await loadStatusStaffing(
@@ -143,10 +161,23 @@ async function renderBody(
   );
 }
 
+/** What the shift field says about itself; a filled-in one names its source. */
+function pickHint(rosterRead: boolean, shift: string): string {
+  if (!rosterRead) {
+    return "We could not read the roster just now. Choose the shift.";
+  }
+  return shift
+    ? "Your own shift, from the published roster. Check the day and the shift before you continue."
+    : "The published roster gives no morning, evening or night shift for you today. Choose the shift.";
+}
+
 function PickForm({
+  hint,
   pick,
   problem,
 }: {
+  /** Where a filled-in day and shift come from. */
+  hint?: string;
   pick: { date: string; shift: string };
   problem: string | null;
 }) {
@@ -166,11 +197,14 @@ function PickForm({
       <label className="grid gap-1" htmlFor="status-shift">
         Shift
         <select
+          aria-describedby={hint ? "status-hint" : undefined}
           className="border-input bg-background block min-h-11 w-full rounded-md border px-3"
-          defaultValue={pick.shift || "M"}
+          defaultValue={pick.shift}
           id="status-shift"
           name="shift"
+          required
         >
+          <option value="">Choose the shift</option>
           {STATUS_SHIFTS.map((shift) => (
             <option key={shift} value={shift}>
               {shift}
@@ -178,6 +212,11 @@ function PickForm({
           ))}
         </select>
       </label>
+      {hint ? (
+        <p className="text-muted-foreground -mt-3 text-sm" id="status-hint">
+          {hint}
+        </p>
+      ) : null}
       {problem ? <p role="alert">{problem}</p> : null}
       <div>
         <Button type="submit">Continue</Button>

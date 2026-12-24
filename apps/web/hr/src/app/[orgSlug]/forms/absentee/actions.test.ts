@@ -193,14 +193,26 @@ describe("fileAbsenteeReportAction", () => {
       await fileAbsenteeReportAction(
         "gaa",
         IDLE,
-        form({ ...VALID, expected_shift_code: "N", start_time: "08:00" })
+        form({
+          ...VALID,
+          contact_attempted: "on",
+          contact_method: "Phone",
+          end_time: "12:00",
+          expected_shift_code: "N",
+          notes: "Flu",
+          start_time: "08:00",
+        })
       )
     ).toEqual({
       status: "error",
       message: "A note is required for this reason",
       // Never the signature: the person agrees to sign again.
       sent: {
+        contact_attempted: "on",
+        contact_method: "Phone",
+        end_time: "12:00",
         expected_shift_code: "N",
+        notes: "Flu",
         reason: "UNCERTIFIED_SICK",
         report_date: "2026-12-15",
         start_time: "08:00",

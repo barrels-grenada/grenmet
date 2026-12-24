@@ -2,12 +2,22 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fileAbsenteeReportAction } from "@/app/[orgSlug]/forms/absentee/actions";
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
+import { fileDailyStatusAction } from "@/app/[orgSlug]/forms/status/actions";
+import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
 import { sentFields } from "@/lib/sent-fields";
 import { AbsenteeReportForm } from "./absentee-report-form";
+import { DailyStatusForm } from "./daily-status-form";
+import { LeaveRequestForm } from "./leave-request-form";
 import { ShiftExchangeForm } from "./shift-exchange-form";
 
 vi.mock("@/app/[orgSlug]/forms/absentee/actions", () => ({
   fileAbsenteeReportAction: vi.fn(),
+}));
+vi.mock("@/app/[orgSlug]/me/leave/actions", () => ({
+  requestLeaveAction: vi.fn(),
+}));
+vi.mock("@/app/[orgSlug]/forms/status/actions", () => ({
+  fileDailyStatusAction: vi.fn(),
 }));
 vi.mock("@/app/[orgSlug]/forms/shift-exchange/actions", () => ({
   fileShiftExchangeAction: vi.fn(),
@@ -27,6 +37,7 @@ const SHARED = {
 
 function refuse(_org: string, _previous: unknown, data: FormData) {
   return Promise.resolve({
+    coApprovers: data.getAll("co_approver_user_ids").map(String),
     message: "Refused.",
     sent: sentFields(
       data,
@@ -60,6 +71,8 @@ function expectKept(values: Record<string, string>) {
 beforeEach(() => {
   vi.mocked(fileAbsenteeReportAction).mockImplementation(refuse);
   vi.mocked(fileShiftExchangeAction).mockImplementation(refuse);
+  vi.mocked(requestLeaveAction).mockImplementation(refuse);
+  vi.mocked(fileDailyStatusAction).mockImplementation(refuse);
 });
 
 describe("a refused form", () => {
@@ -82,6 +95,54 @@ describe("a refused form", () => {
     expectKept(values);
     expect(screen.getByLabelText("I contacted my supervisor")).toBeChecked();
     expect(sign).not.toBeChecked();
+  });
+
+  it("keeps the leave request, with its co-approvers", async () => {
+    render(
+      <LeaveRequestForm
+        {...SHARED}
+        coApprovers={{
+          choices: [{ name: "Ana Colleague", userId: COLLEAGUE }],
+          state: "ready",
+        }}
+        noteRequiredTypes={["JURY_DUTY"]}
+      />
+    );
+    const values = {
+      "First day": "2026-12-21",
+      "Last day": "2026-12-24",
+      "Leave type": "JURY_DUTY",
+    };
+    fill(values);
+    fill({ Reason: "Summons 12" });
+    fireEvent.click(screen.getByLabelText("Ana Colleague"));
+    await sendTwice("Sign and send leave request");
+    expectKept({ ...values, Reason: "Summons 12" });
+    expect(screen.getByLabelText("Ana Colleague")).toBeChecked();
+  });
+
+  it("keeps the daily status report, with each person's status", async () => {
+    render(
+      <DailyStatusForm
+        {...SHARED}
+        date="2026-12-24"
+        entries={[
+          {
+            employee_name: "Ada Roberts",
+            personnel_status: "UNCONFIRMED",
+            user_id: COLLEAGUE,
+          } as never,
+        ]}
+        shift="M"
+      />
+    );
+    const values = { "Ada Roberts": "LATE", "If not, who and why": "Traffic" };
+    fill(values);
+    const [late] = screen.getAllByRole("radio", { name: "No" });
+    fireEvent.click(late as HTMLElement);
+    await sendTwice("Sign and send daily status report");
+    expectKept(values);
+    expect(late).toBeChecked();
   });
 
   it("keeps the shift exchange", async () => {

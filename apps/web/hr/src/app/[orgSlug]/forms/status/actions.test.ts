@@ -181,10 +181,12 @@ describe("fileDailyStatusAction", () => {
       reason: "refused",
       message: "No roster for that shift.",
     });
-    expect(await fileDailyStatusAction("gaa", IDLE, form(VALID))).toEqual({
-      status: "error",
-      message: "No roster for that shift.",
-    });
+    expect(await fileDailyStatusAction("gaa", IDLE, form(VALID))).toMatchObject(
+      {
+        status: "error",
+        message: "No roster for that shift.",
+      }
+    );
     vi.mocked(loadStatusStaffing).mockResolvedValue(staffing([ADA]));
     vi.mocked(submitDailyStatus).mockResolvedValue({
       ok: false,
@@ -197,7 +199,30 @@ describe("fileDailyStatusAction", () => {
         IDLE,
         form({ ...VALID, [`status_${ADA}`]: "UNCONFIRMED" })
       )
-    ).toEqual({ status: "error", message: "Confirm each employee." });
+    ).toMatchObject({ status: "error", message: "Confirm each employee." });
+  });
+
+  it("hands back every answer of a refused report, never the signature", async () => {
+    const answers = {
+      affected_operations: "Yes",
+      affected_operations_explanation: "Late METAR",
+      all_equipment_operational: "No",
+      all_personnel_reported_on_time: "No",
+      equipment_issue_reason: "Radar down",
+      equipment_remedy_action: "Engineer called",
+      general_remarks: "Quiet",
+      incident_explanation: "Waiting",
+      incident_reports_submitted: "No",
+      personnel_explanation: "Traffic",
+      [`status_${ADA}`]: "LATE",
+    };
+    const state = await fileDailyStatusAction(
+      "gaa",
+      IDLE,
+      form({ ...VALID, ...answers, sign_consent: "" })
+    );
+    expect(state).toMatchObject({ status: "error" });
+    expect(state.sent).toEqual(answers);
   });
 
   it("says to try again when the roster or report is unavailable", async () => {

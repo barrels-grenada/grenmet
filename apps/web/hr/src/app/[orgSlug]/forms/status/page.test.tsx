@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadStatusStaffing } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyShifts } from "@/lib/hr-my-shifts";
 import { loadMySignature } from "@/lib/hr-my-signature";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import DailyStatusPage from "./page";
@@ -16,6 +17,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-me-employment", () => ({ loadMyEmployment: vi.fn() }));
 vi.mock("@/lib/hr-my-signature", () => ({ loadMySignature: vi.fn() }));
+vi.mock("@/lib/hr-my-shifts", () => ({ loadMyShifts: vi.fn() }));
 vi.mock("@/lib/hr-daily-status", () => ({ loadStatusStaffing: vi.fn() }));
 vi.mock("./actions", () => ({ fileDailyStatusAction: vi.fn() }));
 
@@ -89,6 +91,27 @@ describe("daily status report (/<orgSlug>/forms/status)", () => {
     expect(screen.getByLabelText("Day")).toBeInTheDocument();
     expect(screen.getByLabelText("Shift")).toBeInTheDocument();
     expect(loadStatusStaffing).not.toHaveBeenCalled();
+  });
+
+  it("starts on the person's own shift, or leaves the shift open", async () => {
+    vi.useFakeTimers({
+      now: new Date("2026-12-24T18:00:00Z"),
+      toFake: ["Date"],
+    });
+    const byDay = { "2026-12-24": "E" };
+    const read = { byDay, end: "2027-02-22", start: "2026-11-24" };
+    vi.mocked(loadMyShifts).mockResolvedValue(read);
+    const first = render(await DailyStatusPage(props("gaa")));
+    expect(screen.getByLabelText("Day")).toHaveValue("2026-12-24");
+    expect(screen.getByLabelText("Shift")).toHaveValue("E");
+    expect(screen.getByLabelText("Shift")).toHaveAccessibleDescription(
+      "Your own shift, from the published roster. Check the day and the shift before you continue."
+    );
+    first.unmount();
+    vi.mocked(loadMyShifts).mockResolvedValue(null);
+    render(await DailyStatusPage(props("gaa")));
+    expect(screen.getByLabelText("Shift")).toHaveValue("");
+    vi.useRealTimers();
   });
 
   it("says what is wrong with a bad day, reading no roster", async () => {

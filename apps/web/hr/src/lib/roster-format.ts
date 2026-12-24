@@ -94,3 +94,14 @@ export function todayInGrenada(now: Date = new Date()): string {
     day: "2-digit",
   }).format(now);
 }
+
+/** The hour of the day in Grenada, 0 to 23. */
+export function grenadaHour(now: Date = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Grenada",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(now)
+  );
+}

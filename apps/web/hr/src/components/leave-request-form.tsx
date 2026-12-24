@@ -62,8 +62,10 @@ export function LeaveRequestForm({
     requestLeaveAction.bind(null, orgSlug),
     LEAVE_REQUEST_IDLE
   );
-  const [leaveType, setLeaveType] = useState("");
-  const [start, setStart] = useState("");
+  const sent = state.sent ?? {};
+  // With scripts off a refused request is drawn with what it sent.
+  const [leaveType, setLeaveType] = useState(sent.leave_type ?? "");
+  const [start, setStart] = useState(sent.start_date ?? "");
   const [dateProblem, setDateProblem] = useState<string | null>(null);
   const noteRequired = noteRequiredTypes.includes(leaveType as LeaveType);
 
@@ -114,11 +116,13 @@ export function LeaveRequestForm({
         Leave type
         <select
           className={FIELD_CLASS}
+          defaultValue={sent.leave_type ?? ""}
           id={`${id}-type`}
+          // React does not move a select to a new default; a new one starts there.
+          key={sent.leave_type}
           name="leave_type"
           onChange={(event) => setLeaveType(event.target.value)}
           required
-          value={leaveType}
         >
           <option value="">Choose a leave type</option>
           {FORM_LEAVE_TYPES.map((type) => (
@@ -132,6 +136,7 @@ export function LeaveRequestForm({
         <label className="grid gap-1" htmlFor={`${id}-start`}>
           First day
           <Input
+            defaultValue={sent.start_date}
             id={`${id}-start`}
             name="start_date"
             onChange={(event) => setStart(event.target.value)}
@@ -142,6 +147,7 @@ export function LeaveRequestForm({
         <label className="grid gap-1" htmlFor={`${id}-end`}>
           Last day
           <Input
+            defaultValue={sent.end_date}
             id={`${id}-end`}
             min={start || undefined}
             name="end_date"
@@ -154,6 +160,7 @@ export function LeaveRequestForm({
         Days requested (optional)
         <Input
           aria-describedby={`${id}-days-hint`}
+          defaultValue={sent.days_requested}
           id={`${id}-days`}
           inputMode="decimal"
           min="0.5"
@@ -171,6 +178,7 @@ export function LeaveRequestForm({
         <textarea
           aria-describedby={`${id}-note-hint`}
           className={`${FIELD_CLASS} py-2`}
+          defaultValue={sent.note}
           id={`${id}-note`}
           maxLength={NOTE_MAX_LENGTH}
           name="note"
@@ -183,7 +191,11 @@ export function LeaveRequestForm({
           ? "Enter the jury summons reference."
           : "Needed for jury duty and other leave."}
       </p>
-      <CoApproverField choices={coApprovers} id={id} />
+      <CoApproverField
+        choices={coApprovers}
+        id={id}
+        ticked={state.coApprovers}
+      />
       <SignatureField href={signatureHref} id={id} signature={signature} />
       <div>
         <Button disabled={pending || signature.state !== "saved"} type="submit">
@@ -202,9 +214,12 @@ export function LeaveRequestForm({
 function CoApproverField({
   choices,
   id,
+  ticked = [],
 }: {
   choices: CoApproverChoices;
   id: string;
+  /** The ones a refused request had. */
+  ticked?: string[];
 }) {
   let body: ReactNode;
   if (choices.state === "unavailable") {
@@ -238,6 +253,7 @@ function CoApproverField({
           >
             <input
               className="size-4"
+              defaultChecked={ticked.includes(choice.userId)}
               id={`${id}-co-${choice.userId}`}
               name="co_approver_user_ids"
               type="checkbox"

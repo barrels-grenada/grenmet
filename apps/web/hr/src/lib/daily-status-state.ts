@@ -1,9 +1,14 @@
 import type { PersonnelStatus } from "@barrelsgd/api-client";
 import { personnelStatusSchema } from "@barrelsgd/api-client";
 import { isIsoDate } from "@/lib/absentee-report-state";
+import type { MyShifts } from "@/lib/my-shifts";
+import { addDays } from "@/lib/roster-format";
+import type { SentFields } from "@/lib/sent-fields";
 
 export interface DailyStatusState {
   message: string;
+  /** What a refused report sent, so the page shows it again. */
+  sent?: SentFields;
   status: "idle" | "done" | "error";
 }
 
@@ -44,6 +49,26 @@ export function checkStatusPick(date: string, shift: string): string | null {
     return "Choose the shift: M, E or N.";
   }
   return null;
+}
+
+/** A night shift is reported in the morning; later the day's own shift counts. */
+const MORNING_ENDS = 10;
+
+/**
+ * The day and shift the report most likely is about: the person's own on the
+ * published roster. The shift is empty when the roster names none of the three.
+ */
+export function likelyReport(
+  shifts: MyShifts | null,
+  today: string,
+  hour: number
+): { date: string; shift: StatusShift | "" } {
+  const yesterday = addDays(today, -1);
+  if (hour < MORNING_ENDS && shifts?.byDay[yesterday] === "N") {
+    return { date: yesterday, shift: "N" };
+  }
+  const own = shifts?.byDay[today] ?? "";
+  return { date: today, shift: isStatusShift(own) ? own : "" };
 }
 
 export interface DailyStatusAnswers {

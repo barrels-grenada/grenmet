@@ -1,8 +1,13 @@
 import type { LeaveType } from "@barrelsgd/api-client";
 import { leaveTypeSchema } from "@barrelsgd/api-client";
+import type { SentFields } from "@/lib/sent-fields";
 
 export interface LeaveRequestState {
+  /** The co-approvers a refused request had ticked. */
+  coApprovers?: string[];
   message: string;
+  /** What a refused request sent, so the page shows it again. */
+  sent?: SentFields;
   status: "idle" | "done" | "error";
 }
 

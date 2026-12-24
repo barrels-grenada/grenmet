@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checkDailyStatusAnswers, checkStatusPick } from "./daily-status-state";
+import {
+  checkDailyStatusAnswers,
+  checkStatusPick,
+  likelyReport,
+} from "./daily-status-state";
 
 const RE_CALENDAR_DAY = /calendar day/u;
 const RE_M__E_OR_N = /M, E or N/u;
@@ -68,5 +72,30 @@ describe("checkDailyStatusAnswers", () => {
         equipmentRemedyAction: "Engineer called",
       })
     ).toBeNull();
+  });
+});
+
+describe("likelyReport", () => {
+  const TODAY = "2026-12-24";
+  const at = (byDay: Record<string, string>, hour: number) =>
+    likelyReport(
+      { byDay, end: "2027-02-22", start: "2026-11-24" },
+      TODAY,
+      hour
+    );
+
+  it("takes the person's own shift of the day", () => {
+    expect(at({ [TODAY]: "M" }, 14)).toEqual({ date: TODAY, shift: "M" });
+  });
+
+  it("takes the night that just ended in the morning, not later", () => {
+    const nights = { "2026-12-23": "N", [TODAY]: "N" };
+    expect(at(nights, 6)).toEqual({ date: "2026-12-23", shift: "N" });
+    expect(at(nights, 10)).toEqual({ date: TODAY, shift: "N" });
+  });
+
+  it("leaves the shift open when the roster does not say it", () => {
+    expect(at({ [TODAY]: "D" }, 9).shift).toBe("");
+    expect(likelyReport(null, TODAY, 9)).toEqual({ date: TODAY, shift: "" });
   });
 });

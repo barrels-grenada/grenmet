@@ -219,12 +219,17 @@ describe("fileShiftExchangeAction", () => {
       message: "Your colleague does not work that shift",
     });
     expect(
-      await fileShiftExchangeAction("gaa", IDLE, form(VALID))
+      await fileShiftExchangeAction(
+        "gaa",
+        IDLE,
+        form({ ...VALID, reason: "Family event" })
+      )
     ).toMatchObject({
       status: "error",
       message: "Your colleague does not work that shift",
       sent: {
         counterpart_user_id: COLLEAGUE,
+        reason: "Family event",
         source_date: "2026-12-20",
         source_shift_code: "D",
         target_date: "2026-12-22",

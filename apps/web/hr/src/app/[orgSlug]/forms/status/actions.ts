@@ -15,11 +15,26 @@ import { loadStatusStaffing, submitDailyStatus } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { sentFields } from "@/lib/sent-fields";
 import { requireSession } from "@/lib/session";
 
 const NO_ACCESS = "You cannot file a daily status report in this organisation.";
 const TRY_AGAIN =
   "We could not send your daily status report just now. Try again.";
+const KEPT = [
+  "affected_operations",
+  "affected_operations_explanation",
+  "all_equipment_operational",
+  "all_personnel_reported_on_time",
+  "equipment_issue_reason",
+  "equipment_remedy_action",
+  "general_remarks",
+  "incident_explanation",
+  "incident_reports_submitted",
+  "personnel_explanation",
+] as const;
+/** One field for each person on the shift, named with their id. */
+const PERSON_FIELD = "status_";
 
 function text(data: FormData, key: string): string {
   const value = data.get(key);
@@ -143,6 +158,17 @@ function pickEntries(
 export async function fileDailyStatusAction(
   orgSlug: string,
   _previous: DailyStatusState,
+  data: FormData
+): Promise<DailyStatusState> {
+  const state = await fileReport(orgSlug, data);
+  const people = [...data.keys()].filter((key) => key.startsWith(PERSON_FIELD));
+  return state.status === "error"
+    ? { ...state, sent: sentFields(data, [...KEPT, ...people]) }
+    : state;
+}
+
+async function fileReport(
+  orgSlug: string,
   data: FormData
 ): Promise<DailyStatusState> {
   const session = await requireSession(`/${orgSlug}/forms/status`);

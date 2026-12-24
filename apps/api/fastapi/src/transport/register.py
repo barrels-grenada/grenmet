@@ -20,6 +20,10 @@ DOMAIN = Domain(
         WorkerJob(
             "src.transport.jobs:purge_check_ins", cron={"hour": {4}, "minute": {20}}
         ),
+        WorkerJob(
+            "src.transport.jobs:purge_check_in_undos",
+            cron={"hour": {4}, "minute": {25}},
+        ),
     ),
     # Deletes the person's saved stop and check-ins.
     account_deletion=("src.transport.account_deletion:on_account_deleted",),

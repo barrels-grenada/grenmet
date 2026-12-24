@@ -1756,6 +1756,30 @@ async def test_old_check_ins_are_deleted_only_when_switched_on(
     assert await kept() == 0
 
 
+async def test_what_was_taken_back_is_forgotten_after_a_day(
+    world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(database, "create_session", world.transport)
+    clock["now"] = at(f"{TUESDAY}T10:46")
+    undone = await world.client.post(
+        f"{ME}/check-in-undos",
+        json={
+            "tripId": 1,
+            "serviceDate": TUESDAY,
+            "pressedAt": f"{TUESDAY}T10:45:00-04:00",
+        },
+        headers=headers_for(world.rider),
+    )
+    assert undone.status_code == 200, undone.text
+    clock["now"] = at(f"{TOMORROW}T10:46")
+    assert await jobs.purge_check_in_undos({}) == 0
+    # The rider takes nothing back again; the record goes all the same.
+    clock["now"] = at(f"{TOMORROW}T10:47")
+    assert await jobs.purge_check_in_undos({}) == 1
+    async with world.transport() as session:
+        assert (await session.scalars(select(CheckInUndo))).all() == []
+
+
 async def test_riders_see_the_time_the_driver_pressed_when_it_is_believable(
     world: World, clock: dict[str, datetime]
 ) -> None:

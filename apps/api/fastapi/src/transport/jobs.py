@@ -47,3 +47,31 @@ async def purge_check_ins(ctx: dict[str, Any]) -> int:
         extra={"job_id": str(ctx.get("job_id", "")), "deleted": count},
     )
     return count
+
+
+@monitored(schedule="25 4 * * *", checkin_margin=30, max_runtime=30)
+async def purge_check_in_undos(ctx: dict[str, Any]) -> int:
+    """Nightly: forget which check-ins were taken back once their message can no
+    longer arrive (``service.UNDO_KEPT``). Returns how many were deleted."""
+    from sqlalchemy import delete
+
+    from src.transport import database
+    from src.transport.models import CheckInUndo
+    from src.transport.runs import service
+
+    session = database.create_session()
+    if session is None:
+        return 0
+    async with session:
+        deleted = await session.execute(
+            delete(CheckInUndo)
+            .where(CheckInUndo.undone_at < service.now() - service.UNDO_KEPT)
+            .returning(CheckInUndo.undone_at)
+        )
+        count = len(deleted.all())
+        await session.commit()
+    logger.info(
+        "Bus check-in undos purged",
+        extra={"job_id": str(ctx.get("job_id", "")), "deleted": count},
+    )
+    return count

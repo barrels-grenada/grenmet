@@ -55,6 +55,7 @@ from src.eregister.register import DOMAIN as EREGISTER
 from src.events.register import DOMAIN as EVENTS
 from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
+from src.fleet.register import DOMAIN as FLEET
 from src.flights.register import DOMAIN as FLIGHTS
 from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
 from src.forecasts.register import DOMAIN as FORECASTS
@@ -142,6 +143,7 @@ DOMAINS: tuple[Domain, ...] = (
     EVENTS,
     FEATURE_FLAGS,
     HR,
+    FLEET,
     JANITORIAL,
     MODELS_GUIDANCE,
     NOTIFICATIONS,
@@ -269,6 +271,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "opslog.org",
     "opslog.reports_org",
     "analytics.org",
+    "fleet.org",
     "incidents.org",
     "workorders.org",
     "tenancies.org",

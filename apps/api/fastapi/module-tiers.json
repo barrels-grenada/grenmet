@@ -21,6 +21,7 @@
   "events": "high",
   "feature_flags": "high",
   "feedback": "high",
+  "fleet": "high",
   "flights": "high",
   "forecast_verification": "high",
   "forecasts": "high",

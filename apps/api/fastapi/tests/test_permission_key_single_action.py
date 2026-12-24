@@ -136,6 +136,16 @@ POST_VERBS: dict[str, str] = {
     "refunds": "refund",
     "wipay-refunds": "refund",
     "payouts": "refund",
+    "sign-out": "write",
+    "hand-over": "write",
+    "checks": "write",
+    "defects": "write",
+    "work-order": "write",
+    "found": "close",
+    "retire": "close",
+    "block": "close",
+    "release": "close",
+    "repair": "close",
     "discard": "write",
     "hide": "delete",  # take a line out of view for good (#1880)
     "acknowledge": "write",  # records receipt of a handover; approves nothing (#1875)
@@ -425,6 +435,9 @@ def classify(method: str, path: str) -> str:
         return READ
     if method == "DELETE":
         return "delete"
+    # A holder can recall their own offer until custody changes.
+    if method == "POST" and path == "/fleet/org/keys/{key_id}/withdraw":
+        return "write"
     last = [segment for segment in path.split("/") if segment][-1]
     return POST_VERBS.get(last, "write")
 

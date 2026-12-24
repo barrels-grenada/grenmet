@@ -119,6 +119,7 @@ APPS = (
     "webhooks",
     "ticketing",
     "opslog",
+    "fleet",
     "incidents",
     "workorders",
     "inspections",
@@ -143,6 +144,7 @@ def _tables(schema: str) -> tuple[Table, ...]:
 STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
+    "fleet": _tables("fleet"),
     "incidents": _tables("incidents"),
     "workorders": _tables("workorders"),
     "inspections": _tables("inspections"),
@@ -1510,6 +1512,105 @@ async def visitor_out(w: World) -> Params:
     return {"visitor_id": row["id"]}
 
 
+def fleet_phone(**values: object) -> dict[str, Any]:
+    return {
+        "client_key": str(uuid.uuid4()),
+        "client_time": "2026-12-01T00:30:00Z",
+        **values,
+    }
+
+
+async def fleet_key(w: World) -> Params:
+    row = await _made(w, "/fleet/org/keys", {"number": "Key 12"})
+    return {"key_id": row["id"]}
+
+
+async def fleet_out(w: World) -> Params:
+    params = await fleet_key(w)
+    entry = await _made(
+        w,
+        f"/fleet/org/keys/{params['key_id']}/sign-out",
+        fleet_phone(holder_user_id=str(w.a.owner.id)),
+    )
+    return params | {"loan_id": entry["loan_id"]}
+
+
+async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
+    driver = await _member_with(w, w.a, "fleet-driver")
+    holder, recipient = (driver, w.a.owner) if incoming else (w.a.owner, driver)
+    params = await fleet_key(w)
+    path = f"/fleet/org/keys/{params['key_id']}"
+    entry = await _made(
+        w, path + "/sign-out", fleet_phone(holder_user_id=str(holder.id))
+    )
+    await _made(
+        w, path + "/hand-over", fleet_phone(holder_user_id=str(recipient.id)), by=holder
+    )
+    return params | {"loan_id": entry["loan_id"]}
+
+
+def fleet_loan(params: Params) -> dict[str, Any]:
+    return fleet_phone(loan_id=params["loan_id"])
+
+
+async def fleet_outgoing(w: World) -> Params:
+    return await fleet_offer(w, incoming=False)
+
+
+async def fleet_lost(w: World) -> Params:
+    params = await fleet_key(w)
+    await _made(
+        w,
+        f"/fleet/org/keys/{params['key_id']}/lost",
+        fleet_phone(loan_id=None, reason="Missing."),
+    )
+    return params
+
+
+async def fleet_vehicle(w: World) -> Params:
+    row = await _made(
+        w,
+        "/fleet/org/vehicles",
+        {
+            "number": "Vehicle 3",
+            "name": "Vehicle 3",
+            "home_place": "Depot",
+            "kind": "car",
+        },
+    )
+    return {"vehicle_id": row["id"]}
+
+
+async def fleet_blocked(w: World) -> Params:
+    params = await fleet_vehicle(w)
+    entry = await _made(
+        w,
+        f"/fleet/org/vehicles/{params['vehicle_id']}/block",
+        fleet_phone(reason="Hold"),
+    )
+    return params | {"block_id": entry["id"]}
+
+
+async def fleet_defect(w: World) -> Params:
+    params = await fleet_vehicle(w)
+    row = await _made(
+        w,
+        f"/fleet/org/vehicles/{params['vehicle_id']}/defects",
+        fleet_phone(note="Fault", safety=False),
+    )
+    return {"defect_id": row["id"]}
+
+
+def fleet_check(_params: Params) -> dict[str, Any]:
+    from src.fleet.check_lists import LISTS
+
+    current = LISTS["car"][-1]
+    return fleet_phone(
+        list_version=current.version,
+        answers=[{"key": point.key, "answer": "ok"} for point in current.points],
+    )
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -2229,6 +2330,79 @@ CASES: list[Case] = [
     Case("POST", PASS_PATH + "/revoke", pass_revocable, REASON),
     Case("POST", "/passes/org/cards/{pass_id}/return", pass_issued),
     Case("POST", "/passes/org/visitors/{visitor_id}/return", visitor_out),
+    Case("GET", "/fleet/org/keys/{key_id}", fleet_key),
+    Case("PATCH", "/fleet/org/keys/{key_id}", fleet_key, {"note": "Update"}),
+    Case("GET", "/fleet/org/keys/{key_id}/history", fleet_key),
+    Case(
+        "POST",
+        "/fleet/org/keys/{key_id}/sign-out",
+        fleet_key,
+        fleet_phone(holder_name="Visitor", holder_company="Example"),
+    ),
+    Case(
+        "POST",
+        "/fleet/org/keys/{key_id}/hand-over",
+        fleet_out,
+        lambda p: (
+            fleet_loan(p) | {"holder_name": "Visitor", "holder_company": "Example"}
+        ),
+    ),
+    Case("POST", "/fleet/org/keys/{key_id}/accept", fleet_offer, fleet_loan),
+    Case("POST", "/fleet/org/keys/{key_id}/decline", fleet_offer, fleet_loan),
+    Case("POST", "/fleet/org/keys/{key_id}/withdraw", fleet_outgoing, fleet_loan),
+    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_loan),
+    Case(
+        "POST",
+        "/fleet/org/keys/{key_id}/lost",
+        fleet_key,
+        fleet_phone(loan_id=None, reason="Stop"),
+    ),
+    Case("POST", "/fleet/org/keys/{key_id}/found", fleet_lost, fleet_phone()),
+    Case("POST", "/fleet/org/keys/{key_id}/retire", fleet_key, {"reason": "End"}),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}", fleet_vehicle),
+    Case(
+        "PATCH",
+        "/fleet/org/vehicles/{vehicle_id}",
+        fleet_vehicle,
+        {"licence_until": "2027-01-12"},
+    ),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}/history", fleet_vehicle),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}/check-list", fleet_vehicle),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}/checks", fleet_vehicle),
+    Case("POST", "/fleet/org/vehicles/{vehicle_id}/checks", fleet_vehicle, fleet_check),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/block",
+        fleet_vehicle,
+        fleet_phone(reason="Stop"),
+    ),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/release",
+        fleet_blocked,
+        lambda p: fleet_phone(block_id=p["block_id"]),
+    ),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/retire",
+        fleet_vehicle,
+        {"reason": "End"},
+    ),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/defects",
+        fleet_vehicle,
+        fleet_phone(note="Repair", safety=True),
+    ),
+    Case(
+        "POST", "/fleet/org/defects/{defect_id}/repair", fleet_defect, {"note": "Fixed"}
+    ),
+    Case(
+        "POST",
+        "/fleet/org/defects/{defect_id}/work-order",
+        fleet_defect,
+        control_status=409,  # Neither organisation has work orders enabled.
+    ),
     # incidents
     Case(
         "PATCH",

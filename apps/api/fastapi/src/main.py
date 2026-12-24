@@ -125,6 +125,10 @@ SHOW_DOCS_ENVIRONMENTS = ("local", "staging")
 
 OPENAPI_TAGS = [
     {
+        "name": "fleet",
+        "description": "Organisation keys, vehicle checks and repairs.",
+    },
+    {
         "name": "cases",
         "description": "Case engine (safety management first): cases, the ICAO Doc 9859 risk grid, risk assessments and corrective actions for an organisation, one programme per path and product (ADR-0069).",
     },

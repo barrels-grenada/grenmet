@@ -325,6 +325,58 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "passes.visitors.read",
             }
         ),
+        # Keys and vehicles (#1873). Ordinary keys; only what a key opens is grant-only,
+        # so that role stands alone.
+        "fleet-driver": frozenset(
+            {
+                "fleet.vehicles.read",
+                "fleet.vehicles.check",
+                "fleet.defects.report",
+                "fleet.keys.hand_over",
+            }
+        ),
+        "fleet-key-places": frozenset({"fleet.key_places.read"}),
+        "fleet-keys-officer": frozenset(
+            {
+                "fleet.keys.read",
+                "fleet.keys.write",
+                "fleet.keys.sign_out",
+                "fleet.keys.hand_over",
+                "fleet.keys.take_back",
+                "fleet.keys.report_lost",
+                "fleet.keys.retire",
+            }
+        ),
+        "fleet-workshop": frozenset(
+            {
+                "fleet.vehicles.read",
+                "fleet.defects.read",
+                "fleet.defects.repair",
+                "fleet.defects.order",
+            }
+        ),
+        "fleet-manager": frozenset(
+            {
+                "fleet.keys.read",
+                "fleet.keys.write",
+                "fleet.keys.sign_out",
+                "fleet.keys.hand_over",
+                "fleet.keys.take_back",
+                "fleet.keys.report_lost",
+                "fleet.keys.retire",
+                "fleet.vehicles.read",
+                "fleet.vehicles.write",
+                "fleet.vehicles.check",
+                "fleet.vehicles.block",
+                "fleet.vehicles.release",
+                "fleet.vehicles.retire",
+                "fleet.defects.read",
+                "fleet.defects.report",
+                "fleet.defects.repair",
+                "fleet.defects.order",
+            }
+        ),
+        "fleet-team": frozenset({"fleet.team.manage"}),
         # Incidents (ADR-0067). Responders report and work an incident. Managers
         # also close, reopen, read private notes and set up categories.
         "incidents-responder": frozenset(
@@ -781,6 +833,27 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "passes-security-desk": (
             "Security desk",
             "Issue, check and receive passes and record losses and visits.",
+        ),
+        "fleet-driver": (
+            "Driver",
+            "Read and check vehicles, report faults and hand over your keys.",
+        ),
+        "fleet-key-places": ("Key places", "Sees what keys open"),
+        "fleet-keys-officer": (
+            "Keys officer",
+            "Register keys and manage holders and returns.",
+        ),
+        "fleet-workshop": (
+            "Workshop",
+            "Read vehicles and defects, record repairs and request work orders.",
+        ),
+        "fleet-manager": (
+            "Keys and vehicles manager",
+            "Manage keys, vehicles and repairs.",
+        ),
+        "fleet-team": (
+            "Team manager",
+            "Manage key and vehicle roles within your permissions.",
         ),
         "incidents-responder": (
             "Responder",

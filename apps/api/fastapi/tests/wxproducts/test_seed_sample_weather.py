@@ -392,7 +392,8 @@ def test_a_bad_evening_file_is_refused(raw: str) -> None:
         {"forecaster": "private words" * 1000},
         {"summary": "  "},
         {"day3Weather": weather.MARK},
-        {"issuedAt": f"{datetime.now(GRENADA).date() + timedelta(days=1)}T18:00"},
+        # Two days ahead: this line is read before the run, which may pass midnight.
+        {"issuedAt": f"{datetime.now(GRENADA).date() + timedelta(days=2)}T18:00"},
         {"summary": "private \0 words"},
         {"summary": "private \ud800 words"},
     ],

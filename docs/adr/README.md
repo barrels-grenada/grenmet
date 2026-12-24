@@ -97,6 +97,7 @@ This directory records durable architecture decisions for Barrels Grenada. ADRs 
 | [0089](0089-cap-xml-signing.md) | CAP XML signing: signing is built but off (`sign.py`, `signxml`); key as a deployment secret, rotation plan, failure path and next slice; certificate from GMS needed | Proposed 17 Dec 2026 (#914) |
 | [0090](0090-commit-ownership.md) | Who commits: one commit per unit of work, made by the route, job or outbox runner; services only flush, a commit elsewhere gives its reason; enforced by `test_commit_ownership.py` with a list that may only shrink | Accepted 2026-12-23 (#2597) |
 | [0091](0091-hr-document-formats-and-content-scanning.md) | New HR documents are PDF or images, checked by content; filed documents stay as they are; a content-scanning service is reconsidered on named triggers | Accepted 2026-12-22 (#2922) |
+| [0092](0092-cms-and-api-ownership.md) | The API owns what is issued, measured, tagged or timed; the CMS owns words, pictures and placement; shared lists live once in `packages/gms` | Accepted 2026-12-23 (#1149) |
 
 ## Template
 

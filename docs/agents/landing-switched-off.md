@@ -17,8 +17,9 @@ for the other parts: a release switch keeps it off until the whole works.
 | A lasting flag: money, a pilot, an alert | `src/feature_flags/keys.py` ([ADR-0020](../adr/0020-feature-flags-with-success-metrics.md)) |
 | Is a key or outside service set up? | An environment variable. Never for unfinished work: changing one needs a deploy |
 
-A new product that no organisation has yet is already off, except its public routes and
-its jobs. Those still need a release switch. A bug fix or a change nobody can see needs none.
+In a new product that no organisation has yet, only the `org` routes behind
+`require_org_app` are already off. Its `public`, `me` and `admin` routes, jobs and handlers
+need a release switch. A bug fix or a change nobody can see needs none.
 
 ## Land a part
 
@@ -41,8 +42,8 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (SHIFT_PAGE,)
 Test both sides: on, it works; off, the route is 404 and the old behaviour is unchanged.
 Tests run as `local`, where the switch is on. A read route that is still off on staging
 needs a line under `sweep.skip` in `scripts/monitoring/contract-checks.json`, as the
-passkey routes have, because the staging check expects an answer. Remove the line in the
-pull request that sets `staging=True`.
+passkey routes have, because the staging check expects an answer. The pull request that sets
+`staging=True` moves the path to `sweep.approved`, in order.
 
 Do not switch off a security repair, or anything that decides whether a weather warning is
 issued or shown: a warning must never depend on a forgotten switch.
@@ -53,7 +54,7 @@ issued or shown: a warning must never depend on a forgotten switch.
 | --- | --- | --- |
 | Local, tests | On from the start | |
 | Staging | The part that completes the feature sets `staging=True` in the same pull request | A row in the staging admin, switched off: within about a minute |
-| Live | After the release is live and the feature passed on staging, the owner creates the row in Admin, Flags: key, enabled, audience everyone, success metric | Switch the row off: within about a minute |
+| Live | After the release is live and the feature passed on staging, the owner creates the row in Admin, Flags: key, enabled, exposed, audience everyone, success metric | Switch the row off: within about a minute |
 
 No code can switch it on in production, only the row. A row always decides over the code.
 It can start with one organisation only when every part asks for that organisation:

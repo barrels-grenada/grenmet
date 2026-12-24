@@ -44,8 +44,9 @@ export const TICK_NOT_KEPT =
 export const TICK_REFUSED =
   "This may not have been kept: the work order changed since you opened this page. Look at the item below, and set it there if it is still right.";
 
-const PERSON_GONE =
-  "This was not given out. That person may not be a member any more. Look at the page as it is now, and choose somebody else.";
+export const GIVE_CONFLICT =
+  "This could not be given out now. It may be given out already, somebody may have changed the work order, or that person is not a member any more. Look at it as it is now.";
+const REFUSED_GIVE = new Set([404, 409]);
 
 const UNDER_WAY: WorkOrderStatus[] = [
   "open",
@@ -191,7 +192,6 @@ const MOVED_ON = new Set([
   "The work order cannot make that change",
   "Work order changed. Reload before editing",
   "Work order is locked",
-  "The work is done",
 ]);
 
 function change(
@@ -272,9 +272,9 @@ export const WORK_CHANGES: {
           path,
         }).unwrap();
       } catch (error) {
-        // The order is on the page, so the person is what is not found.
-        if (error instanceof OpsApiError && error.status === 404) {
-          throw new OpsApiError(409, PERSON_GONE);
+        // 404 is the person. A second send after no answer finds a newer version.
+        if (error instanceof OpsApiError && REFUSED_GIVE.has(error.status)) {
+          throw new OpsApiError(409, GIVE_CONFLICT);
         }
         throw error;
       }

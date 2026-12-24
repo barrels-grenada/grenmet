@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const GO_ON_FIRST = /has to go on with it first/u;
 const loads = vi.hoisted(() => ({
   loadInspection: vi.fn(),
   loadToday: vi.fn(),
@@ -284,9 +285,9 @@ describe("looking it over", () => {
     result: "fail",
     severity: "high",
   };
-  const finish = (answers: object[], may = ALL) => {
+  const finish = (answers: object[], may = ALL, extra: object = {}) => {
     loads.loadInspection.mockResolvedValue(
-      ok({ inspection: { ...inspection, answers }, may })
+      ok({ inspection: { ...inspection, answers, ...extra }, may })
     );
     return show(FinishPage({ params }));
   };
@@ -304,6 +305,15 @@ describe("looking it over", () => {
     expect(screen.getByRole("textbox")).toHaveValue("");
     const form = screen.getByRole("button").closest("form");
     expect(new FormData(form ?? undefined).get("answer_keys")).toBe('["k1"]');
+  });
+
+  it("says what a pause means for the end", async () => {
+    await finish([], ALL, { status: "paused" });
+    expect(screen.getByText(GO_ON_FIRST)).toBeVisible();
+    cleanup();
+    await finish([answer], ALL, { status: "paused" });
+    expect(screen.queryByText(GO_ON_FIRST)).toBeNull();
+    expect(screen.getByRole("textbox")).toBeVisible();
   });
 
   it("does not let somebody sign who may not", async () => {

@@ -168,6 +168,14 @@ function Review({
   const missing = new Set(needed.map(({ criterion }) => criterion.key));
   return (
     <>
+      {inspection.status === "paused" ? (
+        <p>
+          This inspection is paused.{" "}
+          {needed.length > 0
+            ? "Somebody who may fill it in has to go on with it first."
+            : "It can be finished all the same."}
+        </p>
+      ) : null}
       {needed.length > 0 ? (
         <Part title="Still needed before you can finish">
           {needed.map(({ criterion, needs }) => (
@@ -235,9 +243,6 @@ export default async function FinishInspectionPage({
             </h1>
             {inspection.location ? <p>{inspection.location}</p> : null}
           </header>
-          {inspection.status === "paused" ? (
-            <p>This inspection is paused. It can be finished all the same.</p>
-          ) : null}
           {inspection.status === "finished" ? (
             <p>This inspection is finished already.</p>
           ) : (

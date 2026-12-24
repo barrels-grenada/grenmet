@@ -34,6 +34,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/work/data", () => ({
   ...loads,
+  GIVE_CONFLICT: "",
   ORDERS_ON_PAGE: 50,
   TICK_REFUSED: "",
   WORK_CONFLICT: "",

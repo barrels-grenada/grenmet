@@ -11,7 +11,12 @@ import { StepForm, workAt } from "@/components/work/step-form";
 import { WorkSheet } from "@/components/work/work-sheet";
 import { shortDay, when } from "@/lib/report-format";
 import type { WorkMe, WorkOrder } from "@/lib/work/data";
-import { loadOrder, TICK_REFUSED, WORK_CONFLICT } from "@/lib/work/data";
+import {
+  GIVE_CONFLICT,
+  loadOrder,
+  TICK_REFUSED,
+  WORK_CONFLICT,
+} from "@/lib/work/data";
 import {
   holder,
   isLocked,
@@ -314,7 +319,7 @@ export default async function WorkOrderPage({
         "work-check": { conflict: TICK_REFUSED },
         "work-close": conflict,
         "work-complete": conflict,
-        "work-give": conflict,
+        "work-give": { conflict: GIVE_CONFLICT },
         "work-pause": conflict,
         "work-return": conflict,
         "work-start": conflict,

@@ -242,6 +242,12 @@ describe("KeptForm", () => {
     await screen.findByText("Kept");
     fireEvent.click(pause);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // The other way round: the page is about to go, so an answer would be lost.
+    fireEvent.click(screen.getByRole("button", { name: "In order" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("says that a record has ended when other text keeps the page open", async () => {

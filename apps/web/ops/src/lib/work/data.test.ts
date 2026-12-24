@@ -34,6 +34,7 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import {
+  GIVE_CONFLICT,
   loadMyWork,
   loadOrder,
   TICK_NOT_KEPT,
@@ -196,16 +197,11 @@ describe("a step on a work order", () => {
       method: "PATCH",
       path: AT,
     });
+    const refused = { kind: "conflict", message: GIVE_CONFLICT };
     request.mockRejectedValue(new OpsApiError(404));
-    await expect(give()).resolves.toMatchObject({
-      kind: "conflict",
-      message: expect.stringContaining("may not be a member any more"),
-    });
+    await expect(give()).resolves.toEqual(refused);
     request.mockRejectedValue(new OpsApiError(409, "The work is done"));
-    await expect(give()).resolves.toEqual({
-      kind: "conflict",
-      message: WORK_CONFLICT,
-    });
+    await expect(give()).resolves.toEqual(refused);
     expect(
       WORK_STEPS.give.safeParse({ person: "", version: "4" }).success
     ).toBe(false);

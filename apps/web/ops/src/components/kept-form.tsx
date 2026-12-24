@@ -70,9 +70,10 @@ async function ask(
   form: HTMLFormElement,
   action: string,
   data: FormData,
-  bounded: boolean
+  bounded: boolean,
+  last: boolean
 ) {
-  underWay.add(form);
+  underWay.set(form, last);
   try {
     const response = await post(action, data, bounded);
     const answer = (await response.json().catch(() => null)) as Answer | null;
@@ -249,7 +250,8 @@ export function KeptForm({
         form,
         action,
         data,
-        stay !== undefined
+        stay !== undefined,
+        last
       );
       const same = typed() === sent;
       if (answer?.kind === "ok" && same && !stay) {
@@ -270,9 +272,11 @@ export function KeptForm({
   }
 
   function start(event: React.SubmitEvent<HTMLFormElement>) {
-    const others = [...underWay].some((form) => form !== event.currentTarget);
-    const waits = unsentPhotos.size > 0 ? PHOTO_WAITS : STILL_SENDING;
-    if (!(last && (unsentPhotos.size > 0 || others))) {
+    const others = [...underWay].some(
+      ([form, ends]) => form !== event.currentTarget && (last || ends)
+    );
+    const waits = others ? STILL_SENDING : PHOTO_WAITS;
+    if (!(others || (last && unsentPhotos.size > 0))) {
       send(event);
       return;
     }

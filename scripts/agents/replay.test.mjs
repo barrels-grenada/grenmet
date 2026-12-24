@@ -29,6 +29,7 @@ const BEFORE_ROW = /before \| 2 \| 2 \| 50% \(1\/2\)/u;
 const SYMLINK = /symlink/u;
 const HARDLINK = /hard link/u;
 const MISSING = /missing/u;
+const PRODUCT_FILE = /^(?:apps|packages)\/.+(?:\.test\.tsx?|\.py)$/u;
 const UNSAFE = /Unsafe hidden test path/u;
 
 const git = (...args) =>
@@ -134,6 +135,27 @@ test("candidates are merged pull requests with node tests, never ones already in
   });
   for (const candidate of again)
     assert.ok(!found.some((c) => c.solution === candidate.solution));
+});
+
+test("with product, candidates are pull requests with API or web tests", {
+  skip: !hasHistory,
+}, () => {
+  const ref =
+    git("rev-parse", "--verify", "--quiet", "origin/dev").status === 0
+      ? "origin/dev"
+      : "HEAD";
+  for (const { hidden_tests } of candidates({ limit: 3, product: true, ref }))
+    assert.ok(hidden_tests.every((file) => PRODUCT_FILE.test(file)));
+});
+
+test("the set grades product work, not only the factory's own scripts", () => {
+  const product = tasks.filter((task) =>
+    task.hidden_tests.every((file) => PRODUCT_FILE.test(file))
+  );
+  assert.ok(product.length >= 4);
+  for (const task of product)
+    for (const check of task.grading.checks)
+      assert.ok(["api", "node"].includes(check.needs), `${task.id} needs`);
 });
 
 const record = (task, verify, minutes) => ({

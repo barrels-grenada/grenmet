@@ -3,7 +3,9 @@
 // after a harness change (AGENTS.md, skills, hooks, models).
 //
 //   list                          the replay set (docs/agents/benchmarks/replay.json)
-//   candidates [--limit N]        merged pull requests that look replayable (git only)
+//   candidates [--limit N] [--product]
+//                                 merged pull requests that look replayable (git only);
+//                                 --product looks for API and web tests, not tooling
 //   selfcheck <id>                apply the known solution and grade it (offline, free)
 //   report <results.json> [--before <label>] [--after <label>]
 //                                 pass rate, tokens and wall time per label
@@ -30,7 +32,9 @@ const DEFAULT_LIMIT = 20;
 const EXIT_ERROR = 2;
 const MERGE_SUBJECT =
   /^Merge pull request #(?<pr>\d+) from \S+\/(?<branch>\S+)$/u;
-const TEST_FILE = /\.test\.mjs$/u;
+const TOOLING_TEST = /\.test\.mjs$/u;
+const PRODUCT_TEST =
+  /^(?:apps\/api\/fastapi\/tests\/(?:.+\/)?test_[^/]+\.py|(?:apps\/(?:web|pwa)|packages)\/.+\.test\.tsx?)$/u;
 const ISSUE_IN_BRANCH = /(?<![\d])(?<issue>\d{3,5})(?![\d])/u;
 const PERCENT = 100;
 const TENTH = 10;
@@ -42,11 +46,13 @@ export function loadReplay(file = REPLAY_FILE) {
   return existsSync(file) ? loadTasks(file) : [];
 }
 
-// Merged pull requests on dev whose diff adds or changes node test files: the
-// tests become the hidden tests, the merge's first parent the start commit.
+// Merged pull requests on dev whose diff adds or changes test files: the tests
+// become the hidden tests, the merge's first parent the start commit. Without
+// `product` these are node tests of scripts; with it, API and web tests.
 export function candidates({
   limit = DEFAULT_LIMIT,
   known = [],
+  product = false,
   ref = "origin/dev",
 } = {}) {
   const log = git(
@@ -57,6 +63,7 @@ export function candidates({
     ref
   );
   if (log.status !== 0) throw new Error(`git log failed: ${log.stderr.trim()}`);
+  const testFile = product ? PRODUCT_TEST : TOOLING_TEST;
   const seen = new Set(known.map((task) => task.solution));
   const found = [];
   for (const line of log.stdout.split("\n").filter(Boolean)) {
@@ -68,8 +75,8 @@ export function candidates({
     const diff = git("diff", "--name-only", "--end-of-options", base, merge);
     if (diff.status !== 0) continue;
     const files = diff.stdout.split("\n").filter(Boolean);
-    const tests = files.filter((file) => TEST_FILE.test(file));
-    // Only whole node test files that exist after the merge, and a diff that
+    const tests = files.filter((file) => testFile.test(file));
+    // Only whole test files that exist after the merge, and a diff that
     // is not mostly generated or lockfile churn.
     if (tests.length === 0 || tests.length > 3 || files.length > 12) continue;
     found.push({
@@ -158,6 +165,7 @@ function parse(argv) {
   if (first?.startsWith("--")) options.first = undefined;
   for (let i = 0; i < list.length; i++) {
     if (list[i] === "--limit") options.limit = Number(list[++i]);
+    else if (list[i] === "--product") options.product = true;
     else if (list[i] === "--before") options.before = list[++i];
     else if (list[i] === "--after") options.after = list[++i];
     else if (list[i] === "--root") options.root = list[++i];
@@ -178,7 +186,11 @@ function main() {
   if (options.command === "candidates") {
     console.log(
       JSON.stringify(
-        candidates({ known: loadReplay(), limit: options.limit }),
+        candidates({
+          known: loadReplay(),
+          limit: options.limit,
+          product: options.product,
+        }),
         null,
         2
       )

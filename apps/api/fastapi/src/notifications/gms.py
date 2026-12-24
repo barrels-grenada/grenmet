@@ -300,11 +300,30 @@ async def duty_or_holders(
 async def duty_forecasters(
     session: AsyncSession, kind: str, *, now: datetime | None = None
 ) -> set[uuid.UUID]:
-    """Forecasters allowed to author ``kind``, on shift if the roster says, else all."""
+    """Forecasters who may author ``kind`` and publish it, on shift if the roster says.
+
+    Publishing needs the grade policy and ``wxproducts.products.publish``, so a
+    person who could not publish the overdue product is not told. A superuser
+    passes ``require_permission`` without a role, so counts as holding the key.
+    """
     from src.baseline import product_access
+    from src.baseline.product_author import PRODUCT_ACTION_KEYS
 
     staff = await gms_staff(session)
-    allowed = await product_access.users_who_may_author(session, kind, staff)
+    authors = await product_access.users_who_may_author(session, kind, staff)
+    publishers = await permission_holders(session, (PRODUCT_ACTION_KEYS["publish"],))
+    superusers = set(
+        (
+            await session.execute(
+                select(User.id).where(
+                    User.id.in_(list(authors)), User.is_superuser.is_(True)
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    allowed = authors & (publishers | superusers)
     # Nobody may author this kind: do not page every GMS employee. Ask the
     # people who already hear other GMS events (senior forecasters, approvers).
     candidates = allowed or await permission_holders(

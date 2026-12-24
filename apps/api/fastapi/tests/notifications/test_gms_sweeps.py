@@ -54,6 +54,8 @@ from tests.factories import (
     make_user,
 )
 
+PUBLISH_KEY = "wxproducts.products.publish"
+
 # 11:20 UTC is 07:20 in Grenada (UTC-4): the morning forecast is 20 minutes late.
 LATE_MORNING = datetime(2026, 10, 23, 11, 20, tzinfo=UTC)
 
@@ -95,10 +97,14 @@ async def sources(db_async: AsyncSession) -> AsyncGenerator[AsyncSession]:
         await db_async.commit()
 
 
-async def _staff(db: AsyncSession) -> User:
+async def _staff(db: AsyncSession, *, can_publish: bool = True) -> User:
+    """A GMS employee; by default one who may publish products (the key the overdue notice needs)."""
     user = await make_user(db)
     await make_department(db, "gms")
     await make_employee(db, user=user, department_id="gms")
+    if can_publish:
+        role, _ = await make_role_with_permission(db, PUBLISH_KEY)
+        await assign_role(db, user=user, role=role, scope=RoleAssignmentScope.ALL)
     return user
 
 
@@ -342,6 +348,39 @@ async def test_only_people_allowed_to_author_marine_are_paged_for_it(
     assert "marine-forecast" in asked  # duty_forecasters asked about the marine kind
     assert await _told(sources, morning_only, gms.FORECAST_OVERDUE) == []
     assert len(await _told(sources, marine_author, gms.FORECAST_OVERDUE)) == 1
+
+
+async def test_the_overdue_notice_goes_to_people_who_can_publish_it(
+    sources: AsyncSession,
+) -> None:
+    # Everyone may author (autouse fixture); only the key decides here.
+    on_duty_without_key = await _staff(sources, can_publish=False)
+    off_duty_with_key = await _staff(sources)
+    superuser = await _staff(sources, can_publish=False)
+    superuser.is_superuser = True
+    sources.add(superuser)
+    await sources.commit()
+    await _on_roster(
+        sources, on_duty_without_key, LATE_MORNING.date(), "06:00", "14:00"
+    )
+
+    told = await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
+
+    assert off_duty_with_key.id in told
+    assert superuser.id in told  # a superuser passes require_permission
+    assert on_duty_without_key.id not in told
+
+
+async def test_the_overdue_notice_falls_back_when_nobody_can_publish(
+    sources: AsyncSession,
+) -> None:
+    nobody_publishes = await _staff(sources, can_publish=False)
+    reviewer = await _holder(sources, "eregister.qc")
+
+    told = await gms.duty_forecasters(sources, "morning", now=LATE_MORNING)
+
+    assert told == {reviewer.id}
+    assert nobody_publishes.id not in told
 
 
 async def test_duty_forecasters_is_asked_about_the_marine_kind(
@@ -887,6 +926,42 @@ async def test_announced_nhc_products_do_not_hide_later_ones(
     assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
 
 
+async def _nhc_until_quiet(sources: AsyncSession, now: datetime) -> int:
+    """Run the NHC sweep as the job would, every 5 minutes, until it tells nothing."""
+    total = 0
+    for _ in range(100):
+        told = await wxwatch_sweeps.nhc_products(sources, sources, now)
+        await sources.commit()
+        if not told:
+            return total
+        total += told
+    raise AssertionError("the NHC sweep never settled")
+
+
+async def test_a_backlog_of_nhc_products_is_told_in_small_runs_exactly_once(
+    sources: AsyncSession,
+) -> None:
+    staff = await _staff(sources)
+    now = datetime.now(UTC)
+    count = wxwatch_sweeps.NHC_MAX_ROWS * 2 + 7
+    await sources.execute(
+        text("INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"),
+        [{"id": f"p-{n:03}", "at": now - timedelta(minutes=n)} for n in range(count)],
+    )
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == (
+        wxwatch_sweeps.NHC_MAX_ROWS
+    )  # one run never takes more than the cap
+    await sources.commit()
+    assert await _nhc_until_quiet(sources, now) == count - wxwatch_sweeps.NHC_MAX_ROWS
+
+    # Products of one kind group into one notice; its repeat count is how many.
+    told = await _told(sources, staff, gms.NHC_PRODUCT)
+    assert sum(notice.repeat_count for notice in told) == count
+    assert await _nhc_until_quiet(sources, now) == 0
+
+
 async def test_announced_nhc_products_cost_one_query_not_one_each(
     sources: AsyncSession,
 ) -> None:
@@ -900,8 +975,7 @@ async def test_announced_nhc_products_cost_one_query_not_one_each(
         download, [{"id": f"old-{n:03}", "at": earlier} for n in range(490)]
     )
     await sources.commit()
-    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 490
-    await sources.commit()
+    assert await _nhc_until_quiet(sources, now) == 490
     await sources.execute(download, [{"id": f"new-{n}", "at": now} for n in range(10)])
     await sources.commit()
 

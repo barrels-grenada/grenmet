@@ -85,7 +85,9 @@ Test: `scripts/production/wxproducts-runtime-role.integration.test.mjs` (needs P
 
 Revert the deploy commit, or point the API's `WXPRODUCTS_DATABASE_URL` back at
 `WXPRODUCTS_DB_URL` in `docker-compose.deploy.yml` and redeploy. Rolling back restores the
-weakness above, so note it on the issue. The grants stay unless removed; they do no harm. To
+weakness above, so note it on the issue. The main worker now uses the same runtime login, so
+point both the API and the worker back at the owner URL before any grant below is revoked;
+revoking first stops the worker's weather jobs. The grants stay unless removed; they do no harm. To
 remove them completely, as the administrator in the weather database, with `rt` the runtime role
 and `ow` the weather owner:
 

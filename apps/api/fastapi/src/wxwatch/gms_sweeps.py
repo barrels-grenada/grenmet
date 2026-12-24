@@ -19,8 +19,8 @@ from src.worker import cron_monitor
 
 # Long enough that a slow or failed run still finds the download.
 NHC_LOOKBACK = timedelta(hours=3)
-# New products in one run: the collector's own cap for one collection.
-NHC_MAX_ROWS = 500
+# New products in one run: small so one run stays far inside the job's 300 s limit.
+NHC_MAX_ROWS = 50
 
 
 async def nhc_products(

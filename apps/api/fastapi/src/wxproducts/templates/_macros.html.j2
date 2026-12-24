@@ -1,0 +1,40 @@
+{% macro figure_row(figures) %}
+    {% if figures %}
+    <ul class="figs">
+      {% for figure in figures %}
+      <li><span>{{ figure.label }}</span><strong>{{ figure.value }}</strong>{% if figure.detail %}<small>{{ figure.detail }}</small>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+{% endmacro %}
+
+{% macro matrix_grid(matrix) %}
+        <div class="matrix-wrap">
+          <p class="axis-title">How likely</p>
+          <div class="matrix-row">
+            <div class="ylabels">{% for label in ("High", "Medium", "Low", "Very low") %}<span>{{ label }}</span>{% endfor %}</div>
+            <div class="matrix">
+              {% for row in matrix %}{% for cell in row %}
+              <div class="cell risk-{{ cell.colour }}{% if cell.marks %} on{% endif %}">
+                {% for mark in cell.marks %}<span class="mark">{{ mark }}</span>{% endfor %}
+              </div>
+              {% endfor %}{% endfor %}
+            </div>
+          </div>
+          <div class="xlabels">{% for label in ("Minimal", "Minor", "Significant", "Severe") %}<span>{{ label }}</span>{% endfor %}</div>
+          <p class="axis-x">How strong the impact</p>
+        </div>
+{% endmacro %}
+
+{% macro kv(title, rows) %}
+      {% if rows %}
+      <div class="kv">
+        <h2>{{ title }}</h2>
+        <dl>
+          {% for label, value in rows %}
+          <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+          {% endfor %}
+        </dl>
+      </div>
+      {% endif %}
+{% endmacro %}

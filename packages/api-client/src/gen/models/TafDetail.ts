@@ -7,6 +7,7 @@ import type { AviationIssue } from "./AviationIssue.js";
 import type { TafForecast } from "./TafForecast.js";
 import type { TafMessageType } from "./TafMessageType.js";
 import type { TafPlace } from "./TafPlace.js";
+import type { TafReportCheck } from "./TafReportCheck.js";
 import type { TafStatus } from "./TafStatus.js";
 
 export type TafDetail = {
@@ -35,6 +36,10 @@ export type TafDetail = {
    */
   findings: AviationIssue[] | null;
   /**
+   * @description The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
+   */
+  report_check: TafReportCheck | null;
+  /**
    * @description Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation).
    */
   place: TafPlace | null;
@@ -52,7 +57,11 @@ export type TafDetail = {
    */
   created_at: string;
   /**
-   * @description For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, so the forecaster should check that. Null: none did, or the TAF is not an open amendment.
+   * @description A draft or checked amendment that can no longer be issued: the TAF it amends was replaced or cancelled, has ended, or a later one has begun. Its drafter can discard it, also after the check.
+   */
+  overtaken: boolean;
+  /**
+   * @description For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, and groups that an FM ended were left out, so the forecaster should check both. Null: neither happened, or the TAF is not an open amendment.
    */
   changes_taken_in_at: string | null;
 };

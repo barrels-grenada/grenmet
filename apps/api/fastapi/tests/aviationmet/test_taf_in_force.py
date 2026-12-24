@@ -326,6 +326,104 @@ async def test_a_cancelled_taf_can_be_amended_and_is_in_force_again(
     assert late.status_code == 409, late.text
 
 
+async def test_a_cancellation_is_not_undone_by_someone_who_does_not_know_of_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Both have the TAF open: one cancels it, the other sends an amendment of it."""
+    world = await _world(db_async)
+    taf = await _running(db_async, world)
+    cnl = await async_client.post(
+        f"{TAFS}/{taf.id}/cancel",
+        headers=world.h(world.other_forecaster),
+        json={"reason": "Runway closed"},
+    )
+    assert cnl.status_code == 201, cnl.text
+
+    async def amend(**known: bool) -> httpx.Response:
+        return await async_client.post(
+            f"{TAFS}/{taf.id}/amend",
+            headers=world.h(world.forecaster),
+            json={"reason": "Wind stronger", **known},
+        )
+
+    for known in ({}, {"amends_cancelled": False}):
+        refused = await amend(**known)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"] == "This TAF was cancelled."
+    amendments = select(func.count()).where(Taf.message_type == "AMD")
+    assert await db_async.scalar(amendments) == 0
+    assert (await amend(amends_cancelled=True)).status_code == 201
+
+
+async def test_a_cancellation_of_another_organisation_is_never_read(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """No route can make such a row. Were there one, it would not be amended."""
+    world, other = await _world(db_async), await _world(db_async)
+    taf = await _running(db_async, world)
+    cnl = await async_client.post(
+        f"{TAFS}/{taf.id}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Runway closed"},
+    )
+    assert cnl.status_code == 201, cnl.text
+    await db_async.execute(
+        update(Taf)
+        .where(Taf.id == cnl.json()["id"])
+        .values(organisation_id=other.org_id)
+    )
+    await db_async.commit()
+    refused = await async_client.post(
+        f"{TAFS}/{taf.id}/amend",
+        headers=world.h(world.forecaster),
+        json={"reason": "Runway open", "amends_cancelled": True},
+    )
+    assert refused.status_code == 404, refused.text
+
+
+async def test_a_checked_amendment_is_set_aside_only_when_it_cannot_be_issued(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """It would wait on the desk, and nobody could do anything with it."""
+    world = await _world(db_async)
+    forecaster = world.h(world.forecaster)
+    taf = await _running(db_async, world)
+    draft = await async_client.post(
+        f"{TAFS}/{taf.id}/amend", headers=forecaster, json={"reason": "Wind stronger"}
+    )
+    assert draft.status_code == 201, draft.text
+    path = f"{TAFS}/{draft.json()['id']}"
+
+    async def overtaken(at: str = path) -> bool:
+        found = await async_client.get(at, headers=forecaster)
+        assert found.status_code == 200, found.text
+        told: bool = found.json()["overtaken"]
+        return told
+
+    async def discard(headers: dict[str, str]) -> httpx.Response:
+        return await async_client.post(f"{path}/discard", headers=headers)
+
+    assert not await overtaken()
+    assert (await _check(async_client, world, draft.json()["id"])).status_code == 200
+    assert not await overtaken()
+    early = await discard(forecaster)
+    assert early.status_code == 409, early.text
+    assert "only be discarded when" in early.json()["detail"]
+
+    cnl = await async_client.post(
+        f"{TAFS}/{taf.id}/cancel", headers=forecaster, json={"reason": "Closed"}
+    )
+    assert cnl.status_code == 201, cnl.text
+    assert await overtaken()
+    assert not await overtaken(f"{TAFS}/{taf.id}")
+    assert (await _issue(async_client, world, draft.json()["id"])).status_code == 409
+    assert (await discard(world.h(world.checker))).status_code == 403
+    aside = await discard(forecaster)
+    assert aside.status_code == 200, aside.text
+    assert aside.json()["status"] == "discarded"
+    assert not await overtaken()
+
+
 @pytest.mark.parametrize("cancelled", [True, False])
 async def test_an_open_amendment_says_what_went_into_its_base_forecast(
     async_client: httpx.AsyncClient, db_async: AsyncSession, cancelled: bool
@@ -476,10 +574,10 @@ async def test_a_taf_issued_since_is_not_replaced_by_an_older_one(
         f"{TAFS}/{new}/amend", headers=forecaster, json=reason
     )
     assert amended.status_code == 201, amended.text
-    await db_async.execute(
-        update(Taf).where(Taf.id == draft.json()["id"]).values(status="discarded")
+    aside = await async_client.post(
+        f"{TAFS}/{draft.json()['id']}/discard", headers=forecaster
     )
-    await db_async.commit()
+    assert aside.status_code == 200, aside.text
     await refused("amend", old)
     assert await in_force() == [new]
 
@@ -556,6 +654,8 @@ async def test_an_older_taf_ends_when_the_next_one_begins(
     else:
         assert answer.status_code == 409, answer.text
         assert NEWER in answer.json()["detail"]
+        shown = await async_client.get(f"{TAFS}/{target}", headers=forecaster)
+        assert shown.json()["overtaken"] == (action == "issue")
         # The older one does not come back, also when the next one was cancelled.
         found = await taf_in_force.in_force(db_async, organisation_id=world.org_id)
         assert [taf.id for taf in found] == ([] if gone else ["next"])
@@ -627,58 +727,3 @@ async def test_an_older_taf_waits_for_a_new_one_that_is_being_issued(
     refused = await asyncio.wait_for(second, timeout=15)
     assert refused.status_code == 409, refused.text
     assert NEWER in refused.json()["detail"]
-
-
-async def test_a_cancellation_is_not_undone_by_someone_who_does_not_know_of_it(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    """Both have the TAF open: one cancels it, the other sends an amendment of it."""
-    world = await _world(db_async)
-    taf = await _running(db_async, world)
-    cnl = await async_client.post(
-        f"{TAFS}/{taf.id}/cancel",
-        headers=world.h(world.other_forecaster),
-        json={"reason": "Runway closed"},
-    )
-    assert cnl.status_code == 201, cnl.text
-
-    async def amend(**known: bool) -> httpx.Response:
-        return await async_client.post(
-            f"{TAFS}/{taf.id}/amend",
-            headers=world.h(world.forecaster),
-            json={"reason": "Wind stronger", **known},
-        )
-
-    for known in ({}, {"amends_cancelled": False}):
-        refused = await amend(**known)
-        assert refused.status_code == 409, refused.text
-        assert refused.json()["detail"] == "This TAF was cancelled."
-    amendments = select(func.count()).where(Taf.message_type == "AMD")
-    assert await db_async.scalar(amendments) == 0
-    assert (await amend(amends_cancelled=True)).status_code == 201
-
-
-async def test_a_cancellation_of_another_organisation_is_never_read(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    """No route can make such a row. Were there one, it would not be amended."""
-    world, other = await _world(db_async), await _world(db_async)
-    taf = await _running(db_async, world)
-    cnl = await async_client.post(
-        f"{TAFS}/{taf.id}/cancel",
-        headers=world.h(world.forecaster),
-        json={"reason": "Runway closed"},
-    )
-    assert cnl.status_code == 201, cnl.text
-    await db_async.execute(
-        update(Taf)
-        .where(Taf.id == cnl.json()["id"])
-        .values(organisation_id=other.org_id)
-    )
-    await db_async.commit()
-    refused = await async_client.post(
-        f"{TAFS}/{taf.id}/amend",
-        headers=world.h(world.forecaster),
-        json={"reason": "Runway open", "amends_cancelled": True},
-    )
-    assert refused.status_code == 404, refused.text

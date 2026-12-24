@@ -140,6 +140,37 @@ async def test_dated_feeds_tell_their_age_and_end_with_the_warning(
 
 
 @pytest.mark.usefixtures("db_async")
+async def test_the_map_copy_ends_when_the_next_warning_begins(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await _published(db_async)
+    later = await service.public_alert_by_identifier(
+        session=db_async, identifier=await _published(db_async)
+    )
+    now = utc_now()
+    await db_async.execute(
+        update(CapInfo).values(effective=now, expires=now + timedelta(hours=3))
+    )
+    await db_async.execute(
+        update(CapInfo)
+        .where(CapInfo.alert_id == later.id)
+        .values(effective=now + timedelta(minutes=20))
+    )
+    await db_async.commit()
+
+    for path, limit in (
+        ("/api/cap/alerts.geojson", 1200),
+        ("/api/cap/active-map", 1200),
+        # Lists the later warning already.
+        ("/api/cap/rss.xml", 3608),
+    ):
+        response = await async_client.get(path)
+        kept = _directives(response.headers["cache-control"])
+        total = int(kept["max-age"]) + int(kept["stale-if-error"])
+        assert limit - 100 < total <= limit, path
+
+
+@pytest.mark.usefixtures("db_async")
 async def test_empty_feeds_get_no_outage_copy(async_client: httpx.AsyncClient) -> None:
     for path in DATED_FEEDS:
         response = await async_client.get(path)

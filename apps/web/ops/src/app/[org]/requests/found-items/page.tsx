@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   FoundItemPublic,
   FoundItemState,
@@ -104,14 +105,25 @@ function Filters({
   );
 }
 
-function NewItemForm({ airports, api }: { airports: string[]; api: string }) {
+function NewItemForm({
+  airports,
+  api,
+}: {
+  /** Null when they could not be read. */
+  airports: string[] | null;
+  api: string;
+}) {
   const today = grenadaToday();
   return (
     <details>
       <summary className="hover:bg-muted inline-flex min-h-12 cursor-pointer items-center rounded-md border px-4">
         Record a found item
       </summary>
-      <KeptForm action={api} className="mt-3 max-w-2xl space-y-4">
+      <KeptForm
+        action={api}
+        className="mt-3 max-w-2xl space-y-4"
+        once={randomUUID()}
+      >
         <label className="block">
           Kind of item
           <select className={FIELD} defaultValue="" name="category" required>
@@ -155,7 +167,13 @@ function NewItemForm({ airports, api }: { airports: string[]; api: string }) {
             required
           />
         </label>
-        {airports.length > 0 ? (
+        {airports ? null : (
+          <p>
+            The list of airports could not be read. Read the page again to
+            choose one; without it the item is recorded with no airport.
+          </p>
+        )}
+        {airports && airports.length > 0 ? (
           <label className="block">
             Airport
             <select

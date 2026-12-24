@@ -34,6 +34,7 @@ import FoundItemsPage from "./page";
 
 const REQUEST = "req_00000000000000a1";
 const BACKPACK = /Bag or luggage, FND-/u;
+const NO_AIRPORTS = /The list of airports could not be read/u;
 const FROM_THERE = /open the lost property request/u;
 
 /** `ReportFrame` is async, which the test renderer cannot wait for. */
@@ -109,6 +110,18 @@ describe("found items", () => {
     cleanup();
     await list({}, false);
     expect(button("Record the item")).toBeNull();
+  });
+
+  it("say when the airports could not be read", async () => {
+    const items = { can_add: true, count: 0, data: [] };
+    loads.loadItems.mockResolvedValue(ok({ airports: null, items }));
+    await show(
+      FoundItemsPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(screen.getByText(NO_AIRPORTS)).toBeInTheDocument();
   });
 
   it("ignore an address that asks for something unknown", async () => {

@@ -141,6 +141,8 @@ class RequestAssignee(BaseModel):
 
 class RequestAssignees(BaseModel):
     data: list[RequestAssignee]
+    #: From the settings: somebody who assigns need not hold the key that reads those.
+    teams: list[str]
 
 
 class RequestMailState(str, Enum):
@@ -175,7 +177,10 @@ class SenderRequestDetail(SenderRequestSummary):
     history: list[RequestHistoryEntry]
     #: What the reader may do with the request now.
     steps: list[RequestStep]
+    #: Every item matched to it, also those that were handed over.
     found_item_ids: list[str]
+    #: Those of ``found_item_ids`` that were handed over.
+    collected_item_ids: list[str]
 
 
 class RequestAnswer(FormModel):
@@ -232,7 +237,15 @@ class FoundItemMatch(FormModel):
     request_id: str = Field(max_length=40)
 
 
+class FoundItemUnmatch(FormModel):
+    #: The request the person saw on the item; another match is then left alone.
+    matched_request_id: str = Field(max_length=40)
+
+
 class FoundItemHandOver(FormModel):
+    #: The request the person saw on the item, null for none. When it is sent and the
+    #: match is another one now, nothing is recorded.
+    matched_request_id: str | None = Field(default=None, max_length=40)
     handed_over_to: Line = Field(min_length=2, max_length=120)
     #: Staff looked at a photo ID. The ID's number is never recorded.
     identity_checked: bool

@@ -62,6 +62,7 @@ export function detail(
     history: [line()],
     steps: [],
     found_item_ids: [],
+    collected_item_ids: [],
     ...overrides,
   };
 }

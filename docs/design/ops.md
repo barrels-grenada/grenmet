@@ -192,7 +192,8 @@ it waits for text that is not saved yet.
 - A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
 - A form that decides or mails carries `seen` (the length of the history) and `writer`.
   When somebody else did something since, nothing is sent and the text stays. One's own
-  steps do not count. The settings carry a print of what was shown.
+  steps do not count. `items` does the same for its found items, and the forms of an item
+  carry the match that was shown. The settings carry a print of what was shown.
 - FastAPI leaves passenger assistance out for a person who may not read it. Never say
   here how many are left out.
 - No name or text of a request in an address, browser title, cookie or log.

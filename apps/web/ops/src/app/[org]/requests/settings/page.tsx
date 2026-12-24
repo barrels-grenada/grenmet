@@ -20,7 +20,7 @@ const WORDS = {
   "request-settings": {
     conflict: SETTINGS_CONFLICT,
     failed:
-      "Nothing was saved. To open a form, also tick that somebody reads its requests.",
+      "Nothing was saved. If you opened a form, also tick that somebody reads its requests. If not, try again.",
   },
 };
 

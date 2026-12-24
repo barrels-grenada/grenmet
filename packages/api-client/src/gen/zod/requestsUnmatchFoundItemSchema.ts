@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { foundItemPublicSchema } from "./foundItemPublicSchema.js";
+import { foundItemUnmatchSchema } from "./foundItemUnmatchSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -77,6 +78,13 @@ export const requestsUnmatchFoundItemErrorSchema = z.union([
   requestsUnmatchFoundItemStatus409Schema,
   requestsUnmatchFoundItemStatus422Schema,
 ]);
+
+/**
+ * Body
+ */
+export const requestsUnmatchFoundItemBodySchema = z
+  .union([foundItemUnmatchSchema, z.null().nullable()])
+  .optional();
 
 export const requestsUnmatchFoundItemPathSchema = z.object({
   item_id: requestsUnmatchFoundItemPathItemIdSchema,

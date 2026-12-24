@@ -66,12 +66,24 @@ function MatchForm({ api, request }: { api: string; request?: string }) {
   );
 }
 
-function HandOverForm({ api }: { api: string }) {
+/** Sent back, so an item matched to another request meanwhile stays as it is. */
+function ShownMatch({ item }: { item: FoundItemPublic }) {
+  return (
+    <input
+      name="matched_request_id"
+      type="hidden"
+      value={item.request_id ?? ""}
+    />
+  );
+}
+
+function HandOverForm({ api, item }: FormProps) {
   return (
     <details>
       <summary className={PRESSED}>Hand it over</summary>
       <KeptForm action={api} className="mt-3 max-w-2xl space-y-4">
         <input name="change" type="hidden" value="hand_over" />
+        <ShownMatch item={item} />
         <label className="block">
           Who collected it
           <input
@@ -139,9 +151,10 @@ export function ItemForms({
         What to do now
       </h2>
       {can.has("match") ? <MatchForm api={api} request={request} /> : null}
-      {can.has("hand_over") ? <HandOverForm api={api} /> : null}
+      {can.has("hand_over") ? <HandOverForm api={api} item={item} /> : null}
       {can.has("unmatch") ? (
         <KeptForm action={api}>
+          <ShownMatch item={item} />
           <button className={LINK} name="change" type="submit" value="unmatch">
             It is not the item of that request
           </button>

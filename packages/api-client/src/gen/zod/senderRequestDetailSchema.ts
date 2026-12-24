@@ -121,4 +121,8 @@ export const senderRequestDetailSchema = z.object({
    * Found Item Ids
    */
   found_item_ids: z.array(z.string()),
+  /**
+   * Collected Item Ids
+   */
+  collected_item_ids: z.array(z.string()),
 });

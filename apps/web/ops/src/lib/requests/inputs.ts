@@ -1,3 +1,4 @@
+import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { STALE_FORM } from "@/lib/once";
 
@@ -24,7 +25,19 @@ const seen = z
   .string(STALE_FORM)
   .regex(/^\d{1,6}$/u, STALE_FORM)
   .transform(Number);
-const shown = { writer, seen };
+/** The found items the page showed (`itemsPrint`). */
+const items = z.string(STALE_FORM).max(4000, STALE_FORM);
+const shown = { writer, seen, items };
+
+/** Matching and handing over write no history, so the forms carry this as well. */
+export function itemsPrint({
+  collected_item_ids,
+  found_item_ids,
+}: Pick<SenderRequestDetail, "collected_item_ids" | "found_item_ids">): string {
+  return [found_item_ids, collected_item_ids]
+    .map((ids) => ids.join(","))
+    .join("/");
+}
 
 export const changeRequestSchema = z.discriminatedUnion("change", [
   z.object({ change: z.literal("start") }),
@@ -49,12 +62,12 @@ export const changeRequestSchema = z.discriminatedUnion("change", [
   z.object({
     change: z.literal("decline"),
     ...shown,
-    answer: text(5, "Write the reason: the sender reads it"),
+    answer: text(5, "Write the reason"),
   }),
   z.object({
     change: z.literal("reject"),
     ...shown,
-    answer: text(5, "Write the reason: the sender reads it"),
+    answer: text(5, "Write the reason"),
   }),
   z.object({
     change: z.literal("reopen"),

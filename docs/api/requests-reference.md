@@ -62,7 +62,7 @@ organisation is 404.
 | --- | --- |
 | `GET /org/requests` (`kind`, `state`, `team`, `mine`, `page`, `size`), `GET /org/requests/{id}` | `requests.requests.read`; assistance requests also need `requests.assistance.read` |
 | `POST /org/requests/{id}/start`, `/wait` (mails a question; for passenger assistance the question must say how to answer, because the mail does not point to the contact form) | `requests.requests.progress` |
-| `GET /org/requests/{id}/assignees` (id and name of members who may open it), `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
+| `GET /org/requests/{id}/assignees` (id and name of members who may open it, and the `teams`), `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
 | `POST /org/requests/{id}/notes` (never mailed) | `requests.notes.write` |
 | `POST /org/requests/{id}/complete`, `/decline` | `requests.requests.complete`, `.decline` |
 | `POST /org/requests/{id}/approve`, `/reject` | `requests.requests.approve` |
@@ -95,7 +95,14 @@ offers those; each route still decides. `assignee_name` and
 `actor_name` are names only, never an address, and null for an account without a name.
 
 Notices to staff (the site's inbox, the bell) and the organisation's history never name the
-kind, because their readers may not have `requests.assistance.read`.
+kind, because their readers may not have `requests.assistance.read`. The mail to the site's
+inbox leaves the reference out for the same reason.
+
+`POST /org/found-items` takes an `Idempotency-Key`. `unmatch` and `hand-over` take the
+`matched_request_id` that was shown (null for none at a hand-over) and answer 409 when the
+item is matched to another request now. An item taken off a request is an ordinary item
+again, also when that request's contact details were removed: whoever collects it later is
+recorded, and that name goes with the retention period.
 
 Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
 `requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without

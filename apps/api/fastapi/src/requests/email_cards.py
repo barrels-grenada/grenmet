@@ -61,14 +61,15 @@ def received(*, site_name: str, kind: str, reference: str) -> layout.EmailCard:
     return layout.with_subject(f"We received your request {reference}", card)
 
 
-def for_staff(*, reference: str) -> layout.EmailCard:
+def for_staff() -> layout.EmailCard:
+    """No reference: a reader who then does not find it in the inbox would know that it
+    is a request for assistance."""
     card = layout.EmailCard(
         title="New request",
-        rows=(layout.Row("Reference", reference),),
         paragraphs=("Sign in to read it. This email holds no personal details.",),
         footer="Automatic notice for the requests inbox.",
     )
-    return layout.with_subject(f"New request {reference}", card)
+    return layout.with_subject("New request", card)
 
 
 def answer(

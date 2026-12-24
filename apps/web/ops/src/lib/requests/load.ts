@@ -7,9 +7,7 @@ import type {
 } from "@barrelsgd/api-client";
 import {
   requestAssigneesSchema,
-  requestSettingsPublicSchema,
   requestsGetRequest,
-  requestsGetRequestSettings,
   requestsListRequestAssignees,
   requestsListRequests,
   senderRequestDetailSchema,
@@ -45,28 +43,24 @@ export function readRequest(token: string, orgId: string, id: string) {
 
 /** Whom a request can be given to. */
 export interface Choices {
-  /** Null when the list could not be read. */
-  people: RequestAssignee[] | null;
-  /** Null when the settings could not be read. */
-  teams: string[] | null;
+  people: RequestAssignee[];
+  teams: string[];
 }
 
-/** The page still works without them, so a failure here is not a failure of the page. */
+/** Null when they could not be read: the page still works without them. */
 async function choicesOf(
   token: string,
   orgId: string,
   id: string
-): Promise<Choices> {
+): Promise<Choices | null> {
   const path = { request_id: safeId(id) };
-  const [people, settings] = await Promise.all([
-    orgRequest(token, orgId, requestAssigneesSchema, (client) =>
-      requestsListRequestAssignees({ client, path }).unwrap()
-    ).catch(() => null),
-    orgRequest(token, orgId, requestSettingsPublicSchema, (client) =>
-      requestsGetRequestSettings({ client }).unwrap()
-    ).catch(() => null),
-  ]);
-  return { people: people?.data ?? null, teams: settings?.teams ?? null };
+  const list = await orgRequest(
+    token,
+    orgId,
+    requestAssigneesSchema,
+    (client) => requestsListRequestAssignees({ client, path }).unwrap()
+  ).catch(() => null);
+  return list && { people: list.data, teams: list.teams };
 }
 
 export function loadRequest(token: string, slug: string, id: string) {

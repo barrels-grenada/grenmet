@@ -6,8 +6,9 @@ Routers commit; services flush. The public routes are in ``public_router.py``.
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
+from src import idempotency
 from src.auth import privileged_mfa
 from src.dependencies import SessionDep, TokenDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -30,6 +31,7 @@ from .schemas import (
     FoundItemMatch,
     FoundItemPage,
     FoundItemPublic,
+    FoundItemUnmatch,
     FoundItemUpdate,
     RequestAnswer,
     RequestAnswerRequired,
@@ -242,7 +244,7 @@ async def wait_for_request_sender(
 async def list_request_assignees(
     *, session: SessionDep, context: Assigner, request_id: RequestId
 ) -> RequestAssignees:
-    return RequestAssignees(data=await service.assignees(session, context, request_id))
+    return await service.assignees(session, context, request_id)
 
 
 @router.put(
@@ -452,13 +454,40 @@ async def list_found_items(
     response_model=FoundItemPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record a found item",
-    description="Answers the reference to write on the item's label.",
-    responses=READ_ERRORS,
+    description=(
+        "Answers the reference to write on the item's label. With an `Idempotency-Key` "
+        "the same form sent twice records one item."
+    ),
+    responses=WRITE_ERRORS,
 )
 async def create_found_item(
-    *, session: SessionDep, context: ItemWriter, body: FoundItemCreate
+    *,
+    session: SessionDep,
+    response: Response,
+    context: ItemWriter,
+    body: FoundItemCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> FoundItemPublic:
-    item = await found_items.create(session, context, body)
+    async def record() -> idempotency.HandlerResult:
+        # Only the id is kept for a replay: the description can be removed later.
+        made = await found_items.create(session, context, body)
+        return status.HTTP_201_CREATED, {"id": made.id}
+
+    if key is None:
+        _, made = await record()
+    else:
+        result = await idempotency.run_idempotent(
+            session,
+            scope=f"requests.found_item:{context.user.id}",
+            organisation_id=context.organisation_id,
+            key=key,
+            request_body=body.model_dump(mode="json"),
+            handler=record,
+        )
+        made = result.body
+        if result.replayed:
+            response.headers["Idempotency-Replayed"] = "true"
+    item = await found_items.find(session, context.organisation_id, made["id"])
     await session.commit()
     return await found_items.to_public(session, context, item)
 
@@ -523,13 +552,20 @@ async def match_found_item(
     response_model=FoundItemPublic,
     status_code=status.HTTP_200_OK,
     summary="Undo a match",
-    description="The item goes back to storage.",
+    description=(
+        "The item goes back to storage. With `matched_request_id`, only while it is "
+        "still matched to that request."
+    ),
     responses=WRITE_ERRORS,
 )
 async def unmatch_found_item(
-    *, session: SessionDep, context: ItemMatcher, item_id: ItemId
+    *,
+    session: SessionDep,
+    context: ItemMatcher,
+    item_id: ItemId,
+    body: FoundItemUnmatch | None = None,
 ) -> FoundItemPublic:
-    item = await found_items.unmatch(session, context.organisation_id, item_id)
+    item = await found_items.unmatch(session, context.organisation_id, item_id, body)
     await session.commit()
     return await found_items.to_public(session, context, item)
 
@@ -539,7 +575,10 @@ async def unmatch_found_item(
     response_model=FoundItemPublic,
     status_code=status.HTTP_200_OK,
     summary="Hand a found item over",
-    description="Records who collected it, after their identity was checked. Final.",
+    description=(
+        "Records who collected it, after their identity was checked. Final. Send the "
+        "match that was shown as `matched_request_id`: another one now is a 409."
+    ),
     responses=WRITE_ERRORS,
 )
 async def hand_over_found_item(
@@ -549,7 +588,7 @@ async def hand_over_found_item(
     item_id: ItemId,
     body: FoundItemHandOver,
 ) -> FoundItemPublic:
-    item = await found_items.hand_over(session, context, item_id, body.handed_over_to)
+    item = await found_items.hand_over(session, context, item_id, body)
     await session.commit()
     return await found_items.to_public(session, context, item)
 

@@ -7,12 +7,15 @@ vi.mock("@/lib/api", async () => {
   // The operation runs on a client that hands its call to `api`.
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: async ({ method, url, body }) =>
+    transport: async ({ method, url, body, headers }) =>
       Response.json(
         await api({
           method,
           path: new URL(url).pathname.replace("/api/v1/requests/org", ""),
           ...(body === undefined ? {} : { body: JSON.parse(String(body)) }),
+          ...(new Headers(headers).has("Idempotency-Key")
+            ? { key: new Headers(headers).get("Idempotency-Key") }
+            : {}),
         })
       ),
   });
@@ -34,6 +37,7 @@ import { changeItemSchema, newItemSchema } from "./found-inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const ID = "fnd_00000000000000b2";
+const ONCE = "33333333-3333-4333-8333-333333333333";
 const REQUEST = "req_00000000000000a1";
 const BASE = `/found-items/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
@@ -57,7 +61,11 @@ describe("a found item", () => {
       place_found: "Gate 2",
       storage_place: "Shelf 4",
     };
-    const result = await addItem("tok", "gaa", newItemSchema.parse(body));
+    const result = await addItem(
+      "tok",
+      "gaa",
+      newItemSchema.parse({ ...body, request: ONCE })
+    );
     expect(result).toMatchObject({
       kind: "ok",
       to: `/gaa/requests/found-items/${ID}`,
@@ -67,6 +75,7 @@ describe("a found item", () => {
         method: "POST",
         path: "/found-items",
         body: { ...body, airport: null },
+        key: ONCE,
       },
     ]);
   });
@@ -100,12 +109,25 @@ describe("a found item", () => {
   });
 
   it.each([
-    [{ change: "unmatch" }, "unmatch", undefined],
+    [
+      { change: "unmatch", matched_request_id: REQUEST },
+      "unmatch",
+      { matched_request_id: REQUEST },
+    ],
     [{ change: "dispose", note: "Charity" }, "dispose", { note: "Charity" }],
     [
-      { change: "hand_over", handed_over_to: "Jane", identity_checked: "1" },
+      {
+        change: "hand_over",
+        handed_over_to: "Jane",
+        identity_checked: "1",
+        matched_request_id: "",
+      },
       "hand-over",
-      { handed_over_to: "Jane", identity_checked: true },
+      {
+        handed_over_to: "Jane",
+        identity_checked: true,
+        matched_request_id: null,
+      },
     ],
   ])("%o", async (fields, path, body) => {
     expect(await change(fields as Record<string, string>)).toEqual({
@@ -113,7 +135,7 @@ describe("a found item", () => {
       message: "The found item is changed.",
     });
     expect(calls()).toEqual([
-      { method: "POST", path: `${BASE}/${path}`, ...(body ? { body } : {}) },
+      { method: "POST", path: `${BASE}/${path}`, body },
     ]);
   });
 
@@ -133,16 +155,31 @@ describe("the forms", () => {
     parsed.error?.issues[0]?.message;
 
   it("never takes a hand-over without the look at a photo ID", () => {
-    const form = { change: "hand_over", handed_over_to: "Jane" };
+    const form = {
+      change: "hand_over",
+      handed_over_to: "Jane",
+      matched_request_id: "",
+    };
     expect(problem(changeItemSchema.safeParse(form))).toBe(
       "Check the person's photo ID first"
     );
   });
 
-  it("asks for the kind of item instead of guessing one", () => {
-    expect(problem(newItemSchema.safeParse({ category: "" }))).toBe(
-      "Choose what kind of item it is"
+  it("never takes a hand-over that does not say which match was shown", () => {
+    const form = {
+      change: "hand_over",
+      handed_over_to: "Jane",
+      identity_checked: "1",
+    };
+    expect(problem(changeItemSchema.safeParse(form))).toBe(
+      "Reload the page and try again."
     );
+  });
+
+  it("asks for the kind of item instead of guessing one", () => {
+    expect(
+      problem(newItemSchema.safeParse({ category: "", request: ONCE }))
+    ).toBe("Choose what kind of item it is");
   });
 
   it("knows the page of each form", () => {

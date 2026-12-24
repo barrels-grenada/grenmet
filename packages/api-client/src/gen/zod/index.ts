@@ -8018,6 +8018,7 @@ export { foundItemPageSchema } from "./foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./foundItemPublicSchema.js";
 export { foundItemStateSchema } from "./foundItemStateSchema.js";
 export { foundItemStepSchema } from "./foundItemStepSchema.js";
+export { foundItemUnmatchSchema } from "./foundItemUnmatchSchema.js";
 export { foundItemUpdateSchema } from "./foundItemUpdateSchema.js";
 export { frequencySchema } from "./frequencySchema.js";
 export { freshnessReportSchema } from "./freshnessReportSchema.js";
@@ -14959,6 +14960,7 @@ export {
 export {
   requestsCreateFoundItemBodySchema,
   requestsCreateFoundItemErrorSchema,
+  requestsCreateFoundItemHeaderIdempotencyKeySchema,
   requestsCreateFoundItemHeadersSchema,
   requestsCreateFoundItemHeaderXBarrelsOrganisationSchema,
   requestsCreateFoundItemResponseSchema,
@@ -14966,6 +14968,8 @@ export {
   requestsCreateFoundItemStatus400Schema,
   requestsCreateFoundItemStatus401Schema,
   requestsCreateFoundItemStatus403Schema,
+  requestsCreateFoundItemStatus404Schema,
+  requestsCreateFoundItemStatus409Schema,
   requestsCreateFoundItemStatus422Schema,
 } from "./requestsCreateFoundItemSchema.js";
 export {
@@ -15260,6 +15264,7 @@ export {
   requestsStartRequestStatus422Schema,
 } from "./requestsStartRequestSchema.js";
 export {
+  requestsUnmatchFoundItemBodySchema,
   requestsUnmatchFoundItemErrorSchema,
   requestsUnmatchFoundItemHeadersSchema,
   requestsUnmatchFoundItemHeaderXBarrelsOrganisationSchema,

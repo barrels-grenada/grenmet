@@ -39,7 +39,12 @@ const ID = "req_00000000000000a1";
 const BASE = `/requests/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
 const form = (fields: Record<string, string>) =>
-  changeRequestSchema.parse({ writer: OFFICER, seen: "1", ...fields });
+  changeRequestSchema.parse({
+    writer: OFFICER,
+    seen: "1",
+    items: "/",
+    ...fields,
+  });
 const change = (fields: Record<string, string>) =>
   changeRequest("tok", "gaa", ID, form(fields));
 
@@ -85,6 +90,23 @@ describe("one step on a request", () => {
     api.mockResolvedValue(detail({ history: [line(), mine] }));
     expect(await change(closing)).toMatchObject({ kind: "ok" });
     expect(calls().at(-1)).toMatchObject({ body: { answer: null } });
+  });
+
+  it("changes nothing after a found item was matched or handed over", async () => {
+    const item = "fnd_00000000000000b2";
+    const closing = { change: "decline", answer: "We did not find it." };
+    api.mockResolvedValue(detail({ found_item_ids: [item] }));
+    expect(await change(closing)).toMatchObject({ kind: "conflict" });
+    api.mockResolvedValue(
+      detail({ collected_item_ids: [item], found_item_ids: [item] })
+    );
+    const items = `${item}/`;
+    expect(await change({ ...closing, items })).toMatchObject({
+      kind: "conflict",
+    });
+    expect(
+      await change({ ...closing, items: `${items}${item}` })
+    ).toMatchObject({ kind: "ok" });
   });
 
   it("takes a request, keeps its team and starts the work in one press", async () => {
@@ -135,10 +157,7 @@ describe("one step on a request", () => {
 
 describe("what a form may send", () => {
   it.each([
-    [
-      { change: "decline", answer: " " },
-      "Write the reason: the sender reads it",
-    ],
+    [{ change: "decline", answer: " " }, "Write the reason"],
     [{ change: "wait", answer: "why" }, "Write the question"],
     [{ change: "reopen", reason: "" }, "Say why it is opened again"],
     [{ change: "take", seen: "" }, "Reload the page and try again."],
@@ -147,6 +166,7 @@ describe("what a form may send", () => {
     const parsed = changeRequestSchema.safeParse({
       writer: OFFICER,
       seen: "1",
+      items: "/",
       ...fields,
     });
     expect(parsed.error?.issues[0]?.message).toBe(message);

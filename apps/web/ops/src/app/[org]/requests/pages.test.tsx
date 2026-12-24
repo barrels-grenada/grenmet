@@ -55,7 +55,7 @@ const list = (asked: Record<string, string> = {}) =>
       searchParams: Promise.resolve(asked),
     })
   );
-const nobody: Choices = { people: [], teams: [] };
+const nobody: Choices | null = { people: [], teams: [] };
 function one(request: SenderRequestDetail, choices = nobody) {
   loads.loadRequest.mockResolvedValue(ok({ choices, request }));
   return show(
@@ -204,6 +204,7 @@ describe("what to do now", () => {
     if (!form) throw new Error("no form");
     expect(Object.fromEntries(new FormData(form))).toEqual({
       answer: "",
+      items: "/",
       seen: "2",
       writer: OFFICER,
     });
@@ -242,7 +243,7 @@ describe("what to do now", () => {
     );
     expect(screen.getByLabelText("Team")).toHaveDisplayValue("Old team");
     cleanup();
-    await one(detail({ steps: ["assign"] }), { people: null, teams: null });
+    await one(detail({ steps: ["assign"] }), null);
     expect(
       screen.getByText("The list of colleagues could not be read.")
     ).toBeVisible();

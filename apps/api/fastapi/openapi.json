@@ -137454,7 +137454,7 @@
           "requests"
         ],
         "summary": "Record a found item",
-        "description": "Answers the reference to write on the item's label.",
+        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.",
         "operationId": "requestsCreateFoundItem",
         "security": [
           {
@@ -137479,6 +137479,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -137534,6 +137553,26 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -137913,7 +137952,7 @@
           "requests"
         ],
         "summary": "Undo a match",
-        "description": "The item goes back to storage.",
+        "description": "The item goes back to storage. With `matched_request_id`, only while it is still matched to that request.",
         "operationId": "requestsUnmatchFoundItem",
         "security": [
           {
@@ -137951,6 +137990,23 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FoundItemUnmatch"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -138031,7 +138087,7 @@
           "requests"
         ],
         "summary": "Hand a found item over",
-        "description": "Records who collected it, after their identity was checked. Final.",
+        "description": "Records who collected it, after their identity was checked. Final. Send the match that was shown as `matched_request_id`: another one now is a 409.",
         "operationId": "requestsHandOverFoundItem",
         "security": [
           {
@@ -170121,6 +170177,18 @@
       },
       "FoundItemHandOver": {
         "properties": {
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          },
           "handed_over_to": {
             "type": "string",
             "maxLength": 120,
@@ -170335,6 +170403,21 @@
           "dispose"
         ],
         "title": "FoundItemStep"
+      },
+      "FoundItemUnmatch": {
+        "properties": {
+          "matched_request_id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Matched Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "matched_request_id"
+        ],
+        "title": "FoundItemUnmatch"
       },
       "FoundItemUpdate": {
         "properties": {
@@ -203255,11 +203338,19 @@
             },
             "type": "array",
             "title": "Data"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Teams"
           }
         },
         "type": "object",
         "required": [
-          "data"
+          "data",
+          "teams"
         ],
         "title": "RequestAssignees"
       },
@@ -210839,6 +210930,13 @@
             },
             "type": "array",
             "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collected Item Ids"
           }
         },
         "type": "object",
@@ -210862,7 +210960,8 @@
           "contact_removed_at",
           "history",
           "steps",
-          "found_item_ids"
+          "found_item_ids",
+          "collected_item_ids"
         ],
         "title": "SenderRequestDetail"
       },

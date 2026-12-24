@@ -62,4 +62,5 @@ export type SenderRequestDetail = {
   history: RequestHistoryEntry[];
   steps: RequestStep[];
   found_item_ids: string[];
+  collected_item_ids: string[];
 };

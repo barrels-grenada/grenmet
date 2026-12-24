@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STALE_FORM } from "@/lib/once";
+import { requestId, STALE_FORM } from "@/lib/once";
 import { CATEGORIES } from "@/lib/requests/words";
 
 /** The forms of the found items (#1892). The lengths are those of FastAPI. */
@@ -19,6 +19,7 @@ const CATEGORY = Object.keys(CATEGORIES) as [
 ];
 
 export const newItemSchema = z.object({
+  request: requestId.unwrap(),
   category: z.enum(CATEGORY, "Choose what kind of item it is"),
   description,
   found_on: z.iso.date("Give the day it was found"),
@@ -36,6 +37,14 @@ const was = z
   .string(STALE_FORM)
   .max(600)
   .transform((v) => v.replace(/\r\n?/gu, "\n").trim());
+
+/** The match the page showed, empty for none: an item matched to another request
+ * meanwhile must not be handed over on what was read here. */
+const REQUEST_ID = z.string().regex(/^req_[0-9a-f]{16}$/u, STALE_FORM);
+const shownMatch = z.union(
+  [z.literal("").transform(() => null), REQUEST_ID],
+  STALE_FORM
+);
 
 /** Only what differs from what the form showed is sent, so two people can edit. */
 const edit = z
@@ -67,11 +76,12 @@ export const changeItemSchema = z.discriminatedUnion("change", [
   edit,
   z.object({
     change: z.literal("match"),
-    request_id: z.string().regex(/^req_[0-9a-f]{16}$/u, STALE_FORM),
+    request_id: REQUEST_ID,
   }),
-  z.object({ change: z.literal("unmatch") }),
+  z.object({ change: z.literal("unmatch"), matched_request_id: REQUEST_ID }),
   z.object({
     change: z.literal("hand_over"),
+    matched_request_id: shownMatch,
     handed_over_to: text(2, 120, "Write who collected it"),
     identity_checked: z.literal("1", "Check the person's photo ID first"),
   }),

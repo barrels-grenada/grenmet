@@ -10,6 +10,12 @@ import * as z from "zod";
  */
 export const foundItemHandOverSchema = z.strictObject({
   /**
+   * Matched Request Id
+   */
+  matched_request_id: z
+    .union([z.string().max(40), z.null().nullable()])
+    .optional(),
+  /**
    * Handed Over To
    */
   handed_over_to: z.string().min(2).max(120),

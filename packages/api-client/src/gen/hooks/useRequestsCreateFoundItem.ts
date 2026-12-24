@@ -22,6 +22,7 @@ type RequestsCreateFoundItemOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -40,7 +41,12 @@ export function requestsCreateFoundItemMutationOptions<TContext = unknown>(
   return mutationOptions<
     FoundItemPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RequestsCreateFoundItemOptions,
     TContext
@@ -59,7 +65,7 @@ export function requestsCreateFoundItemMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/found-items`
- * @description Answers the reference to write on the item's label.
+ * @description Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.
  * @summary Record a found item
  */
 export function useRequestsCreateFoundItem<TContext>(
@@ -67,7 +73,12 @@ export function useRequestsCreateFoundItem<TContext>(
     mutation?: UseMutationOptions<
       FoundItemPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RequestsCreateFoundItemOptions,
       TContext
@@ -96,7 +107,12 @@ export function useRequestsCreateFoundItem<TContext>(
   ) as UseMutationOptions<
     FoundItemPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RequestsCreateFoundItemOptions,
     TContext
@@ -105,7 +121,12 @@ export function useRequestsCreateFoundItem<TContext>(
   return useMutation<
     FoundItemPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RequestsCreateFoundItemOptions,
     TContext
@@ -119,7 +140,12 @@ export function useRequestsCreateFoundItem<TContext>(
   ) as UseMutationResult<
     FoundItemPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RequestsCreateFoundItemOptions,
     TContext

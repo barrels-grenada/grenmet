@@ -9641,6 +9641,7 @@ export type { FoundItemState } from "./models/FoundItemState.js";
 export { foundItemState } from "./models/FoundItemState.js";
 export type { FoundItemStep } from "./models/FoundItemStep.js";
 export { foundItemStep } from "./models/FoundItemStep.js";
+export type { FoundItemUnmatch } from "./models/FoundItemUnmatch.js";
 export type { FoundItemUpdate } from "./models/FoundItemUpdate.js";
 export type { Frequency } from "./models/Frequency.js";
 export type { FreshnessReport } from "./models/FreshnessReport.js";
@@ -19362,6 +19363,7 @@ export { foundItemPageSchema } from "./zod/foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./zod/foundItemPublicSchema.js";
 export { foundItemStateSchema } from "./zod/foundItemStateSchema.js";
 export { foundItemStepSchema } from "./zod/foundItemStepSchema.js";
+export { foundItemUnmatchSchema } from "./zod/foundItemUnmatchSchema.js";
 export { foundItemUpdateSchema } from "./zod/foundItemUpdateSchema.js";
 export { frequencySchema } from "./zod/frequencySchema.js";
 export { freshnessReportSchema } from "./zod/freshnessReportSchema.js";
@@ -26303,6 +26305,7 @@ export {
 export {
   requestsCreateFoundItemBodySchema,
   requestsCreateFoundItemErrorSchema,
+  requestsCreateFoundItemHeaderIdempotencyKeySchema,
   requestsCreateFoundItemHeadersSchema,
   requestsCreateFoundItemHeaderXBarrelsOrganisationSchema,
   requestsCreateFoundItemResponseSchema,
@@ -26310,6 +26313,8 @@ export {
   requestsCreateFoundItemStatus400Schema,
   requestsCreateFoundItemStatus401Schema,
   requestsCreateFoundItemStatus403Schema,
+  requestsCreateFoundItemStatus404Schema,
+  requestsCreateFoundItemStatus409Schema,
   requestsCreateFoundItemStatus422Schema,
 } from "./zod/requestsCreateFoundItemSchema.js";
 export {
@@ -26604,6 +26609,7 @@ export {
   requestsStartRequestStatus422Schema,
 } from "./zod/requestsStartRequestSchema.js";
 export {
+  requestsUnmatchFoundItemBodySchema,
   requestsUnmatchFoundItemErrorSchema,
   requestsUnmatchFoundItemHeadersSchema,
   requestsUnmatchFoundItemHeaderXBarrelsOrganisationSchema,

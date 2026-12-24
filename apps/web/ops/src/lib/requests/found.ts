@@ -17,6 +17,7 @@ import {
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest, safeId } from "@/lib/api";
+import { onceHeaders } from "@/lib/once";
 import { load, write } from "@/lib/reports";
 import type { ChangeItem, NewItem } from "@/lib/requests/found-inputs";
 
@@ -33,7 +34,7 @@ export interface ItemFilters {
   state: FoundItemState;
 }
 
-/** Null when this person may not read the settings; the form then asks for no airport. */
+/** Null when they could not be read; the form then says so. */
 async function airportsOf(token: string, orgId: string) {
   const settings = await orgRequest(
     token,
@@ -41,7 +42,7 @@ async function airportsOf(token: string, orgId: string) {
     requestSettingsPublicSchema,
     (client) => requestsGetRequestSettings({ client }).unwrap()
   ).catch(() => null);
-  return settings?.airports ?? [];
+  return settings?.airports ?? null;
 }
 
 export function loadItems(token: string, slug: string, filters: ItemFilters) {
@@ -78,13 +79,22 @@ function pageOf(slug: string, id: string): string {
   return `/${encodeURIComponent(slug)}/requests/found-items/${encodeURIComponent(id)}`;
 }
 
-export function addItem(token: string, slug: string, body: NewItem) {
+export function addItem(
+  token: string,
+  slug: string,
+  { request, ...body }: NewItem
+) {
   return write(token, slug, ITEM_CONFLICT, async (orgId) => {
     const made = await orgRequest(
       token,
       orgId,
       foundItemPublicSchema,
-      (client) => requestsCreateFoundItem({ client, body }).unwrap()
+      (client) =>
+        requestsCreateFoundItem({
+          client,
+          body,
+          headers: onceHeaders(request),
+        }).unwrap()
     );
     // Its page shows the reference that goes on the label.
     return {
@@ -108,11 +118,18 @@ function operation(id: string, input: ChangeItem) {
         const body = { request_id: input.request_id };
         return requestsMatchFoundItem({ ...call, body }).unwrap();
       }
-      case "unmatch":
-        return requestsUnmatchFoundItem(call).unwrap();
+      case "unmatch": {
+        const { matched_request_id } = input;
+        const body = { matched_request_id };
+        return requestsUnmatchFoundItem({ ...call, body }).unwrap();
+      }
       case "hand_over": {
-        const { handed_over_to } = input;
-        const body = { handed_over_to, identity_checked: true };
+        const { handed_over_to, matched_request_id } = input;
+        const body = {
+          handed_over_to,
+          identity_checked: true,
+          matched_request_id,
+        };
         return requestsHandOverFoundItem({ ...call, body }).unwrap();
       }
       case "dispose": {

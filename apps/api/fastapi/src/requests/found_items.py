@@ -20,7 +20,14 @@ from .models import (
     RequestKind,
     SenderRequest,
 )
-from .schemas import FoundItemCreate, FoundItemPage, FoundItemPublic, FoundItemUpdate
+from .schemas import (
+    FoundItemCreate,
+    FoundItemHandOver,
+    FoundItemPage,
+    FoundItemPublic,
+    FoundItemUnmatch,
+    FoundItemUpdate,
+)
 from .transitions import is_closed, move_found_item
 
 ADD_KEY = "requests.found_items.write"
@@ -162,10 +169,20 @@ async def match(
     return item
 
 
+def _require_match(item: FoundItem, shown: str | None) -> None:
+    if item.request_id != shown:
+        raise RequestConflictError("The match changed. Read the item again")
+
+
 async def unmatch(
-    session: AsyncSession, organisation_id: str, item_id: str
+    session: AsyncSession,
+    organisation_id: str,
+    item_id: str,
+    body: FoundItemUnmatch | None,
 ) -> FoundItem:
     item = await find(session, organisation_id, item_id, lock=True)
+    if body is not None:
+        _require_match(item, body.matched_request_id)
     move_found_item(item, FoundItemState.STORED)
     item.request_id = None
     await session.flush()
@@ -173,7 +190,7 @@ async def unmatch(
 
 
 async def hand_over(
-    session: AsyncSession, context: OrgContext, item_id: str, to: str
+    session: AsyncSession, context: OrgContext, item_id: str, body: FoundItemHandOver
 ) -> FoundItem:
     # Request first, then item: the order privacy.py takes its locks in.
     matched_id = (await find(session, context.organisation_id, item_id)).request_id
@@ -186,11 +203,12 @@ async def hand_over(
         .with_for_update()
     )
     item = await find(session, context.organisation_id, item_id, lock=True)
-    if item.request_id != matched_id:
-        raise RequestConflictError("The match changed. Read the item again")
+    _require_match(item, matched_id)
+    if "matched_request_id" in body.model_fields_set:
+        _require_match(item, body.matched_request_id)
     move_found_item(item, FoundItemState.HANDED_OVER)
     # The sender's details were removed: their name must not come back here.
-    item.handed_over_to = to if removed_at is None else None
+    item.handed_over_to = body.handed_over_to if removed_at is None else None
     item.identity_checked = True
     item.released_at = utc_now()
     item.released_by = context.user.id

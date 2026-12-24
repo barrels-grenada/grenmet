@@ -13,10 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { requestsUnmatchFoundItem } from "../clients/requestsUnmatchFoundItem.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { FoundItemPublic } from "../models/FoundItemPublic.js";
+import type { FoundItemUnmatch } from "../models/FoundItemUnmatch.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type RequestsUnmatchFoundItemOptions = {
-  body?: never;
+  body?: FoundItemUnmatch | null;
   path: {
     item_id: string;
   };
@@ -52,10 +53,11 @@ export function requestsUnmatchFoundItemMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return requestsUnmatchFoundItem({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();
@@ -65,7 +67,7 @@ export function requestsUnmatchFoundItemMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/found-items/{item_id}/unmatch`
- * @description The item goes back to storage.
+ * @description The item goes back to storage. With `matched_request_id`, only while it is still matched to that request.
  * @summary Undo a match
  */
 export function useRequestsUnmatchFoundItem<TContext>(

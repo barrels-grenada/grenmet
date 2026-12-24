@@ -17,6 +17,7 @@ import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import { write } from "@/lib/reports";
 import type { ChangeRequest } from "@/lib/requests/inputs";
+import { itemsPrint } from "@/lib/requests/inputs";
 import { readRequest } from "@/lib/requests/load";
 
 /** Said for a 409; the API's own sentence goes first where it says more. */
@@ -82,11 +83,13 @@ function operation(id: string, input: ChangeRequest, team: string | null) {
 }
 
 /** Whether somebody else did something after the page was opened. Their own steps
- * do not count: a note saved a moment ago must not block the answer. */
+ * do not count: a note saved a moment ago must not block the answer. Another match or
+ * a hand-over always counts: nothing says who did it. */
 function changedByOthers(
   now: SenderRequestDetail,
-  { seen, writer }: { seen: number; writer: string }
+  { items, seen, writer }: { items: string; seen: number; writer: string }
 ): boolean {
+  if (itemsPrint(now) !== items) return true;
   return now.history.slice(seen).some((line) => line.actor_user_id !== writer);
 }
 

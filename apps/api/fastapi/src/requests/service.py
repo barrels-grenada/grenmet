@@ -32,6 +32,7 @@ from .models import (
     APPROVAL_KINDS,
     DEFAULT_RETENTION_DAYS,
     FoundItem,
+    FoundItemState,
     RequestAction,
     RequestEvent,
     RequestKind,
@@ -41,6 +42,7 @@ from .models import (
 )
 from .schemas import (
     RequestAssignee,
+    RequestAssignees,
     RequestAssignment,
     RequestHistoryEntry,
     RequestSettingsPublic,
@@ -226,14 +228,15 @@ async def detail(
     people = {request.assignee_user_id, *(event.actor_user_id for event in events)}
     names = await shown_names.names_of(session, {who for who in people if who})
     held = await grants.effective_keys(session, membership=context.membership)
-    items = await session.scalars(
-        select(FoundItem.id)
+    items = await session.execute(
+        select(FoundItem.id, FoundItem.state)
         .where(
             FoundItem.request_id == request.id,
             FoundItem.organisation_id == context.organisation_id,
         )
         .order_by(FoundItem.id)
     )
+    matched = [(item_id, state) for item_id, state in items]
     return SenderRequestDetail.model_validate(
         {
             **_summary(request, names).model_dump(),
@@ -255,7 +258,12 @@ async def detail(
                 for event in events
             ],
             "steps": steps.allowed(request, held, own=_is_own(request, context)),
-            "found_item_ids": list(items),
+            "found_item_ids": [item_id for item_id, _ in matched],
+            "collected_item_ids": [
+                item_id
+                for item_id, state in matched
+                if state == FoundItemState.HANDED_OVER.value
+            ],
         }
     )
 
@@ -444,13 +452,17 @@ async def readers(
 
 async def assignees(
     session: AsyncSession, context: OrgContext, request_id: str
-) -> list[RequestAssignee]:
+) -> RequestAssignees:
     request = await find(session, context, request_id)
+    settings = await get_settings(session, context.organisation_id)
     people = await readers(session, context.organisation_id, _reader_keys(request.kind))
-    return [
-        RequestAssignee(user_id=person.id, name=shown_names.name_of(person))
-        for person in people
-    ]
+    return RequestAssignees(
+        data=[
+            RequestAssignee(user_id=person.id, name=shown_names.name_of(person))
+            for person in people
+        ],
+        teams=settings.teams,
+    )
 
 
 async def _require_reader(

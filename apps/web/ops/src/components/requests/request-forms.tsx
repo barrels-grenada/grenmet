@@ -1,6 +1,7 @@
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK } from "@/components/report-frame";
+import { itemsPrint } from "@/lib/requests/inputs";
 import type { Choices } from "@/lib/requests/load";
 
 const MAX = 1000;
@@ -14,7 +15,12 @@ interface FormProps {
 
 /** Sent back, so a step that a colleague took meanwhile is not overlooked. */
 function Seen({ request }: { request: SenderRequestDetail }) {
-  return <input name="seen" type="hidden" value={request.history.length} />;
+  return (
+    <>
+      <input name="seen" type="hidden" value={request.history.length} />
+      <input name="items" type="hidden" value={itemsPrint(request)} />
+    </>
+  );
 }
 
 function TextBox({
@@ -80,15 +86,15 @@ function AssignForm({
   api,
   choices,
   request,
-}: FormProps & { choices: Choices }) {
+}: FormProps & { choices: Choices | null }) {
+  if (!choices) return <p>The list of colleagues could not be read.</p>;
   const { people } = choices;
-  if (!people) return <p>The list of colleagues could not be read.</p>;
   // Somebody who left, or a team taken out of the settings, still has it now.
   const holder = request.assignee_user_id;
   const gone = holder && !people.some((person) => person.user_id === holder);
   const teams = new Set([
     ...(request.team ? [request.team] : []),
-    ...(choices.teams ?? []),
+    ...choices.teams,
   ]);
   return (
     <details>
@@ -137,9 +143,7 @@ function AssignForm({
           <>
             <input name="team" type="hidden" value="" />
             <p className="text-muted-foreground">
-              {choices.teams
-                ? "No team is listed in the settings yet."
-                : "The teams could not be read."}
+              No team is listed in the settings yet.
             </p>
           </>
         )}
@@ -273,7 +277,7 @@ function ReopenForm({ api, request }: FormProps) {
 export function RequestForms({
   choices,
   ...props
-}: FormProps & { choices: Choices; me: string }) {
+}: FormProps & { choices: Choices | null; me: string }) {
   const { api, request } = props;
   const can = new Set(request.steps);
   if (can.size === 0) {

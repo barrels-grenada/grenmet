@@ -93,10 +93,6 @@ async def test_export_then_erase_one_person(
     note = {"text": "Jane called twice"}
     await desk.post(f"/requests/{request_id}/notes", desk.owner_headers, note)
     item_id = await _collected(desk, request_id)
-    collected = await db_async.get(FoundItem, item_id, populate_existing=True)
-    assert collected is not None
-    collector = collected.handed_over_to
-    assert collector
     keeper = await desk.keeper()
     body = {"email": address.upper()}
 

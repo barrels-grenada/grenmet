@@ -16,7 +16,7 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import service_taf, taf_in_force, taf_schedule
+from . import service_taf, service_taf_watch, taf_in_force, taf_schedule
 from .models import Taf, TafMessageType, TafStatus
 from .schemas_taf import (
     TafAmend,
@@ -55,11 +55,16 @@ WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
 
 async def _public(
-    session: AsyncSession, org: OrgContext, *tafs: Taf
+    session: AsyncSession, org: OrgContext, *tafs: Taf, watch: bool = False
 ) -> list[TafPublic]:
+    """With ``watch``, on reads, the TAF in force is held against the newest report."""
     places = await taf_in_force.places(
         session, organisation_id=org.organisation_id, tafs=tafs
     )
+    running = [
+        taf for taf in tafs if places.get(taf.id) is taf_in_force.TafPlace.IN_FORCE
+    ]
+    checks = await service_taf_watch.checks(running) if watch else {}
     shown = []
     for taf in tafs:
         text = service_taf.text_of(taf)
@@ -67,6 +72,7 @@ async def _public(
             "forecast": taf.forecast or None,
             "text": text,
             "findings": service_taf.findings_of(taf, text),
+            "report_check": checks.get(taf.id),
             "place": places.get(taf.id),
         }
         stored = {
@@ -121,7 +127,7 @@ async def list_tafs(
     )
     size = pagination.size
     return TafPage(
-        data=await _public(session, org, *rows),
+        data=await _public(session, org, *rows, watch=True),
         count=count,
         page=pagination.page,
         size=size,
@@ -170,7 +176,11 @@ async def create_taf(*, session: SessionDep, org: Writer, payload: TafCreate) ->
     "/org/tafs/{taf_id}",
     response_model=TafDetail,
     summary="Read a TAF",
-    description="The TAF with its rendered text, authorship and lead time.",
+    description=(
+        "The TAF with its rendered text, authorship and lead time. The TAF in force "
+        "also carries `report_check`: how it compares with the newest METAR or SPECI, "
+        "by the limits at which ICAO amends a TAF."
+    ),
     operation_id="aviationmetGetTaf",
     responses=READ_ERRORS,
 )
@@ -178,9 +188,11 @@ async def get_taf(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
     taf = await service_taf.get_taf(
         session, organisation_id=org.organisation_id, taf_id=taf_id
     )
+    [shown] = await _public(session, org, taf, watch=True)
     return TafDetail.model_validate(
         {
-            **(await _one(session, org, taf)).model_dump(),
+            **shown.model_dump(),
+            "overtaken": await service_taf.overtaken(session, taf),
             "changes_taken_in_at": await service_taf.changes_taken_in_at(session, taf),
         }
     )
@@ -346,7 +358,8 @@ async def cancel_taf(
     summary="Discard a draft TAF",
     description=(
         "Sets a draft aside; the record is kept as `discarded`. Only its "
-        "drafter may (403), and only while it is a draft (409)."
+        "drafter may (403), and only while it is a draft (409), or a checked "
+        "amendment that can no longer be issued (`overtaken`)."
     ),
     operation_id="aviationmetDiscardTaf",
     responses=WRITE_ERRORS,

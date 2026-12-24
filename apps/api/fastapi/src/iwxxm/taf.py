@@ -98,6 +98,8 @@ class Taf:
     icao: str
     status: TafStatus
     issued_at: datetime
+    #: ``TAF AMD``, also when it was corrected (``TAF AMD CCA``).
+    amended: bool = False
     nil: bool = False
     cancelled: bool = False
     valid_from: datetime | None = None
@@ -158,6 +160,7 @@ def _header(tokens: list[str], issued_at: datetime) -> tuple[Taf, int, _Resolver
         raise TafParseError("the text does not start with TAF")
     i = 1
     status: TafStatus = "NORMAL"
+    amended = tokens[i : i + 1] == ["AMD"]
     if i < len(tokens) and tokens[i] in ("AMD", "COR"):
         status = "AMENDMENT" if tokens[i] == "AMD" else "CORRECTION"
         i += 1
@@ -183,6 +186,7 @@ def _header(tokens: list[str], issued_at: datetime) -> tuple[Taf, int, _Resolver
     taf = Taf(
         icao=icao,
         status=status,
+        amended=amended,
         issued_at=resolver.at(*(int(v) for v in stamp.groups())),
     )
     return taf, i, resolver

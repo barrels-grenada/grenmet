@@ -30,6 +30,7 @@ import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
 import {
   amendRule,
   cancelRule,
+  canDiscard,
   canEditDraft,
   changedText,
   checkRule,
@@ -46,9 +47,16 @@ import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { BACKGROUND_READ } from "@/lib/background-request";
 import { useReadBeforeSending } from "@/lib/read-before-sending";
 import { CodingFindings } from "./coding-findings";
+import { ReportCheck } from "./report-check";
 import { showAnswer, useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
+
+/** A person who comes back to the page sees what is true now. */
+export const ON_RETURN = {
+  refetchOnWindowFocus: "always",
+  retry: false,
+} as const;
 
 /** What a press sends, in the words of the page. */
 const PRESSES = {
@@ -102,6 +110,10 @@ export function timeline(
   return rows;
 }
 
+/** Not issued yet: the text can change, so what the coding check says is shown. */
+const isOpen = (taf: TafPublic) =>
+  taf.status === "draft" || taf.status === "checked";
+
 function Summary({
   me,
   now,
@@ -113,8 +125,6 @@ function Summary({
   place: TafPlace | undefined;
   taf: TafDetail;
 }) {
-  // Once issued the text can no longer change, so its findings are no longer shown.
-  const isOpen = taf.status === "draft" || taf.status === "checked";
   return (
     <>
       <div>
@@ -135,11 +145,12 @@ function Summary({
       {taf.changes_taken_in_at ? (
         <p className="text-sm">
           Changes that were complete at {formatDesk(taf.changes_taken_in_at)}{" "}
-          are now part of the base forecast. Check its wind, visibility, weather
-          and cloud.
+          are now part of the base forecast. A group that an FM ended is left
+          out. Check the wind, visibility, weather and cloud, and add what is
+          still expected.
         </p>
       ) : null}
-      {isOpen ? (
+      {isOpen(taf) ? (
         <section aria-label="Coding check" className="space-y-1">
           {taf.findings ? (
             <CodingFindings issues={taf.findings} />
@@ -155,6 +166,12 @@ function Summary({
               Findings are advice. You can still check and issue this TAF.
             </p>
           ) : null}
+        </section>
+      ) : null}
+      {place === "in_force" && taf.report_check ? (
+        <section aria-label="Against the latest report" className="space-y-1">
+          <h3 className="text-sm font-medium">Against the latest report</h3>
+          <ReportCheck check={taf.report_check} />
         </section>
       ) : null}
       {taf.delta ? (
@@ -209,15 +226,45 @@ interface ReviewProps {
   now: Date;
   onEdit: () => void;
   options: Options;
-  taf: TafPublic;
+  taf: TafDetail;
+}
+
+/** Nothing is left to check or issue: the TAF it amends was replaced or cancelled. */
+function LateAmendment({
+  access,
+  editing,
+  headers,
+  me,
+  options,
+  taf,
+}: ReviewProps & { editing: boolean }) {
+  const discard = useAviationmetDiscardTaf();
+  return (
+    <div className="space-y-2">
+      <p className="text-sm">
+        This amendment can no longer be issued: the TAF it amends no longer
+        counts. The person who drafted it can discard it.
+      </p>
+      {access.canWrite && canDiscard(taf, me) && !editing ? (
+        <Button
+          disabled={discard.isPending}
+          onClick={() =>
+            discard.mutate({ headers, path: { taf_id: taf.id } }, options)
+          }
+          type="button"
+          variant="outline"
+        >
+          Discard amendment
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 /** Check, Issue and Discard act on the stored text, not on what the editor shows. */
-function OpenTafControls({
-  editing,
-  ...review
-}: ReviewProps & { editing: boolean }) {
-  if (!editing) return <ReviewControls {...review} />;
+function OpenTafControls(props: ReviewProps & { editing: boolean }) {
+  if (props.taf.overtaken) return <LateAmendment {...props} />;
+  if (!props.editing) return <ReviewControls {...props} />;
   return (
     <p className="text-muted-foreground text-xs">
       Save or close your changes first.
@@ -549,7 +596,7 @@ export function TafPanel({
   const headers = { "X-Barrels-Organisation": organisationId };
   const query = useAviationmetGetTaf(
     { headers, path: { taf_id: tafId } },
-    { query: { retry: false } }
+    { query: ON_RETURN }
   );
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -652,7 +699,7 @@ export function TafPanel({
           </Button>
         </div>
       ) : null}
-      {taf.status === "draft" || taf.status === "checked" ? (
+      {isOpen(taf) ? (
         <OpenTafControls
           access={access}
           editing={editing}

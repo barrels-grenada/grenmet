@@ -2532,7 +2532,7 @@
       "binding": "organisation",
       "entitlement": "requests",
       "risk": "standard",
-      "grant_only": false,
+      "grant_only": true,
       "audit_reads": false,
       "description": "Requests: erase one sender's details (irreversible)"
     },
@@ -2540,7 +2540,7 @@
       "binding": "organisation",
       "entitlement": "requests",
       "risk": "standard",
-      "grant_only": false,
+      "grant_only": true,
       "audit_reads": false,
       "description": "Requests: export what is held about one sender"
     },

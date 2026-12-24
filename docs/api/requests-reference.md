@@ -78,7 +78,9 @@ kind, because their readers may not have `requests.assistance.read`.
 
 Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
 `requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without
-one; organisation owners and admins hold every key, as in every product.
+one. Organisation owners and admins hold every key except `requests.people.export` and
+`requests.people.erase`: those two need the role `requests-privacy`, which an owner with
+two-step sign-in gives by name.
 
 ## Settings
 

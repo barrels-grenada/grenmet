@@ -44,6 +44,20 @@ async def test_a_member_without_a_role_reaches_nothing(
         ).status_code == 403
 
 
+async def test_owners_and_admins_do_not_hold_one_persons_data(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Both keys need a role given by name, in a bundle of their own."""
+    desk = await open_desk(db_async, async_client)
+    keeper = await desk.member("requests-privacy")
+    for path in ("/people/export", "/people/erase"):
+        body = {"email": "a@example.com"}
+        assert (await desk.post(path, desk.owner_headers, body)).status_code == 403
+        assert (await desk.post(path, keeper, body)).status_code == 200
+    answer = await async_client.get(f"{API}/org/requests", headers=keeper)
+    assert answer.status_code == 403
+
+
 async def test_an_organisation_without_the_product_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

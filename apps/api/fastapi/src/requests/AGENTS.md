@@ -12,6 +12,7 @@
 - **Assistance requests can say something about health.** They are missing from every list and are 404 without `requests.assistance.read` (`service.visible_kinds`). The form asks for the kind of help and never for a condition. The kind stays out of the audit history, the staff mail and the bell, for every kind: naming the others would give this one away.
 - **Personal data** lives in `request` (name, email, phone, details), `request_event.text`, and `found_item.description`, `disposal_note` and `handed_over_to`. After removal nothing about the sender is stored again. `privacy._remove` is the one place that clears it. A new personal field goes there, in `export_person` and in the excluded columns of `audit.py`.
 - **Retention**: details go `retention_days` after closing (default 180, 90 to 730, per organisation; never longer than `promised_days`, what the form showed), and from a request untouched for 730 days. Job `remove_expired_request_contacts`, daily 04:20 UTC.
+- **One person's data** (`requests.people.*`) is grant-only: owners and admins do not hold it. Keep both keys in `requests-privacy` and nothing else in it.
 - **Account deletion** clears requests sent from the account's address only when that address was verified.
 - No API key reaches this product (`NO_API_KEY_PRODUCTS`).
 

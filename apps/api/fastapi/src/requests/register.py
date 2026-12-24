@@ -6,9 +6,13 @@ Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.p
 from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 
-def _key(key: str, what: str) -> PermissionDef:
+def _key(key: str, what: str, *, grant_only: bool = False) -> PermissionDef:
     return PermissionDef(
-        key, f"Requests: {what}", binding="organisation", entitlement="requests"
+        key,
+        f"Requests: {what}",
+        binding="organisation",
+        entitlement="requests",
+        grant_only=grant_only,
     )
 
 
@@ -45,8 +49,17 @@ DOMAIN = Domain(
         _key("requests.found_items.dispose", "dispose of a found item"),
         _key("requests.settings.read", "read the forms, teams and retention period"),
         _key("requests.settings.manage", "open forms, set teams and retention"),
-        _key("requests.people.export", "export what is held about one sender"),
-        _key("requests.people.erase", "erase one sender's details (irreversible)"),
+        # One sender's data: nobody holds these through being owner or admin.
+        _key(
+            "requests.people.export",
+            "export what is held about one sender",
+            grant_only=True,
+        ),
+        _key(
+            "requests.people.erase",
+            "erase one sender's details (irreversible)",
+            grant_only=True,
+        ),
         _key("requests.team.manage", "give members requests roles you hold yourself"),
     ),
 )

@@ -1410,7 +1410,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
   const source = readFileSync(HOOK, "utf8");
   const owner = hookPatterns(source, OWNER_LIST);
   const safety = hookPatterns(source, SAFETY_LIST);
-  assert.ok(owner.length >= 9 && safety.length >= 18, "lists were read");
+  assert.ok(owner.length >= 12 && safety.length >= 18, "lists were read");
   // One sample per hook pattern. A pattern added to the hook with no sample
   // here fails below, so this list is reviewed whenever the hook's lists move.
   const samples = [
@@ -1435,9 +1435,15 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     "infra/github/rulesets.json",
     "docs/CODEOWNERS",
     ".husky/pre-commit",
+    "scripts/lib/newest-checks.mjs",
+    "scripts/agents/gh-as-app",
+    "scripts/agents/app-token.mjs",
+    "infra/backups/age-recipients.txt",
+    "scripts/ops/accepted-journey-skips.json",
+    "scripts/ops/parked-journeys.json",
+    "infra/backups/restore.sh",
     "package.json",
     "scripts/guardrails/risk-tier.mjs",
-    "infra/backups/age-recipients.txt",
     "scripts/verification/receipt.mjs",
     ".claude/skills/land/SKILL.md",
     ".agents/rules/ultracite.mdc",

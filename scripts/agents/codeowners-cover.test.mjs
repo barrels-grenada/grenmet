@@ -42,6 +42,12 @@ const OWNED = [
   ".github/CODEOWNERS",
   "CODEOWNERS",
   ".husky/pre-commit",
+  "scripts/lib/newest-checks.mjs",
+  "scripts/agents/gh-as-app",
+  "scripts/agents/app-token.mjs",
+  "infra/backups/age-recipients.txt",
+  "scripts/ops/accepted-journey-skips.json",
+  "scripts/ops/parked-journeys.json",
 ];
 // Agents may merge these after a review, so GitHub must not block them.
 const NOT_OWNED = [
@@ -53,7 +59,6 @@ const NOT_OWNED = [
   "pnpm-lock.yaml",
   "infra/docker/docker-compose.deploy.yml",
   "infra/backups/run.sh",
-  "scripts/agents/app-token.mjs",
   "scripts/ci/promotion-checks.mjs",
   "scripts/production/deploy.sh",
   "scripts/ops/promote-staging.mjs",
@@ -68,7 +73,7 @@ const NOT_OWNED = [
 
 test("every hook owner-only pattern has an owned sample", () => {
   const patterns = hookPatterns();
-  assert.ok(patterns.length >= 9, "the hook list was read");
+  assert.ok(patterns.length >= 12, "the hook list was read");
   for (const pattern of patterns) {
     assert.ok(
       OWNED.some((file) => pattern.test(file)),

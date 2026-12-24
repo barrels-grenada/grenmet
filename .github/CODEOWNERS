@@ -20,3 +20,14 @@
 /infra/github/                   @Marcus100
 /.husky/                         @Marcus100
 CODEOWNERS                       @Marcus100
+
+# What the merge lock itself runs on: the check reader the hook imports and the
+# files that choose the GitHub identity agents merge with (ADR-0084).
+/scripts/lib/newest-checks.mjs   @Marcus100
+/scripts/agents/gh-as-app        @Marcus100
+/scripts/agents/app-token.mjs    @Marcus100
+
+# Who can read the backups, and which journeys a release may go out without.
+/infra/backups/age-recipients.txt            @Marcus100
+/scripts/ops/accepted-journey-skips.json     @Marcus100
+/scripts/ops/parked-journeys.json            @Marcus100

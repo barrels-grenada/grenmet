@@ -77,10 +77,10 @@ Reviews, the merge gate, landing and the alert belong to the lead.
       is in the body; the hook only checks for the line you write yourself, so
       earning it is a rule you keep, not a mechanism that keeps you.
       Enforcement files (hooks, `.claude/settings.json`,
-      `.codex`, Codex rules, `.github`, rulesets, `.husky`, root `package.json`,
-      guardrail scripts that are not tests): stop there. Agent-rules files
-      (skills, role briefs, `docs/agents`, guardrail tests, the root
-      `AGENTS.md`): also run the `security-reviewer` on the head and, once it is
+      `.codex`, Codex rules, `.mcp.json`, `.husky`, rulesets, CODEOWNERS): stop
+      there. Agent-rules and sensitive files (skills, role briefs, `docs/agents`,
+      the root `AGENTS.md`, `.github`, `infra`, root `package.json`, the lockfile,
+      factory, delivery and guardrail scripts): also run the `security-reviewer` on the head and, once it is
       clean, add this line to the PR body (`gh pr edit <num> --body-file <file>`)
       alone on its line with the full 40-character head sha:
       `Security review: no open findings (<reviewer>, <sha>)`. A new push means

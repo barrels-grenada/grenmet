@@ -44,7 +44,7 @@ interface TabDef {
   Icon: LucideIcon;
   key: TabKey;
   label: string;
-  /** Imagery tabs: FastAPI data, shown here once its feed is connected. */
+  /** Imagery tabs: FastAPI data. What the tab says when it has nothing to show. */
   pending?: string;
 }
 
@@ -89,11 +89,14 @@ const TABS: [TabDef, ...TabDef[]] = [
  */
 export function WeatherNowPanel({
   audio,
+  coming = {},
   notes = {},
   stages = {},
   video,
 }: {
   audio: MediaItem[];
+  /** The words of a data tab whose feed has never sent anything, in place of `pending`. */
+  coming?: Partial<Record<"satellite" | "seas" | "wind", string | null>>;
   notes?: TabNotes;
   /** What each data tab shows, drawn on the server; a tab without one says so. */
   stages?: Partial<Record<"satellite" | "seas" | "wind", React.ReactNode>>;
@@ -121,6 +124,7 @@ export function WeatherNowPanel({
   const items = { audio, video }[tab as "audio" | "video"] ?? [];
   const current = items.find((item) => item.id === selected) ?? items[0];
   const stage = stages[active.key as keyof typeof stages];
+  const toCome = coming[active.key as keyof typeof coming];
   const note = (NOTE_KINDS as readonly string[]).includes(tab)
     ? notes[tab as (typeof NOTE_KINDS)[number]]
     : undefined;
@@ -173,7 +177,9 @@ export function WeatherNowPanel({
         role="tabpanel"
       >
         {stage ??
-          (active.pending && <p className={EMPTY_NOTICE}>{active.pending}</p>)}
+          (active.pending && (
+            <p className={EMPTY_NOTICE}>{toCome ?? active.pending}</p>
+          ))}
 
         {!(active.pending || current) && (
           <p className={EMPTY_NOTICE}>

@@ -33,6 +33,8 @@ from src.utils import secret_box
 from src.webhooks_out import ssrf
 from tests.factories import make_user
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 HOOK_URL = "https://hooks.test/cap"
 DNS = {
     "hooks.test": ["93.184.216.34"],

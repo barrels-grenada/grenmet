@@ -17,7 +17,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import outbox
+from src import outbox, recipients
 from src.cap.models import (
     CapAlert,
     CapInfo,
@@ -38,6 +38,8 @@ from src.subscriptions import list_hooks
 from src.utils.datetime import utc_now
 from tests.cap import test_cap_channels as channels
 from tests.cap import test_dispatch as dispatched
+
+pytestmark = pytest.mark.usefixtures("production_delivery")
 
 _public_webhook_dns = dispatched._public_webhook_dns
 clean_lists = channels.clean_lists
@@ -384,6 +386,27 @@ async def test_a_replaced_warning_is_never_mailed(
     assert job.status == CapJobStatus(later_job or "QUEUED")
     if not later_job:
         assert job.payload == other.payload
+
+
+async def test_an_ended_warning_is_the_reason_also_where_mail_is_held(
+    db_async: AsyncSession,
+    outgoing: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A test environment asks the list only about a mail that may still go out."""
+    await channels._subscriber(db_async)
+    warning = await _message(db_async)
+    await _work(db_async, await _queue(db_async, warning, "publish.email"))
+    await _message(db_async, warning, msg_type=CapMessageType.CANCEL)
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+
+    await _send_mail(db_async)
+
+    assert outgoing == []
+    [mail] = await channels._mails(db_async, warning.identifier)
+    await db_async.refresh(mail)
+    assert (mail.status, mail.last_error) == ("skipped", "alert is cancelled")
 
 
 async def _browsers(db: AsyncSession, *names: str) -> list[str]:

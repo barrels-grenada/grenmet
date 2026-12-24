@@ -45,11 +45,13 @@ export interface SignInConfig {
 
 export type CallbackResult =
   | { kind: "code"; code: string; state: string; verifier: string }
-  /** Not a sign-in return (no `code` and no `error`). */
+  /** Not a sign-in return (no `code` and no `error`), or one to ignore (`signedIn`). */
   | { kind: "none" }
   /** Wrong or missing `state`, no sign-in pending, or an error reply. */
   | { kind: "invalid" };
 
+/** Set while a sign-in that came back is being finished in this window. Not a secret. */
+export const FINISHING_KEY = "barrels:sign-in:finishing";
 /** The sessionStorage key of the attempt in flight. */
 export const PENDING_KEY = "barrels:sign-in:pending";
 const VERIFIER_BYTES = 32;
@@ -167,24 +169,69 @@ export type ReplaceUrl = (url: string) => void;
  * called with the cleaned address before this function returns, and so before
  * any request, error report or analytics event can read the address. A caller
  * passes `(url) => history.replaceState(null, "", url)`.
+ *
+ * `signedIn` says that a session is already stored on this phone. A return this
+ * window did not start (no attempt, or another `state`) then reads as `none`: a
+ * pasted, used or foreign address neither signs anybody in or out nor shows a
+ * message. A return this window did start is never ignored, so on a shared phone
+ * the person who just signed in is not left with the last one's session.
  */
 export function readCallback(
   location: string,
   storage: PendingStorage,
-  replaceUrl: ReplaceUrl
+  replaceUrl: ReplaceUrl,
+  signedIn = false
 ): CallbackResult {
   const params = new URL(location).searchParams;
   const code = params.get("code");
-  if (!(code || params.has("error"))) {
+  if (!(params.has("code") || params.has("error"))) {
     return { kind: "none" };
   }
   replaceUrl(cleanCallbackUrl(location));
   const pending = readPending(storage);
   const state = params.get("state");
-  if (!(code && pending && state && state === pending.state)) {
+  if (!(pending && state && state === pending.state)) {
+    return { kind: signedIn ? "none" : "invalid" };
+  }
+  if (!code) {
     return { kind: "invalid" };
   }
   return { code, kind: "code", state, verifier: pending.verifier };
+}
+
+/**
+ * `readCallback` for an app whose session other windows share. It leaves a mark
+ * (`FINISHING_KEY`) before it hands out a code. A window that is reloaded before the
+ * app calls `signInFinished` reads as `invalid`: the code is gone, and without this
+ * the app would open as the last person and not say so.
+ */
+export function readSignIn(
+  location: string,
+  storage: PendingStorage,
+  replaceUrl: ReplaceUrl,
+  signedIn = false
+): CallbackResult {
+  const result = readCallback(location, storage, replaceUrl, signedIn);
+  try {
+    if (result.kind === "code") {
+      storage.setItem(FINISHING_KEY, "1");
+    } else if (storage.getItem(FINISHING_KEY) !== null) {
+      storage.removeItem(FINISHING_KEY);
+      return { kind: "invalid" };
+    }
+  } catch {
+    // Without the mark a reload is not noticed; the sign-in itself still works.
+  }
+  return result;
+}
+
+/** The sign-in has an outcome (signed in, refused, or answered "stay"): the mark goes. */
+export function signInFinished(storage: PendingStorage | null): void {
+  try {
+    storage?.removeItem(FINISHING_KEY);
+  } catch {
+    // Nothing to forget.
+  }
 }
 
 export class RedeemError extends Error {

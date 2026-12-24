@@ -311,6 +311,7 @@ def _notify(session: AsyncSession, target: User, card: layout.EmailCard) -> None
     notification_service.enqueue_email(
         session=session,
         to_email=target.email,
+        kind="broadcast",
         subject=card.subject,
         transactional=True,
         template=layout.CARD_TEMPLATE,

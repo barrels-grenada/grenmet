@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.auth import service as auth_service
 from src.cap.models import (
     CapAlert,
@@ -38,6 +39,8 @@ from src.storage.service import storage_service
 from src.utils.datetime import utc_now
 from src.webhooks_out import ssrf
 from tests.factories import make_user
+
+pytestmark = pytest.mark.usefixtures("production_delivery")
 
 _HANDLERS: dict[str, Callable[[httpx.Request], httpx.Response]] = {}
 
@@ -90,6 +93,28 @@ async def _add_job(session: AsyncSession, kind: str) -> CapJobEvent:
     await session.commit()
     await session.refresh(job)
     return job
+
+
+async def test_held_webhook_never_resolves_or_posts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+
+    async def unexpected(_host: str) -> list[str]:
+        pytest.fail("held webhook reached DNS")
+
+    monkeypatch.setattr(ssrf, "resolve_host", unexpected)
+    await _add_webhook(db_async, "https://example.test/hook")
+    job = await _add_job(db_async, "publish.webhooks")
+    job.result = {"delivered": ["previous"]}
+    await db_async.commit()
+    await process_due_jobs(session=db_async)
+    await db_async.refresh(job)
+    assert job.status == CapJobStatus.SKIPPED
+    assert job.result is not None
+    assert job.result["reason"] == "Held: test environment"
+    assert job.result["delivered"] == ["previous"]
+    assert job.next_retry_at is None
 
 
 async def test_webhook_job_succeeds(db_async: AsyncSession) -> None:

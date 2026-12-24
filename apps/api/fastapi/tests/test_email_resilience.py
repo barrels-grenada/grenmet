@@ -20,6 +20,8 @@ from src import email as email_module
 from src.email_config import email_settings
 from tests.utils.lock_waits import wait_until
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 # Captured before conftest swaps both for recorders that never reach the SDK.
 _real_send_email = email_module.send_email
 _real_resend_send = resend.Emails.send

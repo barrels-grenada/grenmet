@@ -10,7 +10,7 @@ import { postedLabel } from "@/lib/clock";
 import type { LivePost, RelatedLink } from "@/lib/cms";
 import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
 import { mediaEmbed } from "@/lib/media-embed";
-import { fetchSatelliteLatest } from "@/lib/satellite";
+import { feedToCome, fetchSatelliteLatest } from "@/lib/satellite";
 
 /** The link to show under a live post: its main link, else the first. */
 function leadLink(post: LivePost): RelatedLink | null {
@@ -133,6 +133,11 @@ export async function WeatherNow() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <WeatherNowPanel
           audio={mediaItems(livePosts.posts, "audio")}
+          coming={{
+            satellite: feedToCome(pictures, "satellite"),
+            seas: feedToCome(pictures, "waves"),
+            wind: feedToCome(pictures, "wind"),
+          }}
           notes={notes}
           stages={pictureStages(pictures.images)}
           video={mediaItems(livePosts.posts, "video")}

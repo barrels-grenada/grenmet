@@ -141,6 +141,7 @@ async def clear_contact_mail(
     organisation_id: str,
     email: str,
     key_prefixes: Sequence[str] | None = None,
+    before: datetime | None = None,
 ) -> int:
     """Erase one business's mail to a contact who asked it to forget them (#1963), in
     the caller's transaction. Returns the number of rows changed.
@@ -161,15 +162,20 @@ async def clear_contact_mail(
 
     ``key_prefixes`` limits it to the mail whose ``dedupe_key`` starts with one of
     them: the mail about some records of one module, for example. The organisation's
-    other mail to the address then stays."""
+    other mail to the address then stays.
+
+    ``before``: since then the address is another contact's, whose mail is not touched."""
     clean = service.normalise_email(email)
     now = utc_now()
+    logged_before = [] if before is None else [OutboundEmail.created_at < before]
+    queued_before = [] if before is None else [Outbox.created_at < before]
     placeholder = placeholders.placeholder_email(placeholders.new_placeholder_token())
     changed = 0
     # Delivery-log rows of this organisation at this address.
     logged = [
         _address_is(OutboundEmail.to_email, clean),
         OutboundEmail.organisation_id == organisation_id,
+        *logged_before,
     ]
     if key_prefixes is not None:
         starts = [
@@ -203,6 +209,7 @@ async def clear_contact_mail(
                     Outbox.topic == outbox_handlers.EMAIL_SEND,
                     Outbox.organisation_id == organisation_id,
                     _address_is(Outbox.payload["to_email"].astext, clean),
+                    *queued_before,
                 )
                 .order_by(Outbox.id)
                 .with_for_update()

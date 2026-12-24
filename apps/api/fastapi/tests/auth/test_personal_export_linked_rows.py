@@ -36,13 +36,13 @@ from src.bookings.models import (
 )
 from src.contact_forms.models import ContactDataRequest, ContactMessage
 from src.contacts import service as contacts_service
-from src.contacts.models import Contact, ContactConsent
+from src.contacts.models import ConsentPurpose, Contact, ContactConsent
 from src.organisations.models import PlatformOrganisation
 from src.subscriptions.models import ListSubscription
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 from tests.bookings.email_code_helpers import book_known
-from tests.bookings.test_account_link import _signed_in_book
+from tests.bookings.test_account_link import _book_in, _signed_in_book
 from tests.bookings.test_public_bookings import _slots, _studio
 from tests.factories import make_user
 from tests.organisations.support import headers_for
@@ -505,3 +505,72 @@ async def test_a_claimed_past_booking_is_in_the_file_without_its_typed_text(
     made, dump = await _file_of(db_async, person_id)
     assert len(_rows(made, "bookings")) == 1
     _no_typed_text(dump)
+
+
+async def test_each_person_downloads_their_own_contact_only(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Two people book at one business, one after the other, each with a contact of their
+    own. Neither file has the other one's booking or choices. A merge of the
+    first person's two contacts gives only what is made from then on."""
+    studio = await _studio(db_async, async_client, providers=2)
+    address = _address()
+    first = await make_user(db_async, email=address)
+    first_id = first.id
+    await _book_in(async_client, studio, first, 0)
+    earlier = await contacts_service.find_by_email(db_async, studio.org_id, address)
+    assert earlier is not None
+    earlier_id = earlier.id
+    await contacts_service.unlink_account(db_async, first_id)
+    first.email = _address()
+    await db_async.commit()
+
+    second = await make_user(db_async, email=address)
+    second_id = second.id
+    await _book_in(async_client, studio, second, 0)
+    for contact_id in await db_async.scalars(
+        select(Contact.id).where(Contact.organisation_id == studio.org_id)
+    ):
+        contact = await db_async.get_one(Contact, contact_id)
+        await contacts_service.set_consent(
+            db_async,
+            contact,
+            ConsentPurpose.MARKETING
+            if contact_id == earlier_id
+            else ConsentPurpose.SERVICE,
+            True,
+            source="test",
+        )
+    await db_async.commit()
+
+    made, _ = await _file_of(db_async, first_id)
+    assert _rows(made, "business_records") == []
+    assert _refs(made) == []
+    assert _rows(made, "business_consents") == []
+    made, _ = await _file_of(db_async, second_id)
+    own = _refs(made)
+    assert len(own) == 1
+    assert [row["purpose"] for row in _rows(made, "business_consents")] == ["service"]
+    assert len(_rows(made, "business_records")) == 1
+
+    # The first person books again, now under the new address, and staff merge.
+    await _book_in(async_client, studio, await db_async.get_one(User, first_id), 0)
+    again = await db_async.scalar(select(Contact).where(Contact.user_id == first_id))
+    assert again is not None
+    assert again.id != earlier_id
+    made, _ = await _file_of(db_async, first_id)
+    [later] = _refs(made)
+    assert later not in own
+    actor = await make_user(db_async)
+    again = await db_async.scalar(select(Contact).where(Contact.user_id == first_id))
+    assert again is not None
+    await contacts_service.merge_contacts(
+        db_async, actor, again.id, earlier_id, organisation_id=studio.org_id
+    )
+    await db_async.commit()
+
+    made, _ = await _file_of(db_async, first_id)
+    assert _refs(made) == []
+    assert _rows(made, "business_consents") == []
+    made, _ = await _file_of(db_async, second_id)
+    assert _refs(made) == own

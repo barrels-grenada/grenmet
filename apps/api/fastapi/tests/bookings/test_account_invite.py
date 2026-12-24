@@ -1,7 +1,7 @@
 """Booking emails invite a guest to create a free account (ADR-0058), never insist.
 
 The invitation says only what the code does: bookings with the business, including
-earlier guest ones made with the same email, are listed under My bookings once the
+earlier guest ones made with the same email, can be listed under My bookings once the
 person is signed in with that verified email and has booked with the business again
 (that booking is what links the business's contact record to the account).
 """
@@ -109,7 +109,8 @@ def test_the_invitation_is_part_of_the_received_confirmed_and_reminder_mails_onl
         html = card_html(built)
         assert 'href="https://auth.example.test/signup"' in html
         assert "Booking never needs an account" in html
-        assert "listed under My bookings" in html
+        assert "can be listed under My bookings" in html
+        assert "open it with the link in its email" in html
     for other in (
         card_html(emails.customer_cancelled(mail)),
         card_html(emails.customer_rescheduled(mail)),

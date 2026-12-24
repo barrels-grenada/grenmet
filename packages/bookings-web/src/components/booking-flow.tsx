@@ -379,7 +379,8 @@ function BookingDone({
             create a Barrels account, or sign in if you already have one, using
             the same email address you used here. When you are signed in and
             book with {studioName}, your bookings with them, including this one,
-            are listed under My bookings.
+            can be listed under My bookings. If one is missing there, open it
+            with the link in its email.
           </p>
           <p>
             <a className="btn" href={accountInvite.href}>

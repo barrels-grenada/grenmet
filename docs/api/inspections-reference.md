@@ -65,7 +65,8 @@ times already missed stay missed.
 - **Answer.** One request per answer: `client_key`, `criterion_key`,
   `client_time`, and `result` (pass or fail), `number`, `text` or `choice`, or
   `result: "not_applicable"` for any kind; `note`, `photo_ids`. Each request
-  replaces the criterion's answer whole. The newest `client_time` wins.
+  replaces the criterion's answer whole. The newest `client_time` wins; one more
+  than 5 minutes in the future counts as the time of arrival.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
   same `client_key` until answered. A 409 on finish names what is still needed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo`; the
@@ -115,10 +116,11 @@ opening and at each change of status.
   too, and only where the criterion has `allow_not_applicable`. A finished
   inspection counts `not_answered`, `not_applicable` and `not_checked`; with no
   failure it has no `result` if a point was not checked or nothing was judged.
-- A start names `template_version`, which must have been published at
-  `client_started_at` (else now). Publishing names the draft's `version` and
+- A start names `template_version`: the current one, or the one that was published at
+  `client_started_at` (else now). A planned round counts as started 12 hours before its
+  due time at the earliest, so it needs the version of that time or a later one. Publishing names the draft's `version` and
   `revision`.
-- Answers are ordered by the phone's own time. `replaced` says an answer lost;
+- Answers are ordered by the phone's own time (see Answer). `replaced` says an answer lost;
   `replaced_answers` keeps them. Finishing sends `answer_keys`, the current
   answers the signer saw (409 if they changed).
 - `missed` stays on an occurrence started after `missed_after` by the phone's
@@ -145,7 +147,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   plausible, and a planned round may name a due time the plan had when the phone
   started, though the plan was changed or paused since; `received_late` marks a round that arrived after `late_after`.
 - An ordered finding is solved only after its work order is reported done (409
-  before that), and not by the person who repaired it (403).
+  before that), and not by the person who repaired it (403). While the product
+  `workorders` is off no such report can come, so solving does not wait for one.
 - `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once
   the work is reported done or while no order was heard of. In the second case it is
   solved only after the news that the request was refused, cancelled or done (409). Asking for a work order

@@ -233,6 +233,9 @@ class WorkOrderCheck(WorkOrderRow, Base):
     done_by: Mapped[uuid.UUID | None]
     done_at: Mapped[datetime | None]
     done_recorded_at: Mapped[datetime | None]
+    #: When it was last set or cleared, by the clock of whoever did it. An older change
+    #: that arrives later is left out.
+    changed_at: Mapped[datetime | None]
 
 
 class WorkOrderLine(WorkOrderRow, Base):

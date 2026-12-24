@@ -1329,6 +1329,7 @@ export { workordersPauseOrder } from "./clients/workordersPauseOrder.js";
 export { workordersReopenOrder } from "./clients/workordersReopenOrder.js";
 export { workordersSendBackOrder } from "./clients/workordersSendBackOrder.js";
 export { workordersStartOrder } from "./clients/workordersStartOrder.js";
+export { workordersTakeOrder } from "./clients/workordersTakeOrder.js";
 export { workordersUpdateAsset } from "./clients/workordersUpdateAsset.js";
 export { workordersUpdateCheck } from "./clients/workordersUpdateCheck.js";
 export { workordersUpdateSchedule } from "./clients/workordersUpdateSchedule.js";
@@ -8506,6 +8507,11 @@ export {
   workordersStartOrderMutationKey,
   workordersStartOrderMutationOptions,
 } from "./hooks/useWorkordersStartOrder.js";
+export {
+  useWorkordersTakeOrder,
+  workordersTakeOrderMutationKey,
+  workordersTakeOrderMutationOptions,
+} from "./hooks/useWorkordersTakeOrder.js";
 export {
   useWorkordersUpdateAsset,
   workordersUpdateAssetMutationKey,
@@ -30469,6 +30475,23 @@ export {
   workordersStartOrderStatus409Schema,
   workordersStartOrderStatus422Schema,
 } from "./zod/workordersStartOrderSchema.js";
+export {
+  workordersTakeOrderBodySchema,
+  workordersTakeOrderErrorSchema,
+  workordersTakeOrderHeaderIdempotencyKeySchema,
+  workordersTakeOrderHeadersSchema,
+  workordersTakeOrderHeaderXBarrelsOrganisationSchema,
+  workordersTakeOrderPathOrderIdSchema,
+  workordersTakeOrderPathSchema,
+  workordersTakeOrderResponseSchema,
+  workordersTakeOrderStatus200Schema,
+  workordersTakeOrderStatus400Schema,
+  workordersTakeOrderStatus401Schema,
+  workordersTakeOrderStatus403Schema,
+  workordersTakeOrderStatus404Schema,
+  workordersTakeOrderStatus409Schema,
+  workordersTakeOrderStatus422Schema,
+} from "./zod/workordersTakeOrderSchema.js";
 export {
   workordersUpdateAssetBodySchema,
   workordersUpdateAssetErrorSchema,

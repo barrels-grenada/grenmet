@@ -54,7 +54,7 @@ DOMAIN = Domain(
         _key("orders.read", "Read work orders"),
         _key("orders.assign", "Assign a work order"),
         _key("orders.edit", "Correct a work order and add checks"),
-        _key("orders.start", "Start or resume work"),
+        _key("orders.start", "Take an open order, start or resume work"),
         _key("orders.pause", "Put work on hold"),
         _key("orders.complete", "Mark work done"),
         _key("orders.close", "Close completed work or send it back"),

@@ -7,17 +7,22 @@ each photo is its own outbox message, and one that fails says "photo missing".
 
 import uuid
 from collections.abc import Sequence
+from datetime import timedelta
 
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.storage import uploads
+from src.utils.datetime import utc_now
 
 from .models import WorkOrder, WorkOrderLine
 
 COPY_TOPIC = "workorders.copy_photo"
+DISCARD_TOPIC = "workorders.discard_photo_copy"
 PURPOSE = "workorder-photo"
+#: A storage call that was given up may still finish in its thread, so wait for it.
+DISCARD_AFTER = timedelta(minutes=10)
 
 
 async def request_copies(
@@ -64,6 +69,37 @@ async def _mark_missing(
     if line is not None and line.hidden_at is None:
         line.photo_missing = True
         await session.flush()
+    now = utc_now()
+    await outbox.enqueue(
+        session,
+        topic=DISCARD_TOPIC,
+        organisation_id=message.organisation_id,
+        # An operator may start the copy again, and it may be given up again.
+        dedupe_key=f"{message.id}:{now.isoformat()}",
+        payload={"copy_id": str(message.id)},
+        run_at=now + DISCARD_AFTER,
+    )
+
+
+@outbox.handler(DISCARD_TOPIC)
+async def discard_copy(session: AsyncSession, message: outbox.OutboxMessage) -> None:
+    """Remove what a copy that was given up may have left in storage. The lock on the
+    copy's own message keeps an operator from starting it again meanwhile."""
+    copy = await session.scalar(
+        select(outbox.Outbox)
+        .where(
+            outbox.Outbox.id == uuid.UUID(message.payload["copy_id"]),
+            outbox.Outbox.organisation_id == message.organisation_id,
+            outbox.Outbox.topic == COPY_TOPIC,
+            outbox.Outbox.status == outbox.OutboxStatus.DEAD.value,
+        )
+        .with_for_update(skip_locked=True)
+    )
+    if copy is None or message.organisation_id is None:
+        return
+    await uploads.discard_copy(
+        session, copy.id, organisation_id=message.organisation_id, purpose=PURPOSE
+    )
 
 
 @outbox.handler(COPY_TOPIC, on_dead=_mark_missing)

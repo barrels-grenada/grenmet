@@ -1,14 +1,18 @@
 """What the inspection screens read: rights, names, places and what waits for a check."""
 
-from datetime import time
+from datetime import time, timedelta
 from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.shown_names import name_of
-from tests.inspections.test_inspections import Org, _asked, _hear, _local
+from src.inspections import execution, service
+from src.organisations.models import OrganisationApp
+from src.utils.datetime import utc_now
+from tests.inspections.test_inspections import DRAFT, Org, _asked, _hear, _local
 
 pytestmark = pytest.mark.asyncio
 
@@ -88,6 +92,65 @@ async def test_names_stand_beside_the_account_ids(org: Org) -> None:
     assert solved["closed_by_name"] == owner
 
 
+async def test_a_planned_round_takes_the_version_of_its_own_time(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A phone whose clock says days earlier does not bring an older checklist."""
+    due = _local(4, time(8))
+    clock = [due - timedelta(days=4)]
+    for module in (service, execution):
+        monkeypatch.setattr(module, "utc_now", lambda: clock[0])
+    template = await org.template()
+    plan = await org.call(
+        "POST",
+        "/plans",
+        {
+            "template_id": template,
+            "name": "Morning",
+            "frequency": "daily",
+            "times": ["08:00"],
+        },
+    )
+    clock[0] = due - timedelta(hours=20)
+    await org.call("PUT", f"/templates/{template}/draft", DRAFT)
+    await org.publish(template)
+    clock[0] = due - timedelta(hours=1)
+    round_of_today = {
+        "plan_id": plan["id"],
+        "due_at": due.isoformat() + "Z",
+        "client_started_at": (due - timedelta(days=3)).isoformat() + "Z",
+    }
+    refused = await org.start(template, status=409, **round_of_today)
+    assert (refused["code"], refused["version"]) == ("version_changed", 2)
+    # The same phone, once it shows the new checklist.
+    await org.start(template, **{**round_of_today, "template_version": 2})
+
+
+async def test_a_clock_far_ahead_does_not_win_over_later_answers(org: Org) -> None:
+    inspection = await org.start(await org.template())
+
+    async def current() -> tuple[list[str], list[str]]:
+        found = await org.call("GET", f"/inspections/{inspection}")
+        return (
+            [a["client_key"] for a in found["answers"]],
+            [a["client_key"] for a in found["replaced_answers"]],
+        )
+
+    ahead = utc_now() + timedelta(hours=3)
+    await org.answer(inspection, "depth", key="ahead", at=ahead, number=9)
+    assert await current() == (["ahead"], [])
+    await org.answer(inspection, "depth", key="right", number=1)
+    assert await current() == (["right"], ["ahead"])
+    # An older answer of a phone with the right time still stays behind.
+    old = utc_now() - timedelta(minutes=30)
+    await org.answer(inspection, "depth", key="old", at=old, number=2)
+    assert await current() == (["right"], ["old", "ahead"])
+    # The phone's own time stays readable as it was sent.
+    found = await org.call("GET", f"/inspections/{inspection}")
+    sent = {a["client_key"]: a["client_time"] for a in found["replaced_answers"]}
+    assert sent["ahead"].startswith(ahead.isoformat(timespec="seconds"))
+
+
 async def test_findings_that_wait_for_a_check(org: Org) -> None:
     async def waiting() -> list[dict[str, Any]]:
         found = await org.call("GET", "/findings?awaiting_check=true")
@@ -101,6 +164,37 @@ async def test_findings_that_wait_for_a_check(org: Org) -> None:
     (row,) = await waiting()
     assert (row["id"], row["awaiting_check"]) == (finding, True)
     assert row["work_order_repaired_by_name"] == name_of(org.inspector)
+
+
+async def _work_orders(org: Org, enabled: bool) -> None:
+    await org.db.execute(
+        update(OrganisationApp)
+        .where(
+            OrganisationApp.organisation_id == org.id,
+            OrganisationApp.app_key == "workorders",
+        )
+        .values(enabled=enabled)
+    )
+    await org.db.commit()
+
+
+async def test_solving_does_not_wait_while_work_orders_is_off(org: Org) -> None:
+    note = {"note": "Swept and checked"}
+    # One is asked for, one was asked for and opened again without an answer.
+    (_, asked), (_, unheard) = await _asked(org), await _asked(org)
+    await org.call("POST", f"{unheard}/not-solved", note)
+    # One repaired by the owner, sent back to work since.
+    mended, repaired = await _asked(org)
+    await _hear(org, mended, "done", 1, repaired_by=org.owner.id)
+    await _hear(org, mended, "in_progress", 2)
+    for path in (asked, unheard, repaired):
+        await org.call("POST", f"{path}/solve", note, status=409)
+    await _work_orders(org, enabled=False)
+    for path in (asked, unheard):
+        solved = await org.call("POST", f"{path}/solve", note)
+        assert solved["status"] == "solved"
+    # Who repaired it still cannot check it.
+    await org.call("POST", f"{repaired}/solve", note, status=403)
 
 
 async def test_places_to_suggest(org: Org) -> None:

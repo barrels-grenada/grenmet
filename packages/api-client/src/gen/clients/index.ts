@@ -1316,6 +1316,7 @@ export { workordersPauseOrder } from "./workordersPauseOrder.js";
 export { workordersReopenOrder } from "./workordersReopenOrder.js";
 export { workordersSendBackOrder } from "./workordersSendBackOrder.js";
 export { workordersStartOrder } from "./workordersStartOrder.js";
+export { workordersTakeOrder } from "./workordersTakeOrder.js";
 export { workordersUpdateAsset } from "./workordersUpdateAsset.js";
 export { workordersUpdateCheck } from "./workordersUpdateCheck.js";
 export { workordersUpdateSchedule } from "./workordersUpdateSchedule.js";

@@ -801,6 +801,22 @@ async def copy_to_purpose(
     return copy_id
 
 
+async def discard_copy(
+    session: AsyncSession, copy_id: uuid.UUID, *, organisation_id: str, purpose: str
+) -> None:
+    """Delete the object that a ``copy_to_purpose`` with this ``copy_id`` may have
+    written without a finished file: the copy was given up. A copy that has its file
+    stays. Only for an outbox handler that keeps the copy from starting again."""
+    _require_configured()
+    if await session.get(OrgUpload, copy_id) is not None:
+        return
+    app = PURPOSES[purpose].app
+    for ext in IMAGE_TYPES.values():
+        # The original may be gone and its type with it, so every type is tried.
+        _, key = object_key(organisation_id, app, purpose, ext, upload_id=copy_id)
+        await _copy_call(functools.partial(storage.storage_service.delete_object, key))
+
+
 async def files_are_usable(
     file_ids: Sequence[uuid.UUID],
     *,

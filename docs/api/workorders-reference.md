@@ -20,7 +20,7 @@ organisation key. There are no API key scopes or default grants.
 | Bundle | Access |
 | --- | --- |
 | `workorders-reporter` | Report a need and receive the new order |
-| `workorders-officer` | Also read orders, assets, templates and schedules, start, pause and complete work, tick checks and append comments, time, parts and photos |
+| `workorders-officer` | Also read orders, assets, templates and schedules, take an open order, start, pause and complete work, tick checks and append comments, time, parts and photos |
 | `workorders-manager` | Also assign, edit, cancel, close, send back and reopen orders, hide a line, maintain assets, create templates and manage schedules |
 
 ## Orders
@@ -51,7 +51,10 @@ checks and lines carry the name beside each account id.
 `history` is every step with `what`, `by`, `reason` and three times: `at` counts,
 `recorded_at` is the server's and `occurred_at` is what the phone said. Start,
 pause, complete and a tick take `occurred_at` for work done without signal. It
-counts unless it is in the future or before the step before it.
+counts unless it is in the future or before the step before it. Of the changes to
+one check the newest `occurred_at` counts (the server's time without it): an older
+one that arrives later changes nothing and answers 200 with the order as it is.
+Reopening counts as a change of every check.
 
 `GET /orders/summary` counts by status, late, unassigned, to check, and by age of
 outstanding work. `GET /me` gives the account id and the keys held (`can`).
@@ -64,6 +67,7 @@ repeated report gets its first answer. The same key with other content is a 409.
 | Operation relative to the order | From | To |
 | --- | --- | --- |
 | PATCH the order with either `assigned_to` (active member user id) or `team` | open | assigned |
+| POST `/take`, by a person with the start key, who then has it | open | assigned |
 | The same PATCH, to change who has it | assigned, in_progress, waiting | unchanged |
 | POST `/start` | assigned, waiting | in_progress |
 | POST `/pause` with `reason` and optional `waiting_until` (a day) | in_progress | waiting |
@@ -137,7 +141,8 @@ human requester.
 `inspections.finding`) in the same organisation. The worker copies each into the
 order as a line with `from_source`; who may read the order may read the copy. The
 original keeps its own rule. A line without `file_id` is on its way, or could not
-be copied when `photo_missing` is true. The order opens either way.
+be copied when `photo_missing` is true. The order opens either way. A copy that was
+given up leaves no object: ten minutes later the worker deletes what it may have written.
 
 Opening an order that came from another module, and each later status change,
 publishes the [integration event](integration-events.md) `workorders.order_changed`

@@ -19116,6 +19116,23 @@ export {
   workordersStartOrderStatus422Schema,
 } from "./workordersStartOrderSchema.js";
 export {
+  workordersTakeOrderBodySchema,
+  workordersTakeOrderErrorSchema,
+  workordersTakeOrderHeaderIdempotencyKeySchema,
+  workordersTakeOrderHeadersSchema,
+  workordersTakeOrderHeaderXBarrelsOrganisationSchema,
+  workordersTakeOrderPathOrderIdSchema,
+  workordersTakeOrderPathSchema,
+  workordersTakeOrderResponseSchema,
+  workordersTakeOrderStatus200Schema,
+  workordersTakeOrderStatus400Schema,
+  workordersTakeOrderStatus401Schema,
+  workordersTakeOrderStatus403Schema,
+  workordersTakeOrderStatus404Schema,
+  workordersTakeOrderStatus409Schema,
+  workordersTakeOrderStatus422Schema,
+} from "./workordersTakeOrderSchema.js";
+export {
   workordersUpdateAssetBodySchema,
   workordersUpdateAssetErrorSchema,
   workordersUpdateAssetHeadersSchema,

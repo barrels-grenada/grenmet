@@ -2446,6 +2446,7 @@ CASES: list[Case] = [
         other_body=lambda p: {"file_id": p["b_file_id"]},
     ),
     Case("POST", f"{WO}/cancel", maintenance, {"version": 1, "reason": "Twice"}),
+    Case("POST", f"{WO}/take", maintenance, {"version": 1}),
     Case("POST", f"{WO}/start", work_at(), {"version": 2}),
     Case("POST", f"{WO}/pause", work_at("start"), {"version": 3, "reason": "Rain"}),
     Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),

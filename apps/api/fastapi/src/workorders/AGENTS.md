@@ -14,7 +14,7 @@ Barrels Grenada owns this organisation module (ADR-0067, #1880). Read the
 - history.record writes every step in the same transaction. The reason for sending
   work back lives in its line only, so hiding the line hides it.
 - Copy a photo of another module through photos.request_copies. Never let an order
-  wait for it or fail with it.
+  wait for it or fail with it. A copy given up is followed by DISCARD_TOPIC.
 - Whoever completed the work never closes it. Going back from done needs the close
   key and a reason.
 - Take service.lock_source before an order row lock. One unfinished order per source;

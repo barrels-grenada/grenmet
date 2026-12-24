@@ -183,6 +183,15 @@ it waits for text that is not saved yet.
      and the rest, each a link to its point. The signature is never filled in. It covers
      the answers that were on the page: a newer one refuses it.
 
+12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
+   read them. The list opens with "Yours" and "Nobody has these yet", late ones first;
+   two links show all that is under way and all that is over, 50 at a time. A row has at
+   most one filled button, the next step this person may take. One order: what it is,
+   the next step, the checklist, then notes and photos, and the history closed. Each
+   check saves by itself; the button to finish comes once the needed ones are done, and
+   until then the page names them. A photo goes on the order as soon as it is taken.
+   Closing the work after a check by somebody else is not on this page yet.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

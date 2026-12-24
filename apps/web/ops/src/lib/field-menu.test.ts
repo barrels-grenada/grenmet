@@ -1,3 +1,4 @@
+import { workOrderMeSchema } from "@barrelsgd/api-client";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
@@ -15,9 +16,15 @@ beforeEach(() => {
   membershipFor.mockResolvedValue({ organisation: { id: "org_1" } });
 });
 
-it("offers inspections to a person who may read them", async () => {
+it("offers what the person may read, also when the other product is off", async () => {
+  orgRequest.mockImplementation((_token, _org, schema) =>
+    schema === workOrderMeSchema
+      ? Promise.resolve({ can: ["workorders.orders.read"] })
+      : Promise.reject(new Error("403"))
+  );
+  expect(await fieldMenu("gaa")).toEqual({ inspections: false, work: true });
   orgRequest.mockResolvedValue({ can: ["inspections.inspections.read"] });
-  expect(await fieldMenu("gaa")).toEqual({ inspections: true });
+  expect(await fieldMenu("mbia")).toEqual({ inspections: true, work: false });
 });
 
 it("offers nothing to a member without the key", async () => {
@@ -32,5 +39,5 @@ it("offers nothing without an answer, a membership or a session", async () => {
   expect(await fieldMenu("other")).toEqual(NO_FIELD_WORK);
   getSession.mockResolvedValue(null);
   expect(await fieldMenu("third")).toEqual(NO_FIELD_WORK);
-  expect(orgRequest).toHaveBeenCalledTimes(1);
+  expect(orgRequest).toHaveBeenCalledTimes(2);
 });

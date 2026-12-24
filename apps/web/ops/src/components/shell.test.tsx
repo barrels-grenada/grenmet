@@ -45,7 +45,7 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
 const fieldMenu = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/field-menu", () => ({
   fieldMenu,
-  NO_FIELD_WORK: { inspections: false },
+  NO_FIELD_WORK: { inspections: false, work: false },
 }));
 
 import { opsNavigation, Shell } from "./shell";
@@ -74,9 +74,9 @@ describe("ops shell", () => {
     expect(ids(undefined, true)).toEqual(["organisations"]);
   });
 
-  it("shows Inspections only to a person who may read them", async () => {
+  it("shows Inspections and Work orders only to a person who may read them", async () => {
     for (const inspections of [true, false]) {
-      fieldMenu.mockResolvedValueOnce({ inspections });
+      fieldMenu.mockResolvedValueOnce({ inspections, work: !inspections });
       const { unmount } = render(
         await Shell({
           children: null,
@@ -87,12 +87,14 @@ describe("ops shell", () => {
       );
       const links = screen.queryAllByRole("link", { name: "Inspections" });
       expect(links.length > 0).toBe(inspections);
+      const work = screen.queryAllByRole("link", { name: "Work orders" });
+      expect(work.length > 0).toBe(!inspections);
       unmount();
     }
   });
 
   it("draws the admin shell with its main, user and sign-out", async () => {
-    fieldMenu.mockResolvedValueOnce({ inspections: false });
+    fieldMenu.mockResolvedValueOnce({ inspections: false, work: false });
     render(
       await Shell({
         children: <p>Page</p>,

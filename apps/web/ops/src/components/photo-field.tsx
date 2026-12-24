@@ -2,10 +2,38 @@
 
 import { Camera } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { LINK } from "@/components/controls";
 import { PHOTOS_MOST } from "@/lib/photo-rules";
 import { sendPhoto } from "@/lib/send-photo";
+
+/** One photo; words instead when it is gone or not for this person. */
+function Photo({ name, src }: Readonly<{ name: string; src: string }>) {
+  const [missing, setMissing] = useState(false);
+  // It can fail before the scripts listen.
+  const look = useCallback((image: HTMLImageElement | null) => {
+    if (image?.complete && image.naturalWidth === 0) setMissing(true);
+  }, []);
+  return missing ? (
+    <p className="text-muted-foreground flex size-24 items-center rounded-md border p-2 text-sm">
+      Photo not available
+    </p>
+  ) : (
+    <a href={src} rel="noopener" target="_blank">
+      {/* Private: Next must not fetch, resize or keep it. */}
+      <Image
+        alt={name}
+        className="size-24 rounded-md border object-cover"
+        height={96}
+        onError={() => setMissing(true)}
+        ref={look}
+        src={src}
+        unoptimized
+        width={96}
+      />
+    </a>
+  );
+}
 
 /** Photos that are saved, each a link to the whole picture. */
 export function Photos({
@@ -17,21 +45,10 @@ export function Photos({
     <ul className="flex flex-wrap gap-2">
       {ids.map((id, index) => (
         <li key={id}>
-          <a
-            href={`${address}/${encodeURIComponent(id)}`}
-            rel="noopener"
-            target="_blank"
-          >
-            {/* Private: Next must not fetch, resize or keep it. */}
-            <Image
-              alt={`${about}, photo ${index + 1}`}
-              className="size-24 rounded-md border object-cover"
-              height={96}
-              src={`${address}/${encodeURIComponent(id)}`}
-              unoptimized
-              width={96}
-            />
-          </a>
+          <Photo
+            name={`${about}, photo ${index + 1}`}
+            src={`${address}/${encodeURIComponent(id)}`}
+          />
         </li>
       ))}
     </ul>

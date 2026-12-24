@@ -44,6 +44,7 @@ import WorkOrdersPage from "./page";
 
 const TAKE = /^Take it/u;
 const CLOSE = /^I checked it/u;
+const ACCEPTED = /^The fault behind this work was accepted/u;
 const UPDATED = /: Updated$/u;
 const OTHER = /Somebody else checks it/u;
 const START = /^Start/u;
@@ -228,8 +229,30 @@ describe("one work order", () => {
 
   it("shows a step it does not know in neutral words", async () => {
     const at = "2026-12-24T12:00:00Z";
-    await open({ history: [{ at, recorded_at: at, what: "finding_changed" }] });
+    await open({ history: [{ at, recorded_at: at, what: "later_step" }] });
     expect(screen.getByText(UPDATED)).toBeInTheDocument();
+  });
+
+  it("says that the fault was accepted while the work is not over", async () => {
+    const at = "2026-12-24T12:00:00Z";
+    const history = [{ at, recorded_at: at, what: "finding_accepted" }];
+    await open({ history, status: "in_progress" });
+    expect(screen.getByText(ACCEPTED)).toBeVisible();
+    cleanup();
+    await open({ history, status: "closed" });
+    expect(screen.queryByText(ACCEPTED)).toBeNull();
+  });
+
+  it("shows words for a photo that is not for this person", async () => {
+    const line = {
+      created_at: "2026-12-24T12:00:00Z",
+      file_id: "f1",
+      id: "l1",
+    };
+    await open({ lines: [line] });
+    fireEvent.error(screen.getByRole("img"));
+    expect(screen.getByText("Photo not available")).toBeVisible();
+    expect(screen.queryByRole("img")).toBeNull();
   });
 
   it("puts a photo on the order, and tries again under the same key", async () => {

@@ -28,6 +28,8 @@ const STEP_WORDS: Record<WorkOrderStep, string> = {
   closed: "Checked and closed",
   completed: "Finished",
   edited: "Changed",
+  finding_accepted: "Fault accepted as it is",
+  finding_changed: "Level, date or photos of the fault changed",
   finding_solved: "Fault marked as solved",
   opened: "Reported",
   paused: "Paused",
@@ -57,6 +59,11 @@ export function isLate(
   now: number
 ): boolean {
   return Boolean(due_at) && !OVER.has(status) && Date.parse(due_at ?? "") < now;
+}
+
+/** The work itself is finished or called off. */
+export function isOver(status: WorkOrderStatus): boolean {
+  return OVER.has(status);
 }
 
 /** Nothing can be added to it any more. */

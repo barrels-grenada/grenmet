@@ -10,7 +10,7 @@ import { WorkSheet } from "@/components/work/work-sheet";
 import { shortDay, when } from "@/lib/report-format";
 import type { WorkMe, WorkOrder } from "@/lib/work/data";
 import { loadOrder, WORK_CONFLICT } from "@/lib/work/data";
-import { holder, isLocked, stepWords } from "@/lib/work/words";
+import { holder, isLocked, isOver, stepWords } from "@/lib/work/words";
 
 export const dynamic = "force-dynamic";
 
@@ -231,6 +231,13 @@ function Order({ me, order, org }: Part) {
       </header>
       {order.description ? (
         <p className="break-words whitespace-pre-wrap">{order.description}</p>
+      ) : null}
+      {!isOver(order.status) &&
+      order.history.some(({ what }) => what === "finding_accepted") ? (
+        <p className="border-l-2 pl-3">
+          The fault behind this work was accepted as it is. Whoever has the work
+          decides whether it goes on.
+        </p>
       ) : null}
       <NextStep me={me} order={order} org={org} />
       <WorkSheet

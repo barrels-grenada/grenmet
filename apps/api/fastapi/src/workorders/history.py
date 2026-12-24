@@ -1,0 +1,91 @@
+"""The steps of an order, and which time counts for each."""
+
+import uuid
+from collections.abc import Sequence
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.utils.datetime import utc_now
+
+from .models import WorkOrder, WorkOrderCheck, WorkOrderEvent, WorkOrderStep
+
+#: Notes beside the work; the time of a later step does not depend on them.
+_ASIDE = (
+    WorkOrderStep.REASSIGNED,
+    WorkOrderStep.EDITED,
+    WorkOrderStep.FINDING_SOLVED,
+)
+
+
+async def moment(
+    session: AsyncSession,
+    order: WorkOrder,
+    phone: datetime | None,
+    *,
+    after_ticks: bool = False,
+) -> datetime:
+    """The phone's time when it is plausible: not in the future and not before the
+    step before it. Otherwise the server's. ``after_ticks`` counts the checklist too."""
+    now = utc_now()
+    if phone is None or phone > now:
+        return now
+    before = [
+        await session.scalar(
+            select(func.max(WorkOrderEvent.at)).where(
+                WorkOrderEvent.organisation_id == order.organisation_id,
+                WorkOrderEvent.order_id == order.id,
+                WorkOrderEvent.what.not_in([step.value for step in _ASIDE]),
+            )
+        )
+    ]
+    if after_ticks:
+        before.append(
+            await session.scalar(
+                select(func.max(WorkOrderCheck.done_at)).where(
+                    WorkOrderCheck.organisation_id == order.organisation_id,
+                    WorkOrderCheck.order_id == order.id,
+                )
+            )
+        )
+    return now if any(at is not None and phone < at for at in before) else phone
+
+
+def record(
+    session: AsyncSession,
+    order: WorkOrder,
+    what: WorkOrderStep,
+    by: uuid.UUID | None,
+    *,
+    at: datetime | None = None,
+    occurred_at: datetime | None = None,
+    reason: str | None = None,
+    line_id: str | None = None,
+) -> None:
+    now = utc_now()
+    session.add(
+        WorkOrderEvent(
+            organisation_id=order.organisation_id,
+            order_id=order.id,
+            what=what.value,
+            by=by,
+            at=at or now,
+            created_at=now,
+            occurred_at=occurred_at,
+            reason=reason,
+            line_id=line_id,
+        )
+    )
+
+
+async def of(session: AsyncSession, order: WorkOrder) -> Sequence[WorkOrderEvent]:
+    rows = await session.scalars(
+        select(WorkOrderEvent)
+        .where(
+            WorkOrderEvent.organisation_id == order.organisation_id,
+            WorkOrderEvent.order_id == order.id,
+        )
+        .order_by(WorkOrderEvent.created_at, WorkOrderEvent.id)
+    )
+    return rows.all()

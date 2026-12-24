@@ -4110,6 +4110,16 @@ Another organisation's records are 404.
   `incidents.incident`, so the operations log gets an automatic entry when the
   organisation has it.
 
+## Work orders (ADR-0067, issue #1880)
+
+[Work orders API](workorders-reference.md) covers the organisation routes under
+`/api/v1/workorders/org`, maintenance roles, private photos, asset labels, preventive
+schedules, the `workorders.open` outbox message and the `workorders.order_changed`
+integration event.
+Every POST on an order needs an `Idempotency-Key`. Status moves also need the order
+`version`; comments, lines, photos and ticks do not. The person who completed the work cannot
+close it. Nothing of this product was released before these rules.
+
 ## Operations photos and record links (ADR-0067)
 
 - Photos: upload with `POST /storage/uploads` (app `opslog`, purpose `opslog-photo`, or

@@ -146,6 +146,14 @@ PURPOSES: dict[str, Purpose] = {
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="opslog.entries.read",
     ),
+    "workorder-photo": Purpose(
+        app="workorders",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="workorders.orders.read",
+    ),
     "incident-photo": Purpose(
         app="incidents",
         max_bytes=10 * 1024 * 1024,
@@ -548,6 +556,76 @@ async def lock_usable(
         .with_for_update(read=True)
     )
     return found is not None
+
+
+async def copy_to_purpose(
+    session: AsyncSession,
+    file_id: uuid.UUID,
+    *,
+    organisation_id: str,
+    from_app: str,
+    purpose: str,
+) -> uuid.UUID | None:
+    """Copy a finished file into another purpose, whose read key then rules the copy.
+
+    For a domain that passes a file on inside one organisation. ``from_app`` is the
+    product the file must belong to; a file of another product, another organisation or
+    one that is not finished gives ``None``, as does an image the new purpose refuses.
+    The original is only read. The bytes go through the new purpose's metadata step. A
+    storage failure raises, so the caller's outbox tries again; if the caller's
+    transaction then fails, an object nothing names is left behind. Never call it with
+    a file id from a client."""
+    _require_configured()
+    target = PURPOSES[purpose]
+    source = await session.scalar(
+        select(OrgUpload).where(
+            OrgUpload.id == file_id,
+            OrgUpload.organisation_id == organisation_id,
+            OrgUpload.app == from_app,
+            OrgUpload.status == UploadStatus.COMPLETE.value,
+        )
+    )
+    if source is None or source.purpose not in PURPOSES:
+        return None
+    raw = await run_in_threadpool(storage.storage_service.get_object, source.object_key)
+    try:
+        clean = await run_in_threadpool(
+            functools.partial(_served_bytes, source, raw, target)
+        )
+    except image_metadata.ImageRejectedError:
+        return None
+    if len(clean) > target.max_bytes:
+        return None
+    copy_id, key = object_key(
+        organisation_id, target.app, purpose, IMAGE_TYPES[source.content_type]
+    )
+    await run_in_threadpool(
+        functools.partial(
+            storage.storage_service.put_object,
+            key,
+            clean,
+            content_type=source.content_type,
+        )
+    )
+    now = utc_now()
+    copy = OrgUpload(
+        id=copy_id,
+        organisation_id=organisation_id,
+        app=target.app,
+        purpose=purpose,
+        object_key=key,
+        content_type=source.content_type,
+        size_bytes=len(clean),
+        status=UploadStatus.PENDING.value,
+        created_by_user_id=source.created_by_user_id,
+        created_at=now,
+        expires_at=now,
+        completed_at=now,
+    )
+    transitions.move_upload(copy, "complete")
+    session.add(copy)
+    await session.flush()
+    return copy_id
 
 
 async def file_is_usable(

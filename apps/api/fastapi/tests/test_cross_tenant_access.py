@@ -118,6 +118,7 @@ APPS = (
     "ticketing",
     "opslog",
     "incidents",
+    "workorders",
     "safety",
     "aviationmet",
 )
@@ -138,6 +139,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "workorders": _tables("workorders"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -929,7 +931,8 @@ async def _made(
     """POST as A's owner (or ``by``, a member of A) and return the record made."""
     response = await w.client.post(
         f"{API}{path}",
-        headers=headers_for(by or w.a.owner, w.a.org_id),
+        headers=headers_for(by or w.a.owner, w.a.org_id)
+        | {"Idempotency-Key": f"made-{uuid.uuid4().hex}"},
         json=body,
     )
     assert response.status_code in {200, 201}, response.text
@@ -1245,6 +1248,67 @@ async def taf_issued(w: World) -> Params:
     return params
 
 
+async def maintenance(w: World) -> Params:
+    asset = await _made(
+        w,
+        "/workorders/org/assets",
+        {"name": "Lamp", "code": "L1", "place": "Gate", "kind": "Light"},
+    )
+    template = await _made(
+        w,
+        "/workorders/org/templates",
+        {"title": "Inspect", "checks": [{"label": "Safe"}]},
+    )
+    schedule = await _made(
+        w,
+        "/workorders/org/schedules",
+        {
+            "template_id": template["id"],
+            "asset_id": asset["id"],
+            "first_due": "2030-01-01",
+            "unit": "days",
+            "every": 1,
+        },
+    )
+    order = await _made(
+        w,
+        "/workorders/org/orders",
+        {"title": "Inspect light", "place": "Gate", "template_id": template["id"]},
+    )
+    noted = await _made(
+        w, f"/workorders/org/orders/{order['id']}/comments", {"text": "Checked"}
+    )
+    return {
+        "order_id": order["id"],
+        "line_id": noted["lines"][0]["id"],
+        "check_id": order["checks"][0]["id"],
+        "code": asset["code"],
+        "asset_id": asset["id"],
+        "schedule_id": schedule["id"],
+        **await _photos(w, "workorders", "workorder-photo"),
+    }
+
+
+def work_at(*actions: str) -> Factory:
+    async def make(w: World) -> Params:
+        params = await maintenance(w)
+        path = f"/workorders/org/orders/{params['order_id']}"
+        response = await w.client.patch(
+            f"{API}{path}",
+            headers=_headers(w.a, "org"),
+            json={"version": 1, "team": "Maintenance"},
+        )
+        assert response.status_code == 200, response.text
+        officer = await _member_with(w, w.a, "workorders-officer")
+        for version, action in enumerate(actions, start=2):
+            # Somebody else completes the work, so the owner may close it.
+            by = None if action == "close" else officer
+            await _made(w, f"{path}/{action}", {"version": version}, by=by)
+        return params
+
+    return make
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -1403,6 +1467,7 @@ CP = "/commerce/org/products/{product_id}"
 SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
 PE = "/ticketing/org/events/{event_id}"
+WO = "/workorders/org/orders/{order_id}"
 IN = "/incidents/org/incidents/{incident_id}"
 AW = "/aviationmet/org/warnings/{warning_id}"
 AT = "/aviationmet/org/tafs/{taf_id}"
@@ -1761,6 +1826,44 @@ CASES: list[Case] = [
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
     ),
+    # work orders
+    Case("GET", "/workorders/org/assets/{asset_id}", maintenance),
+    Case("GET", "/workorders/org/assets/by-code/{code}", maintenance),
+    Case(
+        "PATCH", "/workorders/org/assets/{asset_id}", maintenance, {"in_service": False}
+    ),
+    Case(
+        "PATCH",
+        "/workorders/org/schedules/{schedule_id}",
+        maintenance,
+        {"active": False},
+    ),
+    Case("GET", WO, maintenance),
+    Case("PATCH", WO, maintenance, {"version": 1, "team": "Maintenance"}),
+    Case("PATCH", f"{WO}/checks/{{check_id}}", maintenance, {"done": True}),
+    Case("POST", f"{WO}/comments", maintenance, {"text": "Checked"}),
+    Case("POST", f"{WO}/lines", maintenance, {"minutes": 10}),
+    Case("POST", f"{WO}/lines/{{line_id}}/hide", maintenance, {"reason": "A name"}),
+    Case("PATCH", f"{WO}/details", maintenance, {"version": 1, "title": "Lamp out"}),
+    Case(
+        "POST",
+        f"{WO}/attachments",
+        maintenance,
+        lambda p: {"file_id": p["file_id"]},
+        other_body=lambda p: {"file_id": p["b_file_id"]},
+    ),
+    Case("POST", f"{WO}/cancel", maintenance, {"version": 1, "reason": "Twice"}),
+    Case("POST", f"{WO}/start", work_at(), {"version": 2}),
+    Case("POST", f"{WO}/pause", work_at("start"), {"version": 3, "reason": "Rain"}),
+    Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),
+    Case("POST", f"{WO}/close", work_at("start", "complete"), {"version": 4}),
+    Case(
+        "POST",
+        f"{WO}/resume",
+        work_at("start", "complete"),
+        {"version": 4, "reason": "Loose"},
+    ),
+    Case("POST", f"{WO}/reopen", work_at("start", "complete", "close"), {"version": 5}),
     # incidents
     Case(
         "PATCH",

@@ -3232,6 +3232,198 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "workorders.assets.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register assets"
+    },
+    "workorders.assets.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the asset register"
+    },
+    "workorders.assets.update": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Update or retire assets"
+    },
+    "workorders.checks.tick": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark checklist items"
+    },
+    "workorders.comments.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Comment on work orders"
+    },
+    "workorders.lines.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record time or parts"
+    },
+    "workorders.lines.hide": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Hide a line and detach its photo"
+    },
+    "workorders.orders.assign": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Assign a work order"
+    },
+    "workorders.orders.cancel": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel outstanding work"
+    },
+    "workorders.orders.close": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close completed work or send it back"
+    },
+    "workorders.orders.complete": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark work done"
+    },
+    "workorders.orders.edit": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Correct a work order and add checks"
+    },
+    "workorders.orders.pause": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Put work on hold"
+    },
+    "workorders.orders.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read work orders"
+    },
+    "workorders.orders.reopen": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reopen closed work"
+    },
+    "workorders.orders.report": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Report a maintenance need"
+    },
+    "workorders.orders.start": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start or resume work"
+    },
+    "workorders.photos.attach": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Attach maintenance photos"
+    },
+    "workorders.schedules.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create preventive schedules"
+    },
+    "workorders.schedules.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read preventive schedules"
+    },
+    "workorders.schedules.update": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Pause or resume preventive schedules"
+    },
+    "workorders.team.manage": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Grant maintenance roles to other members"
+    },
+    "workorders.templates.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create maintenance templates"
+    },
+    "workorders.templates.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read maintenance templates"
+    },
     "wxproducts.access.manage": {
       "binding": "global",
       "entitlement": "wxproducts",

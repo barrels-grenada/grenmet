@@ -7,6 +7,8 @@ import {
   containerHeaderEntries,
   headerEntries,
   listenPort,
+  redirectEntries,
+  redirectFor,
   resolveStaticFile,
 } from "./serve-out.mjs";
 
@@ -88,6 +90,15 @@ test("returns null for unknown paths and for paths that leave the export", () =>
   assert.equal(resolveStaticFile(root, "/nothing-here"), null);
   assert.equal(resolveStaticFile(root, "/../secret.txt"), null);
   assert.equal(resolveStaticFile(root, "/%E0%A4%A"), null);
+});
+
+test("an old address forwards to the new page and keeps its query", () => {
+  const redirects = redirectEntries("# comment\n/old/page /new/page 301\n");
+  assert.equal(redirectFor(redirects, "/old/page"), "/new/page");
+  assert.equal(redirectFor(redirects, "/old/page/"), "/new/page");
+  assert.equal(redirectFor(redirects, "/old/page?a=1"), "/new/page?a=1");
+  assert.equal(redirectFor(redirects, "/old/pages"), null);
+  assert.equal(redirectFor(redirects, "/"), null);
 });
 
 test("reads the indented header lines of _headers", () => {

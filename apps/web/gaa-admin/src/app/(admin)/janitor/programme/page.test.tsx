@@ -21,7 +21,7 @@ import {
 import JanitorProgrammePage from "./page";
 
 const RESTROOMS = /Restrooms/u;
-const LAURISTON = /Lauriston/u;
+const CARRIACOU = /Herbert A\. Blaize/u;
 
 async function renderPage(
   params: Record<string, string> = {},
@@ -51,7 +51,7 @@ describe("JanitorProgrammePage", () => {
     await renderPage({ site: "cru" });
 
     expect(queries.getJanitorialCatalogue).toHaveBeenCalledWith("CRU");
-    expect(screen.getByRole("tab", { name: LAURISTON })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: CARRIACOU })).toHaveAttribute(
       "aria-current",
       "page"
     );

@@ -817,7 +817,7 @@ Printix scanner (`printix-scanner` and `printix-scanner-staging`).
 No workflow or compose service in the repository deploys them: Cloudflare Pages builds
 each project from the repository (issue #2697). The projects now exist (below).
 
-**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026):** the six projects exist with the settings below, and each host
+**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026, Bus staging 24 Dec 2026):** the seven projects exist with the settings below, and each host
 answers 200 with its app and a `connect-src` naming its own API.
 
 | Pages project | Production branch | Build output directory | `NEXT_PUBLIC_API_URL` | Custom domain | Status |
@@ -828,6 +828,7 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-janitor-staging` | `staging` | `apps/pwa/janitor/out` | `https://api.staging.barrels.gd` | https://janitor.staging.barrels.gd | Live, 200 (11 Dec 2026) |
 | `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
+| `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026); the production project is created with the release that opens the app |
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
@@ -839,7 +840,7 @@ with the same settings and launch steps (`<app>` is `janitor`). The organisation
 on its one host (`janitor.barrels.gd/<org>`, the cleaning organisation's slug): the export's
 `404.html` opens the app for it, so the host needs no extra rule.
 
-Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
+Settings the projects share (`<app>` is `shopkeeper`, `salesbus`, `janitor` or `bus`):
 
 | Setting | Value |
 | --- | --- |
@@ -1083,7 +1084,7 @@ the end of this section after a host change.
 | Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`; not attached until the owner steps in [the runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
 | Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`; not attached until the owner steps in [the runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
-| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
+| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd | Barrels | Staging: Cloudflare Pages (`barrels-bus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)). Production: DigitalOcean, `unused-planned` router | 200 on staging behind Access (24 Dec 2026); production 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307) |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; `status.staging.barrels.gd` gets the edge 302 to barrels.gd (off the allowlist 11 Dec 2026, #3054) |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |

@@ -1,4 +1,5 @@
 import type {
+  FoundItemPublic,
   RequestHistoryEntry,
   SenderRequestDetail,
   SenderRequestSummary,
@@ -61,6 +62,30 @@ export function detail(
     history: [line()],
     steps: [],
     found_item_ids: [],
+    ...overrides,
+  };
+}
+
+export function foundItem(
+  overrides: Partial<FoundItemPublic> = {}
+): FoundItemPublic {
+  return {
+    id: "fnd_00000000000000b2",
+    reference: "FND-7K4Q-X9MD-3HTP",
+    category: "bag",
+    description: "Blue backpack",
+    found_on: "2026-12-22",
+    place_found: "Gate 2",
+    airport: null,
+    storage_place: "Shelf 4",
+    state: "stored",
+    request_id: null,
+    handed_over_to: null,
+    identity_checked: false,
+    disposal_note: null,
+    released_at: null,
+    created_at: "2026-12-22T12:00:00Z",
+    steps: [],
     ...overrides,
   };
 }

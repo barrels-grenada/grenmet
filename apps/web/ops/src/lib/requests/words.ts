@@ -1,4 +1,6 @@
 import type {
+  FoundItemState,
+  PropertyCategory,
   RequestAction,
   RequestHistoryEntry,
   RequestKind,
@@ -102,7 +104,7 @@ const DAYS: ReadonlySet<Field> = new Set<Field>([
   "end_date",
 ]);
 
-export const CATEGORIES = {
+export const CATEGORIES: Record<PropertyCategory, string> = {
   bag: "Bag or luggage",
   clothing: "Clothing",
   document: "Document",
@@ -110,7 +112,14 @@ export const CATEGORIES = {
   jewellery: "Jewellery",
   keys: "Keys",
   other: "Something else",
-} as const;
+};
+
+export const ITEM_STATES: Record<FoundItemState, string> = {
+  stored: "In storage",
+  matched: "Matched to a request",
+  handed_over: "Handed over",
+  disposed: "Disposed of",
+};
 
 const CHOICES: Partial<Record<Field, Record<string, string>>> = {
   category: CATEGORIES,

@@ -1,0 +1,83 @@
+import { z } from "zod";
+import { STALE_FORM } from "@/lib/once";
+import { CATEGORIES } from "@/lib/requests/words";
+
+/** The forms of the found items (#1892). The lengths are those of FastAPI. */
+
+const words = z.string().transform((v) => v.replace(/\r\n?/gu, "\n").trim());
+const text = (min: number, max: number, message: string) =>
+  words.pipe(
+    z.string().min(min, message).max(max, `Keep it to ${max} characters`)
+  );
+
+const description = text(3, 500, "Describe the item");
+const placeFound = text(2, 200, "Say where it was found");
+const storagePlace = text(1, 120, "Say where it is kept");
+const CATEGORY = Object.keys(CATEGORIES) as [
+  keyof typeof CATEGORIES,
+  ...(keyof typeof CATEGORIES)[],
+];
+
+export const newItemSchema = z.object({
+  category: z.enum(CATEGORY, "Choose what kind of item it is"),
+  description,
+  found_on: z.iso.date("Give the day it was found"),
+  place_found: placeFound,
+  storage_place: storagePlace,
+  airport: z
+    .string()
+    .max(80, "Choose an airport")
+    .optional()
+    .transform((v) => v || null),
+});
+export type NewItem = z.output<typeof newItemSchema>;
+
+const was = z
+  .string(STALE_FORM)
+  .max(600)
+  .transform((v) => v.replace(/\r\n?/gu, "\n").trim());
+
+/** Only what differs from what the form showed is sent, so two people can edit. */
+const edit = z
+  .object({
+    change: z.literal("edit"),
+    description,
+    place_found: placeFound,
+    storage_place: storagePlace,
+    was_description: was,
+    was_place_found: was,
+    was_storage_place: was,
+  })
+  .transform((form) => ({
+    change: form.change,
+    body: {
+      ...(form.description === form.was_description
+        ? {}
+        : { description: form.description }),
+      ...(form.place_found === form.was_place_found
+        ? {}
+        : { place_found: form.place_found }),
+      ...(form.storage_place === form.was_storage_place
+        ? {}
+        : { storage_place: form.storage_place }),
+    },
+  }));
+
+export const changeItemSchema = z.discriminatedUnion("change", [
+  edit,
+  z.object({
+    change: z.literal("match"),
+    request_id: z.string().regex(/^req_[0-9a-f]{16}$/u, STALE_FORM),
+  }),
+  z.object({ change: z.literal("unmatch") }),
+  z.object({
+    change: z.literal("hand_over"),
+    handed_over_to: text(2, 120, "Write who collected it"),
+    identity_checked: z.literal("1", "Check the person's photo ID first"),
+  }),
+  z.object({
+    change: z.literal("dispose"),
+    note: text(3, 500, "Say what was done with it"),
+  }),
+]);
+export type ChangeItem = z.output<typeof changeItemSchema>;

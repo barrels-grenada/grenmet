@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { LINK, ReportFrame } from "@/components/report-frame";
 import { RequestForms } from "@/components/requests/request-forms";
-import { History, SentIn } from "@/components/requests/request-parts";
+import {
+  FoundItems,
+  History,
+  SentIn,
+} from "@/components/requests/request-parts";
 import { when } from "@/lib/report-format";
 import { REQUEST_CONFLICT, TAKEN_NOT_STARTED } from "@/lib/requests/change";
 import { loadRequest } from "@/lib/requests/load";
@@ -61,6 +65,10 @@ export default async function RequestPage({
             </p>
           </header>
           <SentIn request={request} />
+          <FoundItems
+            base={`/${encodeURIComponent(org)}/requests`}
+            request={request}
+          />
           <RequestForms
             api={`/api/org/${encodeURIComponent(org)}/requests/${encodeURIComponent(id)}/change`}
             choices={choices}

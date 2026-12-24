@@ -2,11 +2,12 @@ import type {
   RequestHistoryEntry,
   SenderRequestDetail,
 } from "@barrelsgd/api-client";
+import { LINK } from "@/components/report-frame";
 import { when } from "@/lib/report-format";
 import type { Answer } from "@/lib/requests/words";
 import { ACTIONS, answersOf, mailWords } from "@/lib/requests/words";
 
-function Facts({ facts }: { facts: Answer[] }) {
+export function Facts({ facts }: { facts: Answer[] }) {
   return (
     <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(10rem,auto)_1fr]">
       {facts.map(({ label, text }) => (
@@ -97,6 +98,45 @@ export function History({ lines }: { lines: RequestHistoryEntry[] }) {
           <Step key={`${line.created_at} ${index.toString()}`} line={line} />
         ))}
       </ol>
+    </section>
+  );
+}
+
+/** The items matched to a lost property request, and the way to look for one. */
+export function FoundItems({
+  base,
+  request,
+}: {
+  base: string;
+  request: SenderRequestDetail;
+}) {
+  const { details, found_item_ids: matched, id, steps } = request;
+  const lost = details?.kind === "lost_property" ? details : null;
+  const looks = steps.includes("match") && lost !== null;
+  if (matched.length === 0 && !looks) return null;
+  const search = new URLSearchParams({
+    ...(lost ? { category: lost.category, from: lost.lost_on } : {}),
+    request: id,
+  });
+  return (
+    <section aria-labelledby="found" className="space-y-3 border-t pt-4">
+      <h2 className="text-lg font-semibold" id="found">
+        Found items
+      </h2>
+      {matched.map((item, index) => (
+        <a
+          className={LINK}
+          href={`${base}/found-items/${encodeURIComponent(item)}`}
+          key={item}
+        >
+          Matched item {matched.length > 1 ? index + 1 : ""}
+        </a>
+      ))}
+      {looks ? (
+        <a className={LINK} href={`${base}/found-items?${search}`}>
+          Look for it in the found items
+        </a>
+      ) : null}
     </section>
   );
 }

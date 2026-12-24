@@ -170,6 +170,14 @@ it waits for text that is not saved yet.
    buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
    filled in for the officer: an answer, a reason and a decision are always their own.
 
+12. **Found items (`/<org>/requests/found-items`, `.../<id>`):** what is in storage, with
+   a choice of state, kind and day, and a form to record one. The day is filled with
+   today and says so; the only airport is filled; the kind of item never is. From a lost
+   property request "Look for it in the found items" opens this list on the same kind,
+   from the day it was lost, and the item offers "This is the item of the request". After
+   the match the request opens, because the sender still has to be told. The name of the
+   person who collects and the look at their photo ID are never filled in.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

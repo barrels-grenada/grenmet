@@ -72,7 +72,7 @@ Owner decisions, 21 Nov 2026:
   carry on. The lock then stays until the issue is closed and a maintainer runs
   `pnpm agents:sweep` (it deletes the locks of closed issues), or it passes 24 hours
   (2 once it was renewed) with no open PR for the issue and `claim` takes it over (it logs that it did). A lock
-  under 24 hours, or one whose issue has an open PR (a closing reference, `#<n>` as a whole token in title or body, or an
+  younger than its limit, or one whose issue has an open PR (a closing reference, `#<n>` as a whole token in title or body, or an
   `agent/<n>-*` branch), is never taken over, and neither is one when `gh` cannot
   answer. Run `claim-issue.mjs beat <n> --as <agent>` after each step: a lock that
   was renewed once is free after 2 silent hours instead of 24 (an open PR still

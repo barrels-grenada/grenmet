@@ -8,7 +8,8 @@
 // so it refuses every API but the one scripts/verification/e2e-api.sh starts.
 import { requireJourneyStack } from "../../kit/journey-guard.ts";
 
-// Fixed on purpose: no setting can point real warnings at another host.
+// Fixed on purpose: no setting, E2E_API_URL included, can point real warnings at
+// another host.
 const API = "http://127.0.0.1:8000/api/v1";
 const DESK = "http://localhost:3010/desk/alerts";
 const MINUTE = 60_000;
@@ -126,6 +127,18 @@ const CASES = [
     to: "draft",
     expect:
       "Marked as over on the board, and the check says that its end has passed.",
+  },
+  {
+    name: "All Clear that starts later",
+    info: [
+      part(2 * HOUR, 5 * HOUR, {
+        headline: "Case 10: All Clear, later",
+        response_types: ["AllClear"],
+      }),
+    ],
+    to: "publish",
+    expect:
+      "The board says when it starts. No page says all clear before that.",
   },
 ];
 

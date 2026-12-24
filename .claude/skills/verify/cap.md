@@ -17,7 +17,7 @@ env -i HOME="$HOME" PATH="$PATH" pnpm --filter @barrelsgd/web-cap dev
 node --no-warnings tests/journeys/cap-desk/hard-cases.mjs
 ```
 
-The last command makes nine warnings that broke the desk before, prints the
+The last command makes ten warnings that broke the desk before, prints the
 address of each and what must be true there. It refuses any other API. Run it
 again after a change: an old set stays, so read the newest cards.
 

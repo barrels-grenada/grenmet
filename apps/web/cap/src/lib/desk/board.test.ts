@@ -280,6 +280,11 @@ describe("published warnings with no part in effect", () => {
     expect(marksOf([clear])).toEqual({});
   });
 
+  it("say when an All Clear that is still to start begins", () => {
+    const clear = { ...later, response_types: ["AllClear" as const] };
+    expect(marksOf([clear])).toEqual({ w: { startsAt: later.effective } });
+  });
+
   it("carry no mark while a part is in effect", () => {
     expect(marksOf([running, later])).toEqual({});
   });

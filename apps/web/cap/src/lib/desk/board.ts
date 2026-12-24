@@ -191,12 +191,12 @@ export interface InForce {
 
 /**
  * When the next part starts, of a warning with no part in effect; else undefined. An
- * All Clear warns of nothing, so it is neither.
+ * All Clear warns of nothing, so it counts only when it is all that is left.
  */
 function nextStart(alert: CapAlertPublic, now: Date): string | undefined {
-  const left = (alert.info ?? []).filter(
-    (part) => !partHasEnded(part, now) && partLevel(part) !== "all-clear"
-  );
+  const open = (alert.info ?? []).filter((part) => !partHasEnded(part, now));
+  const warns = open.filter((part) => partLevel(part) !== "all-clear");
+  const left = warns.length > 0 ? warns : open;
   if (left.some((part) => hasStarted(part, now))) return undefined;
   return left
     .flatMap((part) => part.effective ?? [])

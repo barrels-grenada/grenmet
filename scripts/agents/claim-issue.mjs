@@ -209,15 +209,23 @@ export function releaseLock({ cwd, remote = "origin", issue, claimant }) {
   const listing = must(git(["ls-remote", remote, ref], { cwd }), "ls-remote");
   if (!listing) return { released: false, reason: "absent" };
   let lease = [];
+  let held;
   if (claimant) {
-    const held = inspectLock({ cwd, ref, remote });
-    if (held && held.claimant !== claimant)
+    held = inspectLock({ cwd, ref, remote });
+    if (!held) return { released: false, reason: "absent" };
+    if (held.claimant !== claimant)
       return { released: false, reason: "other", detail: held.heldBy };
     // Only the lock that was read: another run can take it over in between.
-    if (held) lease = [`--force-with-lease=${ref}:${held.sha}`];
+    lease = [`--force-with-lease=${ref}:${held.sha}`];
   }
   const deleted = git(["push", ...lease, remote, `:${ref}`], { cwd });
   if (deleted.status === 0) return { released: true };
+  if (held) {
+    const after = inspectLock({ cwd, ref, remote });
+    if (!after) return { released: true };
+    if (after.sha !== held.sha)
+      return { released: false, reason: "other", detail: after.heldBy };
+  }
   return { released: false, reason: "refused", detail: deleted.stderr };
 }
 

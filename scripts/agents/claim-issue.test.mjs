@@ -261,6 +261,22 @@ test("a remote that refuses deletes is reported as refused, not as an absent loc
   assert.equal(releaseLock({ cwd, issue: 99 }).reason, "absent");
 });
 
+test("a lock taken over during the release is kept and reported as another run's", (t) => {
+  const { origin, workdirs } = createRemote(t, 2);
+  const [mine, theirs] = workdirs;
+  claimLock({ claimant: "alpha", cwd: mine, issue: 8 });
+  claimLock({ claimant: "beta", cwd: theirs, issue: 9 });
+  // Runs after git has read the remote's refs and before it deletes the lock.
+  writeFileSync(
+    join(mine, ".git", "hooks", "pre-push"),
+    `#!/bin/sh\ngit -C "${origin}" update-ref refs/heads/agent-lock/8 refs/heads/agent-lock/9\n`,
+    { mode: 0o755 }
+  );
+  const result = releaseLock({ claimant: "alpha", cwd: mine, issue: 8 });
+  assert.equal(result.reason, "other");
+  assert.deepEqual(listLocks({ cwd: mine }).sort(), [8, 9]);
+});
+
 test("the release command tells a maintainer how to clear a refused lock", async (t) => {
   const { origin, workdirs } = createRemote(t);
   claimLock({ claimant: "cloud", cwd: workdirs[0], issue: 8 });

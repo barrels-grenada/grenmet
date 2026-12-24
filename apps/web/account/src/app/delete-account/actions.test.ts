@@ -165,8 +165,7 @@ describe("deleteMyAccountAction", () => {
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "error",
-      message:
-        "Your sign-in has ended. Sign in again, then delete your account.",
+      message: "Your sign-in has ended. Sign in again to continue.",
     });
     expect(mocks.del).not.toHaveBeenCalled();
   });
@@ -213,6 +212,23 @@ describe("deleteMyAccountAction", () => {
       expect.any(Error),
       "account-delete-proof"
     );
+  });
+
+  it("says that the sign-in has ended when it ends during the lookup, and reports nothing", async () => {
+    mocks.security.mockReturnValue({
+      unwrap: () => Promise.reject(new FakeResponseError(401, {})),
+    });
+    apiAnswers(
+      Promise.reject(
+        new FakeResponseError(403, { code: "recent_sign_in_required" })
+      )
+    );
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message: "Your sign-in has ended. Sign in again to continue.",
+    });
+    expect(mocks.report).not.toHaveBeenCalled();
   });
 
   it("shows the API's reason for another 403 (still employed) and keeps the session", async () => {

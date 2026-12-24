@@ -22,9 +22,21 @@ from src.organisations import grants, record_links
 from src.pagination import PaginationDep
 from src.utils.timezones import local_today
 
-from . import register, service, work
+from . import (
+    hazard_control_router,
+    hazard_link_router,
+    hazard_links,
+    hazard_router,
+    register,
+    report_place_router,
+    report_sort_router,
+    service,
+    work,
+)
 from .dependencies import CaseContext, has_key, require_case_permission
 from .exceptions import CaseNotFoundError
+from .hazard_models import HazardStatus
+from .hazard_schemas import LinkedHazardPublic
 from .models import (
     Case,
     CaseAction,
@@ -377,6 +389,17 @@ async def _detail(session: SessionDep, context: CaseContext, case: Case) -> Case
     viewer = await _viewer(session, context)
     links = await _links(session, context, [case])
     base = _case(case, view.summary(), view.names.get(case.reported_by), links)
+    linked = None
+    if await has_key(session, context, "hazards.read"):
+        linked = [
+            LinkedHazardPublic(
+                id=h.id,
+                reference=h.reference,
+                title=h.title,
+                status=HazardStatus(h.status),
+            )
+            for h in await hazard_links.hazards_of_case(session, case)
+        ]
     return CaseDetail(
         **base.model_dump(),
         risk_assessments=[_assessment(a, view.names) for a in view.assessments],
@@ -386,6 +409,7 @@ async def _detail(session: SessionDep, context: CaseContext, case: Case) -> Case
             if view.investigation
             else None
         ),
+        hazards=linked,
     )
 
 
@@ -1185,3 +1209,10 @@ async def waive_investigation(
     )
     await session.commit()
     return await _investigation_answer(session, context, view)
+
+
+router.include_router(hazard_link_router.router)
+router.include_router(hazard_router.router)
+router.include_router(hazard_control_router.router)
+router.include_router(report_place_router.router)
+router.include_router(report_sort_router.router)

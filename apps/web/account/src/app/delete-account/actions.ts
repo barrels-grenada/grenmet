@@ -4,13 +4,12 @@ import type { UserDeleteMe } from "@barrelsgd/api-client";
 import {
   authConfirmIdentityMe,
   authDeleteUserMe,
-  authGetAccountSecurity,
   authSendConfirmIdentityCode,
-  createClient,
   ResponseError,
 } from "@barrelsgd/api-client";
 import { clearSessionCookie } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
+import { accountApiClient, confirmProofNeeds } from "@/lib/account-api-client";
 import { getAuthConfig } from "@/lib/auth-config";
 import type { ConfirmResult, DeleteAccountState } from "@/lib/delete-account";
 import {
@@ -23,9 +22,7 @@ import {
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 
-const API_PREFIX = /\/api\/v1(?=\/|$)/u;
-const SIGN_IN_AGAIN =
-  "Your sign-in has ended. Sign in again, then delete your account.";
+const SIGN_IN_AGAIN = "Your sign-in has ended. Sign in again to continue.";
 const REAUTH_FALLBACK =
   "For your safety, confirm it's you before deleting your account.";
 const CONFIRM_FAILED = "We could not check that. Try again in a moment.";
@@ -40,22 +37,6 @@ function error(message: string): DeleteAccountState {
   return { status: "error", message };
 }
 
-/** An isolated client per call keeps one person's token out of shared state. */
-function deleteClient(accessToken: string) {
-  const config = getAuthConfig();
-  const client = createClient({
-    baseURL: config.authApiBaseUrl,
-    headers: { Authorization: `Bearer ${accessToken}` },
-    options: { cache: "no-store" },
-  });
-  client.interceptors.request.use((request) => ({
-    ...request,
-    url: request.url.replace(API_PREFIX, config.authApiPrefix),
-    signal: AbortSignal.timeout(15_000),
-  }));
-  return client;
-}
-
 /** `detail` and `code` of the API's error body, when they are strings. */
 function errorBody(data: unknown): { code: string | null; detail: string } {
   if (typeof data !== "object" || data === null)
@@ -68,27 +49,6 @@ function errorBody(data: unknown): { code: string | null; detail: string } {
   };
 }
 
-/**
- * What "Confirm it's you" must ask this account for, or null when the lookup
- * fails: the person is then asked to try again, never guessed at.
- */
-async function proofNeeds(
-  accessToken: string
-): Promise<{ hasPassword: boolean; twoStep: boolean } | null> {
-  try {
-    const security = await authGetAccountSecurity({
-      client: deleteClient(accessToken),
-    }).unwrap();
-    return {
-      hasPassword: security.has_password,
-      twoStep: security.totp_enabled,
-    };
-  } catch (caught) {
-    reportError(caught, "account-delete-proof");
-    return null;
-  }
-}
-
 async function refusal(
   caught: ResponseError,
   accessToken: string
@@ -96,7 +56,8 @@ async function refusal(
   const { code, detail } = errorBody(caught.data);
   if (caught.status === 401) return error(SIGN_IN_AGAIN);
   if (caught.status === 403 && code === RECENT_SIGN_IN_REQUIRED_CODE) {
-    const needs = await proofNeeds(accessToken);
+    const needs = await confirmProofNeeds(accessToken, "account-delete-proof");
+    if (needs === "signed-out") return error(SIGN_IN_AGAIN);
     if (!needs) return error(CONFIRM_FAILED);
     return {
       status: "reauth",
@@ -142,7 +103,7 @@ export async function deleteMyAccountAction(
   try {
     await authDeleteUserMe({
       body,
-      client: deleteClient(session.accessToken),
+      client: accountApiClient(session.accessToken),
     }).unwrap();
   } catch (caught) {
     const state =
@@ -183,7 +144,7 @@ export async function sendConfirmCodeAction(): Promise<ConfirmResult> {
   if (!session) return { ok: false, message: SIGN_IN_AGAIN };
   try {
     await authSendConfirmIdentityCode({
-      client: deleteClient(session.accessToken),
+      client: accountApiClient(session.accessToken),
     }).unwrap();
     return { ok: true };
   } catch (caught) {
@@ -223,7 +184,7 @@ export async function confirmItsYouAction(
         email_code: field(formData, "email_code"),
         code: field(formData, "code"),
       },
-      client: deleteClient(session.accessToken),
+      client: accountApiClient(session.accessToken),
     }).unwrap();
     return { ok: true };
   } catch (caught) {

@@ -9,6 +9,7 @@ from src.domain_manifest import Domain, Mount
 DOMAIN = Domain(
     name="organisations",
     registrations=("src.organisations.audit",),
+    personal_data="src.organisations.personal_data:about",
     mounts=(
         Mount("organisations.organisations", "src.organisations.router:router"),
         Mount(

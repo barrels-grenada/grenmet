@@ -3,7 +3,8 @@
 A run points at one version's trip. When a version is published, the runs of the
 days it is in force for that have not started, and the cancelled ones, go to the
 same bus in the new version: riders, the driver and the office then read one set of
-stop times. A run that is due, under way or ended keeps the trip it was driven on.
+stop times. A run that is due, under way or ended keeps the trip it was driven on, and
+so does one that was cancelled after it had started.
 
 Buses that leave together are told apart by their stops. When that leaves a doubt,
 nothing moves and the office is told. A run that one timetable dropped stays dropped:
@@ -64,6 +65,16 @@ def lost_run(run: Run, trip: TimetableTrip) -> LostRun:
         direction=trip.direction,
         departs_at=departs_at(trip, run.service_date),
     )
+
+
+async def hold_timetable(session: AsyncSession, *, publishing: bool = False) -> None:
+    """Until the commit: no timetable comes out between reading a day's trips and
+    writing on one of them. A publish waits for such writes, and they wait for it.
+    Read the trips after this, so that they are those of the timetable in force."""
+    lock = (
+        func.pg_advisory_xact_lock if publishing else func.pg_advisory_xact_lock_shared
+    )
+    await session.execute(select(lock(func.hashtext("transport-timetable"))))
 
 
 async def lost_views(
@@ -183,6 +194,44 @@ async def same_buses(session: AsyncSession, old_id: int, new_id: int) -> SameBus
     return SameBuses(pairs=pairs, slots=frozenset(new))
 
 
+async def followed(
+    session: AsyncSession, old_id: int, new_id: int, day: date
+) -> dict[int, int]:
+    """Which trip of ``new_id`` is the same bus as a trip of ``old_id``, by the way
+    the runs of ``day`` went: from one timetable to the next. Only the first and the
+    last side by side could name another bus. A bus that was gone or in doubt on that
+    way is not in the answer."""
+    old = await session.get_one(TimetableVersion, old_id)
+    if old.published_at is None or old.effective_date is None:
+        # A draft has no runs.
+        return {}
+    later = await session.execute(
+        select(TimetableVersion.id, TimetableVersion.effective_date)
+        .where(
+            TimetableVersion.status == TimetableVersionStatus.PUBLISHED,
+            TimetableVersion.effective_date <= day,
+            TimetableVersion.published_at > old.published_at,
+        )
+        .order_by(TimetableVersion.published_at)
+    )
+    current, since = old_id, old.effective_date
+    pairs: dict[int, int] | None = None
+    for version_id, effective in later.tuples().all():
+        if effective is None or effective < since:
+            # Another one was in force on that day already, and stayed so.
+            continue
+        step = (await same_buses(session, current, version_id)).pairs
+        pairs = (
+            step
+            if pairs is None
+            else {bus: step[now] for bus, now in pairs.items() if now in step}
+        )
+        current, since = version_id, effective
+        if current == new_id:
+            return pairs
+    return {}
+
+
 async def _version_before(
     session: AsyncSession, version_id: int
 ) -> Callable[[date], int | None]:
@@ -257,7 +306,10 @@ async def take_runs_along(
             )
         same = found[trip.version_id]
         if trip.id in same.pairs:
-            run.trip_id = same.pairs[trip.id]
+            # Its marks belong to the stops it was driven on, so a run that was
+            # cancelled on the road stands in for the new trip instead.
+            if run.started_at is None:
+                run.trip_id = same.pairs[trip.id]
         elif run.status == RunStatus.CANCELLED:
             # Without such a bus there is nothing left to cancel.
             if slot(trip) in same.slots:

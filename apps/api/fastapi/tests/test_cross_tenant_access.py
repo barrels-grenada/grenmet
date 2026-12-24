@@ -48,6 +48,7 @@ from src.bookings.models import (
     GalleryPhoto,
     WaitlistEntry,
 )
+from src.cases.hazard_models import PublicReport, ReportPlace
 from src.commerce.constants import APP_KEY as COMMERCE_APP
 from src.config import settings
 from src.contacts import service as contacts_service
@@ -287,6 +288,23 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("POST", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
     ("GET", "/cases/org/{programme}/risk-grid"): PROGRAMME + "risk grid",
     ("PUT", "/cases/org/{programme}/risk-grid"): PROGRAMME + "risk grid",
+    ("GET", "/cases/org/{programme}/hazards"): PROGRAMME + "hazards",
+    ("POST", "/cases/org/{programme}/hazards"): PROGRAMME + "hazards",
+    ("GET", "/cases/org/{programme}/hazards/overdue"): PROGRAMME + "hazards",
+    ("GET", "/cases/org/{programme}/hazard-classes"): PROGRAMME + "hazard classes",
+    ("POST", "/cases/org/{programme}/hazard-classes"): PROGRAMME + "hazard classes",
+    ("GET", "/cases/org/{programme}/report-places"): PROGRAMME + "report places",
+    ("POST", "/cases/org/{programme}/report-places"): PROGRAMME + "report places",
+    ("GET", "/cases/org/{programme}/report-settings"): PROGRAMME + "report settings",
+    ("PUT", "/cases/org/{programme}/report-settings"): PROGRAMME + "report settings",
+    ("GET", "/cases/org/{programme}/reports"): PROGRAMME + "reports",
+    (
+        "GET",
+        "/cases/org/{programme}/reports/{report_id}/contact",
+    ): "the owner does not hold this key (it is grant-only, from an owner with a "
+    "two-step session), so no matrix call can reach it; another organisation's "
+    "holder gets 404 and nothing is recorded "
+    "(tests/cases/test_report_contact_grant.py)",
     (
         "GET",
         "/bookings/me/businesses/{slug}/choices",
@@ -1609,7 +1627,11 @@ async def fleet_out(w: World) -> Params:
         f"/fleet/org/keys/{params['key_id']}/sign-out",
         fleet_phone(holder_user_id=str(w.a.owner.id)),
     )
-    return params | {"loan_id": entry["loan_id"]}
+    return params | {"loan_id": entry["loan_id"], "custody_id": entry["id"]}
+
+
+def fleet_take_back(params: Params) -> dict[str, Any]:
+    return fleet_phone(loan_id=params["loan_id"], custody_id=params["custody_id"])
 
 
 async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
@@ -1836,6 +1858,83 @@ async def cases_factor(w: World) -> Params:
     return {"programme": "safety", "factor_id": factor["id"]}
 
 
+def _in_days(days: int) -> str:
+    return (datetime.now(UTC).date() + timedelta(days=days)).isoformat()
+
+
+async def hazards_open(w: World) -> Params:
+    """An open hazard of A."""
+    hazard = await _made(
+        w,
+        f"{SAFETY}/hazards",
+        {
+            "title": "Birds on the approach",
+            "owner_user_id": str(w.a.owner.id),
+            "review_date": _in_days(30),
+        },
+    )
+    return {
+        "programme": "safety",
+        "hazard_id": hazard["id"],
+        "owner_id": str(w.a.owner.id),
+        "b_owner_id": str(w.b.owner.id),
+    }
+
+
+async def hazards_retired(w: World) -> Params:
+    params = await hazards_open(w)
+    await _made(w, f"{SAFETY}/hazards/{params['hazard_id']}/retire", REASON)
+    return params
+
+
+async def hazards_class(w: World) -> Params:
+    made = await _made(w, f"{SAFETY}/hazard-classes", {"name": "Matrix class"})
+    return {"programme": "safety", "class_id": made["id"]}
+
+
+async def hazards_control(w: World) -> Params:
+    params = await hazards_open(w)
+    control = await _made(
+        w,
+        f"{SAFETY}/hazards/{params['hazard_id']}/controls",
+        {
+            "description": "Bird scaring patrol",
+            "owner_user_id": str(w.a.owner.id),
+            "next_check_date": _in_days(10),
+        },
+    )
+    return {**params, "control_id": control["id"]}
+
+
+async def hazards_with_case(w: World) -> Params:
+    params = await hazards_open(w)
+    case_id, _ = await _safety_case(w)
+    return {**params, "case_id": case_id}
+
+
+async def reports_waiting(w: World) -> Params:
+    """A place of A with one report waiting to be sorted."""
+    place = ReportPlace(
+        organisation_id=w.a.org_id,
+        programme="safety",
+        name="Matrix gate",
+        created_by=w.a.owner.id,
+    )
+    w.db.add(place)
+    await w.db.flush()
+    report = PublicReport(
+        organisation_id=w.a.org_id,
+        programme="safety",
+        place_id=place.id,
+        words="Loose cable across the walkway",
+    )
+    w.db.add(report)
+    await w.db.flush()
+    params = {"programme": "safety", "place_id": place.id, "report_id": report.id}
+    await w.db.commit()
+    return params
+
+
 # --- the matrix ------------------------------------------------------------------------
 
 LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
@@ -1878,6 +1977,8 @@ OA = "/opslog/org/actions/{entry_id}"
 OP = "/opslog/org/projects/{project_id}"
 OR = "/opslog/org/daily-reports/{report_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
+HZ = "/cases/org/{programme}/hazards/{hazard_id}"
+RP = "/cases/org/{programme}/reports/{report_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PASS_REVIEW = REASON | {"version": 1}
 PASS_APPROVAL = {"version": 1, "last_day": DUE}
@@ -2543,7 +2644,7 @@ CASES: list[Case] = [
     Case("POST", "/fleet/org/keys/{key_id}/accept", fleet_offer, fleet_answer),
     Case("POST", "/fleet/org/keys/{key_id}/decline", fleet_offer, fleet_answer),
     Case("POST", "/fleet/org/keys/{key_id}/withdraw", fleet_outgoing, fleet_answer),
-    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_loan),
+    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_take_back),
     Case(
         "POST",
         "/fleet/org/keys/{key_id}/lost",
@@ -2775,6 +2876,84 @@ CASES: list[Case] = [
         cases_factor,
         {"name": "Taken over"},
     ),
+    # the hazard register
+    Case("GET", HZ, hazards_open),
+    Case("PATCH", HZ, hazards_open, {"title": "Taken over"}),
+    Case(
+        "POST",
+        f"{HZ}/cases",
+        hazards_with_case,
+        lambda p: {"case_id": p["case_id"]},
+    ),
+    Case(
+        "POST",
+        f"{HZ}/controls",
+        hazards_open,
+        lambda p: {
+            "description": "Taken over",
+            "owner_user_id": p["owner_id"],
+            "next_check_date": _in_days(10),
+        },
+        other_body=lambda p: {
+            "description": "Taken over",
+            "owner_user_id": p["b_owner_id"],
+            "next_check_date": _in_days(10),
+        },
+    ),
+    Case(
+        "PATCH",
+        f"{HZ}/controls/{{control_id}}",
+        hazards_control,
+        {"description": "Taken over"},
+    ),
+    Case(
+        "POST",
+        f"{HZ}/controls/{{control_id}}/checks",
+        hazards_control,
+        {"effective": True, "next_check_date": _in_days(20)},
+    ),
+    Case("POST", f"{HZ}/controls/{{control_id}}/end", hazards_control, REASON),
+    Case("POST", f"{HZ}/reopen", hazards_retired, REASON),
+    Case("POST", f"{HZ}/retire", hazards_open, REASON),
+    Case(
+        "POST",
+        f"{HZ}/reviews",
+        hazards_open,
+        {
+            "next_review_date": _in_days(60),
+            "remark": "Matrix probe",
+            "risk": {"likelihood": 3, "severity": "C"},
+        },
+    ),
+    Case(
+        "PATCH",
+        "/cases/org/{programme}/hazard-classes/{class_id}",
+        hazards_class,
+        {"name": "Taken over"},
+    ),
+    # reports sent without sign-in
+    Case(
+        "PATCH",
+        "/cases/org/{programme}/report-places/{place_id}",
+        reports_waiting,
+        {"name": "Taken over"},
+    ),
+    Case(
+        "POST",
+        "/cases/org/{programme}/report-places/{place_id}/new-code",
+        reports_waiting,
+    ),
+    Case("GET", RP, reports_waiting),
+    Case("POST", f"{RP}/erase", reports_waiting, {"reason": "Matrix probe"}),
+    Case(
+        "POST",
+        f"{RP}/sort",
+        reports_waiting,
+        {"outcome": "close", "reason": "Matrix probe"},
+    ),
+    # the two comments of an incident report (a safety-office and a department)
+    Case("POST", f"{IN}/department/comments", incidents_open, {"text": "Matrix probe"}),
+    Case("POST", f"{IN}/safety/comments", incidents_open, {"text": "Matrix probe"}),
     # inspections
     Case("GET", IT, inspections_template),
     Case("PUT", f"{IT}/draft", inspections_template, {"sections": INSPECTION_SECTIONS}),

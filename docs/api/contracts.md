@@ -23,7 +23,7 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
 
 ## Scoped HR account administration
 
@@ -36,6 +36,8 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 `GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. On `/auth/roles`, role definition reads by ID and all definition mutations remain superuser-only, and the mutations need a recent step-up on the admin console or GMS portal session that sends them (403 `step_up_required`, see Step-up below). `GET /api/v1/auth/permissions` and `/{permission_id}` need `auth.permissions.read` (elevated global key, same rules as below, #3424 slice 3). `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. It answers 409 "Your password was changed meanwhile. Sign in again." when the password changed between the current-password check and the save (during the breach check); nothing is saved. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
+
+**Download your data (#2921, #2732).** `POST /api/v1/auth/users/me/export` takes an optional `{format: "json" | "html"}` (`json` when left out) and answers the file as an attachment (`Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`); the body is `PersonalExportFile` for `json` (`{format_version, made_at, about_this_file, sections: [{key, title, note, rows}], not_included: [{what, why, ask}]}`, `rows` being plain values whose fields differ per section), or one plain page for `html`. Uploads, access keys, a business's staff list and the payments themselves are the organisation's own records and are not in it, nor are bookings and business records that are not linked to the account. Rows found through an address or a business's contact record are stricter still: no contact form, data request or request form (lost property, assistance and the like), no work order, inspection, fleet or tenancy record, no reason given on a pass request (the person's own pass requests are in), no staff bus record (its own database is not read yet), no note, name or reason typed with a booking, no name, phone or address of a business's record, only the names of confirmed mailing lists, and bookings, waiting lists and consents only from the latest link or merge of the contact on (after a claim that is the contact's first link, unlink or merge row, all of them, never the typed text; a contact with no date for the link gives none). The file says so, as it does for employer records. The 403 for an old sign-in speaks of downloading, not of deleting. The person's own sign-in, as the profile routes accept it: a token limited to another app is refused, an ordinary sign-in is not; a staff account that needs two-step sign-in gets the usual 403 (`mfa_enrolment_required` in `detail` when it has none); 403 `recent_sign_in_required` unless the session was signed in to in the last 10 minutes or confirmed it's you (as `DELETE /auth/users/me`); 404 for a deleted account; 429 with `Retry-After` for a sixth download in 24 hours. One audit line per download (`personal_export`: actor, time, format) and one security notice by mail to the account's address, without content. Sections are added by domains (`Domain.personal_data`) and empty ones are left out, so a client reads sections by `key` and never expects a fixed list.
 
 **Terms agreement (#3419).** `GET /api/v1/auth/terms/current` is public (60 a minute, `no-store`) and answers the two versions in force, `{terms_version, privacy_version}`; the API is the only source of versions. Sign-up and sign-in start (`POST /auth/email-code/start`, `POST /auth/google/start`) take them back as optional `terms_version` and `privacy_version`. A new account needs a version this API has published (current or past): anything else, or nothing, is a 400 and no account is made. A returning account signs in with or without them. A version is recorded only after the second factor passed. `GET` and `POST /auth/users/me/terms` report and record the signed-in account's agreement (409 when the versions posted are not the current ones); an account with no row or an older version is sent to the Agree screen.
 
@@ -234,6 +236,41 @@ unsubscribe it from every mailing list. Non-transactional outbox mail skips
 suppressed addresses; transactional mail does not.
 
 ## Public forms
+
+**Reports without sign-in (#1878, additive).** `GET /api/v1/cases/public/report-places/{code}`
+(`casesPublicReportPlaceInfo`, 60 a minute per visitor) answers the organisation and place
+names, whether a name and contact are required, whether a photo is taken, and
+`contact_kept_months` (how long a name and contact are kept after the report is
+sorted, or after it was sent while nobody has sorted it; the report stores it when it is
+saved). The page must say, before anything is sent: "We do not store who you are unless you
+tell us." (never "nobody can know who you are"); "A bot check by Cloudflare runs on this page
+and sees your internet address."; and "We remove your name and contact N months after we
+have dealt with your report, or N months after you sent it if nobody has by then. Your words
+and photo stay until staff remove them." The
+first sentence is about the report only; the second is why it promises no more.
+`POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
+multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo` (a file,
+`Blob` in the client), `turnstile_token`, a **required** `submission_id`, and an optional
+`contact_kept_months`, 1 to 60: the number the form showed; the report keeps the smaller of it
+and the setting). A repeat of the same id with the same content at the same place is answered
+the same and saved once; the same id with another content passes the bot check and the limits
+and is then a 409; another photo, or a photo added or left out, is another content. It answers 202 `{received: true}` and nothing else. A code no place can
+have is the same 404 as an unknown one and counts for the limit. The
+length of the request is required (411) and bounded (413). A photo may be 10 MiB at most. Each address may try 20 a minute
+before the bot check, and 60 an hour counting only what passed it (429). The number of reports
+a place has saved never refuses one: the 61st in a clock hour rings one bell for the people
+who sort. A photo that cannot be stored is a 503 and nothing is saved. Every reason the form is unavailable (unknown code, place off,
+reports off, suspended organisation, programme not held) is the same 404. Neither route
+looks at who is signed in. Staff routes under `/api/v1/cases/org/{programme}`: hazards,
+controls, hazard classes, `report-places`, `report-settings` and `reports` (list, read,
+`/contact`, `/sort`); keys `<programme>.hazards.*`, `.report_places.manage` and
+`.reports.read|sort|delete|contact` (`.contact` is grant-only: owners and admins hold it
+only by a grant). `POST .../reports/{id}/erase` (`casesEraseReport`, key `.reports.delete`)
+removes the words, name, contact and photo at once with a reason, closes a waiting report, and
+clears the copy in a case already made from it while that text is still what sorting wrote;
+the answer holds only `id`, `words_removed_at`, `status`, `case_id`, `case_reference` and
+`case_text_removed` (null without a case, false when the case text is no longer what sorting
+wrote: it stays, so look at it). A second removal is a 409 and a storage failure a 503.
 
 Anonymous, rate-limited (per IP) endpoints back public site forms. They
 never read existing data and return a fixed acknowledgement. Since PF1
@@ -1133,7 +1170,7 @@ All routes below need `OrgContext` with at least the `admin` role, and the path
 | `DELETE /organisations/{id}/invitations/{invitation_id}` | Revoke (409 once accepted)                                                                                                                     |
 | `PATCH /organisations/{id}/members/{membership_id}`      | `{role}`                                                                                                                                       |
 | `DELETE /organisations/{id}/members/{membership_id}`     | Sets the membership to `removed`                                                                                                               |
-| `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address |
+| `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address; 429 after 5 requests in 10 seconds per account |
 
 Admins manage members and admins; only owners invite owners or grant, change or
 remove the owner role. The last active owner cannot be demoted or removed (409).
@@ -3482,7 +3519,7 @@ the v1 group times are migrated as approximate. Route 6 trips are migrated as
 Publishing also moves runs that already have a driver, a check-in or a
 cancellation, and that are not due yet, to the same bus in the new version. The
 answer is the version plus `lostAssignments`: the drivers whose bus is not in it.
-Cancelled runs move in the same way. Of several buses that leave together, the one with
+Cancelled runs that had not started move in the same way. Of several buses that leave together, the one with
 the same stops is the same bus. When that leaves a doubt, nothing moves: the run is in
 `lostAssignments`, a cancelled one with `cancelled: true` and maybe without a driver.
 A run that one version dropped does not come back with a later one.
@@ -3502,12 +3539,19 @@ A run is one published trip on one service date. Service dates are from
 - `POST /transport/me/run-steps`: a `stop` or `undo` names the stop by `stopSequence` and
   `stopId`, one never without the other (422). When a new timetable has put another stop at
   that place, the answer is 409 and nothing is marked.
+- `correctsKey` (optional, `undo` and `reopen` only, else 422) is the `Idempotency-Key` of
+  the mark that is taken back; a run gives it as `undoStopKey` and `reopenKey`. When
+  another mark stands in its place, nothing changes (`applied: false`).
 - `POST /transport/me/check-in-undos` takes back the check-in of the named trip, or of the
   same bus in a newer timetable (409 when two buses fit). It never deletes two.
 - `pressedAt` (optional, the phone's time) on `POST /transport/me/check-ins` and
   `/check-in-undos` names one check-in. An undo that names an older one leaves a newer
   check-in alone (`removed: false`); a check-in that was taken back answers 409 when it is
   sent again.
+- Check-ins, undos and saved stops share a limit of 5 in 10 seconds per person (429).
+  The Bus app keeps them and sends them again later.
+- `runId` in the answer to a check-in and in `cancelled` of the next-bus answer is the
+  run. It stays the same when a new timetable gives the run another `tripId`.
 - `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was
   deleted meanwhile.
 - `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when
@@ -3551,8 +3595,8 @@ accounts office receives it. All under `/stores`.
   balance and `over_budget` are worked out in the answer. A `substitute` needs
   `replaces_item` and `substitute_reason` (422).
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
-  only, until the first yes of the round). A submit names the `revision` and `round` of
-  the draft the asker was looking at (required; every change of the draft moves
+  only, until the first yes of the round). A change, a submit and a cancel name the
+  `revision` and `round` the asker was looking at (required; every change of the draft moves
   `revision` on); another one is 409. A submit starts a round: a step the asker
   holds for that department is recorded as `not_needed` and nobody signs it. When
   the asker holds the last step, the organisation's deputy signs it; with no deputy
@@ -4273,9 +4317,10 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   cut). A private action given to somebody who may not see private entries is 422. Done and open again stay
   `PUT /entries/{entry_id}/follow-up`. A closed action answers 409. `source` links the
   record it comes from by kind and id; one the writer may not read is 422.
-  `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
+  `PATCH`, `start`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
   `expected_updated_at`: the `updated_at` you read. When the action was changed since
-  they answer 409 with the current `updated_at`; a form always sends it.
+  they answer 409 with the current `updated_at`; a form always sends it. A repeated
+  `start` of an action already started answers it unchanged.
 - `GET /logs` answers `can_manage`: whether the reader holds `opslog.settings.manage`.
 - `PATCH /logs/{log_id}`: a log without an `airport` can be given one. Once a daily
   report of its airport was sent for a day since the log's first entry, changing or
@@ -4329,6 +4374,21 @@ Another organisation's records are 404.
 - Response: `POST /incidents/{incident_id}/timeline` (time-stamped actions, insert only),
   `/notes` (insert only; private needs `.private` to write and to see),
   `PATCH /incidents/{incident_id}/checks/{check_id}` (`done`, open incidents only).
+- Report fields (#1878, all optional, set on create and change, locked on close):
+  `kind` (`near_miss`, `incident`, `accident`), `severity` (`no_harm`, `minor`,
+  `moderate`, `severe`, `fatal`), `immediate_causes` (up to 5,000 characters),
+  `recurrence` (`unlikely`, `possible`, `likely`); the list filters by `kind` and
+  `severity`. A person carries `treatment` (1,000) and `treated_by` (120): health data,
+  returned only with `incidents.incidents.private` (null otherwise), never in the list.
+- Two comments: `POST /incidents/{incident_id}/department/comments`
+  (`incidents.department.comment`) and `POST /incidents/{incident_id}/safety/comments`
+  (`incidents.safety.comment`). Notes with `kind` `department` or `safety`, insert only;
+  the detail names the latest of each (`department_comment`, `safety_comment`) and all stay
+  in `notes`. Bundles `incidents-department-commenter` and `incidents-safety-office`;
+  closed incidents refuse (409).
+- Due at the safety office within 48 hours of `occurred_at`, worked out and never stored:
+  `report_due_at`, `report_overdue` (still a draft past it) and `reported_late` (opened
+  after it); an exercise has none. The list takes `report_overdue`. A late entry is accepted.
 - Opening, closing and reopening enqueue `opslog.entry_post` with record
   `incidents.incident`, so the operations log gets an automatic entry when the
   organisation has it.

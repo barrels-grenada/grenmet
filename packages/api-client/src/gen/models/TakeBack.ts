@@ -17,4 +17,8 @@ export type TakeBack = {
    * Format: `uuid`
    */
   loan_id: string;
+  /**
+   * Format: `uuid`
+   */
+  custody_id: string;
 };

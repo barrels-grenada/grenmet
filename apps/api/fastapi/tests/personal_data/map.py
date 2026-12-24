@@ -173,8 +173,12 @@ ORGANISATION = frozenset(
         "cases.action",
         "cases.case",
         "cases.contributing_factor",
+        "cases.hazard",
+        "cases.hazard_class",
+        "cases.hazard_control",
         "cases.investigation",
         "cases.investigation_factor",
+        "cases.report_place",
         "cases.risk_assessment",
         "commerce.product",
         "commerce.product_unit",
@@ -298,6 +302,9 @@ OTHER_PEOPLE = frozenset(
         "fleet.key",
         "fleet.key_event",
         "incidents.party",
+        # Somebody who reported without signing in: tied to no account, and the name and
+        # contact go after the months the form shows (tests/cases/test_report_retention.py).
+        "cases.public_report",
         # The visitor, the host and the escort, typed at the desk.
         "passes.visitor_pass",
         # The names of the officer and of the company's representative who were there.

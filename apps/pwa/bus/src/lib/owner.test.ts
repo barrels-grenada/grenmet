@@ -122,6 +122,24 @@ describe("waiting work on a shared phone", () => {
     }
   );
 
+  it.each(WORK)(
+    "waits when the server says there were too many: %s",
+    async (route, payload) => {
+      const session = new BusSession({
+        origin: ORIGIN,
+        storage: window.localStorage,
+      });
+      session.adopt(parseLogin(loginOf(MINE)));
+      routeFetch({
+        [route]: () => json(429, { error: "Rate limit exceeded" }),
+      });
+
+      const result = await workSender(session, listener)(jobOf(payload));
+
+      expect(result).toEqual({ outcome: "retry" });
+    }
+  );
+
   it("goes out after a reload, once the renewed session names its owner", async () => {
     window.localStorage.setItem("bus.session", "kept");
     window.localStorage.setItem(OWNER_KEY, MINE);
@@ -135,6 +153,7 @@ describe("waiting work on a shared phone", () => {
         json(200, {
           ...(await request.json()),
           checkedInAt: AT,
+          runId: 11,
           undoUntil: AT,
         }),
     });

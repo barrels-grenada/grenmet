@@ -77,7 +77,7 @@ async def test_receipt_retention(
     monkeypatch.setattr(reminders, "RECEIPT_BATCH_SIZE", 1)
     path = await w.key()
     await w.call(path + "/sign-out", phone(**GUEST))
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     body = phone(**GUEST, client_time=(utc_now() - timedelta(days=90)).isoformat())
     latest = await w.call(path + "/sign-out", body)
     query = select(PhoneRequest).where(PhoneRequest.organisation_id == w.org)
@@ -127,7 +127,7 @@ async def test_contractor_cleanup_follows_each_return(w: World) -> None:
     now = utc_now()
     await w.call(path + "/sign-out", phone(**GUEST))
     assert await reminders.sweep(w.db, now + timedelta(days=400), cleanup=True) == 0
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     assert await reminders.sweep(w.db, now + timedelta(days=364), cleanup=True) == 0
     assert await reminders.sweep(w.db, now + timedelta(days=367), cleanup=True) == 2
     assert await reminders.sweep(w.db, now + timedelta(days=367), cleanup=True) == 0
@@ -162,7 +162,7 @@ async def test_off_product_does_not_remind_or_prevent_removal(w: World) -> None:
 
     key = await w.key()
     await w.call(key + "/sign-out", phone(**GUEST))
-    await w.call(key + "/take-back", await w.loan(key))
+    await w.call(key + "/take-back", await w.custody(key))
     await w.vehicle(licence_until=local_today().isoformat())
     await service.set_app_enabled(
         w.db, organisation_id=w.org, app_key="fleet", enabled=False
@@ -220,7 +220,7 @@ async def test_failure_rolls_back_only_one_organisation(
 async def test_previous_contractor_removed_during_next_loan(w: World) -> None:
     path = await w.key()
     await w.call(path + "/sign-out", phone(**GUEST))
-    await w.call(path + "/take-back", await w.loan(path))
+    await w.call(path + "/take-back", await w.custody(path))
     await w.call(
         path + "/sign-out", phone(holder_name="Second", holder_company="Example")
     )

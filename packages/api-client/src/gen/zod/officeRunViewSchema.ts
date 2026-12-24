@@ -98,6 +98,11 @@ export const officeRunViewSchema = z.object({
    */
   undoStopSequence: z.union([z.int(), z.null().nullable()]),
   /**
+   * Undostopkey
+   * The Idempotency-Key of that stop mark, for correctsKey.
+   */
+  undoStopKey: z.union([z.string(), z.null().nullable()]),
+  /**
    * Undostopuntil
    */
   undoStopUntil: z.union([z.iso.datetime(), z.null().nullable()]),
@@ -106,6 +111,11 @@ export const officeRunViewSchema = z.object({
    * Until when step reopen can open this ended run again.
    */
   reopenUntil: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Reopenkey
+   * The Idempotency-Key of the end that reopen would take back.
+   */
+  reopenKey: z.union([z.string(), z.null().nullable()]),
   /**
    * Stops
    */

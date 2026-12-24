@@ -20,6 +20,7 @@ vi.mock("@/lib/hr-training", () => ({
   loadTrainingRecords: vi.fn(),
 }));
 
+const FROM_THE_FIRST_DAY = /from your first day at work until your last/u;
 const USER = "22222222-2222-4222-8222-222222222222";
 
 beforeEach(() => {
@@ -123,6 +124,10 @@ describe("My training (/<orgSlug>/me/training)", () => {
         screen.getByRole("heading", { name: "Training I have done" })
       ).toBeInTheDocument();
       expect(screen.queryByText("Training I need")).not.toBeInTheDocument();
+      // Also read by somebody who has a record and starts later.
+      expect(screen.queryAllByText(FROM_THE_FIRST_DAY)).toHaveLength(
+        reason === "left" ? 1 : 0
+      );
     }
   );
 });

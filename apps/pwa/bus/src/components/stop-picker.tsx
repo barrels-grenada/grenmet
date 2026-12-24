@@ -10,6 +10,7 @@ import {
 } from "@/components/ui";
 import type { MyStop } from "@/lib/phone-store";
 import type { Timetable } from "@/lib/timetable";
+import { directionOf } from "@/lib/timetable";
 import type { Rider } from "@/lib/use-rider";
 
 type Choice = Pick<MyStop, "id" | "name">;
@@ -20,20 +21,35 @@ function plain(text: string): string {
   return text.normalize("NFD").replace(MARKS, "").toLowerCase();
 }
 
-/** The stops people can choose, under the routes that serve them today. */
-export function stopsByRoute({ catalogue }: Timetable, search: string) {
+/**
+ * The stops people can choose, under the routes that take them to work. My stop is
+ * saved for the way to the airport, and the API refuses a stop without such a bus.
+ */
+export function stopsByRoute({ catalogue, detail }: Timetable, search: string) {
   const wanted = plain(search.trim());
+  const callsAt = (routeId: number) =>
+    new Set(
+      detail.trips
+        .filter(
+          (trip) =>
+            trip.routeId === routeId && trip.direction === directionOf("work")
+        )
+        .flatMap((trip) => trip.stops.map((stop) => stop.stopId))
+    );
   return catalogue.routes
     .filter((route) => route.active)
-    .map((route) => ({
-      route,
-      stops: catalogue.stops.filter(
-        (stop) =>
-          stop.active &&
-          stop.routeNumbers.includes(route.number) &&
-          plain(`${stop.name} ${stop.landmark ?? ""}`).includes(wanted)
-      ),
-    }))
+    .map((route) => {
+      const served = callsAt(route.id);
+      return {
+        route,
+        stops: catalogue.stops.filter(
+          (stop) =>
+            stop.active &&
+            served.has(stop.id) &&
+            plain(`${stop.name} ${stop.landmark ?? ""}`).includes(wanted)
+        ),
+      };
+    })
     .filter((group) => group.stops.length > 0);
 }
 
@@ -54,6 +70,16 @@ export function StopPicker({
   const groups = useMemo(
     () => (timetable ? stopsByRoute(timetable, search) : []),
     [timetable, search]
+  );
+  // A stop saved earlier may have lost its bus to work since.
+  const offered = useMemo(
+    () =>
+      timetable && picked
+        ? stopsByRoute(timetable, "").some(({ stops }) =>
+            stops.some((stop) => stop.id === picked.id)
+          )
+        : false,
+    [timetable, picked]
   );
 
   if (!timetable) {
@@ -148,9 +174,9 @@ export function StopPicker({
           </fieldset>
         ))}
       </Body>
-      {picked || onCancel ? (
+      {offered || onCancel ? (
         <Foot last={!onCancel}>
-          {picked ? (
+          {picked && offered ? (
             <Button look="primary" onPress={() => onChoose(picked)}>
               Use {picked.name}
             </Button>

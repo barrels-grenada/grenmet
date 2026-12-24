@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { READ_SIGN_FILE_LIMIT_BYTES } from "@/lib/body-limit";
 import { formText } from "@/lib/form-text";
 import {
+  loadReadSignDocument,
   publishReadSign,
   remindReadSign,
   withdrawReadSign,
@@ -17,6 +18,8 @@ import { requireSession } from "@/lib/session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot do this in this organisation.";
+const MAYBE_SENT =
+  "We could not tell whether the document was put out. Look for it under All documents to sign before you try again, so that nobody is asked twice.";
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 async function openOrganisation(orgSlug: string) {
@@ -25,6 +28,27 @@ async function openOrganisation(orgSlug: string) {
   return access.state === "granted"
     ? { accessToken: session.accessToken, organisation: access.organisation }
     : null;
+}
+
+const DOCUMENT_GONE = "We could not find this document in this organisation.";
+const NOT_CHECKED = "We could not check this document just now. Try again.";
+
+/**
+ * Why `documentId` cannot be changed from this organisation's page, or null.
+ * The API decides in the document's own organisation, so an id from another
+ * organisation of the same person would otherwise be changed there.
+ */
+async function problemWithDocument(
+  open: NonNullable<Awaited<ReturnType<typeof openOrganisation>>>,
+  documentId: string
+): Promise<string | null> {
+  const load = await loadReadSignDocument(open.accessToken, documentId);
+  if (load.ok) {
+    return load.value.organisation_id === open.organisation.id
+      ? null
+      : DOCUMENT_GONE;
+  }
+  return load.reason === "not-granted" ? DOCUMENT_GONE : NOT_CHECKED;
 }
 
 function problemWith(
@@ -86,6 +110,11 @@ export async function publishReadSignAction(
   if (problem) {
     return refuse(problem);
   }
+  const foreign =
+    documentId === null ? null : await problemWithDocument(open, documentId);
+  if (foreign) {
+    return refuse(foreign);
+  }
   const body = new FormData();
   body.set("file", file as File);
   body.set("due_on", values.dueOn);
@@ -108,7 +137,12 @@ export async function publishReadSignAction(
     documentId ?? undefined
   );
   if (!outcome.ok) {
-    return refuse(writeFailureMessage(outcome, "document"));
+    // After a timeout the API may have saved it and told everybody already.
+    return refuse(
+      outcome.reason === "unavailable"
+        ? MAYBE_SENT
+        : writeFailureMessage(outcome, "document")
+    );
   }
   revalidatePath(`/${orgSlug}/read-and-sign`, "layout");
   redirect(`/${open.organisation.slug}/read-and-sign/${outcome.value.id}`);
@@ -123,6 +157,10 @@ export async function remindReadSignAction(
   const open = await openOrganisation(orgSlug);
   if (!(open && isUuid(documentId))) {
     return { status: "error", message: NO_ACCESS };
+  }
+  const foreign = await problemWithDocument(open, documentId);
+  if (foreign) {
+    return { status: "error", message: foreign };
   }
   const outcome = await remindReadSign(open.accessToken, documentId);
   if (!outcome.ok) {
@@ -162,6 +200,10 @@ export async function withdrawReadSignAction(
       status: "error",
       message: "Tick the box to say that you want to withdraw it.",
     };
+  }
+  const foreign = await problemWithDocument(open, documentId);
+  if (foreign) {
+    return { status: "error", message: foreign };
   }
   const outcome = await withdrawReadSign(open.accessToken, documentId);
   if (!outcome.ok) {

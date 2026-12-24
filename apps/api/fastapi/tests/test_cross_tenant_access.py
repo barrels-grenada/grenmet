@@ -755,6 +755,7 @@ async def hr_read_sign(w: World) -> Params:
             document_id=document.id,
             number=1,
             employee_document_id=file.id,
+            file_sha256="0" * 64,
             due_on=datetime.now(UTC).date(),
             everyone=True,
             published_by=person.id,

@@ -646,6 +646,7 @@ export { hrGetPeriodRevisions } from "./hrGetPeriodRevisions.js";
 export { hrGetProductAccess } from "./hrGetProductAccess.js";
 export { hrGetProductPolicies } from "./hrGetProductPolicies.js";
 export { hrGetReadSignConfirmations } from "./hrGetReadSignConfirmations.js";
+export { hrGetReadSignDocument } from "./hrGetReadSignDocument.js";
 export { hrGetReadSignDocuments } from "./hrGetReadSignDocuments.js";
 export { hrGetReadSignReaders } from "./hrGetReadSignReaders.js";
 export { hrGetRoleConfiguration } from "./hrGetRoleConfiguration.js";

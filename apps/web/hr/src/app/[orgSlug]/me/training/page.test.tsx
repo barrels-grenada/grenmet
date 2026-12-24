@@ -73,7 +73,7 @@ describe("My training (/<orgSlug>/me/training)", () => {
     expect(loadTrainingRecords).toHaveBeenCalledWith(
       "tok-1",
       "11111111-1111-4111-8111-111111111111",
-      USER,
+      null,
       false,
       { page: 2, size: 20 }
     );
@@ -88,4 +88,41 @@ describe("My training (/<orgSlug>/me/training)", () => {
       "/gaa/me/training?page=3"
     );
   });
+
+  it.each(["left", "unavailable"])(
+    "keeps the history without a matrix row: %s",
+    async (reason) => {
+      vi.mocked(loadTrainingMatrix).mockResolvedValue(
+        reason === "left"
+          ? {
+              ok: true,
+              value: {
+                count: 0,
+                courses: [],
+                data: [],
+                departments: [],
+                page: 1,
+                size: 25,
+                reminder_days: [60],
+                totals: { ended: 0, ends_soon: 0, missing: 0, valid: 0 },
+              },
+            }
+          : { ok: false, reason: "unavailable" }
+      );
+      vi.mocked(loadTrainingRecords).mockResolvedValue({
+        ok: true,
+        value: { can_create: false, count: 0, data: [], page: 1, size: 20 },
+      });
+      render(
+        await MyTrainingPage({
+          params: Promise.resolve({ orgSlug: "gaa" }),
+          searchParams: Promise.resolve({}),
+        })
+      );
+      expect(
+        screen.getByRole("heading", { name: "Training I have done" })
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Training I need")).not.toBeInTheDocument();
+    }
+  );
 });

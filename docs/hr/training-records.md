@@ -85,19 +85,39 @@ follow up on the whole audience of every version.
 
 - **The proof** (`/read-and-sign/<id>/confirmations`) lists who confirmed each version,
   also of people who moved or left. A confirmation belongs to the department in which it
-  was given.
+  was given. Beside the signed name stands the account that confirmed, and its name now
+  when that differs: a person can change their own name. The fingerprint (SHA-256) of
+  each version's file is stored when it is put out, to show later that the file is still
+  the one people confirmed.
+- The page of one document opens for a holder of any of the four keys; who confirmed is
+  shown only with `hr.read_sign.read`.
 - One rule for whose confirmations somebody sees: the departments where they hold
   `hr.read_sign.read`. Counts, readers, the proof and the change history all use it. The
   other keys show the document, without counts.
 - Keys: `hr.read_sign.publish`, `.withdraw`, `.read`, `.remind`. Publishing to everybody
   needs an organisation-wide assignment.
-- Who must read is worked out from today's employment: a newcomer is asked too, somebody
-  who left drops out.
+- Who must read is worked out from today's employment: a newcomer is asked too, from
+  their first day and not before, and somebody who left drops out.
+- What the publisher may do is checked again after the file is stored, and a confirmation
+  waits for a new version or a withdrawal that is being saved: an old or withdrawn
+  version never takes one.
+- The signature is the whole name on the account as the person wrote it.
 - A newcomer gets one message about the documents that wait for them, on the morning of
   their first day of employment (`sweep_read_sign_newcomers`; event
   `read_sign.newcomer`). It goes out once, also when the job runs twice; after missed
   days it still goes out within two weeks. Withdrawn documents, confirmed ones and those
   put out after that first day do not count: the audience of a new one is told at once.
+- **Limit: a move is not announced.** Somebody who changes department gets no message
+  about the documents of the new one. They see them in their own list and stand among
+  those who have not confirmed, so HR or the manager sends a reminder.
+- **Before the first document goes out**, the flag `hr-app-notification-links` must be on
+  for the organisation (`docs/operations/hr-on-workers.md`, step 9). While it is off, the
+  messages link to the staff portal, which has no read-and-sign page.
+- **An upload without an answer** (it ends after 60 seconds) may have been saved. The
+  form says to look in the list before trying again; the API does not detect a second
+  try.
+- Staff are told on their page that HR and their manager see when they first opened a
+  document.
 - The file is stored as a row of Employee Documents without a person, with the same
   checks and the same private storage. The employee document screens never show it.
 - A confirmation is a name and a time, not a drawn signature (`hr/signatures` stays the

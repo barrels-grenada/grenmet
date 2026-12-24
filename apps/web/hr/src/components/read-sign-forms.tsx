@@ -69,9 +69,9 @@ export function PublishReadSign({
         </label>
       ) : null}
       <label className="space-y-1" htmlFor={`${id}-file`}>
-        <span>File (PDF or picture, up to 8 MB)</span>
+        <span>File (PDF, PNG, JPEG, WebP or TIFF, up to 8 MB)</span>
         <Input
-          accept="application/pdf,image/*"
+          accept="application/pdf,image/png,image/jpeg,image/webp,image/tiff"
           className="min-h-11"
           id={`${id}-file`}
           name="file"

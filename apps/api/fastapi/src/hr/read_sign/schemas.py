@@ -74,6 +74,7 @@ class ReadSignReaderList(BaseModel):
 class ReadSignVersionPublic(BaseModel):
     number: int
     published_at: UtcDateTime
+    file_sha256: str = Field(description="SHA-256 of the file as it was put out.")
     confirmed: int
 
 
@@ -81,7 +82,12 @@ class ReadSignConfirmationPublic(BaseModel):
     """One confirmation as it was given: it stays when the person moves or leaves."""
 
     id: uuid.UUID
+    user_id: uuid.UUID = Field(description="The account that confirmed.")
     signer_name: str
+    account_name: str | None = Field(
+        default=None,
+        description="The name on that account now; empty when it has none to show.",
+    )
     department_name: str = Field(description="Where the person worked at that time.")
     confirmed_at: UtcDateTime
 

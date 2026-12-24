@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  loadTrainingRequirements,
   removeTrainingRequirement,
   saveTrainingRequirement,
 } from "@/lib/hr-training";
@@ -15,6 +16,7 @@ vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
 }));
 vi.mock("@/lib/hr-training", () => ({
+  loadTrainingRequirements: vi.fn(),
   removeTrainingRequirement: vi.fn(),
   saveTrainingRequirement: vi.fn(),
 }));
@@ -58,7 +60,15 @@ const sendRemoveRequirement = (
   return removeRequirementAction(previous, data);
 };
 
+function listed(...ids: string[]) {
+  vi.mocked(loadTrainingRequirements).mockResolvedValue({
+    ok: true,
+    value: { data: ids.map((id) => ({ id })) } as never,
+  });
+}
+
 beforeEach(() => {
+  listed(ID);
   vi.mocked(resolveOrganisationAccess)
     .mockReset()
     .mockResolvedValue({
@@ -108,6 +118,22 @@ describe("required training actions", () => {
       status: "error",
       message: "Training requirement not found",
     });
+  });
+
+  it("ends only a requirement of this organisation", async () => {
+    expect((await sendRemoveRequirement("gaa", ID, IDLE)).status).toBe("done");
+    expect(loadTrainingRequirements).toHaveBeenLastCalledWith("tok-1", "org-1");
+    vi.mocked(removeTrainingRequirement).mockClear();
+    listed();
+    const foreign = await sendRemoveRequirement("gaa", ID, IDLE);
+    expect(foreign.message).toContain("could not find");
+    vi.mocked(loadTrainingRequirements).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    const unchecked = await sendRemoveRequirement("gaa", ID, IDLE);
+    expect(unchecked.message).toContain("Try again");
+    expect(removeTrainingRequirement).not.toHaveBeenCalled();
   });
 
   it("does nothing outside the person's organisations", async () => {

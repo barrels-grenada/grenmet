@@ -3504,6 +3504,12 @@ export {
   hrGetReadSignConfirmationsQueryOptions,
   useHrGetReadSignConfirmations,
 } from "./useHrGetReadSignConfirmations.js";
+export type { HrGetReadSignDocumentQueryKey } from "./useHrGetReadSignDocument.js";
+export {
+  hrGetReadSignDocumentQueryKey,
+  hrGetReadSignDocumentQueryOptions,
+  useHrGetReadSignDocument,
+} from "./useHrGetReadSignDocument.js";
 export type { HrGetReadSignDocumentsQueryKey } from "./useHrGetReadSignDocuments.js";
 export {
   hrGetReadSignDocumentsQueryKey,

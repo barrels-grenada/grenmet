@@ -1,5 +1,6 @@
 import type {
   ReadSignDocumentPublic,
+  ReadSignReaderList,
   ReadSignReaderPublic,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
@@ -15,7 +16,9 @@ import {
   RemindReadSign,
   WithdrawReadSign,
 } from "@/components/read-sign-forms";
+import type { HrLoad } from "@/lib/hr-load";
 import {
+  loadReadSignDocument,
   loadReadSignDocuments,
   loadReadSignReaders,
   READ_SIGN_PAGE_SIZE,
@@ -65,10 +68,7 @@ export default async function DocumentPage({
   const { accessToken, organisation, organisations } = gate;
   const page = pickPage(query.page);
   const waiting = first(query.waiting) === "1";
-  const load = await loadReadSignReaders(accessToken, documentId, {
-    page,
-    waiting,
-  });
+  const load = await loadReadSignDocument(accessToken, documentId);
   if (!load.ok && load.reason === "not-granted") {
     notFound();
   }
@@ -89,11 +89,16 @@ export default async function DocumentPage({
       </OrganisationPage>
     );
   }
-  const { document, data, count } = load.value;
+  const document = load.value;
   // A document of another organisation of the same person has its own address.
   if (document.organisation_id !== organisation.id) {
     notFound();
   }
+  // The counts are there only for somebody who may see who confirmed.
+  const readers =
+    typeof document.needed === "number"
+      ? await loadReadSignReaders(accessToken, documentId, { page, waiting })
+      : null;
   return (
     <OrganisationPage>
       <MyScreenHeader
@@ -113,37 +118,14 @@ export default async function DocumentPage({
       {document.can_remind ? (
         <RemindReadSign documentId={document.id} orgSlug={organisation.slug} />
       ) : null}
-      <section aria-labelledby="readers-heading" className="space-y-3">
-        <h2 className="text-lg font-semibold" id="readers-heading">
-          Who has confirmed
-        </h2>
-        <Link
-          className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
-          href={hrefWith(path, { waiting: waiting ? undefined : "1" })}
-        >
-          {waiting ? "Show everybody" : "Show only who has not confirmed"}
-        </Link>
-        <p>
-          <Link
-            className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
-            href={`${path}/confirmations` as Route}
-          >
-            All confirmations, also of earlier versions and people who left
-          </Link>
-        </p>
-        <Readers count={count} readers={data} waiting={waiting} />
-        <PageLinks
-          hrefFor={(next) =>
-            hrefWith(path, {
-              page: String(next),
-              waiting: waiting ? "1" : undefined,
-            })
-          }
-          label="Reader pages"
+      {readers ? (
+        <ReadersSection
+          load={readers}
           page={page}
-          pages={Math.ceil(count / READ_SIGN_PAGE_SIZE)}
+          path={path}
+          waiting={waiting}
         />
-      </section>
+      ) : null}
       {document.can_publish ? (
         <NewVersion
           accessToken={accessToken}
@@ -202,6 +184,65 @@ function Summary({
       >
         Open the file
       </a>
+    </section>
+  );
+}
+
+function ReadersSection({
+  load,
+  page,
+  path,
+  waiting,
+}: {
+  load: HrLoad<ReadSignReaderList>;
+  page: number;
+  path: string;
+  waiting: boolean;
+}) {
+  return (
+    <section aria-labelledby="readers-heading" className="space-y-3">
+      <h2 className="text-lg font-semibold" id="readers-heading">
+        Who has confirmed
+      </h2>
+      <Link
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+        href={hrefWith(path, { waiting: waiting ? undefined : "1" })}
+      >
+        {waiting ? "Show everybody" : "Show only who has not confirmed"}
+      </Link>
+      <p>
+        <Link
+          className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+          href={`${path}/confirmations` as Route}
+        >
+          All confirmations, also of earlier versions and people who left
+        </Link>
+      </p>
+      {load.ok ? (
+        <>
+          <Readers
+            count={load.value.count}
+            readers={load.value.data}
+            waiting={waiting}
+          />
+          <PageLinks
+            hrefFor={(next) =>
+              hrefWith(path, {
+                page: String(next),
+                waiting: waiting ? "1" : undefined,
+              })
+            }
+            label="Reader pages"
+            page={page}
+            pages={Math.ceil(load.value.count / READ_SIGN_PAGE_SIZE)}
+          />
+        </>
+      ) : (
+        <p className="text-muted-foreground" role="alert">
+          We could not load who has confirmed just now. Refresh the page to try
+          again.
+        </p>
+      )}
     </section>
   );
 }

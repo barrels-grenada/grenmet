@@ -47,7 +47,8 @@ export default async function MyReadAndSignPage({
         title="Read and sign"
       >
         <p className="text-muted-foreground text-sm">
-          Open each document, read it, then confirm it here.
+          Open each document, read it, then confirm it here. HR and your manager
+          can see when you first opened it.
         </p>
       </MyScreenHeader>
       <DownloadNotice reason={query.download} />

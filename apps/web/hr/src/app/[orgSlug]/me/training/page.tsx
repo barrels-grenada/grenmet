@@ -36,20 +36,16 @@ export default async function MyTrainingPage({
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const load = await loadTrainingMatrix(accessToken, organisation.id, {
-    ownOnly: true,
-  });
+  // The history does not depend on the matrix: somebody who left is not in the
+  // matrix and keeps their records.
+  const [load, records] = await Promise.all([
+    loadTrainingMatrix(accessToken, organisation.id, { ownOnly: true }),
+    loadTrainingRecords(accessToken, organisation.id, null, false, {
+      page,
+      size: TRAINING_PAGE_SIZE,
+    }),
+  ]);
   const me = load.ok ? load.value.data[0] : undefined;
-
-  const records = me
-    ? await loadTrainingRecords(
-        accessToken,
-        organisation.id,
-        me.user_id,
-        false,
-        { page, size: TRAINING_PAGE_SIZE }
-      )
-    : null;
   return (
     <OrganisationPage>
       <MyScreenHeader
@@ -65,8 +61,8 @@ export default async function MyTrainingPage({
       </MyScreenHeader>
       {load.ok ? null : (
         <p className="text-muted-foreground" role="alert">
-          We could not load your training just now. Refresh the page to try
-          again.
+          We could not load the training you need just now. Refresh the page to
+          try again.
         </p>
       )}
       {load.ok && !me ? (
@@ -74,21 +70,19 @@ export default async function MyTrainingPage({
           You have no current employment record in this organisation.
         </p>
       ) : null}
-      {load.ok && me && records ? (
-        <>
-          <section aria-labelledby="needed-heading" className="space-y-3">
-            <h2 className="text-lg font-semibold" id="needed-heading">
-              Training I need
-            </h2>
-            <PersonTraining cells={me.cells} courses={load.value.courses} />
-          </section>
-          <History
-            page={page}
-            path={`/${organisation.slug}/me/training`}
-            records={records}
-          />
-        </>
+      {load.ok && me ? (
+        <section aria-labelledby="needed-heading" className="space-y-3">
+          <h2 className="text-lg font-semibold" id="needed-heading">
+            Training I need
+          </h2>
+          <PersonTraining cells={me.cells} courses={load.value.courses} />
+        </section>
       ) : null}
+      <History
+        page={page}
+        path={`/${organisation.slug}/me/training`}
+        records={records}
+      />
     </OrganisationPage>
   );
 }

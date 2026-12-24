@@ -131,6 +131,7 @@ def upgrade() -> None:
         sa.Column("document_id", sa.Uuid(), nullable=False),
         sa.Column("number", sa.Integer(), nullable=False),
         sa.Column("employee_document_id", sa.Uuid(), nullable=False),
+        sa.Column("file_sha256", sa.String(64), nullable=False),
         sa.Column("change_note", sa.String(1000), nullable=True),
         sa.Column("due_on", sa.Date(), nullable=False),
         sa.Column("everyone", sa.Boolean(), nullable=False),

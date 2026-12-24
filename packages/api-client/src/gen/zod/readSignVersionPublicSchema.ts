@@ -18,6 +18,11 @@ export const readSignVersionPublicSchema = z.object({
    */
   published_at: z.iso.datetime(),
   /**
+   * File Sha256
+   * SHA-256 of the file as it was put out.
+   */
+  file_sha256: z.string(),
+  /**
    * Confirmed
    */
   confirmed: z.int(),

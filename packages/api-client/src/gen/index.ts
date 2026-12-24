@@ -659,6 +659,7 @@ export { hrGetPeriodRevisions } from "./clients/hrGetPeriodRevisions.js";
 export { hrGetProductAccess } from "./clients/hrGetProductAccess.js";
 export { hrGetProductPolicies } from "./clients/hrGetProductPolicies.js";
 export { hrGetReadSignConfirmations } from "./clients/hrGetReadSignConfirmations.js";
+export { hrGetReadSignDocument } from "./clients/hrGetReadSignDocument.js";
 export { hrGetReadSignDocuments } from "./clients/hrGetReadSignDocuments.js";
 export { hrGetReadSignReaders } from "./clients/hrGetReadSignReaders.js";
 export { hrGetRoleConfiguration } from "./clients/hrGetRoleConfiguration.js";
@@ -4668,6 +4669,12 @@ export {
   hrGetReadSignConfirmationsQueryOptions,
   useHrGetReadSignConfirmations,
 } from "./hooks/useHrGetReadSignConfirmations.js";
+export type { HrGetReadSignDocumentQueryKey } from "./hooks/useHrGetReadSignDocument.js";
+export {
+  hrGetReadSignDocumentQueryKey,
+  hrGetReadSignDocumentQueryOptions,
+  useHrGetReadSignDocument,
+} from "./hooks/useHrGetReadSignDocument.js";
 export type { HrGetReadSignDocumentsQueryKey } from "./hooks/useHrGetReadSignDocuments.js";
 export {
   hrGetReadSignDocumentsQueryKey,
@@ -18181,6 +18188,17 @@ export {
   hrGetReadSignConfirmationsStatus404Schema,
   hrGetReadSignConfirmationsStatus422Schema,
 } from "./zod/hrGetReadSignConfirmationsSchema.js";
+export {
+  hrGetReadSignDocumentErrorSchema,
+  hrGetReadSignDocumentPathDocumentIdSchema,
+  hrGetReadSignDocumentPathSchema,
+  hrGetReadSignDocumentResponseSchema,
+  hrGetReadSignDocumentStatus200Schema,
+  hrGetReadSignDocumentStatus401Schema,
+  hrGetReadSignDocumentStatus403Schema,
+  hrGetReadSignDocumentStatus404Schema,
+  hrGetReadSignDocumentStatus422Schema,
+} from "./zod/hrGetReadSignDocumentSchema.js";
 export {
   hrGetReadSignDocumentsErrorSchema,
   hrGetReadSignDocumentsQueryIncludeWithdrawnSchema,

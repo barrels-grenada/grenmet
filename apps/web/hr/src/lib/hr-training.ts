@@ -55,11 +55,11 @@ export function loadTrainingEmployees(
   );
 }
 
-/** One person's training history (`GET /hr/training-records`). */
+/** Training history (`GET /hr/training-records`): of `userId`, or the caller's own for null. */
 export function loadTrainingRecords(
   accessToken: string,
   organisationId: string,
-  userId: string,
+  userId: string | null,
   includeArchived: boolean,
   { page = 1, size = 100 }: { page?: number; size?: number } = {}
 ): Promise<TrainingLoad<TrainingRecordList>> {
@@ -68,7 +68,7 @@ export function loadTrainingRecords(
     "/hr/training-records",
     {
       organisation_id: organisationId,
-      user_id: userId,
+      ...(userId ? { user_id: userId } : {}),
       include_archived: String(includeArchived),
       page: String(page),
       size: String(size),

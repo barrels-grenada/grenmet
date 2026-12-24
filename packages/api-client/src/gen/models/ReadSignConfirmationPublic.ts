@@ -11,7 +11,17 @@ export type ReadSignConfirmationPublic = {
    * Format: `uuid`
    */
   id: string;
+  /**
+   * @description The account that confirmed.
+   *
+   * Format: `uuid`
+   */
+  user_id: string;
   signer_name: string;
+  /**
+   * @description The name on that account now; empty when it has none to show.
+   */
+  account_name?: string | null;
   /**
    * @description Where the person worked at that time.
    */

@@ -1,5 +1,7 @@
 """Read and sign: publish, open, confirm, follow up, remind, withdraw (#1890)."""
 
+import asyncio
+import hashlib
 import uuid
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -7,18 +9,23 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.models import RoleAssignmentScope, User
+from src.auth.models import (
+    RoleAssignmentScope,
+    RolePermissionLink,
+    User,
+    UserRoleAssignment,
+)
 from src.auth.utils import create_access_token
 from src.hr.documents import service as documents_service
 from src.hr.documents.models import EmployeeDocument
 from src.hr.models import Department, EmploymentRecord, Organisation
 from src.hr.notifications import sweep_read_sign_newcomers
 from src.hr.read_sign import service
-from src.hr.read_sign.models import ReadSignVersion
+from src.hr.read_sign.models import ReadSignDocument, ReadSignVersion
 from src.notifications.models import Notification
 from src.storage.service import StorageNotConfiguredError
 from src.utils.datetime import utc_now
@@ -31,6 +38,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.utils.lock_waits import wait_until_blocked
 
 API = "/api/v1/hr"
 DOCUMENTS = f"{API}/read-sign-documents"
@@ -446,6 +454,10 @@ async def test_the_proof_stays_after_a_move_a_new_version_and_a_leaver(
         ("Test User", place.department.name),
         ("Test User", place.elsewhere.name),
     }
+    assert {c["user_id"] for c in first.json()["data"]} == {
+        str(place.staff.id),
+        str(place.colleague.id),
+    }
 
     # The manager sees what was given in their own department, and only there.
     own = await confirmations(async_client, place.manager, document["id"])
@@ -460,6 +472,64 @@ async def test_the_proof_stays_after_a_move_a_new_version_and_a_leaver(
         assert hidden.status_code == 404, hidden.text
     staff = await confirmations(async_client, place.staff, document["id"])
     assert staff.status_code == 403
+
+
+async def test_the_proof_names_the_account_behind_a_borrowed_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    """Somebody who takes a colleague's name, confirms and changes it back."""
+    document = (await publish(async_client, place.hr, place.department)).json()
+    await open_file(async_client, place.staff, document["version_id"])
+
+    async def rename(first: str) -> None:
+        await db_async.execute(
+            update(User).where(User.id == place.staff.id).values(first_name=first)
+        )
+        await db_async.commit()
+
+    await rename("Borrowed")
+    done = await confirm(async_client, place.staff, document["version_id"])
+    assert done.status_code == 200, done.text
+    await rename("Real")
+    proof = (await confirmations(async_client, place.hr, document["id"])).json()
+    [given] = proof["data"]
+    assert (given["signer_name"], given["account_name"]) == (
+        "Borrowed User",
+        "Real User",
+    )
+    assert given["user_id"] == str(place.staff.id)
+    assert proof["versions"][0]["file_sha256"] == hashlib.sha256(PDF).hexdigest()
+
+
+@pytest.mark.parametrize("action", ["publish", "withdraw", "remind"])
+async def test_one_document_opens_for_a_holder_of_any_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place, action: str
+) -> None:
+    holder = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, f"hr.read_sign.{action}")
+    await assign_role(
+        db_async,
+        user=holder,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=place.department.id,
+    )
+    own = (await publish(async_client, place.hr, place.department)).json()
+    other = (await publish(async_client, place.hr, place.elsewhere)).json()
+
+    async def read(user: User, document: dict[str, Any]) -> httpx.Response:
+        return await async_client.get(
+            f"{DOCUMENTS}/{document['id']}", headers=headers(user)
+        )
+
+    seen = await read(holder, own)
+    assert seen.status_code == 200, seen.text
+    assert seen.json()[f"can_{action}"] is True
+    # Who confirmed, and how many, needs the read key.
+    assert (seen.json()["needed"], seen.json()["confirmed"]) == (None, None)
+    assert (await read(holder, other)).status_code == 404
+    assert (await read(place.staff, own)).status_code == 404
+    assert (await read(place.hr, own)).json()["needed"] == 1
 
 
 async def test_everybody_and_departments_together_are_refused(
@@ -723,6 +793,184 @@ async def test_withdrawn_asks_nobody_and_keeps_the_confirmations(
         assert listed.json()["count"] == expected
 
 
+@pytest.mark.parametrize("lost", ["assignment", "key"])
+@pytest.mark.parametrize("new_version", [False, True])
+async def test_access_lost_during_the_upload_stops_the_publication(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    place: Place,
+    monkeypatch: pytest.MonkeyPatch,
+    lost: str,
+    new_version: bool,
+) -> None:
+    role, _ = await make_role_with_permission(db_async, "hr.read_sign.publish")
+    publisher = await make_user(db_async)
+    for department in (place.department, place.elsewhere):
+        await assign_role(
+            db_async,
+            user=publisher,
+            role=role,
+            scope=RoleAssignmentScope.DEPARTMENT,
+            department_id=department.id,
+        )
+    path = DOCUMENTS
+    if new_version:
+        first = await publish(async_client, publisher, place.department)
+        assert first.status_code == 201, first.text
+        path = f"{DOCUMENTS}/{first.json()['id']}/versions"
+    place.stored.clear()
+
+    async def store(**kwargs: Any) -> None:
+        place.stored.append(kwargs["key"])
+        await db_async.execute(
+            delete(UserRoleAssignment).where(
+                UserRoleAssignment.user_id == publisher.id,
+                UserRoleAssignment.department_id == place.elsewhere.id,
+            )
+            if lost == "assignment"
+            else delete(RolePermissionLink).where(RolePermissionLink.role_id == role.id)
+        )
+        await db_async.commit()
+
+    monkeypatch.setattr(documents_service, "_store_object", store)
+    refused = await publish(
+        async_client, publisher, place.department, place.elsewhere, path=path
+    )
+    assert refused.status_code == 403, refused.text
+    assert await told(db_async, place.colleague, "read_sign.requested") == 0
+    assert len(place.stored) == 1
+    assert place.removed == place.stored
+
+
+@pytest.mark.parametrize(
+    ("change", "status"), [("new version", 409), ("withdrawal", 404)]
+)
+async def test_a_confirmation_waits_for_a_change_of_the_document(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    place: Place,
+    change: str,
+    status: int,
+) -> None:
+    document = (await publish(async_client, place.hr, place.department)).json()
+    version_id = document["version_id"]
+    await open_file(async_client, place.staff, version_id)
+    file = await db_async.scalar(
+        select(EmployeeDocument).where(EmployeeDocument.object_key == place.stored[0])
+    )
+    assert file is not None
+    async with AsyncSession(bind=db_async.bind, expire_on_commit=False) as editing:
+        held = await editing.scalar(
+            select(ReadSignDocument)
+            .where(ReadSignDocument.id == uuid.UUID(document["id"]))
+            .with_for_update()
+        )
+        assert held is not None
+        if change == "withdrawal":
+            held.withdrawn_at, held.withdrawn_by = utc_now(), place.hr.id
+        else:
+            copy = EmployeeDocument(
+                organisation_id=file.organisation_id,
+                user_id=None,
+                category=file.category,
+                title=file.title,
+                object_key=f"{file.object_key}-2",
+                original_filename=file.original_filename,
+                content_type=file.content_type,
+                size_bytes=file.size_bytes,
+            )
+            editing.add(copy)
+            await editing.flush()
+            editing.add(
+                ReadSignVersion(
+                    document_id=held.id,
+                    number=2,
+                    employee_document_id=copy.id,
+                    file_sha256="0" * 64,
+                    due_on=local_today(),
+                    everyone=True,
+                    published_by=place.hr.id,
+                )
+            )
+        await editing.flush()
+        task = asyncio.create_task(confirm(async_client, place.staff, version_id))
+        try:
+            await wait_until_blocked()
+            assert not task.done()
+            await editing.commit()
+            late = await asyncio.wait_for(task, 10)
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+    assert late.status_code == status, late.text
+    proof = await confirmations(
+        async_client, place.hr, document["id"], version_number=1
+    )
+    assert proof.json()["count"] == 0
+
+
+async def test_nobody_is_asked_before_their_first_day(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    person = await newcomer(db_async, place.department, starts=7)
+    document = (await publish(async_client, place.hr, place.department)).json()
+    version_id = document["version_id"]
+    assert document["needed"] == 1  # the colleague who works there already
+    assert await told(db_async, person, "read_sign.requested") == 0
+    assert (await mine(async_client, person))["count"] == 0
+    assert (await open_file(async_client, person, version_id)).status_code == 404
+    assert (await confirm(async_client, person, version_id)).status_code == 404
+    readers = await async_client.get(
+        f"{DOCUMENTS}/{document['id']}/readers", headers=headers(place.hr)
+    )
+    assert [reader["user_id"] for reader in readers.json()["data"]] == [
+        str(place.staff.id)
+    ]
+
+    # The first day comes: one message, and the document is theirs to confirm.
+    await db_async.execute(
+        update(ReadSignVersion).values(published_at=utc_now() - timedelta(days=2))
+    )
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == person.id)
+        .values(start_date=local_today())
+    )
+    await db_async.commit()
+    await sweep(db_async)
+    assert await told(db_async, person, NEWCOMER) == 1
+    assert await told(db_async, person, "read_sign.requested") == 0
+    assert (await open_file(async_client, person, version_id)).status_code == 307
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "signed"),
+    [("alex", "Smith", "alex Smith"), ("alex", "", "alex")],
+)
+async def test_the_signature_keeps_a_name_without_capitals(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    place: Place,
+    first: str,
+    last: str,
+    signed: str,
+) -> None:
+    document = (await publish(async_client, place.hr, place.department)).json()
+    await open_file(async_client, place.staff, document["version_id"])
+    await db_async.execute(
+        update(User)
+        .where(User.id == place.staff.id)
+        .values(first_name=first, last_name=last)
+    )
+    await db_async.commit()
+    done = await confirm(async_client, place.staff, document["version_id"])
+    assert done.status_code == 200, done.text
+    assert done.json()["signer_name"] == signed
+    proof = await confirmations(async_client, place.hr, document["id"])
+    assert proof.json()["data"][0]["account_name"] == signed
+
+
 async def test_nobody_confirms_without_a_name(
     async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
 ) -> None:
@@ -794,13 +1042,16 @@ async def test_another_organisation_sees_and_guesses_nothing(
     assert listed.status_code == 403
     for target in (document["id"], str(uuid.uuid4())):
         for method, path in (
+            ("GET", ""),
             ("GET", "readers"),
             ("GET", "download"),
             ("POST", "withdraw"),
             ("POST", "reminders"),
         ):
             answer = await async_client.request(
-                method, f"{DOCUMENTS}/{target}/{path}", headers=headers(outsider)
+                method,
+                f"{DOCUMENTS}/{target}/{path}".rstrip("/"),
+                headers=headers(outsider),
             )
             assert answer.status_code == 404, path
             assert answer.json()["detail"] == "Document not found"

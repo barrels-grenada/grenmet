@@ -53,6 +53,8 @@ class ReadSignVersion(Base):
     employee_document_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("hr.employee_document.id"), unique=True
     )
+    # Of the file as it was put out: shows later that this is what people confirmed.
+    file_sha256: Mapped[str] = mapped_column(String(64))
     change_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     due_on: Mapped[date]
     everyone: Mapped[bool]

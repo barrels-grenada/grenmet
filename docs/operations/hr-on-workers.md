@@ -202,7 +202,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    (`apps/api/fastapi/src/feature_flags/keys.py`, `docs/api/hr-reference.md`). No migration
    creates it: the owner adds the row on the admin console's Flags page (Enabled on, audience
    everyone, environments `production`, with a success metric; it is checked per organisation). Then trigger one HR notification and
-   check its link opens the page on `https://hr.barrels.gd`. Rollback: switch the flag off
+   check its link opens the page on `https://hr.barrels.gd`. Do this before the first
+   document goes out to read and sign (#1890): the portal has no page for it. Rollback: switch the flag off
    (links go back to the portal).
 
 Rollback, per step: 1 to 2 leave no public effect. 3: `wrangler rollback` (no `--env`).

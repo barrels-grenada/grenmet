@@ -232,6 +232,22 @@ async def create_read_sign_reminders(
 
 
 @router.get(
+    "/read-sign-documents/{document_id}",
+    response_model=ReadSignDocumentPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Read one document with its newest version",
+    description="For a holder of any read and sign key whose scope the newest version reaches. The counts need hr.read_sign.read, as in the list.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def read_read_sign_document(
+    *, session: SessionDep, current_user: CurrentUser, document_id: uuid.UUID
+) -> Any:
+    return await service.read_document(
+        session=session, actor=current_user, document_id=document_id
+    )
+
+
+@router.get(
     "/read-sign-documents/{document_id}/readers",
     response_model=ReadSignReaderList,
     status_code=status.HTTP_200_OK,

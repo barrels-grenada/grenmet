@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { formText } from "@/lib/form-text";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import {
+  loadTrainingRequirements,
   removeTrainingRequirement,
   saveTrainingRequirement,
 } from "@/lib/hr-training";
@@ -81,6 +82,24 @@ export async function removeRequirementAction(
   const open = await openOrganisation(orgSlug);
   if (!(open && isUuid(requirementId))) {
     return { status: "error", message: NO_ACCESS };
+  }
+  // The API decides in the requirement's own organisation, so an id from another
+  // organisation of the same person would otherwise be ended there.
+  const listed = await loadTrainingRequirements(
+    open.accessToken,
+    open.organisation.id
+  );
+  if (!listed.ok && listed.reason === "unavailable") {
+    return {
+      status: "error",
+      message: "We could not check this training just now. Try again.",
+    };
+  }
+  if (!(listed.ok && listed.value.data.some((r) => r.id === requirementId))) {
+    return {
+      status: "error",
+      message: "We could not find this required training in this organisation.",
+    };
   }
   const outcome = await removeTrainingRequirement(
     open.accessToken,

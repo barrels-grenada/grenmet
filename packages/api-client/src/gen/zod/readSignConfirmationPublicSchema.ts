@@ -15,9 +15,19 @@ export const readSignConfirmationPublicSchema = z.object({
    */
   id: z.uuid(),
   /**
+   * User Id
+   * The account that confirmed.
+   */
+  user_id: z.uuid(),
+  /**
    * Signer Name
    */
   signer_name: z.string(),
+  /**
+   * Account Name
+   * The name on that account now; empty when it has none to show.
+   */
+  account_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Department Name
    * Where the person worked at that time.

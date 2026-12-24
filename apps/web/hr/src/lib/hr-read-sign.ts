@@ -14,6 +14,7 @@ import {
   hrCreateReadSignRemindersStatus200Schema,
   hrGetMyReadSignDocumentsStatus200Schema,
   hrGetReadSignConfirmationsStatus200Schema,
+  hrGetReadSignDocumentStatus200Schema,
   hrGetReadSignDocumentsStatus200Schema,
   hrGetReadSignReadersStatus200Schema,
   hrWithdrawReadSignDocumentStatus200Schema,
@@ -66,6 +67,20 @@ export function loadReadSignDocuments(
       size: String(READ_SIGN_PAGE_SIZE),
     },
     (payload) => hrGetReadSignDocumentsStatus200Schema.parse(payload),
+    accessToken
+  );
+}
+
+/** One document in the caller's scope (`GET /hr/read-sign-documents/{id}`). */
+export function loadReadSignDocument(
+  accessToken: string,
+  documentId: string
+): Promise<HrLoad<ReadSignDocumentPublic>> {
+  return readHr(
+    "hr-read-sign-document",
+    `/hr/read-sign-documents/${encodeURIComponent(documentId)}`,
+    {},
+    (payload) => hrGetReadSignDocumentStatus200Schema.parse(payload),
     accessToken
   );
 }

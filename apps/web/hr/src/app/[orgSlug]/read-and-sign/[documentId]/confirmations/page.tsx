@@ -1,4 +1,7 @@
-import type { ReadSignConfirmationList } from "@barrelsgd/api-client";
+import type {
+  ReadSignConfirmationList,
+  ReadSignConfirmationPublic,
+} from "@barrelsgd/api-client";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -89,6 +92,17 @@ export default async function ConfirmationsPage({
   );
 }
 
+/** Which account confirmed, and its name now when that is not the signed one. */
+function accountWords(item: ReadSignConfirmationPublic): string {
+  const account = `Account ${item.user_id.slice(0, 8)}`;
+  if (item.account_name === item.signer_name) {
+    return account;
+  }
+  return item.account_name
+    ? `${account}, now named ${item.account_name}`
+    : `${account}, now without a name`;
+}
+
 function Confirmations({
   list,
   page,
@@ -98,6 +112,9 @@ function Confirmations({
   page: number;
   path: string;
 }) {
+  const shown = list.versions.find(
+    (version) => version.number === list.version_number
+  );
   return (
     <>
       <nav aria-label="Versions">
@@ -123,8 +140,13 @@ function Confirmations({
         </h2>
         <p className="text-muted-foreground text-sm">
           The name, time and department are as they were at that time, also for
-          people who moved or left.
+          people who moved or left. The account is the one that confirmed.
         </p>
+        {shown ? (
+          <p className="text-muted-foreground text-sm break-all">
+            File fingerprint (SHA-256): {shown.file_sha256}
+          </p>
+        ) : null}
         {list.count === 0 ? (
           <p className="text-muted-foreground">
             Nobody has confirmed this version.
@@ -138,6 +160,7 @@ function Confirmations({
                 <p className="text-muted-foreground">
                   {item.department_name} · {grenadaTime(item.confirmed_at)}
                 </p>
+                <p className="text-muted-foreground">{accountWords(item)}</p>
               </li>
             ))}
           </ul>

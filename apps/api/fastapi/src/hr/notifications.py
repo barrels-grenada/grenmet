@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import DateTime, cast, func, or_, select
+from sqlalchemy import DateTime, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -33,7 +33,7 @@ from .exchange.models import ShiftSwapRequest
 from .leave.models import LeaveRequest
 from .models import Department, EmploymentRecord, live_employment_clause
 from .parking.models import ParkingPermit
-from .read_sign.audience import in_audience, is_current
+from .read_sign.audience import in_audience, is_current, works_here_now
 from .read_sign.models import ReadSignDocument, ReadSignReceipt, ReadSignVersion
 from .roster.models import RosterPeriod
 from .timesheet.models import Timesheet
@@ -1172,11 +1172,7 @@ async def sweep_read_sign_newcomers(session: AsyncSession) -> int:
         )
         .join(ReadSignVersion, ReadSignVersion.document_id == ReadSignDocument.id)
         .where(
-            live_employment_clause(start),
-            or_(
-                EmploymentRecord.start_date.is_(None),
-                EmploymentRecord.start_date <= start,
-            ),
+            works_here_now(start),
             first_day >= utc_now() - NEWCOMER_WINDOW,
             ReadSignDocument.withdrawn_at.is_(None),
             is_current(),

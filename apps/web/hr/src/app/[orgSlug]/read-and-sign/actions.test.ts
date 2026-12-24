@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { READ_SIGN_FILE_LIMIT_BYTES } from "@/lib/body-limit";
 import {
+  loadReadSignDocument,
   publishReadSign,
   remindReadSign,
   withdrawReadSign,
@@ -28,6 +29,7 @@ vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
 }));
 vi.mock("@/lib/hr-read-sign", () => ({
+  loadReadSignDocument: vi.fn(),
   publishReadSign: vi.fn(),
   remindReadSign: vi.fn(),
   withdrawReadSign: vi.fn(),
@@ -96,7 +98,16 @@ const sendWithdrawReadSign = (
   return withdrawReadSignAction(previous, data);
 };
 
+/** The document as the API answers it, in this organisation. */
+function documentIn(organisationId: string) {
+  vi.mocked(loadReadSignDocument).mockResolvedValue({
+    ok: true,
+    value: { id: ID, organisation_id: organisationId } as never,
+  });
+}
+
 beforeEach(() => {
+  documentIn(ORG.id);
   redirect.mockClear();
   vi.mocked(resolveOrganisationAccess)
     .mockReset()
@@ -177,6 +188,18 @@ describe("publishReadSignAction", () => {
   });
 });
 
+describe("an upload without an answer", () => {
+  it("sends the person to the list before a second try", async () => {
+    vi.mocked(publishReadSign).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    const state = await sendPublishReadSign("gaa", null, PUBLISH_IDLE, form());
+    expect(state.message).toContain("before you try again");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
 describe("reminders and withdrawal", () => {
   it.each([
     [{ reminded: 2, waiting: 3 }, "2 people were reminded."],
@@ -207,5 +230,43 @@ describe("reminders and withdrawal", () => {
     expect((await sendWithdrawReadSign("gaa", ID, IDLE, data)).status).toBe(
       "done"
     );
+  });
+});
+
+describe("a document of another organisation of the same person", () => {
+  it.each([
+    ["another organisation", () => documentIn("org-2"), "could not find"],
+    [
+      "no access",
+      () =>
+        vi
+          .mocked(loadReadSignDocument)
+          .mockResolvedValue({ ok: false, reason: "not-granted" }),
+      "could not find",
+    ],
+    [
+      "a failed check",
+      () =>
+        vi
+          .mocked(loadReadSignDocument)
+          .mockResolvedValue({ ok: false, reason: "unavailable" }),
+      "Try again",
+    ],
+  ])("is left alone: %s", async (_name, arrange, message) => {
+    arrange();
+    const sure = new FormData();
+    sure.set("sure", "on");
+    const states = [
+      await sendPublishReadSign("gaa", ID, PUBLISH_IDLE, form()),
+      await sendRemindReadSign("gaa", ID, IDLE),
+      await sendWithdrawReadSign("gaa", ID, IDLE, sure),
+    ];
+    for (const state of states) {
+      expect(state.status).toBe("error");
+      expect(state.message).toContain(message);
+    }
+    for (const change of [publishReadSign, remindReadSign, withdrawReadSign]) {
+      expect(change).not.toHaveBeenCalled();
+    }
   });
 });

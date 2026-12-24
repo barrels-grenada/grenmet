@@ -36540,6 +36540,85 @@
         }
       }
     },
+    "/api/v1/hr/read-sign-documents/{document_id}": {
+      "get": {
+        "tags": [
+          "hr-read-sign"
+        ],
+        "summary": "Read one document with its newest version",
+        "description": "For a holder of any read and sign key whose scope the newest version reaches. The counts need hr.read_sign.read, as in the list.",
+        "operationId": "hrGetReadSignDocument",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadSignDocumentPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/read-sign-documents/{document_id}/readers": {
       "get": {
         "tags": [
@@ -164194,9 +164273,27 @@
             "format": "uuid",
             "title": "Id"
           },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id",
+            "description": "The account that confirmed."
+          },
           "signer_name": {
             "type": "string",
             "title": "Signer Name"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name",
+            "description": "The name on that account now; empty when it has none to show."
           },
           "department_name": {
             "type": "string",
@@ -164212,6 +164309,7 @@
         "type": "object",
         "required": [
           "id",
+          "user_id",
           "signer_name",
           "department_name",
           "confirmed_at"
@@ -164532,6 +164630,11 @@
             "format": "date-time",
             "title": "Published At"
           },
+          "file_sha256": {
+            "type": "string",
+            "title": "File Sha256",
+            "description": "SHA-256 of the file as it was put out."
+          },
           "confirmed": {
             "type": "integer",
             "title": "Confirmed"
@@ -164541,6 +164644,7 @@
         "required": [
           "number",
           "published_at",
+          "file_sha256",
           "confirmed"
         ],
         "title": "ReadSignVersionPublic"

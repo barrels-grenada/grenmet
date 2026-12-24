@@ -9,5 +9,9 @@ export type ReadSignVersionPublic = {
    * Format: `date-time`
    */
   published_at: string;
+  /**
+   * @description SHA-256 of the file as it was put out.
+   */
+  file_sha256: string;
   confirmed: number;
 };

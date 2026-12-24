@@ -10,6 +10,7 @@ is asked too, and somebody who left drops out while the confirmation stays. A do
 outside the caller's reach answers 404 like one that never existed. The router commits.
 """
 
+import hashlib
 import logging
 import uuid
 from datetime import timedelta
@@ -20,7 +21,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import stage_entry
-from src.auth import shown_names
+from src.auth import access as auth_access
+from src.auth import placeholders, shown_names
+from src.auth import service as auth_service
 from src.auth.models import User
 from src.auth.organisation_scope import holds_organisation_wide
 from src.auth.policy import require_permission
@@ -29,12 +32,12 @@ from src.hr import notifications as hr_notifications
 from src.hr.documents import service as documents_service
 from src.hr.documents.models import EmployeeDocument
 from src.hr.documents.schemas import DocumentUpload
-from src.hr.models import Department, EmploymentRecord, live_employment_clause
+from src.hr.models import Department, EmploymentRecord
 from src.hr.organisations import permitted_departments, resolve_organisation
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from .audience import in_audience, is_current
+from .audience import in_audience, is_current, works_here_now
 from .models import (
     ReadSignAudience,
     ReadSignDocument,
@@ -71,6 +74,25 @@ REMIND_QUIET = timedelta(hours=20)
 
 def _not_found() -> NotFoundError:
     return NotFoundError("Document not found")
+
+
+def _account_name(user: User) -> str | None:
+    """The whole name on the account, as the person wrote it. A signature keeps a name
+    without capitals ("alex Smith"), which a byline (``shown_names``) would shorten."""
+    if placeholders.is_placeholder_email(user.email):
+        return shown_names.FORMER_STAFF
+    if auth_service.name_is_placeholder(user):
+        return None
+    return " ".join(f"{user.first_name or ''} {user.last_name or ''}".split())[:255]
+
+
+async def _reload_permissions(session: AsyncSession, actor: User) -> None:
+    """What the actor may do now, not when the request began: storing a file takes a
+    while, and a role or one of its keys can be taken away meanwhile."""
+    for role in actor.roles:
+        session.expire(role, ["permissions"])
+    await auth_access.load_effective_roles(session, actor)
+    require_permission(current_user=actor, permission_key=READ_SIGN_PUBLISH_KEY)
 
 
 def _reaches(departments: set[str]) -> sa.ColumnElement[bool]:
@@ -123,7 +145,7 @@ async def _counts(
             sa.and_(
                 EmploymentRecord.organisation_id == ReadSignDocument.organisation_id,
                 EmploymentRecord.department_id.in_(departments),
-                live_employment_clause(local_today()),
+                works_here_now(local_today()),
                 in_audience(EmploymentRecord.department_id),
             ),
         )
@@ -328,6 +350,7 @@ async def _store_version(
     version_id: uuid.UUID,
     number: int,
     file: EmployeeDocument,
+    file_data: bytes,
     payload: ReadSignPublish,
     departments: list[str],
 ) -> ReadSignVersion:
@@ -339,6 +362,7 @@ async def _store_version(
         document_id=document.id,
         number=number,
         employee_document_id=file.id,
+        file_sha256=hashlib.sha256(file_data).hexdigest(),
         change_note=(payload.change_note or "").strip() or None,
         due_on=payload.due_on,
         everyone=payload.everyone,
@@ -381,7 +405,7 @@ async def create_document(
     title = " ".join(title.split())
     if not title:
         raise AppException("Give the document a title", 400)
-    departments = await _checked_audience(session, actor, organisation_id, payload)
+    await _checked_audience(session, actor, organisation_id, payload)
     version_id = uuid.uuid4()
     file = await documents_service.store_organisation_file(
         session=session,
@@ -393,6 +417,8 @@ async def create_document(
         entity_id=version_id,
         uploaded_by=actor.id,
     )
+    await _reload_permissions(session, actor)
+    departments = await _checked_audience(session, actor, organisation_id, payload)
     document = ReadSignDocument(
         organisation_id=organisation_id, title=title, created_by=actor.id
     )
@@ -405,6 +431,7 @@ async def create_document(
         version_id=version_id,
         number=1,
         file=file,
+        file_data=upload.data,
         payload=payload,
         departments=departments,
     )
@@ -427,9 +454,7 @@ async def create_version(
         session, current, reach.publish, organisation_wide=reach.publish_all
     )
     _require_live(document)
-    departments = await _checked_audience(
-        session, actor, document.organisation_id, payload
-    )
+    await _checked_audience(session, actor, document.organisation_id, payload)
     version_id = uuid.uuid4()
     file = await documents_service.store_organisation_file(
         session=session,
@@ -443,6 +468,7 @@ async def create_version(
     )
     # Storing the file ended the transaction: read again under a lock, so two new
     # versions at once get two numbers and a document withdrawn meanwhile stays so.
+    await _reload_permissions(session, actor)
     document, current, reach = await _seen_document(
         session, actor, document_id, lock=True
     )
@@ -450,6 +476,9 @@ async def create_version(
         session, current, reach.publish, organisation_wide=reach.publish_all
     )
     _require_live(document)
+    departments = await _checked_audience(
+        session, actor, document.organisation_id, payload
+    )
     version = await _store_version(
         session,
         actor=actor,
@@ -457,6 +486,7 @@ async def create_version(
         version_id=version_id,
         number=current.number + 1,
         file=file,
+        file_data=upload.data,
         payload=payload,
         departments=departments,
     )
@@ -558,6 +588,14 @@ async def list_documents(
     )
 
 
+async def read_document(
+    *, session: AsyncSession, actor: User, document_id: uuid.UUID
+) -> ReadSignDocumentPublic:
+    """One document as the list shows it, for a holder of any of the four keys."""
+    document, version, reach = await _seen_document(session, actor, document_id)
+    return (await _public_documents(session, [(document, version)], reach))[0]
+
+
 async def list_readers(
     *,
     session: AsyncSession,
@@ -592,7 +630,7 @@ async def list_readers(
         .where(
             EmploymentRecord.organisation_id == document.organisation_id,
             EmploymentRecord.department_id.in_(reach.read),
-            live_employment_clause(local_today()),
+            works_here_now(local_today()),
             in_audience(EmploymentRecord.department_id),
         )
     )
@@ -648,6 +686,7 @@ async def list_confirmations(
     size: int,
 ) -> ReadSignConfirmationList:
     """The proof: who confirmed one version, by name, time and the department then.
+    The account stands beside the signed name, because a person can change their name.
 
     Unlike the readers, this holds earlier versions, people who moved and people who
     left. The caller sees the confirmations given in the departments of ``read``.
@@ -684,24 +723,33 @@ async def list_confirmations(
     if chosen is None:
         raise _not_found()
     version, count = chosen
-    rows = await session.execute(
-        select(ReadSignReceipt, Department.name)
-        .join(Department, Department.id == ReadSignReceipt.department_id)
-        .where(
-            ReadSignReceipt.version_id == version.id,
-            ReadSignReceipt.department_id.in_(reach.read),
+    rows = (
+        await session.execute(
+            select(ReadSignReceipt, Department.name)
+            .join(Department, Department.id == ReadSignReceipt.department_id)
+            .where(
+                ReadSignReceipt.version_id == version.id,
+                ReadSignReceipt.department_id.in_(reach.read),
+            )
+            .order_by(ReadSignReceipt.confirmed_at.desc(), ReadSignReceipt.id)
+            .offset((page - 1) * size)
+            .limit(size)
         )
-        .order_by(ReadSignReceipt.confirmed_at.desc(), ReadSignReceipt.id)
-        .offset((page - 1) * size)
-        .limit(size)
+    ).all()
+    accounts = await session.scalars(
+        select(User).where(User.id.in_({receipt.user_id for receipt, _name in rows}))
     )
+    account_names = {account.id: _account_name(account) for account in accounts}
     return ReadSignConfirmationList(
         document_id=document.id,
         organisation_id=document.organisation_id,
         title=document.title,
         versions=[
             ReadSignVersionPublic(
-                number=item.number, published_at=item.published_at, confirmed=confirmed
+                number=item.number,
+                published_at=item.published_at,
+                file_sha256=item.file_sha256,
+                confirmed=confirmed,
             )
             for item, confirmed in versions
         ],
@@ -709,7 +757,9 @@ async def list_confirmations(
         data=[
             ReadSignConfirmationPublic(
                 id=receipt.id,
+                user_id=receipt.user_id,
                 signer_name=receipt.signer_name or "",
+                account_name=account_names.get(receipt.user_id),
                 department_name=department_name,
                 confirmed_at=receipt.confirmed_at or receipt.opened_at,
             )
@@ -733,7 +783,7 @@ async def _waiting_ids(
         .join(ReadSignVersion, ReadSignVersion.id == version.id)
         .where(
             EmploymentRecord.organisation_id == document.organisation_id,
-            live_employment_clause(local_today()),
+            works_here_now(local_today()),
             in_audience(EmploymentRecord.department_id),
             ~select(ReadSignReceipt.id)
             .where(
@@ -812,7 +862,7 @@ def _mine(actor: User) -> sa.Select[tuple[ReadSignDocument, ReadSignVersion]]:
             sa.and_(
                 EmploymentRecord.organisation_id == ReadSignDocument.organisation_id,
                 EmploymentRecord.user_id == actor.id,
-                live_employment_clause(local_today()),
+                works_here_now(local_today()),
             ),
         )
         .where(
@@ -927,6 +977,18 @@ async def confirm_my_document(
 ) -> MyReadSignPublic:
     """Record "I have read and understood it". The name comes from the account, never
     from the form; a second confirmation keeps the first name and time."""
+    # A new version and a withdrawal lock the document too: whichever comes first is
+    # what the check below sees. Shared, so people can confirm at the same time.
+    await session.execute(
+        select(ReadSignDocument.id)
+        .where(
+            ReadSignDocument.id
+            == select(ReadSignVersion.document_id)
+            .where(ReadSignVersion.id == version_id)
+            .scalar_subquery()
+        )
+        .with_for_update(read=True)
+    )
     document, version, department_id = await _my_version(session, actor, version_id)
     receipt = await session.scalar(
         select(ReadSignReceipt)
@@ -940,13 +1002,13 @@ async def confirm_my_document(
     if receipt is None:
         raise AppException("Open the document before you confirm it", 409)
     if receipt.confirmed_at is None:
-        name = shown_names.name_of(actor)
+        name = _account_name(actor)
         if name is None:
             raise AppException(
                 "Add your name to your account first, then confirm the document", 409
             )
         receipt.confirmed_at = utc_now()
-        receipt.signer_name = name[:255]
+        receipt.signer_name = name
         receipt.department_id = department_id
         # Ids only: the name stands on the receipt, not in the change history.
         stage_entry(

@@ -22,6 +22,7 @@ vi.mock("@/lib/hr-read-sign", () => ({
 const ID = "44444444-4444-4444-8444-444444444444";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const VERSION_ONE = /^Version 1/u;
+const FINGERPRINT = /: a{64}$/u;
 const OPERATIONS = /^Operations · /u;
 
 async function show(organisation: string, count = 21) {
@@ -33,10 +34,12 @@ async function show(organisation: string, count = 21) {
         count > 0
           ? [
               {
+                account_name: "Grace Hopper",
                 confirmed_at: "2026-12-01T14:00:00Z",
                 department_name: "Operations",
                 id: ID,
                 signer_name: "Ada Lovelace",
+                user_id: ID,
               },
             ]
           : [],
@@ -47,8 +50,18 @@ async function show(organisation: string, count = 21) {
       title: "Ramp procedure",
       version_number: 1,
       versions: [
-        { confirmed: 0, number: 2, published_at: "2026-12-10T14:00:00Z" },
-        { confirmed: count, number: 1, published_at: "2026-11-01T14:00:00Z" },
+        {
+          confirmed: 0,
+          file_sha256: "b".repeat(64),
+          number: 2,
+          published_at: "2026-12-10T14:00:00Z",
+        },
+        {
+          confirmed: count,
+          file_sha256: "a".repeat(64),
+          number: 1,
+          published_at: "2026-11-01T14:00:00Z",
+        },
       ],
     },
   });
@@ -83,6 +96,10 @@ describe("All confirmations (/<orgSlug>/read-and-sign/<id>/confirmations)", () =
     });
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     expect(screen.getByText(OPERATIONS)).toBeInTheDocument();
+    expect(
+      screen.getByText("Account 44444444, now named Grace Hopper")
+    ).toBeInTheDocument();
+    expect(screen.getByText(FINGERPRINT)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: VERSION_ONE })).toHaveAttribute(
       "aria-current",
       "page"

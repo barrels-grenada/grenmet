@@ -1,6 +1,7 @@
 // Worker entry (wrangler.jsonc main, #2351). Caps request bodies at the app
 // limit (413 above it; larger for a photo from a signed-in person), in front of
-// the OpenNext Worker. Roll back by pointing `main` at `.open-next/worker.js`. Static files are still
+// the OpenNext Worker. Roll back by pointing `main` at
+// `.open-next/worker.js`. Static files are still
 // answered by the asset layer before this Worker runs.
 import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";
 import worker from "./.open-next/worker.js";

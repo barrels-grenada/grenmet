@@ -33,7 +33,7 @@ vi.mock("@/lib/actions", async () => {
 
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
-import { WORK_CHANGES, WORK_CONFLICT } from "@/lib/work/data";
+import { loadMyWork, WORK_CHANGES, WORK_CONFLICT } from "@/lib/work/data";
 import { WORK_STEPS } from "@/lib/work/inputs";
 import { WORK_PAGE, workFormPage } from "@/lib/work/pages";
 import { holder, isLate } from "@/lib/work/words";
@@ -64,6 +64,27 @@ describe("a step on a work order", () => {
       "finish",
       () => WORK_CHANGES.complete(move),
       { body: { version: 4 }, method: "POST", path: `${AT}/complete` },
+    ],
+    [
+      "close",
+      () => WORK_CHANGES.close(move),
+      { body: { version: 4 }, method: "POST", path: `${AT}/close` },
+    ],
+    [
+      "send back",
+      () =>
+        WORK_CHANGES.return(
+          WORK_STEPS.return.parse({
+            reason: "Dark",
+            request: KEY,
+            version: "4",
+          })
+        ),
+      {
+        body: { reason: "Dark", version: 4 },
+        method: "POST",
+        path: `${AT}/resume`,
+      },
     ],
     [
       "pause",
@@ -158,6 +179,26 @@ describe("a step on a work order", () => {
         .success
     ).toBe(false);
   });
+});
+
+describe("the list", () => {
+  it.each([
+    [["workorders.orders.close"], true],
+    [[], false],
+  ])(
+    "asks for finished work only for who may close it (%j)",
+    async (can, asks) => {
+      request.mockImplementation(({ path }) =>
+        path === "/me"
+          ? { can, user_id: "u-me" }
+          : { count: 0, data: [], page: 1, size: 50 }
+      );
+      const loaded = await loadMyWork("tok", "gaa");
+      if (loaded.kind !== "ok") throw new Error(loaded.kind);
+      expect(loaded.data.finished !== null).toBe(asks);
+      expect(request).toHaveBeenCalledTimes(asks ? 4 : 3);
+    }
+  );
 });
 
 describe("the words of a work order", () => {

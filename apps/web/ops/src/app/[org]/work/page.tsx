@@ -79,12 +79,15 @@ function Group({
   me,
   org,
   page,
+  rest = "All under way",
   title,
 }: {
   empty: string;
   me: WorkMe;
   org: string;
   page: Page;
+  /** The view that shows the ones left out here. */
+  rest?: string;
   title: string;
 }) {
   return (
@@ -96,8 +99,7 @@ function Group({
       <Orders me={me} orders={page.data} org={org} />
       {page.count > page.data.length ? (
         <p>
-          The first {page.data.length} are shown. The rest is under "All under
-          way".
+          The first {page.data.length} are shown. The rest is under "{rest}".
         </p>
       ) : null}
     </section>
@@ -190,7 +192,7 @@ export default async function WorkOrdersPage({
   if (show === undefined) {
     return (
       <ReportFrame {...frame} load={(token) => loadMyWork(token, org)}>
-        {({ free, me, mine }) => (
+        {({ finished, free, me, mine }) => (
           <>
             {top}
             <Group
@@ -207,6 +209,16 @@ export default async function WorkOrdersPage({
               page={free}
               title="Nobody has these yet"
             />
+            {finished ? (
+              <Group
+                empty="No finished work waits for a check."
+                me={me}
+                org={org}
+                page={finished}
+                rest="Finished and cancelled"
+                title="Finished, to be checked"
+              />
+            ) : null}
           </>
         )}
       </ReportFrame>

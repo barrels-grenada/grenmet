@@ -20,7 +20,7 @@ export function StepForm({
   className?: string;
   order: Pick<WorkOrderPublic, "id" | "number" | "version">;
   org: string;
-  step: "pause" | "start" | "take";
+  step: "close" | "pause" | "return" | "start" | "take";
   words: string;
 }>) {
   return (

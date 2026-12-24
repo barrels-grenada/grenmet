@@ -6,6 +6,7 @@ import {
   workOrderDetailSchema,
   workOrderMeSchema,
   workordersAssignOrder,
+  workordersCloseOrder,
   workordersCompleteOrder,
   workordersCreateComment,
   workordersCreatePhoto,
@@ -13,6 +14,7 @@ import {
   workordersGetOrder,
   workordersListOrders,
   workordersPauseOrder,
+  workordersSendBackOrder,
   workordersStartOrder,
   workordersUpdateCheck,
 } from "@barrelsgd/api-client";
@@ -45,6 +47,7 @@ async function meOf(token: string, orgId: string) {
   );
   const has = (key: string) => can.includes(`workorders.${key}`);
   return {
+    close: has("orders.close"),
     complete: has("orders.complete"),
     id: user_id,
     note: has("comments.create"),
@@ -70,7 +73,10 @@ function listed(token: string, orgId: string, query: Filter) {
   );
 }
 
-/** What this person has and what nobody has. FastAPI puts late ones first. */
+/**
+ * What this person has, what nobody has, and, for somebody who may close work,
+ * what is finished and waits for a check. FastAPI puts late ones first.
+ */
 export function loadMyWork(token: string, slug: string) {
   return load(token, slug, async (orgId) => {
     const query: Filter = {
@@ -78,12 +84,19 @@ export function loadMyWork(token: string, slug: string) {
       sort: "due",
       status: UNDER_WAY,
     };
-    const [me, mine, free] = await Promise.all([
-      meOf(token, orgId),
+    const me = meOf(token, orgId);
+    const toCheck = me.then(({ close }) =>
+      close
+        ? listed(token, orgId, { size: ORDERS_ON_PAGE, status: ["done"] })
+        : null
+    );
+    const [who, mine, free, finished] = await Promise.all([
+      me,
       listed(token, orgId, { ...query, mine: true }),
       listed(token, orgId, { ...query, unassigned: true }),
+      toCheck,
     ]);
-    return { free, me, mine };
+    return { finished, free, me: who, mine };
   });
 }
 
@@ -166,6 +179,15 @@ export const WORK_CHANGES: {
         path: { ...path, check_id: safeId(check) },
       }).unwrap()
     ),
+  close: ({ request, version }) =>
+    change("work-close", (client, path) =>
+      workordersCloseOrder({
+        body: { version },
+        client,
+        headers: onceHeaders(request),
+        path,
+      }).unwrap()
+    ),
   complete: ({ request, version }) =>
     change("work-complete", (client, path) =>
       workordersCompleteOrder({
@@ -197,6 +219,15 @@ export const WORK_CHANGES: {
     change("work-photo", (client, path) =>
       workordersCreatePhoto({
         body: { file_id },
+        client,
+        headers: onceHeaders(request),
+        path,
+      }).unwrap()
+    ),
+  return: ({ request, ...body }) =>
+    change("work-return", (client, path) =>
+      workordersSendBackOrder({
+        body,
         client,
         headers: onceHeaders(request),
         path,

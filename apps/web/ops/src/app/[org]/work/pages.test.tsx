@@ -43,11 +43,14 @@ import WorkOrderPage from "./[id]/page";
 import WorkOrdersPage from "./page";
 
 const TAKE = /^Take it/u;
+const CLOSE = /^I checked it/u;
+const OTHER = /Somebody else checks it/u;
 const START = /^Start/u;
 const DONE = /^Done: Lamp/u;
 const FINISH = "The work is finished";
 const NEEDED = /^Before you can finish: Lamp works/u;
 const ALL = {
+  close: true,
   complete: true,
   id: "u-me",
   note: true,
@@ -57,7 +60,13 @@ const ALL = {
   take: true,
   tick: true,
 };
-const ONLY_READS = { ...ALL, complete: false, note: false, pause: false };
+const ONLY_READS = {
+  ...ALL,
+  close: false,
+  complete: false,
+  note: false,
+  pause: false,
+};
 const READER = {
   ...ONLY_READS,
   photo: false,
@@ -114,6 +123,7 @@ describe("the list of work orders", () => {
   const open = (me: object, show?: string) => {
     loads.loadMyWork.mockResolvedValue(
       ok({
+        finished: null,
         free: list(order()),
         me,
         mine: list(order({ assigned_to: "u-me", status: "assigned" })),
@@ -192,6 +202,29 @@ describe("one work order", () => {
     await open({ status: "closed" });
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  describe("finished work", () => {
+    const done = {
+      completed_by: "u2",
+      completed_by_name: "Ada",
+      status: "done",
+    };
+
+    it("is closed or sent back by somebody else", async () => {
+      await open(done);
+      expect(screen.getByRole("button", { name: CLOSE })).toBeVisible();
+      expect(screen.getByLabelText("What is not right?")).toBeRequired();
+    });
+
+    it("is not closed by the person who did it, or without the key", async () => {
+      await open({ ...done, completed_by: "u-me" });
+      expect(screen.queryByRole("button", { name: CLOSE })).toBeNull();
+      cleanup();
+      await open(done, { ...ALL, close: false });
+      expect(screen.queryByRole("button", { name: CLOSE })).toBeNull();
+      expect(screen.getByText(OTHER)).toBeVisible();
+    });
   });
 
   it("puts a photo on the order, and tries again under the same key", async () => {

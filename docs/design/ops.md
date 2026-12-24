@@ -190,7 +190,9 @@ it waits for text that is not saved yet.
    the next step, the checklist, then notes and photos, and the history closed. Each
    check saves by itself; the button to finish comes once the needed ones are done, and
    until then the page names them. A photo goes on the order as soon as it is taken.
-   Closing the work after a check by somebody else is not on this page yet.
+   *Closing:* a person who may close work also gets "Finished, to be checked" on the
+   list. The order offers them "close it" or "send it back" with a reason, never to the
+   person who did the work; FastAPI refuses that too.
 
 ## States
 

@@ -24,6 +24,7 @@ export const WORK_STEPS = {
     done: z.enum(["no", "yes"], STALE_FORM).transform((said) => said === "yes"),
     request,
   }),
+  close: move,
   complete: move,
   note: z.object({ request, text: text(5000, "Write the note first") }),
   pause: move.extend({
@@ -34,6 +35,9 @@ export const WORK_STEPS = {
       .transform((day) => day || undefined),
   }),
   photo: z.object({ file_id: z.uuid(STALE_FORM), request }),
+  return: move.extend({
+    reason: text(500, "Say what is not right"),
+  }),
   start: move,
   take: move,
 };

@@ -46,6 +46,56 @@ function Begin({ me, order, org }: Part) {
   );
 }
 
+/** Finished work is closed by somebody who did not do it. */
+function CheckWork({ me, order, org }: Part) {
+  const own = order.completed_by === me.id;
+  return (
+    <>
+      <p>
+        Finished by {own ? "you" : (order.completed_by_name ?? "somebody")}
+        {order.completed_at ? `, ${when(order.completed_at)}` : ""}.
+        {own || !me.close ? " Somebody else checks it and closes it." : ""}
+      </p>
+      {me.close && !own ? (
+        <>
+          <p>
+            Look at the work first. After you close it, nothing can be added.
+          </p>
+          <StepForm
+            order={order}
+            org={org}
+            step="close"
+            words="I checked it, close it"
+          />
+          <details>
+            <summary className={`${LINK} cursor-pointer`}>
+              It is not right yet
+            </summary>
+            <StepForm
+              className="bg-card mt-3 space-y-4 rounded-md border p-4"
+              order={order}
+              org={org}
+              step="return"
+              words="Send it back to work"
+            >
+              <label className="block">
+                What is not right?
+                <textarea
+                  className={FIELD}
+                  maxLength={500}
+                  name="reason"
+                  required
+                  rows={2}
+                />
+              </label>
+            </StepForm>
+          </details>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function NextStep({ me, order, org }: Part) {
   const { status } = order;
   if (status === "open") {
@@ -58,15 +108,7 @@ function NextStep({ me, order, org }: Part) {
   if (status === "assigned" || status === "waiting") {
     return <Begin me={me} order={order} org={org} />;
   }
-  if (status === "done") {
-    return (
-      <p>
-        Finished by {order.completed_by_name ?? "somebody"}
-        {order.completed_at ? `, ${when(order.completed_at)}` : ""}. Somebody
-        else checks it and closes it.
-      </p>
-    );
-  }
+  if (status === "done") return <CheckWork me={me} order={order} org={org} />;
   return order.cancel_reason ? (
     <p className="break-words">Cancelled: {order.cancel_reason}</p>
   ) : null;
@@ -238,8 +280,10 @@ export default async function WorkOrderPage({
       what="The work order"
       words={{
         "work-check": conflict,
+        "work-close": conflict,
         "work-complete": conflict,
         "work-pause": conflict,
+        "work-return": conflict,
         "work-start": conflict,
         "work-take": conflict,
       }}

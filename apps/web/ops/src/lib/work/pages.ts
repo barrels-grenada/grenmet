@@ -17,10 +17,12 @@ export function workFormPage(org: string, route: string): string | null {
 /** Form codes for the flash cookie, with what a success reads as. */
 export const WORK_SUBJECT = {
   "work-check": "The checklist is saved.",
+  "work-close": "The work is checked and closed.",
   "work-complete": "The work is finished. Somebody else checks it now.",
   "work-note": "The note is saved.",
   "work-pause": "The work is paused.",
   "work-photo": "The photo is saved.",
+  "work-return": "The work went back, with your reason.",
   "work-start": "The work is started.",
   "work-take": "The work order is yours.",
 } as const;

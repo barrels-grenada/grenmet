@@ -45,22 +45,28 @@ function isTimeoutError(error: unknown): boolean {
  * exchange). On timeout this throws a plain Error — deliberately *not* an
  * AuthApiError — so callers route it through their existing "auth service
  * unavailable / retry" branch instead of mistaking it for an expired session.
+ * Its message leaves the query out: that can hold what a person searched for.
+ * A caller's own `signal` still cancels the request.
  */
-async function fetchAuthApi(
+export async function fetchAuthApi(
   config: AuthConfig,
   url: string,
-  init: RequestInit
+  init: RequestInit,
+  timeoutMs = config.authApiTimeoutMs ?? DEFAULT_AUTH_API_TIMEOUT_MS
 ): Promise<Response> {
-  const timeoutMs = config.authApiTimeoutMs ?? DEFAULT_AUTH_API_TIMEOUT_MS;
+  const timeout = AbortSignal.timeout(timeoutMs);
   try {
     return await fetch(url, {
       ...init,
       cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
     });
   } catch (error) {
     if (isTimeoutError(error)) {
-      throw new Error(`Auth API did not respond within ${timeoutMs}ms: ${url}`);
+      const [address] = url.split("?", 1);
+      throw new Error(
+        `Auth API did not respond within ${timeoutMs}ms: ${address}`
+      );
     }
     throw error;
   }
@@ -128,7 +134,7 @@ export async function clearSessionCookie(config: AuthConfig): Promise<void> {
   });
 }
 
-async function getForwardHeaders(config: AuthConfig): Promise<Headers> {
+export async function getForwardHeaders(config: AuthConfig): Promise<Headers> {
   const incomingHeaders = await headers();
   const forwardedHeaders = new Headers({
     accept: "application/json",
@@ -247,8 +253,21 @@ async function readErrorBody(
     }
   }
 
-  const detail = await clonedResponse.text();
+  // The connection can break after the headers. The status is known by then, and
+  // callers need it (a 401 goes to sign-in), so a lost body is an empty one.
+  const detail = await clonedResponse.text().catch(() => "");
   return { code: undefined, detail: detail || fallbackMessage, errors: [] };
+}
+
+/** The `AuthApiError` for an answer outside 2xx. */
+export async function authApiErrorFrom(
+  response: Response
+): Promise<AuthApiError> {
+  const { body, code, detail, errors } = await readErrorBody(
+    response,
+    `Auth request failed (${response.status})`
+  );
+  return new AuthApiError(response.status, detail, errors, code, body);
 }
 
 /**
@@ -276,14 +295,7 @@ export async function authApiFormFetch<T>(
     }
   );
 
-  if (!response.ok) {
-    const fallbackMessage = `Auth request failed (${response.status})`;
-    const { body, code, detail, errors } = await readErrorBody(
-      response,
-      fallbackMessage
-    );
-    throw new AuthApiError(response.status, detail, errors, code, body);
-  }
+  if (!response.ok) throw await authApiErrorFrom(response);
 
   return parser.parse(await response.json());
 }
@@ -319,14 +331,7 @@ export async function authApiFetchResponse(
     }
   );
 
-  if (!response.ok) {
-    const fallbackMessage = `Auth request failed (${response.status})`;
-    const { body, code, detail, errors } = await readErrorBody(
-      response,
-      fallbackMessage
-    );
-    throw new AuthApiError(response.status, detail, errors, code, body);
-  }
+  if (!response.ok) throw await authApiErrorFrom(response);
 
   return response;
 }

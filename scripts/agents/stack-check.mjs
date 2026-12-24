@@ -17,7 +17,12 @@
 // git itself merges the two commits. Nothing is checked out, pushed or merged: the
 // rehearsal commits are loose objects that no branch points at.
 //
-// Exit codes: 0 every row lands, 1 at least one needs work, 2 usage or git error.
+// Rows: LANDS   land.mjs merges it as it is
+//       JOIN    nothing is stale, but land.mjs refuses until the branch joins dev
+//       REPAIR  the merge result is broken; the reason follows
+//       IN      the base already has it
+// Exit codes: 0 every row is LANDS or IN, 1 at least one needs work, 2 usage or
+// git error.
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -31,6 +36,8 @@ const EXIT_ERROR = 2;
 const PULL_NUMBER = /^#?(?<number>\d{1,6})$/u;
 const LOCKFILE = /(?:^|\/)(?:pnpm-lock\.yaml|uv\.lock)$/u;
 const STALE_COPIES = /both changed generated files since their merge base/u;
+const LISTED_SHA = /^[0-9a-f]{40}/u;
+const SHORT_SHA = 9;
 const NUMSTAT = /^(?<added>\d+)\t(?<removed>\d+)\t(?<path>.+)$/u;
 // The rehearsal commits are never published; a fixed name keeps them working on a
 // machine without a git identity.
@@ -66,12 +73,13 @@ function resolve(cwd, name, fetch) {
     };
   if (!fetch)
     throw new Error(`#${number} has to be fetched; leave out --no-fetch`);
-  must(cwd, ["fetch", "-q", "origin", `pull/${number}/head`]);
-  return {
-    label: `#${number}`,
-    number,
-    sha: must(cwd, ["rev-parse", "FETCH_HEAD"]),
-  };
+  // Asked by name and fetched by sha: another fetch in the same clone rewrites
+  // FETCH_HEAD, so reading that file could give a different pull request.
+  const listed = must(cwd, ["ls-remote", "origin", `refs/pull/${number}/head`]);
+  const sha = LISTED_SHA.exec(listed)?.[0];
+  if (!sha) throw new Error(`#${number} is not a pull request on origin`);
+  must(cwd, ["fetch", "-q", "origin", sha]);
+  return { label: `#${number}`, number, sha };
 }
 
 /** Added and removed lines, without generated files and lockfiles. */
@@ -87,31 +95,50 @@ export function handWrittenLines(numstat) {
 }
 
 /**
- * Has `base` a generated change that `head` has not seen, while `head` has its own?
- * After an earlier part of a stack lands, the two share several merge bases (dev as
- * it was, and that part). A path counts as changed only when it differs from every
- * one of them: a file that equals one merge base is already in both histories.
+ * The one state both sides started from. After an earlier part of a stack lands,
+ * they share two merge bases (dev as it was, and that part); their merge is what
+ * both histories hold, as in git's own recursive merge. Null when that is not a
+ * clean answer: no base, more than two, or two that conflict.
  */
-export function unseenGeneratedChange({ base, cwd = process.cwd(), head }) {
+function commonStart(cwd, base, head) {
   const bases = must(cwd, ["merge-base", "--all", base, head]).split("\n");
-  const changed = (side) => {
-    const lists = bases.map((from) =>
-      must(cwd, ["diff", "--name-only", from, side]).split("\n")
-    );
-    return lists.reduce((kept, list) => {
-      const here = new Set(list);
-      return kept.filter((path) => path && here.has(path));
-    });
-  };
+  if (bases.length === 1) return bases[0];
+  if (bases.length !== 2) return null;
+  const merged = git(cwd, ["merge-tree", "--write-tree", ...bases]);
+  return merged.ok ? merged.out.split("\n")[0] : null;
+}
+
+/** Generated files both sides changed since `start`, or null. */
+export function staleCopies({ base, cwd = process.cwd(), head, start }) {
+  const changed = (side) =>
+    must(cwd, ["diff", "--name-only", "--no-renames", start, side]).split("\n");
   return generatedOverlap(changed(base), changed(head));
+}
+
+/**
+ * land.mjs looks at one merge base. With two it can refuse a head that is fine
+ * (JOIN) or accept one that is stale (REPAIR), so both answers are checked here.
+ */
+function judge(cwd, { base, head, number, start }) {
+  const problem = mergeResultProblem({ base, cwd, fetch: false, head, number });
+  if (!start || (problem && !STALE_COPIES.test(problem)))
+    return { problem, state: problem ? "REPAIR" : "LANDS" };
+  const stale = staleCopies({ base, cwd, head, start });
+  if (!stale) return { problem, state: problem ? "JOIN" : "LANDS" };
+  return {
+    problem:
+      problem ||
+      `both sides changed generated files (${stale.pr[0]} here, ${stale.dev[0]} on the other side) and land.mjs does not see it; join dev and run the generators`,
+    state: "REPAIR",
+  };
 }
 
 const isAncestor = (cwd, older, newer) =>
   git(cwd, ["merge-base", "--is-ancestor", older, newer]).ok;
 
 /**
- * One row per name, in order. `needless` marks a row that lands as it is, while
- * land.mjs still asks to join dev because it looks at one merge base only.
+ * One row per name, in order. JOIN marks a row that would merge correctly, while
+ * land.mjs still refuses it because it looks at one merge base only.
  */
 export function rehearse({
   base = "origin/dev",
@@ -128,32 +155,28 @@ export function rehearse({
       .filter((row) => isAncestor(cwd, row.sha, item.sha))
       .map((row) => row.label);
     if (isAncestor(cwd, item.sha, current)) {
-      rows.push({ ...item, contains, landed: true, lines: 0, problem: "" });
+      rows.push({ ...item, contains, lines: 0, problem: "", state: "IN" });
       continue;
     }
+    const start = commonStart(cwd, current, item.sha);
     const lines = handWrittenLines(
-      must(cwd, [
-        "diff",
-        "--numstat",
-        "--no-renames",
-        `${current}...${item.sha}`,
-      ])
+      must(
+        cwd,
+        start
+          ? ["diff", "--numstat", "--no-renames", start, item.sha]
+          : ["diff", "--numstat", "--no-renames", `${current}...${item.sha}`]
+      )
     );
-    let problem = mergeResultProblem({
+    const { problem, state } = judge(cwd, {
       base: current,
-      cwd,
-      fetch: false,
       head: item.sha,
       number: item.number,
+      start,
     });
-    const needless =
-      STALE_COPIES.test(problem) &&
-      unseenGeneratedChange({ base: current, cwd, head: item.sha }) === null;
-    if (needless) problem = "";
-    rows.push({ ...item, contains, landed: false, lines, needless, problem });
+    rows.push({ ...item, contains, lines, problem, state });
     // A row that needs work lands later than planned: the next one is tried
     // without it, so that one problem does not hide the others.
-    if (problem) continue;
+    if (state === "REPAIR") continue;
     const tree = must(cwd, ["merge-tree", "--write-tree", current, item.sha]);
     current = must(cwd, [
       "commit-tree",
@@ -170,20 +193,19 @@ export function rehearse({
 }
 
 export function formatRow(row, base) {
+  const start = `${row.state.padEnd(7)} ${row.label} (${row.sha.slice(0, SHORT_SHA)})`;
   const contains =
     row.contains.length > 0 ? `; contains ${row.contains.join(", ")}` : "";
-  if (row.landed) return `IN      ${row.label}: already there${contains}`;
-  const size = `${row.lines} hand-written lines`;
+  if (row.state === "IN") return `${start}: already there${contains}`;
+  const size = `${start}: ${row.lines} hand-written lines${contains}`;
+  if (row.state === "JOIN")
+    return `${size}; nothing is stale, but land.mjs refuses it until the branch joins dev (merge-dev.mjs)`;
+  if (row.state === "LANDS") return size;
   // The problem text names the rehearsal commit; the reader knows it as the base.
   const problem = row.problem.replaceAll(/\b[0-9a-f]{40}\b/gu, (sha) =>
     sha === row.sha ? row.label : `${base} and the rows above`
   );
-  if (row.problem)
-    return `REPAIR  ${row.label}: ${size}${contains}; ${problem}`;
-  const note = row.needless
-    ? "; land.mjs will ask to join dev first, though nothing is stale"
-    : "";
-  return `LANDS   ${row.label}: ${size}${contains}${note}`;
+  return `${size}; ${problem}`;
 }
 
 export function parseArgs(argv) {
@@ -207,7 +229,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const options = parseArgs(process.argv.slice(2));
     const rows = rehearse(options);
     for (const row of rows) console.log(formatRow(row, options.base));
-    process.exitCode = rows.some((row) => row.problem) ? 1 : 0;
+    process.exitCode = rows.every(
+      (row) => row.state === "LANDS" || row.state === "IN"
+    )
+      ? 0
+      : 1;
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = EXIT_ERROR;

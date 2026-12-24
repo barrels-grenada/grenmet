@@ -136,6 +136,8 @@ async def require_recent_sign_in(
     token: str,
     *,
     accept_confirmation: bool = True,
+    message: str | None = None,
+    read_again: bool = False,
 ) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
     to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago,
@@ -146,17 +148,23 @@ async def require_recent_sign_in(
 
     ``accept_confirmation=False`` ignores the confirm stamp: that proof can be earned
     without a second factor (password or emailed code only), so changes to the second
-    factor itself (passkeys, ADR-0082 decision 7) need a real recent sign-in."""
+    factor itself (passkeys, ADR-0082 decision 7) need a real recent sign-in.
+
+    ``read_again=True`` reads the session row from the database even when this
+    transaction has loaded it before, so a session that ended while the caller waited
+    for a lock is seen as ended."""
     try:
         sid = decode_access_token(token).get("sid")
         session_id = uuid.UUID(str(sid)) if sid is not None else None
     except jwt.InvalidTokenError, ValueError:
         session_id = None
     if session_id is None:
-        raise recent_sign_in_required_error()
-    login_session = await session.get(LoginSession, session_id)
+        raise recent_sign_in_required_error(message)
+    login_session = await session.get(
+        LoginSession, session_id, populate_existing=read_again
+    )
     if login_session is None or login_session.user_id != user.id:
-        raise recent_sign_in_required_error()
+        raise recent_sign_in_required_error(message)
     signed_in = login_session.signed_in_at or login_session.created_at
     if utc_now() - signed_in <= RECENT_SIGN_IN_WINDOW:
         return
@@ -166,7 +174,7 @@ async def require_recent_sign_in(
 
     if accept_confirmation and step_up.is_fresh(login_session.identity_confirmed_at):
         return
-    raise recent_sign_in_required_error()
+    raise recent_sign_in_required_error(message)
 
 
 async def require_confirmation(

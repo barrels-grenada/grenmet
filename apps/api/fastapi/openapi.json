@@ -2148,6 +2148,108 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/export": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Download your data",
+        "description": "What the Barrels products hold about the signed-in person, made when asked and sent as a file to save (`Content-Disposition: attachment`, `Cache-Control: no-store`). `format` is `json` (the default) or `html` (one plain page). A token limited to another app is refused; an ordinary sign-in is not. No copy is stored and no link is made. A security notice by mail tells the person that a download was made, without its content. The file names what it does not hold, why, and whom to ask. Rows found through an email address or a business's contact record are limited: no contact forms, no text typed with a booking, only confirmed mailing lists, and bookings, waiting lists and choices only from the time the business's record was linked to the account, or that were claimed, and only the names of mailing lists. Needs a recent sign-in, as deleting the account does: otherwise 403 with `code: recent_sign_in_required` in the body. At most five downloads in 24 hours per account; the next gets 429 with `Retry-After`. A deleted account has no file (404). One audit line records that a download was made and in which format, never its content.",
+        "operationId": "authDownloadMyData",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalExportRequest",
+                "default": {
+                  "format": "json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalExportFile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The sign-in is more than 10 minutes old (`code: recent_sign_in_required`: sign in again)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account was deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Five downloads in 24 hours are made; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authdownloadmydata"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users/signup": {
       "post": {
         "tags": [
@@ -76307,7 +76409,7 @@
           "transport"
         ],
         "summary": "Start a run, mark a stop, end a run or take a mark back",
-        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. undo takes back the last stop mark and reopen opens an ended run, both only for a short time (409 after it). Takes the account sign-in or the Bus app's.",
+        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. undo takes back the last stop mark and reopen opens an ended run, both only for a short time (409 after it). With correctsKey they take back that mark only: when another has taken its place, applied is false. Takes the account sign-in or the Bus app's.",
         "operationId": "transportAddRunStep",
         "security": [
           {
@@ -76689,7 +76791,7 @@
           "transport"
         ],
         "summary": "Save or forget my stop",
-        "description": "Both values save the stop; both null forget it.",
+        "description": "Both values save the stop; both null forget it. Counts with the check-ins towards 5 in 10 seconds per person.",
         "operationId": "transportSetSavedStop",
         "requestBody": {
           "content": {
@@ -76768,6 +76870,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many changes; try later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Transportsetsavedstop"
                 }
               }
             }
@@ -76900,7 +77020,7 @@
           "transport"
         ],
         "summary": "Check in on boarding",
-        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's.",
+        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's. At most 5 check-ins, undos and saved stops in 10 seconds per person.",
         "operationId": "transportAddCheckIn",
         "requestBody": {
           "content": {
@@ -76982,6 +77102,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many changes; try later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Transportaddcheckin"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -77001,7 +77139,7 @@
           "transport"
         ],
         "summary": "Take back a check-in",
-        "description": "The rider's own check-in, for a short time after making it.",
+        "description": "The rider's own check-in, for a short time after making it. Counts with the check-ins towards 5 in 10 seconds per person.",
         "operationId": "transportSetCheckInOff",
         "requestBody": {
           "content": {
@@ -77080,6 +77218,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many changes; try later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Transportsetcheckinoff"
                 }
               }
             }
@@ -158590,6 +158746,11 @@
       },
       "CancelledBus": {
         "properties": {
+          "runId": {
+            "type": "integer",
+            "title": "Runid",
+            "description": "The run of a check-in on this bus."
+          },
           "tripId": {
             "type": "integer",
             "title": "Tripid"
@@ -158640,6 +158801,7 @@
         },
         "type": "object",
         "required": [
+          "runId",
           "tripId",
           "serviceDate",
           "routeNumber",
@@ -165420,6 +165582,11 @@
       },
       "CheckInView": {
         "properties": {
+          "runId": {
+            "type": "integer",
+            "title": "Runid",
+            "description": "Stays the same when a new timetable moves the run."
+          },
           "tripId": {
             "type": "integer",
             "title": "Tripid"
@@ -165446,6 +165613,7 @@
         },
         "type": "object",
         "required": [
+          "runId",
           "tripId",
           "serviceDate",
           "stopId",
@@ -191413,6 +191581,18 @@
             "title": "Undostopsequence",
             "description": "The stop mark that step undo can still take back."
           },
+          "undoStopKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopkey",
+            "description": "The Idempotency-Key of that stop mark, for correctsKey."
+          },
           "undoStopUntil": {
             "anyOf": [
               {
@@ -191437,6 +191617,18 @@
             ],
             "title": "Reopenuntil",
             "description": "Until when step reopen can open this ended run again."
+          },
+          "reopenKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenkey",
+            "description": "The Idempotency-Key of the end that reopen would take back."
           },
           "stops": {
             "items": {
@@ -191538,8 +191730,10 @@
           "cancelledAt",
           "cancelReason",
           "undoStopSequence",
+          "undoStopKey",
           "undoStopUntil",
           "reopenUntil",
+          "reopenKey",
           "stops",
           "standing",
           "startedLate",
@@ -202689,6 +202883,117 @@
           "intents"
         ],
         "title": "PersonSuggestion"
+      },
+      "PersonalExportFile": {
+        "properties": {
+          "format_version": {
+            "type": "integer",
+            "title": "Format Version"
+          },
+          "made_at": {
+            "type": "string",
+            "title": "Made At",
+            "description": "When the file was made, UTC, ending in `Z`."
+          },
+          "about_this_file": {
+            "type": "string",
+            "title": "About This File"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalExportSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "not_included": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalExportNotIncluded"
+            },
+            "type": "array",
+            "title": "Not Included"
+          }
+        },
+        "type": "object",
+        "required": [
+          "format_version",
+          "made_at",
+          "about_this_file",
+          "sections",
+          "not_included"
+        ],
+        "title": "PersonalExportFile",
+        "description": "The JSON form of the download (the HTML form holds the same sections)."
+      },
+      "PersonalExportNotIncluded": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "ask": {
+            "type": "string",
+            "title": "Ask"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "why",
+          "ask"
+        ],
+        "title": "PersonalExportNotIncluded",
+        "description": "One thing the file does not hold, why, and whom to ask."
+      },
+      "PersonalExportRequest": {
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/PersonalExportRequestPropertiesFormatEnum"
+          }
+        },
+        "type": "object",
+        "title": "PersonalExportRequest",
+        "description": "Which form of the download to make (#2921)."
+      },
+      "PersonalExportSection": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Stable name of the section, such as `account`."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "One plain sentence to read above the rows, or empty."
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Rows of plain values; the fields differ per section."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "note",
+          "rows"
+        ],
+        "title": "PersonalExportSection",
+        "description": "One part of the download: a title, a note and rows of plain values."
       },
       "PersonnelStatus": {
         "type": "string",
@@ -215548,6 +215853,20 @@
             "format": "date-time",
             "title": "Devicetime",
             "description": "The phone's time of the mark, kept as evidence only."
+          },
+          "correctsKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correctskey",
+            "description": "Only with step undo or reopen: the Idempotency-Key of the mark it takes back. When another mark has taken its place, nothing changes."
           }
         },
         "type": "object",
@@ -215808,6 +216127,18 @@
             "title": "Undostopsequence",
             "description": "The stop mark that step undo can still take back."
           },
+          "undoStopKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopkey",
+            "description": "The Idempotency-Key of that stop mark, for correctsKey."
+          },
           "undoStopUntil": {
             "anyOf": [
               {
@@ -215832,6 +216163,18 @@
             ],
             "title": "Reopenuntil",
             "description": "Until when step reopen can open this ended run again."
+          },
+          "reopenKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenkey",
+            "description": "The Idempotency-Key of the end that reopen would take back."
           },
           "stops": {
             "items": {
@@ -215863,8 +216206,10 @@
           "cancelledAt",
           "cancelReason",
           "undoStopSequence",
+          "undoStopKey",
           "undoStopUntil",
           "reopenUntil",
+          "reopenKey",
           "stops"
         ],
         "title": "RunView"
@@ -245107,6 +245452,15 @@
           "refunded",
           "failed"
         ]
+      },
+      "PersonalExportRequestPropertiesFormatEnum": {
+        "type": "string",
+        "enum": [
+          "json",
+          "html"
+        ],
+        "description": "`json` for a file a program can read, `html` for one page a person can read. Both hold the same sections.",
+        "default": "json"
       },
       "PrincipalPhasePropertiesPhaseEnum": {
         "type": "string",

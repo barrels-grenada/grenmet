@@ -213,6 +213,15 @@ Research on 4 December 2026 (sources at the end; numbers are the sources').
   route erasure requests to the controller.
 - Export is a later slice: one background job and an emailed download.
 
+> **Note, 23 December 2026 (#2921, #2732).** Built as a direct download, not a job.
+> `Domain.personal_data` names `async (session, person) -> list[Section]` in the
+> domain's own `personal_data.py`; `src/auth/personal_export.py` asks each domain in
+> manifest order and answers `POST /auth/users/me/export` with the file (`json` or
+> `html`) in the same response. No copy is stored, so there is no archive to protect,
+> expire or delete, and no link or mail that could carry the file to someone else; the
+> download needs a recent sign-in and is limited to five in 24 hours per account. The
+> summary this section speaks of is just the number of rows per section, still to come.
+
 ### 7. WhatsApp first, phone number welcome
 
 - Every app's shareable things (booking confirmations, tickets, receipts,

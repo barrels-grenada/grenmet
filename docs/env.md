@@ -198,8 +198,8 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 | `TRANSPORT_OFFICE_PHONE` | The number the Bus phone app offers to call; unset shows no call button. Set by whoever runs the environment |
 | `TRANSPORT_LATE_START_MINUTES` | Minutes after its departure when a bus run that has not started counts as late (default 10) |
 | `TRANSPORT_UNDO_MINUTES` | Minutes in which a stop mark, a check-in or the end of a bus run can be taken back (default 5) |
-| `TRANSPORT_CHECK_IN_PURGE_ENABLED` | Switches on the nightly deletion of old bus check-ins (default off). The worker reads it; to switch it on, add the line to `infra/docker/<environment>.env` |
-| `TRANSPORT_CHECK_IN_RETENTION_DAYS` | Days a bus check-in is kept once that deletion is on (default 90, at least 30) |
+| `TRANSPORT_PEOPLE_REMOVAL_ENABLED` | Switches on the nightly removal of riders and drivers from old bus runs; the runs stay (default off). The worker reads it; to switch it on, add the line to `infra/docker/<environment>.env` |
+| `TRANSPORT_PEOPLE_RETENTION_DAYS` | Days after the service date that a bus run names its riders and driver once that removal is on (default 90, at least 30) |
 | `EREGISTER_DB_NAME` / `EREGISTER_DB_USER` / `EREGISTER_DB_PASSWORD` | Database, user and password for the eRegister manual observation register |
 | `AWC_CROSSCHECK_ENABLED` | Advisory METAR cross-check against the Aviation Weather Center (#2424). Default `true`; `false` stops the worker job and every request. Results never change an official product |
 | `AWC_BASE_URL`, `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` | Free keyless AWC data API base (default `https://aviationweather.gov/api/data`), request timeout (default 10 s), Redis cache of the payload (default 600 s) and hours requested per run (default 3) |

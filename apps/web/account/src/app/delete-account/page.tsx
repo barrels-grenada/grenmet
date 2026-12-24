@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { FactsList } from "@/components/facts-list";
 import { textLinkClass } from "@/components/form-styles";
 import { ReauthNotice } from "@/components/reauth-notice";
 import { KEPT, REMOVED } from "@/lib/delete-account";
@@ -9,25 +10,6 @@ import { DeleteAccountForm } from "./delete-account-form";
 
 export const metadata: Metadata = { title: "Delete my account" };
 export const dynamic = "force-dynamic";
-
-function Facts({
-  heading,
-  items,
-}: {
-  readonly heading: string;
-  readonly items: readonly string[];
-}) {
-  return (
-    <section aria-label={heading} className="space-y-2">
-      <h2 className="text-foreground text-base font-semibold">{heading}</h2>
-      <ul className="text-muted-foreground list-disc space-y-1.5 pl-5 text-sm leading-6">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 /**
  * Delete my account (#2272): what goes, what stays, then the typed
@@ -49,8 +31,8 @@ export default async function DeleteAccountPage({
       title="Delete my account"
     >
       <ReauthNotice value={notice} />
-      <Facts heading="What is removed" items={REMOVED} />
-      <Facts heading="What is kept" items={KEPT} />
+      <FactsList heading="What is removed" items={REMOVED} />
+      <FactsList heading="What is kept" items={KEPT} />
       <p className="text-muted-foreground text-sm">
         If you work for an organisation on Barrels, ask its HR team to end your
         employment first: an account cannot be deleted while employment is live.
@@ -59,6 +41,13 @@ export default async function DeleteAccountPage({
           Change your notification preferences
         </Link>{" "}
         instead.
+      </p>
+      <p className="text-muted-foreground text-sm">
+        Want a copy first?{" "}
+        <Link className={textLinkClass} href="/your-data">
+          Download your data
+        </Link>
+        .
       </p>
       <DeleteAccountForm />
     </AccountPage>

@@ -69,3 +69,25 @@ class EmailChangeRateLimitedError(AppException):
         message: str = "Too many email change attempts. Try again later.",
     ) -> None:
         super().__init__(message, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class NoExportForDeletedAccountError(AppException):
+    """404: a deleted account has nothing to download; its data is gone (ADR-0058)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This account was deleted, so there is no data to download.",
+            status.HTTP_404_NOT_FOUND,
+        )
+
+
+class PersonalExportLimitError(AppException):
+    """429: five downloads of the person's data are made in the last 24 hours."""
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(
+            "You have downloaded your data five times in the last 24 hours. "
+            "Try again later.",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(max(1, retry_after_seconds))},
+        )

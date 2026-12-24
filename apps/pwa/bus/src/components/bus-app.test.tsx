@@ -407,6 +407,47 @@ describe("a driver", () => {
   });
 });
 
+describe("a corrected timetable", () => {
+  it("keeps the open run on screen with its new stops", async () => {
+    const server = busServer({
+      runs: () => driverRuns(),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open this run" })
+    );
+    expect(screen.getByText("Fern Valley")).toBeInTheDocument();
+
+    const corrected = run({
+      stops: run().stops.map((stop) =>
+        stop.sequence === 1 ? { ...stop, stopName: "Fern Valley, top" } : stop
+      ),
+      tripId: 901,
+    });
+    server.world.runs = () => driverRuns([corrected, SECOND_RUN]);
+    setOnline(true);
+    expect(await screen.findByText("Fern Valley, top")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: RE_START })).toBeInTheDocument();
+  });
+
+  it("says so when Transport took the open run away", async () => {
+    const server = busServer({
+      runs: () => driverRuns(),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open this run" })
+    );
+    server.world.runs = () => driverRuns([SECOND_RUN]);
+    setOnline(true);
+    expect(
+      await screen.findByText("This run is not yours any more")
+    ).toBeInTheDocument();
+  });
+});
+
 describe("a driver's mistake", () => {
   const open = async () =>
     fireEvent.click(
@@ -465,6 +506,30 @@ describe("a driver's mistake", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the mark it takes back, also one that was not sent yet", async () => {
+    setTime("04:23");
+    const server = busServer({
+      runs: () => driverRuns([underWay()]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    setOnline(false);
+    pressLater(RE_AT_THIS_STOP);
+    pressLater("Undo Old Mill Junction");
+    pressLater(RE_AT_THIS_STOP);
+    setOnline(true);
+    await waitFor(() => expect(server.marks).toHaveLength(3));
+    // This one is taken back by the name the server gives.
+    pressLater("Undo Old Mill Junction");
+    await waitFor(() => expect(server.marks).toHaveLength(4));
+    const [first, undo, second, secondUndo] = server.marks;
+    expect(first?.body.correctsKey ?? null).toBeNull();
+    expect(undo?.body.correctsKey).toBe(first?.key);
+    expect(second?.key).not.toBe(first?.key);
+    expect(secondUndo?.body.correctsKey).toBe(second?.key);
+  });
+
   it("offers no undo after the server's time for it", async () => {
     setTime("04:20");
     busServer({
@@ -505,6 +570,38 @@ describe("a driver's mistake", () => {
         "end",
         "reopen",
       ])
+    );
+    const [end, reopen] = server.marks;
+    expect(reopen?.body.correctsKey).toBe(end?.key);
+  });
+
+  it("records a press in a sheet right after a stop, and a double tap once", async () => {
+    setTime("04:23");
+    const server = busServer({
+      runs: () => driverRuns([underWay()]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    pressLater(RE_AT_THIS_STOP);
+    // A second tap on the same button is still no second stop.
+    pressClock += 300;
+    press(RE_AT_THIS_STOP);
+    press("The bus cannot go on");
+    const dialog = await screen.findByRole("dialog");
+    pressClock += 700;
+    const end = within(dialog).getByRole("button", {
+      name: "End the run here",
+    });
+    fireEvent.click(end);
+    fireEvent.click(end);
+    expect(
+      await screen.findByRole("heading", { name: "Run ended at 4:23\u00A0am" })
+    ).toBeInTheDocument();
+    // The second tap may land on what the sheet had covered.
+    press("Open the run again");
+    await waitFor(() =>
+      expect(server.marks.map(({ body }) => body.step)).toEqual(["stop", "end"])
     );
   });
 
@@ -638,10 +735,13 @@ describe("two people in two windows of one phone", () => {
   it("shows new work as soon as the browser tells of it", async () => {
     const { work } = await replaced();
     storeForSecond(work, ["later"]);
-    act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: SECOND_WORK }));
+    // The screen is up a moment before it listens, so the browser tells it until then.
+    await waitFor(() => {
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key: SECOND_WORK }));
+      });
+      expect(screen.getByText(RE_SECOND_WAITS)).toBeInTheDocument();
     });
-    expect(screen.getByText(RE_SECOND_WAITS)).toBeInTheDocument();
   });
 });
 
@@ -734,6 +834,47 @@ describe("a rider", () => {
       screen.queryByRole("button", { name: "I am on the bus" })
     ).toBeNull();
     expect(window.localStorage.getItem(STOP_KEY)).toContain("Palm Row");
+  });
+
+  it("does not offer the saved stop once no bus to work calls there", async () => {
+    setTime("04:05");
+    const plan = timetable();
+    const trips = plan.detail.trips.map((trip) => ({
+      ...trip,
+      stops: trip.stops.filter((stop) => stop.stopId !== 4),
+    }));
+    busServer({
+      board: () => board(),
+      timetable: { ...plan, detail: { ...plan.detail, trips } },
+    });
+    chooseStop();
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change my stop" })
+    );
+    expect(await screen.findByLabelText("Find your stop")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use Palm Row" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Coral Bay" }));
+    expect(
+      screen.getByRole("button", { name: "Use Coral Bay" })
+    ).toBeInTheDocument();
+  });
+
+  it("still offers the saved stop while another is searched", async () => {
+    setTime("04:05");
+    busServer({ board: () => board(), timetable: timetable() });
+    chooseStop();
+    render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change my stop" })
+    );
+    fireEvent.change(await screen.findByLabelText("Find your stop"), {
+      target: { value: "coral" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Use Palm Row" })
+    ).toBeInTheDocument();
   });
 
   it("states what a driver marked and checks in", async () => {

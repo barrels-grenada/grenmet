@@ -98,6 +98,7 @@ const COLLECTIONS: CollectionSpec[] = [
         paths: [
           "quickstart",
           "sdks",
+          "taf-checks",
           "messages",
           "conversations",
           "contacts",

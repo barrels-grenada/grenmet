@@ -1,6 +1,6 @@
 "use server";
 
-import type { HandoverCreate } from "@barrelsgd/api-client";
+import type { HandoverCreate, HandoverLine } from "@barrelsgd/api-client";
 import {
   aviationmetAcceptHandover,
   aviationmetCreateHandover,
@@ -8,8 +8,10 @@ import {
 } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/report-error";
+import { SHIFTS } from "@/lib/shift/duties";
 import { signedInClient } from "../_components/home-loaders";
 import { loadOrganisation } from "../_components/shift-loaders";
+import { fillIn } from "./fill-in";
 import { NO_ANSWER } from "./no-answer";
 
 export type Outcome = { error: string } | { ok: true };
@@ -72,6 +74,31 @@ async function send(
   } catch (error) {
     reportError(error, "handover");
     return NO_ANSWER;
+  }
+}
+
+/**
+ * The system's lines for the shift in the form, read again; null when that
+ * failed. The form keeps its shift, so what was typed stays.
+ */
+export async function refill(shift: {
+  code: string;
+  from: string;
+  to: string;
+}): Promise<HandoverLine[] | null> {
+  const setting = SHIFTS.find(({ code }) => code === shift.code);
+  const start = new Date(shift.from);
+  const end = new Date(shift.to);
+  const hours = (end.getTime() - start.getTime()) / 3_600_000;
+  if (!(setting && hours > 0 && hours <= 16)) return null;
+  try {
+    return await fillIn(
+      { end, key: setting.key, start, title: setting.title },
+      new Date()
+    );
+  } catch (error) {
+    reportError(error, "handover");
+    return null;
   }
 }
 

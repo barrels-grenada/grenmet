@@ -131972,6 +131972,7 @@
             "required": true,
             "schema": {
               "type": "string",
+              "pattern": "^avh_[0-9a-f]{16}$",
               "title": "Handover Id"
             }
           },
@@ -132078,6 +132079,7 @@
             "required": true,
             "schema": {
               "type": "string",
+              "pattern": "^avh_[0-9a-f]{16}$",
               "title": "Handover Id"
             }
           },

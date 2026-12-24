@@ -8,7 +8,7 @@ accepted; the API never edits or deletes one.
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -31,6 +31,7 @@ Reader = Annotated[
     OrgContext, Depends(require_org_permission("aviationmet.handovers.read"))
 ]
 Writer = Annotated[OrgContext, Depends(require_org_permission(WRITE_KEY))]
+HandoverId = Annotated[str, Path(pattern=r"^avh_[0-9a-f]{16}$")]
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
 
@@ -99,7 +100,9 @@ async def list_handovers(
     operation_id="aviationmetGetHandover",
     responses=READ_ERRORS,
 )
-async def get_handover(*, session: SessionDep, org: Reader, handover_id: str) -> Any:
+async def get_handover(
+    *, session: SessionDep, org: Reader, handover_id: HandoverId
+) -> Any:
     return await service.get_handover(
         session,
         organisation_id=org.organisation_id,
@@ -120,7 +123,11 @@ async def get_handover(*, session: SessionDep, org: Reader, handover_id: str) ->
     responses=WRITE_ERRORS,
 )
 async def accept_handover(
-    *, session: SessionDep, org: Writer, handover_id: str, payload: HandoverAccept
+    *,
+    session: SessionDep,
+    org: Writer,
+    handover_id: HandoverId,
+    payload: HandoverAccept,
 ) -> Any:
     accepted = await service.accept_handover(
         session,

@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
   create: vi.fn(),
+  fillIn: vi.fn(),
   organisation: vi.fn(),
   report: vi.fn(),
   revalidate: vi.fn(),
@@ -21,7 +22,9 @@ vi.mock("../_components/shift-loaders", () => ({
   loadOrganisation: mocks.organisation,
 }));
 
-import { acceptHandover, writeHandover } from "./actions";
+vi.mock("./fill-in", () => ({ fillIn: mocks.fillIn }));
+
+import { acceptHandover, refill, writeHandover } from "./actions";
 import { NO_ANSWER } from "./no-answer";
 
 const DRAFT = {
@@ -86,4 +89,22 @@ it("gives the API's reason, and says so when there was no answer", async () => {
   mocks.accept.mockResolvedValue({ response: { status: 503 } });
   expect(await acceptHandover("avh_1", "")).toEqual(NO_ANSWER);
   expect(mocks.report).toHaveBeenCalledOnce();
+});
+
+it("reads the lines of the form's own shift again", async () => {
+  mocks.fillIn.mockResolvedValue([]);
+  const shift = {
+    code: "M",
+    from: "2026-12-24T09:30:00Z",
+    to: "2026-12-24T18:00:00Z",
+  };
+  expect(await refill(shift)).toEqual([]);
+  expect(mocks.fillIn).toHaveBeenCalledWith(
+    expect.objectContaining({ key: "morning", start: new Date(shift.from) }),
+    expect.any(Date)
+  );
+  expect(await refill({ ...shift, code: "X" })).toBeNull();
+  expect(await refill({ ...shift, to: "never" })).toBeNull();
+  mocks.fillIn.mockRejectedValue(new Error("down"));
+  expect(await refill(shift)).toBeNull();
 });

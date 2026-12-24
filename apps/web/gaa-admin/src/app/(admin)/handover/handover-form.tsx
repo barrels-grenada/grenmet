@@ -21,11 +21,10 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { HEADINGS } from "@/lib/shift/handover";
-import { writeHandover } from "./actions";
+import { refill, writeHandover } from "./actions";
 import { FilledLines, ItemText } from "./handover-view";
 import { NO_ANSWER } from "./no-answer";
 
@@ -34,8 +33,6 @@ export interface HandoverFormProps {
   carried: HandoverItem[];
   /** True to replace the newest handover instead of following it. */
   correction: boolean;
-  /** When the lines were filled in; null when they are not filled in again. */
-  filledAt: string | null;
   lines: HandoverLine[];
   notes: HandoverNote[];
   previousId: string | null;
@@ -69,6 +66,10 @@ const LISTS: Record<
 
 /** Older lines are filled in again before anybody signs them. */
 const FRESH_MS = 10 * 60_000;
+const REFILLED =
+  "The filled-in lines were more than ten minutes old, so they were filled in again. Look through them, then sign.";
+const NOT_REFILLED =
+  "The filled-in lines are more than ten minutes old and could not be filled in again. Your text is still here. Try again.";
 
 /**
  * The outgoing person's part. The system's lines are shown and cannot be
@@ -77,13 +78,15 @@ const FRESH_MS = 10 * 60_000;
 export function HandoverForm({
   carried,
   correction,
-  filledAt,
-  lines,
+  lines: filled,
   notes: written,
   previousId,
   shift,
 }: HandoverFormProps) {
   const router = useRouter();
+  const [lines, setLines] = useState(filled);
+  // By this computer's clock alone: it may differ from the server's.
+  const [readAt, setReadAt] = useState(() => Date.now());
   const [notes, setNotes] = useState<Partial<Record<HandoverHeading, string>>>(
     () => Object.fromEntries(written.map((note) => [note.heading, note.text]))
   );
@@ -139,16 +142,15 @@ export function HandoverForm({
       setError("Fill in each new fault and action, or remove it.");
       return;
     }
-    if (filledAt && Date.now() - Date.parse(filledAt) > FRESH_MS) {
-      setError(
-        "The filled-in lines were more than ten minutes old, so they are being filled in again. Look through them, then sign."
-      );
-      // The same shift, so that the form and what was typed stay.
-      start(() => {
-        router.replace(
-          `/handover?shift=${encodeURIComponent(shift.from)}` as Route
-        );
-        router.refresh();
+    // A correction keeps the lines as they were signed.
+    if (!correction && Date.now() - readAt > FRESH_MS) {
+      start(async () => {
+        const fresh = await refill(shift).catch(() => null);
+        if (fresh) {
+          setLines(fresh);
+          setReadAt(Date.now());
+        }
+        setError(fresh ? REFILLED : NOT_REFILLED);
       });
       return;
     }

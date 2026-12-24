@@ -12,7 +12,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 /**
  * Handover Id
  */
-export const aviationmetAcceptHandoverPathHandoverIdSchema = z.string();
+export const aviationmetAcceptHandoverPathHandoverIdSchema = z
+  .string()
+  .regex(/^avh_[0-9a-f]{16}$/);
 
 /**
  * X-Barrels-Organisation

@@ -1,36 +1,26 @@
 import type { HandoverPage, HandoverPublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
-import type { HandoverSources } from "@/lib/shift/handover";
 import {
   carriedItems,
-  handoverLines,
   shiftCode,
   shiftsToHandOver,
 } from "@/lib/shift/handover";
-import type { Reading, ShiftWindow } from "@/lib/shift/shift-status";
+import type { ShiftWindow } from "@/lib/shift/shift-status";
 import {
-  daysToRead,
   grenadaClock,
   shiftHours,
-  shiftStatus,
   shiftsAround,
 } from "@/lib/shift/shift-status";
-import { linesOf, startText } from "../_components/alerts-panel";
-import { loadAlerts, loadLatestMetar } from "../_components/home-loaders";
-import { pickLatestMetar } from "../_components/latest-metar";
-import { AERODROME } from "../_components/next-issues";
 import { Panel, PanelEmpty, PanelUnavailable } from "../_components/panel";
 import {
-  loadAerodromeWarnings,
   loadHandovers,
   loadShiftCatalogue,
-  loadShiftRecords,
 } from "../_components/shift-loaders";
 import { AcceptForm } from "./accept-form";
+import { fillIn } from "./fill-in";
 import type { HandoverFormProps } from "./handover-form";
 import { HandoverForm } from "./handover-form";
 import { HandoverView, when } from "./handover-view";
@@ -49,47 +39,6 @@ interface Search {
   shift?: string | string[];
 }
 
-/** The public warnings as sentences: headline, level and what is to come. */
-async function readAlerts(now: Date): Promise<Reading<string[]>> {
-  const alerts = await loadAlerts();
-  if (!alerts.ok) {
-    return { message: "The public warnings could not be read.", ok: false };
-  }
-  return {
-    data: linesOf(alerts.data.data, now.getTime()).map((line) =>
-      [
-        line.info?.headline ?? line.alert.identifier,
-        line.info?.severity,
-        startText(line),
-      ]
-        .filter(Boolean)
-        .join(". ")
-    ),
-    ok: true,
-  };
-}
-
-async function readMetar(now: Date): Promise<HandoverSources["metar"]> {
-  const rows = await loadLatestMetar();
-  return rows.ok
-    ? { data: pickLatestMetar(rows.data, AERODROME, now), ok: true }
-    : rows;
-}
-
-async function fillIn(shift: ShiftWindow, now: Date) {
-  const [records, alerts, aerodromeWarnings, metar] = await Promise.all([
-    loadShiftRecords(daysToRead([shift])),
-    readAlerts(now),
-    loadAerodromeWarnings(),
-    readMetar(now),
-  ]);
-  return handoverLines(
-    shiftStatus(shift, records, now),
-    { aerodromeWarnings, alerts, metar, records },
-    now
-  );
-}
-
 const heading = (title: string, from: string, to: string) =>
   `${title}, ${when(from)} to ${grenadaClock(new Date(to))}`;
 
@@ -104,7 +53,6 @@ async function formOf(
     return {
       carried: carriedItems(newest, true),
       correction: true,
-      filledAt: null,
       lines: newest.lines,
       notes: newest.notes,
       previousId: newest.id,
@@ -120,7 +68,6 @@ async function formOf(
   return {
     carried: carriedItems(newest, false),
     correction: false,
-    filledAt: now.toISOString(),
     lines: await fillIn(shift, now),
     notes: [],
     previousId: newest?.id ?? null,
@@ -154,7 +101,7 @@ function NewestPanel({
         <HandoverView handover={newest} />
         {canWrite && newest.created_by_me ? (
           <Button
-            render={<Link href="/handover?correct=1" />}
+            render={<a href="/handover?correct=1" />}
             size="sm"
             variant="outline"
           >
@@ -211,20 +158,23 @@ function Earlier({
   );
 }
 
-/** The other shifts that still have no handover, for a writer who means one. */
+/**
+ * The other shifts that still have no handover, for a writer who means one.
+ * Plain links: the browser then asks before it drops what was typed.
+ */
 function OtherShifts({ shifts }: { shifts: readonly ShiftWindow[] }) {
   if (shifts.length === 0) return null;
   return (
     <p className="text-muted-foreground mb-4 text-sm">
       Another shift?{" "}
       {shifts.map((shift) => (
-        <Link
+        <a
           className="text-foreground mr-3 underline underline-offset-4"
           href={`/handover?shift=${encodeURIComponent(shift.start.toISOString())}`}
           key={shift.start.toISOString()}
         >
           {shift.title}, {when(shift.start.toISOString())}
-        </Link>
+        </a>
       ))}
     </p>
   );

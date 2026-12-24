@@ -11,15 +11,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
   handovers: vi.fn(),
-  refresh: vi.fn(),
+  refill: vi.fn(),
   replace: vi.fn(),
   write: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: mocks.refresh, replace: mocks.replace }),
+  useRouter: () => ({ replace: mocks.replace }),
 }));
 vi.mock("./actions", () => ({
   acceptHandover: mocks.accept,
+  refill: mocks.refill,
   writeHandover: mocks.write,
 }));
 vi.mock("../_components/home-loaders", () => ({
@@ -48,7 +50,8 @@ const HAND_OVER = /^Hand over: Evening shift/u;
 const HAND_OVER_MORNING = /^Hand over: Morning shift/u;
 const EVENING_LINK = /^Evening shift/u;
 const DROPPED = /^The connection dropped/u;
-const OLD_LINES = /more than ten minutes old/u;
+const OLD_LINES = /so they were filled in again/u;
+const NOT_READ = /could not be filled in again/u;
 const CHOOSE = /Choose open or closed/u;
 const STILL_OPEN = /^Is it still open/u;
 const WRONG = /^What is wrong/u;
@@ -190,12 +193,27 @@ it("keeps what was typed when the connection drops", async () => {
 
 it("fills in old lines again before anybody signs them", async () => {
   mocks.handovers.mockResolvedValue(pageOf([]));
+  const fresh = { heading: "warnings", source: "Public warnings", text: "New" };
+  mocks.refill.mockResolvedValueOnce(null).mockResolvedValue([fresh]);
   await open();
+  const note = screen.getByLabelText<HTMLTextAreaElement>(WEATHER);
+  fireEvent.change(note, { target: { value: "Showers" } });
   vi.setSystemTime(new Date("2026-12-24T19:45:00Z"));
-  fireEvent.click(screen.getByRole("button", { name: SIGN }));
-  expect(screen.getByText(OLD_LINES)).toBeTruthy();
-  await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+  const sign = () =>
+    fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  sign();
+  expect(await screen.findByText(NOT_READ)).toBeTruthy();
+  sign();
+  expect(await screen.findByText(OLD_LINES)).toBeTruthy();
+  expect(screen.getByText("New")).toBeTruthy();
+  expect(note.value).toBe("Showers");
   expect(mocks.write).not.toHaveBeenCalled();
+  sign();
+  await waitFor(() =>
+    expect(mocks.write).toHaveBeenCalledWith(
+      expect.objectContaining({ lines: [fresh] })
+    )
+  );
 });
 
 it("hands over another shift when the writer chooses it", async () => {

@@ -116,6 +116,9 @@ async def test_only_met_office_roles_read_it(
     assert page.json()["can_write"] is True
     assert [row["id"] for row in page.json()["data"]] == [made["id"]]
 
+    odd = await async_client.get(f"{HANDOVERS}/%00", headers=world.h(observer))
+    assert odd.status_code == 422, odd.text
+
     outsider = await make_user(db_async)
     org = await make_org(
         db_async,

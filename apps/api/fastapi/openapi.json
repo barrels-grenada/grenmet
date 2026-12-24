@@ -175929,6 +175929,10 @@
           "grantable": {
             "type": "boolean",
             "title": "Grantable"
+          },
+          "needs_two_step": {
+            "type": "boolean",
+            "title": "Needs Two Step"
           }
         },
         "type": "object",
@@ -175938,7 +175942,8 @@
           "description",
           "product",
           "permissions",
-          "grantable"
+          "grantable",
+          "needs_two_step"
         ],
         "title": "RoleBundlePublic",
         "description": "A role bundle an organisation may hand out (entitled products only)."

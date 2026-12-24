@@ -59,8 +59,15 @@ export interface WorkStore<P> {
 
 export interface WorkOutboxOptions<P> {
   isOnline?: () => boolean;
+  /**
+   * Names one person's queue in one app. Windows that give the same name send one at a
+   * time (Web Locks), so a job of several steps is not begun twice.
+   */
+  lockName?: string;
   newKey?: () => string;
   now?: () => Date;
+  /** Told of jobs dropped for their age, as they go, so the host can say so. */
+  onExpired?: (jobs: readonly WorkJob<P>[]) => void;
   /** The signed-in person's opaque server user id. Make a new outbox for each sign-in. */
   ownerId: string;
   /** Sends one job. A throw counts as `retry`. */
@@ -69,8 +76,13 @@ export interface WorkOutboxOptions<P> {
 }
 
 export interface WorkOutbox<P> {
-  /** Drops this person's queue. Hosts call it on sign-out. */
+  /** Drops this person's queue, whatever is in it, and closes the outbox. */
   clear: () => void;
+  /**
+   * Stops the outbox and keeps what is stored: nothing more is sent or added. For a
+   * host that deletes only the jobs it has named to the person.
+   */
+  close: () => void;
   /** Removes a refused job the person has read. */
   dismiss: (key: string) => void;
   /**
@@ -80,13 +92,18 @@ export interface WorkOutbox<P> {
   enqueue: (kind: string, payload: P, key?: string) => Promise<WorkJob<P>>;
   /** Sends every pending job in order. Concurrent calls share one run. */
   flush: () => Promise<void>;
-  /** True once `clear()` ran: nothing more is written, so a late `enqueue` is dropped. */
+  /** True once `clear()` or `close()` ran: nothing more is written, so a late `enqueue` is dropped. */
   isClosed: () => boolean;
+  /** The jobs as of the last change this outbox made, for a screen. */
   list: () => WorkJob<P>[];
+  /** Drops what has expired and reads the store again, without sending. */
+  refresh: () => void;
   /** Replays on the `online` event. Returns the stop function. */
   start: (
     target?: Pick<Window, "addEventListener" | "removeEventListener">
   ) => () => void;
+  /** The jobs as they are kept now, also where the phone could not store them. */
+  stored: () => WorkJob<P>[];
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -172,6 +189,22 @@ function isJob<P>(
   );
 }
 
+/** Runs `task` once no other window holds `name`; at once where Web Locks are missing. */
+async function inTurn(
+  name: string | undefined,
+  task: () => Promise<void>
+): Promise<void> {
+  const locks =
+    typeof navigator === "undefined"
+      ? undefined
+      : (navigator as { locks?: LockManager }).locks;
+  if (name === undefined || !locks) {
+    await task();
+    return;
+  }
+  await locks.request(name, task);
+}
+
 export function createWorkOutbox<P>(
   options: WorkOutboxOptions<P>
 ): WorkOutbox<P> {
@@ -222,7 +255,10 @@ export function createWorkOutbox<P>(
     wake = { at, timer };
   }
 
-  const expired = (job: WorkJob<P>) => isWorkJobExpired(job, now());
+  /** The job whose answer is on the way: it is not dropped before that has come. */
+  let sending: string | null = null;
+  const expired = (job: WorkJob<P>) =>
+    job.key !== sending && isWorkJobExpired(job, now());
 
   function fresh(): WorkJob<P>[] {
     return options.store
@@ -232,9 +268,18 @@ export function createWorkOutbox<P>(
 
   let jobs = fresh();
 
+  const tooOld = () =>
+    options.store
+      .load()
+      .filter((job) => job.ownerId === ownerId && expired(job));
+
   function commit(change: (current: WorkJob<P>[]) => WorkJob<P>[]): void {
+    const dropped = tooOld();
     jobs = change(fresh());
     options.store.save(jobs);
+    if (dropped.length > 0) {
+      options.onExpired?.(dropped);
+    }
     for (const listener of listeners) {
       listener();
     }
@@ -246,13 +291,20 @@ export function createWorkOutbox<P>(
     if (job?.status !== "pending") {
       return true;
     }
-    let result: WorkResult<P>;
+    sending = key;
     try {
-      result = await options.send(job);
+      return settle(key, await options.send(job));
     } catch {
       return false;
+    } finally {
+      sending = null;
     }
+  }
+
+  /** Records what the server said about a job. Returns false when the run must stop. */
+  function settle(key: string, result: WorkResult<P>): boolean {
     if (result.outcome === "retry" || result.outcome === "skip") {
+      sending = null; // Undecided: its age counts again.
       const { payload } = result;
       if (result.retryAfterMs !== undefined) {
         wakeIn(result.retryAfterMs);
@@ -280,7 +332,7 @@ export function createWorkOutbox<P>(
   async function run(): Promise<boolean> {
     let progressed = false;
     const current = fresh();
-    if (current.length !== jobs.length) {
+    if (current.length !== jobs.length || tooOld().length > 0) {
       // Expired jobs are gone from the screen as well as from the queue.
       commit((cur) => cur);
     }
@@ -306,11 +358,17 @@ export function createWorkOutbox<P>(
     if (running) {
       rerun = true;
     } else {
-      running = drain().finally(() => {
+      running = inTurn(options.lockName, drain).finally(() => {
         running = null;
       });
     }
     return running;
+  }
+
+  function close(): void {
+    stopped = true;
+    closed = true;
+    cancelWake();
   }
 
   return {
@@ -324,7 +382,7 @@ export function createWorkOutbox<P>(
         storedAt: now().toISOString(),
       };
       if (closed) {
-        // Cleared while this call was in flight (sign-out): write nothing.
+        // Closed while this call was in flight (sign-out): write nothing.
         return job;
       }
       commit((cur) => [...cur, job]);
@@ -335,18 +393,23 @@ export function createWorkOutbox<P>(
     },
     flush,
     list: () => jobs,
+    stored: fresh,
     dismiss(key) {
       commit((cur) =>
         cur.filter((j) => !(j.key === key && j.status === "rejected"))
       );
     },
     isClosed: () => closed,
+    refresh() {
+      if (!closed && (tooOld().length > 0 || fresh().length !== jobs.length)) {
+        commit((cur) => cur);
+      }
+    },
     clear() {
-      stopped = true;
-      closed = true;
-      cancelWake();
+      close();
       commit(() => []);
     },
+    close,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

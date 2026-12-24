@@ -43,6 +43,11 @@ function clearOthersPunches(personId: string): void {
 }
 
 /**
+ * Nothing in this app can fill this queue: the shared Me tab only asks for an outbox,
+ * and its clock-in is hidden here (`clock={false}`). So the wipes below take nothing a
+ * person made, and need no count on a screen (`deleteJobs` is the rule for work). Give
+ * them one before clock-in is shown.
+ *
  * The signed-in person's punch outbox, made once above the tabs so queued
  * punches replay on `online` whichever tab is open. It is wiped when the
  * session ends by itself and when a different person signs in. Sign-out wipes

@@ -433,6 +433,7 @@ async def create_incident(
         title=_text(payload.title, "An incident needs a title"),
         summary=payload.summary,
         location=payload.location,
+        airport=payload.airport,
         occurred_at=occurred_at,
         exercise=payload.exercise,
         status=IncidentStatus.DRAFT.value,
@@ -475,6 +476,8 @@ async def update_incident(
         incident.immediate_causes = payload.immediate_causes
     if "recurrence" in sent:
         incident.recurrence = payload.recurrence.value if payload.recurrence else None
+    if "airport" in sent:
+        incident.airport = payload.airport
     location_changed = False
     if "location" in sent:
         location_changed = payload.location != incident.location

@@ -1,10 +1,11 @@
 # Airport operations programme
 
 **Status:** Phase 1 in progress. The first API slices of `opslog`, `incidents`
-and `cases` are built (API only, no screens yet; in release tags since v1.11.0
-and v1.12.0); everything else below is planned  
+and `cases` are built (the safety screens are in `apps/web/ops`; the API in release tags
+since v1.11.0 and v1.12.0). Phase 2 starts with the work orders API; the tenancies and
+`fleet` APIs are also built.  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-23
 
 Architecture: ADR-0067.
 
@@ -58,24 +59,26 @@ airport authority is simply the first organisation switched on.
 | Capability | What exists | Module and phase | GAA plan |
 | --- | --- | --- | --- |
 | Operations logbook, shift handover report | `opslog` API: logs, categories, entries, comments, automatic entries, photos, daily summary (#1911, #1924, #1941) | `opslog`, phase 1 | GAA-13 |
+| Daily operations report, action list | `opslog` API and `apps/web/ops`: report of an airport and a day with versions and PDF, open items with an owner and a last day, weekly project notes (#1873) | `opslog`, phase 1 | |
 | Incidents (occurrence, response timeline, checklists, review) | `incidents` API: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
 | Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942); hazard register with classes, reviews, controls and checks, links to cases and overdue lists; report places and a public report form without sign-in, with sorting into cases, incidents or closed (#1878, API only) | `cases` engine, phase 1 | GAA-12 |
-| Work orders, assets, preventive maintenance | nothing | `workorders`, phase 2 | GAA-10 |
-| Inspections (quality, pre-operational, ad hoc) | janitorial plans only | `inspections`, phase 2 | GAA-10 |
+| Work orders, assets, preventive maintenance | [Maintenance API](../api/workorders-reference.md) (#1880) | `workorders`, phase 2 | GAA-10 |
+| Inspections (quality, pre-operational, ad hoc) | `inspections` API: checklists, plans, offline answers, findings (#1881); janitorial plans | `inspections`, phase 2 | GAA-10 |
+| Keys and vehicles | [Key custody, vehicle checks, defects and reminders](../api/fleet-reference.md) (API only) | `fleet`, phase 2 | GAA-10 |
 | QR codes for any record | janitorial area labels | shared helper, phase 2 | — |
 | Configurable forms and permits | HR `workflow` (named approvers) | extend, phase 2 | GAA-16 |
 | Contact groups | `contacts` (no groups) | extend `contacts`, phase 3 | — |
 | Alerts and notifications with replies and text messages | `notifications` (bell, email), `push` | extend, phase 3 | GAA-14 |
 | Bulk email to contact groups | `subscriptions`, newsletter | extend, phase 3 | — |
 | Operations status board | `gmsdash` web app (weather only) | `statusboard`, phase 3 | GAA-13 |
-| Security passes, visitor passes, airside vehicle and driver permits | nothing | `passes`, phase 4 | GAA-15 |
+| Security passes, visitor passes, airside vehicle and driver permits | [Passes API](../api/passes-reference.md): access and visitor passes (#1888); no vehicle or driver permits | `passes`, phase 4 | GAA-15 |
 | Parking permits for non-staff | `hr/parking` (staff) | extend, phase 4 | GAA-04 |
-| Training matrix by position, read-and-sign | `hr/training` | extend, phase 4 | GAA-11 |
+| Training matrix by position, read-and-sign | `hr/training`, `hr/read_sign` | built except training sessions (#1890) | GAA-11 |
 | Staff documents and announcements | `hr`, account app | extend, phase 4 | GAA-19 |
 | Persons-of-interest list | nothing | phase 4, owner privacy decision first | — |
-| Lost and found, passenger feedback, noise complaints, assistance requests, camera footage requests, prior-permission requests, surveys | `feedback` (page votes only) | `requests`, phase 5 | GAA-16, GAA-18 |
-| Purchase orders | `stores` requisitions | extend, phase 5 | GAA-07, GAA-08 |
-| Tenant leases, insurance expiry | nothing | `tenancies`, phase 6 | GAA-16 |
+| Lost and found, passenger feedback, noise complaints, assistance requests, camera footage requests, prior-permission requests, surveys | `requests` API: lost property with found items, assistance, feedback, filming, late opening and cold storage, with forms on the public site (#1892); no staff screens, noise, footage or survey forms yet | `requests`, phase 5 | GAA-16, GAA-18 |
+| Purchase orders | `stores` requisitions; budget item requests built on `stores` (API only, #1894) | extend, phase 5: purchase orders themselves are not built, nor is a link from a budget request to one | GAA-07, GAA-08 |
+| Tenant leases, insurance expiry | [Tenancies API](../api/tenancies-reference.md) with handovers and inventory (#1898) | `tenancies`, phase 6 | GAA-16 |
 | NOTAM requests (notices to airmen) | nothing | phase 6 | — |
 | Wildlife observations and strikes | nothing | phase 6 | GAA-12 |
 | Runway condition reports (ICAO Global Reporting Format) | nothing | phase 6 | — |
@@ -180,7 +183,12 @@ One engine, several programmes, each its own entitlement and permissions.
   matrix and read-and-sign documents.
 - **Phase 5, public requests:** one `requests` domain for lost and found,
   passenger feedback, noise complaints, assistance, footage and
-  prior-permission requests, and surveys; purchase orders on stores.
+  prior-permission requests, and surveys; purchase orders on stores. Built so
+  far (API only, #1894): budget item requests, a department's ask to spend
+  from its budget, approved in three steps and then taken over by the accounts
+  office. Not built: purchase orders, quotations and other attachments, a link
+  from a request to a purchase order or to stock, an amount below which a step
+  is left out, and a budget table to check the budgeted amount against.
 - **Phase 6, aviation and governance:** NOTAM requests, wildlife records,
   runway condition reports, tenant leases, board portal, data export,
   Microsoft sign-in.

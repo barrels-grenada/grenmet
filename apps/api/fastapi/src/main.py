@@ -135,8 +135,28 @@ SHOW_DOCS_ENVIRONMENTS = ("local", "staging")
 
 OPENAPI_TAGS = [
     {
+        "name": "fleet",
+        "description": "Organisation keys, vehicle checks and repairs.",
+    },
+    {
         "name": "cases",
         "description": "Case engine (safety management first): cases, the ICAO Doc 9859 risk grid, risk assessments and corrective actions for an organisation, one programme per path and product (ADR-0069).",
+    },
+    {
+        "name": "workorders",
+        "description": "Organisation work orders, assets and preventive maintenance.",
+    },
+    {
+        "name": "inspections",
+        "description": "Inspections: checklist templates, plans, inspections made offline on a phone and findings for an organisation (inspections entitlement, organisation-bound keys).",
+    },
+    {
+        "name": "tenancies",
+        "description": "Airport units, tenants, tenancy agreements and handovers for explicitly assigned members.",
+    },
+    {
+        "name": "requests",
+        "description": "Public requests: typed forms on an organisation's site, a state lookup, and the staff inbox with found items (requests entitlement, organisation-bound keys).",
     },
     {
         "name": "incidents",
@@ -149,6 +169,10 @@ OPENAPI_TAGS = [
     {
         "name": "forecast-verification",
         "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key).",
+    },
+    {
+        "name": "passes",
+        "description": "Organisation access passes, visitor returns and security desk checks.",
     },
     {
         "name": "opslog",

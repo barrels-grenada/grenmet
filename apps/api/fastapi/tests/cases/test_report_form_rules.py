@@ -479,6 +479,31 @@ async def test_removal_clears_the_copy_in_the_case_when_it_is_still_what_sorting
     )
 
 
+async def test_a_page_read_before_the_removal_cannot_write_the_text_back(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew, report, made = await sorted_into_case(async_client, db_async)
+    owner = crew.h(crew.owner)
+    route = f"{API}/cases/{made['case_id']}"
+    seen = (await async_client.get(route, headers=owner)).json()
+    done = await async_client.post(
+        f"{REPORTS}/{report}/erase", headers=owner, json={"reason": "asked"}
+    )
+    assert done.json()["case_text_removed"] is True
+    stale = {
+        "description": seen["description"],
+        "location": seen["location"],
+        "expected_updated_at": seen["updated_at"],
+    }
+    refused = await async_client.patch(route, headers=owner, json=stale)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["updated_at"] > seen["updated_at"]
+    assert await case_text(async_client, crew, made["case_id"]) == (
+        "The content of the report was removed.",
+        "Gate 1",
+    )
+
+
 async def test_removal_keeps_text_staff_changed_and_says_so(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

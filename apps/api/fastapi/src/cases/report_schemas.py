@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import Field, field_validator
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 #: The largest photo a report may carry: the storage limit of its purpose (a test holds
 #: the two together).
@@ -26,7 +26,7 @@ class ReportSettingsPublic(BaseModel):
     updated_at: UtcDateTime | None
 
 
-class ReportSettingsUpdate(BaseModel):
+class ReportSettingsUpdate(TextInput):
     #: May people report through a place's address without signing in at all.
     allow_public: bool
     #: May they stay anonymous. When not, a name and a contact are required.
@@ -36,11 +36,11 @@ class ReportSettingsUpdate(BaseModel):
     contact_kept_months: int | None = Field(default=None, ge=1, le=60)
 
 
-class ReportPlaceCreate(BaseModel):
+class ReportPlaceCreate(TextInput):
     name: str = Field(min_length=1, max_length=120)
 
 
-class ReportPlaceUpdate(BaseModel):
+class ReportPlaceUpdate(TextInput):
     """Only the fields sent change. A place that is switched off answers like one that
     does not exist."""
 
@@ -173,7 +173,7 @@ class ReportOutcome(StrEnum):
     CLOSE = "close"
 
 
-class ReportSort(BaseModel):
+class ReportSort(TextInput):
     """Sort one report. ``case`` needs ``title``; ``incident`` needs ``incident_id``
     (an incident the sorter may see); ``close`` needs ``reason``."""
 
@@ -216,7 +216,7 @@ class ReportPage(BaseModel):
     total_pages: int
 
 
-class ReportErase(BaseModel):
+class ReportErase(TextInput):
     """Remove the whole content of one report (words, place detail, name, contact,
     photo). The reason is kept in the trail; the content is not."""
 

@@ -320,6 +320,13 @@ class CaseAction(Base):
     status: Mapped[str] = mapped_column(String(10), default=CaseActionStatus.OPEN.value)
     progress_note: Mapped[str | None] = mapped_column(String(2000))
     done_at: Mapped[datetime | None]
+    #: Who marked it done; empty while open, and on rows done before this column.
+    done_by: Mapped[uuid.UUID | None]
+    #: Everyone who ever marked it done or owned it then (strings of user ids). It
+    #: survives opening again: none of them may check the action.
+    doer_ids: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )
     verified_by: Mapped[uuid.UUID | None]
     verified_at: Mapped[datetime | None]
     created_by: Mapped[uuid.UUID]

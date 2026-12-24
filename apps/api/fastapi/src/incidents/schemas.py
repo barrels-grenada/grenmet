@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import EmailStr, Field, StringConstraints
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 from .models import (
     IncidentAffiliation,
@@ -83,6 +83,11 @@ class IncidentCreate(BaseModel):
     category_id: str | None = Field(default=None, max_length=100)
     summary: str | None = Field(default=None, max_length=10000)
     location: str | None = Field(default=None, max_length=200)
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator of the airport it happened at.",
+    )
     exercise: bool = False
     kind: IncidentKind | None = None
     severity: IncidentSeverity | None = None
@@ -103,6 +108,11 @@ class IncidentUpdate(BaseModel):
     severity: IncidentSeverity | None = None
     immediate_causes: str | None = Field(default=None, max_length=5000)
     recurrence: IncidentRecurrence | None = None
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator of the airport it happened at.",
+    )
 
 
 class IncidentWeather(BaseModel):
@@ -134,6 +144,7 @@ class IncidentPublic(BaseModel):
     title: str
     summary: str | None
     location: str | None
+    airport: str | None = None
     occurred_at: UtcDateTime
     exercise: bool
     status: IncidentStatus
@@ -210,7 +221,7 @@ class IncidentNotePublic(BaseModel):
     kind: IncidentNoteKind = IncidentNoteKind.NOTE
 
 
-class IncidentCommentCreate(BaseModel):
+class IncidentCommentCreate(TextInput):
     """A comment of the department or of the safety office (never private). The latest
     one stands on the report, so a comment of spaces only is refused."""
 

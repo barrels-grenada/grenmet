@@ -25,7 +25,6 @@ from src import outbox
 from src.auth.models import User
 from src.notifications import service as notification_service
 from src.organisations import grants
-from src.organisations.models import Membership, MembershipStatus
 
 from .hazard_models import PublicReport, ReportPlace, ReportStatus
 from .models import Programme
@@ -100,21 +99,15 @@ async def _rank(session: AsyncSession, report: PublicReport) -> int:
 async def _sorters(
     session: AsyncSession, organisation_id: str, programme: str
 ) -> set[uuid.UUID]:
-    memberships = await session.scalars(
-        select(Membership)
-        .join(User, User.id == Membership.user_id)
-        .where(
-            Membership.organisation_id == organisation_id,
-            Membership.status == MembershipStatus.ACTIVE.value,
-            User.is_active.is_(True),
-        )
+    held = await grants.holders(
+        session,
+        organisation_id=organisation_id,
+        permission_keys={f"{programme}.{SORT_KEY_SUFFIX}"},
     )
-    key = f"{programme}.{SORT_KEY_SUFFIX}"
-    return {
-        m.user_id
-        for m in memberships.all()
-        if await grants.has_org_permission(session, membership=m, permission_key=key)
-    }
+    active = await session.scalars(
+        select(User.id).where(User.id.in_(held), User.is_active.is_(True))
+    )
+    return set(active.all())
 
 
 def _hour_start(moment: datetime) -> str:

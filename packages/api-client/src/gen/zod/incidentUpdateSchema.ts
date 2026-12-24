@@ -45,4 +45,11 @@ export const incidentUpdateSchema = z.object({
   recurrence: z
     .union([incidentRecurrenceSchema, z.null().nullable()])
     .optional(),
+  /**
+   * Airport
+   * ICAO location indicator of the airport it happened at.
+   */
+  airport: z
+    .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+    .optional(),
 });

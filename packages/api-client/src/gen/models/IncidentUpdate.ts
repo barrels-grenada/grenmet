@@ -21,4 +21,8 @@ export type IncidentUpdate = {
   severity?: IncidentSeverity | null;
   immediate_causes?: string | null;
   recurrence?: IncidentRecurrence | null;
+  /**
+   * @description ICAO location indicator of the airport it happened at.
+   */
+  airport?: string | null;
 };

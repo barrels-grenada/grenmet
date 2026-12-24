@@ -14,7 +14,9 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { casesListCases } from "../clients/casesListCases.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseOrder } from "../models/CaseOrder.js";
 import type { CasePage } from "../models/CasePage.js";
+import type { CaseRiskFilter } from "../models/CaseRiskFilter.js";
 import type { CaseStatus } from "../models/CaseStatus.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -24,8 +26,13 @@ type CasesListCasesOptions = {
     programme: string;
   };
   query?: {
+    source_kind?: string | null;
+    source_id?: string | null;
     status?: CaseStatus | null;
     q?: string | null;
+    open_only?: boolean;
+    risk?: CaseRiskFilter | null;
+    order?: CaseOrder;
     page?: number;
     size?: number;
   };
@@ -82,7 +89,7 @@ export function casesListCasesQueryOptions(
 
 /**
  * `GET /api/v1/cases/org/{programme}/cases`
- * @description Newest first. `q` searches the title and reference.
+ * @description Newest first, or `order=urgent`: late actions first, then the highest risk now, then the oldest. `open_only` leaves closed cases out, `risk` keeps one level (`none`: not rated). `q` searches the title and reference.
  * @summary List cases
  */
 export function useCasesListCases<

@@ -6,7 +6,7 @@ from enum import Enum
 
 from pydantic import Field
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 from .hazard_models import ControlStatus, HazardAssessmentKind, HazardStatus
 from .models import CaseRiskBand, CaseStatus
@@ -14,11 +14,11 @@ from .models import CaseRiskBand, CaseStatus
 # --- classes ------------------------------------------------------------------------
 
 
-class HazardClassCreate(BaseModel):
+class HazardClassCreate(TextInput):
     name: str = Field(min_length=1, max_length=120)
 
 
-class HazardClassUpdate(BaseModel):
+class HazardClassUpdate(TextInput):
     """Only the fields sent change. A retired class (``is_active`` false) stays on the
     hazards that use it but cannot be chosen again."""
 
@@ -41,7 +41,7 @@ class HazardClassPublic(BaseModel):
 # --- risk ---------------------------------------------------------------------------
 
 
-class HazardRiskInput(BaseModel):
+class HazardRiskInput(TextInput):
     """A likelihood and a severity on the organisation's present grid."""
 
     likelihood: int = Field(ge=1, le=9)
@@ -70,7 +70,7 @@ class HazardAssessmentPublic(BaseModel):
 # --- hazards ------------------------------------------------------------------------
 
 
-class HazardCreate(BaseModel):
+class HazardCreate(TextInput):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=10000)
     class_id: str | None = Field(default=None, max_length=100)
@@ -89,7 +89,7 @@ class HazardCreate(BaseModel):
     risk_remark: str | None = Field(default=None, max_length=10000)
 
 
-class HazardUpdate(BaseModel):
+class HazardUpdate(TextInput):
     """Only the fields sent change. A retired hazard is locked until it is reopened."""
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -103,13 +103,13 @@ class HazardUpdate(BaseModel):
     review_date: date | None = None
 
 
-class HazardStatusReason(BaseModel):
+class HazardStatusReason(TextInput):
     """Why a hazard is retired or reopened. Kept on the record and in its history."""
 
     reason: str = Field(min_length=1, max_length=1000)
 
 
-class HazardReviewCreate(BaseModel):
+class HazardReviewCreate(TextInput):
     """A review. Without ``risk`` it copies the latest assessment forward (rated again on
     the present grid); with ``risk`` it takes the new values."""
 
@@ -186,7 +186,7 @@ class HazardControlPublic(BaseModel):
     updated_at: UtcDateTime
 
 
-class HazardControlCreate(BaseModel):
+class HazardControlCreate(TextInput):
     description: str = Field(min_length=1, max_length=2000)
     owner_user_id: uuid.UUID
     next_check_date: date
@@ -196,7 +196,7 @@ class HazardControlCreate(BaseModel):
     taken_by: str | None = Field(default=None, max_length=120)
 
 
-class HazardControlUpdate(BaseModel):
+class HazardControlUpdate(TextInput):
     """Only the fields sent change. An ended control is locked. ``taken_on`` and
     ``taken_by`` are both set or both null after the change."""
 
@@ -207,11 +207,11 @@ class HazardControlUpdate(BaseModel):
     taken_by: str | None = Field(default=None, max_length=120)
 
 
-class HazardControlEnd(BaseModel):
+class HazardControlEnd(TextInput):
     reason: str = Field(min_length=1, max_length=1000)
 
 
-class HazardControlCheckCreate(BaseModel):
+class HazardControlCheckCreate(TextInput):
     effective: bool
     remark: str | None = Field(default=None, max_length=2000)
     next_check_date: date
@@ -249,7 +249,7 @@ class HazardDetail(HazardPublic):
 # --- links and overdue --------------------------------------------------------------
 
 
-class HazardCaseLinkCreate(BaseModel):
+class HazardCaseLinkCreate(TextInput):
     case_id: str = Field(min_length=1, max_length=100)
 
 

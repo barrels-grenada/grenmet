@@ -35,13 +35,15 @@ answers 422.
 import functools
 import logging
 import uuid
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
+import anyio.to_thread
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -51,7 +53,7 @@ from src.db_io import end_transaction
 from src.exceptions import AppException, NotFoundError
 from src.organisations import entitlements, grants
 from src.organisations import service as org_service
-from src.storage import budget, image_metadata, transitions
+from src.storage import budget, holds, image_metadata, transitions
 from src.storage import service as storage
 from src.storage.dependencies import UploadContext
 from src.storage.models import OrgUpload, UploadStatus
@@ -108,6 +110,7 @@ class Purpose:
     #: since lost the key (or never had it) could still fetch a file whose id they
     #: once saw. ``None`` keeps the organisation-member rule (Events and Bookings).
     read_key: str | None = None
+    write_key: str | None = None
     #: Sign-in apps (``auth.apps`` keys) whose app-scoped tokens may also upload this
     #: purpose, for a product whose phone app signs in under its own key: the cleaner
     #: signs in to ``janitor`` and uploads for the ``janitorial`` product. Empty means
@@ -156,6 +159,23 @@ PURPOSES: dict[str, Purpose] = {
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="opslog.entries.read",
     ),
+    "workorder-photo": Purpose(
+        app="workorders",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="workorders.orders.read",
+    ),
+    "tenancy-document": Purpose(
+        app="tenancies",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="tenancies.documents.read",
+        write_key="tenancies.documents.attach",
+    ),
     "incident-photo": Purpose(
         app="incidents",
         max_bytes=10 * 1024 * 1024,
@@ -174,6 +194,14 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="safety.reports.read",
+    ),
+    "inspection-photo": Purpose(
+        app="inspections",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="inspections.findings.read",
     ),
     # Janitor photo proof (#2892): a cleaner's photo belongs to the contractor's
     # organisation, which must hold the janitorial product. Private, metadata stripped.
@@ -223,15 +251,28 @@ class UploadAppError(AppException):
         )
 
 
+class UploadPermissionError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "You may not add this kind of file. Ask the person who manages your organisation's roles",
+            status.HTTP_403_FORBIDDEN,
+        )
+
+
 def _require_configured() -> None:
     if not storage.storage_service.is_configured:
         raise UploadsNotConfiguredError()
 
 
 def object_key(
-    organisation_id: str, app: str, purpose: str, ext: str
+    organisation_id: str,
+    app: str,
+    purpose: str,
+    ext: str,
+    *,
+    upload_id: uuid.UUID | None = None,
 ) -> tuple[uuid.UUID, str]:
-    upload_id = uuid.uuid4()
+    upload_id = upload_id or uuid.uuid4()
     return upload_id, f"org/{organisation_id}/{app}/{purpose}/{upload_id}.{ext}"
 
 
@@ -261,13 +302,23 @@ def _require_token_app(context: UploadContext, purpose: Purpose) -> None:
         raise UploadAppError()
 
 
+async def _require_writer(
+    session: AsyncSession, context: UploadContext, purpose: Purpose
+) -> None:
+    _require_token_app(context, purpose)
+    if purpose.write_key and not await grants.has_org_permission(
+        session, membership=context.org.membership, permission_key=purpose.write_key
+    ):
+        raise UploadPermissionError()
+
+
 async def create_upload(
     session: AsyncSession, context: UploadContext, body: UploadRequest
 ) -> tuple[OrgUpload, str]:
     """Record a pending upload and return it with its presigned PUT URL."""
     _require_configured()
     purpose = validate_request(body)
-    _require_token_app(context, purpose)
+    await _require_writer(session, context, purpose)
     if not auth_apps.is_registered(body.app):
         # A platform product has no sign-in of its own; the organisation must hold it.
         await org_service.require_app_enabled(
@@ -410,7 +461,7 @@ async def complete_upload(
         if context.token_app is not None and context.token_app != row.app:
             raise UploadAppError()
     else:
-        _require_token_app(context, purpose)
+        await _require_writer(session, context, purpose)
     if row.status == UploadStatus.COMPLETE.value:
         return row, None
     if row.expires_at < utc_now():
@@ -541,6 +592,8 @@ async def private_read_url(
         # 404, not 403: the same answer as a file that is not there, so a member
         # who lost the key learns nothing about whether the file exists.
         raise NotFoundError("File not found")
+    if await holds.is_held(session, row.purpose, row.organisation_id, row.id):
+        raise NotFoundError("File not found")
     return row
 
 
@@ -667,6 +720,122 @@ async def lock_usable(
         .with_for_update(read=True)
     )
     return found is not None
+
+
+#: The longest one storage call of a copy may take, its own retries included. Two of
+#: them stay well under the 300 seconds a transaction may wait.
+COPY_CALL_SECONDS = 90
+
+
+async def _copy_call[T](call: Callable[[], T]) -> T:
+    """One storage call with a fixed end. A call given up may still finish in its
+    thread; it then writes the object that the next try writes again."""
+    with anyio.fail_after(COPY_CALL_SECONDS):
+        return await anyio.to_thread.run_sync(call, abandon_on_cancel=True)
+
+
+async def copy_to_purpose(
+    session: AsyncSession,
+    file_id: uuid.UUID,
+    *,
+    copy_id: uuid.UUID,
+    organisation_id: str,
+    from_app: str,
+    purpose: str,
+) -> uuid.UUID | None:
+    """Copy a finished file into another purpose, whose read key then rules the copy.
+
+    For a domain that passes a file on inside one organisation. ``from_app`` is the
+    product the file must belong to; a file of another product, another organisation or
+    one that is not finished gives ``None``, as does an image the new purpose refuses.
+    The original is only read. The bytes go through the new purpose's metadata step. A
+    storage failure or a call over ``COPY_CALL_SECONDS`` raises, so the caller's outbox
+    tries again. ``copy_id`` becomes the id of the copy: give the same one on every try
+    (the id of the outbox message), so that a repeat replaces the object. Only for an
+    outbox handler that holds no other row; never with a file id from a client."""
+    _require_configured()
+    target = PURPOSES[purpose]
+    source = await session.scalar(
+        select(OrgUpload).where(
+            OrgUpload.id == file_id,
+            OrgUpload.organisation_id == organisation_id,
+            OrgUpload.app == from_app,
+            OrgUpload.status == UploadStatus.COMPLETE.value,
+        )
+    )
+    if source is None or source.purpose not in PURPOSES:
+        return None
+    raw = await _copy_call(
+        functools.partial(storage.storage_service.get_object, source.object_key)
+    )
+    if raw is None:
+        return None
+    try:
+        clean = await run_in_threadpool(_served_bytes, source.content_type, raw, target)
+    except image_metadata.ImageRejectedError:
+        return None
+    if len(clean) > target.max_bytes:
+        return None
+    _, key = object_key(
+        organisation_id,
+        target.app,
+        purpose,
+        IMAGE_TYPES[source.content_type],
+        upload_id=copy_id,
+    )
+    await _copy_call(
+        functools.partial(
+            storage.storage_service.put_object,
+            key,
+            clean,
+            content_type=source.content_type,
+        )
+    )
+    now = utc_now()
+    copy = OrgUpload(
+        id=copy_id,
+        organisation_id=organisation_id,
+        app=target.app,
+        purpose=purpose,
+        object_key=key,
+        content_type=source.content_type,
+        size_bytes=len(clean),
+        status=UploadStatus.PENDING.value,
+        created_by_user_id=source.created_by_user_id,
+        created_at=now,
+        expires_at=now,
+        completed_at=now,
+    )
+    transitions.move_upload(copy, "complete")
+    session.add(copy)
+    await session.flush()
+    return copy_id
+
+
+async def files_are_usable(
+    file_ids: Sequence[uuid.UUID],
+    *,
+    organisation_id: str,
+    purpose: str,
+    uploader_id: uuid.UUID,
+) -> bool:
+    """``file_is_usable`` for several files of one uploader, in one query."""
+    wanted = set(file_ids)
+    if not wanted:
+        return True
+    async with async_session_factory() as session:
+        found = await session.scalar(
+            select(func.count())
+            .select_from(OrgUpload)
+            .where(
+                OrgUpload.id.in_(wanted),
+                OrgUpload.organisation_id == organisation_id,
+                OrgUpload.purpose == purpose,
+                OrgUpload.status == UploadStatus.COMPLETE.value,
+                OrgUpload.created_by_user_id == uploader_id,
+            )
+        )
+    return found == len(wanted)
 
 
 async def file_is_usable(

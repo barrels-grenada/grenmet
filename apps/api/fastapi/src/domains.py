@@ -144,6 +144,9 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.opslog.register"),
     ANALYTICS,
     *_product("src.incidents.register"),
+    *_product("src.workorders.register"),
+    *_product("src.inspections.register"),
+    *_product("src.tenancies.register"),
     *_product("src.aviationmet.register"),
     *_product("src.aviation_reports.register"),
     *_product("src.climate_bulletins.register"),
@@ -178,9 +181,11 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.events.register"),
     FEATURE_FLAGS,
     *_product("src.hr.register"),
+    *_product("src.fleet.register"),
     *_product("src.janitorial.register"),
     *_product("src.models_guidance.register"),
     NOTIFICATIONS,
+    *_product("src.passes.register"),
     PAYMENTS,
     REWARDS,
     REWARDS_GAMIFICATION,
@@ -190,6 +195,7 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.app_waitlists.register"),
     *_product("src.transport.register"),
     *_product("src.wxproducts.register"),
+    *_product("src.requests.register"),
 )
 
 if TYPE_CHECKING:
@@ -225,6 +231,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "hr.terminal",
     "hr.payroll",
     "hr.training",
+    "hr.read_sign",
     "hr.signatures",
     "hr.leave",
     "hr.absentee",
@@ -302,8 +309,13 @@ MOUNT_ORDER: tuple[str, ...] = (
     "ticketing.me",
     "monitoring.admin",
     "opslog.org",
+    "opslog.reports_org",
     "analytics.org",
+    "fleet.org",
     "incidents.org",
+    "workorders.org",
+    "tenancies.org",
+    "passes.org",
     "cases.org",
     "cases.public",
     "commerce.org",
@@ -314,6 +326,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "aviationmet.briefing_org",
     "opspicture.org",
     "approvals.org",
+    "inspections.org",
+    "requests.requests",
 )
 
 

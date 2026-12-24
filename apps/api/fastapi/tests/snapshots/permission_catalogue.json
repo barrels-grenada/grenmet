@@ -40,6 +40,14 @@
       "audit_reads": false,
       "description": "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key"
     },
+    "app.bus.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Bus app"
+    },
     "app.bookings.access": {
       "binding": "global",
       "entitlement": "app",
@@ -1632,6 +1640,158 @@
       "audit_reads": false,
       "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
     },
+    "fleet.defects.order": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can ask for a work order"
+    },
+    "fleet.defects.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can see vehicle faults"
+    },
+    "fleet.defects.repair": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can record a repair"
+    },
+    "fleet.defects.report": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can record a vehicle fault"
+    },
+    "fleet.key_places.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see what keys open"
+    },
+    "fleet.keys.hand_over": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can pass on a key they hold"
+    },
+    "fleet.keys.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can see keys and who has them"
+    },
+    "fleet.keys.report_lost": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can record lost and found keys"
+    },
+    "fleet.keys.retire": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can retire keys"
+    },
+    "fleet.keys.sign_out": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can sign out keys"
+    },
+    "fleet.keys.take_back": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can take keys back"
+    },
+    "fleet.keys.write": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can add and change keys"
+    },
+    "fleet.team.manage": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can give the roles of this app"
+    },
+    "fleet.vehicles.block": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can block a vehicle"
+    },
+    "fleet.vehicles.check": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can record a vehicle check"
+    },
+    "fleet.vehicles.read": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can see vehicles and their checks"
+    },
+    "fleet.vehicles.release": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can release a vehicle"
+    },
+    "fleet.vehicles.retire": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can retire vehicles"
+    },
+    "fleet.vehicles.write": {
+      "binding": "organisation",
+      "entitlement": "fleet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can add and change vehicles"
+    },
     "gaa-admin.forecast-verification.read": {
       "binding": "organisation",
       "entitlement": "gaa-admin",
@@ -1832,6 +1992,38 @@
       "audit_reads": false,
       "description": "Remove an unsuitable profile photo of a person you manage in HR"
     },
+    "hr.read_sign.publish": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Put out a document, or a new version of one, that staff must read and confirm"
+    },
+    "hr.read_sign.read": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See who has and has not confirmed a document, within assigned departments"
+    },
+    "hr.read_sign.remind": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Remind people who have not confirmed a document, within assigned departments"
+    },
+    "hr.read_sign.withdraw": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Withdraw a document that staff were asked to read and confirm"
+    },
     "hr.setup.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -1879,6 +2071,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read training history within assigned departments"
+    },
+    "hr.training_requirements.remove": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Stop requiring a training of a department or position"
+    },
+    "hr.training_requirements.set": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Say which training a department or position needs and how long it counts"
     },
     "hr.workflows.manage": {
       "binding": "global",
@@ -1991,6 +2199,142 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: change Barrels Incidents data"
+    },
+    "inspections.findings.accept": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: accept a finding with a reason"
+    },
+    "inspections.findings.order": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: ask for a work order"
+    },
+    "inspections.findings.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read findings"
+    },
+    "inspections.findings.verify": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: record that a finding is solved"
+    },
+    "inspections.findings.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: raise and edit findings"
+    },
+    "inspections.inspections.correct": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: correct a finished inspection"
+    },
+    "inspections.inspections.finish": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: finish and sign an inspection"
+    },
+    "inspections.inspections.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read inspections, today and history"
+    },
+    "inspections.inspections.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: start, answer and pause"
+    },
+    "inspections.persons.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: see whose work an inspection is about"
+    },
+    "inspections.plans.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read inspection plans"
+    },
+    "inspections.plans.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: create, change and pause plans"
+    },
+    "inspections.results.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read failed results by criterion"
+    },
+    "inspections.team.manage": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: give members roles you hold yourself"
+    },
+    "inspections.templates.publish": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: publish a template version"
+    },
+    "inspections.templates.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read checklist templates"
+    },
+    "inspections.templates.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: create templates and edit drafts"
     },
     "janitorial.catalogue.manage": {
       "binding": "global",
@@ -2160,6 +2504,22 @@
       "audit_reads": false,
       "description": "Send the platform's fixed test email to any address, five a minute (needs two-step sign-in)"
     },
+    "opslog.actions.assign": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: write actions, say who does them and by when"
+    },
+    "opslog.actions.drop": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: drop an action with a reason"
+    },
     "opslog.entries.edit": {
       "binding": "organisation",
       "entitlement": "opslog",
@@ -2192,6 +2552,30 @@
       "audit_reads": false,
       "description": "Operations log: write entries and add comments"
     },
+    "opslog.people.read": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: see which members an action can be given to"
+    },
+    "opslog.projects.manage": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: add, rename and archive projects"
+    },
+    "opslog.projects.write": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: write a project's weekly note"
+    },
     "opslog.read": {
       "binding": "organisation",
       "entitlement": "opslog",
@@ -2199,6 +2583,30 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Operations Log data"
+    },
+    "opslog.reports.read": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: read sent reports and the projects"
+    },
+    "opslog.reports.submit": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: send a report or a new version"
+    },
+    "opslog.reports.write": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Daily operations report: prepare a report"
     },
     "opslog.settings.manage": {
       "binding": "organisation",
@@ -2335,6 +2743,158 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read parking permits across a department"
+    },
+    "passes.applications.approve": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Approve an application"
+    },
+    "passes.applications.export": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Export my applications"
+    },
+    "passes.applications.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Search pass applications"
+    },
+    "passes.applications.refuse": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Refuse an application"
+    },
+    "passes.applications.resubmit": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Resubmit a corrected application"
+    },
+    "passes.applications.return": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Return an application for corrections"
+    },
+    "passes.applications.submit": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Apply for a pass"
+    },
+    "passes.cards.check": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Check a pass number"
+    },
+    "passes.cards.issue": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Issue an approved pass"
+    },
+    "passes.cards.lost": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Report a lost pass"
+    },
+    "passes.cards.return": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record a returned card"
+    },
+    "passes.cards.revoke": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Revoke an issued pass"
+    },
+    "passes.history.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read the change history of passes"
+    },
+    "passes.levels.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List access levels"
+    },
+    "passes.levels.save": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Save an access level"
+    },
+    "passes.team.manage": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage explicit pass roles"
+    },
+    "passes.visitors.issue": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Issue a visitor pass"
+    },
+    "passes.visitors.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "List visitor passes that are out"
+    },
+    "passes.visitors.return": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record a visitor pass return"
     },
     "payments.admin.read": {
       "binding": "global",
@@ -2487,6 +3047,158 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read platform logs in the admin console"
+    },
+    "requests.assistance.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: also see passenger assistance requests"
+    },
+    "requests.found_items.dispose": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: dispose of a found item"
+    },
+    "requests.found_items.match": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: match a found item to a request"
+    },
+    "requests.found_items.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: read found items"
+    },
+    "requests.found_items.release": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: hand a found item over"
+    },
+    "requests.found_items.write": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: record and edit found items"
+    },
+    "requests.notes.write": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: write internal notes"
+    },
+    "requests.people.erase": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Requests: erase one sender's details (irreversible)"
+    },
+    "requests.people.export": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Requests: export what is held about one sender"
+    },
+    "requests.requests.approve": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: decide on requests that need approval"
+    },
+    "requests.requests.assign": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: assign a request to a person or team"
+    },
+    "requests.requests.complete": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: complete a request with an answer"
+    },
+    "requests.requests.decline": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: decline a request with a reason"
+    },
+    "requests.requests.progress": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: start a request or ask the sender"
+    },
+    "requests.requests.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: read the inbox (not assistance requests)"
+    },
+    "requests.requests.reopen": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: reopen a closed request"
+    },
+    "requests.settings.manage": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: open forms, set teams and retention"
+    },
+    "requests.settings.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: read the forms, teams and retention period"
+    },
+    "requests.team.manage": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: give members requests roles you hold yourself"
     },
     "rewards.achievements.manage": {
       "binding": "organisation",
@@ -2872,6 +3584,78 @@
       "audit_reads": false,
       "description": "Approve or reject submitted requisitions of departments in scope (never own)"
     },
+    "stores.budget_deputy.manage": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See and set the deputy who signs the last budget step when its holder asks"
+    },
+    "stores.budget_request.approve_director": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign the director step of budget requests of a department (never own)"
+    },
+    "stores.budget_request.approve_general": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign the general manager step of budget requests of the organisation (never own)"
+    },
+    "stores.budget_request.approve_manager": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign the department manager step of budget requests of a department (never own)"
+    },
+    "stores.budget_request.read": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read own budget requests and those of departments in scope"
+    },
+    "stores.budget_request.read_as_deputy": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read only the budget requests that wait for you as the named deputy, or that you decided on"
+    },
+    "stores.budget_request.receive": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Take over approved budget requests for the accounts office"
+    },
+    "stores.budget_request.submit": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send own budget request for decision"
+    },
+    "stores.budget_request.write": {
+      "binding": "global",
+      "entitlement": "stores",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Ask for a budget item and change own draft"
+    },
     "stores.manage": {
       "binding": "global",
       "entitlement": "stores",
@@ -2903,6 +3687,246 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "See who signed up to each mailing list and Notify me list in the admin console (email, status and times; every read is logged)"
+    },
+    "tenancies.contacts.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see the contact people of a company"
+    },
+    "tenancies.contacts.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can change the contact people of a company"
+    },
+    "tenancies.documents.attach": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can add a tenancy document"
+    },
+    "tenancies.documents.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can open tenancy documents"
+    },
+    "tenancies.documents.withdraw": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can withdraw a tenancy document"
+    },
+    "tenancies.handovers.confirm": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can confirm a hand-over check"
+    },
+    "tenancies.handovers.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can start a hand-over check"
+    },
+    "tenancies.handovers.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see hand-over checks"
+    },
+    "tenancies.handovers.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can record conditions in a hand-over check"
+    },
+    "tenancies.items.issue": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can hand out a key or equipment"
+    },
+    "tenancies.items.lost": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can record a key or equipment as lost"
+    },
+    "tenancies.items.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see which keys and equipment are out"
+    },
+    "tenancies.items.return": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can take back a key or equipment"
+    },
+    "tenancies.leases.activate": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can start a tenancy"
+    },
+    "tenancies.leases.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can draft a tenancy"
+    },
+    "tenancies.leases.end": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can end a tenancy"
+    },
+    "tenancies.leases.notice": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can record notice on a tenancy"
+    },
+    "tenancies.leases.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see tenancies"
+    },
+    "tenancies.people.export": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can export what is held about a person"
+    },
+    "tenancies.reminders.receive": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Gets reminders about end dates and insurance"
+    },
+    "tenancies.team.manage": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Can manage the tenancy roles, as an owner with two-step sign-in"
+    },
+    "tenancies.templates.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can make a hand-over list"
+    },
+    "tenancies.templates.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see hand-over lists"
+    },
+    "tenancies.tenants.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can add a company"
+    },
+    "tenancies.tenants.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see companies, without their contacts"
+    },
+    "tenancies.tenants.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can change a company, without its contacts"
+    },
+    "tenancies.units.create": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can add a unit"
+    },
+    "tenancies.units.delete": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can remove a unit that was never rented"
+    },
+    "tenancies.units.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see units and who rents them today"
+    },
+    "tenancies.units.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can change a unit"
     },
     "ticketing.events.manage": {
       "binding": "organisation",
@@ -3312,6 +4336,198 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "workorders.assets.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register assets"
+    },
+    "workorders.assets.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the asset register"
+    },
+    "workorders.assets.update": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Update or retire assets"
+    },
+    "workorders.checks.tick": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark checklist items"
+    },
+    "workorders.comments.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Comment on work orders"
+    },
+    "workorders.lines.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record time or parts"
+    },
+    "workorders.lines.hide": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Hide a line and detach its photo"
+    },
+    "workorders.orders.assign": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Assign a work order"
+    },
+    "workorders.orders.cancel": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel outstanding work"
+    },
+    "workorders.orders.close": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close completed work or send it back"
+    },
+    "workorders.orders.complete": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark work done"
+    },
+    "workorders.orders.edit": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Correct a work order and add checks"
+    },
+    "workorders.orders.pause": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Put work on hold"
+    },
+    "workorders.orders.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read work orders"
+    },
+    "workorders.orders.reopen": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reopen closed work"
+    },
+    "workorders.orders.report": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Report a maintenance need"
+    },
+    "workorders.orders.start": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start or resume work"
+    },
+    "workorders.photos.attach": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Attach maintenance photos"
+    },
+    "workorders.schedules.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create preventive schedules"
+    },
+    "workorders.schedules.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read preventive schedules"
+    },
+    "workorders.schedules.update": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Pause or resume preventive schedules"
+    },
+    "workorders.team.manage": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Grant maintenance roles to other members"
+    },
+    "workorders.templates.create": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create maintenance templates"
+    },
+    "workorders.templates.read": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read maintenance templates"
+    },
     "wxproducts.access.manage": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -3540,6 +4756,8 @@
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.profile_photo.remove",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -3591,6 +4809,8 @@
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.profile_photo.remove",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -3803,12 +5023,18 @@
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.profile_photo.remove",
+        "hr.read_sign.publish",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
+        "hr.read_sign.withdraw",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_requirements.remove",
+        "hr.training_requirements.set",
         "leave.request.action",
         "notifications.manage",
         "parking.permit.issue",
@@ -3860,6 +5086,7 @@
         "calendar.view",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.read_sign.read",
         "hr.training.read.department",
         "leave.request.action",
         "parking.permit.issue",
@@ -3874,6 +5101,12 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
+      ]
+    },
+    "bus-member": {
+      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
+      "keys": [
+        "app.bus.access"
       ]
     },
     "janitor-member": {
@@ -3928,6 +5161,7 @@
         "calendar.view",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.read_sign.read",
         "hr.training.read.department",
         "leave.request.action",
         "parking.permit.issue",
@@ -3990,6 +5224,54 @@
         "stores.approve",
         "stores.request",
         "stores.view"
+      ]
+    },
+    "stores-budget-accounts": {
+      "description": "Not in use yet. Accounts office: takes over approved budget requests",
+      "keys": [
+        "stores.budget_request.read",
+        "stores.budget_request.receive"
+      ]
+    },
+    "stores-budget-deputy": {
+      "description": "Not in use yet. Deputy who signs the last budget step when its holder asks",
+      "keys": [
+        "stores.budget_request.read_as_deputy"
+      ]
+    },
+    "stores-budget-deputy-admin": {
+      "description": "Not in use yet. Names the budget deputy of the organisation",
+      "keys": [
+        "stores.budget_deputy.manage"
+      ]
+    },
+    "stores-budget-director": {
+      "description": "Not in use yet. Signs the director step of budget requests",
+      "keys": [
+        "stores.budget_request.approve_director",
+        "stores.budget_request.read"
+      ]
+    },
+    "stores-budget-general-manager": {
+      "description": "Not in use yet. Signs the general manager step of budget requests",
+      "keys": [
+        "stores.budget_request.approve_general",
+        "stores.budget_request.read"
+      ]
+    },
+    "stores-budget-manager": {
+      "description": "Not in use yet. Signs the department manager step of budget requests",
+      "keys": [
+        "stores.budget_request.approve_manager",
+        "stores.budget_request.read"
+      ]
+    },
+    "stores-budget-requester": {
+      "description": "Not in use yet. Asks for budget items for own department",
+      "keys": [
+        "stores.budget_request.read",
+        "stores.budget_request.submit",
+        "stores.budget_request.write"
       ]
     },
     "stores-keeper": {
@@ -4154,6 +5436,7 @@
     "parking.permit.read.department",
     "hr.document.read.department",
     "hr.training.read.department",
+    "hr.read_sign.read",
     "calendar.manage",
     "user.manage",
     "user.accounts.create",
@@ -4172,6 +5455,7 @@
     "attendance.sites.manage",
     "attendance.terminals.manage",
     "roster.import",
-    "hr.training.manage"
+    "hr.training.manage",
+    "hr.read_sign.remind"
   ]
 }

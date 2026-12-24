@@ -33,7 +33,7 @@ from src.storage.models import OrgUpload
 from src.storage.sweep import reference_columns
 from src.utils.datetime import utc_now
 
-from . import report_sorting, transitions
+from . import report_sorting, service, transitions
 from .exceptions import (
     CaseConflictError,
     CaseNotFoundError,
@@ -215,6 +215,9 @@ async def _clear_case_text(session: AsyncSession, report: PublicReport) -> bool 
         )
         if not place_left:
             case.location = place_name[:200]
+    if not words_left or (report.where_detail and not place_left):
+        # A page that still shows the removed text must not write it back.
+        case.updated_at = service._next_version(case.updated_at)
     await session.flush()
     return not (words_left or place_left)
 

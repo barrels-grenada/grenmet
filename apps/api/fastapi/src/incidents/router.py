@@ -142,6 +142,7 @@ def _incident(incident: Incident, reporter_name: str | None) -> IncidentPublic:
         title=incident.title,
         summary=incident.summary,
         location=incident.location,
+        airport=incident.airport,
         occurred_at=incident.occurred_at,
         exercise=incident.exercise,
         status=IncidentStatus(incident.status),

@@ -27,6 +27,7 @@ export type IncidentDetail = {
   title: string;
   summary: string | null;
   location: string | null;
+  airport?: string | null;
   /**
    * Format: `date-time`
    */

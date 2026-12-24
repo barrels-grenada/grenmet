@@ -1,0 +1,107 @@
+# Requests API reference
+
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-23
+
+Public request forms and the staff inbox behind them (#1892). Domain rules:
+`apps/api/fastapi/src/requests/AGENTS.md`. Every route starts with `/api/v1/requests`.
+
+## Kinds
+
+| Kind | Ends with |
+| --- | --- |
+| `lost_property`, `assistance`, `feedback` | `complete` or `decline` |
+| `filming`, `late_opening`, `cold_storage` | `approve` or `reject` (key `requests.requests.approve`) |
+
+States: `new`, `in_progress`, `waiting_for_sender`, `done`, `declined`.
+
+## Public routes
+
+No sign-in. All answer 404 "Site not found" when the site is unknown, does not take
+messages, or its organisation is suspended or has no `requests` entitlement.
+
+| Route | Limit per address | Answer |
+| --- | --- | --- |
+| `GET /public/{site_key}/forms` | 60 a minute | `kinds` open today, `airports` to choose from, `retention_days` |
+| `POST /public/{site_key}/requests` | 10 a minute, and 60 an hour that passed the bot check | 201 `reference`, `kind`, `state`, `received_at`; 404 when the kind is closed; 503 with `Retry-After` when too many people send at once |
+| `POST /public/{site_key}/status` | 10 a minute | body `reference`, `email`; answers `state`, `decision` (`approved`, `declined`, `done` or null) and `state_changed_at` only; every mismatch is the same 404 |
+
+Both POST routes apply the site's Turnstile policy (`turnstile_token`, 400 when refused)
+and take at most 32 KiB (413; 411 without a length).
+
+`request_key` is a random UUID the form makes. The same request sent again with the same
+key on the same site answers the first reference and stores nothing; other answers with
+that key are a 409. This holds after the form closes, its airports change or a date in the
+answers passes.
+
+Sending works in this order: size, fields, the limit a minute, the site and form, the bot
+check with no transaction open, the limit an hour, the site and form again, the write. The
+number of saved requests never closes a form. Past 30 an hour in one organisation its mails
+go out one request a minute, each after the last one waiting, and inbox readers get one notice an hour.
+When the next free minute is more than 4 hours away the request is stored without its two
+mails; the sender has the reference from the answer. A confirmation that still waits when
+staff answer is not sent. Closing or reopening a request also drops every earlier mail to
+its sender that has not left yet, so a withdrawn approval cannot arrive after the refusal.
+
+The write waits at most 5 seconds for each lock. After that the answer is 503, nothing is
+stored and the same request, with the same `request_key`, may be sent again.
+
+One mailbox gets at most 5 confirmations a day from an organisation, counted across dots
+and `+` tags. A suppressed address gets none, also when it is suppressed while the mail waits.
+
+`details` in the request body is typed by `details.kind`. `airport` is needed when the
+forms route lists airports and refused when it lists none.
+
+## Staff routes
+
+Acting for `X-Barrels-Organisation`, each with one key. A record of another
+organisation is 404.
+
+| Route | Key |
+| --- | --- |
+| `GET /org/requests` (`kind`, `state`, `team`, `mine`, `page`, `size`), `GET /org/requests/{id}` | `requests.requests.read`; assistance requests also need `requests.assistance.read` |
+| `POST /org/requests/{id}/start`, `/wait` (mails a question; for passenger assistance the question must say how to answer, because the mail does not point to the contact form) | `requests.requests.progress` |
+| `GET /org/requests/{id}/assignees` (id and name of members who may open it), `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
+| `POST /org/requests/{id}/notes` (never mailed) | `requests.notes.write` |
+| `POST /org/requests/{id}/complete`, `/decline` | `requests.requests.complete`, `.decline` |
+| `POST /org/requests/{id}/approve`, `/reject` | `requests.requests.approve` |
+| `POST /org/requests/{id}/reopen` | `requests.requests.reopen` |
+| `GET /org/found-items` (`state`, `category`, `found_from`), `GET /org/found-items/{id}` | `requests.found_items.read` |
+| `POST /org/found-items`, `PATCH /org/found-items/{id}` | `requests.found_items.write` |
+| `POST /org/found-items/{id}/match`, `/unmatch` | `requests.found_items.match` |
+| `POST /org/found-items/{id}/hand-over` (after an identity check) | `requests.found_items.release` |
+| `POST /org/found-items/{id}/dispose` (not while matched) | `requests.found_items.dispose` |
+| `GET /org/settings`, `PUT /org/settings` | `requests.settings.read`, `.manage` |
+| `POST /org/people/export`, `/org/people/erase` (email in the body, audited, account session with two-step sign-in) | `requests.people.export`, `.erase` |
+
+A move the state refuses is 409. Answers of `wait`, `complete`, `decline`, `approve`
+and `reject` are mailed to the sender, and the subject names the decision. `reopen` mails
+that the request is looked at again, without the reason. After the contact details are
+removed a request can still be closed: nothing is mailed and the text is not stored.
+Nobody decides on a request sent from their own address (409). A request of an approval kind
+cannot be approved after that removal, only refused: nobody can tell any more whose it was.
+
+Notices to staff (the site's inbox, the bell) and the organisation's history never name the
+kind, because their readers may not have `requests.assistance.read`.
+
+Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
+`requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without
+one. Organisation owners and admins hold every key except `requests.people.export` and
+`requests.people.erase`: those two need the role `requests-privacy`, which an owner with
+two-step sign-in gives by name.
+
+## Settings
+
+`open_kinds`, `airports`, `teams`, `retention_days` (90 to 730, default 180). With no
+settings saved, no form is open. A request keeps the period its form showed, or
+today's setting if that is shorter. The page sends the period it showed as `retention_days`,
+so a setting raised while somebody fills in the form does not lengthen it.
+
+## One person's data
+
+The export holds everything stored under the address, internal notes and requests other
+people sent with it included. Without `requests.assistance.read` it leaves assistance
+requests out and gives their number in `assistance_left_out`. Erasing covers every kind and
+the mail to the sender of the erased requests; the organisation's other mail stays, and so
+does a request that arrives at the same moment, with its confirmation.

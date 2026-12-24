@@ -16,6 +16,7 @@ export type IncidentPublic = {
   title: string;
   summary: string | null;
   location: string | null;
+  airport?: string | null;
   /**
    * Format: `date-time`
    */

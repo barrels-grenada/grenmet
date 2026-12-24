@@ -1,7 +1,8 @@
 """Membership grants and the organisation-permission resolver (ADR-0044, S1).
 
 ``effective_keys`` is the only place organisation-bound permission keys are
-resolved. The global checks (``has_permission`` and friends) deny those keys on
+resolved (``holds_key`` is the same rule as SQL, for a list of members; change both).
+The global checks (``has_permission`` and friends) deny those keys on
 purpose (``auth.policy.is_organisation_bound``); a member's keys come from:
 
 * the implicit bundle of their ``MembershipRole`` (owner and admin hold every
@@ -17,7 +18,7 @@ audit actor is the grantor, so grant history commits with the change.
 
 import logging
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -130,9 +131,6 @@ async def effective_keys(
     function does not check the organisation's status."""
     if membership.status != MembershipStatus.ACTIVE.value:
         return frozenset()
-    keys: set[str] = set()
-    if membership.role in (MembershipRole.OWNER.value, MembershipRole.ADMIN.value):
-        keys |= product_keys() - GRANT_ONLY
     role_keys = await session.scalars(
         select(MembershipGrant.role_key).where(
             MembershipGrant.membership_id == membership.id,
@@ -141,22 +139,77 @@ async def effective_keys(
             _granter_is_active(membership.organisation_id),
         )
     )
-    for role_key in role_keys.all():
+    keys = _keys_of(membership.role, role_keys.all(), membership_id=membership.id)
+    if not keys:
+        return frozenset()
+    entitled = await entitled_products(session, membership.organisation_id)
+    return frozenset(k for k in keys if role_bundles.product_of_key(k) in entitled)
+
+
+def _keys_of(role: str, role_keys: Iterable[str], *, membership_id: str) -> set[str]:
+    """What a membership role and its live grants give, before the entitlement."""
+    keys: set[str] = set()
+    if role in (MembershipRole.OWNER.value, MembershipRole.ADMIN.value):
+        keys |= product_keys() - GRANT_ONLY
+    for role_key in role_keys:
         bundle = role_bundles.bundle_keys(role_key)
         if bundle is None:
             logger.warning(
                 "Grant names a role bundle that no longer exists",
-                extra={"membership_id": membership.id, "role_key": role_key},
+                extra={"membership_id": membership_id, "role_key": role_key},
             )
             continue
         keys |= bundle
     # Fail closed (ADR-0080, S1): only keys of the active catalogue resolve, so a key
     # left in a bundle by a module that is switched off in DOMAINS grants nothing.
-    keys &= ALL_PERMISSION_KEYS
-    if not keys:
-        return frozenset()
-    entitled = await entitled_products(session, membership.organisation_id)
-    return frozenset(k for k in keys if role_bundles.product_of_key(k) in entitled)
+    return keys & ALL_PERMISSION_KEYS
+
+
+async def holders(
+    session: AsyncSession, *, organisation_id: str, permission_keys: Collection[str]
+) -> dict[uuid.UUID, frozenset[str]]:
+    """The active members who hold any of the keys, with those they hold.
+
+    The same answer as ``effective_keys`` for each member, from one query for the
+    whole organisation. Members who hold none are left out."""
+    entitled = await entitled_products(session, organisation_id)
+    wanted = {
+        key
+        for key in permission_keys
+        if is_product_key(key) and role_bundles.product_of_key(key) in entitled
+    }
+    if not wanted:
+        return {}
+    rows = await session.execute(
+        select(
+            Membership.id, Membership.user_id, Membership.role, MembershipGrant.role_key
+        )
+        .outerjoin(
+            MembershipGrant,
+            and_(
+                MembershipGrant.membership_id == Membership.id,
+                MembershipGrant.organisation_id == Membership.organisation_id,
+                *_live(utc_now()),
+                _granter_is_active(organisation_id),
+            ),
+        )
+        .where(
+            Membership.organisation_id == organisation_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+        )
+    )
+    members: dict[uuid.UUID, tuple[str, str, list[str]]] = {}
+    for membership_id, user_id, role, role_key in rows.tuples():
+        _, _, role_keys = members.setdefault(user_id, (membership_id, role, []))
+        if role_key is not None:
+            role_keys.append(role_key)
+    held = {
+        user_id: frozenset(
+            wanted & _keys_of(role, role_keys, membership_id=membership_id)
+        )
+        for user_id, (membership_id, role, role_keys) in members.items()
+    }
+    return {user_id: keys for user_id, keys in held.items() if keys}
 
 
 async def has_org_permission(
@@ -165,6 +218,48 @@ async def has_org_permission(
     if not is_product_key(permission_key):
         return False
     return permission_key in await effective_keys(session, membership=membership)
+
+
+def holds_key(*, organisation_id: str, permission_key: str) -> ColumnElement[bool]:
+    """``has_org_permission`` as a condition on ``Membership``: the same rule for a
+    whole list of members inside one query. A grant-only key is not held by being
+    owner or administrator."""
+    if not is_product_key(permission_key) or permission_key not in ALL_PERMISSION_KEYS:
+        return false()
+    role_keys = [
+        role
+        for role, keys in role_bundles.ROLE_BUNDLES.items()
+        if permission_key in keys
+    ]
+    implicit = (
+        false()
+        if permission_key in GRANT_ONLY
+        else Membership.role.in_(
+            [MembershipRole.OWNER.value, MembershipRole.ADMIN.value]
+        )
+    )
+    return and_(
+        Membership.organisation_id == organisation_id,
+        Membership.status == MembershipStatus.ACTIVE.value,
+        select(OrganisationApp.app_key)
+        .where(
+            OrganisationApp.organisation_id == organisation_id,
+            OrganisationApp.app_key == role_bundles.product_of_key(permission_key),
+            OrganisationApp.enabled.is_(True),
+        )
+        .exists(),
+        or_(
+            implicit,
+            Membership.id.in_(
+                select(MembershipGrant.membership_id).where(
+                    MembershipGrant.organisation_id == organisation_id,
+                    MembershipGrant.role_key.in_(role_keys),
+                    *_live(utc_now()),
+                    _granter_is_active(organisation_id),
+                )
+            ),
+        ),
+    )
 
 
 def required_keys(bundle: frozenset[str]) -> set[str]:
@@ -270,6 +365,45 @@ async def lock_roster(session: AsyncSession, organisation_id: str) -> None:
     )
 
 
+async def _take_account_lock(session: AsyncSession, user_id: uuid.UUID) -> None:
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"org-membership-user:{user_id}", 0)
+            )
+        )
+    )
+
+
+async def hold_accounts(session: AsyncSession, *user_ids: uuid.UUID) -> None:
+    """Take the account lock of each of these people, in id order. A deletion that runs is
+    waited for, and one that comes later waits for this transaction. For a write that
+    reads a person's name or changes a record of theirs: before any row lock, because the
+    deletion takes the account first and the person's records after it."""
+    for user_id in sorted(set(user_ids)):
+        await _take_account_lock(session, user_id)
+
+
+async def refuse_deleted_account(session: AsyncSession, *user_ids: uuid.UUID) -> None:
+    """For something a person saves about themselves (a photo, a signature, a name on a
+    leaderboard, a profile, a form): wait for a deletion of the account that is running,
+    and refuse when it went through. The same for a form that somebody files for another
+    person: name both. Unlike ``lock_user`` it reads nothing else and leaves the loaded
+    user and its roles alone."""
+    from src.auth.utils import ANONYMISED_PASSWORD_MARKER
+
+    await hold_accounts(session, *user_ids)
+    deleted = await session.scalar(
+        select(User.id)
+        .where(
+            User.id.in_(user_ids), User.hashed_password == ANONYMISED_PASSWORD_MARKER
+        )
+        .limit(1)
+    )
+    if deleted is not None:
+        raise AppException("This account has been deleted", 409)
+
+
 async def lock_user(
     session: AsyncSession, user_id: uuid.UUID, *, refuse_deleted: bool = True
 ) -> User:
@@ -286,13 +420,7 @@ async def lock_user(
     from src.auth.access import load_effective_roles
     from src.auth.service import is_anonymised
 
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                func.hashtextextended(f"org-membership-user:{user_id}", 0)
-            )
-        )
-    )
+    await _take_account_lock(session, user_id)
     user = await session.scalar(
         select(User).where(User.id == user_id).execution_options(populate_existing=True)
     )

@@ -135,6 +135,20 @@ describe("One document to sign (/<orgSlug>/read-and-sign/<id>)", () => {
     expect(screen.queryByText(VERSION_ONE)).not.toBeInTheDocument();
   });
 
+  it("does not say that everybody confirmed a new version they may not see", async () => {
+    const document = mockDocument({ version_number: 1 });
+    mockReaders(0, {
+      ...document,
+      confirmed: null,
+      needed: null,
+      version_number: 2,
+    });
+    await show();
+    expect(screen.getByText(VERSION_TWO)).toBeInTheDocument();
+    expect(screen.queryByText(EVERYBODY)).not.toBeInTheDocument();
+    expect(screen.queryByText("Who has confirmed")).not.toBeInTheDocument();
+  });
+
   it("keeps the document on the page when the readers do not load", async () => {
     mockDocument();
     vi.mocked(loadReadSignReaders).mockResolvedValue({

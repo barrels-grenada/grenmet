@@ -579,3 +579,31 @@ async def test_training_is_asked_of_people_from_their_first_day(
     assert body["totals"]["ends_soon"] == int(counts)
     await sweep(db_async)
     assert await reminders(db_async, team.staff) == int(counts)
+
+
+@pytest.mark.parametrize(("starts_in", "told"), [(1, 0), (0, 1)])
+async def test_a_supervisor_is_reminded_from_their_own_first_day(
+    db_async: AsyncSession, team: Team, starts_in: int, told: int
+) -> None:
+    supervisor = await make_user(db_async)
+    await make_employee(db_async, user=supervisor, department_id=team.department.id)
+    records = {
+        record.user_id: record
+        for record in await db_async.scalars(
+            select(EmploymentRecord).where(
+                EmploymentRecord.user_id.in_((supervisor.id, team.staff.id))
+            )
+        )
+    }
+    records[supervisor.id].start_date = local_today() + timedelta(days=starts_in)
+    records[team.staff.id].supervisor_id = supervisor.id
+    await completed(
+        db_async,
+        team.staff,
+        team.department,
+        expires_on=local_today() + timedelta(days=10),
+    )
+    await db_async.commit()
+    await sweep(db_async)
+    assert await reminders(db_async, supervisor) == told
+    assert await reminders(db_async, team.staff) == 1

@@ -13,6 +13,7 @@ import {
   loadTrainingRequirements,
   TRAINING_PAGE_SIZE,
 } from "@/lib/hr-training";
+import { lessonsOn } from "@/lib/lessons-switch";
 import { formatRecordDate } from "@/lib/my-record-format";
 import type { QueryValue } from "@/lib/page-query";
 import { first, hrefWith, isUuid, pickPage } from "@/lib/page-query";
@@ -92,7 +93,11 @@ export default async function TrainingPage({
           competency for a duty.
         </p>
       </MyScreenHeader>
-      <TrainingTabs current="records" orgSlug={organisation.slug} />
+      <TrainingTabs
+        current="records"
+        lessons={await lessonsOn()}
+        orgSlug={organisation.slug}
+      />
       {people.ok ? (
         <>
           <form

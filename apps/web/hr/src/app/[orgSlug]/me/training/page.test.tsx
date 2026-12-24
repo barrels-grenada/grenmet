@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadProgress } from "@/lib/hr-lessons";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadTrainingMatrix, loadTrainingRecords } from "@/lib/hr-training";
+import { lessonsOn } from "@/lib/lessons-switch";
 import MyTrainingPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -13,7 +15,9 @@ vi.mock("@/lib/session", () => ({
     userId: "22222222-2222-4222-8222-222222222222",
   })),
 }));
+vi.mock("@/lib/lessons-switch", () => ({ lessonsOn: vi.fn(async () => true) }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
+vi.mock("@/lib/hr-lessons", () => ({ loadProgress: vi.fn() }));
 vi.mock("@/lib/hr-training", () => ({
   TRAINING_PAGE_SIZE: 20,
   loadTrainingMatrix: vi.fn(),
@@ -21,9 +25,50 @@ vi.mock("@/lib/hr-training", () => ({
 }));
 
 const FROM_THE_FIRST_DAY = /from your first day at work until your last/u;
+const LESSON_LINK = /^1\. Made-up lesson/u;
 const USER = "22222222-2222-4222-8222-222222222222";
 
+const LESSON = "33333333-3333-4333-8333-333333333333";
+
 beforeEach(() => {
+  vi.mocked(loadProgress).mockResolvedValue({
+    ok: true,
+    value: {
+      count: 1,
+      data: [
+        {
+          cells: [
+            {
+              can_withdraw: false,
+              entry_id: LESSON,
+              lesson_id: LESSON,
+              level: "with_help",
+              may_give: [],
+              taught_on: "2027-01-05",
+              trained_by_name: "Grace Hopper",
+            },
+          ],
+          left: 1,
+          name: "Ada Lovelace",
+          paths: ["Basics"],
+          user_id: USER,
+        },
+      ],
+      department: { id: "ops", name: "Operations" },
+      departments: [],
+      lessons: [
+        {
+          id: LESSON,
+          link_url: "https://lessons.example.org/1",
+          minutes: 5,
+          number: 1,
+          title: "Made-up lesson",
+        },
+      ],
+      page: 1,
+      size: 50,
+    },
+  });
   vi.mocked(loadMyOrganisations).mockResolvedValue({
     ok: true,
     organisations: [
@@ -78,6 +123,19 @@ describe("My training (/<orgSlug>/me/training)", () => {
       false,
       { page: 2, size: 20 }
     );
+    expect(loadProgress).toHaveBeenCalledWith(
+      "tok-1",
+      "11111111-1111-4111-8111-111111111111",
+      { ownOnly: true }
+    );
+    expect(screen.getByRole("link", { name: LESSON_LINK })).toHaveAttribute(
+      "href",
+      "https://lessons.example.org/1"
+    );
+    expect(screen.getByText("Done with help")).toBeInTheDocument();
+    expect(
+      screen.getByText("5 Jan 2027, taught by Grace Hopper · 5 minutes")
+    ).toBeInTheDocument();
     expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -88,6 +146,22 @@ describe("My training (/<orgSlug>/me/training)", () => {
       "href",
       "/gaa/me/training?page=3"
     );
+  });
+
+  it("asks for no lessons while they are switched off", async () => {
+    vi.mocked(lessonsOn).mockResolvedValueOnce(false);
+    vi.mocked(loadProgress).mockClear();
+    const refused = { ok: false, reason: "unavailable" } as const;
+    vi.mocked(loadTrainingMatrix).mockResolvedValue(refused);
+    vi.mocked(loadTrainingRecords).mockResolvedValue(refused);
+    render(
+      await MyTrainingPage({
+        params: Promise.resolve({ orgSlug: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(loadProgress).not.toHaveBeenCalled();
+    expect(screen.queryByText("My lessons")).not.toBeInTheDocument();
   });
 
   it.each(["left", "unavailable"])(

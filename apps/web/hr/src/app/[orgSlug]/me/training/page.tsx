@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
+import { LessonList } from "@/components/lesson-list";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { PageLinks } from "@/components/page-links";
 import { PersonTraining } from "@/components/training-matrix";
+import { loadProgress } from "@/lib/hr-lessons";
 import {
   loadTrainingMatrix,
   loadTrainingRecords,
   TRAINING_PAGE_SIZE,
 } from "@/lib/hr-training";
+import { leftWords } from "@/lib/lesson-level";
+import { lessonsOn } from "@/lib/lessons-switch";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
 import type { QueryValue } from "@/lib/page-query";
 import { hrefWith, pickPage } from "@/lib/page-query";
@@ -36,14 +40,18 @@ export default async function MyTrainingPage({
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
+  const lessons = await lessonsOn();
   // The history does not depend on the matrix: somebody who left is not in the
   // matrix and keeps their records.
-  const [load, records] = await Promise.all([
+  const [load, records, progress] = await Promise.all([
     loadTrainingMatrix(accessToken, organisation.id, { ownOnly: true }),
     loadTrainingRecords(accessToken, organisation.id, null, false, {
       page,
       size: TRAINING_PAGE_SIZE,
     }),
+    lessons
+      ? loadProgress(accessToken, organisation.id, { ownOnly: true })
+      : null,
   ]);
   const me = load.ok ? load.value.data[0] : undefined;
   return (
@@ -79,12 +87,44 @@ export default async function MyTrainingPage({
           <PersonTraining cells={me.cells} courses={load.value.courses} />
         </section>
       ) : null}
+      {progress ? <Lessons progress={progress} /> : null}
       <History
         page={page}
         path={`/${organisation.slug}/me/training`}
         records={records}
       />
     </OrganisationPage>
+  );
+}
+
+/** The lessons on the person's paths. Nothing when their department has none. */
+function Lessons({
+  progress,
+}: {
+  progress: Awaited<ReturnType<typeof loadProgress>>;
+}) {
+  if (!progress.ok) {
+    return (
+      <p className="text-muted-foreground" role="alert">
+        We could not load your lessons just now. Refresh the page to try again.
+      </p>
+    );
+  }
+  const mine = progress.value.data[0];
+  if (!mine || mine.cells.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="lessons-heading" className="space-y-3">
+      <h2 className="text-lg font-semibold" id="lessons-heading">
+        My lessons
+      </h2>
+      <p className="text-muted-foreground text-sm">
+        {leftWords(mine.left, mine.cells.length)}. A colleague who can teach a
+        lesson records how far you came.
+      </p>
+      <LessonList cells={mine.cells} lessons={progress.value.lessons} />
+    </section>
   );
 }
 

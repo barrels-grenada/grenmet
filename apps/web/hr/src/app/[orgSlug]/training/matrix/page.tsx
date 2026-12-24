@@ -10,6 +10,7 @@ import { SELECT_CLASS } from "@/components/setup-field";
 import { TrainingMatrix } from "@/components/training-matrix";
 import { TrainingTabs } from "@/components/training-tabs";
 import { loadTrainingMatrix, MATRIX_PAGE_SIZE } from "@/lib/hr-training";
+import { lessonsOn } from "@/lib/lessons-switch";
 import type { QueryValue } from "@/lib/page-query";
 import { first, hrefWith, pickPage } from "@/lib/page-query";
 
@@ -66,7 +67,11 @@ export default async function TrainingMatrixPage({
           position needs. Training ends soon when 60 days or fewer are left.
         </p>
       </MyScreenHeader>
-      <TrainingTabs current="matrix" orgSlug={organisation.slug} />
+      <TrainingTabs
+        current="matrix"
+        lessons={await lessonsOn()}
+        orgSlug={organisation.slug}
+      />
       {load.ok ? (
         <>
           <Totals totals={load.value.totals} />

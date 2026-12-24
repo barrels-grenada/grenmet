@@ -13,6 +13,7 @@ vi.mock("@/lib/session", () => ({
     userId: "22222222-2222-4222-8222-222222222222",
   })),
 }));
+vi.mock("@/lib/lessons-switch", () => ({ lessonsOn: vi.fn(async () => true) }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-training", () => ({
   MATRIX_PAGE_SIZE: 25,

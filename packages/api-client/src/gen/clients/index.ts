@@ -61,6 +61,7 @@ export { authDeleteRoleAssignment } from "./authDeleteRoleAssignment.js";
 export { authDeleteUser } from "./authDeleteUser.js";
 export { authDeleteUserMe } from "./authDeleteUserMe.js";
 export { authDescribeStepUp } from "./authDescribeStepUp.js";
+export { authDownloadMyData } from "./authDownloadMyData.js";
 export { authEmailConfirm } from "./authEmailConfirm.js";
 export { authEmailRequest } from "./authEmailRequest.js";
 export { authExchangeSessionForAccessToken } from "./authExchangeSessionForAccessToken.js";

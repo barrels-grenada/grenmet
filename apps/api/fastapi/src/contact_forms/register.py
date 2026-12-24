@@ -10,5 +10,6 @@ from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
     name="contact_forms",
+    personal_data="src.contact_forms.personal_data:about",
     mounts=(Mount("contact_forms.contact_forms", "src.contact_forms.router:router"),),
 )

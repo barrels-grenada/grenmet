@@ -137,6 +137,7 @@ First draft for #2355 (part of the #2341 security audit), derived from the model
 ### Keeping this current
 
 - A change that adds a vendor, a personal-data column, a store or a retention rule updates this section in the same pull request. Reviewers check the diff against the two tables.
+- A personal column is also answered for "Download your data" (#2921): `tests/personal_data/export_map.py` lists it as exported (the domain's `personal_data.py` names the column and the case finds its mark in the file) or gives the reason it is not (employer's record, secret, another person's data, business's private notes). The guard `tests/auth/test_personal_export_map.py` fails for a column in neither list.
 - Checklist for the author: (1) which table or vendor row changes, (2) retention and deletion on account deletion stated, (3) public policy checked against it (`docs/privacy-policy-gap.md` (added by #2354)), (4) `docs/security.md` "Data retention" updated when a purge is added.
 - Proposed, not built: a guardrail test that fails when a new `*_API_KEY`, `*_DSN` or `*_SECRET` setting for an unlisted vendor appears in `docs/env.md`. Adding it touches `scripts/guardrails`, which is owner-merge.
 

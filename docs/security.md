@@ -65,6 +65,7 @@ Who we expect to face:
 - Use generated `@barrelsgd/api-client` code for FastAPI calls from web apps.
 - Protect new FastAPI endpoints with `CurrentUser`, `CurrentSuperUser`, or explicit permission checks unless the endpoint is intentionally public.
 - Keep public endpoints documented in `docs/api/contracts.md`.
+- "Download your data" (`POST /auth/users/me/export`, #2921) is built when asked and returned in the same answer as an attachment (`Cache-Control: no-store`, `nosniff`); no copy is stored and no link or mail carries it. It needs the recent sign-in that account deletion needs, allows five downloads in 24 hours per account (counted from its audit lines), writes one audit line (`personal_export`: who, when, format; never content) and tells the person by mail that a download was made. Domains name explicit fields only; it never holds a secret, a token or its hash, or who the other person is in a connection, conversation, gift or block, and the HTML form escapes every value and has no script or outside address.
 - No export of audit rows exists today, and history renders as escaped React text. A future audit export (CSV, PDF or any file) must keep the masking the history views apply and must escape cell values (a leading `=`, `+`, `-` or `@` must not run as a spreadsheet formula), so an export is never a way round either (#3318, ADR-0080).
 - Add rate limiting to new password, login, token, webhook, or public write endpoints.
 - If a webhook has a signing secret available, rejecting unsigned payloads must be the default.

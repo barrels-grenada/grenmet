@@ -2148,6 +2148,108 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/export": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Download your data",
+        "description": "What the Barrels products hold about the signed-in person, made when asked and sent as a file to save (`Content-Disposition: attachment`, `Cache-Control: no-store`). `format` is `json` (the default) or `html` (one plain page). A token limited to another app is refused; an ordinary sign-in is not. No copy is stored and no link is made. A security notice by mail tells the person that a download was made, without its content. The file names what it does not hold, why, and whom to ask. Needs a recent sign-in, as deleting the account does: otherwise 403 with `code: recent_sign_in_required` in the body. At most five downloads in 24 hours per account; the next gets 429 with `Retry-After`. A deleted account has no file (404). One audit line records that a download was made and in which format, never its content.",
+        "operationId": "authDownloadMyData",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalExportRequest",
+                "default": {
+                  "format": "json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalExportFile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The sign-in is more than 10 minutes old (`code: recent_sign_in_required`: sign in again)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account was deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Five downloads in 24 hours are made; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authdownloadmydata"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users/signup": {
       "post": {
         "tags": [
@@ -158412,6 +158514,117 @@
         ],
         "title": "PersonSuggestion"
       },
+      "PersonalExportFile": {
+        "properties": {
+          "format_version": {
+            "type": "integer",
+            "title": "Format Version"
+          },
+          "made_at": {
+            "type": "string",
+            "title": "Made At",
+            "description": "When the file was made, UTC, ending in `Z`."
+          },
+          "about_this_file": {
+            "type": "string",
+            "title": "About This File"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalExportSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "not_included": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalExportNotIncluded"
+            },
+            "type": "array",
+            "title": "Not Included"
+          }
+        },
+        "type": "object",
+        "required": [
+          "format_version",
+          "made_at",
+          "about_this_file",
+          "sections",
+          "not_included"
+        ],
+        "title": "PersonalExportFile",
+        "description": "The JSON form of the download (the HTML form holds the same sections)."
+      },
+      "PersonalExportNotIncluded": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "ask": {
+            "type": "string",
+            "title": "Ask"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "why",
+          "ask"
+        ],
+        "title": "PersonalExportNotIncluded",
+        "description": "One thing the file does not hold, why, and whom to ask."
+      },
+      "PersonalExportRequest": {
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/PersonalExportRequestPropertiesFormatEnum"
+          }
+        },
+        "type": "object",
+        "title": "PersonalExportRequest",
+        "description": "Which form of the download to make (#2921)."
+      },
+      "PersonalExportSection": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Stable name of the section, such as `account`."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "One plain sentence to read above the rows, or empty."
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Rows of plain values; the fields differ per section."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "note",
+          "rows"
+        ],
+        "title": "PersonalExportSection",
+        "description": "One part of the download: a title, a note and rows of plain values."
+      },
       "PersonnelStatus": {
         "type": "string",
         "enum": [
@@ -191902,6 +192115,15 @@
           "refunded",
           "failed"
         ]
+      },
+      "PersonalExportRequestPropertiesFormatEnum": {
+        "type": "string",
+        "enum": [
+          "json",
+          "html"
+        ],
+        "description": "`json` for a file a program can read, `html` for one page a person can read. Both hold the same sections.",
+        "default": "json"
       },
       "PrincipalPhasePropertiesPhaseEnum": {
         "type": "string",

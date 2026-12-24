@@ -331,6 +331,11 @@ export {
   useAuthDescribeStepUp,
 } from "./useAuthDescribeStepUp.js";
 export {
+  authDownloadMyDataMutationKey,
+  authDownloadMyDataMutationOptions,
+  useAuthDownloadMyData,
+} from "./useAuthDownloadMyData.js";
+export {
   authEmailConfirmMutationKey,
   authEmailConfirmMutationOptions,
   useAuthEmailConfirm,

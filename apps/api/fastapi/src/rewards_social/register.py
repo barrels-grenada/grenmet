@@ -10,6 +10,7 @@ from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
     name="rewards_social",
+    personal_data="src.rewards_social.personal_data:about",
     mounts=(Mount("rewards_social.social", "src.rewards_social.router:router"),),
     schemas=("rewards",),
     model_modules=("src.rewards_social.models",),

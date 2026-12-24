@@ -136,6 +136,7 @@ async def require_recent_sign_in(
     token: str,
     *,
     accept_confirmation: bool = True,
+    message: str | None = None,
 ) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
     to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago,
@@ -153,10 +154,10 @@ async def require_recent_sign_in(
     except jwt.InvalidTokenError, ValueError:
         session_id = None
     if session_id is None:
-        raise recent_sign_in_required_error()
+        raise recent_sign_in_required_error(message)
     login_session = await session.get(LoginSession, session_id)
     if login_session is None or login_session.user_id != user.id:
-        raise recent_sign_in_required_error()
+        raise recent_sign_in_required_error(message)
     signed_in = login_session.signed_in_at or login_session.created_at
     if utc_now() - signed_in <= RECENT_SIGN_IN_WINDOW:
         return
@@ -166,7 +167,7 @@ async def require_recent_sign_in(
 
     if accept_confirmation and step_up.is_fresh(login_session.identity_confirmed_at):
         return
-    raise recent_sign_in_required_error()
+    raise recent_sign_in_required_error(message)
 
 
 async def require_confirmation(

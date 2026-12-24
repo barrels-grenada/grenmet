@@ -186,6 +186,11 @@ class Domain:
     steps in account deletion (``src/auth/account_deletion.py``): each clears or
     releases the module's own data about the person, so a module that keeps
     personal data and leaves this out keeps it after the account is deleted.
+    ``personal_data``: the ``"src.<domain>.personal_data:about"`` path of its part of
+    "Download your data" (``src/auth/personal_export.py``, ADR-0072 section 6):
+    ``async (session, person) -> list[Section]``, with explicit field lists and
+    queries that filter by the account id. A domain that holds nothing about a person
+    leaves it out.
     """
 
     name: str
@@ -201,3 +206,4 @@ class Domain:
     upload_references: tuple[str, ...] = ()
     notification_sweeps: tuple[str, ...] = ()
     account_deletion: tuple[str, ...] = ()
+    personal_data: str | None = None

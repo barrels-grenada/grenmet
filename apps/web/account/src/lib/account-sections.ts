@@ -273,6 +273,13 @@ export function accountGroups(
           title: "Appearance",
           tone: "neutral",
         },
+        {
+          href: "/your-data",
+          icon: ShieldCheck,
+          summary: "A copy of what Barrels holds about you",
+          title: "Download your data",
+          tone: "success",
+        },
       ],
     },
   ];

@@ -1841,6 +1841,7 @@ def _reopen_investigation(
     investigation.return_reason = None
     investigation.returned_by = None
     investigation.returned_at = None
+    transitions.keep_submitter(investigation)
     investigation.submitted_by = None
     investigation.submitted_at = None
 

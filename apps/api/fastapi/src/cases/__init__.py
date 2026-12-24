@@ -48,7 +48,7 @@ superuser bypass.
   reopening the case returns them to draft. Contributing factors are an
   organisation's programme list (seeded from ICAO Doc 9859 categories on first read),
   managed with ``settings.manage``; reads never write (suggestions until the first
-  write seeds the list). Creator, editors and submitter may not approve or return
+  write seeds the list). Creator, editors and submitters may not approve or return
   (``editor_ids``). Moving to ``actions`` needs an approved or not-needed investigation;
   the waiver (not needed) needs a reason, the investigation approval key and an empty draft. Decided
   investigations keep the factor names of approval. Reopening resets the draft.

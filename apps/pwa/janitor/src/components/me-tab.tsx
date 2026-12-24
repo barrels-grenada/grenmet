@@ -58,9 +58,11 @@ export function MeTab({
         </div>
       </dl>
       {/* No clock-in here: the HR clock refuses people with no HR employment.
-          Cleaners clock in on their shift in the Today tab. */}
+          Cleaners clock in on their shift in the Today tab. No notices: the
+          app's token cannot read them. */}
       <SharedMeTab
         clock={false}
+        notices={false}
         outbox={outbox}
         source={source}
         text={{ title: "Work" }}

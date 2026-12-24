@@ -235,6 +235,25 @@ test.describe
         await picture(cleaner, "12-phone-all-done");
       });
 
+      await test.step("Me opens and the cleaner stays signed in", async () => {
+        await cleaner.getByRole("button", { exact: true, name: "Me" }).click();
+        await expect(
+          cleaner.getByText(emailOf("cleaner"), { exact: true })
+        ).toBeVisible();
+        // Wait for every section to be answered: a refused one ended the session.
+        const work = cleaner.getByRole("region", { name: "My roster" });
+        await expect(work.getByText("Ground floor").first()).toBeVisible();
+        await expect(cleaner.getByText("Loading", { exact: true })).toHaveCount(
+          0
+        );
+        await expect(
+          cleaner.getByRole("button", { name: "Try again" })
+        ).toHaveCount(0);
+        await picture(cleaner, "12b-phone-me");
+        await cleaner.reload();
+        await expect(cleaner.getByText("2 of 2")).toBeVisible();
+      });
+
       const supervisor = await office(browser, "supervisor");
 
       await test.step("the supervisor sees the visits and the reports", async () => {

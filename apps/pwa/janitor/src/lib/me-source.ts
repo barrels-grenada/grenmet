@@ -5,7 +5,9 @@
 // Janitor serves contractor cleaners: a janitorial `staff` row, no HR
 // employment, so no payslips and no leave. (Telling an employee apart needs
 // `/hr/me/employment`, which wants an organisation id this app does not read
-// yet, #2892.) The roster is the cleaner's own shifts.
+// yet, #2892.) The roster is the cleaner's own shifts. No notices either: the
+// API does not let an app token read them. Everything here is a side call, so a
+// section that is refused never signs the cleaner out.
 
 import type { CapStatus } from "@barrelsgd/api-client";
 import {
@@ -15,11 +17,8 @@ import {
   hrClockResponseSchema,
   janitorialListMyShifts,
   janitorialListMyShiftsResponseSchema,
-  notificationsGetNotifications,
-  notificationsGetNotificationsResponseSchema,
 } from "@barrelsgd/api-client";
 import type {
-  MeNotice,
   MeShift,
   MeSource,
   MeWarning,
@@ -28,13 +27,13 @@ import type {
   QueuedPunch,
   SendResult,
 } from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import { sideCall } from "@barrelsgd/pwa-kit/lib/side-call";
 import { invalidResponse, isHttpError } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ROSTER_DAYS = 7;
-const NOTICE_COUNT = 20;
 /** Grenada is UTC-4 all year; the API reads shift dates in its time. */
 const GRENADA_OFFSET_MS = 4 * 60 * 60 * 1000;
 
@@ -65,7 +64,7 @@ export function rosterLoader(
 ): () => Promise<MeShift[]> {
   return async () => {
     const start = now().getTime();
-    const data = await session.call(async () => {
+    const data = await sideCall(session, async () => {
       const response = await janitorialListMyShifts({
         query: {
           from: grenadaDate(start),
@@ -87,36 +86,12 @@ export function rosterLoader(
   };
 }
 
-/** The person's own notices, from `GET /notifications`. */
-export function noticesLoader(
-  session: JanitorSession
-): () => Promise<MeNotice[]> {
-  return async () => {
-    const data = await session.call(async () => {
-      const response = await notificationsGetNotifications({
-        query: { size: NOTICE_COUNT },
-        signal: signal(),
-      });
-      return response.data;
-    });
-    const parsed = notificationsGetNotificationsResponseSchema.safeParse(data);
-    if (!parsed.success) {
-      throw invalidResponse();
-    }
-    return parsed.data.data.map((notice) => ({
-      id: notice.id,
-      title: notice.title,
-      body: notice.body,
-    }));
-  };
-}
-
 /** Every active CAP warning, as on the public site (`/api/cap/warnings`). */
 export function warningsLoader(
   session: JanitorSession
 ): () => Promise<MeWarning[]> {
   return async () => {
-    const data = await session.call(async () => {
+    const data = await sideCall(session, async () => {
       const response = await capGetPublicWarnings({ signal: signal() });
       return response.data;
     });
@@ -184,7 +159,7 @@ export function punchSender(
       return { outcome: "retry" };
     }
     try {
-      const data = await session.call(async () => {
+      const data = await sideCall(session, async () => {
         // Checked again here: the call may have waited for a token renewal,
         // and a different person could have signed in meanwhile.
         if (session.person()?.id !== punch.ownerId) {
@@ -224,7 +199,6 @@ export function meSource(session: JanitorSession): MeSource {
   return {
     workerKind: "contractor",
     loadRoster: rosterLoader(session),
-    loadNotices: noticesLoader(session),
     loadWarnings: warningsLoader(session),
   };
 }

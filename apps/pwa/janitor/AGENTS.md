@@ -66,7 +66,8 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   from `packages/pwa-kit` (#2890). Clock-in is hidden (`clock={false}`) until cleaners have
   their own (#2892); `punchSender` and the outbox (`use-punch-outbox.ts`, above the tabs, in
   `localStorage` per person, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
-  notices (`GET /notifications`) and active warnings (`/api/cap/warnings`). Janitor is a
+  and active warnings (`/api/cap/warnings`). No Notices: `GET /notifications` refuses app tokens (401).
+  Every call here goes through the kit's `sideCall`, so a refused section never signs the cleaner out. Janitor is a
   contractor worker kind: no payslips or leave. Telling employees apart needs
   `/hr/me/employment` with an organisation id (#2892).
 - **Addresses:** the app has one page. Every other path, including `/<org>` and an

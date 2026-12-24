@@ -6,6 +6,8 @@ const send = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/session", () => ({ getSession }));
 vi.mock("@/lib/actions", () => ({ membershipFor }));
 vi.mock("@/lib/api", () => ({ send }));
+const rightsOf = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/fleet/data", () => ({ rightsOf }));
 
 import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
 
@@ -13,12 +15,25 @@ beforeEach(() => {
   vi.resetAllMocks();
   getSession.mockResolvedValue({ accessToken: "tok" });
   membershipFor.mockResolvedValue({ organisation: { id: "org_1" } });
+  rightsOf.mockResolvedValue(new Set());
 });
 
 it("offers inspections to a person who may read the checklists", async () => {
   send.mockResolvedValue({ data: [], count: 0 });
-  expect(await fieldMenu("gaa")).toEqual({ inspections: true });
+  expect(await fieldMenu("gaa")).toEqual({
+    inspections: true,
+    vehicles: false,
+  });
   expect(send).toHaveBeenCalledWith("tok", "org_1", expect.any(Function));
+});
+
+it("offers each part by itself", async () => {
+  send.mockRejectedValue(new Error("403"));
+  rightsOf.mockResolvedValue(new Set(["fleet.vehicles.read"]));
+  expect(await fieldMenu("gaa")).toEqual({
+    inspections: false,
+    vehicles: true,
+  });
 });
 
 it("offers nothing without an answer, a membership or a session", async () => {

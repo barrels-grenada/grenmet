@@ -2,6 +2,7 @@
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 import { env } from "@/lib/env";
+import { FLEET_SUBJECT, FLEET_TYPED } from "@/lib/fleet/pages";
 import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 
@@ -60,6 +61,7 @@ const SUBJECT = {
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
   ...INSPECTION_SUBJECT,
+  ...FLEET_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",
   "issue-stage": "The issue moved to its next step.",
@@ -100,6 +102,7 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "reopen",
   "comment",
   ...REPORT_TYPED,
+  ...FLEET_TYPED,
 ]);
 const REFUSED: ReadonlySet<string> = new Set([
   "conflict",

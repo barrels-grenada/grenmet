@@ -1,0 +1,107 @@
+import type {
+  CheckPublic,
+  DefectPublic,
+  Point,
+  VehicleEventPublic,
+} from "@barrelsgd/api-client";
+import {
+  ANSWER_WORDS,
+  DATE_WORDS,
+  EVENT_WORDS,
+  RESULT_WORDS,
+} from "@/lib/fleet/words";
+import { shortDay, when } from "@/lib/report-format";
+
+const by = (name: string | null | undefined) => (name ? ` by ${name}` : "");
+const day = (value: string | null) => (value ? shortDay(value) : "no date");
+
+/** The label of a point; its key when the list no longer has it. */
+export const labelOf = (points: Point[], key: string) =>
+  points.find((point) => point.key === key)?.label ?? key;
+
+export function Faults({
+  faults,
+  points,
+}: Readonly<{ faults: DefectPublic[]; points: Point[] }>) {
+  if (faults.length === 0) return <p>No fault is open.</p>;
+  return (
+    <ul className="divide-y">
+      {faults.map((fault) => (
+        <li className="space-y-1 py-4" key={fault.id}>
+          <p className="font-medium break-words">
+            {fault.point ? labelOf(points, fault.point) : "Reported fault"}
+            {fault.safety ? " (stops the vehicle)" : ""}
+          </p>
+          <p className="break-words whitespace-pre-wrap">{fault.note}</p>
+          <p className="text-muted-foreground">
+            Reported {when(fault.reported_at)}
+            {by(fault.reported_by_name)}
+            {fault.work_order_number
+              ? `, work order ${fault.work_order_number}`
+              : ""}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Checks({
+  checks,
+  points,
+}: Readonly<{ checks: CheckPublic[]; points: Point[] }>) {
+  if (checks.length === 0) return <p>It was never checked here.</p>;
+  return (
+    <ul className="divide-y">
+      {checks.map((check) => (
+        <li className="space-y-1 py-4" key={check.id}>
+          <p className="font-medium">
+            {RESULT_WORDS[check.result]}, {when(check.effective_at)}
+            {by(check.checked_by_name)}
+          </p>
+          {check.odometer_km === null ? null : <p>{check.odometer_km} km</p>}
+          {check.answers
+            .filter(({ answer }) => answer !== "ok")
+            .map(({ answer, key, remark }) => (
+              <p className="break-words" key={key}>
+                {labelOf(points, key)}: {ANSWER_WORDS[answer].toLowerCase()}
+                {remark ? `, ${remark}` : ""}
+              </p>
+            ))}
+          {check.note ? (
+            <p className="break-words whitespace-pre-wrap">{check.note}</p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function changeOf({ date_field, new_date, old_date }: VehicleEventPublic) {
+  if (!(date_field && Object.hasOwn(DATE_WORDS, date_field))) return null;
+  const name = DATE_WORDS[date_field as keyof typeof DATE_WORDS];
+  return `${name}: from ${day(old_date)} to ${day(new_date)}`;
+}
+
+export function Events({ events }: Readonly<{ events: VehicleEventPublic[] }>) {
+  if (events.length === 0) return <p>Nothing was changed yet.</p>;
+  return (
+    <ul className="divide-y">
+      {events.map((event) => {
+        const change = changeOf(event);
+        return (
+          <li className="space-y-1 py-4" key={event.id}>
+            <p className="font-medium">
+              {EVENT_WORDS[event.action]}, {when(event.recorded_at)}
+              {by(event.recorded_by_name)}
+            </p>
+            {change ? <p>{change}</p> : null}
+            {event.reason ? (
+              <p className="break-words whitespace-pre-wrap">{event.reason}</p>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

@@ -45,7 +45,7 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
 const fieldMenu = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/field-menu", () => ({
   fieldMenu,
-  NO_FIELD_WORK: { inspections: false },
+  NO_FIELD_WORK: { inspections: false, vehicles: false },
 }));
 
 import { opsNavigation, Shell } from "./shell";
@@ -74,9 +74,12 @@ describe("ops shell", () => {
     expect(ids(undefined, true)).toEqual(["organisations"]);
   });
 
-  it("shows Inspections only to a person who may read them", async () => {
-    for (const inspections of [true, false]) {
-      fieldMenu.mockResolvedValueOnce({ inspections });
+  it.each([
+    ["Inspections", "inspections"],
+    ["Vehicles", "vehicles"],
+  ])("shows %s only to a person who may read them", async (name, part) => {
+    for (const may of [true, false]) {
+      fieldMenu.mockResolvedValueOnce({ [part]: may });
       const { unmount } = render(
         await Shell({
           children: null,
@@ -85,8 +88,8 @@ describe("ops shell", () => {
           title: "Now",
         })
       );
-      const links = screen.queryAllByRole("link", { name: "Inspections" });
-      expect(links.length > 0).toBe(inspections);
+      const links = screen.queryAllByRole("link", { name });
+      expect(links.length > 0).toBe(may);
       unmount();
     }
   });

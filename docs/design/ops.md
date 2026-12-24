@@ -175,6 +175,17 @@ it waits for text that is not saved yet.
      that stay the same when the same answer goes again; a wrong device clock is put
      right with the server's.
 
+12. **Vehicles (`/<org>/vehicles`, `.../<id>`, `.../<id>/check`):** in the menu only for
+   a person who may read them. FastAPI gives the driving advice: "Check first", "May
+   drive" or "Do not drive", an icon with words and the reasons. Those to check stand first.
+   - *Check:* one point under the other, "OK" or "Fault" with nothing chosen
+     beforehand; the remark hides once a point is OK. The fault and the odometer
+     reading of the last check stand beside the field with their time, never in it. The
+     form carries the list version and the release it was opened with.
+   - *Steps:* only those the person may take. A release sends the block that was read;
+     while a safety fault is open the page says so instead of showing the button. The
+     sentences of a refusal are FastAPI's: they name the next step.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

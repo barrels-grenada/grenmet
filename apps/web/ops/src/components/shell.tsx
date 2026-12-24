@@ -8,6 +8,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import {
   Building2,
+  CarFront,
   ClipboardCheck,
   ClipboardList,
   Gauge,
@@ -22,8 +23,8 @@ import { fieldMenu, NO_FIELD_WORK } from "@/lib/field-menu";
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
  * `filterNavigation` reads: "org" items need an organisation in the address,
  * "home" items are the organisation list. FastAPI still decides access on every
- * call, so no item is hidden for a permission the page itself checks. Safety and
- * Inspections are the exceptions: most people have no access to them, so they
+ * call, so no item is hidden for a permission the page itself checks. Safety,
+ * Inspections and Vehicles are the exceptions: most people have no access to them, so they
  * show only when FastAPI let this person read them (`hasSafety`, `fieldMenu`).
  */
 const NAVIGATION: AdminNavGroup[] = [
@@ -86,6 +87,18 @@ function orgNavigation(
                 title: "Inspections",
                 url: `${base}/inspections`,
                 icon: <ClipboardCheck />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.vehicles
+          ? [
+              {
+                id: "vehicles",
+                title: "Vehicles",
+                url: `${base}/vehicles`,
+                icon: <CarFront />,
                 requires: "org",
                 tab: true,
               },

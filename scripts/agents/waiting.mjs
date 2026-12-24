@@ -221,14 +221,15 @@ export function decidePull(facts) {
   // repairing only once the other change is in.
   if (declared && (declared.who !== "agent" || facts.dependency === "dropped"))
     return declared;
-  if (facts.queue === "removed")
-    return answer("agent", "removed from the merge queue; land.mjs shows why");
   // Joining dev is wasted on a branch whose commits another pull request brings in.
-  if (facts.inside && !declared && (stuck || !facts.gate))
+  const removed = facts.queue === "removed";
+  if (facts.inside && !declared && (stuck || removed || !facts.gate))
     return answer(
       "dependency",
       `#${facts.inside} contains all its commits; it is done when that lands`
     );
+  if (removed)
+    return answer("agent", "removed from the merge queue; land.mjs shows why");
   // A draft may be parked or replaced, so a conflict alone is no order to repair it.
   if (stuck && (facts.gate || declared))
     return answer("agent", "conflicts with dev; run merge-dev.mjs");

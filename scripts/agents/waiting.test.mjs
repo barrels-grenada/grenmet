@@ -82,6 +82,10 @@ test("a parked draft is not told to join dev, nor one that lands inside another"
     "dependency"
   );
   assert.equal(
+    who({ gate: gate({ ci: ["PASS"] }), inside: 9, queue: "removed" }),
+    "dependency"
+  );
+  assert.equal(
     who({ gate: gate({ "fresh-review": ["FAIL"] }), inside: 9 }),
     "review",
     "a lower part that can land on its own keeps its own answer"

@@ -4,9 +4,9 @@ For each product module the app starts, and the worker loads, with the package
 ``src.<product>`` unimportable (``tests/product_removal_boot.py``). Its routes
 are then gone and every other route is still there.
 
-``tests/snapshots/product_removal_blocked.json`` lists the products that cannot
-be removed yet, each with the file that still needs them and why. The list may
-only shrink: a product that can now be removed fails until its entry is deleted.
+A removal counts only when ``REMOVED_PRODUCTS`` names it: with production settings
+and a product folder really absent, the API and the worker refuse to start, and
+start once the product is named.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -21,12 +22,10 @@ from typing import Any
 
 import pytest
 
+from src.auth.config import REQUIRED_SSO_CLIENT_SECRETS
 from src.module_layers import PRODUCT_MODULES
 
 API = Path(__file__).resolve().parents[1]
-BLOCKED: dict[str, dict[str, str]] = json.loads(
-    (API / "tests" / "snapshots" / "product_removal_blocked.json").read_text()
-)
 
 
 def _boot_every_product() -> str:
@@ -55,8 +54,76 @@ def boots(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]
     return json.loads(report.read_text())
 
 
-def test_the_blocked_list_names_only_products() -> None:
-    assert set(BLOCKED) <= PRODUCT_MODULES
+def _start_in_production(
+    folder: Path, *, entry: str, deleted: str, named: str | None
+) -> subprocess.CompletedProcess[str]:
+    """Import ``entry`` from a copy of ``src`` that has no ``deleted`` folder."""
+    src = folder / "src"
+    src.mkdir()
+    for item in (API / "src").iterdir():
+        if item.name not in {deleted, "module_layers.py", "__pycache__"}:
+            (src / item.name).symlink_to(item)
+    layers = (API / "src" / "module_layers.py").read_text()
+    if named:
+        empty = "REMOVED_PRODUCTS: frozenset[str] = frozenset()"
+        assert empty in layers
+        layers = layers.replace(empty, f"{empty[:-1]}{{{named!r}}})")
+    (src / "module_layers.py").write_text(layers)
+    secrets = {
+        field: f"{field.lower()}-test-value-01" for field in REQUIRED_SSO_CLIENT_SECRETS
+    }
+    env = {
+        "PATH": os.environ["PATH"],
+        "PYTHONPATH": str(folder),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "ENVIRONMENT": "production",
+        "PROJECT_NAME": "test",
+        "SECRET_KEY": "removal-test-signing-value-0123456789",
+        "EMAIL_HASH_PEPPER": "removal-test-email-hash-pepper-01",
+        "POSTGRES_SERVER": "unused",
+        "POSTGRES_USER": "test",
+        "POSTGRES_PASSWORD": "abc123" * 3,
+        "POSTGRES_DB": "test",
+        "AUTH_PRIVILEGED_MFA_MODE": "disabled",
+        "FIRST_SUPERUSER": "admin@example.com",
+        "FIRST_SUPERUSER_PASSWORD": "abc123" * 2,
+        **secrets,
+    }
+    return subprocess.run(  # noqa: S603
+        [sys.executable, "-c", f"import {entry}"],
+        cwd=folder,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+
+
+@pytest.mark.parametrize("entry", ["src.main", "src.worker.main"])
+def test_production_refuses_a_product_that_is_missing_by_accident(
+    entry: str, tmp_path: Path
+) -> None:
+    result = _start_in_production(tmp_path, entry=entry, deleted="hr", named=None)
+    assert result.returncode != 0
+    assert "product folders are missing: ['hr']" in result.stderr
+
+
+@pytest.mark.parametrize("entry", ["src.main", "src.worker.main"])
+def test_production_starts_without_a_product_named_as_removed(
+    entry: str, tmp_path: Path
+) -> None:
+    result = _start_in_production(tmp_path, entry=entry, deleted="hr", named="hr")
+    assert result.returncode == 0, result.stderr
+
+
+def test_naming_one_product_does_not_excuse_another(tmp_path: Path) -> None:
+    result = _start_in_production(
+        tmp_path, entry="src.main", deleted="hr", named="stores"
+    )
+    assert result.returncode != 0
+    assert "product folders are missing: ['hr']" in result.stderr
+    assert "still there: ['stores']" in result.stderr
 
 
 @pytest.mark.parametrize("product", sorted(PRODUCT_MODULES))
@@ -66,20 +133,12 @@ def test_the_app_starts_without_the_product(
     everything, without = boots["all"], boots[product]
     assert "error" not in everything, everything.get("error")
 
-    blocked = BLOCKED.get(product)
-    if blocked:
-        assert "error" in without, (
-            f"{product} can be removed now: delete it from product_removal_blocked.json"
-        )
-        # Only the recorded reason counts; any other failure is a new one.
-        assert str(API / blocked["fails_in"]) in without["files"], without["error"]
-        return
-
     assert "error" not in without, without.get("error")
     kept = [route for route in everything["routes"] if route[2] != product]
     assert without["routes"] == kept
+    # OpenAPI writes a path parameter without its converter ({name:path}).
     gone = {
-        (method, path)
+        (method, re.sub(r":\w+}", "}", path))
         for method, path, owner in everything["routes"]
         if owner == product
     }

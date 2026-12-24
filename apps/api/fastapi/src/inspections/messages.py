@@ -19,6 +19,8 @@ WORK_ORDER_OPEN_TOPIC = "workorders.open"
 WORK_ORDER_CHANGED_EVENT = "workorders.order_changed"
 #: Published here when a person finds a finding solved.
 FINDING_SOLVED_EVENT = "inspections.finding_solved"
+#: Published here when what an order was asked for changes.
+FINDING_CHANGED_EVENT = "inspections.finding_changed"
 #: The product that has to be on for a request to be sent.
 WORK_ORDERS_APP = "workorders"
 FINDING_KIND = "inspections.finding"
@@ -44,6 +46,8 @@ class WorkOrderOpen(BaseModel):
     request_id: str
     #: Rises with every request for this finding, so one that arrives late is known.
     request_number: int
+    #: The changes of the finding this request knows of (``FindingChanged.number``).
+    change_number: int
     title: str
     description: str
     place: str | None = None
@@ -79,6 +83,21 @@ class WorkOrderChanged(BaseModel):
         ):
             raise ValueError("a work order needs order_id and version")
         return self
+
+
+class FindingChanged(BaseModel):
+    """How a finding stands now, not what changed: news can arrive late or be lost."""
+
+    organisation_id: str
+    finding_id: str
+    #: Rises with every change of this finding, so older news is known.
+    number: int
+    priority: str
+    #: ISO date, Grenada.
+    solve_before: str
+    #: Every photo it has. None for the finding of a person's work.
+    photo_ids: list[str]
+    changed_by: uuid.UUID | None = None
 
 
 class FindingSolved(BaseModel):

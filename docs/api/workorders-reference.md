@@ -130,7 +130,7 @@ The organisation audit retains actor ids and status changes, excluding free text
 Enqueue the outbox message `workorders.open`, which only this module reads, with the organisation id on the envelope and
 `organisation_id`, `source_kind`, `source_id`, `request_id`, `title`,
 `description`, `place`, `priority` and optional `solve_before` (a Grenada day; the
-order is due at its end), `request_number`, `latitude`, `longitude`, `photo_ids` and `reason` in the payload. A new request for an order that is
+order is due at its end), `request_number`, `change_number`, `latitude`, `longitude`, `photo_ids` and `reason` in the payload. A new request for an order that is
 done but not closed sends it back to work; `reason` becomes a returned line of the order, which a manager can hide like any other line. `place` may be empty or null (the order then says
 "Not given"). Unknown fields are ignored. A mismatched organisation or invalid payload is
 dead-lettered. Repeat deliveries use the
@@ -176,6 +176,14 @@ not higher than the last one. When the organisation has no `workorders` entitlem
 the source hears `refused` and no order exists. A closed order cannot be reopened
 (409) while a newer one for the same source is unfinished. The source module owns the
 consumer.
+
+`event_handlers.finding_changed` reads the event `inspections.finding_changed`
+(`organisation_id`, `finding_id`, `number`, `priority`, `solve_before`, `photo_ids`,
+`changed_by`), which says how the finding stands now. The unfinished order takes a priority
+or date that differs from what the finding said before, and copies photos it was not given
+yet. What a person set on the order stays until the finding itself changes there. News
+with a `number` that is not higher is ignored. A change adds a `finding_changed` step and
+raises the version, except on done work, whose version the check names.
 
 `event_handlers.finding_solved` reads the event `inspections.finding_solved`
 (`organisation_id`, `finding_id`, `order_id`, `order_version`, `solved_by`). It closes the

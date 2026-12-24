@@ -27,8 +27,20 @@ DISCARD_AFTER = timedelta(minutes=10)
 
 async def request_copies(
     session: AsyncSession, order: WorkOrder, file_ids: Sequence[uuid.UUID]
-) -> None:
-    for file_id in dict.fromkeys(file_ids):
+) -> bool:
+    """Ask for a copy of each photo the order was not given before, one that is hidden
+    now included. Whether there was any."""
+    given = set(
+        await session.scalars(
+            select(WorkOrderLine.source_file_id).where(
+                WorkOrderLine.organisation_id == order.organisation_id,
+                WorkOrderLine.order_id == order.id,
+                WorkOrderLine.source_file_id.is_not(None),
+            )
+        )
+    )
+    wanted = [file_id for file_id in dict.fromkeys(file_ids) if file_id not in given]
+    for file_id in wanted:
         line = WorkOrderLine(
             organisation_id=order.organisation_id,
             order_id=order.id,
@@ -47,6 +59,7 @@ async def request_copies(
                 "app": (order.source_kind or "").split(".", 1)[0],
             },
         )
+    return bool(wanted)
 
 
 def _waiting(message: outbox.OutboxMessage) -> Select[tuple[WorkOrderLine]]:

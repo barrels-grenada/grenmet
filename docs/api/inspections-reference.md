@@ -84,7 +84,7 @@ times already missed stay missed.
 `POST /findings/{id}/work-order` moves the finding to `work_ordered` and enqueues
 `workorders.open` once: `organisation_id`, `source_kind`
 `inspections.finding`, `source_id`, `request_id` (new for every request),
-`request_number` (one higher for every request of the finding),
+`request_number` (one higher for every request of the finding), `change_number`,
 `title`, `description`, `place`, `priority` (`low`, `normal`, `high`, `urgent`)
 `solve_before` (date) and `reason` (why the last repair did not help, else null). Until an answer comes,
 `work_order_number` is null: asked, not ordered.
@@ -154,6 +154,10 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   solved only after the news that the request was refused, cancelled or done (409). Asking for a work order
   again sends the note along: an order still waiting to be closed goes back to work.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
+- Once an order was asked for, a new severity, date to solve or photo publishes
+  `inspections.finding_changed` with how the finding stands now: `number` (one higher
+  for every change), `priority`, `solve_before` and every photo. It is said once more when
+  the first news of an order arrives. The finding of a person's work sends no photos.
 - Solving publishes `inspections.finding_solved` with the order and the last version of
   it that was heard of.
 - Every 409 of a change carries `code` where the phone must act:

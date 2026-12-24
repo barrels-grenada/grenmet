@@ -16,6 +16,7 @@ _ASIDE = (
     WorkOrderStep.REASSIGNED,
     WorkOrderStep.EDITED,
     WorkOrderStep.FINDING_SOLVED,
+    WorkOrderStep.FINDING_CHANGED,
 )
 
 

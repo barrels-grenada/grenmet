@@ -31,6 +31,10 @@ DOMAIN = Domain(
             "inspections.finding_solved",
             "src.workorders.event_handlers:finding_solved",
         ),
+        EventConsumer(
+            "inspections.finding_changed",
+            "src.workorders.event_handlers:finding_changed",
+        ),
     ),
     schemas=("workorders",),
     model_modules=("src.workorders.models",),

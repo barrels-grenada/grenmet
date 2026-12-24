@@ -387,7 +387,8 @@ ok "backup-list, delete and wal-verify work without the private key, and no WAL 
 # The server's list was lost, and no record says that one of them was good.
 list=/var/lib/postgresql/pitr-base-backups
 docker exec -u postgres "$db" sh -c 'cp "$1" "$1.kept" && sed -i "s/ good\$/ made/" "$1"' sh "$list"
-unhealthy "is not marked good on this server's list"
+! report=$(docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh) || die "pitr-health.sh passed without a good base backup on the list"
+[[ "$report" == *"the newest base backup is not marked good"* && "$report" == *"the oldest base backup that has to stay is not marked good"* && "$(grep -c UNHEALTHY <<<"$report")" == 2 ]] || die "expected the newest and the oldest one as not good, got: $report"
 docker exec -u postgres "$db" mv "$list.kept" "$list"
 name_oldest() { # name_oldest <name>: as the runbook says, once somebody has looked
   docker exec -u postgres "$db" sh -c '. /opt/grenmet/pitr/pitr-env.sh && echo "$1 $gen/$sysid" >"$PITR_BASE_BACKUP_OLDEST"' sh "$1"
@@ -399,7 +400,7 @@ grep -q "FAILED, step: oldest" "$work/base.log" && grep -q "does not remember th
 grep -qx "$(docker exec "$db" tail -1 "$list")" "$work/base.log" || die "the journal does not get the line of the list"
 name_oldest "$(head -1 <<<"$expected")"
 forget() { # forget <name> <the next good one>: as the runbook says, once somebody has looked
-  docker exec -u postgres "$db" sed -i "/ $1 good\$/d" "$list"
+  docker exec -u postgres "$db" sed -i "s/ $1 good\$/ $1 made/" "$list"
   name_oldest "$2"
 }
 # A data file of the oldest one is gone. Its finish marker is still there, so WAL-G lists it as

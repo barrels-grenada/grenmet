@@ -90,7 +90,7 @@ case "$*" in
   "st cat basebackups_005/base_"*"_backup_stop_sentinel.json") printf '%s' "$STUB_MARKER"; exit 0 ;;
   "backup-fetch "*" $STUB_NEW")
     echo 18 >"$2/PG_VERSION"
-    [ -n "\${STUB_NO_CONF:-}" ] || printf '%s\n' "# include = 'x'" "\${STUB_CONF:-port = 5432}" >"$2/postgresql.conf"
+    [ -n "\${STUB_NO_CONF:-}" ] || printf '%b\n' "# include = 'x'" "\${STUB_CONF:-port = 5432}" >"$2/postgresql.conf"
     printf '%s\n' "\${STUB_AUTO_CONF:-}" >"$2/postgresql.auto.conf"
     exit "\${STUB_FETCH_EXIT:-0}" ;;
 esac
@@ -555,7 +555,11 @@ for (const [label, overrides] of Object.entries(PROBLEMS)) {
 }
 
 const BASE_RESULTS = {
-  "a base backup is running": [`started ${hoursAgo(0.9)} now\n`, null],
+  "a base backup is running": [
+    `started ${hoursAgo(0.9)} now\n`,
+    null,
+    "PITR in progress",
+  ],
   "the last base backup was cut off": [
     `started ${hoursAgo(1.1)} now\n`,
     "did not finish",
@@ -589,13 +593,15 @@ const BASE_RESULTS = {
   "the result is something else": ["hunter2\n", "no record of a base backup"],
 };
 
-for (const [label, [result, expected]] of Object.entries(BASE_RESULTS)) {
+for (const [label, [result, expected, passes]] of Object.entries(
+  BASE_RESULTS
+)) {
   test(`health: ${expected ? "reports" : "accepts"} that ${label}`, (t) => {
     const { status, stdout, stderr } = health(t, {}, null, result);
     const reported = stdout.split("\n").filter((l) => UNHEALTHY.test(l));
     assert.equal(reported.length, expected ? 1 : 0, stdout + stderr);
     assert.equal(status === 0, !expected, stdout + stderr);
-    assert.ok(stdout.includes(expected ?? "PITR healthy"), stdout);
+    assert.ok(stdout.includes(expected ?? passes ?? "PITR healthy"), stdout);
     // A deploy prints these lines in its public log.
     assert.equal(stdout.includes("hunter2"), false);
   });
@@ -641,27 +647,64 @@ test("health: reports a base backup that this server did not make", (t) => {
 const problems = ({ stdout }) =>
   stdout.split("\n").filter((line) => UNHEALTHY.test(line));
 
+const NEWEST_REFUSED =
+  "PITR UNHEALTHY: the newest base backup is not marked good on this server's list: take a new one";
+const OLDEST_REFUSED =
+  "PITR UNHEALTHY: the oldest base backup that has to stay is not marked good on this server's list: a restore refuses it";
+/** The list of `backups(900, 24)` with the states of the older and of the newest one. */
+const eachOne = (older, newest) => {
+  const [first, second] = backups(900, 24).slice(1, -1).split("},");
+  return ownList(`[${first}}]`, older) + ownList(`[${second}]`, newest);
+};
+
 test("health: reports a newest base backup that is not good on the list", (t) => {
   const listing = backups(900, 24);
-  const [older, newest] = listing.slice(1, -1).split("},");
-  for (const list of [
+  for (const [list, expected] of [
     // The list was lost, and the runbook's steps wrote every name on a new one.
-    ownList(listing, ["made"]),
-    // Only an older one is good.
-    ownList(`[${older}}]`) + ownList(`[${newest}]`, ["made"]),
+    [ownList(listing, ["made"]), [NEWEST_REFUSED, OLDEST_REFUSED]],
+    // Only the older one is good.
+    [eachOne(["made", "good"], ["made"]), [NEWEST_REFUSED]],
     // A name that only ends like it.
-    `${ownList(listing, ["made"])}${hoursAgo(1)} ${baseName(24)} goods\n`,
+    [
+      `${eachOne(["made", "good"], ["made"])}${onList(hoursAgo(1))} ${baseName(24)} goods\n`,
+      [NEWEST_REFUSED],
+    ],
   ]) {
     const checked = health(t, {}, null, undefined, list);
     assert.notEqual(checked.status, 0);
-    assert.deepEqual(problems(checked), [
-      "PITR UNHEALTHY: the newest base backup is not marked good on this server's list: take a new one",
-    ]);
+    assert.deepEqual(problems(checked), expected, list);
   }
   // While a new one is made it can be on the list already, and is not good yet.
   const running = `started ${hoursAgo(0.1)} now\n`;
-  const during = health(t, {}, null, running, ownList(listing, ["made"]));
-  assert.equal(during.status, 0, during.stdout);
+  const during = eachOne(["made", "good"], ["made"]);
+  const checked = health(t, {}, null, running, during);
+  assert.equal(checked.status, 0, checked.stdout);
+});
+
+test("health: reports an oldest base backup that a restore would refuse", (t) => {
+  const newest = ["made", "good"];
+  const running = `started ${hoursAgo(0.1)} now\n`;
+  for (const [result, list] of [
+    [undefined, eachOne(["made"], newest)],
+    [running, eachOne(["made"], newest)],
+    // Lines that a restore cannot read its time from, or that are not good.
+    [undefined, `${eachOne(["goods"], newest)}soon ${baseName(900)} good\n`],
+  ]) {
+    const checked = health(t, {}, null, result, list);
+    assert.notEqual(checked.status, 0, checked.stdout);
+    assert.deepEqual(problems(checked), [OLDEST_REFUSED], list);
+  }
+});
+
+test("health: names no base backup while one is not finished", (t) => {
+  // Also after a run that was killed before it had checked its backup.
+  const running = `started ${hoursAgo(0.9)} now\n`;
+  const list = eachOne(["made", "good"], ["made"]);
+  const { status, stdout } = health(t, {}, null, running, list);
+  assert.equal(status, 0, stdout);
+  assert.ok(stdout.startsWith("PITR in progress: "), stdout);
+  assert.equal(stdout.includes("PITR healthy"), false, stdout);
+  assert.equal(stdout.includes("newest base backup"), false, stdout);
 });
 
 test("health: reports that the oldest base backup that has to exist is gone", (t) => {
@@ -1203,7 +1246,8 @@ test("runbook: its commands take a refused one off the list and name the next on
           .filter((line) => line.includes(baseName(damaged)))
           .map((line) => line.split(" ")[2]);
         // Still one of this server's own, so it is not reported as unknown.
-        assert.deepEqual(states, ["made"]);
+        assert.ok(states.length > 0, left);
+        assert.deepEqual([...new Set(states)], ["made"]);
         const named = byRunbook(box, "PITR_BASE_BACKUP_OLDEST", {
           "<name>": baseName(next),
         });
@@ -1217,6 +1261,21 @@ test("runbook: its commands take a refused one off the list and name the next on
     assert.equal(run.status, 0, run.said);
     assert.equal(run.oldest, oldestIs(baseName(next)), run.said);
   }
+});
+
+test("runbook: taking good away leaves a rebuilt line on the list", (t) => {
+  // A line from the journal is the only one of its backup.
+  const box = sandbox(t);
+  const [kept, other] = [72, 24].map(
+    (age) => `${onList(hoursAgo(age))} ${baseName(age)} good\n`
+  );
+  writeFileSync(box.baseList, kept + other);
+  const taken = byRunbook(box, "sed -i", { "<name>": baseName(72) });
+  assert.equal(taken.status, 0, taken.stderr);
+  assert.equal(
+    readFileSync(box.baseList, "utf8"),
+    kept.replace(" good", " made") + other
+  );
 });
 
 test("runbook: after both records were lost, one line for each and one name repair them", (t) => {
@@ -1668,6 +1727,19 @@ test("fetch: leaves no data directory when the backup's settings run other comma
   const others = "the restored settings can run other commands";
   for (const [overrides, said, shown] of [
     [{ STUB_CONF: "include_dir = 'conf.d'" }, others],
+    [{ STUB_CONF: "include_if_exists = 'x'" }, others],
+    [{ STUB_CONF: "archive_library = 'x'" }, others],
+    // Whatever bytes the files hold.
+    [
+      { STUB_CONF: "include = 'x' # \\0351", LC_ALL: "C.UTF-8" },
+      others,
+      "include = 'x'",
+    ],
+    [
+      { STUB_CONF: "# \\0000\ninclude = 'x'", LC_ALL: "C.UTF-8" },
+      others,
+      "include = 'x'",
+    ],
     [{ STUB_CONF: "  Shared_Preload_Libraries = 'x'" }, others],
     [{ STUB_CONF: "data_directory = '/x'" }, others],
     [{ STUB_AUTO_CONF: "ssl_passphrase_command = 'x'" }, others],
@@ -1803,6 +1875,10 @@ const CHANGED = {
   ],
   "the backup recorded no list of files": [
     { STUB_FILES: RECORD_PARTS },
+    "recorded no list of files",
+  ],
+  "the record's list of files is empty": [
+    { STUB_FILES: `{"Files":{},${RECORD_PARTS.slice(1)}` },
     "recorded no list of files",
   ],
   "the record cannot be read": [

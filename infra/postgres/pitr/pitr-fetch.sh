@@ -185,7 +185,7 @@ compare() {
       if !grep { $expected == $total - $_ } 0, $one, $other, $one + $other;
 
     my $files = $record->{Files};
-    ref $files eq "HASH" or push @wrong, "the backup recorded no list of files";
+    ref $files eq "HASH" && %$files or push @wrong, "the backup recorded no list of files";
     differs() if @wrong;
     if (my $damaged = grep { ref $_ eq "HASH" && $_->{CorruptBlocks} } values %$files) {
       print STDERR "$name: $damaged of its files held damaged pages when it was made\n";
@@ -213,8 +213,9 @@ recovery_target_time = '$target'
 recovery_target_timeline = current
 recovery_target_action = promote
 EOF
-# A backup can carry settings that run commands. Only the one above may be there.
-commands=$(cd "$new" && grep -hiE '^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))' postgresql.conf postgresql.auto.conf) ||
+# A backup can carry settings that run commands. Only the one above may be there. The files are
+# read as plain bytes, whatever else they hold.
+commands=$(cd "$new" && LC_ALL=C grep -ahiE '^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))' postgresql.conf postgresql.auto.conf) ||
   stop "the settings of the restored database could not be read"
 [ "$(printf '%s\n' "$commands" | sort -u)" = "$own" ] ||
   stop "the restored settings can run other commands than this restore's. Show the owner what is there:

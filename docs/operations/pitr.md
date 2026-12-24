@@ -474,10 +474,10 @@ and the health check reports that. The script never removes this backup, so find
    ([Cloudflare details](#cloudflare-details)), and who has a token that can delete. When nobody of
    us did it, treat the token as leaked, as `unknown` says above.
 3. Only then take `good` away from it with this command and the name that the run gave, so that
-   nobody restores from it:
+   nobody restores from it. Its line stays, as `made`: it is still one of ours.
 
    ```bash
-   docker exec -u postgres grenmet-staging-db-1 sh -c 'sed -i "/ <name> good\$/d" /var/lib/postgresql/pitr-base-backups'
+   docker exec -u postgres grenmet-staging-db-1 sh -c 'sed -i "s/ <name> good\$/ <name> made/" /var/lib/postgresql/pitr-base-backups'
    ```
 
 4. [Name](#name-the-oldest-one) the one from point 1 instead, and start the service.
@@ -535,9 +535,10 @@ which every later check compares. There are three such records:
    journalctl -u grenmet-base-backup@staging.service -o cat | grep -E '^20[^ ]+Z base_[0-9A-F]{24} good$' | docker exec -i -u postgres grenmet-staging-db-1 sh -c 'cat >>/var/lib/postgresql/pitr-base-backups'
    ```
 
-3. **The run summary of a deploy on GitHub:** `PITR healthy: ... newest base backup <time>`. A
-   deploy and a base backup never run at the same time, so the health check says that only when
-   the newest one is good. In the bucket it is the one with that time.
+3. **The run summary of a deploy on GitHub:** `PITR healthy: ... newest base backup <time>`. The
+   health check says that only after a finished run, when the newest one is good. In the bucket
+   it is the one with that time. A line with `PITR in progress` names none: a run was not
+   finished, or was killed.
 
 This adds one line by hand. Write `good` with the time from such a record. Without a record write
 `made`, with any time. Such a one is never kept and never restored from, and goes once a newer
@@ -571,8 +572,8 @@ docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g
 - there is no base backup from the last 8 days;
 - the last [base backup](#weekly-base-backup) failed or was cut off, or the newest one in the
   bucket is not the last one this server made, or is not `good` on the server's list;
-- the oldest base backup that has to exist [is gone](#the-oldest-one-is-gone), or this server
-  does not remember [which one that is](#name-the-oldest-one);
+- the oldest base backup that has to exist [is gone](#the-oldest-one-is-gone) or is not `good` on
+  the server's list, or this server does not remember [which one that is](#name-the-oldest-one);
 - the bucket lists a base backup that this server did not make;
 - WAL is missing between the oldest base backup and now (`wal-g wal-verify integrity`);
 - a refused push was counted as [already archived](#already-archived) and nobody has looked at it yet.

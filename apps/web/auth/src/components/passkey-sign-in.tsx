@@ -20,6 +20,8 @@ import type { PasskeyOptions } from "@/lib/passkey-types";
 import { PASSKEY_SIGN_IN_FAILED } from "@/lib/passkey-types";
 
 interface PasskeySignInProps {
+  /** Ask who is signing in when a session already exists. */
+  readonly askWhenSignedIn?: boolean;
   readonly returnTo: string | null;
 }
 
@@ -33,7 +35,10 @@ interface PasskeySignInProps {
  * email input). A cancelled or timed-out ceremony ends quietly; any other
  * failure says so in plain words and the email code stays the way in.
  */
-export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
+export function PasskeySignIn({
+  askWhenSignedIn = false,
+  returnTo,
+}: PasskeySignInProps) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,7 +62,10 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
           useBrowserAutofill: true,
         });
         if (!(active && conditionalCurrent.current)) return;
-        const result = await finishPasskeySignIn(credential, returnTo);
+        const result = await finishPasskeySignIn(credential, {
+          askWhenSignedIn,
+          returnTo,
+        });
         if (active && conditionalCurrent.current && !result.ok) {
           setNotice(result.error);
           if (result.needsCode) setNeedsCode(true);
@@ -78,7 +86,7 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
       const webauthn = await loadWebAuthn();
       if (!webauthn.browserSupportsWebAuthn()) return;
       const autofill = await webauthn.browserSupportsWebAuthnAutofill();
-      const started = await beginPasskeySignIn();
+      const started = await beginPasskeySignIn({ askWhenSignedIn, returnTo });
       if (!(active && started.ok)) return;
       setReady(true);
       if (autofill) await startConditional(webauthn, started.options);
@@ -90,7 +98,7 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
     return () => {
       active = false;
     };
-  }, [returnTo]);
+  }, [askWhenSignedIn, returnTo]);
 
   async function signInWithButton() {
     // The browser drops the autofill ceremony when this one starts; make sure
@@ -100,7 +108,7 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
     setNotice(null);
     try {
       const webauthn = await loadWebAuthn();
-      const started = await beginPasskeySignIn();
+      const started = await beginPasskeySignIn({ askWhenSignedIn, returnTo });
       if (!started.ok) {
         setNotice(PASSKEY_SIGN_IN_FAILED);
         return;
@@ -108,7 +116,11 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
       const credential = await webauthn.startAuthentication({
         optionsJSON: requestOptions(started.options),
       });
-      const result = await finishPasskeySignIn(credential, returnTo, code);
+      const result = await finishPasskeySignIn(credential, {
+        askWhenSignedIn,
+        returnTo,
+        totpCode: code,
+      });
       if (!result.ok) {
         setNotice(result.error);
         if (result.needsCode) setNeedsCode(true);

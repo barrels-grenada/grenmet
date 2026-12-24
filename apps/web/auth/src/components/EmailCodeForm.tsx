@@ -11,6 +11,10 @@ import {
 import { initialEmailCodeState } from "@/app/actions-types";
 import { emailCodeAction } from "@/app/code/actions";
 import { AgreementLine } from "@/components/agreement-line";
+import {
+  ASK_WHEN_SIGNED_IN,
+  AskWhenSignedInField,
+} from "@/components/ask-when-signed-in";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
@@ -27,6 +31,8 @@ import { useHydrated } from "@/lib/use-hydrated";
 interface EmailCodeFormProps {
   /** False when the page shows the one agreement line itself, below both buttons. */
   readonly agreement?: boolean;
+  /** Ask who is signing in when a session already exists. */
+  readonly askWhenSignedIn?: boolean;
   /** An address to start with (from the newsletter confirmation page). */
   readonly email?: string;
   readonly returnTo: string | null;
@@ -68,6 +74,7 @@ interface EmailCodeStepProps extends EmailCodeFormProps {
 
 function EmailCodeStep({
   agreement = true,
+  askWhenSignedIn = false,
   email,
   focusEmail,
   onChangeEmail,
@@ -132,6 +139,7 @@ function EmailCodeStep({
     const data = new FormData();
     data.set("email", state.email);
     data.set("returnTo", returnTo ?? "");
+    data.set(ASK_WHEN_SIGNED_IN, askWhenSignedIn ? "1" : "");
     if (state.newsletter) data.set("newsletter", "on");
     check.attachToken(data);
     resendRequested.current = true;
@@ -146,6 +154,7 @@ function EmailCodeStep({
   return (
     <form className="space-y-5" onSubmit={submit}>
       <input name="returnTo" type="hidden" value={returnTo ?? ""} />
+      <AskWhenSignedInField ask={askWhenSignedIn} />
       {state.error ? (
         <div className={errorBoxClass} role="alert">
           {state.error}

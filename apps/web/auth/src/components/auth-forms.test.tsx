@@ -148,7 +148,7 @@ describe("ForgotPasswordForm", () => {
     expect(screen.getByRole("status")).toHaveTextContent("jane@example.com");
     expect(
       screen.getByRole("link", { name: "Back to sign in" })
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/?ask=1");
   });
 
   it("shows a refusal inline, tied to the email field, with focus on it", () => {
@@ -492,7 +492,7 @@ describe("ResetPasswordForm", () => {
     render(<ResetPasswordForm token="t" />);
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "/"
+      "/?ask=1"
     );
   });
 });

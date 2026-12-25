@@ -1,10 +1,23 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { SMOKE_APPS } from "../ci/ui-smoke/plan.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
-import { hourly, runWithRetry, sixHourlyPlan } from "./audit-checks.mjs";
+import {
+  hourly,
+  KNIP_ENV,
+  runWithRetry,
+  sixHourlyPlan,
+  weeklyPlan,
+} from "./audit-checks.mjs";
 import { aggregateReceipt, DAILY_SOURCES, daily } from "./audit-daily.mjs";
 import { testEnvironment } from "./audit-process.mjs";
 import { groupKey } from "./audit-security.mjs";
@@ -138,6 +151,32 @@ test("six-hour plan gives the large gaa-admin test suite more time than the othe
   );
   assert.equal(timeouts["tests:small"], 900_000);
   assert.ok(timeouts["tests:gaa-admin"] > 1_800_000);
+});
+
+test("the weekly knip checks carry a placeholder for every config knip loads", () => {
+  // The UI smoke Playwright config throws at import for an app with no smoke
+  // setup, which made knip exit 2 and both checks fail falsely (#974, #975).
+  const smokeApp = KNIP_ENV.map((item) => item.split("=")).find(
+    ([name]) => name === "UI_SMOKE_APP"
+  )?.[1];
+  assert.ok(
+    Object.hasOwn(SMOKE_APPS, smokeApp ?? ""),
+    "UI_SMOKE_APP must name an app in SMOKE_APPS"
+  );
+  const plan = weeklyPlan();
+  for (const id of ["unused-dependencies", "dead-files"]) {
+    const { argv } = plan.find((item) => item.id === id);
+    assert.deepEqual(argv.slice(0, KNIP_ENV.length + 1), ["env", ...KNIP_ENV]);
+  }
+  // People run the same checks through these scripts; they must not drift.
+  const { scripts } = JSON.parse(
+    readFileSync(new URL("../../package.json", import.meta.url), "utf8")
+  );
+  for (const name of ["knip", "knip:unused"]) {
+    for (const item of KNIP_ENV) {
+      assert.ok(scripts[name].includes(`${item} `), `${name}: ${item}`);
+    }
+  }
 });
 
 test("dependency setup failure makes subsequent planned checks unknown and unrun", async () => {

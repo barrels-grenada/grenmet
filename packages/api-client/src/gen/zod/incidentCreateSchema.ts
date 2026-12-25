@@ -4,6 +4,9 @@
  */
 
 import * as z from "zod";
+import { incidentKindSchema } from "./incidentKindSchema.js";
+import { incidentRecurrenceSchema } from "./incidentRecurrenceSchema.js";
+import { incidentSeveritySchema } from "./incidentSeveritySchema.js";
 
 /**
  * IncidentCreate
@@ -30,7 +33,25 @@ export const incidentCreateSchema = z.object({
    */
   location: z.union([z.string().max(200), z.null().nullable()]).optional(),
   /**
+   * Airport
+   * ICAO location indicator of the airport it happened at.
+   */
+  airport: z
+    .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+    .optional(),
+  /**
    * Exercise
    */
   exercise: z.boolean().optional().default(false),
+  kind: z.union([incidentKindSchema, z.null().nullable()]).optional(),
+  severity: z.union([incidentSeveritySchema, z.null().nullable()]).optional(),
+  /**
+   * Immediate Causes
+   */
+  immediate_causes: z
+    .union([z.string().max(5000), z.null().nullable()])
+    .optional(),
+  recurrence: z
+    .union([incidentRecurrenceSchema, z.null().nullable()])
+    .optional(),
 });

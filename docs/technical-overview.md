@@ -70,10 +70,10 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | `gmsdash` | 3013 | GMS Pro: raw-model point meteograms for entitled organisations | FastAPI models-guidance API; app-scoped sign-in through the auth.barrels.gd handoff |
 | `babydoll` | 3014 | Babydoll Beauty Bar client website (static, Cloudflare Pages, since 13 Nov 2026) | Local content; no API calls. Book buttons open `bookings.barrels.gd/babydoll-beauty-bar` |
 | `bookings` | 3015 | Barrels Bookings on `bookings.barrels.gd`: public booking pages and the `/studio` staff area | Bookings API (public and org routes); app-scoped Barrels sign-in (registered in `src/auth/apps.py`) |
-| `hr` | 3016 | Barrels HR, a multi-organisation app with the organisation in the path (scaffold, not deployed) | App-scoped sign-in through the auth.barrels.gd handoff; HR screens still live in `gaa-admin` |
+| `hr` | 3016 | Barrels HR, a multi-organisation app with the organisation in the path (deployed on Cloudflare Workers, no public address yet) | App-scoped sign-in through the auth.barrels.gd handoff; HR screens still live in `gaa-admin` |
 | `account` | 3018 | Barrels account: a person's name, email and profile photo (ADR-0057) | Profile photo API through the same-origin proxy; app-scoped Barrels sign-in |
 | `commit` | 3019 | Commit, the Barrels engineering blog: release notes every release, a post every week (Cloudflare Pages, static export) | Local MDX content; no API calls |
-| `ops` | 3044 | Operations Center: the operations picture, ops log and incidents of one organisation (not deployed) | FastAPI `opspicture`, `opslog` and `incidents` APIs; staff-scope sign-in through the auth.barrels.gd handoff |
+| `ops` | 3044 | Operations Center: the operations picture, ops log and incidents of one organisation (deployed on Cloudflare Workers, no public address yet) | FastAPI `opspicture`, `opslog` and `incidents` APIs; staff-scope sign-in through the auth.barrels.gd handoff |
 | `games` | 3045 | Barrels Games: small browser games, Barrels Bingo first (static, Cloudflare Pages) | Local content; no API calls |
 | `barrels` | — | Barrels Grenada company homepage | Static HTML/CSS; separate build, no Next.js dev port |
 
@@ -227,8 +227,9 @@ app in `apps/web`. Follow the Rules of Hooks and avoid adding
 Use this existing feature to trace one request across the repository:
 
 1. **Page and auth boundary.** The browser requests `/hr` in GMS Admin. Its
-   `src/app/(admin)/layout.tsx` reads and exchanges the session cookie, redirects
-   unauthenticated users to `/signin`, and renders the shared application shell.
+   `src/app/(admin)/layout.tsx` runs the staff gate (`src/lib/admit-staff.tsx`:
+   session cookie exchange, staff check, redirect to `/signin`) and renders the
+   shared application shell.
 2. **Server-side data loading.** `src/app/(admin)/hr/page.tsx` calls
    [`loadDashboard()`](../apps/web/gaa-admin/src/components/hr/dashboard/load-dashboard.ts).
    The loader gets the access token and calls generated `hrGetHrDashboard()`

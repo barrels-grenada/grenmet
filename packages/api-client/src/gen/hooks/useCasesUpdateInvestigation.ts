@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesUpdateInvestigation } from "../clients/casesUpdateInvestigation.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { InvestigationPublic } from "../models/InvestigationPublic.js";
 import type { InvestigationUpdate } from "../models/InvestigationUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -49,7 +50,7 @@ export function casesUpdateInvestigationMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,
@@ -82,7 +83,7 @@ export function useCasesUpdateInvestigation<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesUpdateInvestigationOptions,
@@ -116,7 +117,7 @@ export function useCasesUpdateInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,
@@ -130,7 +131,7 @@ export function useCasesUpdateInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,
@@ -149,7 +150,7 @@ export function useCasesUpdateInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,

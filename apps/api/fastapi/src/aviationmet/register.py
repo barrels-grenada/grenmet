@@ -37,7 +37,13 @@ DOMAIN = Domain(
     events=EVENTS,
     schemas=("aviationmet",),
     model_modules=("src.aviationmet.models",),
-    registrations=("src.aviationmet.audit", "src.aviationmet.approval_source"),
+    registrations=(
+        "src.aviationmet.audit",
+        "src.aviationmet.approval_source",
+        "src.aviationmet.day_section",
+        # Issued TAFs for forecast_verification (#4102).
+        "src.aviationmet.verification_source",
+    ),
     # Issued warnings past their validity leave "issued" (every five minutes).
     jobs=(
         WorkerJob(

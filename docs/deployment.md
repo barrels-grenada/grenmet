@@ -13,7 +13,7 @@ This monorepo uses GitHub Actions with self-hosted runners to deploy the Docker 
 runs on its own dedicated Digital Ocean droplet.
 The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch and, since 18 Dec 2026, a `staging` project each for the homepage, Commit and Elections (note below the domain table); Elections has [its own deployment guide](web/elections-deployment.md). The phone apps on Pages are listed in the [domain table](#canonical-app-domains).
 
-Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings`, `account`, `hr` and `ops` as Workers (staging when the `staging` branch moves, production for a published release). Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
+Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings`, `account`, `hr` and `ops` as Workers (staging when the `staging` branch moves; production as jobs of the release's one `Production Pipeline` run, so one `production` approval covers the droplet and every Worker, or by manual run on a release tag, which asks for its own approval). `gaa-admin` and `admin` have the same kind of workflow. Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
 
 Cloudflare configuration (DNS, domains, Access, R2, zone rules) is moving to code under `infra/cloudflare/tofu`; see [ADR-0083](adr/0083-cloudflare-configuration-as-code.md). Until it lands, changes follow the current process.
 
@@ -47,7 +47,8 @@ Images are built once, when a change lands on `dev`, and promoted by digest
 - Publishing a release runs `pipeline-prod.yml`: it promotes only the
   `staging-journeys-verified-tree-<tree>` digests for the release commit's tree, so
   production runs exactly what staging ran, and fails if staging never deployed
-  that tree. `latest` and the release tag move after the production deploy.
+  that tree. The same run deploys the Cloudflare Workers, behind the same single
+  `production` approval ([runbook section 4](operations/release-runbook.md#4-publish-the-release-deploys-prod)). `latest` and the release tag move after the production deploy.
 - `core.sh` refuses any image whose digest is not in the promotion's list
   (`DEPLOY_IMAGE_DIGESTS`).
 - Promotion checks, before any retag: the required checks passed by the same
@@ -72,13 +73,41 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   `PULL_PARALLEL=2` and `ROLLOUT_PARALLEL=1`, so both environments roll one
   service at a time today.
 - A manual **Deploy** dispatch redeploys existing images; it does not build them.
-  Supply an explicit image tag. The **Deploy to Production** entry point requires it.
+  Supply an explicit image tag: `sha-<full commit>` of the branch or release tag you run
+  from. The **Deploy to Production** entry point requires it.
 
 Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 `staging.env` or `production.env` and a temporary `runtime/.env.local` that
 `scripts/production/render-env.py` renders from the GitHub environment secrets
 (`core.sh`). The deploy deletes that file during cleanup; containers still
 receive their configured runtime secrets.
+
+The main `worker` uses the same database settings as the API for its jobs.
+Compose requires the existing rendered values in both environments.
+
+| Worker setting | Rendered value | Jobs |
+| --- | --- | --- |
+| `WXPRODUCTS_DATABASE_URL` | `WXPRODUCTS_RUNTIME_DB_URL` | Overdue forecasts, forecast scoring, aviation draft cleanup and the public newsletter |
+| `WXWATCH_DATABASE_URL` | `WXWATCH_DB_URL` | New NHC products, failed NHC requests and stale image feeds |
+| `EREGISTER_DATABASE_URL` | `EREGISTER_DATABASE_URL` | Register alerts, forecast scoring, observation checks and WIS2 publishing |
+
+When the public newsletter is enabled, the worker can now include forecast
+lines in each issue. A forecast alone does not trigger an issue.
+
+The worker uses the API's existing WxWatch login because the archive has no
+restricted login yet. The first image feed check can send one notice for each
+collector that ran in the last 14 days and is now stale. Each recipient gets
+at most one notice per collector every 24 hours. To silence paused collectors,
+set `WXWATCH_FEED_IGNORED_SOURCES` to a comma-separated list of source names
+in `infra/docker/staging.env` or `production.env`. The default is empty.
+
+The worker is deliberately not given `JANITORIAL_DATABASE_URL`: the photo sweep
+it would start deletes uploads and has never run on the servers. Switching it on
+is the owner's decision.
+
+Only `prestart` uses the weather-products owner URL. The separate `nhc-worker`
+uses the WxWatch archive for requested downloads. The main worker also gets
+`AUTH_FRONTEND_URL`, `BOOKINGS_APP_URL` and `EVENTS_APP_URL` for email links.
 
 FastAPI publishes as `ghcr.io/barrels-grenada/grenmet:<tag>`. Web apps use
 `ghcr.io/barrels-grenada/barrelsgd-<app>:<tag>`; see the
@@ -267,13 +296,23 @@ docker compose version  # Docker Compose v2.x
 
 ### 2.4 Create a dedicated runner user
 
-Using a dedicated `github-runner` user (rather than root) limits what the runner
-can access. It is not in the `sudo` group (production confirmed 1 Dec 2026:
-`sudo -l -U github-runner` says it may not run sudo):
+Using a dedicated user (rather than root) limits what the runner can access. Keep it out
+of the `sudo` group.
+
+The name can differ per server. On a server that already has a runner, this shows it:
 
 ```bash
-adduser github-runner
-usermod -aG docker github-runner
+ps -o user:32= -C Runner.Listener | sort -u
+```
+
+In the commands on this page, put that name in place of `<account>`, and its home folder
+(`getent passwd <account> | cut -d: -f6`) in place of `<home>`. For a new server, choose a
+name:
+
+```bash
+adduser <account>
+usermod -aG docker <account>
+sudo -l -U <account>   # must say that it is not allowed to run sudo
 ```
 
 ### 2.5 Open firewall ports
@@ -297,10 +336,10 @@ to Cloudflare.
 On GitHub, go to **Settings → Actions → Runners → New self-hosted runner**.
 Select **Linux / x64**. GitHub will show you the exact download URL and token for your repo.
 
-Switch to the `github-runner` user and follow the on-screen commands:
+Switch to the runner user and follow the on-screen commands:
 
 ```bash
-sudo su - github-runner
+sudo su - <account>
 
 mkdir actions-runner && cd actions-runner
 
@@ -320,9 +359,9 @@ Install as a system service so it restarts on reboot:
 ```bash
 exit   # back to root
 
-cd /home/github-runner/actions-runner
+cd <home>/actions-runner
 
-./svc.sh install github-runner   # run as the 'github-runner' user
+./svc.sh install <account>   # run as the runner user
 ./svc.sh start
 ./svc.sh status           # should show: active (running)
 ```
@@ -396,9 +435,10 @@ The production runner needs label `production`, its own GitHub environment
 secrets, and the external volumes named in `production.env`. Bootstrap those
 volumes only on a fresh droplet; preserve existing data on an established server.
 
-To retry an existing release, use **Actions → Deploy → Run workflow**, select
-`environment=production`, and supply the existing release image tag. Select the
-matching release as the workflow ref, especially when the Compose layout changed.
+To retry an existing release, use **Actions → Deploy → Run workflow**, use the
+workflow from that release's tag (`vX.Y.Z`), and set `environment=production` and
+`image_tag=sha-<commit>` (the full commit of that tag). To find the commit of a tag: 
+`git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`.
 The **Deploy to Production** wrapper delegates to this same workflow.
 
 ---
@@ -502,7 +542,7 @@ clean before you set it for `production`.
 
 ```bash
 # On the server, with sudo:
-cd /home/github-runner/actions-runner
+cd <home>/actions-runner
 ./svc.sh status
 ./svc.sh start
 ```
@@ -592,8 +632,10 @@ Most likely cause: a required env var is missing from the compose file or GitHub
 
 ### Rollback to previous version (production)
 
-Dispatch **Deploy** with `environment=production` and the previous release tag
-as both the workflow ref and image tag. This keeps image names, Compose layout,
+Dispatch **Deploy** from the previous release's tag (`vX.Y.Z`) with
+`environment=production` and `image_tag=sha-<commit>` (the full commit of that tag).
+To find the commit of a tag: `git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`. This
+keeps image names, Compose layout,
 and code from the same release together. Do not republish an old release to retry it.
 See the [release runbook](operations/release-runbook.md#rollback--redeploy).
 
@@ -637,10 +679,11 @@ Known gaps, accepted for the interim:
 - **Pages preview hosts (`*.pages.dev`) are not on any CORS list** (production or staging),
   so feedback fails on previews. Production (`docs.barrels.gd`) works.
 
-`pnpm build` runs `scripts/pages-headers.mjs` (Sentry report endpoint in `out/_headers`)
-and `scripts/verify-static-export.mjs`. The check fails the build when a page or header is
-missing, when a sign-in or runtime-config route was produced, or when `NEXT_PUBLIC_SENTRY_DSN`
-is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner decision,
+`pnpm build` runs `scripts/pages-headers.mjs` (with `NEXT_PUBLIC_SENTRY_DSN` set, it adds
+Sentry's ingest origin to `connect-src`; the policy names no report address) and
+`scripts/verify-static-export.mjs`. The check fails the build when a page or header is
+missing, when a sign-in or runtime-config route was produced, or when `out/_headers`
+names a report address. Sign-in is removed for now (owner decision,
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
@@ -697,9 +740,9 @@ not, so sign-up fails there.
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
 policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
-report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report
-endpoint in `out/_headers`) and `scripts/verify-static-export.mjs`, which fails the build
-when a page or header is missing, a sign-in, API or runtime-config route was produced, or a
+report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (with a Sentry DSN, it adds
+Sentry's ingest origin to `connect-src`; no report address) and `scripts/verify-static-export.mjs`,
+which fails the build when a page or header is missing, a report address is named, a sign-in, API or runtime-config route was produced, or a
 source map would ship. `scripts/static-export.test.mjs` fails when any route handler other
 than the prerendered `llms.txt`, a server action, `cookies()` or `next/headers` appears.
 
@@ -784,7 +827,7 @@ Printix scanner (`printix-scanner` and `printix-scanner-staging`).
 No workflow or compose service in the repository deploys them: Cloudflare Pages builds
 each project from the repository (issue #2697). The projects now exist (below).
 
-**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026):** the six projects exist with the settings below, and each host
+**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026, Bus staging 24 Dec 2026):** the seven projects exist with the settings below, and each host
 answers 200 with its app and a `connect-src` naming its own API.
 
 | Pages project | Production branch | Build output directory | `NEXT_PUBLIC_API_URL` | Custom domain | Status |
@@ -795,6 +838,7 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-janitor-staging` | `staging` | `apps/pwa/janitor/out` | `https://api.staging.barrels.gd` | https://janitor.staging.barrels.gd | Live, 200 (11 Dec 2026) |
 | `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
+| `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026); the production project is created with the release that opens the app |
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
@@ -806,7 +850,7 @@ with the same settings and launch steps (`<app>` is `janitor`). The organisation
 on its one host (`janitor.barrels.gd/<org>`, the cleaning organisation's slug): the export's
 `404.html` opens the app for it, so the host needs no extra rule.
 
-Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
+Settings the projects share (`<app>` is `shopkeeper`, `salesbus`, `janitor` or `bus`):
 
 | Setting | Value |
 | --- | --- |
@@ -1050,7 +1094,7 @@ the end of this section after a host change.
 | Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`; not attached until the owner steps in [the runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
 | Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`; not attached until the owner steps in [the runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
-| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
+| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd | Barrels | Staging: Cloudflare Pages (`barrels-bus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)). Production: DigitalOcean, `unused-planned` router | 200 on staging behind Access (24 Dec 2026); production 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307) |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; `status.staging.barrels.gd` gets the edge 302 to barrels.gd (off the allowlist 11 Dec 2026, #3054) |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
@@ -1184,7 +1228,7 @@ those files (the test pins the list), then re-run the script.
 ### hr.barrels.gd 403 (resolved)
 
 Until 30 Nov 2026 `hr.barrels.gd` and `hr.staging.barrels.gd` answered 403 from
-Traefik's origin gate: the HR app is scaffolded but not deployed, and `hr` is in
+Traefik's origin gate: the HR app was then a scaffold that was not deployed, and `hr` is in
 neither host list of `scripts/production/cloudflare_rulesets.py`, so the
 origin-header rule never adds `X-Barrels-Origin` for it. The edge rule above now
 answers both names with a 302 to the homepage before they reach the origin, so
@@ -1198,6 +1242,9 @@ the origin header is re-applied for each environment, and `hr` and
 Update 20 Dec 2026 (#2273): HR is served by a Worker, not Traefik, so it has no
 `web-hr` router and no class in `cloudflare_rulesets.py`; `hr` and `ops` are in
 `cloudflare-hosts.json` and on the allowlist instead.
+
+Update 22 Dec 2026: HR is deployed on Cloudflare Workers, with no public address
+yet.
 
 ### DNS, certificates and rollout
 
@@ -1214,7 +1261,8 @@ longer in the deployment file; for containers from another Compose project or
 a hand-started one, follow the retirement procedure below after verifying ownership.
 Database and uploaded-data volumes retain their existing names and contents.
 Rollback uses the previous release's committed workflow and Compose definition:
-select the previous release tag as both the workflow ref and image tag.
+run it from the previous release's tag, with `image_tag=sha-<commit>` (the full commit
+of that tag).
 
 MBIA's flight board shows labelled sample rows until the API reports live ones
 (`apps/web/mbia/AGENTS.md`). The Hono API (`hapi`) was retired on

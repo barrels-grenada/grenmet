@@ -20,16 +20,18 @@ import test from "node:test";
 
 const SECRET = "secret-marker-must-not-leak";
 const ROW_DATA = "row-data-must-not-leak";
+const FIXED_DB_SCRIPTS = /^dbdir=.+\/db-scripts$/mu;
 const SOURCE_IMAGE = `postgres:17@sha256:${"1".repeat(64)}`;
 const TARGET_IMAGE = `postgres:18@sha256:${"8".repeat(64)}`;
 const NEW_VOLUME = "grenmet-staging_pgdata18";
 const USAGE = /usage: scripts\/production\/postgres-major-upgrade\.sh/u;
 const MUTATING =
   /^docker (stop|start|rm|pull|cp|update|volume create|compose .* up|exec .*(pg_dump|pg_restore -U|vacuumdb|init-databases|grant-api-runtime|rm -f))/mu;
+const RUN_LINE = /^run=.*$/mu;
 const NOTHING_CHANGED = /Nothing was changed/u;
 const DRY_RUN_DONE = /Dry run: nothing was changed\./u;
 const ROLLBACK =
-  /set CORE_POSTGRES_IMAGE back to postgres:17@sha256:1{64}[\s\S]*delete CORE_PGDATA_VOLUME \(or set it to grenmet-staging_pgdata-staging\)[\s\S]*mode clear-marker[\s\S]*Run Deploy/u;
+  /set CORE_POSTGRES_IMAGE back to postgres:17@sha256:1{64}[\s\S]*CORE_PGDATA_VOLUME to grenmet-staging_pgdata-staging[\s\S]*mode clear-marker[\s\S]*Run Deploy/u;
 const WRITERS_HELD = /^docker update --restart=no w-api w-worker$/mu;
 const WRITERS_STOPPED = /^docker stop --time 60 w-api w-worker$/mu;
 const POLICY_RESTORED =
@@ -349,6 +351,12 @@ test("refusals in the preflight leave the database and services untouched", () =
       "already holds data",
     ],
     [{ TEST_FREE_KB: String(1024 * 1024) }, "Not enough free disk"],
+    [
+      {
+        TEST_SOURCE_IMAGE: `ghcr.io/barrels-grenada/postgres-walg@sha256:${"c".repeat(64)}`,
+      },
+      "Set PITR_ENABLED to false",
+    ],
     [{ TEST_SOURCE_VERSION: "180001" }, "is not newer than the running 18"],
   ]) {
     const { status, output, log } = run(UPGRADE, env);
@@ -379,7 +387,7 @@ test("free disk counts the data three times on one disk, and per disk when separ
 test("the upgrade starts the db with the db scripts mounted from the fixed path (#3917)", () => {
   const { status, output, log } = run(UPGRADE);
   assert.equal(status, 0, output);
-  assert.match(log, /^dbdir=.+\/db-scripts$/mu);
+  assert.match(log, FIXED_DB_SCRIPTS);
 });
 
 test("an upgrade holds the writers, dumps, marks, switches, restores, checks and reopens in order", () => {
@@ -400,6 +408,8 @@ test("an upgrade holds the writers, dumps, marks, switches, restores, checks and
   assert.ok(output.includes("Every database matches"));
   assert.ok(output.includes("app_staging: 1 tables, Alembic head1"));
   assert.equal(output.includes(SECRET), false);
+  // Without a restore before it, no volume is named for the deploys.
+  assert.equal(has(work, "staging.restored-volume"), false);
   // Complete: deploys run again, and the roles dump with password hashes is gone.
   assert.ok(has(work, "staging.completed"));
   assert.ok(has(work, "staging.verified"));
@@ -408,6 +418,96 @@ test("an upgrade holds the writers, dumps, marks, switches, restores, checks and
   assert.ok(has(work, `${run_dir}/dumps/app_staging.dump`), "dumps are kept");
   assert.equal(has(work, `${run_dir}/globals.sql`), false);
   assert.ok(output.includes(`rm -rf '`));
+});
+
+test("after a restore the volume that deploys may use follows the upgrade, and a rollback", () => {
+  const root = sandbox();
+  const pin = join(root, "work/staging.restored-volume");
+  const before =
+    "volume=grenmet-staging_pgdata-staging\nprevious=older\nstate=restored\nrun=/r\n";
+  const read = () => readFileSync(pin, "utf8");
+  try {
+    writeFileSync(pin, before);
+    // Until it completes, the file keeps the volume that a rollback deploys.
+    assert.equal(run(UPGRADE, { TEST_FAIL_AT: "smoke" }, root).status, 1);
+    assert.equal(read(), before);
+
+    const done = run(UPGRADE, ON_NEW_VOLUME, root);
+    assert.equal(done.status, 0, done.output);
+    assert.ok(
+      read().startsWith(
+        `volume=${NEW_VOLUME}\nprevious=grenmet-staging_pgdata-staging\nstate=upgraded\n`
+      )
+    );
+    assert.equal(permissions(pin), "644");
+
+    // Rolled back after it completed: only with the owner's consent.
+    const back = {
+      ...ROLLED_BACK,
+      CORE_PGDATA_VOLUME: "grenmet-staging_pgdata-staging",
+    };
+    const refused = run(CLEAR, back, root);
+    assert.equal(refused.status, 1);
+    assert.ok(refused.output.includes("--accept-data-loss"));
+    assert.ok(read().includes(NEW_VOLUME));
+    const accepted = run([...CLEAR, "--accept-data-loss"], back, root);
+    assert.equal(accepted.status, 0, accepted.output);
+    assert.equal(read(), before);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a rollback also puts the volume name back when the run was killed after moving it", () => {
+  const before =
+    "volume=grenmet-staging_pgdata-staging\nprevious=older\nstate=restored\nrun=/r\n";
+  for (const own of [true, false]) {
+    const root = sandbox();
+    const pin = join(root, "work/staging.restored-volume");
+    const marker = join(root, "work/staging.in-progress");
+    try {
+      writeFileSync(pin, before);
+      run(UPGRADE, { TEST_FAIL_AT: "smoke" }, root);
+      const left = readFileSync(marker, "utf8");
+      assert.equal(run(UPGRADE, ON_NEW_VOLUME, root).status, 0);
+      // As after a kill: the name has moved, the marker is still there.
+      writeFileSync(marker, left);
+      if (!own)
+        writeFileSync(
+          pin,
+          readFileSync(pin, "utf8").replace(RUN_LINE, "run=/another")
+        );
+      const moved = readFileSync(pin, "utf8");
+      const cleared = run([...CLEAR, "--accept-data-loss"], ROLLED_BACK, root);
+      assert.equal(cleared.status, 0, cleared.output);
+      assert.equal(readFileSync(pin, "utf8"), own ? before : moved);
+      assert.equal(existsSync(marker), false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+test("a rollback before the end keeps the restored volume, accepting the data moves it", () => {
+  for (const [env, volume] of [
+    [ROLLED_BACK, "grenmet-staging_pgdata-staging"],
+    [ON_NEW_VOLUME, NEW_VOLUME],
+  ]) {
+    const root = sandbox();
+    const pin = join(root, "work/staging.restored-volume");
+    try {
+      writeFileSync(
+        pin,
+        "volume=grenmet-staging_pgdata-staging\nstate=restored\n"
+      );
+      run(UPGRADE, { TEST_FAIL_AT: "smoke" }, root);
+      const cleared = run([...CLEAR, "--accept-data-loss"], env, root);
+      assert.equal(cleared.status, 0, cleared.output);
+      assert.ok(readFileSync(pin, "utf8").startsWith(`volume=${volume}\n`));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });
 
 test("a finished upgrade is recognised, an unverified one is refused", () => {

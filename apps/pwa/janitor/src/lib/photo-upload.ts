@@ -15,6 +15,7 @@ import {
   storageCreateUpload,
   storageCreateUploadResponseSchema,
 } from "@barrelsgd/api-client";
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import type { Outcome, Problem } from "@/lib/problems";
 import {
   detailOf,
@@ -22,7 +23,6 @@ import {
   isHttpError,
   problemOf,
 } from "@/lib/problems";
-import type { JanitorSession } from "@/lib/session";
 
 const ORGANISATION_HEADER = "X-Barrels-Organisation";
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -38,7 +38,7 @@ export interface PhotoSetup {
 
 /** Whether photo proof is set up for this cleaner's company (check first, #2893). */
 export async function loadPhotoSetup(
-  session: JanitorSession
+  session: SessionCaller
 ): Promise<Outcome<PhotoSetup>> {
   try {
     const data = await session.call(async () => {
@@ -124,7 +124,7 @@ function photoFailure(error: unknown, area: string): Problem {
 
 /** Steps 1 to 3: returns the stored file's id. */
 export async function uploadPhoto(
-  session: JanitorSession,
+  session: SessionCaller,
   organisationId: string,
   blob: Blob
 ): Promise<Outcome<string>> {
@@ -147,13 +147,17 @@ export async function uploadPhoto(
     if (!ticket.success) {
       throw invalidResponse();
     }
-    const sent = await fetch(
-      new Request(ticket.data.url, {
-        method: "PUT",
-        headers: ticket.data.headers,
-        body: blob,
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-      })
+    // Through the session too, though storage needs no token from it: the ticket may
+    // have come after somebody else took over, and then the bytes stay here.
+    const sent = await session.call(() =>
+      fetch(
+        new Request(ticket.data.url, {
+          method: "PUT",
+          headers: ticket.data.headers,
+          body: blob,
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        })
+      )
     );
     if (!sent.ok) {
       // An expired ticket (403) or a busy store is tried again from the start;
@@ -184,7 +188,7 @@ export async function uploadPhoto(
 
 /** Step 4: attaches a stored file to a visit or a report. */
 export async function attachPhoto(
-  session: JanitorSession,
+  session: SessionCaller,
   target: { readonly kind: "visit" | "problem"; readonly id: string },
   fileId: string
 ): Promise<Outcome<true>> {

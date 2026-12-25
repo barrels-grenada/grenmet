@@ -16,16 +16,28 @@ export default defineConfig({
       AUTH_API_URL: "http://localhost:8000",
       AUTH_API_V1_STR: "/api/v1",
       OPS_SESSION_COOKIE_NAME: "ops_session",
+      OPS_SSO_CLIENT_SECRET: "ops-test-client-secret-01-not-a-real-key",
     },
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
   },
   resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
       // Next's marker package throws outside a server bundle; tests are not one.
-      "server-only": path.resolve(import.meta.dirname, "./src/test/empty.ts"),
-    },
+      {
+        find: "server-only",
+        replacement: path.resolve(import.meta.dirname, "./src/test/empty.ts"),
+      },
+      // Static image imports: see packages/gms/src/test/image-stub.ts.
+      {
+        find: /^.*\.(png|jpe?g|gif|svg|webp|avif)$/u,
+        replacement: path.resolve(
+          import.meta.dirname,
+          "../../../packages/gms/src/test/image-stub.ts"
+        ),
+      },
+    ],
   },
 });

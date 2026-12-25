@@ -50,6 +50,10 @@ export type CapAlertPublic = {
   /**
    * @default false
    */
+  self_approval_allowed?: boolean;
+  /**
+   * @default false
+   */
   self_approved?: boolean;
   /**
    * @default false
@@ -65,6 +69,10 @@ export type CapAlertPublic = {
    * Format: `date-time`
    */
   updated_at: string;
+  /**
+   * @description Which text this is: it changes when the warning is edited, not when it is submitted, approved or reviewed. Send it back as `expected_content_version`. Null in lists.
+   */
+  content_version?: string | null;
   references?: CapReferencePublic[];
   incidents?: string[];
   info?: CapInfoPublic[];

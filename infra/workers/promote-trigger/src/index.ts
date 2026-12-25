@@ -1,19 +1,27 @@
-// Dispatches promote-staging.yml on a Cloudflare cron (#3421). No fetch handler:
-// a Worker without one cannot be triggered from the web.
-
+// Only Cloudflare cron can trigger this Worker. There is no fetch handler.
 export interface Env {
   GITHUB_DISPATCH_TOKEN?: string;
 }
 
-const DISPATCH_URL =
-  "https://api.github.com/repos/barrels-grenada/grenmet/actions/workflows/promote-staging.yml/dispatches";
+const WORKFLOWS = new Map([
+  [17, "promote-staging.yml"],
+  [48, "staging-promotion-check.yml"],
+]);
 
-export async function dispatchPromotion(env: Env): Promise<void> {
+async function scheduled(
+  { scheduledTime }: { scheduledTime: number },
+  env: Env
+): Promise<void> {
+  const workflow = WORKFLOWS.get(new Date(scheduledTime).getUTCMinutes());
+  if (!workflow) {
+    throw new Error("Unexpected promotion minute");
+  }
   const token = env.GITHUB_DISPATCH_TOKEN;
   if (!token) {
     throw new Error("GITHUB_DISPATCH_TOKEN is missing");
   }
-  const response = await fetch(DISPATCH_URL, {
+  const url = `https://api.github.com/repos/barrels-grenada/grenmet/actions/workflows/${workflow}/dispatches`;
+  const response = await fetch(url, {
     method: "POST",
     headers: {
       Accept: "application/vnd.github+json",
@@ -27,14 +35,8 @@ export async function dispatchPromotion(env: Env): Promise<void> {
   });
   // Only 204 is success; any 3xx (redirects are not followed) or other status fails.
   if (response.status !== 204) {
-    throw new Error(
-      `promote-staging dispatch failed with status ${response.status}`
-    );
+    throw new Error(String(response.status));
   }
 }
 
-export default {
-  async scheduled(_controller: unknown, env: Env): Promise<void> {
-    await dispatchPromotion(env);
-  },
-};
+export default { scheduled };

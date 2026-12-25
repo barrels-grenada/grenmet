@@ -81,7 +81,7 @@ catalog:
   dexie: "^4.4.7"
   # Test-only stand-in for the phone's database (owner approved 16 Nov 2026).
   fake-indexeddb: "^6.2.9"
-  typescript: "^7.0.2"
+  typescript: "^7.1.2"
 
 
   # Styling
@@ -298,6 +298,16 @@ overrides:
   # override crosses a major, and the API it uses was checked compatible.
   # Remove once it moves on.
   "@stryker-mutator/core>minimatch": "11.0.10"
+  # domutils < 4.1.0 is affected (Dependabot #373 to #378; GHSA-42h4-gpjh-8xhf
+  # and GHSA-67qx-9g9r-35qr are high). domutils 3.2.2 came in through two
+  # parents that have no fixed release: html-to-text 10.0.1 asks htmlparser2
+  # ^10.1.0 (email plain text, our own templates; it never calls the affected
+  # DomUtils functions) and svgo 3.3.5 asks css-select ^5.2.2 (SVG build
+  # tooling with its own adapter). Both overrides cross a major and pull
+  # domutils ^4.0.2, which resolves a fixed release. Remove each once
+  # html-to-text and svgo depend on htmlparser2 >= 12 / css-select >= 7.
+  "html-to-text@10.0.1>htmlparser2": "12.0.0"
+  "svgo@3.3.5>css-select": "7.0.0"
 
 # Accepted `pnpm audit --prod --audit-level high` findings, so only a NEW
 # advisory fails the daily CVE watch (issue #563). Empty: toml and

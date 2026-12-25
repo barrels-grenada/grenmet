@@ -291,8 +291,42 @@ for i, a in enumerate(args):
         record("env", {args[i + 1]: os.environ.get(args[i + 1], "")})
 head = args[0]
 joined = " ".join(args)
-if head == "image" and "inspect" in args:
+def signal_drill():
+    if os.environ.get("FAKE_SIGNAL"):
+        os.kill(os.getppid(), int(os.environ["FAKE_SIGNAL"]))
+def flood(command, out):
+    if os.environ.get("FAKE_FLOOD") == command:
+        for _ in range(64):
+            out.write("hunter2\\n" * (1 << 17))
+if head == "rm" or args[:2] == ["network", "rm"]:
+    signal_drill()
+    if os.environ.get("FAKE_REMOVAL") == "hangs":
+        time.sleep(10)
+    sys.exit(1 if os.environ.get("FAKE_REMOVAL") else 0)
+elif head == "ps" or args[:2] == ["network", "ls"]:
+    # What is still there: nothing, or with FAKE_REMOVAL everything ("stuck") or
+    # everything until it was removed twice ("late").
+    name = args[-1].removeprefix("name=")
+    asked = sum(chr(34) + "rm" + chr(34) in line and name in line for line in open(log))
+    late = os.environ.get("FAKE_REMOVAL") == "late" and asked < 2
+    if late or os.environ.get("FAKE_REMOVAL") == "stuck":
+        print("0123456789ab")
+    sys.exit(1 if os.environ.get("FAKE_REMOVAL") == "unknown" else 0)
+elif head == "image" and ".Config.Cmd" in joined:
+    print(os.environ.get("FAKE_IMAGE_COMMAND", '[null, ["uvicorn", "src.main:app"]]'))
+elif head == "image" and "inspect" in args:
     print(os.environ.get("FAKE_IMAGE_VOLUMES", '{"/var/lib/postgresql/data":{}}'))
+elif head == "inspect" and ".ExitCode" in joined:
+    print(os.environ.get("FAKE_ENDED", "1 false"))
+elif head == "logs":
+    # The API writes to both outputs: here the last line goes to the second one.
+    lines = os.environ.get("FAKE_API_LOG", "").splitlines()
+    print("\\n".join(lines[:-1]))
+    print("\\n".join(lines[-1:]), file=sys.stderr)
+elif head == "exec" and "createdb" in args:
+    if os.environ.get("FAKE_CREATEDB_ERROR"):
+        print(os.environ["FAKE_CREATEDB_ERROR"], file=sys.stderr)
+        sys.exit(1)
 elif head == "inspect" and ".Mounts" in joined:
     print(os.environ.get("FAKE_MOUNTS", "[]"))
 elif head == "run" and any(a.startswith("/var/lib/postgresql") for a in args):
@@ -302,8 +336,18 @@ elif head == "run":
         print("docker: boom " + os.environ["FAKE_RUN_FAILS"], file=sys.stderr)
         sys.exit(125)
     print("apiid")
+elif head == "exec" and "pg_isready" in args:
+    # The image's setup server answers on the socket at once, the real one a little later.
+    asked = open(log).read().count("127.0.0.1")
+    if "127.0.0.1" in args and asked < 2:
+        sys.exit(2)
 elif head == "exec" and "pg_restore" in args:
     sys.stdin.buffer.read()
+    signal_drill()
+    flood("pg_restore", sys.stderr)
+    if os.environ.get("FAKE_RESTORE_ERROR"):
+        print(os.environ["FAKE_RESTORE_ERROR"], file=sys.stderr)
+        sys.exit(1)
     time.sleep(float(os.environ.get("FAKE_SLOW_RESTORE", "0")))
 elif head == "exec" and "psql" in args:
     sql = args[-1]
@@ -313,17 +357,23 @@ elif head == "exec" and "psql" in args:
     elif "information_schema.tables" in sql:
         print("alembic_version")
     elif "pg_stat_user_tables" in sql:
-        print("public.staff|5")
+        flood("psql", sys.stdout)
+        print(os.environ.get("FAKE_COUNTS", "public.staff|5"))
     elif "version_num" in sql:
         print(os.environ.get("FAKE_REVISION", "h1"))
 elif head == "inspect":
-    print("false" if os.environ.get("FAKE_EXITED") else "true")
+    # FAKE_EXITED: never up. FAKE_STOPS_AT: down once a command had this in it.
+    stops_at = os.environ.get("FAKE_STOPS_AT")
+    stopped = stops_at and stops_at in open(log).read()
+    print("false" if stopped or os.environ.get("FAKE_EXITED") else "true")
 elif head == "exec" and "curl" in args:
     if os.environ.get("FAKE_HEALTH", "ok") == "ok":
         print("true")
     else:
         sys.exit(7)
 elif head == "exec" and "DRILL_USER_ID" in args:
+    if os.environ.get("FAKE_TOKEN_KILLED"):
+        sys.exit(137)
     print("fake.jwt.value")
 elif head == "exec" and "DRILL_TOKEN" in args:
     bad = os.environ.get("FAKE_BAD_PATH")
@@ -486,6 +536,7 @@ function drillRun({
     writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
     const result = join(work, "result.json");
     const log = join(work, "docker.log");
+    writeFileSync(log, "");
     const run = spawnSync(
       "python3",
       [
@@ -545,7 +596,9 @@ function drillRun({
 
 const API = ["--api-check", "--api-image", "ghcr.io/x/y:production-sha-1"];
 const apiRunCommand = (run) =>
-  run.argv.find((a) => a[0] === "run" && a.includes("--network"));
+  run.argv.find(
+    (a) => a[0] === "run" && a.includes("ghcr.io/x/y:production-sha-1")
+  );
 const removedApi = (run) =>
   run.argv.some(
     (a) => a[0] === "rm" && a.some((x) => x.startsWith("restore-drill-api-"))
@@ -557,6 +610,9 @@ const removedNetwork = (run) =>
       a[1] === "rm" &&
       a[2].startsWith("restore-drill-net-")
   );
+const DATABASE_NAME = /^restore-drill-[0-9a-f]{8}$/u;
+const removedDatabase = (run) =>
+  run.argv.some((a) => a[0] === "rm" && a.some((x) => DATABASE_NAME.test(x)));
 const fail = (message) => {
   throw new Error(message);
 };
@@ -1034,6 +1090,27 @@ test("choosing and downloading the backup stops at a time limit", () => {
   python("assert drill.DOWNLOAD_SECONDS == 15 * 60");
 });
 
+test("restoring and checking the databases stops at a time limit", () => {
+  for (const options of [
+    { env: { FAKE_SLOW_RESTORE: "30" } },
+    { env: { FAKE_HEALTH: "never" }, flags: API },
+  ]) {
+    const started = Date.now();
+    const run = drillRun({ ...options, limits: { RESTORE_SECONDS: 4 } });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes(
+        "Restoring and checking the databases took longer"
+      ) ||
+      !removedDatabase(run) ||
+      Date.now() - started > 25_000
+    ) {
+      fail(run.stdout + run.stderr);
+    }
+  }
+  python("assert drill.RESTORE_SECONDS == 30 * 60");
+});
+
 test("the time limit ends with the download", () => {
   const run = drillRun({
     aws: true,
@@ -1046,7 +1123,12 @@ test("the time limit ends with the download", () => {
 });
 
 test("a migration revision that is not a plain name fails the drill and is not shown", () => {
-  for (const revision of ["h1 | **PASSED**", "<b>h1</b>", "h1`"]) {
+  for (const revision of [
+    "h1 | **PASSED**",
+    "<b>h1</b>",
+    "h1`",
+    "h".repeat(65),
+  ]) {
     for (const pick of ["newest", "oldest"]) {
       const run = drillRun({
         env: { FAKE_REVISION: revision },
@@ -1246,11 +1328,11 @@ os.environ |= {"DO_SPACES_BUCKET": "b", "DO_SPACES_ENDPOINT": "https://example.i
 source = drill.Source("production")
 key = "production/core/latest-success.json"
 def answer(code, stdout):
-    def fake(args, check=False, **kwargs):
+    def fake(args, check=True, **kwargs):
         if code and check:
             raise subprocess.CalledProcessError(code, args)
         return subprocess.CompletedProcess(args, code, stdout, "")
-    drill.subprocess.run = fake
+    drill.run = fake
 answer(0, '["production/core/latest-success.json"]')
 assert source.exists(key)
 for listing in ("null", "", '["production/core/latest-success.json.bak"]'):
@@ -1484,12 +1566,370 @@ test("the throwaway database gets tmpfs at every path its image declares as a vo
       fail("the throwaway database was never started");
     }
     const wanted = Object.keys(JSON.parse(volumes));
-    if (JSON.stringify(tmpfsTargets(start)) !== JSON.stringify(wanted)) {
-      fail(`expected tmpfs at ${wanted}, got ${tmpfsTargets(start)}`);
+    const data = tmpfsTargets(start).filter((path) =>
+      path.startsWith("/var/lib")
+    );
+    if (JSON.stringify(data) !== JSON.stringify(wanted)) {
+      fail(`expected tmpfs at ${wanted}, got ${data}`);
     }
     if (start.some((x) => x.startsWith("PGDATA"))) {
       fail("a PGDATA override came back");
     }
+  }
+});
+
+const valuesOf = (command, flag) =>
+  command.filter((_, index) => command[index - 1] === flag);
+const MIB = { m: 1, g: 1024 };
+const inMib = (size) => Number(size.slice(0, -1)) * MIB[size.at(-1)];
+
+test("the throwaway database is bounded: no network, memory, CPU, processes", () => {
+  const start = databaseRun(drillRun());
+  if (JSON.stringify(valuesOf(start, "--network")) !== '["none"]') {
+    fail(`network: ${valuesOf(start, "--network")}`);
+  }
+  if (start.includes("-p") || start.includes("--publish")) {
+    fail("the database publishes a port");
+  }
+  const [memory] = valuesOf(start, "--memory");
+  const [swap] = valuesOf(start, "--memory-swap");
+  // The production host has 3.8 GB, and its services use about 2.2 GB of it.
+  if (!(memory && inMib(memory) <= 1024 && swap === memory)) {
+    fail(`memory ${memory}, with swap ${swap}`);
+  }
+  // Two CPUs, one of them always left to production.
+  if (valuesOf(start, "--cpus")[0] !== "1") {
+    fail(`CPUs: ${valuesOf(start, "--cpus")}`);
+  }
+  const pids = Number(valuesOf(start, "--pids-limit")[0]);
+  if (!(pids > 0 && pids <= 200)) {
+    fail(`processes: ${pids}`);
+  }
+  if (valuesOf(start, "--security-opt")[0] !== "no-new-privileges") {
+    fail("the database may gain privileges");
+  }
+  // Nothing it writes stays on the host's disk, except a log of a fixed size.
+  if (
+    !start.includes("--read-only") ||
+    valuesOf(start, "--log-opt").join(" ") !== "max-size=10m max-file=1"
+  ) {
+    fail("the database may fill the host's disk");
+  }
+  // The data lives in memory, so it has to fit under that limit with room for the server:
+  // a full disk is a clear error, a killed process is not.
+  const mounts = valuesOf(start, "--tmpfs");
+  if (mounts.some((mount) => !mount.includes("size="))) {
+    fail(`a mount without a size: ${mounts}`);
+  }
+  const size = mounts.at(-1).split("size=")[1];
+  if (!(inMib(size) <= inMib(memory) - 256)) {
+    fail(`data ${size} of memory ${memory}`);
+  }
+  // The write-ahead log takes its share of that data limit: a small one.
+  const command = start.slice(start.indexOf("postgres"));
+  if (command.join(" ") !== "postgres -c max_wal_size=128MB") {
+    fail(`server: ${command.join(" ")}`);
+  }
+});
+
+test("the database container ends and removes itself when the drill was killed", () => {
+  const start = databaseRun(drillRun());
+  const image = start.findIndex((x) => x.startsWith("postgres:18@"));
+  const [kill, seconds, script, server] = start.slice(image + 1);
+  if (
+    !start.includes("--rm") ||
+    valuesOf(start, "--entrypoint")[0] !== "timeout" ||
+    start.indexOf("--entrypoint") > image ||
+    kill !== "--kill-after=30" ||
+    `${script} ${server}` !== "docker-entrypoint.sh postgres"
+  ) {
+    fail(start.join(" "));
+  }
+  // Later than the drill's own limit, which says what happened.
+  python(`assert drill.RESTORE_SECONDS < ${seconds} <= 60 * 60`);
+});
+
+test("the API container is bounded, and ends itself as well", () => {
+  const start = apiRunCommand(drillRun({ flags: API }));
+  const [memory] = valuesOf(start, "--memory");
+  if (
+    !(memory && inMib(memory) <= 1024) ||
+    valuesOf(start, "--memory-swap")[0] !== memory
+  ) {
+    fail(`memory ${memory}, with swap ${valuesOf(start, "--memory-swap")}`);
+  }
+  // With the database's one CPU, half of one is left to production.
+  if (valuesOf(start, "--cpus")[0] !== "0.5") {
+    fail(`CPUs: ${valuesOf(start, "--cpus")}`);
+  }
+  const pids = Number(valuesOf(start, "--pids-limit")[0]);
+  if (!(pids > 0 && pids <= 200)) {
+    fail(`processes: ${pids}`);
+  }
+  if (
+    !start.includes("--read-only") ||
+    valuesOf(start, "--tmpfs").join(" ") !== "/tmp:rw,size=64m" ||
+    valuesOf(start, "--log-opt").join(" ") !== "max-size=10m max-file=1"
+  ) {
+    fail("the API may fill the host's disk");
+  }
+  const image = start.indexOf("ghcr.io/x/y:production-sha-1");
+  const [kill, seconds, ...command] = start.slice(image + 1);
+  if (
+    valuesOf(start.slice(0, image), "--entrypoint")[0] !== "timeout" ||
+    kill !== "--kill-after=30" ||
+    command.join(" ") !== "uvicorn src.main:app"
+  ) {
+    fail(start.join(" "));
+  }
+  python(`assert drill.RESTORE_SECONDS < ${seconds} <= 60 * 60`);
+});
+
+test("the API container runs what its image runs", () => {
+  for (const [config, expected] of [
+    ['[["/start"], ["--port", "8000"]]', "/start --port 8000"],
+    ['[["/start"], null]', "/start"],
+  ]) {
+    const start = apiRunCommand(
+      drillRun({ flags: API, env: { FAKE_IMAGE_COMMAND: config } })
+    );
+    if (!start.join(" ").endsWith(` ${expected}`)) {
+      fail(start.join(" "));
+    }
+  }
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_IMAGE_COMMAND: "[null, null]" },
+  });
+  if (
+    run.code === 0 ||
+    !run.stdout.includes("The API image names no command")
+  ) {
+    fail(run.stdout);
+  }
+});
+
+test("the drill waits for the real server, not the image's setup server", () => {
+  const run = drillRun();
+  const asked = run.argv.filter((a) => a.includes("pg_isready"));
+  const restored = run.argv.findIndex((a) => a.includes("createdb"));
+  if (
+    run.code !== 0 ||
+    asked.length !== 2 ||
+    asked.some((a) => valuesOf(a, "-h")[0] !== "127.0.0.1") ||
+    run.argv.indexOf(asked[1]) > restored
+  ) {
+    fail(JSON.stringify(asked));
+  }
+});
+
+test("--memory and --tmpfs-size replace the database's limits", () => {
+  const start = databaseRun(
+    drillRun({ flags: ["--memory", "3g", "--tmpfs-size", "2g"] })
+  );
+  if (
+    valuesOf(start, "--memory")[0] !== "3g" ||
+    valuesOf(start, "--memory-swap")[0] !== "3g" ||
+    !valuesOf(start, "--tmpfs").at(-1).endsWith("size=2g")
+  ) {
+    fail(start.join(" "));
+  }
+});
+
+test("with the API check the database is only on the drill's internal network", () => {
+  const run = drillRun({ flags: API });
+  const created = run.argv.findIndex(
+    (a) => a[0] === "network" && a[1] === "create" && a.includes("--internal")
+  );
+  const network = run.argv[created].at(-1);
+  const start = databaseRun(run);
+  if (
+    JSON.stringify(valuesOf(start, "--network")) !==
+      JSON.stringify([network]) ||
+    valuesOf(start, "--network-alias")[0] !== "drill-db" ||
+    valuesOf(apiRunCommand(run), "--network")[0] !== network
+  ) {
+    fail(start.join(" "));
+  }
+  if (created > run.argv.indexOf(start)) {
+    fail("the network was created after the database");
+  }
+  if (
+    valuesOf(run.argv[created], "--opt")[0] !==
+    "com.docker.network.bridge.gateway_mode_ipv4=isolated"
+  ) {
+    fail("the host has an address on the drill's network");
+  }
+  if (run.argv.some((a) => a[0] === "network" && a[1] === "connect")) {
+    fail("a container was connected to a second network");
+  }
+});
+
+test("a restore that outgrows its disk says so and never quotes the error", () => {
+  const full = drillRun({
+    env: { FAKE_RESTORE_ERROR: "COPY staff: hunter2: No space left on device" },
+  });
+  if (full.code === 0 || !full.stdout.includes("over --tmpfs-size")) {
+    fail(full.stdout);
+  }
+  const other = drillRun({
+    env: { FAKE_RESTORE_ERROR: "COPY staff: hunter2" },
+  });
+  if (other.code === 0 || other.stdout.includes("--tmpfs-size")) {
+    fail(other.stdout);
+  }
+  for (const run of [full, other]) {
+    if ((run.stdout + run.stderr).includes("hunter2")) {
+      fail("the error text reached the output");
+    }
+  }
+});
+
+test("a command that writes far more than any real one is stopped, not kept in memory", () => {
+  for (const FAKE_FLOOD of ["pg_restore", "psql"]) {
+    const run = drillRun({ env: { FAKE_FLOOD } });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes("docker wrote more than 4 MiB of output") ||
+      (run.stdout + run.stderr).includes("hunter2") ||
+      !removedDatabase(run)
+    ) {
+      fail(run.stdout.slice(0, 2000) + run.stderr.slice(0, 2000));
+    }
+  }
+});
+
+test("captured output is whole up to its limit, from both pipes together", () => {
+  python(`
+import sys
+def write(out, err, code=0):
+    script = f"import sys; sys.stdout.write('o' * {out}); sys.stderr.write('e' * {err}); sys.exit({code})"
+    return drill.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
+half = drill.MAX_OUTPUT_BYTES // 2
+result = write(half, half, code=3)
+assert (result.stdout, result.stderr, result.returncode) == ("o" * half, "e" * half, 3)
+for sizes in ((half, half + 1), (2 * half + 1, 0), (0, 2 * half + 1)):
+    try:
+        write(*sizes)
+    except RuntimeError as error:
+        assert "wrote more than 4 MiB" in str(error)
+    else:
+        raise AssertionError(sizes)
+try:
+    drill.run([sys.executable, "-c", "raise SystemExit(3)"], capture_output=True)
+except drill.subprocess.CalledProcessError as error:
+    assert error.returncode == 3
+else:
+    raise AssertionError("a failed command passed")
+`);
+});
+
+test("a drill that is told to stop still removes everything and says why", () => {
+  for (const [name, number] of [
+    ["SIGINT", "2"],
+    ["SIGTERM", "15"],
+    ["SIGHUP", "1"],
+  ]) {
+    // The fake sends the signal while restoring, and again during every removal.
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_SIGNAL: number, FAKE_SLOW_RESTORE: "5" },
+    });
+    if (
+      run.code !== 1 ||
+      !run.stdout.includes(`stopped by ${name}`) ||
+      !(removedDatabase(run) && removedNetwork(run))
+    ) {
+      fail(`${name}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+const NOT_REMOVED = [
+  /restore-drill-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
+  /restore-drill-api-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
+  /restore-drill-net-[0-9a-f]{8} was not removed.*docker network rm/u,
+];
+
+test("nothing cuts the cleanup short once it has begun", () => {
+  python(`
+import sys, tempfile, types
+from pathlib import Path
+
+real, order = drill.signal.signal, []
+def cleaned(work):
+    def stop(name):
+        def record():
+            order.append(name if not work.exists() else "dumps still there")
+            return [name + " left"]
+        return record
+    api = types.SimpleNamespace(stop=stop("api"), remove_network=stop("network"))
+    postgres = types.SimpleNamespace(stop=stop("database"))
+    return drill.clean_up(work, postgres, api)
+
+drill.signal.signal = lambda number, _: order.append(number)
+drill.signal.alarm = lambda _: order.append("limit off")
+said = cleaned(Path(tempfile.mkdtemp()))
+assert order == [*drill.STOP_SIGNALS, "limit off", "api", "database", "network"], order
+assert said == ["api left", "database left", "network left"], said
+
+# A signal in the moment before they are ignored.
+def late(*_):
+    raise drill.StopNow("stopped by SIGTERM")
+drill.signal.signal, order[:] = late, []
+try:
+    cleaned(Path(tempfile.mkdtemp()))
+except drill.StopNow:
+    pass
+assert order == ["api", "database", "network"], order
+drill.signal.signal = real
+
+# Docker removes nothing and the terminal is gone.
+drill.CLEANUP_SECONDS = 0
+class Gone:
+    def write(self, _):
+        raise BrokenPipeError
+stderr, sys.stderr = sys.stderr, Gone()
+said = drill.remove_container("restore-drill-x")
+sys.stderr = stderr
+assert len(said) == 1 and "was not removed" in said[0], said
+`);
+});
+
+test("nohup still keeps the drill running when its terminal closes", () => {
+  python(`
+hangup, ignored = drill.signal.SIGHUP, drill.signal.SIG_IGN
+drill.signal.signal(hangup, ignored)
+drill.clean_up_when_stopped()
+assert drill.signal.getsignal(hangup) == ignored
+assert drill.signal.getsignal(drill.signal.SIGTERM) != drill.signal.SIG_DFL
+`);
+});
+
+test("a container or network that stays behind fails the drill and is named", () => {
+  for (const FAKE_REMOVAL of ["stuck", "hangs", "unknown"]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_REMOVAL },
+      limits: { CLEANUP_SECONDS: 1 },
+    });
+    // "hangs" shows an empty list, but a removal that never ends proves nothing.
+    if (
+      run.code === 0 ||
+      run.result.passed ||
+      NOT_REMOVED.some(
+        (text) => !(text.test(run.stdout) && text.test(run.stderr))
+      )
+    ) {
+      fail(`${FAKE_REMOVAL}: ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+test("a removal that Docker finishes a little later is no failure", () => {
+  const run = drillRun({ flags: API, env: { FAKE_REMOVAL: "late" } });
+  if (run.code !== 0 || !run.result.passed) {
+    fail(run.stdout + run.stderr);
   }
 });
 
@@ -1615,6 +2055,146 @@ test("an exited container fails fast and a refused start is redacted", () => {
   }
 });
 
+test("an API that stops during the reads says why", () => {
+  for (const [env, said] of [
+    [
+      { FAKE_TOKEN_KILLED: "1" },
+      "docker exited with 137 (probably over its 1g memory limit)",
+    ],
+    [
+      { FAKE_TOKEN_KILLED: "1", FAKE_STOPS_AT: "DRILL_USER_ID" },
+      "docker exited with 137 (container stopped: exit 1)",
+    ],
+    [
+      { FAKE_STOPS_AT: "DRILL_TOKEN", FAKE_ENDED: "137 true" },
+      "no more answers (container stopped: exit 137; probably over its 1g memory limit)",
+    ],
+  ]) {
+    const run = drillRun({ flags: API, env });
+    if (run.code === 0 || !run.stdout.includes(said)) {
+      fail(run.stdout);
+    }
+  }
+});
+
+test("a time limit or a signal goes to the cleanup without asking Docker why", () => {
+  python(`
+import os, time
+api = object.__new__(drill.ApiUnderTest)
+api.name = "api"
+asked = []
+api.running = lambda: asked.append(1) or False
+api.why_it_stopped = lambda: "exit 1"
+drill.start_time_limit(60, "This")
+drill.clean_up_when_stopped()
+for number, said in (
+    (drill.signal.SIGALRM, "This took longer than 1 minutes"),
+    (drill.signal.SIGTERM, "stopped by SIGTERM"),
+):
+    try:
+        os.kill(os.getpid(), number)
+        time.sleep(5)
+    except (OSError, RuntimeError) as error:
+        assert api.explain(error).endswith(said), api.explain(error)
+    else:
+        raise AssertionError(said)
+drill.signal.alarm(0)
+assert asked == []
+`);
+});
+
+test("why the API failed is only said of the API, and never stops the drill", () => {
+  python(`
+api = object.__new__(drill.ApiUnderTest)
+api.name = "api"
+api.running = lambda: True
+def killed(name):
+    return drill.subprocess.CalledProcessError(137, ["docker", "exec", name, "psql"])
+assert api.explain(killed("database")) == "docker exited with 137"
+assert "probably over its" in api.explain(killed("api"))
+def too_much():
+    raise RuntimeError("docker wrote more than 4 MiB of output")
+api.running = lambda: False
+api.why_it_stopped = too_much
+assert api.explain(killed("api")) == "docker exited with 137"
+`);
+});
+
+const API_LOG_WORDS = /hunter2|someone|psycopg|undefined/iu;
+const TABLE_LINE_WORDS = /ter2|\u0665/u;
+
+test("a stopped API says why without repeating its log", () => {
+  const log = [
+    '{"message": "failed\\nValueError: hunter2", "level": "ERROR"}',
+    "sqlalchemy.exc.ProgrammingError: (psycopg.errors.UndefinedTable) hunter2",
+    "DETAIL:  Key (email)=(someone@example.com) HUNTER2_SECRET Hunter2Error",
+    "EMAIL_HASH_PEPPER is required [input_value='hunter2']",
+  ].join("\n");
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_EXITED: "1", FAKE_API_LOG: log, FAKE_ENDED: "1 true" },
+  });
+  const said = run.stdout + run.stderr;
+  if (
+    run.code === 0 ||
+    !said.includes(
+      "exited before it became healthy (exit 1; probably over its 1g memory limit; " +
+        "errors: ValueError, ProgrammingError; settings named: EMAIL_HASH_PEPPER)"
+    )
+  ) {
+    fail(said);
+  }
+  if (API_LOG_WORDS.test(said)) {
+    fail("the API's log reached the drill's log");
+  }
+  const killed = drillRun({
+    flags: API,
+    env: { FAKE_EXITED: "1", FAKE_ENDED: "137 false" },
+  });
+  if (!killed.stdout.includes("(exit 137; probably over its 1g")) {
+    fail(killed.stdout);
+  }
+  const quiet = drillRun({ flags: API, env: { FAKE_EXITED: "1" } });
+  if (!quiet.stdout.includes("became healthy (exit 1)")) {
+    fail(quiet.stdout);
+  }
+});
+
+test("a database that cannot be created is reported without the tool's words", () => {
+  const run = drillRun({ env: { FAKE_CREATEDB_ERROR: "hunter2" } });
+  if (run.code === 0 || !run.stdout.includes("docker exited with 1")) {
+    fail(run.stdout);
+  }
+  if ((run.stdout + run.stderr).includes("hunter2") || !removedDatabase(run)) {
+    fail("createdb's error was printed, or the database was left");
+  }
+});
+
+test("only plain table names and row counts are reported", () => {
+  for (const line of [
+    "public.hunter2 <b>|5",
+    'public."hunter2"|5',
+    "public.staff|hunter2",
+    "public.staff|-5",
+    "public.staff|\u0665",
+    "hunter2|5",
+    "public.staff",
+    "public.hun\nter2|5",
+  ]) {
+    const run = drillRun({ env: { FAKE_COUNTS: line } });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes("has a table without a plain name or row count")
+    ) {
+      fail(`${line}: ${run.stdout}`);
+    }
+    const said = run.stdout + run.stderr + JSON.stringify(run.result);
+    if (TABLE_LINE_WORDS.test(said)) {
+      fail(`${line} was repeated`);
+    }
+  }
+});
+
 test("no superuser to authenticate as is a failure", () => {
   const run = drillRun({ flags: API, env: { FAKE_SUPERUSER: "no" } });
   if (run.code === 0 || !run.stdout.includes("no active superuser")) {
@@ -1728,6 +2308,148 @@ test("the workflow schedules an oldest-set drill and keeps newest as the default
   }
   if (!workflow.includes('--pick "$DRILL_PICK"')) {
     fail("the pick is not passed to the drill");
+  }
+});
+
+// One step as it stands in the workflow: where it is, its text and its script.
+function workflowStep(name) {
+  const workflow = readFileSync(".github/workflows/restore-drill.yml", "utf8");
+  const start = workflow.indexOf(`- name: ${name}\n`);
+  const text = workflow.slice(start, workflow.indexOf("\n\n", start));
+  const script = text.split("        run: |\n")[1].replace(/^ {10}/gmu, "");
+  return { start, text, script };
+}
+
+test("a cancelled job's signal reaches the drill, not only the step's shell", () => {
+  const work = mkdtempSync(join(tmpdir(), "drill-exec-"));
+  try {
+    const step = join(work, "step.sh");
+    writeFileSync(step, workflowStep("Restore drill").script);
+    writeFileSync(join(work, "python3"), "#!/bin/sh\necho $$\n", {
+      mode: 0o755,
+    });
+    // The runner starts a step with `bash -e` and signals that process.
+    const run = spawnSync("bash", ["-e", step], {
+      encoding: "utf8",
+      env: {
+        PATH: `${work}:${process.env.PATH}`,
+        DRILL_ENVIRONMENT: "production",
+        DRILL_API_CHECK: "false",
+        DRILL_PICK: "newest",
+        DRILL_IMAGE: "image",
+      },
+    });
+    if (run.status !== 0 || run.stdout.trim() !== String(run.pid)) {
+      fail(`shell ${run.pid}, drill ${run.stdout}${run.stderr}`);
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+// The step that follows the drill, run against a `docker` that lists one container and
+// one network until each was removed this many times. The calls with a number in
+// `failing` end with an error.
+function cleanupStep(containerTries, networkTries, failing = []) {
+  const { start, text, script } = workflowStep(
+    "Remove what a killed drill left"
+  );
+  if (
+    start < workflowStep("Restore drill").start ||
+    !text.includes("\n        if: always()\n        timeout-minutes: 5\n")
+  ) {
+    fail("the cleanup step must follow the drill, whatever its result");
+  }
+  const work = mkdtempSync(join(tmpdir(), "drill-cleanup-"));
+  try {
+    const log = join(work, "log");
+    writeFileSync(log, "");
+    writeFileSync(
+      join(work, "docker"),
+      `#!/usr/bin/env bash
+echo "$*" >> "${log}"
+[[ " ${failing.join(" ")} " != *" $(wc -l < "${log}") "* ]] || exit 1
+case "$1 $2" in
+  "ps --all") kind="rm " id=c1 tries=${containerTries} ;;
+  "network ls") kind="network rm " id=n1 tries=${networkTries} ;;
+  *) exit 1 ;;
+esac
+[[ "$(grep -c "^$kind.*$id" "${log}")" -ge "$tries" ]] || echo "$id"
+`,
+      { mode: 0o755 }
+    );
+    writeFileSync(join(work, "sleep"), "#!/bin/sh\n", { mode: 0o755 });
+    const run = spawnSync("bash", ["-c", script], {
+      encoding: "utf8",
+      env: { PATH: `${work}:${process.env.PATH}`, GITHUB_RUN_ID: "77" },
+    });
+    return { ...run, log: readFileSync(log, "utf8").split("\n") };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+test("the workflow removes what a killed drill left, or fails", () => {
+  const nothing = cleanupStep(0, 0);
+  if (nothing.status !== 0 || nothing.log.some((x) => x.includes("rm "))) {
+    fail(nothing.log.join("\n") + nothing.stderr);
+  }
+  const late = cleanupStep(2, 2);
+  if (
+    late.status !== 0 ||
+    !late.log.includes("rm --force --volumes c1") ||
+    !late.log.includes("network rm n1")
+  ) {
+    fail(late.log.join("\n") + late.stderr);
+  }
+  // Gone only after the last removal: it must look once more before it says otherwise.
+  const last = cleanupStep(15, 15);
+  if (last.status !== 0) {
+    fail(last.log.join("\n") + last.stderr);
+  }
+  // Docker that does not answer at first, and one that never does.
+  const slow = cleanupStep(1, 1, [1, 2, 3]);
+  if (slow.status !== 0 || !slow.log.includes("network rm n1")) {
+    fail(slow.log.join("\n") + slow.stderr);
+  }
+  const stuck = [
+    cleanupStep(1000, 0),
+    cleanupStep(0, 1000),
+    cleanupStep(
+      0,
+      0,
+      Array.from({ length: 100 }, (_, i) => i + 1)
+    ),
+    // An error in one of the two lists is not "nothing left".
+    cleanupStep(1000, 0, [1]),
+    cleanupStep(0, 1000, [2]),
+  ];
+  for (const run of stuck) {
+    if (run.status !== 1 || !run.stderr.includes("may still be on the host")) {
+      fail(run.log.join("\n") + run.stderr);
+    }
+  }
+  // It looks only for this run's label, which the drill puts on all it creates.
+  const listed = [late, ...stuck]
+    .flatMap((run) => run.log)
+    .filter((x) => x.includes("--filter"));
+  if (
+    listed.some((x) => !x.endsWith("label=gd.barrels.restore-drill=77")) ||
+    listed.length < 4
+  ) {
+    fail(listed.join("\n"));
+  }
+  const run = drillRun({ flags: API, env: { GITHUB_RUN_ID: "77" } });
+  const created = run.argv.filter(
+    (a) => a[0] === "run" || (a[0] === "network" && a[1] === "create")
+  );
+  if (
+    created.length !== 3 ||
+    created.some(
+      (a) => valuesOf(a, "--label")[0] !== "gd.barrels.restore-drill=77"
+    )
+  ) {
+    fail(JSON.stringify(created));
   }
 });
 

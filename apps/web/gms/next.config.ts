@@ -17,6 +17,9 @@ const CSP_HEADERS = contentSecurityPolicyHeaders({
 });
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.
@@ -36,6 +39,12 @@ const nextConfig: NextConfig = {
     {
       source: "/alerts/:path*",
       headers: [{ key: "Cache-Control", value: STORM_CACHE_CONTROL }],
+    },
+    // Only the email result is private. The sign-up page stays in search.
+    {
+      source: "/alerts/get-alerts",
+      has: [{ type: "query", key: "result" }],
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     },
     // Draft previews (signed CMS links) are never cached or indexed.
     {

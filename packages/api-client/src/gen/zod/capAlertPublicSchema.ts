@@ -112,6 +112,10 @@ export const capAlertPublicSchema = z.object({
    */
   author_user_ids: z.array(z.uuid()).optional(),
   /**
+   * Self Approval Allowed
+   */
+  self_approval_allowed: z.boolean().optional().default(false),
+  /**
    * Self Approved
    */
   self_approved: z.boolean().optional().default(false),
@@ -135,6 +139,11 @@ export const capAlertPublicSchema = z.object({
    * Updated At
    */
   updated_at: z.iso.datetime(),
+  /**
+   * Content Version
+   * Which text this is: it changes when the warning is edited, not when it is submitted, approved or reviewed. Send it back as `expected_content_version`. Null in lists.
+   */
+  content_version: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * References
    */

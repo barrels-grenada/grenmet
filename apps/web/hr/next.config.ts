@@ -5,6 +5,15 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+    // READ_SIGN_BODY_LIMIT_BYTES in src/lib/body-limit.ts, for the two upload
+    // pages. src/proxy.ts and the Worker keep every other page at 2 MiB; without
+    // the Worker a body that states no length is held only to this limit.
+    serverActions: { bodySizeLimit: "9mb" },
+  },
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.
@@ -12,8 +21,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   reactCompiler: true,
-  // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a
-  // clean report window, docs/security.md). The first rule sends the baseline
+  // The CSP is set and enforced per request by src/proxy.ts (nonce,
+  // docs/security.md). The first rule sends the baseline
   // security headers on pages; the second keeps only the Reporting-Endpoints header; outside production the helper returns none,
   // and Next rejects an empty rule.
   headers() {

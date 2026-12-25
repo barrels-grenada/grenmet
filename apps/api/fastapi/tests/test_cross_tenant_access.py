@@ -31,7 +31,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.routing import APIRoute, iter_route_contexts
 from pydantic import SecretStr
-from sqlalchemy import Table, select
+from sqlalchemy import Table, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
@@ -48,6 +48,7 @@ from src.bookings.models import (
     GalleryPhoto,
     WaitlistEntry,
 )
+from src.cases.hazard_models import PublicReport, ReportPlace
 from src.commerce.constants import APP_KEY as COMMERCE_APP
 from src.config import settings
 from src.contacts import service as contacts_service
@@ -58,7 +59,15 @@ from src.events.models import ScanJob
 from src.events.service import scan_jobs, scan_volunteers
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
+from src.hr.documents import service as hr_documents_service
+from src.hr.documents.models import DocumentCategory, EmployeeDocument
 from src.hr.models import Organisation
+from src.hr.read_sign.models import (
+    ReadSignDocument,
+    ReadSignReceipt,
+    ReadSignVersion,
+)
+from src.inspections.models import Finding
 from src.main import app
 from src.organisations import service as org_service
 from src.organisations.config import organisations_settings
@@ -72,6 +81,7 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
+from src.requests.models import SenderRequest
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
 from src.rewards.schemas import ProgramCreate
@@ -98,6 +108,7 @@ from tests.factories import make_user as make_db_user
 from tests.hr import payroll_setup
 from tests.organisations.support import headers_for, make_org
 from tests.profile_images.test_profile_images import FakeStore, _jpeg
+from tests.tenancies import support as property_support
 from tests.ticketing import org_support as ticketing_support
 from tests.ticketing.support import make_event, make_pairing, make_ticket
 from tests.ticketing.test_scan_exports import FakeStore as ExportStore
@@ -117,7 +128,13 @@ APPS = (
     "webhooks",
     "ticketing",
     "opslog",
+    "fleet",
     "incidents",
+    "workorders",
+    "inspections",
+    "tenancies",
+    "passes",
+    "requests",
     "safety",
     "aviationmet",
 )
@@ -137,7 +154,13 @@ def _tables(schema: str) -> tuple[Table, ...]:
 STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
+    "fleet": _tables("fleet"),
     "incidents": _tables("incidents"),
+    "workorders": _tables("workorders"),
+    "inspections": _tables("inspections"),
+    "tenancies": _tables("tenancies"),
+    "passes": _tables("passes"),
+    "requests": _tables("requests"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -204,6 +227,14 @@ PROGRAMME = (
 
 #: (method, path) of in-scope routes the matrix does not generate, and why.
 ALLOWED: dict[tuple[str, str], str] = {
+    **dict.fromkeys(
+        (
+            ("GET", "/transport/me/stops/{stop_id}/next-bus"),
+            ("GET", "/transport/me/stops/{stop_id}/timetable"),
+        ),
+        "the item is a stop of the published timetable, shared by every rider; the "
+        "staff bus has no organisation and the answer holds no person's record",
+    ),
     (
         "GET",
         "/auth/apps/{app}/me",
@@ -248,12 +279,32 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "same as the visit photo: the report is matched to the caller's own staff "
     "record in the query and another cleaner's report answers 404 "
     "(tests/janitorial/test_problems_api.py)",
+    ("GET", "/cases/org/{programme}/me"): PROGRAMME + "caller permissions",
+    ("GET", "/cases/org/{programme}/members"): PROGRAMME + "active members",
+    ("GET", "/cases/org/{programme}/work"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
     ("POST", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
     ("GET", "/cases/org/{programme}/risk-grid"): PROGRAMME + "risk grid",
     ("PUT", "/cases/org/{programme}/risk-grid"): PROGRAMME + "risk grid",
+    ("GET", "/cases/org/{programme}/hazards"): PROGRAMME + "hazards",
+    ("POST", "/cases/org/{programme}/hazards"): PROGRAMME + "hazards",
+    ("GET", "/cases/org/{programme}/hazards/overdue"): PROGRAMME + "hazards",
+    ("GET", "/cases/org/{programme}/hazard-classes"): PROGRAMME + "hazard classes",
+    ("POST", "/cases/org/{programme}/hazard-classes"): PROGRAMME + "hazard classes",
+    ("GET", "/cases/org/{programme}/report-places"): PROGRAMME + "report places",
+    ("POST", "/cases/org/{programme}/report-places"): PROGRAMME + "report places",
+    ("GET", "/cases/org/{programme}/report-settings"): PROGRAMME + "report settings",
+    ("PUT", "/cases/org/{programme}/report-settings"): PROGRAMME + "report settings",
+    ("GET", "/cases/org/{programme}/reports"): PROGRAMME + "reports",
+    (
+        "GET",
+        "/cases/org/{programme}/reports/{report_id}/contact",
+    ): "the owner does not hold this key (it is grant-only, from an owner with a "
+    "two-step session), so no matrix call can reach it; another organisation's "
+    "holder gets 404 and nothing is recorded "
+    "(tests/cases/test_report_contact_grant.py)",
     (
         "GET",
         "/bookings/me/businesses/{slug}/choices",
@@ -707,6 +758,65 @@ async def hr_staff_record(w: World) -> Params:
     return {"user_id": str(employed.id), "hr_organisation_id": organisation_id}
 
 
+async def hr_read_sign(w: World) -> Params:
+    """A's person must read a document of A's HR organisation and has opened it; B's
+    person is employed in another HR organisation."""
+    suffix = uuid.uuid4().hex[:8]
+    version_id = ""
+    for tenant, label in ((w.a, "a"), (w.b, "b")):
+        hr_org = Organisation(
+            id=f"hr_read_{label}_{suffix}",
+            code=f"hrr{label}{suffix}",
+            name=f"HR read {label}",
+        )
+        w.db.add(hr_org)
+        await w.db.flush()
+        department = await make_department(
+            w.db, f"dept_read_{label}_{suffix}", organisation_id=hr_org.id
+        )
+        person = await make_db_user(w.db)
+        await make_employee(w.db, user=person, department_id=department.id)
+        tenant.app_headers = await payroll_setup.headers_for(w.db, person)
+        if label == "b":
+            continue
+        file = EmployeeDocument(
+            organisation_id=hr_org.id,
+            user_id=None,
+            category=DocumentCategory.OTHER,
+            title="Matrix",
+            object_key=f"hr/documents/organisations/{hr_org.id}/{suffix}.pdf",
+            original_filename="matrix.pdf",
+            content_type="application/pdf",
+            size_bytes=8,
+            entity_type="read_sign_version",
+        )
+        document = ReadSignDocument(
+            organisation_id=hr_org.id, title="Matrix", created_by=person.id
+        )
+        w.db.add_all([file, document])
+        await w.db.flush()
+        version = ReadSignVersion(
+            document_id=document.id,
+            number=1,
+            employee_document_id=file.id,
+            file_sha256="0" * 64,
+            due_on=datetime.now(UTC).date(),
+            everyone=True,
+            published_by=person.id,
+        )
+        w.db.add(version)
+        await w.db.flush()
+        w.db.add(ReadSignReceipt(version_id=version.id, user_id=person.id))
+        await w.db.commit()
+        version_id = str(version.id)
+    w.monkeypatch.setattr(
+        hr_documents_service.storage_service,
+        "presigned_download_url",
+        lambda *_args, **_kwargs: "https://storage.example.test/file",
+    )
+    return {"version_id": version_id}
+
+
 async def hr_deduction(w: World) -> Params:
     """A's person is a GAA employee with a dues deduction to confirm; B's person
     holds the same self-service permission."""
@@ -929,7 +1039,8 @@ async def _made(
     """POST as A's owner (or ``by``, a member of A) and return the record made."""
     response = await w.client.post(
         f"{API}{path}",
-        headers=headers_for(by or w.a.owner, w.a.org_id),
+        headers=headers_for(by or w.a.owner, w.a.org_id)
+        | {"Idempotency-Key": f"made-{uuid.uuid4().hex}"},
         json=body,
     )
     assert response.status_code in {200, 201}, response.text
@@ -1037,9 +1148,10 @@ async def printix_void_ticket(w: World) -> Params:
 
 
 async def profile_photo(w: World) -> Params:
-    """A's person has a photo, belongs to A's organisation and works in a department
-    A's owner administers for HR. B's owner holds the same HR key over another
-    department, so B is refused for the person, not for a missing key."""
+    """A's person has a photo, belongs to A's organisation and works for an HR
+    organisation where A's owner holds the HR key. B's owner holds the same key across
+    another HR organisation, so B is refused for the organisation, not for a missing key
+    or a narrower department."""
     w.monkeypatch.setattr(photo_service, "RECONCILE_DELAY_SECONDS", 0)
     w.monkeypatch.setattr(storage, "storage_service", FakeStore())
     uploaded = await w.client.put(
@@ -1049,21 +1161,30 @@ async def profile_photo(w: World) -> Params:
     )
     assert uploaded.status_code == 200, uploaded.text
     await _org_member(w)
-    home = await make_department(w.db)
-    elsewhere = await make_department(w.db)
-    person = await w.db.get(User, w.a.person.id)
-    assert person is not None
-    await make_employee(w.db, user=person, department_id=home.id)
-    role, _ = await make_role_with_permission(w.db, "hr.employment.manage")
-    for tenant, department in ((w.a, home), (w.b, elsewhere)):
+    role, _ = await make_role_with_permission(w.db, "hr.profile_photo.remove")
+    suffix = uuid.uuid4().hex[:8]
+    for tenant, label in ((w.a, "a"), (w.b, "b")):
+        hr_org = Organisation(
+            id=f"hr_photo_{label}_{suffix}",
+            code=f"hrp{label}{suffix}",
+            name=f"HR photo {label}",
+        )
+        w.db.add(hr_org)
+        await w.db.flush()
+        department = await make_department(
+            w.db, f"dept_photo_{label}_{suffix}", organisation_id=hr_org.id
+        )
+        person = await w.db.get(User, tenant.person.id)
         owner = await w.db.get(User, tenant.owner.id)
+        assert person is not None
         assert owner is not None
+        await make_employee(w.db, user=person, department_id=department.id)
         await assign_role(
             w.db,
             user=owner,
             role=role,
-            scope=RoleAssignmentScope.DEPARTMENT,
-            department_id=department.id,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id=hr_org.id,
         )
     return {"user_id": str(w.a.person.id)}
 
@@ -1096,6 +1217,28 @@ async def opslog_entry(w: World) -> Params:
         "entry_id": entry["id"],
         **await _photos(w, "opslog", "opslog-photo"),
     }
+
+
+async def opslog_action(w: World) -> Params:
+    params = await opslog_entry(w)
+    action = await _made(
+        w, f"/opslog/org/logs/{params['log_id']}/actions", {"text": "Renew the light"}
+    )
+    return {"log_id": params["log_id"], "entry_id": action["id"]}
+
+
+async def opslog_project(w: World) -> Params:
+    made = await _made(w, "/opslog/org/projects", {"name": "Matrix project"})
+    return {"project_id": made["id"]}
+
+
+async def opslog_daily_report(w: World) -> Params:
+    """A day's report of A, sent once, with the revision the next call needs."""
+    await _made(w, "/opslog/org/logs", {"name": "Matrix report"})
+    draft = await _made(w, "/opslog/org/daily-reports", {"day": "2026-11-25"})
+    path = f"/opslog/org/daily-reports/{draft['id']}"
+    await _made(w, f"{path}/submit", {"revision": draft["revision"]})
+    return {"report_id": draft["id"], "revision": str(draft["revision"] + 1)}
 
 
 async def opslog_handover(w: World) -> Params:
@@ -1233,6 +1376,342 @@ async def taf_issued(w: World) -> Params:
     params = await taf_checked(w)
     await _made(w, f"/aviationmet/org/tafs/{params['taf_id']}/issue")
     return params
+
+
+async def maintenance(w: World) -> Params:
+    asset = await _made(
+        w,
+        "/workorders/org/assets",
+        {"name": "Lamp", "code": "L1", "place": "Gate", "kind": "Light"},
+    )
+    template = await _made(
+        w,
+        "/workorders/org/templates",
+        {"title": "Inspect", "checks": [{"label": "Safe"}]},
+    )
+    schedule = await _made(
+        w,
+        "/workorders/org/schedules",
+        {
+            "template_id": template["id"],
+            "asset_id": asset["id"],
+            "first_due": "2030-01-01",
+            "unit": "days",
+            "every": 1,
+        },
+    )
+    order = await _made(
+        w,
+        "/workorders/org/orders",
+        {"title": "Inspect light", "place": "Gate", "template_id": template["id"]},
+    )
+    noted = await _made(
+        w, f"/workorders/org/orders/{order['id']}/comments", {"text": "Checked"}
+    )
+    return {
+        "order_id": order["id"],
+        "line_id": noted["lines"][0]["id"],
+        "check_id": order["checks"][0]["id"],
+        "code": asset["code"],
+        "asset_id": asset["id"],
+        "schedule_id": schedule["id"],
+        **await _photos(w, "workorders", "workorder-photo"),
+    }
+
+
+def work_at(*actions: str) -> Factory:
+    async def make(w: World) -> Params:
+        params = await maintenance(w)
+        path = f"/workorders/org/orders/{params['order_id']}"
+        response = await w.client.patch(
+            f"{API}{path}",
+            headers=_headers(w.a, "org"),
+            json={"version": 1, "team": "Maintenance"},
+        )
+        assert response.status_code == 200, response.text
+        officer = await _member_with(w, w.a, "workorders-officer")
+        for version, action in enumerate(actions, start=2):
+            # Somebody else completes the work, so the owner may close it.
+            by = None if action == "close" else officer
+            await _made(w, f"{path}/{action}", {"version": version}, by=by)
+        return params
+
+    return make
+
+
+PROPERTY = "/tenancies/org"
+LEASE = PROPERTY + "/leases/{tenancy_id}"
+CHECK = PROPERTY + "/handovers/{check_id}"
+READINGS = {"lines": [{"area": "Hall", "item": "Door", "condition": "Good"}]}
+
+
+async def property_unit(w: World) -> Params:
+    for tenant in (w.a, w.b):
+        await property_support.grant(
+            w.db, tenant.org_id, tenant.owner, *property_support.ROLES
+        )
+    unit = await _made(w, PROPERTY + "/units", property_support.UNIT)
+    return {"unit_id": unit["id"]}
+
+
+async def property_draft(w: World) -> Params:
+    params = await property_unit(w)
+    tenant = await _made(w, PROPERTY + "/tenants", property_support.TENANT)
+    lease = await _made(
+        w,
+        PROPERTY + "/leases",
+        {
+            **params,
+            "tenant_id": tenant["id"],
+            "start_date": "2026-01-01",
+            "end_date": "2036-01-01",
+        },
+    )
+    return {**params, "tenant_id": tenant["id"], "tenancy_id": lease["id"]}
+
+
+async def property_active(w: World) -> Params:
+    params = await property_draft(w)
+    await _made(w, LEASE.format(**params) + "/activate")
+    return params
+
+
+async def property_ending(w: World) -> Params:
+    params = await property_active(w)
+    await _made(w, LEASE.format(**params) + "/notice")
+    return params
+
+
+async def property_files(w: World) -> Params:
+    return {
+        **await property_draft(w),
+        **await _photos(w, "tenancies", "tenancy-document"),
+    }
+
+
+async def property_document(w: World) -> Params:
+    params = await property_files(w)
+    document = await _made(
+        w,
+        LEASE.format(**params) + "/attachments",
+        {"kind": "agreement", "file_id": params["file_id"]},
+    )
+    return {**params, "document_id": document["id"]}
+
+
+async def property_item(w: World) -> Params:
+    params = await property_active(w)
+    item = await _made(
+        w,
+        PROPERTY + "/items",
+        {
+            **property_support.KEY,
+            "tenancy_id": params["tenancy_id"],
+        },
+    )
+    return {**params, "item_id": item["id"]}
+
+
+async def property_check(w: World) -> Params:
+    params = await property_active(w)
+    template = await _made(
+        w,
+        PROPERTY + "/templates",
+        {"name": "Office", "lines": [{"area": "Hall", "item": "Door"}]},
+    )
+    check = await _made(
+        w,
+        PROPERTY + "/handovers",
+        {
+            "tenancy_id": params["tenancy_id"],
+            "kind": "move-in",
+            "template_id": template["id"],
+        },
+    )
+    # Another account records, so A's owner may confirm.
+    recorder = await _member_with(w, w.a, "tenancies-handovers")
+    saved = await w.client.put(
+        API + CHECK.format(check_id=check["id"]),
+        json=READINGS,
+        headers=headers_for(recorder, w.a.org_id),
+    )
+    assert saved.status_code == 200, saved.text
+    return {**params, "check_id": check["id"]}
+
+
+PASS_FORM = {
+    "applicant_name": "Matrix applicant",
+    "company": "Matrix",
+    "phone": "5550000",
+    "action": "new",
+    "level_code": "landside",
+    "conditions_version": "v1",
+    "agreed": True,
+}
+PASS_BASE = "/passes/org/applications"
+PASS_PATH = PASS_BASE + "/{pass_id}"
+
+
+async def pass_submitted(w: World) -> Params:
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-manager")
+    applicant = await _member_with(w, w.a, "passes-applicant")
+    row = await _made(w, PASS_BASE, PASS_FORM, by=applicant)
+    return {"pass_id": row["id"]}
+
+
+async def pass_returned(w: World) -> Params:
+    manager = await _member_with(w, w.a, "passes-security-manager")
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-applicant")
+    row = await _made(w, PASS_BASE, PASS_FORM)
+    await _made(w, f"{PASS_BASE}/{row['id']}/return", PASS_REVIEW, by=manager)
+    return {"pass_id": row["id"]}
+
+
+async def pass_approved(w: World) -> Params:
+    params = await pass_submitted(w)
+    await _made(w, PASS_PATH.format(**params) + "/approve", PASS_APPROVAL)
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-desk")
+    return params
+
+
+async def pass_issued(w: World) -> Params:
+    params = await pass_approved(w)
+    await _made(w, PASS_PATH.format(**params) + "/issue", PASS_ISSUE)
+    return params
+
+
+async def pass_revocable(w: World) -> Params:
+    params = await pass_issued(w)
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-manager")
+    return params
+
+
+async def visitor_out(w: World) -> Params:
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-desk")
+    row = await _made(
+        w,
+        "/passes/org/visitors",
+        {
+            "visitor": "Visitor",
+            "company": "Company",
+            "host": "Host",
+            "escort": "Escort",
+            "hours": 2,
+        },
+    )
+    return {"visitor_id": row["id"]}
+
+
+def fleet_phone(**values: object) -> dict[str, Any]:
+    return {
+        "client_key": str(uuid.uuid4()),
+        "client_time": "2026-12-01T00:30:00Z",
+        **values,
+    }
+
+
+async def fleet_key(w: World) -> Params:
+    row = await _made(w, "/fleet/org/keys", {"number": "Key 12"})
+    return {"key_id": row["id"]}
+
+
+async def fleet_out(w: World) -> Params:
+    params = await fleet_key(w)
+    entry = await _made(
+        w,
+        f"/fleet/org/keys/{params['key_id']}/sign-out",
+        fleet_phone(holder_user_id=str(w.a.owner.id)),
+    )
+    return params | {"loan_id": entry["loan_id"], "custody_id": entry["id"]}
+
+
+def fleet_take_back(params: Params) -> dict[str, Any]:
+    return fleet_phone(loan_id=params["loan_id"], custody_id=params["custody_id"])
+
+
+async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
+    driver = await _member_with(w, w.a, "fleet-driver")
+    holder, recipient = (driver, w.a.owner) if incoming else (w.a.owner, driver)
+    params = await fleet_key(w)
+    path = f"/fleet/org/keys/{params['key_id']}"
+    entry = await _made(
+        w, path + "/sign-out", fleet_phone(holder_user_id=str(holder.id))
+    )
+    offer = await _made(
+        w, path + "/hand-over", fleet_phone(holder_user_id=str(recipient.id)), by=holder
+    )
+    return params | {"loan_id": entry["loan_id"], "offer_id": offer["id"]}
+
+
+def fleet_loan(params: Params) -> dict[str, Any]:
+    return fleet_phone(loan_id=params["loan_id"])
+
+
+def fleet_answer(params: Params) -> dict[str, Any]:
+    return fleet_loan(params) | {"offer_id": params["offer_id"]}
+
+
+async def fleet_outgoing(w: World) -> Params:
+    return await fleet_offer(w, incoming=False)
+
+
+async def fleet_lost(w: World) -> Params:
+    params = await fleet_key(w)
+    await _made(
+        w,
+        f"/fleet/org/keys/{params['key_id']}/lost",
+        fleet_phone(loan_id=None, reason="Missing."),
+    )
+    return params
+
+
+async def fleet_vehicle(w: World) -> Params:
+    row = await _made(
+        w,
+        "/fleet/org/vehicles",
+        {
+            "number": "Vehicle 3",
+            "name": "Vehicle 3",
+            "home_place": "Depot",
+            "kind": "car",
+        },
+    )
+    return {"vehicle_id": row["id"]}
+
+
+async def fleet_blocked(w: World) -> Params:
+    params = await fleet_vehicle(w)
+    entry = await _made(
+        w,
+        f"/fleet/org/vehicles/{params['vehicle_id']}/block",
+        fleet_phone(reason="Hold"),
+    )
+    return params | {"block_id": entry["id"]}
+
+
+async def fleet_defect(w: World) -> Params:
+    params = await fleet_vehicle(w)
+    row = await _made(
+        w,
+        f"/fleet/org/vehicles/{params['vehicle_id']}/defects",
+        fleet_phone(note="Fault", safety=False),
+    )
+    return {"defect_id": row["id"]}
+
+
+def fleet_check(_params: Params) -> dict[str, Any]:
+    from src.fleet.check_lists import LISTS
+
+    current = LISTS["car"][-1]
+    return fleet_phone(
+        list_version=current.version,
+        answers=[{"key": point.key, "answer": "ok"} for point in current.points],
+    )
 
 
 async def incidents_draft(w: World) -> Params:
@@ -1379,10 +1858,105 @@ async def cases_factor(w: World) -> Params:
     return {"programme": "safety", "factor_id": factor["id"]}
 
 
+def _in_days(days: int) -> str:
+    return (datetime.now(UTC).date() + timedelta(days=days)).isoformat()
+
+
+async def hazards_open(w: World) -> Params:
+    """An open hazard of A."""
+    hazard = await _made(
+        w,
+        f"{SAFETY}/hazards",
+        {
+            "title": "Birds on the approach",
+            "owner_user_id": str(w.a.owner.id),
+            "review_date": _in_days(30),
+        },
+    )
+    return {
+        "programme": "safety",
+        "hazard_id": hazard["id"],
+        "owner_id": str(w.a.owner.id),
+        "b_owner_id": str(w.b.owner.id),
+    }
+
+
+async def hazards_retired(w: World) -> Params:
+    params = await hazards_open(w)
+    await _made(w, f"{SAFETY}/hazards/{params['hazard_id']}/retire", REASON)
+    return params
+
+
+async def hazards_class(w: World) -> Params:
+    made = await _made(w, f"{SAFETY}/hazard-classes", {"name": "Matrix class"})
+    return {"programme": "safety", "class_id": made["id"]}
+
+
+async def hazards_control(w: World) -> Params:
+    params = await hazards_open(w)
+    control = await _made(
+        w,
+        f"{SAFETY}/hazards/{params['hazard_id']}/controls",
+        {
+            "description": "Bird scaring patrol",
+            "owner_user_id": str(w.a.owner.id),
+            "next_check_date": _in_days(10),
+        },
+    )
+    return {**params, "control_id": control["id"]}
+
+
+async def hazards_with_case(w: World) -> Params:
+    params = await hazards_open(w)
+    case_id, _ = await _safety_case(w)
+    return {**params, "case_id": case_id}
+
+
+async def reports_waiting(w: World) -> Params:
+    """A place of A with one report waiting to be sorted."""
+    place = ReportPlace(
+        organisation_id=w.a.org_id,
+        programme="safety",
+        name="Matrix gate",
+        created_by=w.a.owner.id,
+    )
+    w.db.add(place)
+    await w.db.flush()
+    report = PublicReport(
+        organisation_id=w.a.org_id,
+        programme="safety",
+        place_id=place.id,
+        words="Loose cable across the walkway",
+    )
+    w.db.add(report)
+    await w.db.flush()
+    params = {"programme": "safety", "place_id": place.id, "report_id": report.id}
+    await w.db.commit()
+    return params
+
+
 # --- the matrix ------------------------------------------------------------------------
 
 LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
 REASON = {"reason": "Matrix probe"}
+IT = "/inspections/org/templates/{template_id}"
+II = "/inspections/org/inspections/{inspection_id}"
+IF = "/inspections/org/findings/{finding_id}"
+INSPECTION_SECTIONS = [
+    {
+        "key": "s",
+        "title": "S",
+        "criteria": [
+            {
+                "key": "c",
+                "label": "C",
+                "kind": "pass_fail",
+                "severity": "low",
+                "fault_label": "Not C",
+            }
+        ],
+    }
+]
 B = "/bookings/org/bookings/{booking_id}"
 P = "/bookings/org/providers/{provider_id}"
 C = "/contacts/org/contacts/{contact_id}"
@@ -1393,16 +1967,203 @@ CP = "/commerce/org/products/{product_id}"
 SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
 PE = "/ticketing/org/events/{event_id}"
+WO = "/workorders/org/orders/{order_id}"
 IN = "/incidents/org/incidents/{incident_id}"
 AW = "/aviationmet/org/warnings/{warning_id}"
 AT = "/aviationmet/org/tafs/{taf_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
+OA = "/opslog/org/actions/{entry_id}"
+OP = "/opslog/org/projects/{project_id}"
+OR = "/opslog/org/daily-reports/{report_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
+HZ = "/cases/org/{programme}/hazards/{hazard_id}"
+RP = "/cases/org/{programme}/reports/{report_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
+PASS_REVIEW = REASON | {"version": 1}
+PASS_APPROVAL = {"version": 1, "last_day": DUE}
+PASS_ISSUE = {
+    "number": "MATRIX",
+    "valid_from": datetime.now(UTC).date().isoformat(),
+}
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
+
+async def inspections_template(w: World) -> Params:
+    """A published template of A with a further draft, and a plan."""
+    body = {"name": "Matrix", "sections": INSPECTION_SECTIONS}
+    made = await _made(w, "/inspections/org/templates", body)
+    base = f"/inspections/org/templates/{made['id']}"
+    await _made(w, f"{base}/publish", {"version": 1, "revision": 1})
+    await w.client.put(
+        f"{API}{base}/draft", headers=headers_for(w.a.owner, w.a.org_id), json=body
+    )
+    plan = await _made(
+        w,
+        "/inspections/org/plans",
+        {
+            "template_id": made["id"],
+            "name": "Matrix",
+            "frequency": "daily",
+            "times": ["06:00"],
+        },
+    )
+    return {"template_id": made["id"], "plan_id": plan["id"]}
+
+
+async def inspections_running(w: World) -> Params:
+    params = await inspections_template(w)
+    made = await _made(
+        w,
+        "/inspections/org/inspections",
+        {
+            "client_key": "matrix",
+            "template_id": params["template_id"],
+            "template_version": 1,
+        },
+    )
+    return {**params, "inspection_id": made["id"]}
+
+
+async def inspections_finished(w: World) -> Params:
+    params = await inspections_running(w)
+    base = f"/inspections/org/inspections/{params['inspection_id']}"
+    await _made(w, f"{base}/answers", INSPECTION_ANSWER)
+    finish = {"signature_name": "Matrix", "answer_keys": ["matrix-answer"]}
+    await _made(w, f"{base}/finish", finish)
+    return params
+
+
+async def inspections_finding(w: World) -> Params:
+    body = {"client_key": "matrix-finding", "title": "Matrix", "severity": "low"}
+    made = await _made(w, "/inspections/org/findings", body)
+    return {"finding_id": made["id"]}
+
+
+async def inspections_finding_of_another(w: World) -> Params:
+    params = await inspections_finding(w)
+    await w.db.execute(
+        update(Finding)
+        .where(Finding.id == params["finding_id"])
+        .values(raised_by=uuid.uuid4())
+    )
+    await w.db.commit()
+    return params
+
+
+INSPECTION_ANSWER = {
+    "client_key": "matrix-answer",
+    "criterion_key": "c",
+    "client_time": "2026-12-01T10:00:00Z",
+    "result": "pass",
+}
+
+
+async def _request_of_a(w: World, kind: str, details: dict[str, Any]) -> str:
+    """A request of A, stored as the public form stores it."""
+    row = SenderRequest(
+        organisation_id=w.a.org_id,
+        site_key="matrix",
+        request_key=uuid.uuid4(),
+        promised_days=180,
+        kind=kind,
+        name="Matrix",
+        email="matrix@example.com",
+        details={"kind": kind, **details},
+    )
+    w.db.add(row)
+    await w.db.commit()
+    return row.id
+
+
+async def requests_lost(w: World) -> Params:
+    details = {
+        "category": "bag",
+        "description": "Matrix bag",
+        "lost_on": "2026-12-01",
+        "lost_where": "Hall",
+    }
+    return {"request_id": await _request_of_a(w, "lost_property", details)}
+
+
+async def requests_filming(w: World) -> Params:
+    details = {
+        "project": "Matrix film",
+        "places": "Hall",
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-02",
+        "people": 2,
+    }
+    return {"request_id": await _request_of_a(w, "filming", details)}
+
+
+async def requests_closed(w: World) -> Params:
+    params = await requests_lost(w)
+    await _made(
+        w, f"/requests/org/requests/{params['request_id']}/complete", {"answer": None}
+    )
+    return params
+
+
+async def requests_item(w: World) -> Params:
+    item = await _made(
+        w,
+        "/requests/org/found-items",
+        {
+            "category": "bag",
+            "description": "Matrix bag",
+            "found_on": "2026-12-01",
+            "place_found": "Hall",
+            "storage_place": "Shelf 1",
+        },
+    )
+    return {**await requests_lost(w), "item_id": item["id"]}
+
+
+async def requests_matched(w: World) -> Params:
+    params = await requests_item(w)
+    await _made(
+        w,
+        f"/requests/org/found-items/{params['item_id']}/match",
+        {"request_id": params["request_id"]},
+    )
+    return params
+
+
+RQ = "/requests/org/requests/{request_id}"
+RF = "/requests/org/found-items/{item_id}"
+ANSWER = {"answer": "Matrix probe"}
+
+
 CASES: list[Case] = [
+    # requests
+    Case("GET", RQ, requests_lost),
+    Case("POST", f"{RQ}/start", requests_lost),
+    Case("POST", f"{RQ}/wait", requests_lost, ANSWER),
+    Case("GET", f"{RQ}/assignees", requests_lost),
+    Case("PUT", f"{RQ}/assignment", requests_lost, {}),
+    Case("POST", f"{RQ}/notes", requests_lost, {"text": "Matrix probe"}),
+    Case("POST", f"{RQ}/complete", requests_lost, ANSWER),
+    Case("POST", f"{RQ}/decline", requests_lost, ANSWER),
+    Case("POST", f"{RQ}/approve", requests_filming, ANSWER),
+    Case("POST", f"{RQ}/reject", requests_filming, ANSWER),
+    Case("POST", f"{RQ}/reopen", requests_closed, REASON),
+    Case("GET", RF, requests_item),
+    Case("PATCH", RF, requests_item, {"storage_place": "Taken over"}),
+    Case(
+        "POST",
+        f"{RF}/match",
+        requests_item,
+        lambda params: {"request_id": params["request_id"]},
+    ),
+    Case("POST", f"{RF}/unmatch", requests_matched),
+    Case(
+        "POST",
+        f"{RF}/hand-over",
+        requests_item,
+        {"handed_over_to": "Matrix", "identity_checked": True},
+    ),
+    Case("POST", f"{RF}/dispose", requests_item, {"note": "Matrix probe"}),
     # bookings
     Case("GET", B, bookings_booking),
     Case("POST", f"{B}/cancel", bookings_booking, REASON),
@@ -1564,6 +2325,14 @@ CASES: list[Case] = [
         hr_deduction,
         auth="hr",
     ),
+    Case(
+        "GET",
+        "/hr/me/read-sign/{version_id}/download",
+        hr_read_sign,
+        auth="hr",
+        control_status=307,
+    ),
+    Case("POST", "/hr/me/read-sign/{version_id}/confirm", hr_read_sign, auth="hr"),
     Case(
         "GET",
         "/hr/org/staff/{user_id}",
@@ -1751,6 +2520,178 @@ CASES: list[Case] = [
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
     ),
+    # work orders
+    Case("GET", "/workorders/org/assets/{asset_id}", maintenance),
+    Case("GET", "/workorders/org/assets/by-code/{code}", maintenance),
+    Case(
+        "PATCH", "/workorders/org/assets/{asset_id}", maintenance, {"in_service": False}
+    ),
+    Case(
+        "PATCH",
+        "/workorders/org/schedules/{schedule_id}",
+        maintenance,
+        {"active": False},
+    ),
+    Case("GET", WO, maintenance),
+    Case("PATCH", WO, maintenance, {"version": 1, "team": "Maintenance"}),
+    Case("PATCH", f"{WO}/checks/{{check_id}}", maintenance, {"done": True}),
+    Case("POST", f"{WO}/comments", maintenance, {"text": "Checked"}),
+    Case("POST", f"{WO}/lines", maintenance, {"minutes": 10}),
+    Case("POST", f"{WO}/lines/{{line_id}}/hide", maintenance, {"reason": "A name"}),
+    Case("PATCH", f"{WO}/details", maintenance, {"version": 1, "title": "Lamp out"}),
+    Case(
+        "POST",
+        f"{WO}/attachments",
+        maintenance,
+        lambda p: {"file_id": p["file_id"]},
+        other_body=lambda p: {"file_id": p["b_file_id"]},
+    ),
+    Case("POST", f"{WO}/cancel", maintenance, {"version": 1, "reason": "Twice"}),
+    Case("POST", f"{WO}/start", work_at(), {"version": 2}),
+    Case("POST", f"{WO}/pause", work_at("start"), {"version": 3, "reason": "Rain"}),
+    Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),
+    Case("POST", f"{WO}/close", work_at("start", "complete"), {"version": 4}),
+    Case(
+        "POST",
+        f"{WO}/resume",
+        work_at("start", "complete"),
+        {"version": 4, "reason": "Loose"},
+    ),
+    Case("POST", f"{WO}/reopen", work_at("start", "complete", "close"), {"version": 5}),
+    # tenancies
+    Case(
+        "PUT",
+        PROPERTY + "/units/{unit_id}",
+        property_unit,
+        {**property_support.UNIT, "code": "K2"},
+    ),
+    Case("DELETE", PROPERTY + "/units/{unit_id}", property_unit),
+    Case(
+        "PUT",
+        PROPERTY + "/tenants/{tenant_id}",
+        property_draft,
+        {**property_support.TENANT, "active": False},
+    ),
+    Case("GET", PROPERTY + "/tenants/{tenant_id}/contacts", property_draft),
+    Case(
+        "PUT",
+        PROPERTY + "/tenants/{tenant_id}/contacts",
+        property_draft,
+        {"revision": 1, "contacts": [{"name": "Pat One", "role": "Director"}]},
+    ),
+    Case("GET", LEASE, property_draft),
+    Case("POST", LEASE + "/activate", property_draft),
+    Case("POST", LEASE + "/notice", property_active),
+    Case("POST", LEASE + "/end", property_ending, {}),
+    Case("GET", LEASE + "/attachments", property_draft),
+    Case(
+        "POST",
+        LEASE + "/attachments",
+        property_files,
+        lambda p: {"kind": "agreement", "file_id": p["file_id"]},
+        other_body=lambda p: {"kind": "agreement", "file_id": p["b_file_id"]},
+    ),
+    Case(
+        "POST",
+        LEASE + "/attachments/{document_id}/withdraw",
+        property_document,
+        {"reason": "Wrong file"},
+    ),
+    Case("GET", LEASE + "/items", property_item),
+    Case(
+        "POST",
+        PROPERTY + "/items/{item_id}/lost",
+        property_item,
+        {"reason": "Not found"},
+    ),
+    Case("POST", PROPERTY + "/items/{item_id}/return", property_item),
+    Case("GET", LEASE + "/handovers", property_check),
+    Case("PUT", CHECK, property_check, READINGS),
+    Case(
+        "POST",
+        CHECK + "/confirm",
+        property_check,
+        {**property_support.NAMES, "revision": 1},
+    ),
+    # passes
+    Case("GET", PASS_PATH, pass_submitted),
+    Case("POST", PASS_PATH + "/approve", pass_submitted, PASS_APPROVAL),
+    Case("POST", PASS_PATH + "/reject", pass_submitted, PASS_REVIEW),
+    Case("POST", PASS_PATH + "/return", pass_submitted, PASS_REVIEW),
+    Case("POST", PASS_PATH + "/resubmit", pass_returned, PASS_FORM),
+    Case("POST", PASS_PATH + "/issue", pass_approved, PASS_ISSUE),
+    Case("POST", PASS_PATH + "/lost", pass_issued, REASON),
+    Case("POST", PASS_PATH + "/revoke", pass_revocable, REASON),
+    Case("POST", "/passes/org/cards/{pass_id}/return", pass_issued),
+    Case("POST", "/passes/org/visitors/{visitor_id}/return", visitor_out),
+    Case("GET", "/fleet/org/keys/{key_id}", fleet_key),
+    Case("PATCH", "/fleet/org/keys/{key_id}", fleet_key, {"note": "Update"}),
+    Case("GET", "/fleet/org/keys/{key_id}/history", fleet_key),
+    Case(
+        "POST",
+        "/fleet/org/keys/{key_id}/sign-out",
+        fleet_key,
+        fleet_phone(holder_name="Visitor", holder_company="Example"),
+    ),
+    Case(
+        "POST",
+        "/fleet/org/keys/{key_id}/hand-over",
+        fleet_out,
+        lambda p: (
+            fleet_loan(p) | {"holder_name": "Visitor", "holder_company": "Example"}
+        ),
+    ),
+    Case("POST", "/fleet/org/keys/{key_id}/accept", fleet_offer, fleet_answer),
+    Case("POST", "/fleet/org/keys/{key_id}/decline", fleet_offer, fleet_answer),
+    Case("POST", "/fleet/org/keys/{key_id}/withdraw", fleet_outgoing, fleet_answer),
+    Case("POST", "/fleet/org/keys/{key_id}/take-back", fleet_out, fleet_take_back),
+    Case(
+        "POST",
+        "/fleet/org/keys/{key_id}/lost",
+        fleet_key,
+        fleet_phone(loan_id=None, reason="Stop"),
+    ),
+    Case("POST", "/fleet/org/keys/{key_id}/found", fleet_lost, fleet_phone()),
+    Case("POST", "/fleet/org/keys/{key_id}/retire", fleet_key, {"reason": "End"}),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}", fleet_vehicle),
+    Case(
+        "PATCH",
+        "/fleet/org/vehicles/{vehicle_id}",
+        fleet_vehicle,
+        {"licence_until": "2027-01-12"},
+    ),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}/history", fleet_vehicle),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}/check-list", fleet_vehicle),
+    Case("GET", "/fleet/org/vehicles/{vehicle_id}/checks", fleet_vehicle),
+    Case("POST", "/fleet/org/vehicles/{vehicle_id}/checks", fleet_vehicle, fleet_check),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/block",
+        fleet_vehicle,
+        fleet_phone(reason="Stop"),
+    ),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/release",
+        fleet_blocked,
+        lambda p: fleet_phone(block_id=p["block_id"]),
+    ),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/retire",
+        fleet_vehicle,
+        {"reason": "End"},
+    ),
+    Case(
+        "POST",
+        "/fleet/org/vehicles/{vehicle_id}/defects",
+        fleet_vehicle,
+        fleet_phone(note="Repair", safety=True),
+    ),
+    Case(
+        "POST", "/fleet/org/defects/{defect_id}/repair", fleet_defect, {"note": "Fixed"}
+    ),
+    Case("POST", "/fleet/org/defects/{defect_id}/work-order", fleet_defect),
     # incidents
     Case(
         "PATCH",
@@ -1813,6 +2754,13 @@ CASES: list[Case] = [
         opslog_entry,
         {"name": "Taken over"},
     ),
+    Case("GET", "/opslog/org/categories/{category_id}/follow", opslog_entry),
+    Case(
+        "PUT",
+        "/opslog/org/categories/{category_id}/follow",
+        opslog_entry,
+        {"following": True},
+    ),
     Case("GET", OE, opslog_entry),
     Case("PATCH", OE, opslog_entry, {"text": "Taken over"}),
     Case(
@@ -1847,6 +2795,32 @@ CASES: list[Case] = [
         control_ok=False,
     ),
     Case("POST", f"{OL}/entries", opslog_entry, {"text": "Matrix probe"}),
+    Case("POST", f"{OL}/actions", opslog_entry, {"text": "Taken over"}),
+    Case("PATCH", OA, opslog_action, {"team": "Taken over"}),
+    Case("POST", f"{OA}/start", opslog_action),
+    Case("POST", f"{OA}/drop", opslog_action, REASON),
+    Case("PATCH", OP, opslog_project, {"name": "Taken over"}),
+    Case(
+        "POST",
+        f"{OP}/notes",
+        opslog_project,
+        {"state": "on_track", "percent": 5, "next_step": "Taken over"},
+    ),
+    Case("GET", OR, opslog_daily_report),
+    Case("GET", f"{OR}/draft", opslog_daily_report),
+    Case("GET", f"{OR}/pdf", opslog_daily_report),
+    Case(
+        "PATCH",
+        OR,
+        opslog_daily_report,
+        lambda p: {"revision": int(p["revision"]), "remark": "Taken over"},
+    ),
+    Case(
+        "POST",
+        f"{OR}/submit",
+        opslog_daily_report,
+        lambda p: {"revision": int(p["revision"]), **REASON},
+    ),
     Case("GET", f"{OL}/summary-subscription", opslog_entry),
     Case("PUT", f"{OL}/summary-subscription", opslog_entry, {"subscribed": True}),
     # cases (the safety programme)
@@ -1908,6 +2882,129 @@ CASES: list[Case] = [
         "/cases/org/{programme}/contributing-factors/{factor_id}",
         cases_factor,
         {"name": "Taken over"},
+    ),
+    # the hazard register
+    Case("GET", HZ, hazards_open),
+    Case("PATCH", HZ, hazards_open, {"title": "Taken over"}),
+    Case(
+        "POST",
+        f"{HZ}/cases",
+        hazards_with_case,
+        lambda p: {"case_id": p["case_id"]},
+    ),
+    Case(
+        "POST",
+        f"{HZ}/controls",
+        hazards_open,
+        lambda p: {
+            "description": "Taken over",
+            "owner_user_id": p["owner_id"],
+            "next_check_date": _in_days(10),
+        },
+        other_body=lambda p: {
+            "description": "Taken over",
+            "owner_user_id": p["b_owner_id"],
+            "next_check_date": _in_days(10),
+        },
+    ),
+    Case(
+        "PATCH",
+        f"{HZ}/controls/{{control_id}}",
+        hazards_control,
+        {"description": "Taken over"},
+    ),
+    Case(
+        "POST",
+        f"{HZ}/controls/{{control_id}}/checks",
+        hazards_control,
+        {"effective": True, "next_check_date": _in_days(20)},
+    ),
+    Case("POST", f"{HZ}/controls/{{control_id}}/end", hazards_control, REASON),
+    Case("POST", f"{HZ}/reopen", hazards_retired, REASON),
+    Case("POST", f"{HZ}/retire", hazards_open, REASON),
+    Case(
+        "POST",
+        f"{HZ}/reviews",
+        hazards_open,
+        {
+            "next_review_date": _in_days(60),
+            "remark": "Matrix probe",
+            "risk": {"likelihood": 3, "severity": "C"},
+        },
+    ),
+    Case(
+        "PATCH",
+        "/cases/org/{programme}/hazard-classes/{class_id}",
+        hazards_class,
+        {"name": "Taken over"},
+    ),
+    # reports sent without sign-in
+    Case(
+        "PATCH",
+        "/cases/org/{programme}/report-places/{place_id}",
+        reports_waiting,
+        {"name": "Taken over"},
+    ),
+    Case(
+        "POST",
+        "/cases/org/{programme}/report-places/{place_id}/new-code",
+        reports_waiting,
+    ),
+    Case("GET", RP, reports_waiting),
+    Case("POST", f"{RP}/erase", reports_waiting, {"reason": "Matrix probe"}),
+    Case(
+        "POST",
+        f"{RP}/sort",
+        reports_waiting,
+        {"outcome": "close", "reason": "Matrix probe"},
+    ),
+    # the two comments of an incident report (a safety-office and a department)
+    Case("POST", f"{IN}/department/comments", incidents_open, {"text": "Matrix probe"}),
+    Case("POST", f"{IN}/safety/comments", incidents_open, {"text": "Matrix probe"}),
+    # inspections
+    Case("GET", IT, inspections_template),
+    Case("PUT", f"{IT}/draft", inspections_template, {"sections": INSPECTION_SECTIONS}),
+    Case(
+        "POST",
+        f"{IT}/publish",
+        inspections_template,
+        {"version": 2, "revision": 1},
+    ),
+    Case(
+        "PATCH",
+        "/inspections/org/plans/{plan_id}",
+        inspections_template,
+        {"name": "Taken over"},
+    ),
+    Case("GET", II, inspections_running),
+    Case("POST", f"{II}/answers", inspections_running, INSPECTION_ANSWER),
+    Case("PUT", f"{II}/paused", inspections_running, {"paused": True}),
+    # A's inspection has no answer yet, so A's own finish is a 409.
+    Case(
+        "POST",
+        f"{II}/finish",
+        inspections_running,
+        {"signature_name": "Matrix", "answer_keys": []},
+        control_ok=False,
+    ),
+    Case(
+        "POST",
+        f"{II}/corrections",
+        inspections_finished,
+        {"client_key": "matrix-correction", "text": "Matrix probe"},
+    ),
+    Case("GET", IF, inspections_finding),
+    Case("PATCH", IF, inspections_finding, {"title": "Taken over"}),
+    Case("POST", f"{IF}/work-order", inspections_finding),
+    Case("POST", f"{IF}/solve", inspections_finding, {"note": "Matrix probe"}),
+    Case("POST", f"{IF}/accept", inspections_finding_of_another, REASON),
+    # A's finding has no order, so A's own "not solved" is a 409.
+    Case(
+        "POST",
+        f"{IF}/not-solved",
+        inspections_finding,
+        {"note": "Matrix probe"},
+        control_ok=False,
     ),
 ]
 

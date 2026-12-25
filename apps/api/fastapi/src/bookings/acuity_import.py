@@ -598,7 +598,7 @@ class _Importer:
                 booking.reference = references.format_reference(prefix, first + offset)
         await self.session.flush()
         for booking, svc, provider, customer, contact in self.pending:
-            if self.options.notify and contact.email:
+            if self.options.notify and contact.mail_address:
                 managed = public.Managed(
                     booking, self.profile, svc, provider, customer, contact
                 )
@@ -609,6 +609,7 @@ class _Importer:
                         public.build_mail(managed), confirmed=True
                     ),
                     f"booking-confirmation:{booking.id}",
+                    kind="broadcast",
                 )
                 self.report.emails_queued += 1
 

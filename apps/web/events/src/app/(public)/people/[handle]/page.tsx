@@ -1,4 +1,5 @@
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
+import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { EyeOff, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,11 +17,34 @@ export async function generateMetadata({
   params: Params;
 }): Promise<Metadata> {
   const profile = await getPersonByHandle((await params).handle);
+  if (profile === "busy") {
+    return { title: "Try again shortly", robots: { index: false } };
+  }
   return profile ? { title: profile.name, robots: { index: false } } : {};
+}
+
+function TooManyPages() {
+  return (
+    <div className="mx-auto max-w-3xl space-y-3 py-6">
+      <h1 className="font-display text-heading-base font-bold tracking-tight">
+        Try again shortly
+      </h1>
+      <p className="text-body-base text-muted-foreground">
+        A lot of member pages were opened in a short time, so this one can’t be
+        shown right now.
+      </p>
+      <Link className={buttonVariants()} href="/">
+        Browse events
+      </Link>
+    </div>
+  );
 }
 
 export default async function ProfilePage({ params }: { params: Params }) {
   const profile = await getPersonByHandle((await params).handle);
+  if (profile === "busy") {
+    return <TooManyPages />;
+  }
   if (!profile) {
     notFound();
   }

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Footer } from "@/components/footer";
+import { isUnfinishedPath } from "@/lib/nav-sections";
 
 const PATH_START = /^M/u;
 const EMAIL_OR_BROWSER = /email or browser notifications/u;
@@ -49,13 +50,19 @@ describe("Footer", () => {
     const list = screen.getByRole("list", { name: "GMS on social media" });
     const links = within(list).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
-      "GMS on X",
       "GMS on Facebook",
       "GMS on Instagram",
-      "GMS on YouTube",
-      "GMS on LinkedIn",
       "GMS on WhatsApp",
     ]);
+  });
+
+  it("links to an account, never to a network's front page", () => {
+    render(<Footer />);
+    const list = screen.getByRole("list", { name: "GMS on social media" });
+    for (const link of within(list).getAllByRole("link")) {
+      const { pathname } = new URL(link.getAttribute("href") ?? "");
+      expect(pathname).not.toBe("/");
+    }
   });
 
   it("draws every mark as hidden inline SVG with no visible text, so the label is the whole name", () => {
@@ -68,28 +75,36 @@ describe("Footer", () => {
         "true"
       );
     }
-    const linkedin = within(list).getByRole("link", {
-      name: "GMS on LinkedIn",
-    });
-    expect(linkedin.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
     // Every social button is the same round size, so they sit in one row.
     for (const link of within(list).getAllByRole("link")) {
-      expect(link).toHaveClass("size-11", "rounded-full");
+      expect(link).toHaveClass("size-11", "rounded-lg");
     }
-    const xLink = within(list).getByRole("link", { name: "GMS on X" });
-    const svg = xLink.querySelector("svg");
-    expect(svg).not.toBeNull();
-    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    const facebook = within(list).getByRole("link", {
+      name: "GMS on Facebook",
+    });
+    const svg = facebook.querySelector("svg");
     expect(svg?.querySelector("path")?.getAttribute("d")).toMatch(PATH_START);
-    expect(xLink).not.toHaveTextContent("X");
   });
 
   it("aligns its rows to the page column like the header", () => {
     const { container } = render(<Footer />);
-    // All three rows (alerts and emergency, link columns, legal line) sit in a
-    // centred max-w-6xl box.
-    const rows = [...container.querySelectorAll("footer .mx-auto.max-w-6xl")];
+    // All three rows (alerts and emergency, link columns, legal line) sit in
+    // the shared page column.
+    const rows = [...container.querySelectorAll("footer .ui-column")];
     expect(rows).toHaveLength(3);
+  });
+
+  it("links to no unfinished page", () => {
+    render(<Footer />);
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "");
+    expect(hrefs.filter(isUnfinishedPath)).toEqual([]);
+    expect(hrefs).toContain("/weather/satellite");
+    expect(screen.getByRole("link", { name: "Climate data" })).toHaveAttribute(
+      "href",
+      "/climate/historical"
+    );
   });
 
   it("keeps the four link columns and the legal row", () => {

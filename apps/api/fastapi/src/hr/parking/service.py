@@ -3,13 +3,14 @@ import uuid
 
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import can_act_on_user, require_permission
 from src.hr import organisations
 from src.hr.constants import ERROR_PARKING_FILE_FOR_USER_NOT_ALLOWED
+from src.hr.dependencies import lock_form
 from src.hr.exceptions import (
     HRPermissionDeniedError,
     HRValidationError,
@@ -20,6 +21,7 @@ from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
 from src.hr.workflow.service import start_workflow_for_entity, submit_draft_workflow
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from .models import ParkingAction, ParkingPermit
@@ -70,6 +72,7 @@ async def create_parking_permit(
     *, session: AsyncSession, current_user: User, payload: ParkingPermitCreate
 ) -> ParkingPermit:
     await validate_subject(session, current_user, payload)
+    await grants.refuse_deleted_account(session, current_user.id, payload.user_id)
     permit = ParkingPermit(
         user_id=payload.user_id,
         department_id=payload.department_id,
@@ -116,17 +119,22 @@ async def create_parking_permit(
     return permit
 
 
+async def _refuse_deleted_people(
+    session: AsyncSession, actor: User, permit_id: uuid.UUID
+) -> None:
+    """Nobody sends or issues a permit for a deleted account. Before ``lock_form``."""
+    holder = await session.scalar(
+        select(ParkingPermit.user_id).where(ParkingPermit.id == permit_id)
+    )
+    await grants.refuse_deleted_account(session, actor.id, holder or actor.id)
+
+
 async def editable_permit(
     session: AsyncSession, actor: User, permit_id: uuid.UUID
 ) -> ParkingPermit:
-    permit = await session.scalar(
-        select(ParkingPermit)
-        .where(ParkingPermit.id == permit_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    permit = await lock_form(
+        session, ParkingPermit, permit_id, ParkingPermitNotFoundError
     )
-    if not permit:
-        raise ParkingPermitNotFoundError()
     if permit.submitted_by_user_id != actor.id:
         raise HRPermissionDeniedError("Only the reporter can edit this application")
     if permit.status not in EDITABLE_STATUSES:
@@ -141,8 +149,9 @@ async def update_permit(
     permit_id: uuid.UUID,
     payload: ParkingPermitCreate,
 ) -> ParkingPermit:
-    permit = await editable_permit(session, current_user, permit_id)
     await validate_subject(session, current_user, payload)
+    await grants.refuse_deleted_account(session, current_user.id, payload.user_id)
+    permit = await editable_permit(session, current_user, permit_id)
     if payload.department_id != permit.department_id:
         raise HRValidationError("A draft cannot change its workflow department")
     for key, value in payload.model_dump(
@@ -162,6 +171,7 @@ async def submit_permit(
     permit_id: uuid.UUID,
     payload: ParkingPermitSubmit,
 ) -> ParkingPermit:
+    await _refuse_deleted_people(session, current_user, permit_id)
     permit = await editable_permit(session, current_user, permit_id)
     try:
         fields = ParkingPermitCreate.model_validate(permit, from_attributes=True)
@@ -233,7 +243,12 @@ async def list_parking_permits(
         statement = statement.where(
             or_(
                 ParkingPermit.user_id == current_user.id,
-                ParkingPermit.submitted_by_user_id == current_user.id,
+                and_(
+                    ParkingPermit.submitted_by_user_id == current_user.id,
+                    organisations.works_where_filed(
+                        current_user, ParkingPermit.department_id
+                    ),
+                ),
             )
         )
     total = await session.scalar(select(func.count()).select_from(statement.subquery()))
@@ -251,14 +266,10 @@ async def issue_decal(
     payload: ParkingPermitIssue,
 ) -> ParkingPermit:
     require_permission(current_user=current_user, permission_key="parking.permit.issue")
-    permit = await session.scalar(
-        select(ParkingPermit)
-        .where(ParkingPermit.id == permit_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    await _refuse_deleted_people(session, current_user, permit_id)
+    permit = await lock_form(
+        session, ParkingPermit, permit_id, ParkingPermitNotFoundError
     )
-    if not permit:
-        raise ParkingPermitNotFoundError()
     department = await organisations.department_for(session, permit.department_id)
     await organisations.require_organisation_permission(
         session,

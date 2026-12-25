@@ -4,9 +4,10 @@ First and fourth slices of the wxproducts split (#3001, parent #2873). Product m
 
 ## Owns
 - `POST /wxproducts/aviation/drafts/validate` (`router.py`): coded METAR/SPECI/TAF check, advisory only, nothing saved or transmitted. URL, tag `wxproducts`, schema names and the `wxproducts` permission/product-access rule are unchanged (contract identical).
-- `aviation_rules.py` (pure coding rules) and `aviation_changes.py` (SPECI App. 3 2.3 and TAF App. 5 1.3 criteria); tests `tests/aviation_reports/`. Rules and gaps: `docs/operations/eregister-wmo-conformance.md`.
+- The coding rules are the platform's: `src/iwxxm/aviation_rules.py` and `aviation_changes.py` (shared with the TAF desk, #4102); this module owns only the route. Rules and gaps: `docs/operations/eregister-wmo-conformance.md`.
 - `GET /wxproducts/observations` (`router.observations_router`, `observations.py`, `observation_service.py`): read-only SYNOP/METAR/SPECI view over the wxproducts database tables `synop_observations` and `aviation_observations`; staff access is any desk product kind (`dependencies.require_product_author`, same rule as wxproducts `get_author`). It reads the weather session through the kernel hook `src/alert_sources.py` (`WeatherSessionDep`, `open_weather_session`), which wxproducts registers, so this module imports no wxproducts code; no weather database answers 503. Mounted as `aviation_reports.observations` before `wxproducts.wxproducts` (where the route used to be first). Tests `tests/aviation_reports/test_observations.py`.
 - `aerodrome_reports.py`: the source of aerodrome reports for incidents (#2888), registered from this manifest with `src/aerodrome_reports.py`; METAR/SPECI nearest a time through `observation_service`; none when no weather database is registered or readable. Test `tests/aviation_reports/test_aerodrome_reports.py`.
+- `verification_source.py`: METAR and SPECI texts of an aerodrome for TAF verification (#4102), registered from this manifest with `src/verification_sources.py`; no weather database raises 503. Test `tests/forecast_verification/test_taf_route.py`.
 - Access: `dependencies.require_aviation_author` (desk's per-kind access from `baseline.product_access`, kind `aviation`). No database of its own; the observations read the wxproducts database through the kernel session hook.
 
 ## Boundaries

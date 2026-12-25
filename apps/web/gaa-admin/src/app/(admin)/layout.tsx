@@ -1,93 +1,16 @@
-import { userPublicSchema } from "@barrelsgd/api-client";
-import { SessionUserProvider } from "@barrelsgd/auth";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { GmsAdminShell } from "@/components/layout/gms-admin-shell";
-import { getAuthConfig } from "@/lib/auth-config";
-import { ownProfileImageUrl } from "@/lib/own-profile-image";
-import { reportError } from "@/lib/report-error";
-import type { SessionUserPublic } from "@/lib/server-session";
-import {
-  authApiFetch,
-  exchangeSessionForAccessToken,
-  isAuthApiError,
-  readSessionCookie,
-} from "@/lib/server-session";
-import { signInPath } from "@/lib/sign-in-path";
+import { admitStaff } from "@/lib/admit-staff";
 
-/** Protects admin routes even when proxy does not run in development. */
-export default async function AdminLayout({
+/** The signed-in staff portal: the shared gate, then the admin shell. */
+export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const sessionToken = await readSessionCookie();
-  const signIn = signInPath((await headers()).get("x-return-to"));
-
-  if (!sessionToken) {
-    redirect(signIn);
-  }
-
-  let user: SessionUserPublic | undefined;
-  let avatar: string | undefined;
-  let mfaDetail: string | undefined;
-  try {
-    const response = await exchangeSessionForAccessToken(sessionToken);
-    // The photo lookup never rejects, so it runs beside the staff check
-    // without adding a round trip or changing how auth failures are handled.
-    const [, photo] = await Promise.all([
-      authApiFetch("/auth/staff/me", userPublicSchema, {
-        method: "GET",
-        accessToken: response.access_token,
-      }),
-      ownProfileImageUrl(response.user.id, response.access_token, {
-        fetchMyPhoto: authApiFetch,
-        report: reportError,
-      }),
-    ]);
-    user = response.user;
-    avatar = photo;
-  } catch (error) {
-    // An expired session (401) is normal; an unreachable auth API is not.
-    if (
-      isAuthApiError(error) &&
-      error.status === 403 &&
-      (error.detail.startsWith("Set up two-step verification") ||
-        error.detail.startsWith("Sign in again with your authenticator"))
-    ) {
-      mfaDetail = error.detail;
-    } else {
-      reportError(error, "session");
-      redirect(signIn);
-    }
-  }
-
-  if (mfaDetail) {
-    return (
-      <main className="mx-auto max-w-xl space-y-4 p-6">
-        <h1 className="text-foreground text-xl font-semibold">
-          Two-step verification required
-        </h1>
-        <p className="text-muted-foreground">{mfaDetail}</p>
-        <a
-          className="text-primary block underline"
-          href={new URL("/security", getAuthConfig().authAppUrl).toString()}
-        >
-          Open account security
-        </a>
-        <a className="text-primary block underline" href="/signin">
-          Sign in again
-        </a>
-      </main>
-    );
-  }
-  if (!user) {
-    redirect(signIn);
-  }
-
-  return (
-    <SessionUserProvider user={user}>
+  return admitStaff(
+    ({ avatar, menuRights, user }) => (
       <GmsAdminShell
+        menuRights={menuRights}
         user={{
           avatar,
           email: user.email,
@@ -96,6 +19,7 @@ export default async function AdminLayout({
       >
         {children}
       </GmsAdminShell>
-    </SessionUserProvider>
+    ),
+    { withMenuRights: true }
   );
 }

@@ -145,6 +145,16 @@ jobs:
           # with an 18 CORE_POSTGRES_IMAGE (docs/operations/postgres-18-upgrade.md).
           # Never export PGDATA_VOLUME itself: Compose prefers the shell, even empty.
           CORE_PGDATA_VOLUME: ${{ vars.CORE_PGDATA_VOLUME }}
+          # Point-in-time recovery (docs/operations/pitr.md). Unset is off, and then
+          # nothing below is used. The image is not a setting: deploys take its digest
+          # from scripts/production/recovery-image.txt.
+          PITR_ENABLED: ${{ vars.PITR_ENABLED }}
+          PITR_WALG_GENERATION: ${{ vars.PITR_WALG_GENERATION }}
+          PITR_WALG_S3_PREFIX: ${{ vars.PITR_WALG_S3_PREFIX }}
+          PITR_WALG_PGP_PUBLIC_KEY: ${{ secrets.PITR_WALG_PGP_PUBLIC_KEY }}
+          PITR_R2_ENDPOINT: ${{ secrets.PITR_R2_ENDPOINT }}
+          PITR_R2_ACCESS_KEY_ID: ${{ secrets.PITR_R2_ACCESS_KEY_ID }}
+          PITR_R2_SECRET_ACCESS_KEY: ${{ secrets.PITR_R2_SECRET_ACCESS_KEY }}
           CORE_PRIVATE_IP: ${{ vars.CORE_PRIVATE_IP }}
           POSTGIS_RESTORE_VERIFIED: ${{ vars.POSTGIS_RESTORE_VERIFIED }}
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
@@ -225,6 +235,8 @@ jobs:
           RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}
           EMAIL_RENDER_SECRET: ${{ secrets.EMAIL_RENDER_SECRET }}
           NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS: ${{ vars.NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS }}
+          # Staging only. A secret and not a variable: it holds addresses, and this log is public.
+          NON_PRODUCTION_RECIPIENTS: ${{ inputs.environment == 'staging' && secrets.NON_PRODUCTION_RECIPIENTS || '' }}
           CAP_SIGNING_CERT: ${{ secrets.CAP_SIGNING_CERT }}
           CAP_SIGNING_KEY: ${{ secrets.CAP_SIGNING_KEY }}
           CAP_SIGNING_KEY_REF: ${{ vars.CAP_SIGNING_KEY_REF || 'cap-signing-key' }}

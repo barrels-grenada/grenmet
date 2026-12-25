@@ -68,7 +68,8 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 # route then limits it to the department, the organisation or the person
 # (``permitted_departments``, ``require_organisation_permission``,
 # ``can_act_on_user``, the HR access modules, ``require_setup_organisation``,
-# ``require_organisation_wide``, stores ``scoped_departments``). Every other key is
+# ``require_organisation_wide``, stores ``scoped_departments``; the budget deputy's key
+# opens only requests that name the person). Every other key is
 # organisation-wide: a scoped assignment of it grants nothing through
 # ``has_permission`` / ``require_permission`` / ``can``. An explicit list on purpose:
 # ``tests/auth/test_scoped_grants_strict.py`` pins it, so a new entry is a deliberate
@@ -106,12 +107,19 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "hr.payroll.read.department",
         "hr.payroll.read.self",
         "hr.payroll.tables.confirm",
+        "hr.profile_photo.remove",
+        "hr.read_sign.publish",
+        "hr.read_sign.read",
+        "hr.read_sign.remind",
+        "hr.read_sign.withdraw",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_requirements.remove",
+        "hr.training_requirements.set",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -128,6 +136,12 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "status.report.create",
         "status.report.read",
         "stores.approve",
+        "stores.budget_request.approve_director",
+        "stores.budget_request.approve_manager",
+        "stores.budget_request.read",
+        "stores.budget_request.read_as_deputy",
+        "stores.budget_request.submit",
+        "stores.budget_request.write",
         "stores.manage",
         "stores.request",
         "timesheet.approve",
@@ -174,7 +188,27 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
 # (#3424, D3/D4). Holders of the broad key hold them in every default role, and
 # migration hremploymentrostersplits20261217 copies them to existing roles.
 EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
+# Removing someone else's profile photo, split from ``hr.employment.manage`` (#3424).
+# Held by every default role that holds the broad key; migration
+# hrprofilephotoremove20270112 copies it to existing roles.
+PROFILE_PHOTO_REMOVE_KEY = "hr.profile_photo.remove"
+# Which training is needed (#1890): HR only. Department managers record training and
+# remind people who have not confirmed a document, but do not decide what is required.
+TRAINING_PLAN_KEYS: tuple[str, ...] = (
+    "hr.training_requirements.set",
+    "hr.training_requirements.remove",
+)
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Shift types and public holidays, shared by every organisation, split from
+# ``roster.manage`` (#3424); migration rostersharedkeys20270113 copies them to existing
+# roles. Only a grant without a scope reaches them, so they are not in
+# ``SCOPE_BOUNDED_KEYS``, and the department authority roles (which always need a
+# department appointment) could never use them and do not list them.
+ROSTER_SHARED_SPLIT_KEYS: tuple[str, ...] = (
+    "roster.shift_types.manage",
+    "roster.holidays.manage",
+    "roster.holidays.remove",
+)
 # Clock points and terminal punches, split from ``roster.manage`` (#3424); migration
 # attendancekeysplits20270103 copies them to existing roles.
 ATTENDANCE_SPLIT_KEYS: tuple[str, ...] = (
@@ -323,6 +357,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
+            "hr.read_sign.read",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -346,6 +381,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
+            "hr.read_sign.read",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
@@ -362,6 +398,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "auth.roles.read",
             "hr.employment.manage",
             *EMPLOYMENT_SPLIT_KEYS,
+            PROFILE_PHOTO_REMOVE_KEY,
             "hr.setup.manage",
             "hr.staff.offboard",
             "hr.staff.approve_registration",
@@ -374,12 +411,18 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.read.restricted",
             "hr.document.manage",
             "hr.training.manage",
+            *TRAINING_PLAN_KEYS,
+            "hr.read_sign.remind",
+            "hr.read_sign.read",
+            "hr.read_sign.publish",
+            "hr.read_sign.withdraw",
             "calendar.view",
             "calendar.event.create",
             "calendar.manage",
             "roster.view",
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ROSTER_SHARED_SPLIT_KEYS,
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "roster.rules.manage",
@@ -608,6 +651,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
         ("app.janitor.access",),
     ),
+    # Bus app access (ADR-0079, #2894). Not self-service: an administrator grants it.
+    # Sign-in only: driving and riding need the transport roles.
+    "bus-member": (
+        "Bus app member: sign in to the Bus app; transport roles are separate",
+        ("app.bus.access",),
+    ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",
         ("app.bookings.access",),
@@ -698,6 +747,38 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Storekeeper: catalogue, locations, stock and deliveries",
         ("stores.view", "stores.request", "stores.manage"),
     ),
+    "stores-budget-requester": (
+        "Not in use yet. Asks for budget items for own department",
+        (
+            "stores.budget_request.read",
+            "stores.budget_request.write",
+            "stores.budget_request.submit",
+        ),
+    ),
+    "stores-budget-manager": (
+        "Not in use yet. Signs the department manager step of budget requests",
+        ("stores.budget_request.read", "stores.budget_request.approve_manager"),
+    ),
+    "stores-budget-director": (
+        "Not in use yet. Signs the director step of budget requests",
+        ("stores.budget_request.read", "stores.budget_request.approve_director"),
+    ),
+    "stores-budget-general-manager": (
+        "Not in use yet. Signs the general manager step of budget requests",
+        ("stores.budget_request.read", "stores.budget_request.approve_general"),
+    ),
+    "stores-budget-accounts": (
+        "Not in use yet. Accounts office: takes over approved budget requests",
+        ("stores.budget_request.read", "stores.budget_request.receive"),
+    ),
+    "stores-budget-deputy": (
+        "Not in use yet. Deputy who signs the last budget step when its holder asks",
+        ("stores.budget_request.read_as_deputy",),
+    ),
+    "stores-budget-deputy-admin": (
+        "Not in use yet. Names the budget deputy of the organisation",
+        ("stores.budget_deputy.manage",),
+    ),
     "workflow-admin": (
         "Workflow administrator",
         (
@@ -720,11 +801,13 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             "auth.roles.read",
             "hr.employment.manage",
             *EMPLOYMENT_SPLIT_KEYS,
+            PROFILE_PHOTO_REMOVE_KEY,
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
+            "hr.read_sign.remind",
         )
     )
 )

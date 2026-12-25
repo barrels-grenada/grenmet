@@ -40,6 +40,7 @@ type WxproductsPreviewProductResponses = {
   "401": AuthoringError;
   "403": AuthoringError;
   "422": AuthoringError;
+  "503": AuthoringError;
 };
 
 /**

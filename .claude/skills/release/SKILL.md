@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Drives the release pipeline dev → staging → main → tagged release with CI gating. Staging promotion is automatic; the skill checks release readiness and stops for the owner before main and production. Use when promoting dev to staging, or when the user asks to release, promote or ship to production."
+description: "Use when promoting dev to staging, or when the user asks to release, promote or ship to production. Drives the release pipeline dev → staging → main → tagged release with CI gating. Staging promotion is automatic; the skill checks release readiness and stops for the owner before main and production."
 allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(curl *)
 ---
 
@@ -9,13 +9,13 @@ allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(cu
 Follow `docs/operations/release-runbook.md`. Work reaches `dev` by PR into `dev`
 that the agent merges once CI is green and the review is clean (`/commit` step
 4). Staging promotion is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
-opens and merges the staging PR at the hourly weekday cuts, 08:17 to 17:17 Grenada,
+opens and merges the staging PR every three hours at :17, day and night,
 with `staging-smoke.yml` testing the deploy (smoke and journeys on that exact commit: only a green run marks the tree verified for production, the end-to-end testing decision (#3077); re-run on the same commit with `gh run rerun <run-id> --failed`). Production follows the owner's one daily
-approval (morning summary about 07:30 Grenada, `docs/scrum.md` → Release); automatic rollback is on. Monitor each staging
+approval (morning summary about 07:30 Grenada, `docs/scrum.md` → Release); automatic rollback runs only while `AUTO_ROLLBACK_ENABLED` is `true`. Monitor each staging
 deployment. Main merges and production publication/deployment need the owner's
 explicit authorization each time. Never bypass protection, hooks, or failing checks.
 
-**Automation:** on (`PROMOTE_STAGING_ENABLED=true`; check with
+**Automation:** runs while `PROMOTE_STAGING_ENABLED` is `true` (read it with
 `gh variable get PROMOTE_STAGING_ENABLED`). While it is on, do NOT open, edit or
 merge the staging PR by hand; do not arm auto-merge. The remaining review is
 reading the staging smoke comment (or the `staging-smoke` issue) and the
@@ -46,8 +46,9 @@ memory cap). Run the `land` skill's pre-merge checklist (`pre-merge.md`), read t
 migrations first, and write the release notes while CI runs. Report findings.
 Stop and ask if anything is red.
 
-Merges into `dev` carry on at any time (`docs/scrum.md` → Release): the
-automatic cuts take whatever is on `dev` at each hourly cut. In a manual
+Merges into `dev` carry on at any time, except while Staging Smoke has been red
+for more than two hours, when only what rule 2 allows is queued (`docs/scrum.md`
+→ Release). The automatic cuts take whatever is on `dev` at each hourly cut. In a manual
 promotion, land the last PRs back to back before opening the promotion PR.
 
 **2. dev → staging**
@@ -101,3 +102,5 @@ for the user to spot-check.
 
 **Output style:** one short status line per gate as you pass it. At each human
 gate, say exactly what to click/run and nothing else.
+
+After a production release, run the review: `docs/operations/release-runbook.md`, step 6.

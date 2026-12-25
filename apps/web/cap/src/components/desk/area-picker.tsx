@@ -212,7 +212,7 @@ export function AreaPicker({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {mode === "GEOCODE" ? (
             <ModeFade key="geocode-list">
               <div className="flex flex-col gap-1.5">
@@ -342,7 +342,7 @@ export function AreaPicker({
               className="text-gm-text-muted text-micro"
               htmlFor={`${inputId}-desc`}
             >
-              areaDesc
+              Area in words
             </Label>
             <Input
               className="text-body-sm mt-1 border-none bg-transparent p-0 shadow-none focus-visible:ring-0"
@@ -474,12 +474,12 @@ function AreaMap({
           >
             <Layer
               id="cap-polygon-fill"
-              paint={{ "fill-color": "#37a3ef", "fill-opacity": 0.3 }}
+              paint={{ "fill-color": "#33a1fd", "fill-opacity": 0.3 }}
               type="fill"
             />
             <Layer
               id="cap-polygon-line"
-              paint={{ "line-color": "#0f70b5", "line-width": 2 }}
+              paint={{ "line-color": "#0b6bbd", "line-width": 2 }}
               type="line"
             />
           </Source>
@@ -499,7 +499,7 @@ function AreaMap({
             <Layer
               id="cap-polygon-draft-line"
               paint={{
-                "line-color": "#0f70b5",
+                "line-color": "#0b6bbd",
                 "line-width": 2,
                 "line-dasharray": [2, 2],
               }}

@@ -16,4 +16,8 @@ one organisation read route returns the days and a summary.
   provisional until GMS defines the rain chance event.
 - Reads both sides through ``src/verification_sources.py`` (ADR-0077): wxproducts
   and eRegister register their sources from their manifests.
+
+TAF verification (``taf/``, ``taf_service.py``): the TAFs an organisation issued
+scored against METARs and SPECIs by the method of the CIMH and NWS Aviation Verify
+program, on request and never stored. ``docs/operations/taf-verification.md``.
 """

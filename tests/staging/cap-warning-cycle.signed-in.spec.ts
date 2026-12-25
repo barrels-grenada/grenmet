@@ -1,6 +1,22 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { newRunId } from "../kit";
 import { processEnv } from "../kit/env";
+import {
+  APPROVE_AND_PUBLISH_BUTTON,
+  BOARD_HEADING,
+  CANCEL_ALERT_BUTTON,
+  CANCEL_REASON,
+  CANCELLED_MESSAGE,
+  CONFIRM_CANCEL_BUTTON,
+  CONFIRM_PUBLISH_BUTTON,
+  DESK_ERROR,
+  EXERCISE_NOTICE,
+  NEW_WARNING,
+  PRACTICE_NOTICE,
+  PUBLISHED_MESSAGE,
+  REVIEW_PENDING,
+  VALIDATION_PASSED,
+} from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -17,15 +33,15 @@ const AUTH_HOST = appUrl("auth", { loose: true });
 const CAP_HOST = appUrl("cap", { loose: true });
 const ALERT_PAGE = /\/desk\/alerts\/[0-9a-f-]{36}$/u;
 const NEW_PAGE = /\/desk\/new$/u;
-const NEW_WARNING = /^new warning$/iu;
-const EXERCISE_NOTICE = /status: exercise\. this is not a live warning/iu;
-const BOARD_HEADING = /^warning board$/iu;
-const ERROR_BOUNDARY = /something went wrong/iu;
 const HEADLINE_PREFIX = "E2E exercise";
 const HOURS = 3_600_000;
-/** Sign-in, three desk steps, two page loads and the cancel: well over the 60 s default. */
+/** Sign-in, the desk steps, two page loads and the cancel: well over the 60 s default. */
 const JOURNEY_TIMEOUT_MS = 240_000;
 const CLEANUP_TIMEOUT_MS = 90_000;
+/** How long the clean-up keeps reading a warning that is not published yet. */
+const SETTLE_MS = 20_000;
+const SETTLE_STEP_MS = 2000;
+const FINAL_STATES = new Set(["PUBLISHED", "CANCELLED", "EXPIRED"]);
 const GRENADA = [
   [-61.8, 12.0],
   [-61.7, 12.2],
@@ -52,8 +68,9 @@ const GRENADA = [
  * - the headline starts with "E2E exercise" and a run id, so a stray one is
  *   easy to find;
  * - the alert id is recorded as soon as the draft exists, and an afterEach
- *   hook cancels it from a fresh browser context, so a failed step or a test
- *   timeout (which closes the test's page) still withdraws it. A cancel that
+ *   hook closes the page, reads the warning for some seconds and cancels it
+ *   from a fresh browser context, so a failed step, a test timeout or a slow
+ *   last call still withdraws it. A cancel that
  *   fails for a published alert fails the test.
  *
  * Skipped, with a reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are
@@ -82,7 +99,7 @@ function deskCall(
   method: "GET" | "POST",
   path: string,
   body?: unknown
-): Promise<Outcome & { exercise: boolean }> {
+): Promise<Outcome & { exercise: boolean; state: string }> {
   return page.evaluate(
     async ({ method: verb, path: url, body: payload }) => {
       const response = await fetch(`/desk/api/v1${url}`, {
@@ -100,50 +117,87 @@ function deskCall(
         ok: response.ok,
         status: response.status,
         exercise: json.status === "Exercise",
-        published: json.lifecycle_state === "PUBLISHED",
+        state: json.lifecycle_state ?? "",
       };
     },
     { method, path, body }
   );
 }
 
+/**
+ * Where the warning stands once no call from the closed page can still be
+ * running: a call that had already left may publish some seconds later, so an
+ * unpublished answer is read again until the time is up. The poll only waits: a
+ * read that fails there is tried again. The answer is the read after it, made
+ * once more when it fails. Empty when the warning could not be read: that never
+ * passes as a draft, and the caller cancels.
+ */
+async function settledState(page: Page, alertId: string): Promise<string> {
+  const read = () => deskCall(page, "GET", `/cap/alerts/${alertId}`);
+  await expect
+    .poll(
+      () =>
+        read().then(
+          ({ state }) => FINAL_STATES.has(state),
+          () => false
+        ),
+      { intervals: [SETTLE_STEP_MS], timeout: SETTLE_MS }
+    )
+    .toBe(true)
+    // Not final when the time is up: the read below decides.
+    .catch(() => undefined);
+  const stateNow = () =>
+    read().then(
+      ({ ok, state }) => (ok ? state : ""),
+      () => ""
+    );
+  return (await stateNow()) || (await stateNow());
+}
+
 test.describe("CAP desk, warning cycle", {
   tag: "@journey-cap-warning-cycle",
 }, () => {
-  test.afterEach(async ({ browser, cloudflareAccess, stagingDomain }) => {
-    const { alertId, session } = run;
-    run.alertId = "";
-    run.session = undefined;
-    if (!(alertId && session)) return;
-    test.setTimeout(CLEANUP_TIMEOUT_MS);
-    // A fresh context: the test's page is already closed after a timeout.
-    const context = await browser.newContext({ storageState: session });
-    try {
-      await installStagingAccess(context, {
-        credentials: cloudflareAccess,
-        domain: stagingDomain,
-      });
-      const page = await context.newPage();
-      await page.goto(host(stagingDomain, "cap", "/desk"));
-      const state = await deskCall(page, "GET", `/cap/alerts/${alertId}`);
-      // A draft that never reached publication needs no cancel and is harmless.
-      if (!state.published) return;
-      const outcome = await deskCall(
-        page,
-        "POST",
-        `/cap/alerts/${alertId}/cancel`,
-        {
-          note: "End-to-end staging cleanup",
-        }
-      );
-      expect(
-        outcome.ok,
-        "a published exercise warning could not be cancelled"
-      ).toBe(true);
-    } finally {
-      await context.close();
+  test.afterEach(
+    async ({ browser, cloudflareAccess, page: journeyPage, stagingDomain }) => {
+      // Closed first: "Approve and publish" makes its calls from the page, so an
+      // open page could still publish after the check below. A close that fails
+      // must not skip the cancel.
+      await journeyPage.close().catch(() => undefined);
+      const { alertId, session } = run;
+      run.alertId = "";
+      run.session = undefined;
+      if (!(alertId && session)) return;
+      test.setTimeout(CLEANUP_TIMEOUT_MS);
+      // A fresh context: the test's page is closed.
+      const context = await browser.newContext({ storageState: session });
+      try {
+        await installStagingAccess(context, {
+          credentials: cloudflareAccess,
+          domain: stagingDomain,
+        });
+        const page = await context.newPage();
+        await page.goto(host(stagingDomain, "cap", "/desk"));
+        const state = await settledState(page, alertId);
+        // A draft that never reached publication needs no cancel and is harmless.
+        // A warning that could not be read may be public, so it is cancelled too.
+        if (state && state !== "PUBLISHED") return;
+        const outcome = await deskCall(
+          page,
+          "POST",
+          `/cap/alerts/${alertId}/cancel`,
+          {
+            note: "End-to-end staging cleanup",
+          }
+        );
+        expect(
+          outcome.ok,
+          "an exercise warning that may be public could not be cancelled"
+        ).toBe(true);
+      } finally {
+        await context.close();
+      }
     }
-  });
+  );
 
   test("an Exercise warning is drafted, approved, published and cancelled", async ({
     page,
@@ -185,7 +239,7 @@ test.describe("CAP desk, warning cycle", {
     await expect(
       page.getByRole("heading", { level: 1, name: BOARD_HEADING })
     ).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
     const newLink = page.getByRole("link", { name: NEW_WARNING }).first();
     const canDraft = await newLink
       .waitFor({ state: "visible", timeout: 15_000 })
@@ -221,6 +275,10 @@ test.describe("CAP desk, warning cycle", {
             event: "Heavy Rainfall",
             urgency: "Expected",
             severity: "Severe",
+            parameters: [
+              { value_name: "GMS:product", value: "Warning" },
+              { value_name: "awareness_level", value: "3; orange; Severe" },
+            ],
             certainty: "Likely",
             effective: new Date(now - 60_000).toISOString(),
             expires: new Date(now + 3 * HOURS).toISOString(),
@@ -249,22 +307,10 @@ test.describe("CAP desk, warning cycle", {
         page.getByRole("heading", { level: 1, name: headline })
       ).toBeVisible();
 
-      // Request review, approve (self-approval, so a review stays pending),
-      // then publish.
-      await reviewedStep(
-        page,
-        "Draft. Validate it",
-        "Request review",
-        "Review requested."
-      );
-      await reviewedStep(page, "Awaiting approval.", "Approve", "Approved.");
-      await reviewedStep(
-        page,
-        "Approved. Publishing issues",
-        "Publish",
-        "Published.",
-        "Publish now"
-      );
+      // One button for request review, approve and publish. The approval is the
+      // author's own, so a colleague's review stays pending.
+      await approveAndPublish(page);
+      await expect(page.getByText(REVIEW_PENDING).first()).toBeVisible();
 
       // Exercise is withheld from the public alerts (Actual only).
       await page.goto(host(stagingDomain, "cap", "/"));
@@ -274,45 +320,40 @@ test.describe("CAP desk, warning cycle", {
       // Cancel from the desk: a reason, then the confirmation.
       await page.goto(`${deskUrl}/alerts/${alertId}`);
       await expect(
-        page.getByRole("button", { name: "Cancel alert" })
+        page.getByRole("button", { name: CANCEL_ALERT_BUTTON })
       ).toBeDisabled();
-      await page.getByLabel("Cancellation reason").fill("Exercise ended");
-      await page.getByRole("button", { name: "Cancel alert" }).click();
-      await page.getByRole("button", { name: "Confirm cancellation" }).click();
+      await page.getByLabel(CANCEL_REASON).fill("Exercise ended");
+      await page.getByRole("button", { name: CANCEL_ALERT_BUTTON }).click();
+      await page.getByRole("button", { name: CONFIRM_CANCEL_BUTTON }).click();
       await expect(
-        page.getByText("Cancelled. A public CAP Cancel message", {
+        page.getByText(CANCELLED_MESSAGE, {
           exact: false,
         })
       ).toBeVisible();
       expectNoPageErrors(errors);
     }
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
   });
 });
 
 /**
- * Wait for the alert's current state, validate, tick the review box, press the
- * step's button, then wait for its message. The state wait matters: the page
- * refreshes after each step, and a validation answered before the refresh is
- * for the old state, so the box stays disabled (the race #4577 fixed in
- * apps/web/cap/e2e/cap-publish.signed-in.spec.ts).
+ * Publish as the author does: the check runs by itself, then two buttons take the
+ * draft through review, approval and publishing. Practice has no tick.
+ * The button stays off until the check has passed. This journey and the desk
+ * page it reads reach staging together, in one pull request: it does not know
+ * the older page with its Validate button.
  */
-async function reviewedStep(
-  page: Page,
-  state: string,
-  button: string,
-  message: string,
-  confirm?: string
-): Promise<void> {
-  await expect(page.getByText(state)).toBeVisible();
-  await page.getByRole("button", { name: "Validate", exact: true }).click();
-  await expect(page.getByText("Validation passed.")).toBeVisible();
+async function approveAndPublish(page: Page): Promise<void> {
+  await expect(page.getByText(VALIDATION_PASSED)).toBeVisible();
   await page
-    .getByLabel("I have reviewed this saved alert and its validation results.")
-    .check();
-  await page.getByRole("button", { name: button, exact: true }).click();
-  if (confirm) {
-    await page.getByRole("button", { name: confirm }).click();
-  }
-  await expect(page.getByText(message, { exact: true })).toBeVisible();
+    .getByRole("button", { name: APPROVE_AND_PUBLISH_BUTTON, exact: true })
+    .click();
+  const dialog = page.getByRole("alertdialog");
+  // Hard stop: the dialog itself must say this is a drill.
+  await expect(dialog.getByText(PRACTICE_NOTICE)).toBeVisible();
+  await dialog.getByRole("button", { name: CONFIRM_PUBLISH_BUTTON }).click();
+  // One press makes a read and three calls, the last of which publishes.
+  await expect(page.getByText(PUBLISHED_MESSAGE, { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 }

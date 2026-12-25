@@ -3,10 +3,14 @@
 // step, no model calls. It wraps scripts/agents/land.mjs (verdict, review
 // gate, pinned merge) with the steps the orchestrating session did by hand.
 //
-// Usage: node scripts/agents/land-flow.mjs <pr> [--dry-run] [--no-clean]
+// Usage: node scripts/agents/land-flow.mjs <pr> --head <full reviewed sha>
+//          [--dry-run] [--no-clean]
 //          [--wait-minutes N] [--poll-seconds N] [--worktree <path>]
 //          [--repo owner/name] [--tokens-file <json>] [--trust login,login]
 //          [--no-ui-check "<reason>"]
+//
+// --head is the sha in the review records; land.mjs refuses any other head.
+// Without it the flow stops (exit 2), except with --dry-run.
 //
 // Steps, in order (each prints `[step] ...`):
 //   ci      wait for CI on the head in bounded foreground polls (never a
@@ -66,6 +70,7 @@ import {
   EXIT as LAND_EXIT,
   run as landRun,
   loadPull,
+  reviewedHead,
   summariseChecks,
 } from "./land.mjs";
 import {
@@ -134,6 +139,9 @@ function positive(value, name) {
 
 // Flags that take the next argument: each sets its option from that value.
 const VALUE_OPTIONS = {
+  "--head": (options, value) => {
+    options.head = reviewedHead(value);
+  },
   "--no-ui-check": (options, value) => {
     const reason = (value ?? "").trim();
     if (!reason || reason.startsWith("--"))
@@ -233,7 +241,7 @@ function readCi(gh, number, repo) {
 }
 
 /**
- * Bounded foreground wait for CI. Returns pass, fail, timeout or unreadable.
+ * Bounded foreground wait for CI. Returns pass, fail, timeout, unreadable or other-head.
  * No checks yet counts as pending (they register a few seconds after a push).
  */
 export function waitForCi(gh, options, { wait, now }) {
@@ -242,6 +250,8 @@ export function waitForCi(gh, options, { wait, now }) {
     const ci = readCi(gh, options.number, options.repo);
     if (ci === null) return { state: "unreadable" };
     if (ci.state !== "OPEN") return { ...ci, state: "closed" };
+    if (options.head && String(ci.head).toLowerCase() !== options.head)
+      return { ...ci, state: "other-head" };
     const summary = summariseChecks(ci.checks);
     if (summary.total > 0 && summary.pending.length === 0)
       return {
@@ -779,6 +789,35 @@ function reviewWord(report) {
 
 const tidy = (lines) => lines.filter((line) => line.length > 0);
 
+function otherHeadStop({ options, say, finish, state }, head) {
+  state.head = head ?? state.head;
+  say(
+    "ci",
+    `the PR head is ${clean(String(head))}, not the reviewed ${options.head}; nothing was posted, review the new head`
+  );
+  return finish(EXIT.BLOCKED, "head-changed");
+}
+
+/** Right before a comment that names the head: a code to stop with if it moved. */
+function movedStop(ctx) {
+  const { options, say, finish, gh } = ctx;
+  const pull = json(gh, [
+    "pr",
+    "view",
+    String(options.number),
+    "--repo",
+    options.repo,
+    "--json",
+    "headRefOid",
+  ]);
+  if (pull === null) {
+    say("ci", "could not read the PR head again; nothing was posted");
+    return finish(EXIT.WAIT, "unreadable");
+  }
+  if (String(pull.headRefOid).toLowerCase() !== options.head)
+    return otherHeadStop(ctx, pull.headRefOid);
+}
+
 /** Step 1 and 2 waiting: a code to stop with, or undefined when CI finished. */
 function ciWaitStop(ctx) {
   const { options, say, finish, state } = ctx;
@@ -793,6 +832,7 @@ function ciWaitStop(ctx) {
     say("ci", `the PR is ${clean(ci.state)}, not open`);
     return finish(EXIT.BLOCKED, "not-open");
   }
+  if (ci.state === "other-head") return otherHeadStop(ctx, ci.head);
   if (ci.state === "timeout") {
     say(
       "ci",
@@ -826,6 +866,8 @@ function ciFailedStop(ctx) {
     return finish(EXIT.STOP, "stop-and-report");
   }
   if (!(round.recorded || options.dryRun)) {
+    const moved = movedStop(ctx);
+    if (moved !== undefined) return moved;
     const posted = gh([
       "pr",
       "comment",
@@ -872,6 +914,8 @@ function uiOverrideStop(ctx, ui) {
     `WARNING: UI check skipped (${clean(options.noUiCheck, LINE_LIMIT)}); would block: ${ui.reason}`
   );
   if (options.dryRun) return;
+  const moved = movedStop(ctx);
+  if (moved !== undefined) return moved;
   const posted = gh([
     "pr",
     "comment",
@@ -972,6 +1016,7 @@ function mergeStop(ctx, { find, gate, land }) {
       "--repo",
       options.repo,
       options.dryRun ? "--gate" : "--merge",
+      ...(options.head ? ["--head", options.head] : []),
     ],
     {
       find,
@@ -1140,6 +1185,10 @@ export function run(
   } = {}
 ) {
   const options = parseArgs(argv);
+  if (!(options.head || options.dryRun))
+    throw new Error(
+      "--head <full reviewed sha> is needed to merge; take it from the review records"
+    );
   const ctx = startFlow(options, { gh, log, wait, now });
   if (options.dryRun)
     ctx.say("plan", "dry run: nothing is posted, merged or removed");
@@ -1180,7 +1229,7 @@ if (invokedDirectly()) {
       `land-flow: ${error instanceof Error ? error.message : error}`
     );
     console.error(
-      "Usage: node scripts/agents/land-flow.mjs <pr> [--dry-run] [--no-clean] [--wait-minutes N] [--poll-seconds N] [--worktree <path>] [--repo owner/name] [--tokens-file <json>] [--trust login,login] [--no-ui-check <reason>]"
+      "Usage: node scripts/agents/land-flow.mjs <pr> --head <full reviewed sha> [--dry-run] [--no-clean] [--wait-minutes N] [--poll-seconds N] [--worktree <path>] [--repo owner/name] [--tokens-file <json>] [--trust login,login] [--no-ui-check <reason>]"
     );
     process.exitCode = EXIT.USAGE;
   }

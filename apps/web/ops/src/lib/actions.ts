@@ -1,14 +1,19 @@
 import "server-only";
 
 import type {
+  CaseRiskGridPublic,
+  IncidentCheckUpdate,
   IncidentDetail,
+  IncidentNoteCreate,
   IncidentPage,
+  IncidentReopen,
   OpsLogEntryDetail,
   OpsLogEntryPage,
 } from "@barrelsgd/api-client";
 import {
   closeIncident,
   createIncident,
+  createIncidentNote,
   createLogComment,
   createLogEntry,
   createTimelineEntry,
@@ -21,17 +26,33 @@ import {
   listMyMemberships,
   OpsApiError,
   openIncident,
+  reopenIncident,
+  updateIncidentCheck,
 } from "@/lib/api";
 import { findMembership } from "@/lib/organisations";
 
+export interface Again {
+  /** The risk grid as it is now, when that is what changed. */
+  grid?: CaseRiskGridPublic;
+  now?: { label: string; text: string }[];
+  /** The print of what `now` says: sent with the form, it allows the save. */
+  seen?: string;
+}
+
 export type ActionResult =
-  | { kind: "ok"; message: string }
+  /** `to` is the page to show next, when it is not the form's own (encoded). */
+  | { kind: "ok"; message: string; to?: string }
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }
   | { kind: "forbidden"; message: string }
-  | { kind: "conflict"; message: string }
+  /** Another person signed in since the form was opened. */
+  | { kind: "other-person"; message: string }
+  /** `again` helps the person decide: what the record says now, and how to save over it. */
+  | { again?: Again; kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }
+  /** No clear answer came back: it may be saved. */
+  | { kind: "unsure"; message: string }
   | { kind: "failed"; message: string };
 
 export interface EntryInput {
@@ -237,6 +258,58 @@ export async function recordIncidentAction(
   } catch (error) {
     return failure(error);
   }
+}
+
+async function writeIncident(
+  accessToken: string,
+  slug: string,
+  run: (orgId: string) => Promise<string>
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    return { kind: "ok", message: await run(orgId) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export function setIncidentCheck(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentCheckUpdate & { check_id: string }
+) {
+  return writeIncident(accessToken, slug, async (orgId) => {
+    await updateIncidentCheck(accessToken, orgId, incidentId, input.check_id, {
+      done: input.done,
+    });
+    return "Checklist updated.";
+  });
+}
+
+export function addIncidentNote(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentNoteCreate
+) {
+  return writeIncident(accessToken, slug, async (orgId) => {
+    await createIncidentNote(accessToken, orgId, incidentId, input);
+    return "Note added.";
+  });
+}
+
+export function reopenIncidentById(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentReopen
+) {
+  return writeIncident(accessToken, slug, async (orgId) => {
+    await reopenIncident(accessToken, orgId, incidentId, input);
+    return "Incident reopened.";
+  });
 }
 
 /** Close an incident; FastAPI decides the permission and the checklist rule. */

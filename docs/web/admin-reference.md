@@ -2,12 +2,12 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-22
 
 How the Admin console works, moved unchanged out of `apps/web/admin/AGENTS.md` so agents load it only when they work on that area. The AGENTS.md file keeps the rules in short form and says which section to read. Paths without a folder are under `apps/web/admin/`. Keep this file current in the PR that changes the behaviour.
 
-Port **3012**. The Barrels control plane: a Barrels-wide, superuser-only
-console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
+The Barrels staff console runs on port **3012**.
+Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
 `docs/exec-plans/barrels-foundations-plan.md`; product shape in
 `docs/exec-plans/barrelsgd-transition.md` ("Barrels hub and administration").
 
@@ -16,10 +16,18 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
 - **Barrels staff only.** No GMS or GAA business modules here, and it never
   merges with the client portal (`apps/web/gaa-admin`). Do not import
   `gaa-admin` code or `@barrelsgd/gms`.
-- **Organisation management (C2).** Detail page actions: verify/unverify with a
-  required reason, edit, suspend/reactivate (confirm), per-app entitlement
-  toggles, members and change history; `/organisations/new` creates one. They are
-  plain forms posting to server actions (`organisations/actions.ts`) that
+- **Organisation list (#2442).** Console staff with `organisations.platform.read`
+  can open `/organisations`, search by name or slug, filter by status and kind,
+  and page through results. Only that exact path accepts readers. Names appear
+  as plain text for readers, and neither the header nor the empty states offer
+  creation. Readers can still clear filters.
+- **Organisation management (C2).** Creation, detail pages and write actions
+  remain superuser-only in the console, even for holders of
+  `organisations.platform.manage`. Superusers can create an organisation at
+  `/organisations/new`. On the detail page they can verify or unverify it with
+  a reason, edit it, confirm suspension or reactivation, toggle app entitlements,
+  manage members and view change history. Plain forms post to server actions
+  (`organisations/actions.ts`) that
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
   a fixed `?notice=` code. Entitlement, suspend, verify, member and Printix access
   writes and moderation approve need step-up (ADR-0070 access rule): a 403
@@ -32,6 +40,18 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   (`lib/printix-form.ts` for validation and notice codes). Guide:
   `docs/operations/printix-onboarding.md`.
 - **Bookings listings (ADR-0066).** `/bookings/listings` (queues Waiting, Approved, Flagged, All; paginated) lists `GET /bookings/admin/listing-reviews`; each row says whether the business is on the home page now and, if not, why (`on_home_page`, `not_shown_reasons`). Approve and Withdraw are confirmed server actions (`bookings/listings/actions.ts`) that proxy `/bookings/admin/businesses/{id}/listing/*`; 409 and 403 show written notices. Needs `bookings.listing.approve`.
+- **Devices (#1314).** `/devices` lists one organisation's on-site push agents
+  (`?organisation=`), with state and last contact in words (Grenada time; more than 15
+  minutes without a heartbeat is "Lost contact"). The page and menu entry need
+  `organisations.push_agents.read`; pairing and revoking need `.pair` and `.revoke`
+  plus a step-up. No console role carries these keys yet, so only superusers see it.
+  A console role given them also needs `organisations.platform.read`, for the
+  organisation picker. The screen offers codes of at most 24 hours. A revoke answers
+  the row and never redirects, so an open code survives it, unless a passkey confirmation leaves the page. A pairing code
+  is the return value of `createPairingCodeAction` and lives only in
+  `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
+  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API
+  has no purpose field: the label says what the device is.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,
   owners, history), linked from the console nav. Reads and decisions proxy
@@ -92,7 +112,10 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   Stripe adapter is test mode only with no live card rail; do not remove it
   before the ADR-0027 gate. Backend: `src/payments/AGENTS.md`.
 - **Superusers (ADR-0059).** `/superusers` (nav link "Superusers") invites a superuser by email and lists open invitations with Revoke (confirmed). Forms post to `app/(console)/superusers/actions.ts`; invite success clears the form, refusals keep it. 403 means set up or sign in again with the authenticator (not reported); `?notice=` codes are fixed (`superuserNoticeFor`). Backend: `apps/api/fastapi/src/auth/AGENTS.md`.
-- **Key-aware console (ADR-0070 step 5).** `getStaffGate` admits a superuser, or an active holder of `app.barrels-admin.access` (keys from `GET /auth/staff/me`, only read for non-superusers). `src/lib/console-access.ts` maps each section to its key; the sidebar, the Overview sections, `requireGate(path)` and `getSectionGate(path)` use it. Display only: FastAPI re-checks every call. Organisations, moderation and payments are superuser-only until their API routes take a key (follow-up #2442); bookings listings map to `bookings.listing.approve`, which no console role seed carries yet (a role-seed gap, so superuser-only for now).
+- **Key-aware console (ADR-0070 step 5).** `src/lib/console-access.ts` maps paths
+  to keys for the sidebar, Overview, `requireGate(path)` and `getSectionGate(path)`.
+  FastAPI re-checks every call. Moderation and payments remain superuser-only
+  in the console. No console role grants `bookings.listing.approve`.
 - **Mailing lists (#2646).** `/mailing-lists` lists every mailing and Notify me list with counts; `/mailing-lists/[key]` shows the people (status filter, paged). Read only, `subscriptions.read`; the API audits every people read and never returns an unsubscribed address (`src/lib/mailing-lists-api.ts`).
 - **Access reviews (#2274, moved from the GMS portal).** `/access-reviews` (the page is superuser-only; `GET /auth/access-reviews` itself needs `auth.access_reviews.read`, follow-up #2442) lists assignments with permissions, scope, expiry and review history; Retain and Revoke are plain forms posting to `access-reviews/actions.ts` (reason 5-1000 characters, fixed `?notice=` codes). The API needs `auth.access_reviews.decide`, refuses self-review (403 `review-refused`) and asks a step-up for a revoke (`StepUpPrompt`).
 - **Audit log (ADR-0070).** `/audit` lists `GET /audit/admin/entries` (`audit.entries.read`); render changes exactly as the API masks them.
@@ -102,19 +125,17 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
 ## Auth (ADR-0017 single sign-on)
 
 - Registry key `barrels-admin` in `apps/api/fastapi/src/auth/apps.py`:
-  `scope="staff"` (ordinary staff tokens, so superuser routes work) plus
-  `superuser_only=True`. Non-superusers are refused at the handoff on
-  auth.barrels.gd ("Barrels staff only"), at session exchange and at account
-  "Join"; there is no access-request path.
+  `scope="staff"` and `superuser_only=True`. While `admin-console-roles` is on,
+  active holders of `app.barrels-admin.access` can also sign in.
 - Flow: `/signin` -> `/auth/start` -> auth.barrels.gd `/continue` ->
   `/auth/callback` (redeems the code with `BARRELS_ADMIN_SSO_CLIENT_SECRET`).
   A failed callback lands on `/signin?sign_in=expired`, which explains instead
   of redirecting again (no loop).
 - `src/proxy.ts` only checks that the cookie exists. The real check is
-  `src/lib/staff-gate.ts` (`getStaffGate`/`requireGate`): exchange the session
-  for an access token and require `user.is_superuser`. Every page calls it
-  itself, because layouts and pages render in parallel. A non-superuser gets
-  `<StaffOnly />`; FastAPI re-checks on every call.
+  `src/lib/staff-gate.ts`. After session exchange, `getStaffGate` reads
+  `GET /auth/staff/me` for non-superusers to check their console keys.
+  Each page calls `requireGate` itself because layouts and pages render in
+  parallel. A refused account sees `<StaffOnly />`.
 - Session cookie `barrels_admin_session` (host-only). Logout ends only this
   app's session (`POST /auth/logout`).
 
@@ -123,7 +144,8 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
 Server-side only, through `authApiFetch` with the session's access token and
 Zod schemas from `@barrelsgd/api-client` (`src/lib/api.ts`):
 
-- `GET /organisations`, `GET /organisations/{id}`, `POST/PATCH /organisations`, `POST /organisations/{id}/verify|unverify`, `PUT /organisations/{id}/apps/{key}`, `GET /organisations/{id}/admin/members`, `GET /audit/platform_organisation/{id}` (superuser only; see
+- `GET /organisations` uses `organisations.platform.read` or superuser access.
+- Superuser-only console pages use `GET /organisations/{id}`, `POST/PATCH /organisations`, `POST /organisations/{id}/verify|unverify`, `PUT /organisations/{id}/apps/{key}`, `GET /organisations/{id}/admin/members`, `GET /audit/platform_organisation/{id}` (see
   `apps/api/fastapi/src/organisations/AGENTS.md`).
 - `/billing/customers`, `/billing/invoices` (+ `/issue`, `/void`, `/payments`, `/pdf`) and `/billing/receivables` (`billing.manage` or superuser; `src/lib/billing-api.ts`).
 - Status probes (`src/lib/status.ts`): `GET /utils/health-check/` and
@@ -151,6 +173,8 @@ Zod schemas from `@barrelsgd/api-client` (`src/lib/api.ts`):
 Typed env in `src/lib/env.ts` (see `docs/env.md` -> admin). Tests run in jsdom
 with `SKIP_ENV_VALIDATION` and fixed values from `vitest.config.ts`.
 `pnpm --filter @barrelsgd/web-admin test | type-check`.
+
+If Sentry fails to load, the console starts and navigation continues without browser monitoring.
 
 ## Deployment
 

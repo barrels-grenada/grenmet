@@ -14,20 +14,32 @@ from typing import Any
 import httpx
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.cap.models import (
     CapAlert,
-    CapInfo,
     CapJobEvent,
     CapJobStatus,
-    CapLifecycleState,
     CapMessageType,
     CapScope,
     CapStatus,
 )
-from src.cap.publish import email_channel, last_known_good, publishers, push_channel
-from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
-from src.cap.tasks import PICTURE_KINDS
+from src.cap.publish import (
+    email_channel,
+    in_force,
+    last_known_good,
+    publishers,
+    push_channel,
+    wis2_channel,
+)
+from src.cap.publish.publishers import (
+    PublishDeferred,
+    PublishError,
+    _prior_delivered,
+    _prior_next_hook,
+    _prior_tried,
+)
+from src.cap.tasks import MESSAGE_KINDS, PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 
@@ -39,7 +51,10 @@ Handler = Callable[..., Awaitable[dict[str, Any]]]
 #: Client-level timeout for the shared job client (httpx's implicit default was 5 s).
 JOB_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 _RETRY_BASE_SECONDS = 10
+# A job that waits for another one looks again after this long.
+_DEFERRED_SECONDS = 60
 _RETRY_MAX_SECONDS = 3600
+DEFAULT_MAX_ATTEMPTS = 5
 
 # A job is queued, claimed (running), then succeeded, skipped or failed. A failed job
 # is claimed again when due. Skipped covers both a handler that chose not to act and
@@ -74,16 +89,23 @@ def _set_status(job: CapJobEvent, status: CapJobStatus) -> None:
     job.status = status
 
 
-def _keep_delivered(previous: object) -> dict[str, Any]:
-    """Recipients already served on earlier attempts, kept when a job is failed."""
-    delivered = sorted(_prior_delivered(previous))
-    return {"delivered": delivered} if delivered else {}
+def _keep_delivered(*results: object) -> dict[str, Any]:
+    """Who was served, and which browsers had a turn, on earlier attempts: kept when a
+    job is failed."""
+    kept = {
+        "delivered": sorted(set[str]().union(*map(_prior_delivered, results))),
+        "tried": sorted(set[str]().union(*map(_prior_tried, results))),
+    }
+    return {key: ids for key, ids in kept.items() if ids}
 
 
-#: A webhook job whose batch ran out of time, after reaching new hooks, is resumed
-#: without spending an attempt. This ceiling bounds those resumed runs (#2207): about
-#: six hooks fit in one run, so 40 runs cover well over 200 hooks.
-WEBHOOK_PROGRESS_ROUNDS_MAX = 40
+#: A webhook or browser job whose batch ran out of time, after reaching new recipients,
+#: is resumed without spending an attempt. This ceiling bounds those resumed runs
+#: (#2207): about six slow hooks fit in one run, so 40 runs cover well over 200 hooks.
+PROGRESS_ROUNDS_MAX = 40
+
+#: The jobs that send one recipient after another and save where they stopped.
+_ONE_BY_ONE_KINDS = frozenset({"publish.webhooks", "publish.push"})
 
 
 def _progress_rounds(result: object) -> int:
@@ -94,21 +116,34 @@ def _progress_rounds(result: object) -> int:
     return rounds if isinstance(rounds, int) else 0
 
 
-def _webhooks_moved_on(job: CapJobEvent, previous_result: object) -> bool:
-    """True when this run of a webhook job stopped at a hook it had not stopped at before.
+def _had_a_turn(result: object) -> set[str]:
+    return _prior_delivered(result) | _prior_tried(result)
+
+
+def _moved_on(job: CapJobEvent, previous_result: object) -> bool:
+    """True when this run stopped at a recipient it had not stopped at before.
 
     ``job.result`` is the failure record of this run, so its ``next_hook`` is where
     this run stopped; a run that stopped where the last one did made no progress.
+    Browsers get no free second round: their run counts only when it reached one that
+    had no turn in this job yet.
     """
-    if job.kind != "publish.webhooks":
+    if job.kind not in _ONE_BY_ONE_KINDS:
         return False
     stopped_at = _prior_next_hook(job.result)
-    return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
+    if stopped_at is None or stopped_at == _prior_next_hook(previous_result):
+        return False
+    return job.kind != "publish.push" or bool(
+        _had_a_turn(job.result) - _had_a_turn(previous_result)
+    )
 
 
 #: Kinds that are never skipped for a finished alert: the last-known-good copy
 #: rebuilds the whole active set, so it must run after a cancel or expiry too.
 ALWAYS_RUN_KINDS = frozenset({"publish.last_known_good"})
+
+#: The kinds that send the message itself to people or subscribers.
+SENDING_KINDS = _ONE_BY_ONE_KINDS | {"publish.email"}
 
 
 async def _no_longer_in_force(
@@ -116,41 +151,17 @@ async def _no_longer_in_force(
 ) -> str | None:
     """Why this job must not send any more, or None while it should run (#4250).
 
-    A cancelled or expired alert is never resent by a pending job or a retry. An
-    Alert whose every info block has ended is treated as expired too, since
-    ``expiry.py`` only moves it to EXPIRED on its next run. Cancel messages always go
-    out (a false warning must be withdrawable), and an Update always goes out, even
-    once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
-    replaces). So only an Alert message is ever skipped.
+    Picture jobs always run: they send nothing and draw the warning's state, so a
+    late one says CANCELLED, REPLACED or ENDED. The rule for the rest is
+    ``in_force.reason_not_to_send``. For an Update it holds only for what people and
+    subscribers receive: its PDF is still made, and the WMO hand-off has an order of
+    its own.
     """
-    if job.kind in ALWAYS_RUN_KINDS or alert.msg_type in (
-        CapMessageType.CANCEL,
-        CapMessageType.UPDATE,
-    ):
+    if job.kind in ALWAYS_RUN_KINDS or job.kind in PICTURE_KINDS:
         return None
-    if job.kind in PICTURE_KINDS and (
-        await publishers.standing(session=session, alert=alert) != "current"
-    ):
-        return None  # it says CANCELLED or REPLACED, never the old warning
-    if alert.lifecycle_state in (
-        CapLifecycleState.CANCELLED,
-        CapLifecycleState.EXPIRED,
-    ):
-        return f"alert is {alert.lifecycle_state.value.lower()}"
-    has_info = await session.scalar(
-        select(CapInfo.id).where(CapInfo.alert_id == alert.id).limit(1)
-    )
-    if has_info is None:
+    if alert.msg_type == CapMessageType.UPDATE and job.kind not in SENDING_KINDS:
         return None
-    still_open = await session.scalar(
-        select(CapInfo.id)
-        .where(
-            CapInfo.alert_id == alert.id,
-            or_(CapInfo.expires.is_(None), CapInfo.expires > utc_now()),
-        )
-        .limit(1)
-    )
-    return "alert has expired" if still_open is None else None
+    return await in_force.reason_not_to_send(session=session, alert_id=alert.id)
 
 
 def _skip_result(reason: str, previous: object) -> dict[str, Any]:
@@ -176,6 +187,7 @@ KIND_HANDLERS: dict[str, Handler] = {
     "publish.last_known_good": last_known_good.publish_last_known_good,
     "publish.email": email_channel.publish_email,
     "publish.push": push_channel.publish_push,
+    "publish.wis2box": wis2_channel.publish_wis2box_job,
 }
 
 
@@ -185,6 +197,7 @@ async def dispatch_job(
     job: CapJobEvent,
     http_client: httpx.AsyncClient,
     deadline: float | None = None,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
 ) -> CapJobEvent:
     """Run a single job's handler and persist its outcome (status/attempts/result)."""
     # Commit RUNNING before anything is sent, so another worker tick no longer
@@ -215,10 +228,8 @@ async def dispatch_job(
                 "CAP job skipped", extra={"job_id": str(job.id), "reason": stale}
             )
         else:
-            # Only webhooks deliver hook by hook and need the batch's deadline.
-            extra = (
-                {"deadline": deadline} if handler is publishers.publish_webhooks else {}
-            )
+            # These send one by one and need the batch's deadline.
+            extra = {"deadline": deadline} if job.kind in _ONE_BY_ONE_KINDS else {}
             result = await handler(
                 session=session, job=job, http_client=http_client, **extra
             )
@@ -228,14 +239,30 @@ async def dispatch_job(
         )
         job.result = result
         job.next_retry_at = None
+    except in_force.SendingStopped as exc:
+        _set_status(job, CapJobStatus.SKIPPED)
+        previous = previous_result if isinstance(previous_result, dict) else {}
+        job.result = _skip_result(exc.reason, {**previous, "delivered": exc.delivered})
+        job.next_retry_at = None
+        logger.info(
+            "CAP job stopped", extra={"job_id": str(job.id), "reason": exc.reason}
+        )
     except PublishError as exc:
         _set_status(job, CapJobStatus.FAILED)
         job.result = {**exc.details, "error_class": "PublishError"}
         rounds = _progress_rounds(previous_result)
-        if _webhooks_moved_on(job, previous_result) and rounds < (
-            WEBHOOK_PROGRESS_ROUNDS_MAX
-        ):
-            # The batch ran out of time after reaching new hooks: this run made progress,
+        if exc.details.get("permanent") is True:
+            # Only an error that says so is never retried: the attempts are used up
+            # and the exhausted-job check reports it. Every other error retries.
+            job.attempts = max(job.attempts, max_attempts)
+            job.next_retry_at = None
+        elif isinstance(exc, PublishDeferred):
+            # It waits for another job, which ends or counts as dead after
+            # _STALE_RUNNING: the attempts are for sending (#913).
+            job.attempts -= 1
+            job.next_retry_at = utc_now() + timedelta(seconds=_DEFERRED_SECONDS)
+        elif _moved_on(job, previous_result) and rounds < (PROGRESS_ROUNDS_MAX):
+            # The batch ran out of time after reaching new ones: this run made progress,
             # so it does not use up one of the job's attempts (#2207).
             rounds += 1
             job.attempts -= 1
@@ -256,11 +283,12 @@ async def dispatch_job(
         await session.refresh(job)
         in_run = job.result
         _set_status(job, CapJobStatus.FAILED)
-        job.result = {"error": str(exc), "error_class": type(exc).__name__}
         # Keep who already received it so the retry does not send to them again.
-        delivered = sorted(_prior_delivered(previous_result) | _prior_delivered(in_run))
-        if delivered:
-            job.result = {**job.result, "delivered": delivered}
+        job.result = {
+            "error": str(exc),
+            "error_class": type(exc).__name__,
+            **_keep_delivered(previous_result, in_run),
+        }
         # Where the run had got to, so the retry does not restart at the first hook.
         next_hook = _prior_next_hook(in_run)
         if next_hook is not None:
@@ -273,6 +301,15 @@ async def dispatch_job(
         )
         logger.exception("CAP job errored", extra={"job_id": str(job.id)})
 
+    if (
+        job.status == CapJobStatus.SKIPPED
+        and job.kind in SENDING_KINDS
+        and job.alert_id
+    ):
+        # Not sent because a later message is out? That one has to be on its way.
+        await in_force.queue_the_later_ones(
+            session=session, alert_id=job.alert_id, kind=job.kind
+        )
     job.updated_at = utc_now()
     session.add(job)
     await session.commit()
@@ -294,6 +331,26 @@ def _due_clause(*, now: Any, max_attempts: int) -> Any:
         (CapJobEvent.status == CapJobStatus.RUNNING)
         & (CapJobEvent.attempts < max_attempts)
         & (CapJobEvent.updated_at <= now - _STALE_RUNNING),
+    )
+
+
+def _no_picture_drawing(*, now: Any) -> Any:
+    """True while no picture job is RUNNING and fresh, so a picture may be claimed.
+
+    One picture is drawn at a time: a storage outage then holds one place, not one
+    per run (#4738). A RUNNING job whose worker died is stale after ``_STALE_RUNNING``
+    and no longer counts. A failed picture is FAILED, not RUNNING, so its backoff
+    frees the place.
+    """
+    drawing = aliased(CapJobEvent)
+    return ~(
+        select(drawing.id)
+        .where(
+            drawing.kind.in_(PICTURE_KINDS),
+            drawing.status == CapJobStatus.RUNNING,
+            drawing.updated_at > now - _STALE_RUNNING,
+        )
+        .exists()
     )
 
 
@@ -335,12 +392,10 @@ async def fail_abandoned_jobs(*, session: AsyncSession, max_attempts: int) -> in
     return len(jobs)
 
 
-# Channels that no longer have a publisher (owner decision 2026-10-30). Jobs queued
+# MQTT has no publisher (owner decision 2026-10-30). Jobs queued
 # for them before that decision are retired here, not left to fail as exhausted.
-RETIRED_CHANNEL_KINDS = ("publish.mqtt", "publish.wis2box")
-RETIRED_CHANNEL_REASON = (
-    "channel not configured: MQTT is not planned and WIS2 waits for the local wis2box"
-)
+RETIRED_CHANNEL_KINDS = ("publish.mqtt",)
+RETIRED_CHANNEL_REASON = "channel not configured: MQTT is not planned"
 
 
 async def retire_unconfigured_channel_jobs(*, session: AsyncSession) -> int:
@@ -369,7 +424,7 @@ async def process_due_jobs(
     *,
     session: AsyncSession,
     limit: int = 20,
-    max_attempts: int = 5,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     http_client: httpx.AsyncClient | None = None,
 ) -> int:
     """Process QUEUED jobs (and FAILED jobs under the retry limit). Returns count handled.
@@ -389,10 +444,21 @@ async def process_due_jobs(
         while handled < limit and publishers.batch_open(deadline):
             result = await session.execute(
                 select(CapJobEvent)
-                .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
-                # A map waits for every other due job, of this warning or another.
+                .where(
+                    _due_clause(now=(now := utc_now()), max_attempts=max_attempts),
+                    # Pictures wait while one is being drawn; messages never do.
+                    or_(
+                        CapJobEvent.kind.not_in(PICTURE_KINDS),
+                        _no_picture_drawing(now=now),
+                    ),
+                )
+                # Across all due warnings, claim messages before storage,
+                # then pictures, with the maps last.
                 .order_by(
-                    CapJobEvent.kind == "publish.static_map", CapJobEvent.created_at
+                    CapJobEvent.kind.not_in(MESSAGE_KINDS),
+                    CapJobEvent.kind.in_(PICTURE_KINDS),
+                    CapJobEvent.kind == "publish.static_map",
+                    CapJobEvent.created_at,
                 )
                 .limit(1)
                 .with_for_update(skip_locked=True)
@@ -402,7 +468,11 @@ async def process_due_jobs(
             if job is None:
                 break
             await dispatch_job(
-                session=session, job=job, http_client=client, deadline=deadline
+                session=session,
+                job=job,
+                http_client=client,
+                deadline=deadline,
+                max_attempts=max_attempts,
             )
             handled += 1
         if handled:

@@ -7,7 +7,7 @@ import * as z from "zod";
 
 /**
  * PublicSatelliteImage
- * One ingested GOES image, with only fields that are safe to publish.
+ * One ingested public picture, with only fields that are safe to publish.
  */
 export const publicSatelliteImageSchema = z.object({
   /**

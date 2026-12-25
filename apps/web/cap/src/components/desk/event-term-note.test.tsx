@@ -29,11 +29,12 @@ const CREDIT = /CC BY 3\.0 IGO/u;
 const CHECK = /Event has a standard OASIS event term/u;
 const CHECKLIST = {
   hasArea: true,
+  hasExpiry: true,
   hasLevel: true,
   hasMessage: true,
-  isActualStatus: true,
   riskAssessed: true,
-};
+  status: "Actual",
+} as const;
 
 describe("EventTermNote", () => {
   it("shows the term, its code, its icon and the credit", () => {

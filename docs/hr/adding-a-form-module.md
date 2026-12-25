@@ -73,7 +73,11 @@ async def create_<form>(*, session, current_user, payload) -> <Form>:
 reason. `workflow/finalize.py` then sets the form's status to
 `RequestStatus.RETURNED`. Allow edit and submit in both `DRAFT` and `RETURNED`
 with `src.hr.models.EDITABLE_STATUSES` (deleting stays `DRAFT` only, so approval
-history is kept), add the form to the `finalize_entity` map and the
+history is kept). Start each edit, submit and delete with
+`src.hr.dependencies.lock_form`, before you look at the status. Before that, and
+before a new form is written, call `grants.refuse_deleted_account` for the sender (and
+for the person the form is for, when it keeps something about them): a deletion of the
+account and a form take turns. Add the form to the `finalize_entity` map and the
 `finalize_entity` call condition in `workflow/service.py`, and make its public
 schema extend `SubmittedFormPublic` so `returned_reason` reaches the author. The
 portal side is `components/hr/request-status.tsx` (`isEditableStatus`,

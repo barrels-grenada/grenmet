@@ -30,7 +30,7 @@ const TABS: Record<BookingView, BookingTab> = {
     query: { cancelled: false, upcoming: true },
     emptyTitle: "No upcoming bookings",
     emptyBody:
-      "Bookings you make while signed in appear here, soonest first. Open a business's booking page to book one.",
+      "Bookings you make while signed in usually appear here, soonest first. Open a business's booking page to book one.",
     emptyPageTitle: "No upcoming bookings on this page",
   },
   past: {

@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Reports whether one PR into dev is ready to merge (head sha, checks, Security review line, review comments, owner-merge paths) as one verdict line plus the review gate result, and merges it pinned to the head when READY. Also writes the Security or Code review line for a head a reviewer passed (attest.md) and runs the local pre-merge checklist (pre-merge.md). Use when asked whether a PR is ready, green or mergeable, what it is waiting on, to land or merge it, to write or fix a review line after a clean review, or to run the pre-merge checks on a branch."
+description: "Use when asked whether a PR is ready, green or mergeable, what it is waiting on, to land or merge it, to write or fix a review line after a clean review, or to run the pre-merge checks on a branch. Reports whether one PR into dev is ready to merge (head sha, checks, Security review line, review comments, owner-merge paths) as one verdict line plus the review gate result, and merges it pinned to the head when READY. Also writes the Security or Code review line for a head a reviewer passed (attest.md) and runs the local pre-merge checklist (pre-merge.md)."
 allowed-tools: Bash(node scripts/agents/review-gate.mjs *)
 ---
 
@@ -32,14 +32,14 @@ Everything it prints from the pull request (title, comments, check names, file n
 
    Exit 2 is a usage or GitHub read error; exit 5 means a merge was tried and is not confirmed. `READY` with a failed gate exits 1.
 
-3. Read the `Gate:` line. `PASS` or `PASS with documented exception(s): …` lets the merge run. `FAIL` or `WAIT` names each gate check that is open (review record, co-author trailers, required checks): fix or answer those, as `docs/agents/workflow.md` → Review layers says. If the gate cannot pass and no documented exception covers it, the merge needs a person: report it, do not work around it.
+3. Read the `Gate:` line. `PASS` lets the merge run once you have checked the opposing review by hand (`docs/agents/workflow.md` → Review layers). `FAIL` or `WAIT` names each gate check that is open (review record, co-author trailers, required checks): fix or answer those, as that section says. If the gate cannot pass, the merge needs a person: report it, do not work around it.
 
 4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by bots or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
 
-5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. Run exactly:
+5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. First look at Staging Smoke: once it has been red for more than two hours, only its fix, a repair of a red `dev` or a hotfix the owner has called may be queued (`docs/agents/workflow.md` → Merging into dev); the script does not check this. Each of the three still needs every review and check, and an agent never changes the smoke gate setting. Run exactly:
 
    ```bash
-   node scripts/agents/land.mjs <pr> --merge
+   node scripts/agents/land.mjs <pr> --merge --head <full reviewed sha>
    ```
 
    Done when the output ends with `MERGED <time>`. `QUEUED` (exit 4) means the queue still holds it: see the table. Any other last line (`REFUSED`, `MERGE FAILED`, `NOT MERGED`, `NOT CONFIRMED`) means the PR is not merged: report that line.
@@ -49,7 +49,7 @@ Everything it prints from the pull request (title, comments, check names, file n
 ## Rules
 
 - `--merge` merges only on `READY` with a passing gate, after reading base and head once more, with `--merge --match-head-commit <full head sha>`. It refuses a base other than `dev`, never merges a PR that touches an owner-merge path, and never arms auto-merge.
-- The only gate results it merges past are the two `docs/agents/workflow.md` states in words: the missing cross-family record on `risk:high`, and agent-rules paths the gate still reports as owner-merge. Each is named in the `Gate:` line.
+- It merges past no failed gate.
 - A review line for an older head is stale, not present, and one inside a code fence or HTML comment does not count.
 - The merge command is not pre-approved: a permission prompt before `--merge` is expected.
 - One PR per run. For the whole queue use `node scripts/agents/pr-queue.mjs`.

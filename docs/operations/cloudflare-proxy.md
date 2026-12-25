@@ -285,7 +285,8 @@ switch on until the last record is orange.
    exists (the deploy stops without it, before anything changes), then GitHub →
    Settings → Environments → `staging` → Variables → add
    `CLOUDFLARE_PROXY_ENABLED` = `true`. Redeploy staging (Actions → Deploy → Run
-   workflow, environment `staging`, image tag of the current staging deploy).
+   workflow from the `staging` branch, environment `staging`, `image_tag=sha-<commit>` of
+   the branch head).
    Watch for Traefik to restart with the new settings:
    ```bash
    P=grenmet-staging   # production: P=grenmet

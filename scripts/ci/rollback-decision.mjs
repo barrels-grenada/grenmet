@@ -11,10 +11,23 @@
 //   - no Alembic migration between the two tags is a contract migration
 //     (`CONTRACT = ` marker, docs/api/development.md). Expand-only migrations
 //     leave a schema the previous code still runs on;
+//   - no other database (weather products, wxwatch, eRegister, janitorial,
+//     transport) got a new migration, unless the previous release can accept a
+//     newer revision there (its prestart calls `ahead-others`). Without that,
+//     its prestart refuses to start (src/operations/rollback_preflight.py) and
+//     the rollback deploy fails;
+//   - every added migration file is at a path this script knows. For any other
+//     it cannot tell which database it changes, so it stops;
 //   - this failed release was not already rolled back once.
 //
 // Every failure outside the acceptance phase (or in an unknown phase) is a
 // `stop`: the pipeline reports it in an incident issue but never rolls back.
+//
+// The marker does not show every change that older code cannot work with (a new
+// CHECK rule, a trigger that refuses writes, a NOT NULL column added in plain SQL).
+// So a `rollback` names every added migration, and the person who approves it reads
+// them. It does not look at the CMS database, whose migrations are Payload's own:
+// that person reads those too (release runbook, "CMS migrations").
 //
 //   rollback-decision.mjs decide    FAILED_TAG, FAILED_PHASE, ALREADY_ROLLED_BACK
 //   rollback-decision.mjs digests   PREVIOUS_TAG: repo@digest of each release image
@@ -31,6 +44,11 @@ export const MIGRATION_PATHS = [
   "apps/api/fastapi/alembic/versions/*.py",
   "apps/api/fastapi/src/*/migrations/versions/*.py",
 ];
+const PRESTART = "apps/api/fastapi/scripts/prestart.sh";
+const SKIP_COMMAND = "src.operations.schema_release ahead-others";
+const MAIN_MIGRATION = /^apps\/api\/fastapi\/alembic\/versions\/[^/]+\.py$/u;
+const DOMAIN_MIGRATION =
+  /^apps\/api\/fastapi\/src\/([^/]+)\/migrations\/versions\/[^/]+\.py$/u;
 
 /**
  * The Deploy input that makes core.sh refuse a stale rollback. The rollback runs
@@ -101,15 +119,15 @@ export function acceptedRelease(tag, { owner, repository, docker }) {
 }
 
 /**
- * Migration files added between the tags that carry a CONTRACT marker. Only an
+ * Migration files added between the tags, of every history. Only an
  * added file holds a revision the failed deploy ran for the first time: a file
  * the previous release already shipped was applied while that release was live,
  * so a later edit to it (v1.17.0 edited 2026-11-29_payments_wipay.py) changes no
  * production schema. Rename detection is off, so a renamed file (which may also
  * have been edited into a new revision) counts as added and is checked too.
  */
-export function contractMigrations(previousTag, failedTag, git) {
-  const changed = git([
+function addedMigrations(previousTag, failedTag, git) {
+  return git([
     "diff",
     "--name-only",
     "--no-renames",
@@ -121,6 +139,38 @@ export function contractMigrations(previousTag, failedTag, git) {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+/**
+ * Added migration files that this script cannot match to a database: in a deeper
+ * folder, or with a name that git prints quoted (a letter outside ASCII).
+ */
+export function unknownMigrations(previousTag, failedTag, git) {
+  return addedMigrations(previousTag, failedTag, git).filter(
+    (path) => !(MAIN_MIGRATION.test(path) || DOMAIN_MIGRATION.test(path))
+  );
+}
+
+/** The databases other than the main one that got a new migration, by name. */
+export function otherDatabasesAhead(previousTag, failedTag, git) {
+  const names = addedMigrations(previousTag, failedTag, git)
+    .map((path) => DOMAIN_MIGRATION.exec(path)?.[1])
+    .filter(Boolean);
+  return [...new Set(names)].sort();
+}
+
+/** Whether a release's prestart can skip another database that is ahead of it. */
+export function acceptsOtherDatabasesAhead(tag, git) {
+  try {
+    return git(["show", `${tag}:${PRESTART}`]).includes(SKIP_COMMAND);
+  } catch {
+    return false;
+  }
+}
+
+/** The added migrations that carry a CONTRACT marker. */
+export function contractMigrations(previousTag, failedTag, git) {
+  const changed = addedMigrations(previousTag, failedTag, git);
   if (changed.length === 0) return [];
   let found;
   try {
@@ -203,11 +253,28 @@ export function decide({
       previousTag: "",
       contracts: [],
     };
+  // First: the checks below would leave such a file out.
+  const unknown = unknownMigrations(previousTag, failedTag, git);
+  if (unknown.length > 0)
+    return {
+      decision: "stop",
+      reason: `cannot tell which database these added migrations change: ${unknown.join(", ")}`,
+      previousTag,
+      contracts: [],
+    };
   const contracts = contractMigrations(previousTag, failedTag, git);
   if (contracts.length > 0)
     return {
       decision: "stop",
       reason: `${failedTag} adds a contract migration since ${previousTag} (${contracts.join(", ")}), so ${previousTag} may not run on the new schema`,
+      previousTag,
+      contracts,
+    };
+  const ahead = otherDatabasesAhead(previousTag, failedTag, git);
+  if (ahead.length > 0 && !acceptsOtherDatabasesAhead(previousTag, git))
+    return {
+      decision: "stop",
+      reason: `${previousTag} does not start on the databases that ${failedTag} migrated (${ahead.join(", ")}): it accepts a newer revision only in the main database, so its deploy would fail in phase 'migrations'`,
       previousTag,
       contracts,
     };
@@ -218,9 +285,14 @@ export function decide({
       previousTag,
       contracts,
     };
+  const added = addedMigrations(previousTag, failedTag, git);
+  const read =
+    added.length > 0
+      ? `. No marker shows a new rule or trigger that refuses what ${previousTag} writes, so before you approve, read (${added.join(", ")})`
+      : "";
   return {
     decision: "rollback",
-    reason: `${failedTag} failed external acceptance and adds no contract migration since ${previousTag}`,
+    reason: `${failedTag} failed external acceptance and adds no contract migration since ${previousTag}${read}`,
     previousTag,
     contracts,
   };

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   allSidebarItems,
   HIDDEN_SIDEBAR_ITEM_IDS,
+  NO_MENU_RIGHTS,
+  offNavSearchEntries,
+  sidebarFor,
   sidebarItems,
   visibleSidebarGroups,
 } from "./sidebar-items";
@@ -13,17 +16,53 @@ describe("sidebar visibility", () => {
   it("hides the non-GMS items from the sidebar", () => {
     const shown = ids(sidebarItems);
     for (const id of [
-      "calendar",
       "hr",
       "bus",
       "janitor",
       "stores",
       "it-tickets",
       "resources",
-      "docs",
     ]) {
       expect(shown).not.toContain(id);
     }
+  });
+
+  it("lists the supervisor's Problems page under Janitor (#2893)", () => {
+    const janitor = allSidebarItems
+      .flatMap((group) => group.items)
+      .find((item) => item.id === "janitor");
+    expect(janitor?.subItems?.map((item) => item.url)).toEqual([
+      "/janitor",
+      "/janitor/problems",
+      "/janitor/areas",
+      "/janitor/shifts",
+      "/janitor/staff",
+      "/janitor/setup",
+    ]);
+  });
+
+  it("brings Janitor back for people with the janitor rights only", () => {
+    const janitorOf = (groups: typeof sidebarItems) =>
+      groups
+        .flatMap((group) => group.items)
+        .find((item) => item.id === "janitor")
+        ?.subItems?.map((item) => item.title);
+
+    expect(janitorOf(sidebarFor(NO_MENU_RIGHTS))).toBeUndefined();
+    expect(
+      janitorOf(sidebarFor({ janitor: true, janitorProblems: true }))
+    ).toEqual(["Today", "Problems", "Areas", "Shifts", "Staff", "Setup"]);
+    // Reports are for supervisors; a viewer gets no way into a closed page.
+    expect(
+      janitorOf(sidebarFor({ janitor: true, janitorProblems: false }))
+    ).toEqual(["Today", "Areas", "Shifts", "Staff", "Setup"]);
+  });
+
+  it("brings back nothing else with it", () => {
+    const shown = ids(sidebarFor({ janitor: true, janitorProblems: true }));
+    expect(shown.filter((id) => !ids(sidebarItems).includes(id))).toEqual([
+      "janitor",
+    ]);
   });
 
   it("keeps the GMS items", () => {
@@ -42,14 +81,58 @@ describe("sidebar visibility", () => {
     }
   });
 
-  it("links Organisation settings to /roles (#4203)", () => {
-    const entry = sidebarItems
-      .flatMap((group) => group.items)
-      .find((item) => item.id === "organisation-settings");
-    expect(entry).toMatchObject({
-      title: "Organisation settings",
-      url: "/roles",
+  it("opens the documentation in a new tab, last under Services", () => {
+    const services = sidebarItems.find((group) => group.label === "Services");
+    expect(services?.items.at(-1)).toMatchObject({
+      newTab: true,
+      title: "Documentation",
+      url: "/docs",
     });
+  });
+
+  it("starts with the daily three, and reaches staff accounts by search", () => {
+    expect(sidebarItems[0]?.items.map((item) => item.title)).toEqual([
+      "Home",
+      "Human Resources",
+      "Calendar",
+    ]);
+    expect(offNavSearchEntries).toContainEqual(
+      expect.objectContaining({ label: "Staff accounts", url: "/users" })
+    );
+  });
+
+  it("lists the products in order, with one TAF entry", () => {
+    const products = sidebarItems.find((group) => group.label === "Products");
+    expect(products?.items.map((item) => item.title)).toEqual([
+      "wxRegister",
+      "WxWatch",
+      "Forecasts",
+      "TAF",
+      "Aviation warnings",
+      "Alerts",
+      "NHC Products",
+      "Climate & Data",
+    ]);
+    expect(products?.items.find((item) => item.id === "taf")).toMatchObject({
+      url: "/wxproducts/taf",
+      activePrefixes: ["/wxproducts/aviation"],
+    });
+  });
+
+  it("keeps the pages that left the menu findable in search", () => {
+    expect(offNavSearchEntries.map((entry) => entry.url)).toEqual(
+      expect.arrayContaining(["/wxproducts/climate", "/wxproducts/aviation"])
+    );
+  });
+
+  it("keeps Organisation settings out of the menu and findable in search", () => {
+    expect(ids(allSidebarItems)).not.toContain("organisation-settings");
+    expect(offNavSearchEntries).toContainEqual(
+      expect.objectContaining({
+        label: "Organisation settings",
+        url: "/roles",
+      })
+    );
   });
 
   it("has no CAP entries: warnings are issued in the CAP desk (#2277)", () => {

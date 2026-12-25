@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels platform  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 How the auth domain works, moved unchanged out of `apps/api/fastapi/src/auth/AGENTS.md` so
 agents load it only when they work on that area. The AGENTS.md file keeps the rules in
@@ -20,10 +20,22 @@ Keep this file current in the PR that changes the behaviour.
 
 ### Deletion, passwords, verification and terms gate
 
+Sign-in, password, email change, two-step and account confirmation mail and
+invitations carry the `requested` kind and bypass the [test recipient list](../env.md#test-recipients).
+What an administrator causes (a new account, a password they set, a verification link sent
+again, a sign-in link, a deletion) does not. A held verification link is told to them.
+
 - **Account deletion is anonymisation (ADR-0058 s7, #1375):** `service.delete_user` never removes the `user` row; it anonymises, revokes, removes role links, audits `account_deletion`. Products clear their data via `Domain.account_deletion` steps (`account_deletion.py`); auth imports no product. Rules: `docs/security.md` "Account deletion (anonymisation)".
 - **Passwords max 72 bytes (bcrypt 5):** every new-password field is `Annotated[str, BcryptSafe]`; login and verification fields must not use it; `verify_password` never raises and cuts to 72 bytes. Tests `test_password_length.py`.
 - **Email verification never gates access;** a code sign-in is the verification and sets `email_verified_at`. Admin approval never sets it. Gates by ADR-0018: doc.
 - **Terms gate on handoff (#3661):** `app_service._require_current_terms` refuses `POST /auth/apps/{app}/handoff` (join or not) with 403 `code=terms_acceptance_required` while `terms.needs_acceptance` holds, for every app except `account` (exempt, as on the pages). The auth pages route that code to the Agree screen. Tests: `tests/auth/test_handoff_terms_gate.py` (`real_terms_gate` marker; other tests open the gate in `tests/conftest.py`). The same gate (#4047) also runs in app-scoped password sign-in (`/login`), Google `/google/finish` (before the identity is linked), `/phone-code/verify` (before the code is spent) and the account page's `/auth/account/apps/{app}/join`; tests `tests/auth/test_app_sign_in_terms_gate.py`. App-scoped `/email-code/*` is not gated: it records the agreement itself and is retired under #3777 (ADR-0086 step 5).
+
+### Personal data
+
+- **A new personal column:** a column holding a name, address or free text about a person must be declared in `tests/personal_data/map.py` (the guard `tests/auth/test_personal_data_guard.py` fails otherwise) and seeded in `tests/personal_data/people.py`. In a table declared `PERSON` every column that can carry words, a date or a file is placed, whatever its name; in any other table the look of the name decides.
+- **What stays is on the delete page:** `tests/auth/test_deletion_page_words.py` holds the list of what a deletion keeps against `apps/web/account/src/lib/delete-account.ts`.
+- **Notices to other people** that name the person lose their words (`notifications/named_people.py`); `tests/notifications/test_named_people.py` fails for a new notice that names somebody. `tests/auth/test_deletion_leaves_nothing.py` deletes a fully marked person and fails on any table that still holds the mark and is in none of its lists.
+- **Audit copies** are redacted in `redact_address_audit`, `redact_invitation_audit` and `redact_phone_audit`.
 
 ### Routes, Google, app consent, joining, sign-in setup, terms agreement
 
@@ -31,8 +43,16 @@ Keep this file current in the PR that changes the behaviour.
 - **Google sign-up (#2513):** `google_complete` never creates a duplicate; linking an existing address follows `_retire_unverified_password` and the `hd` rule; `NO_GOOGLE_ACCOUNT_DETAIL` is pinned in `apps/web/auth/src/lib/google-failure.ts`.
 - **What an app reads (#2541, ADR-0072 decision 2):** self-service apps (not `account`) never receive the real `is_superuser`, and get `phone`/`has_photo` only for fields the person granted; the projection is `app_consent.session_user`, used by every app sign-in, refresh and exchange. An app declaring `profile_fields` gets no handoff code before consent (409 `app_consent_required`); Leave, role removal and deletion withdraw grants. Detail: doc, Connected apps.
 - **Joining (#3081):** `handoff_redeem` grants the role after its state check; staff Join records an access request; CMS cannot be joined; `account` is granted on first sign-in.
-- **Sign-in setup (`sign_in_setup.py`):** 24-hour one-use link issued by a `user.sign_in_setup.issue` holder in scope; never a shared password; never sets `email_verified_at` or writes `account_activation`; the privilege ceiling is enforced at issue and confirm; MFA-verified session required; the reason is a `sensitive` audit field. Tests `test_sign_in_setup.py`.
+- **Sign-in setup (`sign_in_setup.py`):** 24-hour one-use link issued by a `user.sign_in_setup.issue` holder in scope; never a shared password; never sets `email_verified_at` or writes `account_activation`; the privilege ceiling is enforced at issue and confirm; MFA-verified session required, and a superuser also needs a recent authenticator code (ADR-0070 section 3); the reason is a `sensitive` audit field. Tests `test_sign_in_setup.py`.
 - **Terms agreement (#3419):** `terms.py` holds the current versions (the API is the one source; the web reads them); a new account on the hub's email-code and Google paths needs a published version (`terms.require_given`; a past published one is recorded as sent, an unpublished one is refused 400) and gets a `TermsAcceptance` row only after the sign-in is complete (`terms.record_given`); public `GET /auth/terms/current`; `GET`/`POST /auth/users/me/terms`. The app-scoped `/auth/apps/<app>/email-code/start` also takes the versions and its verify records them after the second factor (#3444; recorded when sent, never required, so a form that sends none still signs in and meets the Agree screen at the hub). Only an app with `shows_agreement` (Events) passes the versions on; any other app's start ignores them (#3695). Detail: `docs/api/auth-decisions.md`.
+
+### Download your data
+
+- **Download your data (#2921):** `POST /auth/users/me/export` builds the file when asked (`personal_export.py`; nothing is stored). Each domain adds `personal_data.py` (`async about(session, person) -> list[Section]`, named in `Domain.personal_data`) with explicit field lists, SQL filtered by the account, `read_pages` for anything long, and no secret, token or word about another person.
+- **A new personal column** is answered in `tests/personal_data/export_map.py` (exported, or not with the reason; `test_personal_export_map.py` fails otherwise) and its mark must be found by `test_personal_export.py`. **A new table** of the main database that points at an account is read by the download or named in `NOT_INCLUDED`, and placed in `NAMED_IN_THE_FILE` of the same map; the page of the account app says the same.
+- **The route** needs `require_recent_sign_in`, allows five downloads in 24 hours per account, writes one audit line without content and queues the security notice `DATA_DOWNLOADED` (`account_notices.py`) in the same transaction. The account is locked with `FOR NO KEY UPDATE`; the transaction ends before the file is written out, in the thread pool.
+- **Built under the account lock (#2921):** the download locks the account row, then checks again, from the database, that the session still lives (not revoked, lifetime not over) and the sign-in still counts (an email change, a password change or signing out a device on another device ends the other sessions) before the audit line and the mail. The contacts held by the account are locked shared in id order, as `merge_contacts` locks them, until the file is made; they are read once per download (`Person.shared`). `read_pages` reads each statement through one cursor, so a row removed meanwhile is not skipped.
+- **Rows found through an address or a contact record:** the file holds no contact form, data request or request form (`contact_forms` and `requests` have no `personal_data.py`; the staff bus keeps its own database, which the download does not read yet), no work order, inspection, fleet or tenancy record, no note, name on a booking or cancellation reason, no name, phone or address of a business's record, and from mailing lists only the names of the `confirmed` ones. Bookings with their history and added services, waiting lists and consents are given only when made at or after the latest `link_account` or `merge` audit row of the contact (`contacts/link_history.py`; an `unlink_account` row as the latest gives no date). A contact with no such row gives none. A claim (`via: claim`) that is the first link, unlink or merge row of the contact gives every row, never the typed text; after any other row it counts from the claim. Every writer of a booking still names its `source` (`tests/bookings/test_personal_data.py`), which the file shows as who entered it. A deposit is what was due or asked for, never named as paid; a request the business has not accepted yet shows it under `deposit_due_once_accepted`, as the booking's own payment rule (`awaits_acceptance`) does. The airport pass requests the account itself made (`passes/personal_data.py`, by `applicant_id`) are in the file as typed, with the reason given for a decision (the applicant reads it with the request in the app). Cases: `tests/auth/test_personal_export_linked_rows.py`.
 
 ### Own-edit audit
 
@@ -60,6 +80,7 @@ Keep this file current in the PR that changes the behaviour.
 
 ### Tokens and privileged MFA
 
+- **Signing keys (#2919):** `signed_jwt.sign`/`verify` are the only PyJWT calls for `SECRET_KEY` tokens. `verify` accepts today's form (which `sign` still issues) and the new form: `kid`, `iss` (bound to the environment) and `aud` (`barrels:access` for account sessions, `barrels:app:<key>` per app, `barrels:subscription`, `barrels:password-reset`), all checked when any is present. `SECRET_KEY` signs; `AUTH_PREVIOUS_SECRET_KEYS` also verifies. Rotation: `docs/operations/secret-rotation.md` section 1. Tests `test_token_key_rotation.py`.
 - **Tokens:** PyJWT only. Mint access tokens via `sessions.issue_access_token_for_user`, verify via `utils.decode_access_token`. App-scoped tokens carry an `app` claim: `get_current_user` must refuse them and app routes use `app_user(key)`/`optional_app_user(key)`. Only a non-app-scoped account session may start a handoff; redeem needs the app's `client_secret`, or for a `public_client` app (ADR-0086) the PKCE `code_verifier` and the registered `redirect_uri`; `browser.get_cookie_user` refuses app-scoped sessions. `CurrentUser` and the cookie path (`get_cookie_user`) accept an account session (not a staff app's own) only within `FRESH_LOGIN_SECONDS` of its `signed_in_at` (`require_fresh_staff_session`, 403 `fresh_login_required`, #3842); tests `test_staff_route_fresh_sign_in.py`.
 - **Privileged MFA:** `AUTH_PRIVILEGED_MFA_MODE` resolves to `enforce` outside local; see the doc. **Ended employment** ends every role assignment in the organisation where it ended (`policy.assignment_in_effect_clause` matches the employment record to each assignment's organisation; every scope incl. SELF; a deactivated account loses all except the SELF-scope `staff` role), except the SELF-scope `staff` role and `account-member`, which stays only while the account is active (#2361).
 
@@ -77,7 +98,7 @@ Keep this file current in the PR that changes the behaviour.
 
 ### Lock order
 
-- **Lock order (#3357, #3364):** every auth path locks the account row first, then credential rows, then session rows (`revoke_access_material`, passkey ceremonies, `rotate_session`, `second_step_recovery`). Never lock a session before its account. Tests `tests/auth/test_auth_lock_order.py`.
+- **Lock order (#3357, #3364):** every auth path locks the account row first, then credential rows, then session rows (`revoke_access_material`, passkey ceremonies, `rotate_session`, `second_step_recovery`). Never lock a session before its account. Spending a challenge or an emailed code locks its account first (`modern_service.lock_challenge_account`). Tests `tests/auth/test_auth_lock_order.py`.
 
 ### Continue link and newsletter
 
@@ -91,3 +112,7 @@ Keep this file current in the PR that changes the behaviour.
 
 - **Google and handoff audit (#3139):** `google_finish` (account and app) writes `google_sign_in`, and the app handoff redeem writes `handoff_sign_in` (session id, app, no secrets); a refusal for a known account writes `sign_in_failed` through `audit_events.RefusedSignInAudit`, none before an account is named.
 - **Console grant and end date (#3628):** `create_user_role_assignment` caps a console role's `effective_to` at midnight Grenada time after the person's scheduled `EmploymentRecord.end_date` (open-ended or later expiry only), on create and on update, and writes an `audit_entry` action `CAP_TO_END_DATE` (old value the requested expiry), because the daily job ends roles with no actor or step-up. Tests `tests/auth/test_console_grant_end_date_cap.py`.
+
+## Leaked-password check (#2842)
+
+`breached_passwords.refuse_if_breached(password, session=...)` ends the session's transaction just before it asks the outside service (only when the check is on), so a caller calls it before its first write and, if it locked something first (`password_add`), locks and reads that again after the call. Any decision read before it is old after it: re-read under the lock. A refusal keeps the order of errors and spends no link, code or attempt. Test: `tests/auth/test_breach_check_transaction.py`.

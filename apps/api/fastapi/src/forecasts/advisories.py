@@ -10,6 +10,7 @@ applied at the time, without a live join. The snapshot is JSON in the
 import json
 import logging
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Literal, cast, get_args
 from uuid import UUID
 
@@ -17,7 +18,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources, published_products
-from src.advisory_snapshot import ITEM_LIMIT, is_all_clear
+from src.advisory_snapshot import (
+    COLOUR_RANK,
+    ITEM_LIMIT,
+    SIZE_LIMIT,
+    is_all_clear,
+    most_needed_first,
+    order,
+)
+from src.advisory_snapshot import item_time as _moment
 from src.sectors import SECTORS_PARAMETER, parse_sectors
 from src.utils.timezones import GRENADA
 
@@ -38,7 +47,6 @@ BULLETIN_TITLES = {
 }
 # Colour names follow CAP `awareness_level`; bulletins say "Amber".
 COLOURS = {"green", "yellow", "orange", "red"}
-COLOUR_RANK = {"red": 0, "orange": 1, "yellow": 2, "green": 3, "": 4}
 NOTICE_TYPES: tuple[str, ...] = get_args(BulletinNoticeType)
 # CAP certainty/severity mapped onto the IBF matrix axes. The colour a source
 # declares is authoritative; the mapping only positions the matrix mark.
@@ -54,16 +62,42 @@ IMPACT_FROM_SEVERITY = {
     "Severe": "Severe",
     "Extreme": "Severe",
 }
+# Every free text in an item has a bound. Advice and areas shorten further, down
+# to the floor, when the whole would not fit (`_document`).
 TEXT_LIMIT = 400
+TEXT_FLOOR = 100
+AREAS_LIMIT = 200
+TITLE_LIMIT = 100
+WORD_LIMIT = 40
+STORED_LIMITS = {
+    "title": TITLE_LIMIT,
+    "areas": AREAS_LIMIT,
+    **dict.fromkeys(
+        (
+            "product",
+            "likelihood",
+            "impact",
+            "validFrom",
+            "validTo",
+            "issuedAt",
+            "noticeType",
+        ),
+        WORD_LIMIT,
+    ),
+}
 
 
-def _clip(text: str | None) -> str:
+def _clip(text: str | None, limit: int = TEXT_LIMIT) -> str:
     value = " ".join((text or "").split())
-    return value if len(value) <= TEXT_LIMIT else f"{value[: TEXT_LIMIT - 1]}…"
+    return value if len(value) <= limit else f"{value[: limit - 1]}…"
 
 
 def _iso(value: datetime | None) -> str:
-    return value.astimezone(UTC).isoformat() if value else ""
+    """In UTC. CAP keeps its times in UTC without a zone, so one without is UTC."""
+    if value is None:
+        return ""
+    known = value if value.tzinfo else value.replace(tzinfo=UTC)
+    return known.astimezone(UTC).isoformat()
 
 
 def _colour(value: str) -> str:
@@ -71,9 +105,24 @@ def _colour(value: str) -> str:
     return colour if colour in COLOURS else ""
 
 
-async def _cap_items(session: AsyncSession) -> list[dict[str, str]]:
+def _stored(item: dict[str, str]) -> dict[str, str]:
+    """The item as a snapshot keeps it. Only there: other readers get the full words."""
+    return item | {
+        key: _clip(item[key], limit)
+        for key, limit in STORED_LIMITS.items()
+        if key in item
+    }
+
+
+async def _cap_items(
+    session: AsyncSession,
+    now: datetime,
+    until: datetime | None = None,
+) -> tuple[list[dict[str, str]], bool]:
+    """The warnings in force, and whether these are all of them."""
     items = []
-    for alert in await advisory_sources.active_warnings(session):
+    found = await advisory_sources.active_warnings(session, now, until)
+    for alert in found.warnings:
         awareness = alert.parameters.get("awareness_level", "").split(";")
         product = alert.parameters.get("GMS:product") or "Alert"
         items.append(
@@ -90,17 +139,29 @@ async def _cap_items(session: AsyncSession) -> list[dict[str, str]]:
                 "validTo": _iso(alert.expires),
                 "reference": f"CAP {alert.identifier}",
                 "identifier": alert.identifier,
+                "areas": ", ".join(alert.areas),
+                "issuedAt": _iso(alert.sent),
                 "sectors": ",".join(
                     parse_sectors(alert.parameters.get(SECTORS_PARAMETER))
                 ),
             }
         )
-    return items
+    return items, found.complete
 
 
-async def _bulletin_items(session: AsyncSession) -> list[dict[str, str]]:
+async def _bulletin_items(
+    session: AsyncSession, now: datetime, at: datetime | None = None
+) -> tuple[list[dict[str, str]], bool]:
+    """The bulletins in force now and, for a product issued later, at its issue.
+
+    One read judges every time, so a bulletin replaced meanwhile is never missed by
+    both. One published since ``now`` is judged by a clock taken after the read.
+    """
     items = []
-    for product in await published_products.list_current(session):
+    also_at = [at] if at and at > now else []
+    for product in await published_products.list_current(
+        session, now=now, also_at=also_at, at_the_read=True
+    ):
         if product.kind not in BULLETIN_TITLES:
             continue
         values = product.values
@@ -111,36 +172,48 @@ async def _bulletin_items(session: AsyncSession) -> list[dict[str, str]]:
                 "title": title,
                 "product": "Bulletin",
                 "colour": _colour(values.get("level", "")),
-                "likelihood": values.get("likelihood", ""),
-                "impact": values.get("impact", ""),
+                "likelihood": values.get("likelihood", "").strip(),
+                "impact": values.get("impact", "").strip(),
                 "impacts": _clip(values.get("impacts")),
                 "response": _clip(values.get("response")),
-                "validFrom": values.get("validFrom", ""),
-                "validTo": values.get("validTo", ""),
+                "validFrom": values.get("validFrom", "").strip(),
+                "validTo": values.get("validTo", "").strip(),
                 "reference": f"GMS {title} bulletin r{product.revision}",
                 "productId": str(product.id),
+                "areas": values.get("area", "").strip(),
+                "issuedAt": values.get("issuedAt", "").strip(),
                 "sectors": ",".join(parse_sectors(values.get("sectors"))),
                 "noticeType": values.get("notice", "").strip(),
             }
         )
-    return items
+    return items, True
 
 
 async def snapshot(
-    cap_session: AsyncSession | None, weather_session: AsyncSession | None
+    cap_session: AsyncSession | None,
+    weather_session: AsyncSession | None,
+    at: datetime | None = None,
 ) -> str:
-    """JSON summary; `complete` is false when a source could not be read."""
+    """JSON summary; `complete` is false when a source could not be read in full.
+
+    One moment decides what is in force, is stored as the time of capture and is the
+    time the sheets print. What ends before the issue at ``at`` is kept with its
+    period: the product can be public from now on.
+    """
+    now = datetime.now(UTC)
     items: list[dict[str, str]] = []
     complete = True
     for loader, session in (
-        (_cap_items, cap_session),
-        (_bulletin_items, weather_session),
+        (partial(_cap_items, now=now), cap_session),
+        (partial(_bulletin_items, now=now, at=at), weather_session),
     ):
         if session is None:
             complete = False
             continue
         try:
-            items.extend(await loader(session))
+            found, all_read = await loader(session)
+            items.extend(found)
+            complete = complete and all_read
         except SQLAlchemyError, OSError, TimeoutError:
             logger.warning("Advisory source unavailable for forecast snapshot")
             complete = False
@@ -149,30 +222,72 @@ async def snapshot(
             # session for `session.begin()` (write_product).
             if session.in_transaction():
                 await session.rollback()
-    items.sort(key=lambda item: COLOUR_RANK[item["colour"]])
+    items.sort(key=order)
     # All clear bulletins are recorded as information and never take one of
     # the advisory places.
     in_force = [item for item in items if not is_all_clear(item)]
-    all_clear = [item for item in items if is_all_clear(item)]
-    return json.dumps(
-        {
-            "capturedAt": datetime.now(UTC).isoformat(),
-            "complete": complete,
-            "items": in_force[:ITEM_LIMIT] + all_clear[:ITEM_LIMIT],
-        },
-        ensure_ascii=False,
-    )
+    all_clear = [item for item in items if is_all_clear(item) and _began(item, now)]
+    return _document(in_force, all_clear, captured_at=now, complete=complete)
 
 
-def _moment(value: str) -> datetime | None:
-    """A stored time as an aware datetime. Bulletin times are Grenada local."""
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=GRENADA)
+def _document(
+    in_force: list[dict[str, str]],
+    all_clear: list[dict[str, str]],
+    *,
+    captured_at: datetime,
+    complete: bool,
+) -> str:
+    """The snapshot as one product value: at most SIZE_LIMIT characters.
+
+    It is measured as stored, so quotes and escapes count. Too long, the advice
+    and areas are shortened; then All Clear lines are dropped, and last of all
+    alerts, the least needed first (`most_needed_first`), which the sheet counts as
+    left out. What stays is listed the strongest first.
+    """
+    kept = [_stored(item) for item in most_needed_first(in_force)[:ITEM_LIMIT]]
+    # An All clear is one line on a sheet: its advice and areas are not printed.
+    cleared = [
+        _stored(item) | {"impacts": "", "response": "", "areas": ""}
+        for item in all_clear[:ITEM_LIMIT]
+    ]
+    limit = TEXT_LIMIT
+    while True:
+        omitted = len(in_force) - len(kept)
+        document = json.dumps(
+            {
+                "capturedAt": captured_at.isoformat(),
+                "complete": complete,
+                "items": sorted(kept, key=order) + cleared,
+                **({"omitted": omitted} if omitted else {}),
+            },
+            ensure_ascii=False,
+        )
+        if len(document) <= SIZE_LIMIT:
+            return document
+        if limit > TEXT_FLOOR:
+            limit -= 50
+            kept = [
+                item
+                | {
+                    "impacts": _clip(item["impacts"], limit),
+                    "response": _clip(item["response"], limit),
+                    "areas": _clip(item["areas"], min(limit, AREAS_LIMIT)),
+                }
+                for item in kept
+            ]
+        elif cleared:
+            cleared.pop()
+        else:
+            kept.pop()
+
+
+def _began(item: dict[str, str], instant: datetime) -> bool:
+    """An All clear only says that it is safe once it applies: the product can be public
+    before then. A start that cannot be read is not taken for one."""
+    if not item["validFrom"]:
+        return True
+    begins = _moment(item["validFrom"])
+    return begins is not None and begins <= instant
 
 
 def _applies(item: dict[str, str], start: datetime, end: datetime) -> bool:
@@ -199,14 +314,16 @@ async def sector_outlook(
     items: list[dict[str, str]] = []
     complete = True
     for loader, session in (
-        (_cap_items, cap_session),
-        (_bulletin_items, weather_session),
+        (partial(_cap_items, now=now, until=end), cap_session),
+        (partial(_bulletin_items, now=now), weather_session),
     ):
         if session is None:
             complete = False
             continue
         try:
-            items.extend(await loader(session))
+            found, all_read = await loader(session)
+            items.extend(found)
+            complete = complete and all_read
         except SQLAlchemyError, OSError, TimeoutError:
             logger.warning("Advisory source unavailable for the sector outlook")
             complete = False

@@ -19,15 +19,19 @@
     "./link-recognition": "./src/link-recognition.ts",
     "./sectors": "./src/sectors.ts",
     "./card-pictures": "./src/card-pictures.ts",
+    "./home-sections": "./src/home-sections.ts",
     "./weather-types": "./src/weather-types.ts",
-    "./warning-levels": "./src/warning-levels.ts"
+    "./warning-levels": "./src/warning-levels.ts",
+    "./warning-parts": "./src/warning-parts.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit",
     "lint": "biome lint .",
     "check": "biome check .",
     "check:fix": "biome check --write .",
-    "check:ci": "biome ci ."
+    "check:ci": "biome ci .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@barrelsgd/ui": "workspace:*",
@@ -41,11 +45,15 @@
   },
   "devDependencies": {
     "@barrelsgd/tsconfig": "workspace:*",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { noticeFromFlash } from "@/lib/notice";
 import { proxy } from "@/proxy";
 
 const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
@@ -42,6 +43,114 @@ describe("proxy", () => {
   });
 });
 
+describe("posts without a session cookie", () => {
+  const { host, origin } = request("/").nextUrl;
+  const otherOrigin = origin.replace("http:", "https:");
+
+  function post(path: string, headers: Record<string, string> = {}) {
+    return proxy(
+      new NextRequest(`${origin}/api/org/${path}`, {
+        method: "POST",
+        headers: {
+          host,
+          origin,
+          "content-type": "application/x-www-form-urlencoded",
+          ...headers,
+        },
+      })
+    );
+  }
+
+  describe.each([
+    ["incident", "/gaa"],
+    ["log-entry", "/gaa"],
+    ["incidents/inc_1/action", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/check", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/close", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/note", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/reopen", "/gaa/incidents/inc_1"],
+    ["log/entries/e_1/comment", "/gaa/log/entries/e_1"],
+    ["log/entries/e_1/follow-up", "/gaa/log/entries/e_1"],
+    ["log/olg_1/handovers", "/gaa/log/handovers"],
+    ["log/olg_1/airport", "/gaa/log/airports"],
+    ["handovers/h_1/acknowledge", "/gaa/log/handovers/h_1"],
+    ["handovers/h_1/take-back", "/gaa/log/handovers/h_1"],
+  ])("%s", (route, page) => {
+    const path = `gaa/${route}`;
+
+    it("sends a form through sign-in to its page", () => {
+      const response = post(`${path}?returnTo=/other`, {
+        referer: `${origin}/x`,
+      });
+      expect(response.status).toBe(303);
+      const location = new URL(response.headers.get("location") ?? "");
+      expect(location.origin).toBe(origin);
+      expect(location.pathname).toBe("/signin");
+      expect(location.searchParams.get("returnTo")).toBe(page);
+      const name = `ops_lost${page.replaceAll("/", ".")}`;
+      const flash = response.cookies.get(name);
+      expect(flash).toMatchObject({
+        httpOnly: true,
+        maxAge: 600,
+        path: "/",
+        sameSite: "lax",
+        value: "signed-out.post",
+      });
+      expect(noticeFromFlash(flash?.value)).toEqual({
+        good: false,
+        text: "Your session ended. This was not saved. Please enter it again.",
+      });
+      const cookies = `ops_session=abc; ${name}=${flash?.value}`;
+      const returned = proxy(request(page, cookies));
+      expect(returned.headers.get("set-cookie")).toContain(
+        `${name}=; Path=/; Max-Age=0`
+      );
+      expect(returned.headers.get("x-middleware-set-cookie")).toBeNull();
+    });
+
+    it("keeps JSON responses for JSON posts", async () => {
+      const response = post(path, { "content-type": "application/json" });
+      expect(response.status).toBe(401);
+      expect(response.cookies.getAll()).toEqual([]);
+      expect(await response.json()).toEqual({ error: "signed-out" });
+    });
+
+    it("refuses a cross-origin form before redirecting", () => {
+      const response = post(path, { origin: otherOrigin });
+      expect(response.status).toBe(403);
+      expect(response.cookies.getAll()).toEqual([]);
+      expect(response.headers.get("location")).toBeNull();
+    });
+  });
+
+  it("gives the lost post cookie a __Host- name in production", () => {
+    mode.nodeEnv = "production";
+    try {
+      const name = "__Host-ops_lost.gaa";
+      const cookie = post("gaa/incident").cookies.get(name);
+      expect(cookie).toMatchObject({ path: "/", secure: true });
+      const returned = proxy(
+        request("/gaa", `ops_session=abc; ${name}=signed-out.post`)
+      );
+      expect(returned.headers.get("set-cookie")).toContain(
+        `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`
+      );
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  });
+
+  it.each(["%2Fother/incidents/inc_1/note", "gaa/incidents/%2Fother/note"])(
+    "falls back to home for an invalid path %s",
+    (path) => {
+      const response = post(path, { referer: `${otherOrigin}/x` });
+      const location = new URL(response.headers.get("location") ?? "");
+      expect(location.searchParams.get("returnTo")).toBe("/");
+      expect(response.cookies.getAll()).toEqual([]);
+    }
+  );
+});
+
 describe("proxy content security policy", () => {
   it("sends no policy outside production", () => {
     const response = proxy(request("/", "ops_session=abc"));
@@ -56,7 +165,7 @@ describe("proxy content security policy", () => {
     try {
       const policy = () =>
         proxy(request("/", "ops_session=abc")).headers.get(
-          "content-security-policy-report-only"
+          "content-security-policy"
         ) ?? "";
       const a = policy();
       const b = policy();
@@ -68,6 +177,72 @@ describe("proxy content security policy", () => {
       expect(scriptSrc).not.toContain("unsafe-inline");
     } finally {
       mode.nodeEnv = "test";
+    }
+  });
+
+  it.each(["/signin?returnTo=%2Fgaa&_rsc=abc12", "/auth/start?_rsc=abc12"])(
+    "answers a client fetch of %s without a cross-origin redirect",
+    (path) => {
+      const response = proxy(request(path));
+      expect(response.status).toBe(204);
+      expect(response.headers.get("location")).toBeNull();
+    }
+  );
+});
+
+describe("the incident notice", () => {
+  const cookies = "ops_session=abc; ops_flash=ok.check";
+
+  it("expires the notice on the incident path after the first render", () => {
+    const response = proxy(request("/gaa/incidents/inc_1", cookies));
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/incidents/inc_1; Max-Age=0"
+    );
+    expect(response.headers.get("x-middleware-set-cookie")).toBeNull();
+  });
+
+  it("leaves other paths and unsafe cookie paths alone", () => {
+    for (const path of ["/gaa/incidents", "/gaa/incidents/inc_1;Domain=x"]) {
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
+  });
+});
+
+describe("the safety notice", () => {
+  it.each(["/gaa/safety", "/gaa/safety/new", "/gaa/safety/safety/cas_1"])(
+    "is spent on %s as the page is served",
+    (path) => {
+      const cookies = "ops_session=abc; ops_flash=ok.issue-new";
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toContain(
+        `ops_flash=; Path=${path}; Max-Age=0`
+      );
+    }
+  );
+});
+
+describe("the handover notice", () => {
+  const cookies = "ops_session=abc; ops_flash=conflict.entry";
+
+  it("is spent as the handover list is served, so a reload has none", () => {
+    const response = proxy(request("/gaa/log/handovers", cookies));
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/log/handovers; Max-Age=0"
+    );
+  });
+
+  it("is spent on the page of the logs' airports too", () => {
+    const response = proxy(request("/gaa/log/airports", cookies));
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/log/airports; Max-Age=0"
+    );
+  });
+
+  it("is left alone on other pages", () => {
+    for (const path of ["/gaa/log", "/a;Domain=x/log/handovers"]) {
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toBeNull();
     }
   });
 });

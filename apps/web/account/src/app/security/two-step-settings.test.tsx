@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmItsYouAction } from "@/app/delete-account/actions";
 import {
@@ -165,6 +171,76 @@ describe("TwoStepSettings", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    { name: "Turn off", confirm: "Turn off two-step verification" },
+    { name: "Re-generate", confirm: "Create new codes" },
+  ])(
+    "$name: the Confirm it's you box is a form of its own",
+    async ({ confirm, name }) => {
+      const ask = { status: "confirm" as const, message: "Confirm it's you." };
+      vi.mocked(disableMfa).mockResolvedValue(ask);
+      vi.mocked(replaceRecoveryCodes).mockResolvedValue(ask);
+      render(<TwoStepSettings enabled recoveryCodesRemaining={8} />);
+
+      fireEvent.click(screen.getByRole("button", { name }));
+      fireEvent.click(await screen.findByRole("button", { name: confirm }));
+      const password = await screen.findByLabelText("Account password");
+
+      // The box stands beside the dialog's form.
+      expect(document.querySelector("form form")).toBeNull();
+      expect(password.closest("form")).toHaveAttribute("method", "post");
+    }
+  );
+
+  it("sends the change again only after Confirm it's you is accepted", async () => {
+    let accept: (result: { ok: true }) => void = () => undefined;
+    vi.mocked(disableMfa)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockResolvedValueOnce(ok({ enabled: false }));
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        accept = resolve;
+      })
+    );
+    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Turn off two-step verification" })
+    );
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    typeInto("Account password", "secret-password");
+    typeInto("Authenticator code", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    await waitFor(() => expect(confirmItsYouAction).toHaveBeenCalledOnce());
+    expect(disableMfa).toHaveBeenCalledOnce();
+    accept({ ok: true });
+    expect(
+      await screen.findByRole("button", { name: "Set up" })
+    ).toBeInTheDocument();
+    expect(disableMfa).toHaveBeenCalledTimes(2);
+  });
+
+  it("says so when the change fails after Confirm it's you", async () => {
+    vi.mocked(disableMfa)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
+    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Turn off two-step verification" })
+    );
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    typeInto("Account password", "secret-password");
+    typeInto("Authenticator code", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That did not work. Try again in a moment."
+    );
+    expect(disableMfa).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
+  });
+
   it("lets a lost authenticator turn two-step off with password and recovery code", async () => {
     vi.mocked(disableMfaWithRecoveryCode).mockResolvedValue(
       ok({ enabled: false })
@@ -278,6 +354,379 @@ it("blocks new enrolment until secure storage is configured", () => {
 it("explains the privileged access consequence of turning MFA off", () => {
   render(<TwoStepSettings enabled privileged recoveryCodesRemaining={8} />);
   expect(screen.getByText(PRIVILEGED_DISABLE_WARNING)).toBeInTheDocument();
+});
+
+const CONFIRM = { status: "confirm" as const, message: "Confirm first." };
+const REFUSED = { status: "error" as const, message: "That did not work." };
+const OLD_CODES_UNSURE = "Your old codes may no longer work.";
+const TURN_OFF = "Turn off two-step verification";
+const NEW_CODES = "Create new codes";
+
+function press(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+function confirmBox() {
+  return screen.queryByRole("region", { name: "Confirm it's you" });
+}
+
+async function acceptBox() {
+  await screen.findByRole("region", { name: "Confirm it's you" });
+  typeInto("Account password", "secret-password");
+  typeInto("Authenticator code", "123456");
+  press("Confirm it's you");
+}
+
+function hold<T>() {
+  let answer: (value: T) => void = () => undefined;
+  const held = new Promise<T>((resolve) => {
+    answer = resolve;
+  });
+  return { answer, held };
+}
+
+describe("one change at a time", () => {
+  let leavePage: () => void = () => undefined;
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
+    leavePage = render(
+      <TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />
+    ).unmount;
+  });
+
+  it("a check that is accepted after the person left the page makes no codes", async () => {
+    const { answer, held } = hold<{ ok: true }>();
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(held);
+    vi.mocked(replaceRecoveryCodes).mockResolvedValue(CONFIRM);
+    press("Re-generate");
+    press(NEW_CODES);
+    await acceptBox();
+    expect(confirmItsYouAction).toHaveBeenCalledOnce();
+    leavePage();
+    await act(async () => {
+      answer({ ok: true });
+      await held;
+    });
+    expect(replaceRecoveryCodes).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["is refused", () => Promise.resolve(REFUSED)],
+    ["fails", () => Promise.reject(new Error("offline"))],
+  ])(
+    "says on the page that new codes are unsure when the call %s after closing",
+    async (_how, end) => {
+      const { answer, held } = hold<null>();
+      vi.mocked(replaceRecoveryCodes)
+        .mockImplementationOnce(() => held.then(end))
+        .mockResolvedValueOnce(ok({ codes: ["CODE-ONE"] }));
+      press("Re-generate");
+      press(NEW_CODES);
+      press("Close");
+      answer(null);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Your old codes may no longer work."
+      );
+      press("Re-generate");
+      press(NEW_CODES);
+      expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+      press("I've saved my codes");
+      await waitFor(() => expect(screen.queryByText("CODE-ONE")).toBeNull());
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
+  );
+
+  it("a turn-off closed at Confirm it's you never runs from the codes dialog", async () => {
+    vi.mocked(disableMfa).mockResolvedValue(CONFIRM);
+    vi.mocked(replaceRecoveryCodes)
+      .mockResolvedValueOnce(CONFIRM)
+      .mockResolvedValueOnce(ok({ codes: ["CODE-ONE"] }));
+    press("Turn off");
+    press(TURN_OFF);
+    await waitFor(() => expect(confirmBox()).toBeVisible());
+    press("Close");
+    press("Re-generate");
+    expect(confirmBox()).toBeNull();
+    press(NEW_CODES);
+    await acceptBox();
+    expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+    expect(disableMfa).toHaveBeenCalledOnce();
+    expect(replaceRecoveryCodes).toHaveBeenCalledTimes(2);
+  });
+
+  it("new codes closed at Confirm it's you are never made from the turn-off dialog", async () => {
+    vi.mocked(replaceRecoveryCodes).mockResolvedValue(CONFIRM);
+    vi.mocked(disableMfa)
+      .mockResolvedValueOnce(CONFIRM)
+      .mockResolvedValueOnce(ok({ enabled: false }));
+    press("Re-generate");
+    press(NEW_CODES);
+    await waitFor(() => expect(confirmBox()).toBeVisible());
+    press("Close");
+    press("Turn off");
+    expect(confirmBox()).toBeNull();
+    press(TURN_OFF);
+    await acceptBox();
+    expect(
+      await screen.findByRole("button", { name: "Set up" })
+    ).toBeInTheDocument();
+    expect(replaceRecoveryCodes).toHaveBeenCalledOnce();
+    expect(disableMfa).toHaveBeenCalledTimes(2);
+  });
+
+  it("a request that is refused after its dialog closed asks nothing", async () => {
+    const { answer, held } = hold<typeof CONFIRM>();
+    vi.mocked(disableMfa).mockReturnValueOnce(held);
+    press("Turn off");
+    press(TURN_OFF);
+    press("Close");
+    press("Re-generate");
+    answer(CONFIRM);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: NEW_CODES })).toBeEnabled()
+    );
+    expect(confirmBox()).toBeNull();
+  });
+
+  it("a failure after its dialog closed does not show in the other one", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    vi.mocked(disableMfa).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    press("Turn off");
+    press(TURN_OFF);
+    press("Close");
+    press("Re-generate");
+    expect(screen.getByRole("button", { name: "Working…" })).toBeDisabled();
+    fail(new Error("offline"));
+    expect(
+      await screen.findByRole("button", { name: NEW_CODES })
+    ).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    press("Close");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Reload this page and check."
+    );
+  });
+
+  it.each([
+    ["is refused", () => Promise.resolve(REFUSED)],
+    ["fails", () => Promise.reject(new Error("offline"))],
+  ])(
+    "says in the dialog and then on the page that old codes are unsure when the call %s",
+    async (_how, end) => {
+      vi.mocked(replaceRecoveryCodes).mockImplementationOnce(end);
+      press("Re-generate");
+      press(NEW_CODES);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "That did not work"
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(OLD_CODES_UNSURE);
+      press("Close");
+      await waitFor(() =>
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "We could not confirm your new recovery codes."
+        )
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(OLD_CODES_UNSURE);
+    }
+  );
+
+  it("a check that is accepted after its dialog closed runs nothing", async () => {
+    const { answer, held } = hold<{ ok: true }>();
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(held);
+    vi.mocked(disableMfa).mockResolvedValue(CONFIRM);
+    vi.mocked(replaceRecoveryCodes).mockResolvedValue(CONFIRM);
+    press("Turn off");
+    press(TURN_OFF);
+    await acceptBox();
+    press("Close");
+    press("Re-generate");
+    press(NEW_CODES);
+    await waitFor(() => expect(confirmBox()).toBeVisible());
+    answer({ ok: true });
+    await held;
+    expect(confirmBox()).toBeVisible();
+    expect(disableMfa).toHaveBeenCalledOnce();
+    expect(replaceRecoveryCodes).toHaveBeenCalledOnce();
+  });
+
+  it("the turn-off with a recovery code leaves no box behind", async () => {
+    vi.mocked(disableMfa).mockResolvedValue(CONFIRM);
+    vi.mocked(disableMfaWithRecoveryCode).mockResolvedValue(
+      ok({ enabled: false })
+    );
+    press("Turn off");
+    press(TURN_OFF);
+    await waitFor(() => expect(confirmBox()).toBeVisible());
+    press("Lost your authenticator?");
+    typeInto("Account password", "secret-password");
+    typeInto("Recovery code", "RECOVERY-1");
+    press(TURN_OFF);
+    expect(
+      await screen.findByRole("button", { name: "Set up" })
+    ).toBeInTheDocument();
+    expect(confirmBox()).toBeNull();
+    expect(disableMfa).toHaveBeenCalledOnce();
+  });
+
+  it("locks its button while the box is open and while the change runs", async () => {
+    const { answer, held } = hold<{
+      status: "ok";
+      value: { codes: string[] };
+    }>();
+    vi.mocked(replaceRecoveryCodes)
+      .mockResolvedValueOnce(CONFIRM)
+      .mockReturnValueOnce(held);
+    press("Re-generate");
+    press(NEW_CODES);
+    await waitFor(() => expect(confirmBox()).toHaveFocus());
+    expect(screen.getByRole("button", { name: NEW_CODES })).toBeDisabled();
+    await acceptBox();
+    expect(
+      await screen.findByRole("button", { name: "Working…" })
+    ).toBeDisabled();
+    answer(ok({ codes: ["CODE-ONE"] }));
+    expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+    expect(replaceRecoveryCodes).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers new codes that arrive after the dialog was closed, and leaves another form alone", async () => {
+    const { answer, held } = hold<{
+      status: "ok";
+      value: { codes: string[] };
+    }>();
+    vi.mocked(replaceRecoveryCodes).mockReturnValueOnce(held);
+    press("Re-generate");
+    press(NEW_CODES);
+    press("Close");
+    press("Turn off");
+    press("Lost your authenticator?");
+    typeInto("Recovery code", "RECOVERY-1");
+    await act(async () => {
+      answer(ok({ codes: ["CODE-ONE"] }));
+      await held;
+    });
+    expect(screen.getByLabelText("Recovery code")).toHaveValue("RECOVERY-1");
+    expect(screen.queryByText("CODE-ONE")).toBeNull();
+    press("Close");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Your old codes no longer work. Open and save the new ones before you leave or reload this page."
+    );
+    expect(screen.queryByText("CODE-ONE")).toBeNull();
+    press("Show new codes");
+    expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+    press("I've saved my codes");
+    expect(
+      await screen.findByRole("button", { name: "Re-generate" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("makes one set of codes when the same dialog is reopened before the answer", async () => {
+    const { answer, held } = hold<{
+      status: "ok";
+      value: { codes: string[] };
+    }>();
+    vi.mocked(replaceRecoveryCodes).mockReturnValueOnce(held);
+    press("Re-generate");
+    press(NEW_CODES);
+    press("Close");
+    press("Re-generate");
+    expect(screen.getByRole("button", { name: "Working…" })).toBeDisabled();
+    answer(ok({ codes: ["CODE-ONE"] }));
+    expect(
+      await screen.findByRole("button", { name: "Show new codes" })
+    ).toBeEnabled();
+    expect(screen.queryByText("CODE-ONE")).toBeNull();
+    expect(screen.queryByRole("button", { name: NEW_CODES })).toBeNull();
+    press("Close");
+    press("Show new codes");
+    expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+    expect(replaceRecoveryCodes).toHaveBeenCalledOnce();
+  });
+
+  it("locks waiting codes while another change runs", async () => {
+    const codes = hold<{ status: "ok"; value: { codes: string[] } }>();
+    const off = hold<typeof REFUSED>();
+    vi.mocked(replaceRecoveryCodes).mockReturnValueOnce(codes.held);
+    vi.mocked(disableMfa).mockReturnValueOnce(off.held);
+    press("Re-generate");
+    press(NEW_CODES);
+    press("Close");
+    codes.answer(ok({ codes: ["CODE-ONE"] }));
+    await screen.findByRole("button", { name: "Show new codes" });
+    press("Turn off");
+    press(TURN_OFF);
+    press("Close");
+    expect(
+      await screen.findByRole("button", { name: "Show new codes" })
+    ).toBeDisabled();
+    off.answer(REFUSED);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Show new codes" })
+      ).toBeEnabled()
+    );
+  });
+
+  it("keeps the doubt about a turn-off when a lost answer is followed by a refusal", async () => {
+    vi.mocked(disableMfa)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(REFUSED);
+    press("Turn off");
+    press(TURN_OFF);
+    await screen.findByRole("alert");
+    press(TURN_OFF);
+    await waitFor(() => expect(disableMfa).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: TURN_OFF })).toBeEnabled()
+    );
+    press("Close");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Reload this page and check."
+      )
+    );
+  });
+
+  it("stays open while the turn-off with a recovery code runs", async () => {
+    const { answer, held } = hold<typeof REFUSED>();
+    vi.mocked(disableMfaWithRecoveryCode).mockReturnValueOnce(held);
+    press("Turn off");
+    press("Lost your authenticator?");
+    typeInto("Account password", "secret-password");
+    typeInto("Recovery code", "RECOVERY-1");
+    press(TURN_OFF);
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText("Recovery code"), {
+      key: "Escape",
+    });
+    expect(screen.getByLabelText("Recovery code")).toHaveValue("RECOVERY-1");
+    answer(REFUSED);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That did not work"
+    );
+    expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
+  });
+});
+
+it("says so when the code for a lost authenticator cannot be sent", async () => {
+  vi.mocked(sendDisableCodeAction).mockRejectedValueOnce(new Error("offline"));
+  render(
+    <TwoStepSettings enabled hasPassword={false} recoveryCodesRemaining={8} />
+  );
+  press("Turn off");
+  press("Lost your authenticator?");
+  press("Email me a code");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Unable to send a code. Try again."
+  );
 });
 
 describe("recovery codes (#3083)", () => {

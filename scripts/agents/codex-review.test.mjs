@@ -23,6 +23,7 @@ import {
   codexDiagnosticStderr,
   collectReviewDiff,
   createReviewCodexHome,
+  DIFF_TOO_LARGE_STATUS,
   flag,
   pinHead,
   postBlockers,
@@ -300,7 +301,8 @@ test("the minimal permission profile denies host, temp, network and writes", () 
     pinnedRoot: "/run/user/1000/pin",
     toolchainRoot: "/opt/node",
   });
-  assert.ok(config.includes('model = "gpt-6-luna"'));
+  assert.ok(config.includes('model = "gpt-6.3-astra"'));
+  assert.ok(config.includes('model_reasoning_effort = "high"'));
   assert.ok(config.includes('default_permissions = "grenmet-review-readonly"'));
   assert.ok(!config.includes("sandbox_mode"));
   assert.ok(config.includes('":root" = "deny"'));
@@ -492,6 +494,7 @@ test("posting is blocked when the findings quote a vault path or a token", () =>
  */
 function fakeSpawn({
   codexStatus = 0,
+  commentStatus = 0,
   codexStderr = "",
   codexError,
   diffStatus = 0,
@@ -564,6 +567,9 @@ function fakeSpawn({
       assert.match(options.input, HOST_COLLECTED_DIFF);
       assert.ok(options.input.includes("reviewable change"));
       return { status: codexStatus, stderr: codexStderr };
+    }
+    if (cmd === "gh" && args[1] === "comment") {
+      return { status: commentStatus, stdout: "", stderr: "" };
     }
     if (cmd === "gh" && args[1] === "view") {
       return { status: 0, stdout: `${prHead}\n` };
@@ -1061,4 +1067,68 @@ test("sandbox start failures and usage limits are named without payloads", () =>
   assert.ok(out.includes("sandbox unit failed to start"));
   assert.ok(out.includes("usage limit"));
   assert.ok(!out.includes("SECRET_VALUE"));
+});
+
+test("an oversize diff gives its own exit status; a failing git diff keeps status 1", () => {
+  const big = `diff --git a/a b/a\n${"+x\n".repeat(300_000)}`;
+  const oversize = fakeSpawn({ diffOutput: big });
+  const tooLarge = runQuiet([], { collect: gather(), spawn: oversize.spawn });
+  assert.equal(tooLarge.code, DIFF_TOO_LARGE_STATUS);
+  assert.notEqual(DIFF_TOO_LARGE_STATUS, 1);
+  assert.equal(named(oversize.calls, SYSTEMD_RUN).length, 0);
+
+  const failing = fakeSpawn({ diffStatus: 128, diffOutput: "" });
+  assert.equal(
+    runQuiet([], { collect: gather(), spawn: failing.spawn }).code,
+    1
+  );
+  assert.throws(
+    () =>
+      collectReviewDiff("/repo", INFO, () => ({
+        status: null,
+        error: Object.assign(new Error("spawnSync git ENOBUFS"), {
+          code: "ENOBUFS",
+        }),
+        stdout: "partial",
+      })),
+    { diffTooLarge: true }
+  );
+  assert.throws(
+    () => collectReviewDiff("/repo", INFO, () => ({ status: 1, stdout: "x" })),
+    (error) => !error.diffTooLarge
+  );
+});
+
+test("a reviewer process that exits with the oversize status is reported as a plain failure", () => {
+  const stub = fakeSpawn({ codexStatus: DIFF_TOO_LARGE_STATUS });
+  const result = runQuiet([], { collect: gather(), spawn: stub.spawn });
+  assert.equal(result.code, 1);
+  assert.notEqual(result.code, DIFF_TOO_LARGE_STATUS);
+  assert.ok(DIFF_TOO_LARGE_STATUS < 200 || DIFF_TOO_LARGE_STATUS > 245);
+});
+
+test("only the oversize path returns the oversize status; process statuses never do", () => {
+  const post = fakeSpawn({ commentStatus: DIFF_TOO_LARGE_STATUS });
+  const posted = runQuiet(["--post", "7"], {
+    collect: gather(),
+    spawn: post.spawn,
+  });
+  assert.equal(posted.code, 1);
+  assert.equal(existsSync(post.state.receiptPath), false);
+
+  const big = `diff --git a/a b/a\n${"+x\n".repeat(300_000)}`;
+  assert.equal(
+    runQuiet([], {
+      collect: gather(),
+      spawn: fakeSpawn({ diffOutput: big }).spawn,
+    }).code,
+    DIFF_TOO_LARGE_STATUS
+  );
+  assert.equal(
+    runQuiet([], {
+      collect: gather(),
+      spawn: fakeSpawn({ codexStatus: 3 }).spawn,
+    }).code,
+    3
+  );
 });

@@ -461,3 +461,77 @@ async def test_the_approvals_inbox_and_detail_read_treat_an_editor_as_an_author(
 
     detail = await get_alert(session=db_async, current_user=editor, alert_id=alert.id)
     assert set(detail.author_user_ids) == {author.id, editor.id}
+
+
+@pytest.mark.parametrize("allow", [True, False])
+async def test_the_detail_read_says_whether_authors_may_approve_their_own(
+    db_async: AsyncSession, allow: bool
+) -> None:
+    await _policy(db_async, allow=allow)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+
+    detail = await get_alert(session=db_async, current_user=author, alert_id=alert.id)
+
+    assert detail.self_approval_allowed is allow
+
+
+async def test_the_detail_read_follows_the_policy_of_today_not_of_the_submit(
+    db_async: AsyncSession,
+) -> None:
+    """The row keeps the policy at submit; approving reads today's, so this does too."""
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+    await _policy(db_async, allow=False)
+
+    detail = await get_alert(session=db_async, current_user=author, alert_id=alert.id)
+
+    assert detail.self_approval_allowed is False
+
+
+async def test_the_detail_read_refuses_self_approval_without_a_policy(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+    await db_async.delete(await db_async.get_one(ApprovalPolicy, "cap"))
+    await db_async.commit()
+
+    detail = await get_alert(session=db_async, current_user=author, alert_id=alert.id)
+
+    assert detail.self_approval_allowed is False
+
+
+async def test_submit_approve_publish_in_a_row_leave_three_audit_entries(
+    db_async: AsyncSession,
+) -> None:
+    """What the desk's "Approve and publish" does: three calls, three records."""
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+    await approve_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+    published, _ = await publish_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapPublishAction(),
+    )
+
+    actions = await db_async.scalars(
+        select(CapAuditEvent.action)
+        .where(
+            CapAuditEvent.alert_id == alert.id,
+            CapAuditEvent.action.in_({"submit", "approve", "publish"}),
+        )
+        .order_by(CapAuditEvent.created_at)
+    )
+    assert list(actions) == ["submit", "approve", "publish"]
+    assert published.self_approved is True
+    assert published.review_pending is True

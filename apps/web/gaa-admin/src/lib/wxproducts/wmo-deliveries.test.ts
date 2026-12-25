@@ -9,6 +9,9 @@ vi.mock("@/lib/auth-config", () => ({
   getSessionCookieName: () => "session",
 }));
 
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+
+import { reportError } from "@/lib/report-error";
 import { nth } from "@/test/nth";
 import { loadWmoDeliveries } from "./wmo-deliveries";
 
@@ -38,22 +41,34 @@ it("asks for 30 days of 78958 with the session cookie only", async () => {
     cache: "no-store",
     redirect: "error",
   });
-  expect(result?.days[0]?.expected).toBe(24);
+  expect(result.ok && result.data.days[0]?.expected).toBe(24);
 });
 
 it("gives one generic message for any 403, not a guess at the cause", async () => {
   mocks.fetch.mockResolvedValue(new Response("{}", { status: 403 }));
-  await expect(loadWmoDeliveries()).rejects.toThrow(
-    "Your account cannot view WMO deliveries."
-  );
+  expect(await loadWmoDeliveries()).toEqual({
+    message: "Your account cannot view WMO deliveries.",
+    ok: false,
+  });
+  expect(reportError).not.toHaveBeenCalled();
 });
 
 it("fails clearly when signed out, expired or the API is down", async () => {
+  const said = async () => {
+    const read = await loadWmoDeliveries();
+    return read.ok ? null : read.message;
+  };
   mocks.cookie.mockResolvedValue(null);
-  await expect(loadWmoDeliveries()).rejects.toThrow("Sign in");
+  expect(await said()).toBe("Sign in to view WMO deliveries.");
   mocks.cookie.mockResolvedValue("opaque-secret");
   mocks.fetch.mockResolvedValue(new Response("{}", { status: 401 }));
-  await expect(loadWmoDeliveries()).rejects.toThrow("Sign in again");
+  expect(await said()).toBe("Sign in again to view WMO deliveries.");
+  expect(reportError).not.toHaveBeenCalled();
   mocks.fetch.mockResolvedValue(new Response("{}", { status: 500 }));
-  await expect(loadWmoDeliveries()).rejects.toThrow("unavailable");
+  expect(await said()).toContain("unavailable");
+  mocks.fetch.mockRejectedValue(new Error("timed out"));
+  expect(await said()).toContain("unavailable");
+  mocks.fetch.mockResolvedValue(Response.json({ days: "none" }));
+  expect(await said()).toContain("unavailable");
+  expect(reportError).toHaveBeenCalledTimes(3);
 });

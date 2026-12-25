@@ -44,7 +44,7 @@ SAMPLES = 3
 
 _LIVE_ROWS = text(
     "SELECT observed_at, state::text AS state, body->>'notes' AS notes,"
-    " review_outcome, body"
+    " review_outcome, body, supersedes_id"
     " FROM register_observations WHERE station_id = :station AND kind = 'SYNOP'"
     " AND observed_at >= :start AND observed_at < :stop"
     " AND state NOT IN ('rejected', 'superseded')"
@@ -125,13 +125,13 @@ def refuse_unless_local_register(allow_non_local: bool) -> None:
 
 async def read_live(
     register: Any, start: datetime, stop: datetime
-) -> tuple[dict[datetime, daily_import.LiveRow], dict[datetime, dict[str, Any]]]:
+) -> tuple[dict[datetime, daily_import.LiveRow], dict[datetime, Any]]:
     """Live rows with start <= observed_at < stop, and every one's body."""
     result = await register.execute(
         _LIVE_ROWS, {"station": cl1_import.STATION_ID, "start": start, "stop": stop}
     )
     live: dict[datetime, daily_import.LiveRow] = {}
-    bodies: dict[datetime, dict[str, Any]] = {}
+    bodies: dict[datetime, Any] = {}
     for row in result.mappings():
         body = row["body"] or {}
         bodies[row["observed_at"]] = body
@@ -140,6 +140,7 @@ async def read_live(
             notes=row["notes"],
             review_outcome=row["review_outcome"],
             body=body,
+            supersedes_id=row["supersedes_id"],
         )
     return live, bodies
 
@@ -188,16 +189,28 @@ async def save(args: argparse.Namespace, plans: list[daily_import.Planned]) -> N
             if plan.action != "update" or plan.body is None:
                 continue
             when = f"{plan.observed_at:%Y-%m-%d %H:%M} UTC"
-            # The preview may be old: read the hour again and decide again.
-            fresh, _bodies = await read_live(
-                register, plan.observed_at, plan.observed_at + timedelta(hours=1)
+            # The preview may be old: read the hour again, hold it, and decide again.
+            row = await entries.lock_live_row(
+                register, cl1_import.STATION_ID, plan.observed_at, "SYNOP"
+            )
+            fresh = (
+                None
+                if row is None
+                else daily_import.LiveRow(
+                    state=row["state"],
+                    notes=cl1_import.notes_of(row["body"]),
+                    review_outcome=row["review_outcome"],
+                    body=row["body"] or {},
+                    supersedes_id=row["supersedes_id"],
+                )
             )
             again = daily_import.plan_hour(
                 daily_import.Planned(plan.observed_at, plan.rows, "skip"),
                 plan.wanted,
-                fresh.get(plan.observed_at),
+                fresh,
             )
             if again.action != "update" or again.body is None:
+                await register.rollback()
                 failed.append(f"{when}: changed since the preview ({again.reason})")
                 continue
             data = RegisterObservationCreate(
@@ -211,8 +224,10 @@ async def save(args: argparse.Namespace, plans: list[daily_import.Planned]) -> N
                     register=register, app_session=app_session, data=data, user=actor
                 )
             except AppException as exc:
+                await register.rollback()
                 failed.append(f"{when}: {exc.message}")
             except HTTPException as exc:
+                await register.rollback()
                 failed.append(f"{when}: {exc.detail}")
             else:
                 saved += 1
@@ -302,7 +317,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         rows = daily_import.read_daily(Path(args.csv).read_text(encoding="utf-8-sig"))
-    except (OSError, daily_import.DailyFormatError) as exc:
+    except (OSError, UnicodeDecodeError, daily_import.DailyFormatError) as exc:
         raise SystemExit(f"Cannot read {args.csv}: {exc}") from exc
     asyncio.run(run(args, rows))
 

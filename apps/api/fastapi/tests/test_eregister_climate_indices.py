@@ -257,6 +257,7 @@ async def test_year_route(register_db):
         state="draft",
         s3_max_temp="325",
         s3_rainfall_24h="0030",
+        notes=public_tests.IMPORTED,  # an imported draft counts, pending
     )
     # 00 UTC is 8 PM the day before in Grenada: it counts on its UTC date.
     await put(
@@ -490,7 +491,14 @@ async def test_years_keep_provisional_and_rx5day_per_year(register_db):
         (datetime(2023, 6, 1, 12, tzinfo=UTC), "accepted"),
         (datetime(2025, 1, 1, 12, tzinfo=UTC), "accepted"),
     ):
-        await public_tests.put(register_db, day, state=state, s3_rainfall_24h="0100")
+        # The 2024 draft is an imported one: a keyed draft does not count.
+        await public_tests.put(
+            register_db,
+            day,
+            state=state,
+            s3_rainfall_24h="0100",
+            notes=public_tests.IMPORTED,
+        )
     years = await climate_public.climate_years(datetime(2026, 1, 1, tzinfo=UTC))
     assert [(y.year, y.provisional) for y in years] == [
         (2023, False),
@@ -786,3 +794,152 @@ async def test_year_route_carries_a_spell_and_marks_the_year_to_date(register_db
 
 def test_one_temperature_reading_makes_a_day():
     assert climate_public.day_temperatures([30.0], []) == (30.0, None)
+
+
+# --- an hour counts once it is approved (#3041) -------------------------------
+
+WHEN = datetime(2026, 3, 5, 12, tzinfo=UTC)
+SPAN = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 4, 1, tzinfo=UTC))
+
+
+async def rows_of(session):
+    records = await climate_public._rows(session, *SPAN)
+    return [(r["s3_max_temp"], r["pending"]) for r in records]
+
+
+async def test_a_keyed_draft_does_not_count_and_an_imported_one_stays_pending(
+    register_db,
+):
+    s = register_db
+    await public_tests.keep(s, WHEN, state="accepted", s3_max_temp="310")
+    await public_tests.keep(
+        s, WHEN + timedelta(hours=1), state="draft", s3_max_temp="400"
+    )
+    await public_tests.keep(
+        s, WHEN + timedelta(hours=2), state="qc_pending", s3_max_temp="401"
+    )
+    assert await rows_of(s) == [("310", False)]
+    now = datetime(2026, 6, 1, tzinfo=UTC)
+    year = await climate_public.climate_year(s, 2026, now)
+    assert year is not None
+    assert (year.annual.tx_days, year.provisional) == (1, False)
+    await public_tests.keep(
+        s,
+        WHEN + timedelta(hours=3),
+        state="draft",
+        s3_max_temp="320",
+        notes=public_tests.IMPORTED,
+    )
+    assert await rows_of(s) == [("310", False), ("320", True)]
+    year = await climate_public.climate_year(s, 2026, now)
+    assert year is not None
+    assert year.provisional is True
+
+
+async def test_a_keyed_draft_counts_once_it_is_accepted(register_db):
+    s = register_db
+    draft = await public_tests.keep(s, WHEN, state="draft", s3_max_temp="400")
+    assert await rows_of(s) == []
+    await public_tests.set_state(s, draft, "accepted")
+    assert await rows_of(s) == [("400", False)]
+
+
+async def test_a_waiting_correction_leaves_the_approved_version(register_db):
+    s = register_db
+    original = await public_tests.keep(
+        s, WHEN, state="superseded", superseded_from="accepted", s3_max_temp="310"
+    )
+    correction = await public_tests.keep(
+        s,
+        WHEN,
+        state="draft",
+        supersedes=original,
+        created_minutes=5,
+        s3_max_temp="350",
+    )
+    assert await rows_of(s) == [("310", False)]
+    await public_tests.set_state(s, correction, "accepted")
+    assert await rows_of(s) == [("350", False)]
+
+
+async def test_a_rejected_correction_and_a_reopened_hour(register_db):
+    s = register_db
+    original = await public_tests.keep(s, WHEN, state="accepted", s3_max_temp="310")
+    await public_tests.keep(
+        s,
+        WHEN,
+        state="rejected",
+        supersedes=original,
+        created_minutes=5,
+        s3_max_temp="350",
+    )
+    assert await rows_of(s) == [("310", False)]
+    await public_tests.set_state(s, original, "qc_pending")
+    assert await rows_of(s) == []
+
+
+# --- a spell across New Year (#3041) --------------------------------------------
+
+
+@pytest.mark.usefixtures("own_session")
+@pytest.mark.parametrize(
+    ("waiting", "rain", "provisional"),
+    [
+        (date(2024, 12, 10), "0000", (True, True)),  # a day of the spell
+        (date(2024, 12, 9), "0050", (True, True)),  # the day that broke it
+        (date(2024, 12, 8), "0050", (True, False)),  # before it: 2024 only
+        (date(2026, 1, 1), "0050", (False, True)),  # ends the spell of 31 December
+        (date(2026, 1, 1), None, (False, False)),  # no rain total: decides nothing
+    ],
+)
+async def test_a_spell_across_new_year_is_provisional_with_its_days(
+    register_db, waiting, rain, provisional
+):
+    """Dry on 1 March 2024 and from 10 December 2024 to 5 January 2025."""
+    dry_days = {
+        date(2024, 3, 1),
+        *(date(2024, 12, 10) + timedelta(i) for i in range(27)),
+    }
+    at = datetime(2024, 1, 1, 12, tzinfo=UTC)
+    while at.date() <= date(2026, 1, 1):
+        if at.date() != waiting:
+            total = "0000" if at.date() in dry_days else "0050"
+            await public_tests.put(register_db, at, s3_rainfall_24h=total)
+        at += timedelta(days=1)
+    await public_tests.put(
+        register_db,
+        datetime(waiting.year, waiting.month, waiting.day, 12, tzinfo=UTC),
+        state="draft",
+        notes=public_tests.IMPORTED,
+        s3_max_temp="310",
+        **({"s3_rainfall_24h": rain} if rain else {}),
+    )
+    now = datetime(2026, 1, 2, tzinfo=UTC)
+    seen = []
+    for year in (2024, 2025):
+        summary = await climate_public.climate_year(register_db, year, now)
+        assert summary is not None
+        assert summary.annual.cdd is not None
+        seen.append(summary.provisional)
+    assert tuple(seen) == provisional
+    years = await climate_public.climate_years(now)
+    assert tuple(y.provisional for y in years[:2]) == provisional
+
+
+async def test_a_waiting_day_outside_an_incomplete_year_marks_nothing(register_db):
+    """Too few rain days: the year shows no spell, so its neighbours do not matter."""
+    s = register_db
+    for day in (date(2025, 12, 31), date(2026, 1, 1)):
+        at = datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
+        await public_tests.put(
+            s,
+            at,
+            state="accepted" if day.year == 2025 else "draft",
+            notes=public_tests.IMPORTED,
+            s3_rainfall_24h="0000",
+        )
+    summary = await climate_public.climate_year(
+        s, 2025, datetime(2026, 1, 2, tzinfo=UTC)
+    )
+    assert summary is not None
+    assert (summary.annual.cdd, summary.provisional) == (None, False)

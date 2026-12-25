@@ -16,6 +16,8 @@ export type Problem =
   | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "label-unknown" }
+  | { readonly kind: "label-old" }
+  | { readonly kind: "scan-too-old" }
   | { readonly kind: "not-on-shift" }
   | { readonly kind: "visit-open" }
   | { readonly kind: "visit-gone" }
@@ -28,6 +30,7 @@ export type Problem =
   | { readonly kind: "clock-wrong" }
   | { readonly kind: "shift-gone" }
   | { readonly kind: "report-invalid" }
+  | { readonly kind: "report-too-old" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
   | { readonly kind: "failed" };
@@ -177,7 +180,11 @@ export function problemMessage(problem: Problem): string {
     case "forbidden":
       return "This account cannot use Janitor yet. Ask your supervisor to give you access.";
     case "label-unknown":
-      return "That label was not recognised. Scan the label on the area again.";
+      return "That label was not recognised. Scan it again. If it still fails, ask your supervisor for a new label.";
+    case "label-old":
+      return "This is an old label or not an area label. Ask your supervisor for a new one.";
+    case "scan-too-old":
+      return "Check your phone's date and time, then scan again.";
     case "not-on-shift":
       return "This area is not on your shift now. Ask your supervisor if that looks wrong.";
     case "visit-open":
@@ -200,6 +207,8 @@ export function problemMessage(problem: Problem): string {
       return "Check your phone's date and time, then try again.";
     case "shift-gone":
       return "Refresh and check your shift. It may have changed.";
+    case "report-too-old":
+      return "Check your phone's date and time, then send again.";
     case "report-invalid":
       return "The report could not be sent. Check it and try again.";
     case "session-ended":

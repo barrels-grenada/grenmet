@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (content and data); Barrels maintains the code  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-22
 
 How each part of the GMS public weather site (`apps/web/gms`) works, moved out of
 `apps/web/gms/AGENTS.md` so agents load it only when they work on that part. The
@@ -31,7 +31,11 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
 
 - **FastAPI = weather data** (`AUTH_API_URL` + `AUTH_API_V1_STR`, no cookies):
   forecast, current conditions, the MBIA month summary behind Grenada in data
-  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), NASA POWER daily rainfall and solar for `/climate/historical` climate indices (TXx, TNn, Rx1day, R10mm, CDD, CWD, R20mm, PRCPTOT, SDII, Rx5day, TXge30, TXge35, TMm, grouped as Rain and Temperature with plain names from `src/lib/climate-metrics.ts`; per month and year, `src/lib/climate-indices.ts`, `components/pages/climate-indices.tsx`; a total or count short of days reads "(from N of M days)"; `components/pages/climate-yearly.tsx` draws server-rendered SVG charts for each index with two or more published years (bars from zero for rain and day counts, dots on a narrower labelled scale for temperatures), plus a table, so both work without scripts; figures are `Measure`s, missing years show as gaps and provisional and unfinished (year to date) years say so in words; `?year=` GET form, null shown as a dash, a withheld value as the word Incomplete with a note "not enough days reported: N of M" (ETCCDI missing-data rule, distinct from provisional), #992); `/climate/rainfall` (`src/lib/climate-daily.ts`, `ClimateDailyNasa`; satellite estimate, credited, never a GMS product, unavailable shown as such, #2425), published products (`src/lib/products.ts`,
+  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), climate indices
+  from the airport register for [historical weather data](#historical-weather-data),
+  NASA POWER daily rainfall and solar for `/climate/rainfall` (`src/lib/climate-daily.ts`,
+  `ClimateDailyNasa`, credited as a satellite estimate, with an unavailable notice
+  if the feed fails, #2425), published products (`src/lib/products.ts`,
   `src/lib/weather-snapshot.ts`); CAP alerts via `CAP_API_URL` (`src/lib/cap.ts`); OCHA event icons and their credit from `/api/cap/event-icons` (`src/lib/event-icons.ts`, empty while the `cap-oasis-event-terms` flag is off; `LiveAlertGroups` and the warning page draw them, #1308).
   Types/validators come from `@barrelsgd/api-client`; new data = new FastAPI
   public endpoint.
@@ -48,9 +52,43 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
   without hiding the other. An unavailable feed says so. It never falls back to
   sample figures, and alert pages never render an empty list as "no alerts in
   effect".
+- `PublishedProducts` groups empty categories under `emptyHeading` on
+  `/weather/issued` and `/alerts/bulletins`; `emptyNote` follows them, on the
+  alerts page the link to the warnings. On `/climate/historical`, a rain or
+  temperature table needs at least one monthly or annual figure. The table and
+  its cells both use `metricValue`. A zero counts.
 - Static reference data remains in `src/lib/forecast-data.ts` (tests and the
   outage layout only) and `src/lib/events.ts`; neither may reach a public page
   as a measurement or forecast.
+
+### Historical weather data
+
+`/climate/historical` reads monthly and annual indices for station 78958 through
+`src/lib/climate-indices.ts` (#992). The GET form accepts a four-digit `?year=`
+from 1900 through the current year in Grenada. Missing or invalid values default
+to the current year. The picker lists every year from the current year back to
+the earliest year returned, including years without readings. An earlier direct
+link stays selected and is read like any other year, because an import may have
+added it. Each view reads the selected year only; every answer carries the
+yearly series. While the series is unavailable or empty, the picker goes back to
+2015 and keeps any earlier selection. The server process remembers one answer per
+year for all visitors: a complete one for 15 minutes, one without the series for
+15 seconds, beside the earlier series if there is one. A failed read keeps the last
+good answer and is tried again after 15 seconds. An import shows after at most 15
+minutes. The read does not forward the visitor's address, so all visitors share one
+API limit.
+
+`components/pages/climate-indices.tsx` groups TXx, TNn, Rx1day, R10mm, CDD, CWD,
+R20mm, PRCPTOT, SDII, Rx5day, TXge30, TXge35 and TMm under Rain and Temperature
+using plain names from `src/lib/climate-metrics.ts`. A dash means no reading.
+Short totals and counts show “from N of M days”. Figures withheld under the
+ETCCDI missing-day rule read “Incomplete” with a note giving the days reported.
+Provisional and year-to-date labels appear separately.
+
+`components/pages/climate-yearly.tsx` renders SVG charts and a table without
+scripts. Each index needs two published years for a chart. Rain and day counts
+use bars from zero, temperatures use dots on a narrower labelled scale, and
+missing years appear as gaps. Figures use `Measure`.
 
 ## Routes
 
@@ -73,7 +111,7 @@ src/app/
                                    reports, quiz/[slug], explained/[slug]
                                    (outside (pages) on purpose: see 404s below)
   layout.tsx                     ← root layout: masthead, footer, tab bar
-  robots.ts, sitemap.ts          ← crawlers: all pages allowed; sitemap from lib/sitemap-paths.ts
+  robots.ts, sitemap.ts          ← crawler exclusions and sitemap from lib/sitemap-paths.ts
   api/                           ← health, search, data-request, satellite/[id],
                                    alerts (subscribe, push, rss, geojson),
                                    newsletter (subscribe, preferences)
@@ -127,8 +165,13 @@ src/app/
   `nav-sections.test.ts` fails if a built link has no route or a planned link is
   shadowed by one. Build the page, then drop `planned`.
   A built page whose product is not issued yet (its page says "Not yet available
-  from GMS") is marked `coming()` instead: it keeps its real route and shows a
-  "Coming" label in the menu, drawer, sitemap and section index (`isComing`).
+  from GMS") is marked `coming()` instead: it keeps its real route (`isComing`).
+  The helper name (`link`, `coming`, `planned`) is the only record of a page's
+  status, so a finished page moves by changing it to `link`. An unfinished page
+  is left out of the menu, the drawer, the section index pages and the footer
+  (`isUnfinishedPath`) and out of the HTML sitemap; no page announces it (owner,
+  23 Dec 2026). Its sentence (the fourth argument; no dates) says for the team
+  what it will hold. Site search and its address keep working.
   Moved or retired addresses go into `ROUTE_MOVES` (for example the product
   archive moves to `/weather/archive`, disaster management, construction, education
   and media move to `/about/…`, and `/alerts/marine`, `/alerts/advisories`,
@@ -136,7 +179,21 @@ src/app/
 - **Words for alerts:** the green-level products GMS issues
   are **GMS alerts**; yellow, orange and red notices are **warnings** (CAP).
   Each hazard page (`/alerts/bulletins/<hazard>`) shows both, with a
-  how-to-prepare link from `src/lib/hazard-pages.ts`. A page that leaves the
+  how-to-prepare link from `src/lib/hazard-pages.ts`. A page about one hazard
+  also names the real warnings that it does not list ("Other warnings in effect",
+  `AlertGroups` with `only`), with or without a list of its own. While another real
+  warning is in effect an empty list says only "No warnings are listed under this
+  category", never that there is no warning for the hazard. A warning that starts later
+  (`later`) has its own list with its start, turns the calm colour grey and gives no level
+  or number: "1 alert starts later" stands in place of "No active alerts". A Cancel message with a
+  text of its own has a page: grey, "Cancelled", its own instructions, the reason and
+  a link to the warning; without a text its address opens the warning it cancels
+  (`cancelledWarning`: the first it names, since it also names replaced messages). The text of a warning is chosen as the feed chooses it
+  (`partOnPage` of `packages/gms/src/warning-parts.ts`): the most severe part in effect,
+  else the one to come, with its start. Every other part that is not over has its own
+  level, times and advice under "Other areas". An ended warning gives its times and never
+  says "In effect now"; the advice of a Cancel message counts from the start to the end of its text. An All
+  Clear says "All clear", whatever its severity. A page that leaves the
   menu but still redirects goes into `RETIRED_MENU_PAGES` in
   `packages/gms/src/link-recognition.ts`, so a stored CMS link stays a page and
   not a warning identifier.
@@ -164,7 +221,10 @@ src/app/
   lists may be incomplete (the notices sit together in one status region); the
   card ends with "Updated" and the outlook's `as_of` in Grenada time; an empty
   sector says "No alert or warning impacts published for this sector", never
-  "minimal". Nothing is typed in the CMS.
+  "minimal". With nothing published, the card says the sectors can plan as
+  normal only while a public forecast is in force (`hasForecastInForce`, the
+  desk briefing's rule); otherwise it says there are no alerts or warnings this week
+  and there is no current public forecast to show. Nothing is typed in the CMS.
   Tests: `placeholder-notice.test.tsx`, the "hero readings" block in
   `sky-hero-panels.test.tsx` and `data-sections.test.tsx` guard this.
 - **Home hero:** a card for the selected tab
@@ -173,21 +233,27 @@ src/app/
   stack card, tabs, panel and keep one height on every tab (`ByTab` stacks the
   panels); wider screens put the card on the left and the tabs over the panel
   on the right, as short as the selected tab (`ByTab fit`). Now card: "Now ·
-  station" (or "Last observed …" past two hours), temperature with today's
-  lowest and highest so far either side, sky (observer's words, else cloud),
-  feels like and wind with gusts, and a link to today's forecast. Day card:
-  date, low, high, chance of rain, sky, wind with gusts, the forecaster's
+  station" (or "Last observed …" past two hours), temperature with the day's
+  lowest and highest so far either side (an older reading names its day), sky (observer's words, else cloud),
+  feels like and wind with gusts, one line when the lowest or highest is provisional
+  (its hour is not accepted yet) or still to come ("Highest today: first reading at
+  14:00"), and a link to today's forecast. Day card:
+  date, on today the time of issue (day, date and time; marked when it is from
+  another day or missing), low, high, chance of rain, sky, wind with gusts, the forecaster's
   sentence. Tabs: high, a filled sky icon (`sky-glyph.tsx`) on the line, rain
   chance, low, then day and date. Panels (`lib/hero-readings.ts`) hold only
   what the card does not: Now = humidity, dew point, pressure with its trend,
   visibility (with haze or dust words), cloud base, rain over the register's
   period; a day = sunrise, sunset, high and low tides (each time over its
-  height), seas, swell. A missing item is left out, never a dash. Homepage times
-  read a.m./p.m. (`lib/clock.ts`): hero card, moon card, live posts, desk
-  cards; the day tabs and the rest of the site keep the 24-hour clock. Times
-  use the body font, never the monospace one. No UV, air quality or warnings here (warnings have their
-  own section above). The almanac API exists (`/api/v1/almanac/public/astronomy`, moon phase on `/weather/sun-and-sky`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other
-  hero tabs (marine lives at `/marine`). The website has no bottom tab bar;
+  height), seas, swell. A missing item is left out, never a dash. The hero card,
+  moon card, live posts, desk cards and the seven-day table on
+  `/weather/sun-and-sky` use a.m./p.m. (`lib/clock.ts`). Day tabs keep the
+  24-hour clock. Times use the body font. No UV, air quality or warnings here.
+  The table and the homepage use `sunTimes` for Point Salines. The separate
+  `moonPhase` helper in `lib/sky.ts` follows the almanac's Grenada phase dates
+  and uses the marine form's names. The table starts
+  on today's Grenada date at request time. The almanac API exists (`/api/v1/almanac/public/astronomy`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other hero tabs
+  (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.
 - **Units:** every hero measurement is metric or imperial,
   metric until a visitor chooses (owner first chose imperial, then metric) (switch in the top corner of the home hero card, above the tabs, `components/units-toggle.tsx` placed by `components/home/sky-hero.tsx`; only the home page has the switch, and other pages show the saved choice; saved in `localStorage`
@@ -200,7 +266,9 @@ src/app/
   builds their cells as `Measure`; `InfoTable` and `StatTiles` take nodes).
   The heat page's sentence about 31°C is a `Measure` too (`Prose` takes nodes
   as well as text, for this). Still hand-typed metric text: the tropics-season
-  table. New numbers go through `Measure`, never a hand-built string.
+  table. New numbers go through `Measure`. The issued copy at
+  `/weather/issued/[id]` is an exception. `ForecastReading` preserves the
+  issued text and temperature precision regardless of the visitor’s unit choice.
   Plain-text consumers see both renderings: search snippets, link previews,
   copied text and `textContent` read the metric and the imperial figure side by
   side, because CSS hides one, not the markup (`components/measure.test.tsx`
@@ -241,7 +309,7 @@ src/app/
 
 - **Provenance and staleness (foundations plan NFRs):** every public data block
   carries `<Provenance>` (`components/pages/provenance.tsx`): source, observed or
-  issued time in Grenada time, status (provisional, verified, external) and, for
+  issued time in Grenada time, status (issued for a forecast, which is verified only afterwards; checked and accepted, or provisional, for an observation; external) and, for
   external sources such as NOAA GOES, "Not a GMS product". Limits live in
   `lib/freshness.ts`: observations two hours (`OBSERVATION_STALE_AFTER_MS`,
   hourly SYNOP), forecasts judged by their valid-to time (`forecastValidity`;
@@ -278,7 +346,8 @@ src/app/
 - **Satellite:** `/weather/satellite` reads FastAPI `wxwatch/public/latest`
   (`lib/satellite.ts`) and shows images through `app/api/satellite/[id]` (a proxy;
   the API host and bucket are never exposed). No image is the "Not yet available"
-  notice; an unreachable feed is the unavailable notice.
+  notice; an unreachable feed is the unavailable notice. The home panel and
+  `/marine/sea-conditions` keep the same two cases apart for each feed (`feedToCome`).
 - **Storm mode:** alert pages (`next.config.ts` headers), the CAP feed proxies and
   the satellite proxy send the cache headers in `lib/storm-cache.ts` so Cloudflare
   can serve the last good copy while the origin is down; errors are `no-store`.
@@ -286,9 +355,20 @@ src/app/
 
 ## Forms
 
-`/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/data-requests` (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; hidden honeypot field `website`; consent is required.
+`/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/me/data-requests` with the token of the signed-in account (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; a sign-in and consent are required.
 
-`/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. The confirm and unsubscribe links redirect to `/subscribe/status?result=`, which `ROUTE_MOVES` sends to `/alerts/get-alerts` (query kept) where `AlertSignupResult` shows the outcome. CAP stays the source; WhatsApp and SMS are not offered.
+`/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. CAP stays the source. WhatsApp and SMS are not offered.
+
+Both lists send readers to `/subscribe/status?result=` after confirmation.
+`ROUTE_MOVES` matches this before `/subscribe` and keeps the query on the
+redirect to `/alerts/get-alerts`. The API does not identify the list, so
+`AlertSignupResult` announces the outcome without naming one. It handles
+`confirmed`, `expired`, `invalid` and the older `unsubscribed` result.
+Missing or unknown results leave the page unchanged. Current unsubscribe
+links open the API's own confirmation page (ADR-0052).
+
+The status link is excluded from robots crawling and the sitemap. Only the
+version of the sign-up page with a `result` query gets `noindex`.
 
 Every form route reads its body through `src/lib/read-json-body.ts` (`application/json` only, 415 otherwise; 16 KB cap, 32 KB for the data request, 413 over it) and, for the anonymous writes, refuses a request whose `Origin` is not the site's own (403). A new write route there does the same.
 
@@ -299,6 +379,8 @@ Every form route reads its body through `src/lib/read-json-body.ts` (`applicatio
 
 ## Special conventions
 
+- Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open forecast pages render `ForecastRefresh`, so a page moves on after midnight.
+- A forecast without chosen Conditions takes its sky from known words (`conditionFor`), never from "clear"; with none it shows no condition word and no picture.
 - Forecast days come from the FastAPI public forecast (`src/lib/weather-snapshot.ts`); `src/lib/forecast-days.ts` maps them to `/weather/YYYY/MM/DD`.
 - `src/lib/utils.ts` contains date utilities shared across components.
 - Interactive components use Base UI primitives (`@base-ui/react`, via `@barrelsgd/ui` where wrapped): the mega menu, drawer accordion.

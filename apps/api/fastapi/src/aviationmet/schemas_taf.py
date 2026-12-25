@@ -6,23 +6,41 @@ validated, so the text form is written from data and never typed free hand.
 
 import re
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from pydantic import Field, field_validator, model_validator
 
+from src.iwxxm.aviation_rules import AviationIssue, is_weather
+from src.iwxxm.taf_watch import WatchElement
 from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
-from .schemas import aftn_text
+from .schemas import aftn_text, zoned
+from .taf_in_force import TafPlace
 
 #: A TAF is valid for 6 to 30 hours (Annex 3 Appendix 5, local agreement).
 MIN_VALIDITY = timedelta(hours=6)
 MAX_VALIDITY = timedelta(hours=30)
+MAX_WEATHER_CODES = 3
 MAX_CHANGE_GROUPS = 12
 #: Present weather as coded (``-TSRA``, ``+SHRA``, ``BR``, ``VCSH``): letters with
 #: an optional intensity sign, never free text.
 _WEATHER = re.compile(r"^[-+]?[A-Z]{2,8}$")
+
+
+def _is_weather(code: str) -> bool:
+    """A weather group of the coding rules, ``NSW``, or ``NSC``, for which a TAF has no
+    other field. The page has the same rule (``WEATHER`` in gaa-admin's
+    ``lib/aviationmet/taf.ts``)."""
+    return code in {"NSW", "NSC"} or is_weather(code)
+
+
+def hour_of(moment: datetime) -> datetime:
+    """The hour a time lies in, UTC: a zone can be half an hour out."""
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC)
+    return moment.replace(minute=0, second=0, microsecond=0)
 
 
 class CloudAmount(str, Enum):
@@ -66,7 +84,7 @@ class TafGroup(BaseModel):
     gust_kt: int | None = Field(default=None, ge=0, le=250)
     cavok: bool = False
     visibility_m: int | None = Field(default=None, ge=0, le=9999)
-    weather: list[str] = Field(default_factory=list, max_length=3)
+    weather: list[str] = Field(default_factory=list, max_length=MAX_WEATHER_CODES)
     clouds: list[CloudLayer] = Field(default_factory=list, max_length=4)
 
     @field_validator("weather")
@@ -98,6 +116,11 @@ class TafChange(TafGroup):
     indicator: ChangeIndicator
     from_time: UtcDateTime
     to_time: UtcDateTime | None = None
+
+    @field_validator("from_time", "to_time")
+    @classmethod
+    def _zoned(cls, value: datetime | None) -> datetime | None:
+        return None if value is None else zoned(value)
 
     @model_validator(mode="after")
     def _times(self) -> TafChange:
@@ -131,6 +154,8 @@ class TafFields(BaseModel):
     valid_to: UtcDateTime
     forecast: TafForecast
 
+    _zoned = field_validator("valid_from", "valid_to")(zoned)
+
     @field_validator("aerodrome")
     @classmethod
     def _icao(cls, value: str) -> str:
@@ -144,9 +169,21 @@ class TafFields(BaseModel):
         if self.valid_to - self.valid_from > MAX_VALIDITY:
             raise ValueError("A TAF is valid for at most 30 hours")
         for change in self.forecast.changes:
-            end = change.to_time or change.from_time
-            if change.from_time < self.valid_from or end > self.valid_to:
+            begins, ends = self.valid_from, change.to_time or change.from_time
+            if change.to_time is not None:
+                # Its text gives hours only, so it may begin in the hour the TAF begins.
+                begins = hour_of(begins)
+                if (hour_of(change.from_time), hour_of(ends)) != (
+                    change.from_time,
+                    ends,
+                ):
+                    raise ValueError("TEMPO, BECMG and PROB times are whole hours")
+            if not begins <= change.from_time < self.valid_to or ends > self.valid_to:
                 raise ValueError("A change group must lie inside the TAF's validity")
+        # Here and not on the group: a stored TAF must stay readable.
+        for group in (self.forecast.base, *self.forecast.changes):
+            if not all(_is_weather(code) for code in group.weather):
+                raise ValueError("Present weather is a coded group such as -TSRA or BR")
         return self
 
 
@@ -170,7 +207,7 @@ class TafCheck(BaseModel):
     revision: int = Field(ge=1)
 
 
-class TafAmend(BaseModel):
+class TafCancel(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
 
     @field_validator("reason")
@@ -179,8 +216,34 @@ class TafAmend(BaseModel):
         return aftn_text(value, "A reason") or ""
 
 
-class TafCancel(TafAmend):
-    pass
+class TafAmend(TafCancel):
+    amends_cancelled: bool = Field(
+        default=False,
+        description="True to amend a TAF that was cancelled: the amendment then takes "
+        "the place of the cancellation. Without it that is refused (409), because the "
+        "TAF may have been cancelled after it was read.",
+    )
+
+
+class TafDifference(BaseModel):
+    """One element that is off by a limit at which ICAO amends a TAF."""
+
+    element: WatchElement
+    forecast: str
+    observed: str
+
+
+class TafReportCheck(BaseModel):
+    """The TAF in force against the newest METAR or SPECI of the last 90 minutes."""
+
+    #: Null when there is no such report since the TAF began.
+    report: str | None
+    observed_at: UtcDateTime | None
+    differences: list[TafDifference]
+    not_compared: list[WatchElement] = Field(
+        description="Elements that the report or the TAF does not say enough about. The "
+        "TAF agrees with the report only when this and `differences` are both empty."
+    )
 
 
 class TafPublic(BaseModel):
@@ -197,6 +260,22 @@ class TafPublic(BaseModel):
     revision: int
     #: The text form: as issued once issued, otherwise how it would read now.
     text: str
+    findings: list[AviationIssue] | None = Field(
+        description="What the TAF coding rules say about the text. Advice: it never "
+        "blocks an issue. An empty list: nothing found. Null: not checked, because "
+        "the TAF is no longer a draft or checked."
+    )
+    report_check: TafReportCheck | None = Field(
+        description="The TAF in force against the latest METAR or SPECI. Advice. Only "
+        "on reads; null for every TAF that is not in force."
+    )
+    place: TafPlace | None = Field(
+        description="Where the TAF stands at the time of this answer. `in_force`: the "
+        "one in force at its aerodrome. `next`: issued, and in force when it begins. "
+        "`replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, "
+        "and it can be amended. Null: none of these (a "
+        "draft, a checked or ended TAF, a superseded one, a cancellation)."
+    )
     drafted_by: uuid.UUID
     checked_by: uuid.UUID | None
     checked_at: UtcDateTime | None
@@ -204,6 +283,20 @@ class TafPublic(BaseModel):
     issued_at: UtcDateTime | None
     lead_time_minutes: int | None
     created_at: UtcDateTime
+
+
+class TafDetail(TafPublic):
+    overtaken: bool = Field(
+        description="A draft or checked amendment that can no longer be issued: the TAF "
+        "it amends was replaced or cancelled, has ended, or a later one has begun. Its "
+        "drafter can discard it, also after the check.",
+    )
+    changes_taken_in_at: UtcDateTime | None = Field(
+        description="For an open amendment: BECMG and FM changes that were complete at "
+        "this time went into its base forecast, and groups that an FM ended were left "
+        "out, so the forecaster should check both. "
+        "Null: neither happened, or the TAF is not an open amendment."
+    )
 
 
 class TafIwxxm(BaseModel):

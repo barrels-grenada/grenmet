@@ -47,6 +47,7 @@ from src.eregister.models import ERegisterSend
 from src.eregister.schemas import EregisterValidationError, SynopWorkbook
 from src.main import app
 from src.notifications.models import OutboundEmail
+from src.storage import wis2box_incoming
 from tests.eregister_split_keys import keys_after_split
 from tests.factories import (
     assign_role,
@@ -129,6 +130,19 @@ def test_tac_a_typed_metar_alone_does_not_make_a_data_report() -> None:
     assert encode.synop_tac(SynopWorkbook.model_validate(row)) == (
         "AAXX 30124 78958 NIL="
     )
+
+
+def test_tac_time_marks_do_not_make_a_data_report() -> None:
+    row = {**NIL_ROW, "time_mark_barograph": "1200", "time_mark_anemograph": "1200"}
+    assert encode.synop_tac(SynopWorkbook.model_validate(row)) == (
+        "AAXX 30124 78958 NIL="
+    )
+
+
+@pytest.mark.parametrize("speed", ["", "/", "//", "///"])
+def test_tac_a_wind_speed_not_observed_is_two_slashes(speed: str) -> None:
+    groups = encode.synop_tac(workbook(wind_speed=speed)).split()
+    assert groups[4:6] == ["107//", "10280"]
 
 
 def test_tac_sign_digit_and_three_digit_wind() -> None:
@@ -426,6 +440,37 @@ async def test_register_needs_a_register_permission(
         assert (await client.get(sends_url)).status_code == 200, key
 
 
+async def test_the_advice_follows_the_station_the_hour_is_saved_for(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    """The workbook may name another station; the saved hour decides."""
+    client, _ = send_client
+    code = "missing_pressure_change_24h"
+    for minute, (station, typed, asked) in enumerate(
+        (("78958", "78959", True), ("78959", "78958", False))
+    ):
+        body = {**FULL_ROW, "station_id": typed, "s3_baro_change_24h": ""}
+        entry = {
+            "station_id": station,
+            "kind": "SYNOP",
+            "observed_at": (OBSERVED + timedelta(minutes=minute)).isoformat(),
+            "body": body,
+        }
+        saved = await client.post(OBS_URL, json=entry)
+        assert saved.status_code == 201, saved.text
+        listed = await client.get(OBS_URL, params={"station_id": station})
+        [shown] = listed.json()["observations"]
+        assert (code in {i["code"] for i in shown["issues"]}) is asked
+        # A correction that is refused shows its notes too.
+        refused = await client.post(
+            qc_url(saved.json()["id"], "correct"),
+            json={"body": {**body, "wind_dir": "99x"}, "reason": "typo"},
+        )
+        assert refused.status_code == 422, refused.text
+        codes = {i["code"] for i in refused.json()["detail"]["issues"]}
+        assert (code in codes) is asked
+
+
 def test_observer_role_carries_the_observe_permission() -> None:
     from src.auth.permissions import DEFAULT_ROLES
 
@@ -706,10 +751,25 @@ async def test_job_recovers_after_a_failure(
     assert len(stored) == 1
 
 
-def test_directory_sink_refuses_keys_outside_the_directory(tmp_path: Path) -> None:
-    sink = publisher.directory_sink(Wis2boxConfig(WIS2BOX_INCOMING_DIR=str(tmp_path)))
+def test_the_csv_text_reaches_the_shared_storage_as_utf_8(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    text_kept = "a,b\r\n°C,1\n"
+    sink = publisher.default_sink(Wis2boxConfig(WIS2BOX_INCOMING_DIR=str(tmp_path)))
+    assert sink is not None
+    sink("t/x.csv", text_kept)
+    assert (tmp_path / "t/x.csv").read_bytes() == text_kept.encode()
     with pytest.raises(ValueError, match="escapes"):
         sink("../outside.csv", "x")
+
+    stored: list[tuple[str, bytes, str]] = []
+    monkeypatch.setattr(
+        wis2box_incoming, "default_sink", lambda _: lambda *a: stored.append(a)
+    )
+    bucket = publisher.default_sink(Wis2boxConfig())
+    assert bucket is not None
+    bucket("t/x.csv", text_kept)
+    assert stored == [("t/x.csv", text_kept.encode(), "text/csv")]
 
 
 @pytest.mark.usefixtures("recipients")
@@ -1080,22 +1140,245 @@ async def updated_at_of(client: httpx.AsyncClient, observation: str) -> str:
     ]
 
 
-async def test_review_of_a_reading_changed_after_it_was_opened_is_a_conflict(
-    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
-) -> None:
-    client, _ = send_client
+async def _edit_after_opening(client: httpx.AsyncClient) -> tuple[str, str]:
+    """Two saves within one second: whole seconds would not tell them apart."""
     observation = await save(client)
-    # Saved a minute ago, so the re-save below moves the second the API reports.
-    await register_exec(
-        "UPDATE register_observations SET updated_at = now() - interval '1 minute'"
-        " WHERE id = :i",
-        i=observation,
-    )
+    opened = datetime.now(UTC).replace(microsecond=100_000) - timedelta(minutes=1)
+    saved_at = "UPDATE register_observations SET updated_at = :at WHERE id = :i"
+    await register_exec(saved_at, at=opened, i=observation)
     seen = await updated_at_of(client, observation)
     # The observer re-saves after the reviewer opened the record.
     edited = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
     again = await client.post(OBS_URL, json=record(body=edited))
     assert again.status_code == 200, again.text
+    assert again.json()["id"] == observation
+    assert again.json()["updated_at"] != seen
+    await register_exec(saved_at, at=opened.replace(microsecond=900_000), i=observation)
+    return observation, seen
+
+
+@pytest.mark.parametrize(
+    ("action", "before", "after"),
+    [
+        ("accept", "draft", "accepted"),
+        ("reject", "draft", "rejected"),
+        ("reopen", "accepted", "qc_pending"),
+    ],
+)
+async def test_decision_checks_the_version_before_changing_the_observation(
+    send_client: tuple[httpx.AsyncClient, User],
+    action: str,
+    before: str,
+    after: str,
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
+    if action == "reopen":
+        await set_state(observation, "accepted")
+    url = qc_url(observation, action)
+    current = await updated_at_of(client, observation)
+    assert current != seen
+    reason = "Checked against the register"
+    stale = await client.post(url, json={"reason": reason, "updated_at": seen})
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"] == (
+        "The observation was saved or decided since you opened it; open it again"
+    )
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert held["state"] == before
+    assert held["body"]["air_temp"] == "0290"
+    assert held["updated_at"] == current
+
+    fresh = await client.post(url, json={"reason": reason, "updated_at": current})
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["state"] == after
+
+
+async def test_correction_checks_the_version_before_it_replaces_the_entry(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
+    current = await updated_at_of(client, observation)
+    url = qc_url(observation, "correct")
+    body = {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
+    stale = await client.post(url, json={"body": body}, params={"updated_at": seen})
+    assert stale.status_code == 409, stale.text
+    assert "open it again" in stale.json()["detail"]
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert (held["id"], held["state"]) == (observation, "draft")
+    assert held["body"]["air_temp"] == "0290"
+    assert held["updated_at"] == current
+
+    fresh = await client.post(url, json={"body": body}, params={"updated_at": current})
+    assert fresh.status_code == 201, fresh.text
+    assert fresh.json()["supersedes_id"] == observation
+
+
+async def test_a_save_that_expects_an_empty_hour_never_replaces_an_entry(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    """Two tabs of one account: the second first save is refused, not taken in place."""
+    client, _ = send_client
+    empty = {"expect_empty": True}
+    first = await client.post(OBS_URL, json=record(), params=empty)
+    assert first.status_code == 201, first.text
+    edited = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    second = await client.post(OBS_URL, json=record(body=edited), params=empty)
+    assert second.status_code == 409, second.text
+    assert "already exists" in second.json()["detail"]
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert held["id"] == first.json()["id"]
+    assert held["body"]["air_temp"] == FULL_ROW["air_temp"]
+
+
+async def test_a_draft_is_saved_again_only_over_the_version_that_was_shown(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
+    current = await updated_at_of(client, observation)
+    body = {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
+    stale = await client.post(
+        OBS_URL, json=record(body=body), params={"updated_at": seen}
+    )
+    assert stale.status_code == 409, stale.text
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert held["body"]["air_temp"] == "0290"
+
+    fresh = await client.post(
+        OBS_URL, json=record(body=body), params={"updated_at": current}
+    )
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["id"] == observation
+
+
+async def test_a_save_never_brings_back_an_entry_that_was_rejected(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation = await save(client)
+    seen = await updated_at_of(client, observation)
+    rejected = await client.post(
+        qc_url(observation, "reject"), json={"reason": "Readings of another hour"}
+    )
+    assert rejected.status_code == 200, rejected.text
+
+    late = await client.post(OBS_URL, json=record(), params={"updated_at": seen})
+    assert late.status_code == 409, late.text
+    assert "was rejected or replaced since" in late.json()["detail"]
+    held = (await client.get(OBS_URL)).json()["observations"]
+    assert [(o["id"], o["state"]) for o in held] == [(observation, "rejected")]
+
+    new = await client.post(OBS_URL, json=record(), params={"expect_empty": True})
+    assert new.status_code == 201, new.text
+
+
+async def test_two_saves_within_one_second_are_two_versions(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation = await save(client)
+
+    async def saved_at(moment: str) -> str:
+        await register_exec(
+            "UPDATE register_observations SET updated_at = :at WHERE id = :i",
+            at=datetime.fromisoformat(moment),
+            i=observation,
+        )
+        return await updated_at_of(client, observation)
+
+    seen = await saved_at("2026-10-19T12:01:05.100000+00:00")
+    assert seen == "2026-10-19T12:01:05.100000Z"
+    current = await saved_at("2026-10-19T12:01:05.900000+00:00")
+    accept = qc_url(observation, "accept")
+    stale = await client.post(accept, json={"updated_at": seen})
+    assert stale.status_code == 409, stale.text
+    fresh = await client.post(accept, json={"updated_at": current})
+    assert fresh.status_code == 200, fresh.text
+
+
+async def test_whole_seconds_are_an_older_pages_version_only_in_a_review(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """Saves and decisions took no version before, so no older page can send one."""
+    client, _ = send_client
+    observation = await save(client)
+    await register_exec(
+        "UPDATE register_observations SET updated_at = '2026-10-19T12:01:05.9Z'"
+    )
+    seen = "2026-10-19T12:01:05.000000Z"
+    body = {**FULL_ROW, "source": "eregister-workbook"}
+    answers = [
+        await client.post(OBS_URL, json=record(), params={"updated_at": seen}),
+        await client.post(
+            qc_url(observation, "correct"),
+            json={"body": body},
+            params={"updated_at": seen},
+        ),
+        await client.post(qc_url(observation, "accept"), json={"updated_at": seen}),
+    ]
+    assert [answer.status_code for answer in answers] == [409, 409, 409]
+    await as_staff(db_async, "eregister.send")
+    review = await client.post(
+        qc_url(observation, "review"), json={"outcome": "reviewed", "updated_at": seen}
+    )
+    assert review.status_code == 200, review.text
+
+
+@pytest.mark.parametrize("sent", ["2026-10-19T12:00:00", "soon"])
+async def test_a_version_without_a_time_zone_is_refused(
+    send_client: tuple[httpx.AsyncClient, User], sent: str
+) -> None:
+    client, _ = send_client
+    observation = await save(client)
+    body = {**FULL_ROW, "source": "eregister-workbook"}
+    for url, sent_body in (
+        (OBS_URL, record()),
+        (qc_url(observation, "correct"), {"body": body}),
+    ):
+        refused = await client.post(url, json=sent_body, params={"updated_at": sent})
+        assert refused.status_code == 422, refused.text
+
+
+async def test_a_correction_keeps_the_station_values_that_it_does_not_send(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    named = {"station_name": "Made-up airfield", "aerodrome_icao": "TGPZ"}
+    observation = await save(client, **named)
+    body = {**FULL_ROW, "source": "eregister-workbook"}
+    for sent, kept in (
+        ({}, named),
+        ({"station_name": "New name"}, {**named, "station_name": "New name"}),
+        ({"station_name": None}, {**named, "station_name": None}),
+        (named, named),
+        ({"station_name": ""}, {**named, "station_name": None}),
+        ({"aerodrome_icao": None}, dict.fromkeys(named)),
+    ):
+        corrected = await client.post(
+            qc_url(observation, "correct"), json={"body": body, **sent}
+        )
+        assert corrected.status_code == 201, corrected.text
+        assert {key: corrected.json()[key] for key in named} == kept
+        observation = corrected.json()["id"]
+
+
+async def test_correction_without_a_version_works_as_before(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation, _ = await _edit_after_opening(client)
+    body = {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
+    saved = await client.post(qc_url(observation, "correct"), json={"body": body})
+    assert saved.status_code == 201, saved.text
+
+
+async def test_review_of_a_reading_changed_after_it_was_opened_is_a_conflict(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
     await as_staff(db_async, "eregister.send")
     stale = await client.post(
         qc_url(observation, "review"),

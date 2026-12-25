@@ -2,7 +2,7 @@
 
 from typing import Self
 
-from pydantic import EmailStr, model_validator
+from pydantic import EmailStr, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,8 +23,13 @@ class EmailConfig(BaseSettings):
     EMAILS_FROM_EMAIL: EmailStr | None = None
     EMAILS_FROM_NAME: EmailStr | None = None
     RESEND_API_KEY: str | None = None
+    # Per process: the worker and each API process pace themselves, inside one
+    # team-wide provider limit (documented default 10 a second). Half of it leaves
+    # room for sign-in codes, which are sent directly.
+    RESEND_SENDS_PER_SECOND: float = Field(default=5, ge=1, allow_inf_nan=False)
     EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = 48
     EMAIL_TEST_USER: EmailStr = "test@example.com"
+    NON_PRODUCTION_RECIPIENTS: str = ""
 
     # React Email render endpoint (web-auth Next.js app).
     # When set, FastAPI calls this URL to render HTML instead of using Jinja2.

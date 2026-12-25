@@ -171,6 +171,19 @@ describe("address headers on the rewrites to FastAPI", () => {
   );
 });
 
+describe("staff documentation", () => {
+  it.each(["/docs", "/docs/pre-season/general"])(
+    "sends a signed-out visitor of %s to sign-in and back",
+    (path) => {
+      expect(runsProxyOn(path)).toBe(true);
+      const response = proxy(new NextRequest(`https://admin.test${path}`));
+      expect(response.headers.get("location")).toBe(
+        `https://admin.test/signin?returnTo=${encodeURIComponent(path)}`
+      );
+    }
+  );
+});
+
 describe("single sign-on routes", () => {
   it("lets the start and callback routes through without a session", () => {
     for (const path of ["/auth/start", "/auth/callback"]) {
@@ -268,11 +281,13 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
     for (const [path, headers] of [
       ["/cap/alerts/urn%3Aexample?_rsc=abc12", {}],
       ["/cap/profiles", { rsc: "1", "next-router-prefetch": "1" }],
+      // All that Next leaves a proxy of a router fetch.
+      ["/cap/areas", { "sec-fetch-dest": "empty" }],
     ] as const) {
       const response = clientFetch(path, headers);
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
-      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.body).toBeNull();
     }
     // A full page load still gets the redirect.
     expect(clientFetch("/cap/profiles").status).toBe(307);
@@ -281,7 +296,7 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
   it("answers a client fetch of sign-in with a plain page", () => {
     for (const path of ["/signin?returnTo=%2Fhr", "/auth/start?_rsc=abc12"]) {
       const response = clientFetch(path, { rsc: "1" });
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
     }
   });
@@ -293,9 +308,7 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
 
   it("lets the expired sign-in page render on a client fetch", () => {
     const response = clientFetch("/signin?sign_in=expired", { rsc: "1" });
-    expect(response.headers.get("content-type") ?? "").not.toContain(
-      "text/plain"
-    );
+    expect(response.status).not.toBe(204);
   });
 
   it("leaves client fetches of other pages alone", () => {

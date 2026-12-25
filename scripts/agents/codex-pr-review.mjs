@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Cross-family review of a pull request by the local Codex CLI: Codex reviews a
-// Claude-authored PR (docs/agents/workflow.md → Cross-family review). It never
-// posts to GitHub: the author agent reads the result and writes the PR comment
-// in its own words, because the repository is public.
+// Claude-authored PR (docs/agents/workflow.md → Review layers). It never posts
+// to GitHub: the lead scans the result and posts it, the verdict quoted unchanged.
 //
 //   node scripts/agents/codex-pr-review.mjs <pr-number>            # the PR head
 //   node scripts/agents/codex-pr-review.mjs <pr-number> --merged   # its merge commit
@@ -26,21 +25,21 @@
 //   HOME an empty directory, and its environment an allow-list (no GH_*, token
 //   or key variables). Without a working bwrap it refuses unless --unconfined.
 // - `codex exec --skip-git-repo-check --sandbox read-only`, stdin closed, model
-//   gpt-6-luna (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
+//   gpt-6.3-astra (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
 // - The temp directory is deleted at the end unless --keep is given.
 // - It prints a header naming the model and effort, the final message, and the
 //   verdict. The verdict is the LAST non-empty line of the final message and
 //   must read exactly "Verdict: no blocking findings (<sha>)" or
 //   "Verdict: blocking findings (<sha>)". The output can still quote secrets
-//   the PR contains: the author scans it before quoting any of it.
+//   the PR contains: the lead scans it before quoting any of it.
 //
 // Setup: codex and node may come from PATH, nvm or mise. A mise shim (a link to
 // the mise executable) is resolved with `mise which`, and the directories of the
 // real codex and node lead the sandbox PATH so `#!/usr/bin/env node` works.
 //
 // Exit codes: 0 no blocking findings, 1 blocking findings, 3 no valid verdict,
-// 2 usage error, refusal or failure. Exit 0 is advisory evidence for the
-// author, never a merge gate.
+// 2 usage error, refusal or failure. The review gate does not
+// read this result: the lead checks it by hand.
 // (A different tool from codex-review.mjs, which reviews the current branch in
 // an isolated sandbox and keeps a local receipt; see docs/agents/roles.md.)
 
@@ -71,6 +70,7 @@ import {
 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { hasChatgptLogin } from "./codex-review.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_CLEAN = 0;
@@ -79,9 +79,9 @@ export const EXIT_ERROR = 2;
 export const EXIT_NO_VERDICT = 3;
 export const VERDICT_CLEAN = "no blocking findings";
 export const VERDICT_BLOCKING = "blocking findings";
-// Owner decision, 9 Dec 2026: Codex is a second-opinion reviewer only, on
-// gpt-6-luna at high effort. Override with --model or CODEX_REVIEW_MODEL.
-export const DEFAULT_MODEL = "gpt-6-luna";
+// Cross-family review defaults (owner, 22 Dec 2026).
+// Override the model with --model or CODEX_REVIEW_MODEL.
+export const DEFAULT_MODEL = "gpt-6.3-astra";
 export const REASONING_EFFORT = "high";
 // The only caller variables codex gets. HOME and CODEX_HOME are set by
 // minimalEnv itself.
@@ -132,8 +132,8 @@ const USAGE = `usage: node scripts/agents/codex-pr-review.mjs <pr-number> [--mer
 
 Runs a read-only Codex review of a pull request in ${REPO} on a copy written
 from git objects (never a checkout), confined with bubblewrap, and prints the
-final message and the verdict. It never posts to GitHub, and its verdict is
-advisory, not a merge gate.
+final message and the verdict. It never posts to GitHub. The review
+gate does not check its verdict: the lead checks it by hand.
 
   --merged        review the merge commit against its first parent
   --model <name>  Codex model (default $CODEX_REVIEW_MODEL, else ${DEFAULT_MODEL});
@@ -254,6 +254,8 @@ export function buildPrompt({ pr, sha, diffFile, merged, base }) {
     "Read files only; modify nothing, and post nothing anywhere.",
     "Read the nested AGENTS.md files of the directories the diff touches, and read every changed source file in full, not only the diff hunks.",
     "Follow each changed function to its callers and to its tests, and check whether the tests would fail without the change.",
+    "You are the opposing reviewer: another model family wrote this change, and your job is to break it. Start from the assumption that it is wrong, and look for what its author took for granted: inputs, order, timing, rights, old data, a half-finished run, a step back.",
+    "Question the approach as well as the lines: when a simpler or safer solution exists, name it and say what it costs. Do not invent faults: when an attempt to break the change fails, say in one line what you tried.",
     "Report each finding as blocking or non-blocking, with file:line and a concrete failure scenario.",
     `The last line of your reply must be exactly one of these two lines, on its own, with no quoting, formatting or text after it: "${verdictLine("clean", sha)}" or "${verdictLine("blocking", sha)}".`,
   ].join(" ");
@@ -893,6 +895,11 @@ function runCodex(ctx, { options, outDir, dir, prompt, codex, system }) {
     home,
     pathDirs: codex.pathDirs,
   });
+  if (!hasChatgptLogin(ctx.spawn, { bin: codex.bin, cwd: outDir, env })) {
+    throw new Error(
+      "the Codex CLI is not signed in with ChatGPT; an API key would be billed, so nothing was sent. Run `codex logout` and `codex login`."
+    );
+  }
   const codexArgs = buildCodexArgs({
     dir,
     lastMessageFile,

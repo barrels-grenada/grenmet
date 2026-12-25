@@ -20,6 +20,7 @@ import {
   migrationServices,
   routedServices,
 } from "../ci/release-scope.mjs";
+import { RECOVERY_IMAGE, recoverySettings } from "./recovery-fixture.mjs";
 
 const INIT_SCRIPT_MISSING = /infra\/postgres\/init-databases\.sh is missing/u;
 const POSTGRES_BIND_MOUNT = /^\s+- \.\.\/postgres\//mu;
@@ -41,6 +42,12 @@ const FULL_PRUNE_FREE_LINE =
 const STACK_UNTOUCHED = /the running stack was not touched/u;
 const UNFINISHED_UPGRADE =
   /A PostgreSQL major upgrade of production is unfinished \(.*production\.in-progress\): refusing to (deploy|backup)\. Nothing was changed\./u;
+const UNFINISHED_RESTORE =
+  /A backup is being put into the live database of production \(.*\): refusing to (deploy|backup)\. Nothing was changed\.[\s\S]*restore-live\.md/u;
+const WRONG_VOLUME = /set CORE_PGDATA_VOLUME to grenmet_new in the GitHub/u;
+const NOT_ON_RESTORED = /does not run on the restored volume grenmet_new/u;
+const DATABASE_START = /up -d --wait/u;
+const PRESTART_RUN = /run --rm --no-deps prestart/u;
 const CLEAR_MARKER_STEP = /clear-marker mode/u;
 const OVERRIDE_ERROR = /10 GB free.*12 GB required/u;
 const SECRET_MARKER = "ci-secret-marker-must-not-leak";
@@ -99,7 +106,7 @@ function runDeploy({
       `#!/bin/bash
 printf 'python %s\\n' "$*" >> "$TEST_LOG"
 case "$1" in
-  *render-env.py) touch runtime/.env.local ;;
+  *render-env.py) printf '%s' "$TEST_RENDERED" > runtime/.env.local ;;
   *backup-core.py)
     [[ "$TEST_FAILURE" != backup ]] || exit 1
     if [[ -n "$GITHUB_OUTPUT" ]]; then echo cms_missing=false > "$GITHUB_OUTPUT"; fi ;;
@@ -119,6 +126,7 @@ esac
       `#!/bin/bash
 printf 'docker %s\\n' "$*" >> "$TEST_LOG"
 [[ "$*" != *"config --images"* ]] || printf 'profiles=%s\\n' "$COMPOSE_PROFILES" >> "$TEST_LOG"
+for name in "\${!PITR_@}"; do printf 'docker sees %s\\n' "$name" >> "$TEST_LOG"; done
 state=$(dirname "$TEST_LOG")
 args="$*"
 # Rolling starts: each routed service runs old-<service> until a scaled start adds new-<service>.
@@ -150,6 +158,7 @@ case "$*" in
   "inspect --format {{index .Config.Labels"*config-hash*)
     if [[ "\${args##*old-}" == "$TEST_UNCHANGED_SERVICE" ]]; then echo "hash-same \${TEST_UNCHANGED_STATE:-healthy}"; else echo "hash-old healthy"; fi
     exit 0 ;;
+  "inspect --format {{range .Mounts}}"*) echo "$TEST_MOUNTED"; exit 0 ;;
   "inspect --format {{if .State.Health}}"*" new-"*)
     # Simulates a cancelled run: SIGTERM to core.sh while this rollout waits.
     if [[ "\${args##*new-}" == "$TEST_CANCEL_SERVICE" ]]; then
@@ -179,7 +188,13 @@ case "$*" in
   *"config --images"*)
     [[ "$TEST_FAILURE" != images ]] || exit 1
     echo ghcr.io/example/api@sha256:abc
+    [[ -z "$TEST_DB_IMAGE" ]] || echo "$TEST_DB_IMAGE"
     [[ -z "$TEST_EXTRA_IMAGE" ]] || echo ghcr.io/example/web@sha256:def ;;
+  *"exec -T -u postgres db sh /opt/grenmet/pitr/pitr-health.sh")
+    [[ "$TEST_HEALTH_EXIT" != cancel ]] || { pkill -TERM -of "$TEST_ROOT/scripts/production/core.sh"; exit 1; }
+    printf '%s' "$TEST_HEALTH"
+    exit "\${TEST_HEALTH_EXIT:-0}" ;;
+  "image inspect --format "*base.digest*) echo "$TEST_BASE_DIGEST" ;;
   "pull --quiet "*)
     printf 'start %s %s\n' "\${args##* }" "$(date +%s%N)" >> "$state/pulls"
     [[ -z "$TEST_EXTRA_IMAGE" ]] || sleep 1
@@ -274,6 +289,12 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
           GITHUB_STEP_SUMMARY: join(root, "summary"),
           GITHUB_OUTPUT: "",
           TEST_FAILURE: failure,
+          TEST_RENDERED: "",
+          TEST_MOUNTED: "",
+          TEST_DB_IMAGE: "",
+          TEST_BASE_DIGEST: "",
+          TEST_HEALTH: "",
+          TEST_HEALTH_EXIT: "",
           TEST_GATE: "fresh",
           TEST_FREE_KB: String(freeKb),
           TEST_FREE_KB_AFTER_FULL_PRUNE: String(freeKbAfterFullPrune),
@@ -645,6 +666,61 @@ test("an unfinished PostgreSQL major upgrade blocks deploys and backups before a
       extraEnv: { PG_UPGRADE_DIR: markers },
     });
     assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(markers, { recursive: true, force: true });
+  }
+});
+
+test("an unfinished live restore blocks deploys and backups and names its own document", () => {
+  const markers = mkdtempSync(join(tmpdir(), "live-restore-marker-"));
+  try {
+    writeFileSync(
+      join(markers, "production.in-progress"),
+      "kind=live-restore\nphase=stopped\n"
+    );
+    for (const operation of ["deploy", "backup"]) {
+      const { result, calls } = runDeploy({
+        environment: "production",
+        operation,
+        extraEnv: { PG_UPGRADE_DIR: markers },
+      });
+      assert.equal(result.status, 1, operation);
+      assert.match(result.stderr, UNFINISHED_RESTORE);
+      assert.equal(calls, "", `${operation} must not call any tool`);
+    }
+  } finally {
+    rmSync(markers, { recursive: true, force: true });
+  }
+});
+
+test("after a live restore only its volume can be deployed, and only when db runs on it", () => {
+  const markers = mkdtempSync(join(tmpdir(), "live-restore-pin-"));
+  const deploy = (rendered, mounted) =>
+    runDeploy({
+      environment: "production",
+      extraEnv: {
+        PG_UPGRADE_DIR: markers,
+        TEST_RENDERED: `PGDATA_VOLUME="${rendered}"\n`,
+        TEST_MOUNTED: mounted,
+      },
+    });
+  try {
+    writeFileSync(
+      join(markers, "production.restored-volume"),
+      "volume=grenmet_new\nprevious=grenmet_pgdata\n"
+    );
+    const wrong = deploy("grenmet_pgdata", "grenmet_pgdata");
+    assert.equal(wrong.result.status, 1);
+    assert.match(wrong.result.stderr, WRONG_VOLUME);
+    assert.doesNotMatch(wrong.calls, DATABASE_START);
+
+    const kept = deploy("grenmet_new", "grenmet_pgdata");
+    assert.equal(kept.result.status, 1);
+    assert.match(kept.result.stderr, NOT_ON_RESTORED);
+    assert.doesNotMatch(kept.calls, PRESTART_RUN);
+
+    const right = deploy("grenmet_new", "grenmet_new");
+    assert.equal(right.result.status, 0, right.result.stderr);
   } finally {
     rmSync(markers, { recursive: true, force: true });
   }
@@ -1504,4 +1580,212 @@ test("without a readable database volume or schema marker, migrations always run
   } finally {
     rmSync(state, { recursive: true, force: true });
   }
+});
+
+// Point-in-time recovery (#2195, docs/operations/pitr.md): render-env.py writes this
+// line only when the switch is on and every setting is valid.
+const RECOVERY_ON = `PITR_ENABLED="true"\nPITR_POSTGRES_IMAGE="${RECOVERY_IMAGE}"\n`;
+const DATABASE_DIGEST = `sha256:${"b".repeat(64)}`;
+const RECOVERY_SETTINGS = {
+  ...recoverySettings("production"),
+  // Not a setting: the image comes from the rendered file only.
+  PITR_POSTGRES_IMAGE: RECOVERY_IMAGE.replace("ccc", "eee"),
+};
+const DOCKER_SEES = /docker sees/u;
+// Clock times, the machine's free memory and the temporary folder.
+const CHANGES_EACH_RUN =
+  /\[\d\d:\d\d:\d\dZ\]|\| \d+s \||^(?:Mem|Swap):.*$|\/tmp\/core-delivery-\w+/gmu;
+const ANY_RECOVERY = /pitr|recovery/iu;
+const BASE_MISMATCH =
+  /The approved recovery image is not built on CORE_POSTGRES_IMAGE/u;
+const NOT_PROMOTED = /Artifact digest is not the promoted one/u;
+const REVISION_MISMATCH = /Artifact revision mismatch/u;
+const RECOVERY_WARNING =
+  /::warning::Point-in-time recovery needs attention .*no base backup;second problem/u;
+const LIVE_WITHOUT_CHECK =
+  /The new release is running and passed external acceptance/u;
+const RECOVERY_SILENT = /the health check did not answer/u;
+
+/** Everything a deploy did and said, without what differs between any two runs. */
+function trace(environment, extraEnv) {
+  const { result, calls, summary, dbScripts } = runDeploy({
+    environment,
+    extraEnv: { PITR_ENABLED: "", ...extraEnv },
+  });
+  assert.equal(result.status, 0, `${result.stderr}\n${calls}`);
+  return {
+    calls: calls.split("\n"),
+    output: result.stdout.replaceAll(CHANGES_EACH_RUN, ""),
+    summary: summary.replaceAll(CHANGES_EACH_RUN, ""),
+    dbScripts,
+  };
+}
+
+const recoveryOn = (overrides = {}) => ({
+  ...RECOVERY_SETTINGS,
+  PITR_ENABLED: "true",
+  TEST_RENDERED: RECOVERY_ON,
+  TEST_DB_IMAGE: RECOVERY_IMAGE,
+  CORE_POSTGRES_IMAGE: `postgres:18@${DATABASE_DIGEST}`,
+  TEST_BASE_DIGEST: DATABASE_DIGEST,
+  TEST_HEALTH: "PITR healthy: WAL 60s old",
+  ...overrides,
+});
+
+for (const environment of ["staging", "production"]) {
+  test(`recovery off: a ${environment} deploy is the one from before the feature`, () => {
+    const off = trace(environment, {});
+    // The three commands that read the deployment file, word for word as before.
+    const config = `docker compose --env-file ${environment}.env --env-file runtime/.env.local -f docker-compose.deploy.yml -p test config`;
+    assert.deepEqual(
+      off.calls.filter((line) => line.includes("--env-file")),
+      [
+        `${config} --quiet`,
+        `${config} --format json`,
+        `${config} --resolve-image-digests --output runtime/deploy.lock.yml`,
+      ]
+    );
+    for (const text of [off.calls.join("\n"), off.output, off.summary])
+      assert.doesNotMatch(text, ANY_RECOVERY);
+    assert.deepEqual(off.dbScripts, [...DB_SCRIPTS].sort());
+    // Settings that are filled in while the switch is off change nothing.
+    for (const settings of [
+      { PITR_ENABLED: "false" },
+      RECOVERY_SETTINGS,
+      { ...RECOVERY_SETTINGS, PITR_ENABLED: "false" },
+    ])
+      assert.deepEqual(trace(environment, settings), off);
+  });
+
+  test(`recovery on: a ${environment} deploy adds the overlay, two checks and nothing else`, () => {
+    const off = trace(environment, {});
+    const on = trace(environment, recoveryOn());
+    const added = " -f docker-compose.pitr.yml";
+    assert.equal(on.calls.filter((line) => line.includes(added)).length, 3);
+    assert.deepEqual(
+      on.calls
+        .filter(
+          (line) =>
+            !(line.includes(RECOVERY_IMAGE) || line.includes("pitr-health.sh"))
+        )
+        .map((line) => line.replace(added, "")),
+      off.calls
+    );
+    assert.ok(on.summary.includes("PITR healthy: WAL 60s old"));
+    // Compose prefers the shell: only the checked file may supply these values.
+    assert.doesNotMatch(on.calls.join("\n"), DOCKER_SEES);
+  });
+}
+
+test("recovery on: a promoted deploy accepts the approved image and still checks the others", () => {
+  const promoted = {
+    ALLOW_UNPROMOTED_DEPLOY: "",
+    DEPLOY_IMAGE_DIGESTS: "ghcr.io/example/api@sha256:abc",
+  };
+  const { result } = runDeploy({
+    environment: "production",
+    extraEnv: recoveryOn(promoted),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const other = runDeploy({
+    environment: "production",
+    extraEnv: recoveryOn({ ...promoted, TEST_EXTRA_IMAGE: "1" }),
+  });
+  assert.notEqual(other.result.status, 0);
+  assert.match(other.result.stdout, NOT_PROMOTED);
+});
+
+const REFUSED_IMAGE = {
+  "is built on another database image": [
+    { TEST_BASE_DIGEST: `sha256:${"d".repeat(64)}` },
+    BASE_MISMATCH,
+  ],
+  "does not say what it is built on": [{ TEST_BASE_DIGEST: "" }, BASE_MISMATCH],
+  "and the database image are both unknown": [
+    { TEST_BASE_DIGEST: "", CORE_POSTGRES_IMAGE: "" },
+    BASE_MISMATCH,
+  ],
+  "is not the approved one": [
+    {
+      TEST_DB_IMAGE: RECOVERY_IMAGE.replace("ccc", "ccd"),
+      DEPLOY_IMAGE_DIGESTS: "ghcr.io/example/api@sha256:abc",
+    },
+    NOT_PROMOTED,
+  ],
+  "is in the deployment while recovery is off": [
+    {
+      TEST_RENDERED: "",
+      PITR_ENABLED: "",
+      DEPLOY_IMAGE_DIGESTS: "ghcr.io/example/api@sha256:abc",
+    },
+    NOT_PROMOTED,
+  ],
+};
+
+for (const [label, [overrides, message]] of Object.entries(REFUSED_IMAGE)) {
+  test(`recovery: a deploy stops before any change when the image ${label}`, () => {
+    const { result, calls } = runDeploy({
+      environment: "production",
+      extraEnv: recoveryOn(overrides),
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout + result.stderr, message);
+    assert.equal(calls.includes(" up -d"), false);
+    assert.equal(calls.includes(" stop "), false);
+  });
+}
+
+test("recovery on: a failing health check warns and does not fail the live release", () => {
+  for (const [health, exit, expected] of [
+    ["no base backup\nsecond problem\n", "1", RECOVERY_WARNING],
+    ["", "127", RECOVERY_SILENT],
+  ]) {
+    const { result, summary } = runDeploy({
+      environment: "staging",
+      extraEnv: recoveryOn({ TEST_HEALTH: health, TEST_HEALTH_EXIT: exit }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, expected);
+    assert.match(summary, expected);
+  }
+});
+
+const RECOVERY_LINE = /^Point-in-time recovery: (.*)$/mu;
+const PLAIN = /^[A-Za-z0-9 .,:;()_%/+-]{1,600}$/u;
+
+test("recovery on: the health check's text reaches the log as one short plain line", () => {
+  const { result, summary } = runDeploy({
+    environment: "staging",
+    extraEnv: recoveryOn({
+      TEST_HEALTH: `PITR healthy\r::error::one\n##[error]two\u001b[31m <b> [a](b) \`c\` ${"x".repeat(900)}`,
+    }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  for (const text of [result.stdout, summary]) {
+    const [, line] = RECOVERY_LINE.exec(text);
+    assert.match(line, PLAIN);
+    assert.ok(line.startsWith("PITR healthy"), line);
+    assert.equal(text.includes("##["), false);
+  }
+});
+
+test("recovery on: a run cancelled during the health check says the release is live", () => {
+  const { result } = runDeploy({
+    environment: "staging",
+    extraEnv: recoveryOn({ TEST_HEALTH_EXIT: "cancel" }),
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, LIVE_WITHOUT_CHECK);
+  assert.equal(result.stdout.includes("nothing is serving"), false);
+  assert.equal(result.stdout.includes("failed external acceptance"), false);
+});
+
+test("recovery on: a manual redeploy still refuses an image of another commit", () => {
+  const { result } = runDeploy({
+    environment: "staging",
+    failure: "revision",
+    extraEnv: recoveryOn(),
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, REVISION_MISMATCH);
 });

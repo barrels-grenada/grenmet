@@ -2,6 +2,7 @@
 
 import type {
   CapSeverity,
+  CapStatus,
   CapUrgency,
   GmsCataloguePublic,
   GmsColour,
@@ -27,13 +28,15 @@ export interface LivePreviewProps {
   levelHeading?: string;
   /** Outlooks show in neutral blue, never a warning colour. */
   outlook?: boolean;
+  /** Where the public reads it: the weather site of this environment. */
+  publicHost?: string;
   senderName: string;
   severity: CapSeverity;
   urgency: CapUrgency;
 }
 
 /** --gm-blue-ink: Outlooks are a heads-up, never a warning colour. */
-const OUTLOOK_HEX = "#0b63ee";
+const OUTLOOK_HEX = "#1565e6";
 
 /** Yellow, orange and grey fills need dark text; the rest take white. */
 const DARK_TEXT_SEVERITIES = new Set<CapSeverity>([
@@ -82,6 +85,7 @@ export function LivePreview({
   colour,
   levelHeading,
   outlook,
+  publicHost,
 }: LivePreviewProps) {
   const catalogue = useGmsCatalogue();
   const band = bandStyle(catalogue, severity, colour, outlook);
@@ -93,7 +97,7 @@ export function LivePreview({
           Public preview
         </span>
         <span className="text-gm-text-muted text-micro leading-micro font-mono">
-          weather.gaa.gd
+          {publicHost}
         </span>
       </div>
       <motion.div
@@ -166,20 +170,32 @@ export interface ReadinessChecklistProps {
   hasArea: boolean;
   /** Event carries an OASIS event term (#1308); absent while the flag is off. */
   hasEventTerm?: boolean;
+  /** A real warning needs one, and a copy starts without. */
+  hasExpiry: boolean;
   /** Product chosen, and a colour for every product except an Outlook. */
   hasLevel: boolean;
   hasMessage: boolean;
-  isActualStatus: boolean;
   riskAssessed: boolean;
+  status: CapStatus;
 }
+
+/** Only what the status decides. Who sees a warning also depends on its scope. */
+const STATUS_MEANING: Record<CapStatus, string> = {
+  Actual: "a real warning",
+  Draft: "not shown to the public",
+  Exercise: "practice, not a real warning",
+  System: "not shown to the public",
+  Test: "practice, not a real warning",
+};
 
 export function ReadinessChecklist({
   hasEventTerm,
+  hasExpiry,
   hasLevel,
   hasMessage,
   riskAssessed,
   hasArea,
-  isActualStatus,
+  status,
 }: ReadinessChecklistProps) {
   const items = [
     { ok: hasMessage, text: "Headline, event and description present" },
@@ -189,7 +205,9 @@ export function ReadinessChecklist({
     { ok: hasLevel, text: "Product and colour chosen" },
     { ok: riskAssessed, text: "Severity, urgency, certainty assessed" },
     { ok: hasArea, text: "At least one area selected" },
-    { ok: isActualStatus, text: "Status is Actual (not a drill)" },
+    { ok: hasExpiry, text: "Expiry time set" },
+    // Information, always ticked: an unticked Exercise invites a switch to Actual.
+    { ok: true, text: `Status is ${status}: ${STATUS_MEANING[status]}` },
   ];
   return (
     <div className="border-gm-border bg-card shadow-card rounded-xl border p-4">
@@ -213,7 +231,7 @@ export function ReadinessChecklist({
               }}
               className={cn(
                 "flex size-4 flex-shrink-0 items-center justify-center rounded-full border",
-                item.ok ? "border-gm-lime-ink" : "border-gm-border"
+                item.ok ? "border-gm-risk-green" : "border-gm-border"
               )}
               transition={{ duration: 0.15 }}
             >
@@ -223,7 +241,7 @@ export function ReadinessChecklist({
                   fill="none"
                   height="8"
                   initial={{ pathLength: 0, opacity: 0 }}
-                  stroke="var(--gm-lime-ink)"
+                  stroke="var(--gm-risk-green)"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth="2.5"

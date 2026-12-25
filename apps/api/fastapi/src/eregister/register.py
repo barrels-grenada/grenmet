@@ -1,7 +1,5 @@
 """What the eregister module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
-are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -93,6 +91,7 @@ DOMAIN = Domain(
     ),
     # Its feed in the staff freshness report (monitoring imports no eRegister code).
     registrations=(
+        "src.eregister.audit",
         "src.eregister.monitoring_feed",
         # Approved MBIA days for forecast verification (#4102).
         "src.eregister.verification_source",
@@ -109,6 +108,11 @@ DOMAIN = Domain(
         WorkerJob(
             "src.eregister.jobs:crosscheck_awc_metars",
             cron={"minute": {7, 37}, "timeout": 60},
+        ),
+        # Is each approved hour on WMO's network? Behind a flag, off by default (#4756).
+        WorkerJob(
+            "src.eregister.jobs:check_network_seen",
+            cron={"minute": {3, 13, 23, 33, 43, 53}, "timeout": 240},
         ),
     ),
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).

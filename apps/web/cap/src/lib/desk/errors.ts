@@ -1,3 +1,5 @@
+import { checkWords } from "@/lib/desk/check-words";
+
 /**
  * Turns a failed desk request into words a forecaster can act on. FastAPI
  * returns `{detail: string}` for its own refusals and, for a malformed request,
@@ -9,6 +11,7 @@ export interface DeskError {
   items: string[];
   /** What kind of problem, so the caller can offer the right next step. */
   kind:
+    | "changed"
     | "imported-confirm"
     | "not-allowed"
     | "schema"
@@ -40,6 +43,18 @@ function readCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
+/** The API's code for a warning that was edited after the page read it. */
+export const ALERT_CHANGED = "CAP_ALERT_CHANGED";
+
+/** Found by the desk's own comparison or by the API's, the words are the same. */
+export const CHANGED: DeskError = {
+  items: [],
+  kind: "changed",
+  status: null,
+  title:
+    "This warning was changed after you opened it. Read it again before you go on.",
+};
+
 /** The API's code for an author approving their own warning while the policy forbids it. */
 export const SELF_APPROVAL_REFUSED = "CAP_SELF_APPROVAL_NOT_ALLOWED";
 
@@ -54,9 +69,12 @@ function readDetail(error: unknown): unknown {
   return detail;
 }
 
+/** One message has a "; " of its own ("...no colour yet; remove the colour"). */
+const BETWEEN_PROBLEMS = /; (?!remove the colour)/u;
+
 function splitList(text: string): string[] {
   return text
-    .split("; ")
+    .split(BETWEEN_PROBLEMS)
     .map((item) => item.trim())
     .filter(Boolean);
 }
@@ -96,7 +114,7 @@ function describeValidation(
   }
   if (text.startsWith(VALIDATION_PREFIX)) {
     return {
-      items: splitList(text.slice(VALIDATION_PREFIX.length)),
+      items: checkWords(splitList(text.slice(VALIDATION_PREFIX.length))),
       kind: "validation",
       status,
       title: "The alert did not pass the CAP checks.",
@@ -149,6 +167,9 @@ export function describeDeskError(error: unknown): DeskError {
     };
   }
   if (status === 422) return describeValidation(status, text, detail);
+  if (status === 409 && readCode(error) === ALERT_CHANGED) {
+    return { ...CHANGED, status };
+  }
   if (status === 409 && text.includes("confirm_imported")) {
     return {
       items: [],

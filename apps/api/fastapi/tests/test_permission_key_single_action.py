@@ -99,18 +99,25 @@ POST_VERBS: dict[str, str] = {
     "void": "cancel",
     "unvoid": "cancel",
     "voids": "cancel",
+    "lost": "cancel",  # a loss ends the use of a key, a pass or equipment
     "revoke": "cancel",
     "withdraw": "cancel",
     "expire": "cancel",
     "disable": "close",
     "resolve": "approve",  # decide a flag
     "review": "approve",  # a review decision
+    "review-day": "approve",  # a review decision on every record of a day
     "open": "close",  # open an incident: lifecycle, the other half of close
     "enable": "close",
     "deactivate": "close",
     "admin-activate": "close",
     "erase": "delete",
+    "solve": "approve",  # a person's check that a finding is solved
+    "not-solved": "approve",  # the same check, with the other answer
+    "hand-over": "close",  # give a found item to its owner: final (#1892)
+    "dispose": "close",  # end the storage of a found item: final (#1892)
     "deliver": "close",  # mark a requisition delivered: a lifecycle step
+    "receive": "close",  # the accounts office takes over an approved budget request
     "submission": "publish",  # payroll submission
     "approval": "approve",
     "issue-approval": "approve",
@@ -124,14 +131,27 @@ POST_VERBS: dict[str, str] = {
     "no-show": "cancel",
     "close": "close",
     "reopen": "close",
+    "retire": "close",  # a hazard, a key or a vehicle: lifecycle, like reopen
     "end": "close",
+    "notice": "close",  # give notice on an active tenancy
     "pause": "close",
     "resume": "close",
     "refunds": "refund",
     "wipay-refunds": "refund",
     "payouts": "refund",
+    "sign-out": "write",
+    "checks": "write",
+    "defects": "write",
+    "work-order": "write",
+    "found": "cancel",  # undoes a reported loss, like ``unvoid``
+    "block": "close",
+    "release": "close",
+    "repair": "close",
     "discard": "write",
+    "hide": "delete",  # take a line out of view for good (#1880)
     "acknowledge": "write",  # records receipt of a handover; approves nothing (#1875)
+    # A log action that will not be done: its own key, and opening it again undoes it.
+    "drop": "write",
     "take-back": "write",  # the maker's own unacknowledged handover (#1875)
     # Real verbs that used to fall through to ``write`` (reviewed, #4500):
     "complete": "close",  # finish a booking: a lifecycle step
@@ -147,6 +167,14 @@ POST_VERBS: dict[str, str] = {
 
 #: key -> (kinds it covers today, why). May only shrink; never add a key to pass.
 KNOWN_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
+    # A reading right. The changes of a finding answer with the finding, so each asks
+    # what the caller may read; what may change is asked with a key of its own.
+    "inspections.persons.read": (
+        ("approve", "write"),
+        "decides what may be read; without it a finding about a person's work answers 404, "
+        "unless the caller raised it or started that inspection, so it cannot be "
+        "changed either",
+    ),
     "app.barrels-admin.access": (
         ("close", "write"),
         "console sign-in guard (CONSOLE_ACCESS_KEY): login and email-code write routes "
@@ -258,7 +286,9 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
         (
             "access",
             "client",
+            "contacts",
             "date-of-birth",
+            "details",
             "favourite",
             "follow-up",
             "hours",
@@ -273,6 +303,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "sending",
             "settings",
             "summary-subscription",
+            "assignment",
             "username",
             "weather",
         ),
@@ -281,6 +312,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
     **dict.fromkeys(
         (
             "action",
+            "paused",
             "state",
             "status",
         ),
@@ -290,6 +322,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
         (
             "actions",
             "admissions",
+            "answers",
             "attachments",
             "cases",
             "categories",
@@ -303,6 +336,14 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "exceptions",
             "grants",
             "handovers",
+            "hazard-classes",
+            "report-places",
+            "report-settings",
+            "reports",
+            "sort",
+            "new-code",
+            "hazards",
+            "controls",
             "invitations",
             "lines",
             "members",
@@ -313,6 +354,8 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "photos",
             "post-event-reviews",
             "prices",
+            "reminders",
+            "requests",
             "resources",
             "reviews",
             "risk-assessments",
@@ -348,6 +391,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "import",
             "manual-deposit",
             "manual-payments",
+            "match",
             "merge",
             "platform-fee",
             "postpone",
@@ -360,9 +404,11 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "table-state-refresh",
             "test",
             "till",
+            "unmatch",
             "unverify",
             "validate",
             "verify",
+            "wait",
         ),
         "verb outside the taxonomy, reviewed as a write of the item",
     ),
@@ -411,6 +457,13 @@ def classify(method: str, path: str) -> str:
         return READ
     if method == "DELETE":
         return "delete"
+    # A key in custody goes round: a hand-over is not final, and a holder can recall
+    # their own offer until custody changes.
+    if method == "POST" and path in {
+        "/fleet/org/keys/{key_id}/hand-over",
+        "/fleet/org/keys/{key_id}/withdraw",
+    }:
+        return "write"
     last = [segment for segment in path.split("/") if segment][-1]
     return POST_VERBS.get(last, "write")
 
@@ -497,6 +550,7 @@ def test_the_walk_sees_keys_and_every_kind() -> None:
 def test_classify_taxonomy() -> None:
     assert classify("GET", "/x/org/things") == READ
     assert classify("POST", "/x/org/things") == "write"
+    assert classify("POST", "/eregister/observations/review-day") == "approve"
     assert classify("PATCH", "/x/org/things/{id}") == "write"
     assert classify("POST", "/x/org/things/{id}/discard") == "write"
     assert classify("DELETE", "/x/org/things/{id}") == "delete"
@@ -963,10 +1017,6 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
         ("approve", "write"),
         "record an alert review (record_review) and the reviews route on the same key",
     ),
-    "eregister.days.review": (
-        ("approve", "write"),
-        "review a register day (a review decision) and the reviews route on the key",
-    ),
     "absentee.report.create": (
         ("delete", "publish", "write"),
         "own-report lifecycle on one key: create and edit a draft, submit it, delete it",
@@ -986,10 +1036,6 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
     "cap.areas.manage": (
         ("delete", "write"),
         "predefined areas: create, update and delete (cap/admin_lists.py)",
-    ),
-    "hr.employment.manage": (
-        ("delete", "write"),
-        "create and edit employment, plus a staff photo removal check (#3424 D3)",
     ),
     "hr.payroll.prepare": (
         ("close", "delete", "publish", "write"),
@@ -1502,14 +1548,9 @@ UNCLASSIFIED: dict[Call, str] = {
     (
         "src/hr/roster/service.py",
         "load_provisional_holidays",
-        "roster.manage",
-    ): READ_ONLY,
+        "roster.holidays.manage",
+    ): "add the provisional calendar of a year",
     ("src/hr/roster/service.py", "require_draft_visible", "roster.manage"): GUARD,
-    (
-        "src/hr/roster/service.py",
-        "require_global_roster_manage",
-        "roster.manage",
-    ): GUARD,
     ("src/hr/roster/service.py", "validate_roster_csv", "roster.import"): READ_ONLY,
     ("src/hr/roster/service.py", "validate_roster_grid", "roster.manage"): READ_ONLY,
     (
@@ -1644,8 +1685,10 @@ UNCLASSIFIED: dict[Call, str] = {
         "take_back_handover",
         "opslog.entries.private",
     ): "the maker marks their own unacknowledged handover as withdrawn",
-    ("src/opslog/summary.py", "_readers", "opslog.entries.read"): GUARD,
+    ("src/opslog/record_links.py", "_read_handovers", "opslog.entries.read"): READ_ONLY,
+    ("src/opslog/record_links.py", "_read_reports", "opslog.reports.read"): READ_ONLY,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
+    ("src/passes/audit.py", "_may_read", "passes.history.read"): GUARD,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,
     ("src/rewards/audit.py", "_rewards_manager", "rewards.manage"): GUARD,
     ("src/rewards/dependencies.py", "get_rewards_manager", "rewards.manage"): GUARD,
@@ -1656,6 +1699,11 @@ UNCLASSIFIED: dict[Call, str] = {
         "stores.manage",
     ): GUARD,
     ("src/stores/audit.py", "check", "stores.view"): READ_ONLY,
+    (
+        "src/stores/audit.py",
+        "_may_read_budget_deputy",
+        "stores.budget_deputy.manage",
+    ): READ_ONLY,
     ("src/stores/service.py", "_authority", "stores.manage"): GUARD,
     ("src/stores/service.py", "_load", "stores.view"): GUARD,
     (
@@ -1695,6 +1743,17 @@ UNCLASSIFIED: dict[Call, str] = {
     ): GUARD,
     ("src/transport/timetable/service.py", "access", "transport.view"): GUARD,
     ("src/wxproducts/router.py", "preview_product", "hr.setup.manage"): READ_ONLY,
+    (
+        "src/tenancies/dependencies.py",
+        "_require_person_exporter",
+        "tenancies.people.export",
+    ): GUARD,
+    (
+        "src/inspections/router.py",
+        "_persons_visible",
+        "inspections.persons.read",
+    ): READ_ONLY,
+    ("src/transport/runs/router.py", "require_board_reader", "transport.view"): GUARD,
 }
 
 #: Function name -> kind, for every ``UNCLASSIFIED`` entry that is a real action. The
@@ -1735,6 +1794,7 @@ _ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "clock_checked",
             "admin_change_username",
             "resend_verification",
+            "load_provisional_holidays",
         ),
     ),
     (

@@ -1,9 +1,13 @@
 "use client";
 
-import type { SynopValidationIssue } from "@barrelsgd/api-client";
+import type {
+  RegisterObservationRead,
+  SynopValidationIssue,
+} from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import {
   CircleAlert,
@@ -13,7 +17,7 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -29,7 +33,18 @@ interface Station {
 
 type ValidationIssue = SynopValidationIssue;
 type Status = "idle" | "checking" | "valid" | "invalid" | "error";
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+/** "unchanged": the hour is already approved with these values; nothing was saved. */
+export type SaveStatus =
+  | "idle"
+  | "saving"
+  | "saved"
+  | "unchanged"
+  | "rejected"
+  /** The check before saving gave no answer. */
+  | "unchecked"
+  /** Pressed without signal: nothing left this page. */
+  | "offline"
+  | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
 export interface ApprovalController {
@@ -56,6 +71,7 @@ import {
   columnKeys,
   FIELD_LABELS,
   REGISTER_SECTIONS,
+  signDigit,
 } from "./eregister-layout";
 import type { SendController, SendTarget } from "./eregister-send";
 import { describeSends } from "./eregister-send";
@@ -74,6 +90,10 @@ interface Props {
   canEmail?: boolean;
   /** Holds `eregister.observations.publish` (#3424); the button is hidden otherwise. */
   canPublish?: boolean;
+  /** The entry replaced one that may or may not have been approved. */
+  correctionInDoubt?: boolean;
+  /** The hour the readings were taken for, when the form now shows another one. */
+  earlierHour?: string | null;
   /** Why emailing is not possible now (the observation is not accepted); null when it is. */
   emailBlocked?: string | null;
   expectedMetar?: string | null;
@@ -84,6 +104,8 @@ interface Props {
   onSaveStationSettings?: (
     settings: StationSettings
   ) => Promise<SettingsSaveResult>;
+  /** Clears the readings and keeps the hour; absent while something still runs. */
+  onStartEmpty?: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onValidate: () => void;
   onValidationIssuesChange: (
@@ -91,6 +113,14 @@ interface Props {
   ) => void;
   onValidationStateChange: (state: Status) => void;
   onValueChange: (key: string, value: string) => void;
+  replacement?: {
+    cancel: () => void;
+    /** Absent for an account without `eregister.observations.correct`. */
+    confirm?: () => void;
+    holder: RegisterObservationRead;
+    /** The signed-in observer recorded the entry that holds the hour. */
+    own: boolean;
+  };
   saveStatus: SaveStatus;
   send: SendController;
   station: Station;
@@ -109,9 +139,7 @@ function placeholderFor(
   shown: Record<string, string>
 ): string | undefined {
   if (isUpper) return undefined;
-  if (column.signed?.role === "sign") {
-    return `${column.signed.prefix}${column.signed.example ?? "0"}`;
-  }
+  if (column.signed?.role === "sign") return column.signed.example ?? "0";
   if (RULE_FILLED.has(column.key)) return shown[column.key] || undefined;
   return undefined;
 }
@@ -186,18 +214,46 @@ function SendStatus({ send }: { send: SendController }) {
   );
 }
 
-/** The confirmation for approving with notes: focus starts on the safe choice. */
-function ApprovalConfirm({
-  approval,
+function replacementText({
+  confirm,
+  holder,
+  own,
+}: NonNullable<Props["replacement"]>) {
+  const hour = new Date(holder.observed_at)
+    .toISOString()
+    .slice(0, 16)
+    .replace("T", " ");
+  const observer = own ? "you" : (holder.actor_name ?? "another observer");
+  let state = "a draft";
+  if (holder.state === "qc_pending") state = "waiting for a check";
+  if (holder.state === "accepted") state = "approved";
+  const found = `The entry for ${hour} UTC by ${observer} is ${state}.`;
+  if (!confirm) {
+    return `${found} Your values are not saved: your account cannot correct an entry. Someone with the eRegister observer role can.`;
+  }
+  return `${found} Your values replace it as a correction. The earlier entry stays listed, struck out. The hour counts again once your correction is approved.`;
+}
+
+function SaveConfirm({
+  action,
   busy,
+  cancel,
+  children,
+  confirm,
+  label,
 }: {
-  approval: ApprovalController;
+  action: string;
   busy: boolean;
+  cancel: () => void;
+  children: ReactNode;
+  /** Absent: nothing to confirm, only the way back. */
+  confirm?: () => void;
+  label: string;
 }) {
   const goBack = useRef<HTMLButtonElement>(null);
   // Focus the safe choice once, and always call the latest cancel.
-  const latestCancel = useRef(approval.cancel);
-  latestCancel.current = approval.cancel;
+  const latestCancel = useRef(cancel);
+  latestCancel.current = cancel;
   useEffect(() => {
     goBack.current?.focus();
     const onKey = (event: KeyboardEvent) => {
@@ -206,28 +262,21 @@ function ApprovalConfirm({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  const notes = approval.warningCount === 1 ? "note" : "notes";
   return (
     <div
-      aria-describedby="eregister-approval-text"
-      aria-label="Confirm approval"
+      aria-describedby="eregister-confirm-text"
+      aria-label={label}
       className="border-border border-l-warning bg-card space-y-2 rounded-md border border-l-4 px-3 py-2 text-sm"
       role="alertdialog"
     >
-      <p id="eregister-approval-text">
-        This observation has {approval.warningCount} {notes} (listed above).
-        Approving saves it and queues it for WIS2 and email.
-      </p>
-      <div className="flex gap-2">
-        <Button disabled={busy} onClick={approval.confirm} type="button">
-          Approve anyway
-        </Button>
-        <Button
-          onClick={approval.cancel}
-          ref={goBack}
-          type="button"
-          variant="outline"
-        >
+      <p id="eregister-confirm-text">{children}</p>
+      <div className="flex flex-wrap gap-2">
+        {confirm ? (
+          <Button disabled={busy} onClick={confirm} type="button">
+            {action}
+          </Button>
+        ) : null}
+        <Button onClick={cancel} ref={goBack} type="button" variant="outline">
           Go back
         </Button>
       </div>
@@ -240,9 +289,12 @@ export function ERegisterWorkbook({
   values,
   observedAt,
   approval,
+  replacement,
   canEmail = true,
   canPublish = true,
+  earlierHour = null,
   emailBlocked = null,
+  correctionInDoubt = false,
   issues,
   validationStatus,
   saveStatus,
@@ -254,17 +306,17 @@ export function ERegisterWorkbook({
   onValidationIssuesChange,
   onValidationStateChange,
   onValidate,
+  onStartEmpty,
   onSubmit,
   onSaveStationSettings,
   stationSettings = null,
 }: Props) {
+  const saving = saveStatus === "saving";
+  const awaitingReplacement = replacement !== undefined;
   const errors = issues.filter(
     (issue) => (issue.severity ?? "error") === "error"
   );
   const warnings = issues.filter((issue) => issue.severity === "warning");
-  // The sign digit of a signed value ("0254" = sign 0, 280 tenths) is remembered
-  // while the digits beside it are still being keyed.
-  const [leads, setLeads] = useState<Record<string, string>>({});
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
     "idle"
   );
@@ -300,7 +352,6 @@ export function ERegisterWorkbook({
     <RegisterTable
       context={{ station: stationSettings }}
       key={section.title}
-      leads={leads}
       renderValue={(column: FieldColumn, layer) => {
         const upper = layer === "upper" ? column.upper : undefined;
         const keys = upper ? [upper.key] : columnKeys(column);
@@ -322,7 +373,7 @@ export function ERegisterWorkbook({
               )}
               readOnly
               tabIndex={-1}
-              value={cellValue(column, shown, leads)}
+              value={cellValue(column, shown)}
             />
           );
         }
@@ -332,11 +383,15 @@ export function ERegisterWorkbook({
         else if (column.signed) {
           maxLength = column.signed.role === "sign" ? 2 : 3;
         }
+        const sign = !upper && column.signed?.role === "sign";
         let width = "w-12";
         if (column.wide) width = "w-56 text-left";
         else if (column.size === "md") width = "w-16";
-        else if (!upper && column.signed?.role === "sign") width = "w-10";
-        return (
+        else if (sign) width = "w-8";
+        let value = cellValue(column, values);
+        if (upper) value = values[upper.key] ?? "";
+        else if (sign) value = signDigit(column, values);
+        const entry = (
           <Input
             aria-describedby={describedBy(severity)}
             aria-invalid={severity === "error" || undefined}
@@ -358,13 +413,8 @@ export function ERegisterWorkbook({
               if (upper) {
                 onValueChange(upper.key, text);
               } else {
-                const result = cellUpdates(column, text, values, leads);
-                const { lead } = result;
-                if (lead !== undefined) {
-                  setLeads((current) => ({ ...current, [column.key]: lead }));
-                }
-                for (const [key, value] of result.updates) {
-                  onValueChange(key, value);
+                for (const [key, keyed] of cellUpdates(column, text, values)) {
+                  onValueChange(key, keyed);
                 }
               }
               onValidationIssuesChange((current) =>
@@ -373,12 +423,21 @@ export function ERegisterWorkbook({
               onValidationStateChange("idle");
             }}
             placeholder={placeholderFor(column, upper !== undefined, shown)}
-            value={
-              upper
-                ? (values[upper.key] ?? "")
-                : cellValue(column, values, leads)
-            }
+            value={value}
           />
+        );
+        if (!sign) return entry;
+        // The indicator digit is printed, like the grey indicators beside it.
+        return (
+          <div className="flex items-center">
+            <span
+              aria-hidden="true"
+              className="text-body-sm text-muted-foreground w-3 text-right font-mono"
+            >
+              {column.signed?.prefix}
+            </span>
+            {entry}
+          </div>
         );
       }}
       section={section}
@@ -400,7 +459,7 @@ export function ERegisterWorkbook({
       <form className="flex flex-col gap-6" onSubmit={onSubmit}>
         <fieldset
           className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0"
-          disabled={approval?.busy}
+          disabled={approval?.busy || saving}
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-stretch gap-4">
@@ -427,6 +486,26 @@ export function ERegisterWorkbook({
                 </dl>
               </SectionCard>
             </div>
+            {earlierHour ? (
+              <div
+                className="border-border border-l-warning bg-card text-foreground flex flex-wrap items-center gap-3 rounded-md border border-l-4 px-3 py-2 text-xs"
+                role="status"
+              >
+                <p>
+                  These readings are from {earlierHour.replace("T", " ")} UTC.
+                  For a new observation, start with an empty form.
+                </p>
+                <Button
+                  disabled={!onStartEmpty}
+                  onClick={onStartEmpty}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Start {observedAt.slice(11)} UTC empty
+                </Button>
+              </div>
+            ) : null}
             {REGISTER_SECTIONS.slice(1).map(renderTable)}
             <div className="flex flex-wrap items-start gap-4">
               <TimeMarks
@@ -444,13 +523,7 @@ export function ERegisterWorkbook({
                 )}
                 values={values}
               />
-              {onSaveStationSettings ? (
-                <StationSettingsCard
-                  key={JSON.stringify(stationSettings)}
-                  onSave={onSaveStationSettings}
-                  settings={stationSettings}
-                />
-              ) : (
+              {onSaveStationSettings ? null : (
                 <PendingSettingsNote settings={stationSettings} />
               )}
             </div>
@@ -510,7 +583,7 @@ export function ERegisterWorkbook({
               </Button>
               {canPublish ? (
                 <Button
-                  disabled={send.pending !== null}
+                  disabled={send.pending !== null || awaitingReplacement}
                   onClick={() => send.request("wis2")}
                   type="button"
                   variant="ghost"
@@ -524,7 +597,11 @@ export function ERegisterWorkbook({
                   aria-describedby={
                     emailBlocked ? "eregister-email-reason" : undefined
                   }
-                  disabled={send.pending !== null || emailBlocked !== null}
+                  disabled={
+                    send.pending !== null ||
+                    awaitingReplacement ||
+                    emailBlocked !== null
+                  }
                   onClick={() => send.request("email")}
                   type="button"
                   variant="ghost"
@@ -534,17 +611,18 @@ export function ERegisterWorkbook({
                 </Button>
               ) : null}
               <Button
-                disabled={saveStatus === "saving" || approval?.busy}
+                disabled={saving || approval?.busy || awaitingReplacement}
                 type="submit"
                 variant={approval ? "outline" : "default"}
               >
                 <Save />
-                {saveStatus === "saving" ? "Saving…" : "Save draft"}
+                {saving ? "Saving…" : "Save draft"}
               </Button>
               {approval ? (
                 <Button
                   disabled={
-                    saveStatus === "saving" ||
+                    saving ||
+                    awaitingReplacement ||
                     validationStatus === "checking" ||
                     send.pending !== null ||
                     approval.busy ||
@@ -559,11 +637,30 @@ export function ERegisterWorkbook({
               ) : null}
             </div>
           </div>
+          {replacement && !approval?.busy && (
+            <SaveConfirm
+              action="Replace it with my values"
+              busy={saving}
+              cancel={replacement.cancel}
+              confirm={replacement.confirm}
+              key={replacement.holder.id}
+              label="Confirm replacement"
+            >
+              {replacementText(replacement)}
+            </SaveConfirm>
+          )}
           {approval?.status === "confirming" && (
-            <ApprovalConfirm
-              approval={approval}
-              busy={saveStatus === "saving"}
-            />
+            <SaveConfirm
+              action="Approve anyway"
+              busy={saving}
+              cancel={approval.cancel}
+              confirm={approval.confirm}
+              label="Confirm approval"
+            >
+              This observation has {approval.warningCount}{" "}
+              {approval.warningCount === 1 ? "note" : "notes"} (listed above).
+              Approving saves it and queues it for WIS2 and email.
+            </SaveConfirm>
           )}
           {approval?.status === "approved" && (
             <p className="text-xs" role="status">
@@ -589,6 +686,38 @@ export function ERegisterWorkbook({
               Draft saved. Approve it to send it to WIS2 and email.
             </p>
           )}
+          {saveStatus === "unchanged" && approval?.status !== "approved" && (
+            <p className="text-muted-foreground text-xs" role="status">
+              This hour is already approved with these values. Nothing was
+              changed.
+            </p>
+          )}
+          {saveStatus === "rejected" && (
+            <p className="text-destructive text-xs" role="alert">
+              The entry for this hour was rejected in the meantime, so nothing
+              was saved. Ask why first. If your values are right, save again:
+              that makes a new entry.
+            </p>
+          )}
+          {saveStatus === "unchecked" && (
+            <p className="text-destructive text-xs" role="alert">
+              Not saved: the checks could not run. What you typed is still here.
+              Try again.
+            </p>
+          )}
+          {/* A check that was only asked for; an approval says it in its own words. */}
+          {validationStatus === "error" &&
+            saveStatus !== "unchecked" &&
+            approval?.status !== "error" && (
+              <p className="text-destructive text-xs" role="alert">
+                The checks could not run. Try again.
+              </p>
+            )}
+          {saveStatus === "offline" && (
+            <p className="text-destructive text-xs" role="alert">
+              {NOT_SENT}
+            </p>
+          )}
           {saveStatus === "error" && (
             <p className="text-destructive text-xs" role="alert">
               Draft could not be saved. Check the API and try again.
@@ -596,6 +725,18 @@ export function ERegisterWorkbook({
           )}
         </fieldset>
       </form>
+      {/* A form of its own: inside the one above, saving it also saved a draft. */}
+      {onSaveStationSettings ? (
+        <fieldset
+          className="m-0 min-w-0 border-0 p-0"
+          disabled={approval?.busy}
+        >
+          <StationSettingsCard
+            onSave={onSaveStationSettings}
+            settings={stationSettings}
+          />
+        </fieldset>
+      ) : null}
       <div className="grid gap-6 xl:grid-cols-2">
         <SectionCard
           action={<Badge variant="secondary">Preview</Badge>}
@@ -629,11 +770,18 @@ export function ERegisterWorkbook({
             <code className="bg-muted block overflow-x-auto rounded-lg px-3 py-3 font-mono text-xs whitespace-nowrap">
               {expectedMetar ?? metarPreview}
             </code>
+            {correctionInDoubt && (
+              <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">
+                This entry replaced an earlier one, and the register cannot tell
+                whether that one was approved. If its report already went out,
+                add COR after METAR before you send this one.
+              </p>
+            )}
             <div className="flex gap-2">
               <Input
                 aria-label="METAR or SPECI as sent"
                 className="font-mono text-xs"
-                disabled={approval?.busy}
+                disabled={approval?.busy || saving}
                 maxLength={400}
                 onChange={(event) =>
                   onValueChange("metar_text", event.target.value)

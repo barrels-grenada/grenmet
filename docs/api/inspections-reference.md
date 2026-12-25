@@ -1,0 +1,171 @@
+# Inspections reference
+
+**Status:** Active reference  
+**Owner:** Airport operations inspections module  
+**Last updated:** 2026-12-23
+
+API for checklists, plans, inspections and findings (`src/inspections`, #1881).
+No screens yet. All routes are under `/api/v1/inspections/org`, take a signed-in
+member and the `X-Barrels-Organisation` header, and need the `inspections`
+entitlement. Errors are `{"detail": "..."}`: 400 no organisation header, 401,
+403, 404 (also another organisation's record), 409 state refuses, 422 invalid.
+
+## Routes and keys
+
+Keys start with `inspections.`. Roles: I inspector, S supervisor, V viewer.
+
+| Route | Key | Roles |
+| --- | --- | --- |
+| `GET /templates`, `GET /templates/{id}` | `templates.read` | I S V |
+| `POST /templates`, `POST /templates/starters/daily-airfield`, `PUT /templates/{id}/draft` | `templates.write` | S |
+| `POST /templates/{id}/publish` | `templates.publish` | S |
+| `GET /plans` | `plans.read` | I S V |
+| `POST /plans`, `PATCH /plans/{id}` | `plans.write` | S |
+| `GET /today`, `GET /occurrences`, `GET /inspections`, `GET /inspections/{id}` | `inspections.read` | I S V |
+| `POST /inspections`, `POST /inspections/{id}/answers`, `PUT /inspections/{id}/paused` | `inspections.write` | I S |
+| `POST /inspections/{id}/finish` | `inspections.finish` | I S |
+| `POST /inspections/{id}/corrections` | `inspections.correct` | S |
+| `GET /findings`, `GET /findings/{id}` | `findings.read` | I S V |
+| `POST /findings`, `PATCH /findings/{id}` | `findings.write` | I S |
+| `POST /findings/{id}/work-order` | `findings.order` | S |
+| `POST /findings/{id}/solve` | `findings.verify` | S |
+| `POST /findings/{id}/accept` | `findings.accept` | S |
+| `GET /results/by-criterion` | `results.read` | S |
+| Whose work a `person_work` subject is about, and the words, photos and findings of that inspection | `persons.read` | S, and the inspector who started it |
+
+## States
+
+| Record | States |
+| --- | --- |
+| Template version | `draft` to `published` to `retired` |
+| Occurrence | `upcoming`, `due`, `late`, `missed`, `under_way`, `done` |
+| Inspection | `in_progress` and `paused` swap; `finished` is final |
+| Finding | `open` to `work_ordered`, `solved` or `accepted`; `work_ordered` to `solved` or `accepted` |
+
+An occurrence is `upcoming` before its time, `due` for `grace_minutes`, `late`
+until `close_minutes`, then `missed`. Times are Grenada time. `overdue` marks
+work under way or finished after `grace_minutes`. A paused plan adds no times;
+times already missed stay missed.
+
+## For the screens
+
+- **Templates.** A criterion has `kind` `pass_fail`, `number` (`min_value`,
+  `max_value`, `unit`), `text` or `choice` (`choices: [{value, fails}]`);
+  `required`; `require_photo` and `require_note` (`never`, `on_fail`, `always`);
+  `severity` of the finding a failure raises.
+- **Start.** `POST /inspections` with `client_key`, `template_id`, and for a
+  planned one `plan_id` and `due_at` (from `/today`, at most 12 hours ahead).
+  Optional `subject` (`kind`: `place`, `asset`, `vehicle`, `contractor`,
+  `person_work`; `reference`, `name`), `location`, `latitude`, `longitude`,
+  `client_started_at`.
+- **Answer.** One request per answer: `client_key`, `criterion_key`,
+  `client_time`, and `result` (pass or fail), `number`, `text` or `choice`, or
+  `result: "not_applicable"` for any kind; `note`, `photo_ids`. Each request
+  replaces the criterion's answer whole. The newest `client_time` wins.
+- **Offline.** Queue the start, then the answers, then finish. Resend with the
+  same `client_key` until answered. A 409 on finish names what is still needed.
+- **Photos.** Upload with app `inspections`, purpose `inspection-photo`; the
+  uploader must be the person who sends the answer or finding. Reading one needs
+  `findings.read`. Location metadata is removed.
+- **Finish.** `{"signature_name": "..."}`. Failed criteria become open findings.
+- **Lists.** `/today` has `occurrences` and `ad_hoc`; `/occurrences?date_from&date_to&state`
+  (up to 62 days); `/findings?status&severity&open_only` (worst then oldest, with
+  `by_severity` of all unsolved); `/inspections?template_id&location&status`;
+  `/results/by-criterion?template_id&date_from&date_to` (`month`,
+  `criterion_key`, `answered`, `failed`).
+
+## Work orders
+
+`POST /findings/{id}/work-order` moves the finding to `work_ordered` and enqueues
+`workorders.open` once: `organisation_id`, `source_kind`
+`inspections.finding`, `source_id`, `request_id` (new for every request),
+`request_number` (one higher for every request of the finding),
+`title`, `description`, `place`, `priority` (`low`, `normal`, `high`, `urgent`)
+`solve_before` (date) and `reason` (why the last repair did not help, else null). Until an answer comes,
+`work_order_number` is null: asked, not ordered. For a finding about a person's work the
+order gets the words of the checklist and no `place`, position or photos.
+
+The integration event `workorders.order_changed` carries `organisation_id`, `source_kind`, `source_id`,
+`request_id`, `order_id`, `order_number`, `status`, `version` and optional
+`reason` and `repaired_by` (user id), at
+opening and at each change of status.
+
+- Another `request_id` than the latest, another `order_id` than the one heard
+  of, or a `version` not higher than the stored one, is ignored.
+- `cancelled` puts the finding back to `open` with the reason and clears the
+  order's id and number; ask again.
+- With the product `workorders` off, nothing is sent: the answer is the open
+  finding with `work_order_status` `refused` and the reason.
+- `refused` (no `order_id`, `order_number` or `version`): no work order exists.
+  The finding goes back to `open` with `work_order_status` `refused` and
+  `work_order_reason`, and can be asked for again.
+- `done` or `closed` sets `awaiting_check`; a person with
+  `inspections.findings.verify` (the supervisor role) then solves the finding,
+  never the person in `repaired_by`. The message never closes it.
+
+
+## Solving, points not checked, history
+
+- A finding is to be solved within 1 day (critical, high), 7 (medium) or 30
+  (low). `solve_within_days` (1, 7, 30) or `solve_before` (date) changes it.
+- An answer `not_checked` needs a `note` saying why; `not_applicable` needs one
+  too, and only where the criterion has `allow_not_applicable`. A finished
+  inspection counts `not_answered`, `not_applicable` and `not_checked`; with no
+  failure it has no `result` if a point was not checked or nothing was judged.
+- A start names `template_version`, which must have been published at
+  `client_started_at` (else now). Publishing names the draft's `version` and
+  `revision`.
+- Answers are ordered by the phone's own time. `replaced` says an answer lost;
+  `replaced_answers` keeps them. Finishing sends `answer_keys`, the current
+  answers the signer saw (409 if they changed).
+- `missed` stays on an occurrence started after `missed_after` by the phone's
+  time (`state=missed` lists it); `unfinished` marks one left open.
+- A finding raised by hand has a `client_key`. Its raiser cannot accept it (they
+  may solve it), the named repairer cannot solve it, and lowering its severity
+  needs `severity_reason`; all three acts keep who did them.
+- `/inspections?subject_kind&subject_reference` is the history of one thing.
+
+Later: fault wording per point; tower told and last heard; open findings sent
+with a section; a reason for a missed inspection; vehicles on a plan.
+
+## Faults on a round
+
+- A failing answer takes `severity`, `immediate_action`, `location`,
+  `latitude`, `longitude`. A level below the point's needs `severity_reason`.
+- `raise_now`, or a critical level, makes the finding at once; finish adds none
+  for that point. `known_finding_id` makes none while that finding still stands and is one
+  of `open_findings` (same point, checklist, thing and place; a thing is the same kind and
+  `reference`, and one without a reference has none): one solved
+  meanwhile makes a new finding, and an accepted one does when the fault is worse than
+  what was accepted. An inspection lists `open_findings` of earlier rounds.
+- Publishing needs `severity` and `fault_label` on every point that can fail.
+- `client_started_at` and `client_finished_at` judge `missed` and `overdue` when
+  plausible, and a planned round may name a due time the plan had when the phone
+  started, though the plan was changed or paused since; `received_late` marks a round that arrived after `late_after`.
+- An ordered finding is solved only after its work order is reported done (409
+  before that), and not by the person who repaired it (403).
+- `POST /findings/{id}/not-solved` with a `note` opens an ordered finding again, once
+  the work is reported done or while no order was heard of. In the second case it is
+  solved only after the news that the request was refused, cancelled or done (409). Asking for a work order
+  again sends the note along: an order still waiting to be closed goes back to work.
+- A finding holds at most 50 photos; `solve_before` is before the year 2200.
+- Solving publishes `inspections.finding_solved` with the order and the last version of
+  it that was heard of.
+- Every 409 of a change carries `code` where the phone must act:
+  `already_started`, `still_needed`, `answers_changed`, `finished`,
+  `version_changed`.
+
+## The starter checklist
+
+A DRAFT written in our own words from the subjects of public ICAO guidance:
+Annex 14 Volume I (maintenance, condition of the movement area, visual aids,
+obstacles), Doc 9981 PANS-Aerodromes (aerodrome inspections) and Doc 9137 Part 8
+(airport operational services). The document texts were not retrieved or checked
+line by line. The authority must check it against the current editions and its
+own rules, and approve it, before publishing.
+
+## Not yet built
+
+A link to a safety case (a later outbox message handled in `src/cases`; the
+finding already has `safety_case_id` and `safety_case_reference`), notifications
+for missed inspections, and removal of a person's name after a retention period.

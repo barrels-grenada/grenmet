@@ -4,12 +4,20 @@
  */
 
 import * as z from "zod";
+import { caseRiskBandSchema } from "./caseRiskBandSchema.js";
 import { caseRiskKindSchema } from "./caseRiskKindSchema.js";
 
 /**
  * CaseRiskAssessmentCreate
  */
 export const caseRiskAssessmentCreateSchema = z.object({
+  /**
+   * Expected Case Updated At
+   * Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check.
+   */
+  expected_case_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
   /**
    * CaseRiskKind
    * ``initial`` is before controls; ``residual`` is after them.
@@ -27,4 +35,22 @@ export const caseRiskAssessmentCreateSchema = z.object({
    * Rationale
    */
   rationale: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * The band the page showed for this square. 409 when the grid gives another by now.
+   */
+  expected_band: z.union([caseRiskBandSchema, z.null().nullable()]).optional(),
+  /**
+   * Expected Grid Updated At
+   * Echo the updated_at of the grid the page showed; null is the example grid. 409 when the grid changed since. Omit to skip the check.
+   */
+  expected_grid_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Expected Latest Id
+   * The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.
+   */
+  expected_latest_id: z
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
 });

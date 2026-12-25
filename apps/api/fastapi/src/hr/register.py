@@ -1,7 +1,5 @@
 """What the hr module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
-are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -10,10 +8,31 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="hr",
+    schemas=("hr",),
+    model_modules=(
+        "src.hr.absentee.models",
+        "src.hr.dailystatus.models",
+        "src.hr.exchange.models",
+        "src.hr.leave.models",
+        "src.hr.models",
+        "src.hr.read_sign.models",
+        "src.hr.roster.models",
+        "src.hr.signatures.models",
+        "src.hr.timesheet.models",
+        "src.hr.training.models",
+        "src.hr.workflow.models",
+    ),
     # The GMS duty roster that staff notifications ask (notifications.gms hook).
     # The bootstrap defaults baseline seeds (src.baseline.setup_hooks): GAA pay
     # items and each department's default approval workflows.
-    registrations=("src.hr.roster.duty", "src.hr.baseline_setup"),
+    registrations=(
+        "src.hr.audit",
+        "src.hr.notifications",
+        "src.hr.roster.duty",
+        "src.hr.baseline_setup",
+        # Public holidays for the bus calendar (src.public_holidays hook).
+        "src.hr.roster.public_holiday_source",
+    ),
     # Account deletion step (src/auth/account_deletion.py): HR personal details are cleared (ADR-0058 section 7).
     account_deletion=("src.hr.account_deletion:on_account_deleted",),
     mounts=(
@@ -27,6 +46,7 @@ DOMAIN = Domain(
         Mount("hr.terminal", "src.hr.attendance.terminal_router:router"),
         Mount("hr.payroll", "src.hr.payroll.router:router"),
         Mount("hr.training", "src.hr.training.router:router"),
+        Mount("hr.read_sign", "src.hr.read_sign.router:router"),
         Mount("hr.signatures", "src.hr.signatures.router:router"),
         Mount("hr.leave", "src.hr.leave.router:router"),
         Mount("hr.absentee", "src.hr.absentee.router:router"),
@@ -51,6 +71,11 @@ DOMAIN = Domain(
         PermissionDef(
             "hr.employment.end",
             "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)",
+        ),
+        # Split from hr.employment.manage (#3424); every holder gets it.
+        PermissionDef(
+            "hr.profile_photo.remove",
+            "Remove an unsuitable profile photo of a person you manage in HR",
         ),
         # Split from user.manage (#3424, D2); copies its risk.
         PermissionDef(
@@ -99,6 +124,21 @@ DOMAIN = Domain(
             "roster.period.publish", "Publish a draft roster period to staff"
         ),
         PermissionDef("roster.period.close", "Close a published roster period"),
+        # Split from roster.manage (#3424). Shift types and public holidays are shared
+        # by every organisation, so these work only through a grant without a scope
+        # (roster/service.require_shared_catalogue).
+        PermissionDef(
+            "roster.shift_types.manage",
+            "Add, edit and retire the shift types every organisation shares (only as a platform-wide grant)",
+        ),
+        PermissionDef(
+            "roster.holidays.manage",
+            "Add and edit the public holidays every organisation shares (only as a platform-wide grant; seeing the list needs roster.view)",
+        ),
+        PermissionDef(
+            "roster.holidays.remove",
+            "Remove a public holiday every organisation shares (only as a platform-wide grant; seeing the list needs roster.view)",
+        ),
         PermissionDef("roster.import", "Import rosters from CSV"),
         # Split from roster.manage (#3424); every holder gets them.
         PermissionDef(
@@ -200,6 +240,32 @@ DOMAIN = Domain(
         PermissionDef(
             "hr.training.read.department",
             "Read training history within assigned departments",
+        ),
+        # The training a department or position needs (#1890).
+        PermissionDef(
+            "hr.training_requirements.set",
+            "Say which training a department or position needs and how long it counts",
+        ),
+        PermissionDef(
+            "hr.training_requirements.remove",
+            "Stop requiring a training of a department or position",
+        ),
+        # HR — read and sign (#1890)
+        PermissionDef(
+            "hr.read_sign.publish",
+            "Put out a document, or a new version of one, that staff must read and confirm",
+        ),
+        PermissionDef(
+            "hr.read_sign.withdraw",
+            "Withdraw a document that staff were asked to read and confirm",
+        ),
+        PermissionDef(
+            "hr.read_sign.read",
+            "See who has and has not confirmed a document, within assigned departments",
+        ),
+        PermissionDef(
+            "hr.read_sign.remind",
+            "Remind people who have not confirmed a document, within assigned departments",
         ),
         # HR — employee documents
         PermissionDef("hr.document.create", "Upload employee documents"),

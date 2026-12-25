@@ -106,7 +106,7 @@ Rollback is `wrangler rollback` per Worker (runbooks: [HR](operations/hr-on-work
 
 | Check | Command | Expected |
 | --- | --- | --- |
-| WAL archiving and base backup age | `docker exec grenmet-db-1 /opt/grenmet/pitr/pitr-health.sh` | `PITR healthy: ...`, exit 0 ([runbook](operations/pitr.md)) |
+| WAL archiving and base backup age | `docker exec -u postgres grenmet-db-1 sh /opt/grenmet/pitr/pitr-health.sh` | `PITR healthy: ...`, exit 0 ([runbook](operations/pitr.md)) |
 
 ### Weather stack on marcus100
 
@@ -199,19 +199,19 @@ Idea taken from wmo-raf/climweb-backup-sync (archived; its README gives daily da
 
 Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`, `backup-files.py`, `weather-backup.py`, `monitoring-maintenance.yml`, `restore-drill.yml`). Production and staging differ, so each has its own column.
 
-| Copy | Production (as implemented) | Staging (as implemented) | Proposed for WAL-G (not built) |
+| Copy | Production (as implemented) | Staging (as implemented) | Proposed with WAL-G |
 | --- | --- | --- | --- |
 | Daily database dump on Spaces (`backup-database.yml`) | One a day at 02:00 UTC under `production/YYYY/MM/DD/`. The workflow never deletes old dumps; the bucket's lifecycle rule decides. Since 9 Dec 2026 `grenmet-backups` has one rule, `production-30-days` (prefix `production/`, expiration 30 days, enabled, set by the owner), which covers this prefix. Nothing in CI checks that a rule covers it | None: this workflow is production only | Keep 10 days (owner approval; the bucket rule keeps 30 days) |
 | Daily dump files on the runner | 30 days (`BACKUP_RETENTION_DAYS`) in `/var/backups/grenmet` | None | Same |
 | Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
 | Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
 | Object, Sutron, CMS media and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/`, `production/cms-media/` and `production/weather/`; CMS media with its `grenmet-files-backup@cms-media` timer (daily 02:30 UTC); each script refuses to run without a 30-day expiration rule, so 30 days. Objects with `core.sh backup` (by hand); Sutron with its `grenmet-files-backup@sutron` timer; weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). The weather Elasticsearch snapshot and MinIO copies are archived and encrypted too (#3678). Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
-| Weekly full base backup (WAL-G) | Designed, not enabled ([PITR runbook](operations/pitr.md), R2) | Same | Keep 5 weeks |
-| Continuous write-ahead logs | Designed, not enabled ([PITR runbook](operations/pitr.md)) | Same | Keep from the oldest kept base backup to now |
+| Weekly full base backup (WAL-G) | Sunday 03:00 UTC to R2, on a server where `PITR_ENABLED` is `true` and the owner has installed the timer ([PITR runbook](operations/pitr.md#weekly-base-backup)) | Same | At least 35 days back, by age |
+| Continuous write-ahead logs | To R2, where `PITR_ENABLED` is `true` ([PITR runbook](operations/pitr.md#the-switch)) | Same | Keep from the oldest kept base backup to now |
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |
 | Restore drill, oldest kept copy | 15th of the month (`restore-drill.yml`, `pick: oldest`) | Dispatch `restore-drill.yml` with `environment: staging` and `pick: oldest` | Restore the oldest base backup plus its logs |
 
-The WAL-G rows are designed and configured behind a disabled overlay; they are enabled per the [PITR runbook](operations/pitr.md) once the image is published, the R2 buckets exist and deploys keep the overlay.
+The WAL-G rows depend on `PITR_ENABLED`, a variable of each GitHub environment; unset counts as off. The [PITR runbook](operations/pitr.md#preconditions-for-enabling-production) lists what must be true before the owner sets it to `true` for production.
 Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check. Its coverage rests on the single bucket rule `production-30-days` (prefix `production/`, 30 days, set 9 Dec 2026), which also covers the core, objects, sutron and weather prefixes; if the rule is ever changed, re-read it in the Spaces console.
 
 Until a shorter schedule is implemented, the practical RPO is at most 24 hours for data covered by this workflow. RTO must be proven by restore drills; the internal programme target is under 2 hours, but that should not be treated as verified until a timed restore has passed.
@@ -227,7 +227,10 @@ docker exec -i grenmet-db-1 psql -U "$POSTGRES_USER" -d restore_test -c "\dt"
 docker exec -i grenmet-db-1 dropdb -U "$POSTGRES_USER" restore_test
 ```
 
-For a real production restore, stop dependent app containers first, restore to the exact target database, then run readiness checks and application smoke tests before reopening the service.
+### Restore a live database
+
+One order, with every command: [put a backup back into the live database](operations/restore-live.md).
+It restores into a new volume, never into the live one.
 
 ## Access Review
 

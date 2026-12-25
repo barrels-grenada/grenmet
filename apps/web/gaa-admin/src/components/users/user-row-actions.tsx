@@ -1,7 +1,7 @@
 "use client";
 
-import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
-import { authGetUsersQueryKey, useAuthUpdateUser } from "@barrelsgd/api-client";
+import type { UserPublic } from "@barrelsgd/api-client";
+import { useAuthUpdateUser } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -21,38 +21,42 @@ import {
 } from "@barrelsgd/ui/components/ui/dropdown-menu";
 import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { useState } from "react";
 import { toast } from "sonner";
 
+import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
-import { ManageUserDialog } from "./manage-user-dialog";
 import {
   describeSuperuserFailure,
   isStepUpRequired,
+  notKnownMessage,
+  notMadeMessage,
   REACTIVATE_STEP_UP_MESSAGE,
 } from "./superuser-action-error";
+import { rememberUser } from "./use-all-pages";
 import { useStepUpRetry } from "./use-step-up-retry";
 
 export function UserRowActions({
+  onManage,
   row,
-  roles,
 }: {
+  onManage?: (user: UserPublic) => void;
   row: { user: UserPublic; name: string };
-  roles: RolePublic[];
 }) {
   const actor = useSessionUser();
   const { user, name } = row;
   const queryClient = useQueryClient();
-  const [manageOpen, setManageOpen] = useState(false);
   const updateUserMutation = useAuthUpdateUser();
   const stepUp = useStepUpRetry();
 
   async function toggleActive(afterStepUp = false) {
+    const done = user.is_active ? "deactivated" : "reactivated";
+    const remember = rememberUser(queryClient);
     try {
-      await updateUserMutation.mutateAsync({
+      const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { is_active: !user.is_active },
       });
+      remember(changed, "is_active");
     } catch (error) {
       if (isStepUpRequired(error)) {
         // First refusal: ask for the code here and retry once. A second refusal
@@ -60,21 +64,24 @@ export function UserRowActions({
         if (afterStepUp) {
           toast.error(REACTIVATE_STEP_UP_MESSAGE);
         } else {
-          stepUp.ask(() => toggleActive(true));
+          stepUp.ask(() => toggleActive(true), {
+            notMade: notMadeMessage(user.username),
+          });
         }
         return;
       }
       const failure = describeSuperuserFailure(error);
-      if (failure.unexpected) reportError(error, "user-row-actions");
-      toast.error(failure.message);
+      if (failure.unexpected) {
+        reportError(error, "user-row-actions");
+        toast.error(
+          notKnownMessage(`${user.username} was ${done}`, "the account")
+        );
+      } else toast.error(`${user.username}: ${failure.message}`);
+      await invalidateAfterAccountChange(queryClient, user.id);
       return;
     }
-    await queryClient.invalidateQueries({
-      queryKey: authGetUsersQueryKey({}),
-    });
-    toast.success(
-      `${user.username} ${user.is_active ? "deactivated" : "reactivated"}`
-    );
+    await invalidateAfterAccountChange(queryClient, user.id);
+    toast.success(`${user.username} ${done}`);
   }
 
   return (
@@ -94,7 +101,7 @@ export function UserRowActions({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => setManageOpen(true)}>
+            <DropdownMenuItem onClick={() => onManage?.(user)}>
               Manage roles &amp; access
             </DropdownMenuItem>
           </DropdownMenuGroup>
@@ -117,7 +124,7 @@ export function UserRowActions({
 
       <Dialog
         onOpenChange={(next) => {
-          if (!next) stepUp.cancel();
+          if (!next) stepUp.dismiss();
         }}
         open={stepUp.waiting}
       >
@@ -131,13 +138,6 @@ export function UserRowActions({
           {stepUp.prompt}
         </DialogContent>
       </Dialog>
-
-      <ManageUserDialog
-        onOpenChange={setManageOpen}
-        open={manageOpen}
-        roles={roles}
-        user={user}
-      />
     </>
   );
 }

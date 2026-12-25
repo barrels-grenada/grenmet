@@ -18,6 +18,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { SectorKey } from "@barrelsgd/gms/sectors";
 import { parseSectors } from "@barrelsgd/gms/sectors";
+import { partLevel } from "@barrelsgd/gms/warning-parts";
 import type { GmsCatalogue, GmsProduct } from "./cap/cap-levels";
 import {
   AWARENESS_PARAMETER,
@@ -27,6 +28,7 @@ import {
   SECTORS_PARAMETER,
   sectorParameters,
 } from "./cap/cap-levels";
+import { grenadaInputNow, grenadaInputToIso } from "./dissemination";
 
 /**
  * The desk editor's form, and the conversions between it and the API. Pure:
@@ -55,11 +57,22 @@ export interface AlertFields {
 }
 
 export interface AlertFormState {
+  /**
+   * Only for a saved text with the All Clear mark: does the text still say that the
+   * danger is over? Null until the forecaster answers, at every edit, because every
+   * edit can change what the text says; a yes is taken back when the words or the
+   * level change.
+   */
+  allClear?: boolean | null;
   areas: CapAreaCreate[];
   categories: CapCategory[];
   colour: GmsColour | null;
   fields: AlertFields;
+  /** An imported draft's retired product, sent back as it came until one is chosen. */
+  importedLevel?: CapNameValue[];
   product: GmsProduct | null;
+  /** The saved draft had Advisory, which is why no product is chosen. */
+  retiredProduct?: boolean;
   sectors: SectorKey[];
   /** Source bulletin parameters to save (empty: none linked). */
   sourceParameters: CapNameValue[];
@@ -76,6 +89,8 @@ export interface EditCarryOver {
   otherInfo: CapInfoCreate[];
   /** Parameters of the first info block the form does not manage. */
   otherParameters: CapNameValue[];
+  /** A retired product was dropped from a later block. */
+  removedFromOtherInfo?: boolean;
 }
 
 const SOURCE_PARAMETERS = new Set([
@@ -89,12 +104,8 @@ const MANAGED_PARAMETERS = new Set([
   SECTORS_PARAMETER,
   ...SOURCE_PARAMETERS,
 ]);
-const PRODUCTS: readonly GmsProduct[] = [
-  "Outlook",
-  "Watch",
-  "Warning",
-  "Advisory",
-];
+/** The offered products. A draft saved with a retired one opens with none chosen. */
+const PRODUCTS: readonly GmsProduct[] = ["Outlook", "Watch", "Warning"];
 
 /**
  * The status a new warning starts with. Staging is for rehearsal, so a new
@@ -153,23 +164,14 @@ export function emptyForm(
   };
 }
 
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-/** A saved UTC instant as a datetime-local value in the browser's time zone. */
-export function toLocalInput(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** datetime-local (browser local time) to the UTC ISO string the API expects. */
-export function toIsoOrNull(local: string): string | null {
-  if (!local) return null;
-  const date = new Date(local);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+/**
+ * A saved instant as the value of a time field. The fields hold Grenada time on
+ * every computer: a warning must not end at another hour because the computer
+ * is set to another zone.
+ */
+function grenadaInput(iso: string | null | undefined): string {
+  const date = new Date(iso ?? Number.NaN);
+  return Number.isNaN(date.getTime()) ? "" : grenadaInputNow(date);
 }
 
 function parameterValue(
@@ -237,6 +239,69 @@ export function infoToCreate(info: CapInfoPublic): CapInfoCreate {
   };
 }
 
+const isRetiredProduct = (item: CapNameValue) =>
+  item.value_name === PRODUCT_PARAMETER && item.value === "Advisory";
+
+/**
+ * An information block the desk does not edit, without a retired product the
+ * API would refuse on every save. Another service's warning is kept as sent.
+ */
+function carriedInfo(info: CapInfoPublic, imported: boolean): CapInfoCreate {
+  const block = infoToCreate(info);
+  return imported
+    ? block
+    : {
+        ...block,
+        parameters: (block.parameters ?? []).filter(
+          (item) => !isRetiredProduct(item)
+        ),
+      };
+}
+
+/** Another service's retired product and its colour, to send back as they came. */
+function importedLevel(
+  parameters: CapNameValue[],
+  importSource: string | null | undefined
+): CapNameValue[] | undefined {
+  if (!(importSource && parameters.some(isRetiredProduct))) {
+    return;
+  }
+  return parameters.filter(
+    (item) =>
+      item.value_name === PRODUCT_PARAMETER ||
+      item.value_name === AWARENESS_PARAMETER
+  );
+}
+
+/** The text carries the All Clear mark: it warns of nothing, whatever its severity. */
+export const isAllClear = (
+  info: Pick<CapInfoPublic, "response_types" | "severity">
+): boolean => partLevel(info) === "all-clear";
+
+/** The words and the level that an answer "still an All Clear" is given for. */
+const judged = ({ colour, fields, product }: AlertFormState): string =>
+  JSON.stringify([
+    product,
+    colour,
+    fields.severity,
+    fields.headline,
+    fields.event,
+    fields.description,
+    fields.instruction,
+  ]);
+
+/**
+ * A yes does not outlive what it was said about: after any change of the words or the
+ * level it is asked again. A no stays: the text warns.
+ */
+export const answerReconsidered = (
+  prev: AlertFormState,
+  next: AlertFormState
+): AlertFormState =>
+  next.allClear && judged(prev) !== judged(next)
+    ? { ...next, allClear: null }
+    : next;
+
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
   alert: CapAlertPublic,
@@ -248,6 +313,7 @@ export function formFromAlert(
   const product = PRODUCTS.find((item) => item === productValue) ?? null;
   return {
     form: {
+      ...(first && isAllClear(first) && { allClear: null }),
       areas: (first?.areas ?? []).map(areaToCreate),
       categories: first?.categories ?? [],
       colour: colourFromAwareness(
@@ -258,14 +324,14 @@ export function formFromAlert(
         certainty: first?.certainty ?? "Unknown",
         contact: first?.contact ?? "",
         description: first?.description ?? "",
-        effective: toLocalInput(first?.effective),
+        effective: grenadaInput(first?.effective),
         event: first?.event ?? "",
-        expires: toLocalInput(first?.expires),
+        expires: grenadaInput(first?.expires),
         headline: first?.headline ?? "",
         instruction: first?.instruction ?? "",
         language: first?.language ?? "en",
         note: alert.note ?? "",
-        onset: toLocalInput(first?.onset),
+        onset: grenadaInput(first?.onset),
         scope: alert.scope,
         senderName: first?.sender_name ?? "",
         severity: first?.severity ?? "Unknown",
@@ -274,6 +340,8 @@ export function formFromAlert(
         web: first?.web ?? "",
       },
       product,
+      importedLevel: importedLevel(parameters, alert.import_source),
+      retiredProduct: parameters.some(isRetiredProduct),
       sectors: parseSectors(parameterValue(parameters, SECTORS_PARAMETER)),
       sourceParameters: parameters.filter((item) =>
         SOURCE_PARAMETERS.has(item.value_name)
@@ -286,10 +354,15 @@ export function formFromAlert(
         resources: first ? infoToCreate(first).resources : [],
         response_types: first?.response_types,
       },
-      otherInfo: rest.map(infoToCreate),
+      otherInfo: rest.map((info) =>
+        carriedInfo(info, Boolean(alert.import_source))
+      ),
       otherParameters: parameters.filter(
         (item) => !MANAGED_PARAMETERS.has(item.value_name)
       ),
+      removedFromOtherInfo:
+        !alert.import_source &&
+        rest.some((info) => (info.parameters ?? []).some(isRetiredProduct)),
     },
   };
 }
@@ -309,13 +382,19 @@ export function blockingError(
   ) {
     return "Headline, event, and description are required.";
   }
+  if (form.allClear === null) {
+    return "Say whether this text is still an All Clear, at the top of the form.";
+  }
   if (form.categories.length === 0) {
     return "Select at least one CAP category.";
   }
-  if (!form.product) {
-    return "Choose the product: Outlook, Watch, Warning or Small Craft Advisory.";
+  if (!(form.product || form.importedLevel)) {
+    const choose = "Choose the product: Outlook, Watch or Warning.";
+    return form.retiredProduct
+      ? `This draft had Advisory, which is no longer offered. ${choose} For a green advisory, issue a green GMS alert in the GMS portal.`
+      : choose;
   }
-  if (needsColour(catalogue, form.product) && !form.colour) {
+  if (form.product && needsColour(catalogue, form.product) && !form.colour) {
     return `Choose a colour for this ${form.product}.`;
   }
   return null;
@@ -327,23 +406,32 @@ function buildInfo(
   carryOver: EditCarryOver | null
 ): CapInfoCreate {
   const { fields } = form;
-  const product = form.product as GmsProduct;
+  const extras = carryOver?.infoExtras;
   return {
-    ...(carryOver?.infoExtras ?? {}),
+    ...extras,
+    // Without a clear yes the text warns: with the mark no list of warnings would show it.
+    ...(!form.allClear &&
+      extras?.response_types && {
+        response_types: extras.response_types.filter(
+          (type) => type !== "AllClear"
+        ),
+      }),
     areas: form.areas,
     categories: form.categories,
     certainty: fields.certainty,
     contact: fields.contact.trim() || null,
     description: fields.description.trim(),
-    effective: toIsoOrNull(fields.effective),
+    effective: grenadaInputToIso(fields.effective),
     event: fields.event.trim(),
-    expires: toIsoOrNull(fields.expires),
+    expires: grenadaInputToIso(fields.expires),
     headline: fields.headline.trim(),
     instruction: fields.instruction.trim() || null,
     language: fields.language.trim() || "en",
-    onset: toIsoOrNull(fields.onset),
+    onset: grenadaInputToIso(fields.onset),
     parameters: [
-      ...levelParameters(catalogue, product, form.colour),
+      ...(form.product
+        ? levelParameters(catalogue, form.product, form.colour)
+        : (form.importedLevel ?? [])),
       ...sectorParameters(form.sectors),
       ...form.sourceParameters,
       ...(carryOver?.otherParameters ?? []),

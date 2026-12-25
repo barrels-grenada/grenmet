@@ -32,10 +32,10 @@ import io
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException
 from typing import Any, Literal
 
-from . import cl1_import, derive, public, rules
+from . import cl1_import, derive, public, rules, value_limits
 from .schemas import SynopValidationIssue
 
 RowStatus = Literal["ready", "blocked", "empty", "unreadable"]
@@ -48,6 +48,8 @@ KNOT_MS = rules.KNOT_MS
 RAIN_TRACE_WORDS = frozenset({"t", "tr", "trace"})
 RAIN_TRACE_CODE = "9999"
 MAX_RAIN_TENTHS = 9998
+# A cell such as 1e5000 is a number, but too long to handle or to print.
+CELL_NUMBER_LIMIT = 1_000_000
 RAIN_CHECK_MM = Decimal(
     300
 )  # a single day this wet is possible but worth a second look
@@ -113,7 +115,10 @@ def _issue(
 
 def read_daily(text: str) -> list[tuple[int, dict[str, str]]]:
     """Data rows as (file row number, cells by column name). Row 1 is the header."""
-    rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
+    try:
+        rows = list(csv.reader(io.StringIO(text.lstrip("﻿")), strict=True))
+    except csv.Error as exc:
+        raise DailyFormatError(f"Not a CSV file: {exc}.") from exc
     if not rows:
         raise DailyFormatError("The file is empty.")
     names = [cell.strip().lower() for cell in rows[0]]
@@ -136,11 +141,17 @@ def read_daily(text: str) -> list[tuple[int, dict[str, str]]]:
 
 
 def _decimal(cell: str) -> Decimal | None:
+    """The number in a cell; None for no number and for one no daily value comes near."""
     try:
         value = Decimal(cell.strip())
-    except InvalidOperation:
+    except DecimalException:
         return None
-    return value if value.is_finite() else None
+    # Compared, not ``abs``: arithmetic on a number this long raises Overflow.
+    near = value.is_finite() and -CELL_NUMBER_LIMIT < value < CELL_NUMBER_LIMIT
+    return value if near else None
+
+
+_shown = cl1_import.shown
 
 
 def _tenths(value: Decimal) -> int | None:
@@ -150,12 +161,16 @@ def _tenths(value: Decimal) -> int | None:
 
 
 def _local(cell: str) -> datetime | None:
+    """The time in a cell; None for no time and for a year no daily value has, because
+    the change to UTC fails at either end of the calendar."""
     text = cell.strip()
     for pattern in TIME_FORMATS:
         try:
-            return datetime.strptime(text, pattern)
+            found = datetime.strptime(text, pattern)
         except ValueError:
             continue
+        known = cl1_import.FIRST_YEAR <= found.year <= cl1_import.LAST_YEAR
+        return found if known else None
     return None
 
 
@@ -186,7 +201,9 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
     else:
         amount = _decimal(cell)
         if amount is None or amount < 0:
-            _issue(report, name, "unreadable_cell", f"Cannot read rainfall {cell!r}.")
+            _issue(
+                report, name, "unreadable_cell", f"Cannot read rainfall {_shown(cell)}."
+            )
             return
         tenths = _tenths(amount)
         if tenths is None:
@@ -194,7 +211,7 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
                 report,
                 name,
                 "too_precise",
-                f"Rainfall {cell!r} has more than one decimal; the register keeps "
+                f"Rainfall {_shown(cell)} has more than one decimal; the register keeps "
                 "tenths of a millimetre. Please send the measured value.",
             )
             return
@@ -203,7 +220,7 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
                 report,
                 name,
                 "out_of_range",
-                f"Rainfall {cell!r} mm is more than the register can hold (999.8 mm).",
+                f"Rainfall {_shown(cell)} mm is more than the register can hold (999.8 mm).",
             )
             return
         code = f"{tenths:04d}"
@@ -212,7 +229,7 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
                 report,
                 name,
                 "very_wet_day",
-                f"{cell} mm in one day is very high; please confirm it.",
+                f"{tenths / 10:.1f} mm in one day is very high; please confirm it.",
                 "warning",
             )
     report.fields.setdefault(at, {})[name] = code
@@ -226,24 +243,21 @@ def _temperature(
         return None
     value = _decimal(cell)
     if value is None:
-        _issue(report, name, "unreadable_cell", f"Cannot read {cell!r} in {column}.")
+        _issue(
+            report, name, "unreadable_cell", f"Cannot read {_shown(cell)} in {column}."
+        )
         return None
     if _tenths(value) is None:
         _issue(
             report,
             name,
             "too_precise",
-            f"{cell!r} has more than one decimal; the register keeps tenths of a degree.",
+            f"{_shown(cell)} has more than one decimal; the register keeps tenths of a degree.",
         )
         return None
-    if not rules.TEMPERATURE_MIN_C <= value <= rules.TEMPERATURE_MAX_C:
-        _issue(
-            report,
-            name,
-            "out_of_range",
-            f"{cell!r} °C is outside what the register accepts "
-            f"({rules.TEMPERATURE_MIN_C} to {rules.TEMPERATURE_MAX_C}).",
-        )
+    problem = value_limits.temperature_problem(column, float(value))
+    if problem:
+        _issue(report, name, "out_of_range", problem)
         return None
     low, high = USUAL_TEMPERATURE_C
     if not low <= value <= high:
@@ -251,7 +265,7 @@ def _temperature(
             report,
             name,
             "unusual_temperature",
-            f"{cell} °C is outside the usual {low}–{high} °C for Grenada; please "
+            f"{value:.1f} °C is outside the usual {low}–{high} °C for Grenada; please "
             "check the thermometer reading.",
             "warning",
         )
@@ -288,7 +302,7 @@ def _extremes(report: RowReport, cells: Mapping[str, str], at: datetime | None) 
             report,
             "s3_max_temp",
             "max_below_min",
-            f"The highest temperature {high} is below the lowest {low}.",
+            f"The highest temperature {high:.1f} is below the lowest {low:.1f}.",
         )
         return
     target = report.fields.setdefault(at, {})
@@ -310,15 +324,19 @@ def _gust(report: RowReport, cells: Mapping[str, str], offset_hours: int) -> Non
             report,
             "wind_gust",
             "unreadable_cell",
-            f"The gust {cell!r} must be a whole number of knots.",
+            f"The gust {_shown(cell)} must be a whole number of knots.",
         )
         return
     knots = int(value)
+    problem = value_limits.wind_problem("The gust", knots, "")
+    if problem:
+        _issue(report, "wind_gust", "out_of_range", problem)
+        return
     when = cells.get("gust_time_local", "").strip()
     gust_local = _local(when) if when else None
     if gust_local is None:
         message = (
-            f"Cannot read the gust time {when!r} (use YYYY-MM-DD HH:MM local)."
+            f"Cannot read the gust time {_shown(when)} (use YYYY-MM-DD HH:MM local)."
             if when
             else "The gust needs the date and time it happened (gust_time_local, "
             "YYYY-MM-DD HH:MM local) to choose the observation that reports it."
@@ -354,7 +372,7 @@ def convert_row(
             report,
             "local_time",
             "unreadable_time",
-            f"Cannot read the time {raw!r} (use YYYY-MM-DD HH:MM local).",
+            f"Cannot read the time {_shown(raw)} (use YYYY-MM-DD HH:MM local).",
         )
         return report
     at = _to_utc(local, utc_offset_hours) if local else None
@@ -402,10 +420,12 @@ def check_rows(
     return reports
 
 
-def hourly_air(bodies: Mapping[datetime, Mapping[str, Any]]) -> dict[datetime, float]:
+def hourly_air(bodies: Mapping[datetime, Any]) -> dict[datetime, float]:
     """Air temperature (degrees C) of each saved hourly entry that has one."""
     found: dict[datetime, float] = {}
     for at, body in bodies.items():
+        if not isinstance(body, Mapping):
+            continue
         value = public.temperature(str(body.get("air_temp") or "").strip())
         if value is not None:
             found[at] = value
@@ -434,7 +454,7 @@ def check_against_hourly(
                     "s3_max_temp",
                     "air_above_max",
                     f"The {at - timedelta(hours=utc_offset_hours):%d %b %H:%M} local dry "
-                    f"bulb {c} is above the highest {report.max_c}.",
+                    f"bulb {c:.1f} is above the highest {report.max_c:.1f}.",
                     "warning",
                 )
                 break
@@ -446,7 +466,7 @@ def check_against_hourly(
                     "s3_min_temp",
                     "air_below_min",
                     f"The {at - timedelta(hours=utc_offset_hours):%d %b %H:%M} local dry "
-                    f"bulb {c} is below the lowest {report.min_c}.",
+                    f"bulb {c:.1f} is below the lowest {report.min_c:.1f}.",
                     "warning",
                 )
                 break
@@ -471,7 +491,8 @@ class LiveRow:
     state: str
     notes: str | None
     review_outcome: str | None
-    body: Mapping[str, Any]
+    body: Any  # as stored, so not always an object
+    supersedes_id: object | None = None  # set on a correction
 
 
 @dataclass
@@ -524,8 +545,14 @@ def plan_hour(plan: Planned, fields: dict[str, str], row: LiveRow | None) -> Pla
     if row is None:
         plan.reason = "no hourly entry for that hour in the register"
         return plan
-    if not cl1_import.may_update(row.state, row.notes, row.review_outcome):
-        plan.reason = f"already there as {row.state} (not an unreviewed imported draft)"
+    if not cl1_import.may_update(
+        row.state, row.notes, row.review_outcome, supersedes_id=row.supersedes_id
+    ):
+        found = "a correction" if row.supersedes_id else row.state
+        plan.reason = f"already there as {found} (not an unreviewed imported draft)"
+        return plan
+    if not isinstance(row.body, Mapping):
+        plan.reason = "its stored entry cannot be read"
         return plan
     coded = dict(fields)
     knots = coded.pop("wind_gust_kt", None)
@@ -539,7 +566,8 @@ def plan_hour(plan: Planned, fields: dict[str, str], row: LiveRow | None) -> Pla
             return plan
         coded["wind_gust"] = gust
         speed = str(row.body.get("wind_speed") or "").strip()
-        if speed.isdigit() and int(gust) < int(speed):
+        coded_speed = speed.isascii() and speed.isdecimal() and len(speed) in (2, 3)
+        if coded_speed and int(gust) < int(speed):
             plan.warnings.append(
                 f"the gust {gust} is below the mean wind {speed} of that observation; "
                 "check the gust time"

@@ -183,6 +183,13 @@ class Case(Base):
         sa.CheckConstraint(
             "(source_kind IS NULL) = (source_id IS NULL)", name="source_ref"
         ),
+        # One report becomes one case only, also when a case names its report as source.
+        sa.Index(
+            "case_report_source_uq",
+            "source_id",
+            unique=True,
+            postgresql_where=sa.text("source_kind = 'cases.public_report'"),
+        ),
         sa.Index(
             "case_organisation_programme_created_idx",
             "organisation_id",
@@ -313,6 +320,13 @@ class CaseAction(Base):
     status: Mapped[str] = mapped_column(String(10), default=CaseActionStatus.OPEN.value)
     progress_note: Mapped[str | None] = mapped_column(String(2000))
     done_at: Mapped[datetime | None]
+    #: Who marked it done; empty while open, and on rows done before this column.
+    done_by: Mapped[uuid.UUID | None]
+    #: Everyone who ever marked it done or owned it then (strings of user ids). It
+    #: survives opening again: none of them may check the action.
+    doer_ids: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )
     verified_by: Mapped[uuid.UUID | None]
     verified_at: Mapped[datetime | None]
     created_by: Mapped[uuid.UUID]

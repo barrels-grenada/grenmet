@@ -3,12 +3,16 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
 
+from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 
 ReadCheck = Callable[[AsyncSession, User, str], Awaitable[bool]]
+#: Finds the organisation a changed row belongs to, on the flush's own connection.
+OrganisationOf = Callable[[Connection, Any], str | None]
 
 # Bookkeeping columns every model carries; their churn is noise in a history.
 DEFAULT_EXCLUDE = frozenset({"created_at", "updated_at"})
@@ -25,6 +29,11 @@ class TrackedModel:
     #: False: a new row is not recorded, only later changes (for a model whose
     #: creation says nothing about the tracked fields, e.g. a user row).
     record_create: bool
+    #: For a model with no ``organisation_id`` of its own; None reads that column.
+    organisation_of: OrganisationOf | None = None
+    #: Fields whose value is never stored in the trail: a present value is written
+    #: as the redaction word, so the history says that it changed, not what it said.
+    without_values: frozenset[str] = frozenset()
 
 
 _models: dict[type, TrackedModel] = {}
@@ -46,13 +55,20 @@ def track(
     sensitive: tuple[str, ...] = (),
     label: str | None = None,
     record_create: bool = True,
+    organisation_of: OrganisationOf | None = None,
+    without_values: tuple[str, ...] = (),
 ) -> None:
     """Audit every insert/update/delete of ``model``.
+
+    ``without_values`` names fields (health data, for example) whose values must not
+    outlive the record: the trail stores the redaction word in place of each value
+    that is there and nothing where there was none, so a change is still recorded.
 
     ``entity_type`` groups the row under a history subject (defaults to its own
     ``record_type``), read via ``entity_id_attr``. ``sensitive`` values are
     stored but masked for readers without ``audit.view_sensitive``. Pass
-    ``record_create=False`` to skip the insert row (see ``TrackedModel``).
+    ``record_create=False`` to skip the insert row (see ``TrackedModel``). Pass
+    ``organisation_of`` when the row has no ``organisation_id`` but belongs to one.
     """
     _models[model] = TrackedModel(
         record_type=record_type,
@@ -62,6 +78,8 @@ def track(
         sensitive=frozenset(sensitive),
         label=label or record_type.replace("_", " ").capitalize(),
         record_create=record_create,
+        organisation_of=organisation_of,
+        without_values=frozenset(without_values),
     )
     _labels[record_type] = label or record_type.replace("_", " ").capitalize()
     _rebuild_sensitive_index()

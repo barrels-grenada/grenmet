@@ -112,12 +112,16 @@ async def read_staff_setup(
     response_model=Message,
     summary="Complete or update staff onboarding",
     status_code=200,
-    description="Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility or alter role assignments. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's role assignments in the organisation except their own staff access and the member account; an older console role that is linked to the account itself stays. Nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
     responses={
         400: {
             "model": ApiError,
             "description": "Invalid grade, supervisor or recorded service facts",
-        }
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The person changed after the page was read (expected_version is not the stored one; nothing is written), or the credential was offboarded",
+        },
     },
 )
 async def update_staff_setup(
@@ -303,7 +307,7 @@ async def approve_staff_registration(
     response_model=StaffAddResult,
     summary="Add a staff member in one step",
     status_code=200,
-    description="Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+    description="Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). A superuser who sends role_ids needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved), as on `POST /auth/role-assignments`; a request with no roles does not. Superusers may act for any organisation. The older three-step routes still work.",
     responses={
         status.HTTP_404_NOT_FOUND: {
             "model": ApiError,
@@ -311,7 +315,7 @@ async def approve_staff_registration(
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "The account cannot be added as staff, or was added concurrently",
+            "description": "The account cannot be added as staff, was added concurrently, or changed after the page was read (expected_version is not the stored one; nothing is written)",
         },
     },
 )
@@ -323,6 +327,9 @@ async def add_staff_member(
     body: StaffAddInput,
 ) -> StaffAddResult:
     if body.role_ids:
+        # The same grant as POST /auth/role-assignments, so the same step-up. An empty
+        # list gives no role and asks for nothing.
+        await step_up.require_step_up_on_console(session, current_user, token)
         await step_up.require_step_up_for_console_roles(
             session, current_user, token, role_ids=body.role_ids
         )

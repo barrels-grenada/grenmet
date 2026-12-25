@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from src.domains import import_models, tracked_schemas
+from src.domains import import_models, installed, tracked_schemas
 
 # Modules that put tables on ``src.orm.Base.metadata`` and have no manifest yet.
 # ``tests/test_alembic_drift.py`` fails when the app maps a table that is not here.
@@ -27,7 +27,6 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.baseline.models",
     "src.billing.models",
     "src.bookings.models",
-    "src.cap.models",
     "src.contact_forms.models",
     "src.content_distribution.models",
     "src.environmental.models",
@@ -36,21 +35,11 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.feature_flags.models",
     "src.feedback.models",
     "src.hazard_library.models",
-    "src.hr.absentee.models",
     "src.hr.attendance.models",
     "src.hr.calendar.models",
-    "src.hr.dailystatus.models",
     "src.hr.documents.models",
-    "src.hr.exchange.models",
-    "src.hr.leave.models",
-    "src.hr.models",
     "src.hr.parking.models",
     "src.hr.payroll.models",
-    "src.hr.roster.models",
-    "src.hr.signatures.models",
-    "src.hr.timesheet.models",
-    "src.hr.training.models",
-    "src.hr.workflow.models",
     "src.idempotency",
     "src.integration_events",
     "src.models_guidance.models",
@@ -64,7 +53,6 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.setup_steps",
     "src.staff.models",
     "src.storage.models",
-    "src.stores.models",
     "src.subscriptions.models",
 )
 
@@ -94,7 +82,7 @@ TRACKED_SCHEMAS: set[str | None] = {
 # ``schema_release_head``, ``schema_known_revision`` and ``schema_contract_floor``
 # record which release last migrated, every revision any release shipped and the
 # contract floor (``src/operations/schema_release.py``); raw SQL only, like
-# alembic_version.
+# alembic_version. The other histories share ``schema_history_release``.
 # ``approval_authority`` (hr) lost its model in #3257 but stays in the database so the
 # previous release can still read it during a rolling deploy; a later migration drops it.
 UNMODELLED_TABLES: frozenset[str] = frozenset(
@@ -103,6 +91,7 @@ UNMODELLED_TABLES: frozenset[str] = frozenset(
         "schema_release_head",
         "schema_known_revision",
         "schema_contract_floor",
+        "schema_history_release",
         "approval_authority",
     }
 )
@@ -123,7 +112,8 @@ _EXTENSION_TABLES = text(
 def import_all_models() -> None:
     """Put every main-database table on ``Base.metadata``."""
     for module in LEGACY_MODEL_MODULES:
-        import_module(module)
+        if installed(module.split(".")[1]):
+            import_module(module)
     import_models()
 
 

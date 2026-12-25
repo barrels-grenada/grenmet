@@ -35,7 +35,7 @@ const SIX_PACK = /six-pack/u;
 const CHARGE_MILK = /Charge XCD 12.50/u;
 const CHARGE = /Charge/u;
 const EXACT = /Exact/u;
-const MILK_1L = /Milk 1L/u;
+const MILK_1L = /^Milk 1L/u;
 const ANY_MILK = /Milk/u;
 const MYSTERY_TIN = /Mystery tin/u;
 const NO_FAVOURITES_YET = /No favourites yet/u;
@@ -43,6 +43,7 @@ const NO_PRODUCT_MATCHES_THAT = /No product matches that/u;
 const NOTHING_IN_THE_BASKET_YET = /Nothing in the basket yet/u;
 const RECEIPT_7 = /Receipt 7/u;
 const YES_VOID = /Yes, void/u;
+const NOT_SHARED = /receipt was not shared/u;
 const HAS_NO_PRICE_YET = /has no price yet/u;
 
 const PRODUCTS = "GET /api/v1/commerce/org/products";
@@ -199,8 +200,11 @@ function openTill(onPending?: (pending: boolean) => void) {
   return { onSwitch, unmount: view.unmount };
 }
 
+/** A person taps a button once it can be pressed; on the page it can still be off. */
 async function tap(name: string | RegExp) {
-  fireEvent.click(await screen.findByRole("button", { name }));
+  const button = () => screen.getByRole("button", { name });
+  await waitFor(() => expect(button()).toBeEnabled());
+  fireEvent.click(button());
 }
 
 function bodyOf(spy: ReturnType<typeof routeFetch>, key: string) {
@@ -459,6 +463,35 @@ describe("selling", () => {
 
     expect(share).toHaveBeenCalledTimes(1);
     expect(share.mock.calls[0]?.[0].text).toContain("Total XCD 29.00");
+  });
+
+  it.each([
+    ["says so when the phone refuses to share", "NotAllowedError", true],
+    [
+      "stays quiet when the cashier closes the share sheet",
+      "AbortError",
+      false,
+    ],
+  ])("%s", async (_case, name, shown) => {
+    const share = vi.fn().mockRejectedValue(new DOMException("no", name));
+    vi.stubGlobal("navigator", { ...navigator, share });
+    routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
+    openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Share receipt" })
+    );
+
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await share.mock.results[0]?.value.catch(() => undefined);
+    });
+    await waitFor(() =>
+      expect(screen.queryAllByText(NOT_SHARED)).toHaveLength(shown ? 1 : 0)
+    );
   });
 
   it("offers no share button where the phone has no share sheet", async () => {
@@ -1696,7 +1729,7 @@ describe("a void that may have left", () => {
       await screen.findByRole("button", { name: "Check again" })
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Void this sale" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await tap("Check again");
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Void this sale" }));
@@ -1825,7 +1858,7 @@ describe("a void that may have left", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Something went wrong"
     );
-    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await tap("Check again");
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Your role does not allow this."

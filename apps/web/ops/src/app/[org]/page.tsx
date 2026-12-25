@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { FlashNotice } from "@/components/flash-notice";
 import { NowView } from "@/components/now-view";
+import { SafetyCard, SafetyCardWaiting } from "@/components/safety/now-card";
 import { Shell } from "@/components/shell";
 import { loadFormChoices } from "@/lib/actions";
+import { env } from "@/lib/env";
 import { loadPicture } from "@/lib/load-picture";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { redactForWall } from "@/lib/picture";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +28,21 @@ export default async function NowPage({
   const { org } = await params;
   const { wall: wallParam } = await searchParams;
   const wall = wallParam === "1";
-  // The notice comes only from the flash cookie a real form post just set.
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  // The notice comes only from a cookie a real form post just set.
+  const flash = flashOn(await cookies(), `/${org}`);
+  // Here "entry" is only the quick log entry, whose text a redirect loses.
+  const notice = noticeFromFlash(flash, {
+    entry: {
+      conflict: "The log entry was not added. The text you typed was not kept.",
+      failed: "That did not go through. The text you typed was not kept.",
+    },
+  });
   const session = await requireSession(`/${org}`);
+  const safetyMenu = wall ? false : hasSafety(session.accessToken, org);
   const result = await loadPicture(session.accessToken, org);
+  const initialReadAt = Date.now();
 
+  const safety = await safetyMenu;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(`/${org}`)}`);
   if (result.kind === "not-found") notFound();
@@ -41,24 +56,35 @@ export default async function NowPage({
       email={session.email}
       name={session.name}
       org={org}
+      safety={safety}
       title={result.kind === "ok" ? `${result.organisationName}, now` : "Now"}
       wall={wall}
     >
       {result.kind === "ok" ? (
         <NowView
           choices={choices}
-          initialNotice={wall ? null : noticeFromFlash(flash)}
+          initialNotice={wall ? null : notice}
           initialPicture={wall ? redactForWall(result.picture) : result.picture}
+          initialReadAt={initialReadAt}
           org={org}
+          publicSite={env.GMS_SITE_URL}
           wall={wall}
         />
       ) : (
-        <p role="alert">
-          {result.kind === "no-access"
-            ? "The operations picture is not switched on for this organisation, or your role does not include it."
-            : "The operations picture could not be loaded. Try again in a moment."}
-        </p>
+        <>
+          <FlashNotice notice={wall ? null : notice} />
+          <p role="alert">
+            {result.kind === "no-access"
+              ? "The operations picture is not switched on for this organisation, or your role does not include it."
+              : "The operations picture could not be loaded. Try again in a moment."}
+          </p>
+        </>
       )}
+      {safety ? (
+        <Suspense fallback={<SafetyCardWaiting org={org} />}>
+          <SafetyCard accessToken={session.accessToken} org={org} />
+        </Suspense>
+      ) : null}
     </Shell>
   );
 }

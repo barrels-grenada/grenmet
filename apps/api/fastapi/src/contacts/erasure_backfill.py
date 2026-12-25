@@ -98,7 +98,8 @@ class BackfillResult:
     #: Erased contacts whose copies were cleared.
     contacts: int = 0
     #: Rows that held a copy, per registered ``references.CopyCheck`` (Bookings:
-    #: ``booking_rows``, ``booking_event_rows``; Events: ``order_rows``).
+    #: ``booking_rows``, ``booking_event_rows``, ``deposit_audit_rows``; Events:
+    #: ``order_rows``).
     copy_rows: dict[str, int] = field(default_factory=dict)
     #: Erased (organisation, address) matches whose mail was purged.
     mail_addresses: int = 0

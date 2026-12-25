@@ -256,7 +256,10 @@ def _missing_response_models(application: FastAPI) -> list[str]:
     raw_response_exemptions = {
         # File/image downloads and XML feeds deliberately return Response objects.
         "download_document",
+        "download_my_read_sign_document",
+        "download_read_sign_document",
         "download_signed_document",
+        "download_blank_form",
         "weather_image",
         "archive_asset",
         # Public satellite images are a file or a short-lived signed redirect.
@@ -312,6 +315,8 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         # GMS data exports (#2906): streamed CSV or JSON downloads.
         "export_products",
         "export_register_observations",
+        # Download your data (#2921): the person's own file, JSON or HTML, as an attachment.
+        "download_my_data",
         # A booking's iCalendar file (text/calendar).
         "get_public_booking_ics",
         # A business's subscribed calendar feed (text/calendar, private cache).
@@ -429,6 +434,14 @@ def test_portal_access_reads_declare_the_refused_account_403() -> None:
         assert refused["content"]["application/json"]["schema"] == {
             "$ref": "#/components/schemas/ApiError"
         }, path
+
+
+def test_a_leave_decision_declares_its_refusal_400() -> None:
+    path = "/api/v1/hr/leave-requests/{leave_request_id}/action"
+    refused = app.openapi()["paths"][path]["patch"]["responses"]["400"]
+    assert refused["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ApiError"
+    }
 
 
 def test_declared_shared_errors_have_the_error_body() -> None:

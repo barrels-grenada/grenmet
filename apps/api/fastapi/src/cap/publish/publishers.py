@@ -5,8 +5,10 @@ httpx client. On any delivery failure it raises ``PublishError`` (details record
 the job; the dispatcher marks it FAILED for retry). On success it returns a JSON-able
 result dict.
 
-MQTT and WIS2 have no handler: they are not queued (see ``src/cap/tasks.py``
-NOT_CONFIGURED_CHANNELS).
+MQTT has no handler and is not queued (see ``src/cap/tasks.py``
+NOT_CONFIGURED_CHANNELS). WIS2 (``publish.wis2box``, ``wis2_channel.py``) is queued
+only when ``WIS2BOX_CAP_TOPIC_HIERARCHY`` and a wis2box storage target are both set;
+it is off by default.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from itertools import zip_longest
 from typing import Any
 
@@ -25,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.cap import attachments, webhook_secrets
 from src.cap.images import (
     AreaShapes,
@@ -38,16 +42,16 @@ from src.cap.models import (
     CapInfo,
     CapIntegrationStatus,
     CapJobEvent,
-    CapLifecycleState,
+    CapJobStatus,
     CapMessageType,
-    CapReference,
-    CapScope,
-    CapStatus,
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
 from src.cap.picture import Part, Standing
-from src.cap.publish.content import referenced_alert
+from src.cap.publish.content import cancelled_warning
+from src.cap.publish.in_force import stop_if_withdrawn
+from src.cap.publish.pictures import state_of
+from src.db_io import end_transaction
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -66,14 +70,27 @@ class PublishError(Exception):
         self.details = details
 
 
-def _prior_delivered(result: object) -> set[str]:
-    """IDs of webhooks already delivered on a previous attempt (from job.result)."""
+class PublishDeferred(PublishError):
+    """Nothing was tried: the job has to wait for another one, and keeps its attempts."""
+
+
+def _prior_ids(result: object, key: str) -> set[str]:
     if not isinstance(result, dict):
         return set()
-    delivered = result.get("delivered", [])
-    if not isinstance(delivered, list):
+    ids = result.get(key, [])
+    if not isinstance(ids, list):
         return set()
-    return {str(hook_id) for hook_id in delivered if hook_id is not None}
+    return {str(one) for one in ids if one is not None}
+
+
+def _prior_delivered(result: object) -> set[str]:
+    """IDs of webhooks already delivered on a previous attempt (from job.result)."""
+    return _prior_ids(result, "delivered")
+
+
+def _prior_tried(result: object) -> set[str]:
+    """IDs of browsers that had a turn in this job without getting the message."""
+    return _prior_ids(result, "tried")
 
 
 #: Client-level timeout for webhook POSTs; ``pinned_post`` also sets 10 s per request.
@@ -107,9 +124,13 @@ def batch_deadline() -> float:
     return _clock() + JOB_BUDGET_SECONDS
 
 
+def time_left(deadline: float) -> float:
+    return deadline - _clock()
+
+
 def batch_open(deadline: float) -> bool:
     """True while there is time for at least one more hook before ``deadline``."""
-    return deadline - _clock() >= HOOK_BUDGET_SECONDS
+    return time_left(deadline) >= HOOK_BUDGET_SECONDS
 
 
 def _interleave_families(addresses: list[str]) -> list[str]:
@@ -185,11 +206,14 @@ async def _save_progress(
     job: CapJobEvent,
     delivered: list[str],
     next_hook: str | None,
+    tried: set[str] | None = None,
 ) -> None:
     """Commit the hooks delivered so far and where the attempt is up to. A job cancelled
     or timed out before it ends keeps them, so its retry does not POST to those hooks
     again, and starts at ``next_hook`` (#2207)."""
     saved: dict[str, object] = {"delivered": list(delivered), "next_hook": next_hook}
+    if tried:
+        saved["tried"] = sorted(tried)
     # Keep the count of resumed runs: dropping it would reset the 40-round ceiling
     # when a later unexpected error reloads this saved result (#2295).
     previous = job.result
@@ -276,13 +300,20 @@ async def publish_webhooks(
     Each hook's delivery is saved as it finishes. A hook starts only when it can finish
     before ``deadline`` (the batch's, by default this job's own budget); the rest are
     left for the retry. Each hook (its DNS check and its POST) is cut off after
-    ``HOOK_BUDGET_SECONDS``. Failure records hold only the error class or the HTTP
-    status, never the URL.
+    ``HOOK_BUDGET_SECONDS``. The run stops when the message is cancelled or replaced
+    meanwhile. Failure records hold only the error class or the HTTP status, never the
+    URL.
     """
     # The event id derives from the job id, so jobs must be persisted first.
     if job.id is None:
         raise ValueError("publish_webhooks needs a persisted job (job.id is None)")
     del http_client  # dispatch passes it to every publisher; this one pins its own
+    if recipients.held("webhook"):
+        return {
+            "skipped": True,
+            "reason": recipients.HELD,
+            "delivered": sorted(_prior_delivered(job.result)),
+        }
     if deadline is None:
         deadline = batch_deadline()
     result = await session.execute(
@@ -324,6 +355,11 @@ async def publish_webhooks(
             failures.append({"webhook_id": hook_id, "error": "time budget reached"})
             stopped_at = hook_id
             break
+        await stop_if_withdrawn(
+            session=session, alert_id=job.alert_id, delivered=delivered
+        )
+        # No POST waits inside a transaction, the first one included (#2842).
+        await end_transaction(session)
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):
                 sent = await _deliver_to_hook(
@@ -432,14 +468,18 @@ async def publish_pdf(
         for info in info_result.scalars().all()
     ]
 
+    # Everything read is in hand: end the transaction before the drawing and the
+    # storage write, which take as long as they take (#2842).
+    identifier, sent = alert.identifier, alert.sent
+    await end_transaction(session)
     pdf_bytes = await run_in_threadpool(
         render_alert_pdf,
-        identifier=alert.identifier,
-        sent=alert.sent,
+        identifier=identifier,
+        sent=sent,
         info_blocks=info_blocks,
     )
 
-    key = f"cap/{alert.identifier}.pdf"
+    key = f"cap/{identifier}.pdf"
     try:
         await run_in_threadpool(
             storage_service.put_object,
@@ -450,7 +490,7 @@ async def publish_pdf(
     except StorageNotConfiguredError:
         return {"skipped": True, "reason": "storage not configured", "kind": job.kind}
     return {
-        "pdf_url": attachments.public_url(alert.identifier, "pdf"),
+        "pdf_url": attachments.public_url(identifier, "pdf"),
         "bytes": len(pdf_bytes),
     }
 
@@ -458,28 +498,6 @@ async def publish_pdf(
 _PICTURED = frozenset(
     {CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.CANCEL}
 )
-
-
-async def standing(*, session: AsyncSession, alert: CapAlert) -> Standing:
-    """What has happened to a warning, as stored now."""
-    later = set(
-        await session.scalars(
-            select(CapAlert.msg_type)
-            .join(CapReference, CapReference.alert_id == CapAlert.id)
-            .where(
-                CapReference.identifier == alert.identifier,
-                CapAlert.published_at.is_not(None),
-                CapAlert.status == CapStatus.ACTUAL,
-                CapAlert.scope == CapScope.PUBLIC,
-            )
-        )
-    )
-    state = await session.scalar(
-        select(CapAlert.lifecycle_state).where(CapAlert.id == alert.id)
-    )
-    if CapMessageType.CANCEL in later or state == CapLifecycleState.CANCELLED:
-        return "cancelled"
-    return "replaced" if CapMessageType.UPDATE in later else "current"
 
 
 async def _picture_source(
@@ -497,12 +515,29 @@ async def _picture_source(
 
     infos = await blocks(alert.id)
     source = alert.id
-    if not infos and alert.msg_type == CapMessageType.CANCEL:
-        referenced = await referenced_alert(session, alert)
-        if referenced is not None:
-            source = referenced.id
-            infos = await blocks(source)
+    if not infos and (warning := await cancelled_warning(session, alert)):
+        source = warning.id
+        infos = await blocks(source)
     return infos, await _alert_areas(session=session, alert_id=source)
+
+
+async def _not_drawn(
+    *, session: AsyncSession, job: CapJobEvent, reason: str
+) -> dict[str, Any]:
+    """Nothing was stored. Over an earlier picture that is a failure: the one kept
+    is out of date, and only a failed job offers Retry."""
+    earlier = await session.scalar(
+        select(CapJobEvent.id)
+        .where(
+            CapJobEvent.alert_id == job.alert_id,
+            CapJobEvent.kind == job.kind,
+            CapJobEvent.status == CapJobStatus.SUCCEEDED,
+        )
+        .limit(1)
+    )
+    if earlier is not None:
+        raise PublishError({"reason": reason, "kind": job.kind})
+    return {"skipped": True, "reason": reason, "kind": job.kind}
 
 
 async def _draw_and_store(
@@ -511,34 +546,39 @@ async def _draw_and_store(
     job: CapJobEvent,
     alert: CapAlert,
     kind: attachments.AttachmentKind,
-    draw: Callable[[Standing], bytes | None],
+    draw: Callable[[Standing, datetime], bytes | None],
 ) -> dict[str, Any]:
     """Draw a picture from what has happened to the warning, and keep it."""
     key = f"cap/{alert.identifier}-{kind}.png"
-    stands = await standing(session=session, alert=alert)
+    now = utc_now()
+    stands, shown = await state_of(session=session, alert=alert, now=now)
     size = 0
     for _attempt in range(2):
-        png = await run_in_threadpool(draw, stands)
+        # What was read is in hand; no transaction while drawing and storing (#2842).
+        # The check at the end of the round reads again, in a new one.
+        await end_transaction(session)
+        png = await run_in_threadpool(draw, stands, now)
         if png is None:
-            return {"skipped": True, "reason": "no area", "kind": job.kind}
+            return await _not_drawn(session=session, job=job, reason="no area")
         try:
             await run_in_threadpool(
                 storage_service.put_object, key, png, content_type="image/png"
             )
         except StorageNotConfiguredError:
-            return {
-                "skipped": True,
-                "reason": "storage not configured",
-                "kind": job.kind,
-            }
+            return await _not_drawn(
+                session=session, job=job, reason="storage not configured"
+            )
         size = len(png)
-        # Cancelled or replaced while drawing: draw it again, not over the top.
-        drawn, stands = stands, await standing(session=session, alert=alert)
-        if stands == drawn:
+        # Changed while drawing: draw it again, not over the top.
+        drawn = shown
+        now = utc_now()
+        stands, shown = await state_of(session=session, alert=alert, now=now)
+        if shown == drawn:
             break
     return {
         "image_url": attachments.public_url(alert.identifier, kind),
         "bytes": size,
+        "standing": drawn,
     }
 
 
@@ -569,12 +609,13 @@ async def publish_social_image(
         for info in infos
     ]
 
-    def draw(stands: Standing) -> bytes:
+    def draw(stands: Standing, now: datetime) -> bytes:
         return render_social_image(
             identifier=alert.identifier,
             message_type=alert.msg_type.value,
             parts=parts,
             standing=stands,
+            now=now,
         )
 
     return await _draw_and_store(
@@ -592,13 +633,14 @@ async def publish_static_map(
         return {"skipped": True, "reason": "no picture for this message type"}
     blocks = map_blocks(*await _picture_source(session=session, alert=alert))
 
-    def draw(stands: Standing) -> bytes | None:
+    def draw(stands: Standing, now: datetime) -> bytes | None:
         return render_area_map(
             identifier=alert.identifier,
             sent=alert.sent,
             message_type=alert.msg_type.value,
             blocks=blocks,
             standing=stands,
+            now=now,
         )
 
     return await _draw_and_store(

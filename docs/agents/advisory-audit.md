@@ -191,9 +191,11 @@ credential values belong in the example, issues or repository.
 
 Job and sweep collectors read the previous, fully elapsed UTC day
 (`python -m src.metrics_report --complete-day`, or one `HGETALL` of that day's
-job hash on the runner). The report is `complete` only when every tracked job
-(`process_cap_jobs`, `ingest_cap_feeds`, `send_notification_emails`,
-`run_notification_sweeps`, `purge_scan_log`) recorded an outcome that day. A rolling "today"
+job hash on the runner). Failures count for every job the worker counts. On the
+runner the report is `complete` when the four tracked jobs (`process_cap_jobs`,
+`ingest_cap_feeds`, `send_notification_emails`, `run_notification_sweeps`)
+recorded an outcome that day. `metrics_report --complete-day` is stricter: it needs
+an outcome of every job in `operational_metrics.JOBS`. A rolling "today"
 window is never complete, because the daily sweep runs at 10:00 UTC, after the
 audit. Empty or disabled telemetry stays unknown, never zero.
 ## Security issue consolidation
@@ -223,7 +225,7 @@ reporting. New-issue intake remains capped at ten per run.
 Systemd starts a WSL login shell to select the host Node runtime. Isolated checks
 invoke pnpm through corepack in that runtime, avoiding a home-dependent wrapper
 hidden by `ProtectHome`. Separate HOME/cache and credential isolation remain.
-Runner changes get a clean `security-reviewer` pass before an agent merges them; any that touch enforcement files (hooks, settings, CI) are owner-merge. Host validation does not merge the PR.
+Runner changes get a clean `security-reviewer` pass before an agent merges them; any that touch enforcement files (hooks, settings, rulesets) are owner-merge. Host validation does not merge the PR.
 
 Turbo checks explicitly select the disposable checkout and its `.turbo/cache`.
 Git worktree discovery can otherwise resolve the main checkout as the cache

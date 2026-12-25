@@ -79,7 +79,7 @@ The 14 December 2026 decisions replace these earlier focus decisions:
 | --- | --- | --- | --- |
 | Product Owner (Ch 9) | The owner | Vision, backlog order, approves the sprint goal, accepts stories at review, approves production | Assign tasks to agents mid-sprint |
 | ScrumMaster (Ch 10) | The lead agent session | Runs the events, loads each sprint, guards the goal, removes impediments, keeps the backlog clean (duplicates, done issues, labels, horizons), reports. Automates everything up to staging. | Decide priorities |
-| Development team (Ch 11) | Builder agents, a fresh-context `code-reviewer` and `security-reviewer`; Codex is advisory only | Self-organise to the goal, swarm, meet the Definition of Done | Start work outside the sprint |
+| Development team (Ch 11) | Builders (Claude, Codex; owner, 22 Dec 2026), fresh-context `code-reviewer`, `security-reviewer` | Self-organise to the goal, swarm, meet the Definition of Done | Start work outside the sprint |
 | Stakeholders | Clients of the live apps | Their needs reach the backlog through the Product Owner | — |
 
 There are no managers (Ch 13): the owner's management role is the portfolio
@@ -209,8 +209,8 @@ broken, data is at risk, or the owner says so.
 ## Definition of Done
 
 An item is done when it is **merged into `dev`, CI is green and it is on
-staging** (owner decision, 14 December 2026; staging promotes hourly on
-weekdays), and:
+staging** (owner decision, 14 December 2026; staging promotes every
+three hours, day and night), and:
 
 1. the acceptance check is met; a test failed before the change and passes
    after it (a docs-only or configuration change says what was checked);
@@ -272,15 +272,40 @@ Rules:
    says no, nothing ships from that window and the next summary replaces it. There is no
    queue and no standing approval. The 21:00 nightly go or no-go is retired.
    Production still takes the readiness gate (rule 4) on the exact commit.
-2. While `PROMOTE_STAGING_ENABLED` is `true` (on since 2 December 2026),
+2. While `PROMOTE_STAGING_ENABLED` is `true`
+   (`gh variable get PROMOTE_STAGING_ENABLED`),
    agents never open, merge or arm auto-merge on the staging pull request.
-   Merges into `dev` carry on at any time. The owner can pause the automatic
-   cut with the `PROMOTE_STAGING_HOLD` repository variable. Details:
+   Merges into `dev` carry on at any time, with one exception (decided
+   22 December 2026): **when Staging Smoke has been red for more than two
+   hours, only three things enter the merge queue: the fix for the smoke
+   failure, a repair of a red `dev`, and a hotfix the owner has called**;
+   everything else waits until it is green. Each of the three still needs every review and
+   check, and an agent never changes the smoke gate setting. The lead session watches
+   Staging
+   Smoke and holds the queue; a merge already in the queue may finish.
+
+   The owner allowed the lead to start the promotion out of schedule on
+   21 December 2026 ("you can update staging whenever"): to staging only, when
+   `dev` is green and the last Staging Smoke passed, telling the owner
+   afterwards (`gh workflow run promote-staging.yml --ref main`), while `main`,
+   releases and production still need the owner's yes each time. The journeys
+   run from the deployed commit, so a test fix helps only after the next
+   staging update. Every check of the workflow still applies, its smoke gate
+   included: while the last completed Staging Smoke is not green it refuses the
+   cut, so a fix that has to ship through a promotion needs the owner to set
+   `PROMOTE_STAGING_SMOKE_GATE` to `off` for that cut and remove it afterwards.
+   The owner then starts the cut, or asks the lead to, as soon as the fix is in
+   `dev` and `dev` is green, without waiting for the next hourly slot.
+
+   The owner can pause the automatic cut with the `PROMOTE_STAGING_HOLD`
+   repository variable. Details:
    [operations/staging-promotion-automation.md](operations/staging-promotion-automation.md).
 3. Production takes what is on staging, never anything newer.
 4. **Skip, never force.** No release when staging has nothing new, or the
    smoke or journeys run is red or aborted. There is no override (owner
-   decision, 9 December 2026): fix and re-run on the same commit.
+   decision, 9 December 2026): fix and re-run on the same commit. A failed journey
+   of a parked product warns and does not turn the run red
+   ([testing.md](testing.md)).
 5. A contract migration that deletes or renames data goes out only on a day
    the owner explicitly approves, after the backup gate passes.
 6. A hotfix can go out at any time through the same staging step.

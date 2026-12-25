@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import { loadLogEntry } from "@/lib/actions";
 import { HANDOVER_CONFLICTS } from "@/lib/handover";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +28,11 @@ export default async function LogEntryPage({
 }) {
   const { org, id } = await params;
   const here = `/${org}/log/entries/${id}`;
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
+  const safetyMenu = hasSafety(session.accessToken, org);
   const result = await loadLogEntry(session.accessToken, org, id);
+  const safety = await safetyMenu;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -46,8 +50,10 @@ export default async function LogEntryPage({
         email={session.email}
         name={session.name}
         org={org}
+        safety={safety}
         title="Ops log entry"
       >
+        <FlashNotice notice={notice} />
         <p role="alert">
           {result.kind === "no-access"
             ? "The ops log is not switched on for this organisation, or your role does not include it."
@@ -64,6 +70,7 @@ export default async function LogEntryPage({
       email={session.email}
       name={session.name}
       org={org}
+      safety={safety}
       title={`${result.organisationName}, ops log`}
     >
       <a
@@ -72,14 +79,7 @@ export default async function LogEntryPage({
       >
         Back to the log
       </a>
-      {notice ? (
-        <p
-          className={`rounded-md border px-4 py-2 text-sm ${notice.good ? "border-primary" : "border-destructive"}`}
-          role={notice.good ? "status" : "alert"}
-        >
-          {notice.text}
-        </p>
-      ) : null}
+      <FlashNotice notice={notice} />
       <section
         aria-label="Entry"
         className="bg-card space-y-1 rounded-md border p-4"
@@ -110,6 +110,7 @@ export default async function LogEntryPage({
           type="hidden"
           value={isOpenItem ? "close" : "open"}
         />
+        <input name="version" type="hidden" value={entry.updated_at} />
         <button
           className="hover:bg-muted min-h-11 rounded-md border px-3 text-sm font-medium"
           type="submit"
@@ -154,7 +155,7 @@ export default async function LogEntryPage({
           />
         </label>
         <button
-          className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium"
+          className="bg-primary text-primary-foreground min-h-11 rounded-md px-3 text-sm font-medium"
           type="submit"
         >
           Add update

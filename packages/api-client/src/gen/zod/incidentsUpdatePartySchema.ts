@@ -29,8 +29,8 @@ export const incidentsUpdatePartyHeaderXBarrelsOrganisationSchema = z
 
 /**
  * IncidentPartyPublic
- * ``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
- * holds ``incidents.incidents.private``.
+ * ``contact_*``, ``injury_notes``, ``treatment``, ``treated_by`` and
+ * ``statement`` are null unless the viewer holds ``incidents.incidents.private``.
  */
 export const incidentsUpdatePartyStatus200Schema = incidentPartyPublicSchema;
 

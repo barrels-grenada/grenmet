@@ -55,14 +55,14 @@ jobs:
           fi
           age --version
 
-      # scripts/production/postgres-major-upgrade.sh keeps this marker until its data
-      # checks, restart and smoke checks pass: never back up an unchecked database.
-      - name: Refuse during an unfinished PostgreSQL major upgrade
+      # scripts/production/postgres-major-upgrade.sh and restore-live.sh keep this marker
+      # until their data checks pass: never back up an unchecked database.
+      - name: Refuse during an unfinished PostgreSQL major upgrade or restore
         run: |
           set -euo pipefail
           marker="${PG_UPGRADE_DIR:-/var/backups/grenmet/pg-major-upgrade}/production.in-progress"
           if [[ -e "$marker" ]]; then
-            echo "A PostgreSQL major upgrade of production is unfinished ($marker): not backing up an unchecked database. Finish or roll back the upgrade first (docs/operations/postgres-18-upgrade.md)." >&2
+            echo "A PostgreSQL major upgrade or a restore of production is unfinished ($marker): not backing up an unchecked database. Do not delete that file by hand. If it says kind=live-restore, follow docs/operations/restore-live.md; otherwise finish or roll back the upgrade (docs/operations/postgres-18-upgrade.md)." >&2
             exit 1
           fi
 
@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$BACKUP_DIR"
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="app_prod_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -123,7 +123,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="wxwatch_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -161,7 +161,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="wxproducts_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -199,7 +199,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="janitorial_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -237,7 +237,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="transport_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -274,7 +274,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="eregister_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
@@ -312,7 +312,7 @@ jobs:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
         run: |
           set -euo pipefail
-          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           FILENAME="gms_cms_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
           # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.

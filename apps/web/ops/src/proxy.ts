@@ -4,10 +4,17 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
+import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
+import { REPORT_PAGE } from "@/lib/report-pages";
+import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -71,9 +78,50 @@ export function proxy(request: NextRequest) {
     }
     return response;
   };
-  const next = () =>
-    withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
+  const next = () => {
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    spendFlash(request, response);
+    return withCsp(response);
+  };
   return route(request, next, withCsp);
+}
+
+const FORM_PAGE =
+  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers|safety\/[a-z-]{1,40})\/[A-Za-z0-9_-]{1,100}|\/log\/airports|\/safety(?:\/new)?)?$/u;
+
+/**
+ * A notice shows once: this request still carries the flash cookie, the next
+ * one will not. A raw header, because `response.cookies.set` would also hide
+ * the cookie from the page being rendered now.
+ */
+function spendFlash(request: NextRequest, response: NextResponse) {
+  const { pathname } = request.nextUrl;
+  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE];
+  if (!pages.some((page) => page.test(pathname))) return;
+  // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
+  const secure = env.NODE_ENV === "production" ? "; Secure" : "";
+  for (const [name, path, flag] of [
+    [FLASH_COOKIE, pathname, ""],
+    [lostCookie(pathname), "/", secure],
+  ] as const) {
+    if (!request.cookies.has(name)) continue;
+    response.headers.append(
+      "set-cookie",
+      `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${flag}`
+    );
+  }
+}
+
+function signedOutApi(request: NextRequest) {
+  if (request.method !== "POST" || wantsJson(request)) {
+    return NextResponse.json({ error: "signed-out" }, { status: 401 });
+  }
+  if (!isSameOrigin(request.headers)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+  return signInAfterPost(request);
 }
 
 function route(
@@ -82,6 +130,16 @@ function route(
   withCsp: (response: NextResponse) => NextResponse
 ) {
   const { pathname, search } = request.nextUrl;
+  // A router fetch of an address that ends at the sign-in host (another origin)
+  // gets a plain answer, so Next loads it as a full page: connect-src would
+  // block the redirect (#2348).
+  if (
+    isClientFetch(request) &&
+    (pathname === "/signin" || pathname === "/auth/start")
+  ) {
+    const plain = fullPageOnlyResponse();
+    return withCsp(new NextResponse(plain.body, plain));
+  }
   // Signed-out visitors: one hop to auth, the same response /auth/start gives.
   // A failed hand-off (sign_in=expired) stays on the page, which says so
   // instead of redirecting again (that would loop).
@@ -96,9 +154,7 @@ function route(
   }
   if (!request.cookies.get(env.OPS_SESSION_COOKIE_NAME)?.value) {
     if (pathname.startsWith("/api/")) {
-      return withCsp(
-        NextResponse.json({ error: "signed-out" }, { status: 401 })
-      );
+      return withCsp(signedOutApi(request));
     }
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);

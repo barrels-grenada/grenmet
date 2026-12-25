@@ -23,8 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit
 from src.organisations.capacity import ACTOR_CAPACITY_KEY, DEFAULT_CAPACITY, Capacity
 
-from . import schemas
-from .models import Activity, MemberProfile, Organiser
+from . import member_names, schemas
+from .models import Activity, Organiser
 
 #: Short public values worth keeping as before/after; other fields list the name.
 SHORT_FIELDS = (
@@ -177,22 +177,13 @@ async def entries(
     merged.sort(key=lambda row: str(row.id))
     merged.sort(key=lambda row: row.created_at, reverse=True)
     rows = merged[:limit]
-    names = dict(
-        (
-            await db.execute(
-                select(MemberProfile.user_id, MemberProfile.display_name).where(
-                    MemberProfile.user_id.in_(
-                        {
-                            row.actor_id
-                            for row in rows
-                            if row.actor_capacity != "staff" and row.actor_id
-                        }
-                    )
-                )
-            )
-        )
-        .tuples()
-        .all()
+    names = await member_names.names(
+        db,
+        {
+            row.actor_id
+            for row in rows
+            if row.actor_capacity != "staff" and row.actor_id
+        },
     )
     return [
         schemas.ActivityEntry(

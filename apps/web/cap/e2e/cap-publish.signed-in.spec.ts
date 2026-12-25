@@ -4,8 +4,8 @@ import { newRunId, processEnv } from "../../../../tests/kit";
 import { CAP_ORIGIN, deskContext } from "./desk-session";
 
 // The warning lifecycle in the CAP desk (#4181, ported from the gaa-admin
-// journey removed with #2277): a forecaster saves a draft, validates it,
-// requests review, approves and publishes it, sees it in the public feed,
+// journey removed with #2277): a forecaster saves a draft, approves
+// and publishes it with one button, sees it in the public feed,
 // issues an Update and publishes that, then cancels it. The draft is saved
 // through the desk's own proxy route (the editor's area and hazard pickers have
 // their own tests). Runs only on the browser-journeys stack.
@@ -54,29 +54,22 @@ async function withdraw(
   expect(response.status(), "withdrawing the journey's warning").toBe(200);
 }
 
+const THIS_IS_REAL = /^This is real\. .*The public gets: /u;
+const REAL_BUTTON = /^Publish real (?:warning|update)$/u;
+
 /**
- * Wait for the alert's current state, validate, tick the review box, press the
- * step's button. The state wait matters: the page refreshes after each step,
- * and a validation answered before the refresh is for the old state, so the
- * review box stays disabled.
+ * The check runs by itself; then one button, one tick and one button take the
+ * draft through review, approval and publishing.
  */
-async function reviewedStep(page: Page, state: string, button: string) {
-  await expect(page.getByText(state)).toBeVisible();
-  await page.getByRole("button", { name: "Validate", exact: true }).click();
+async function publishFromDraft(page: Page) {
   await expect(page.getByText("Validation passed.")).toBeVisible();
   await page
-    .getByLabel("I have reviewed this saved alert and its validation results.")
-    .check();
-  await page.getByRole("button", { name: button, exact: true }).click();
-}
-
-async function publishFromDraft(page: Page) {
-  await reviewedStep(page, "Draft. Validate it", "Request review");
-  await expect(page.getByText("Review requested.")).toBeVisible();
-  await reviewedStep(page, "Awaiting approval.", "Approve");
-  await expect(page.getByText("Approved.", { exact: true })).toBeVisible();
-  await reviewedStep(page, "Approved. Publishing issues", "Publish");
-  await page.getByRole("button", { name: "Publish now" }).click();
+    .getByRole("button", { name: "Approve and publish", exact: true })
+    .click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText("This goes to the public now")).toBeVisible();
+  await dialog.getByRole("checkbox", { name: THIS_IS_REAL }).check();
+  await dialog.getByRole("button", { name: REAL_BUTTON }).click();
   await expect(page.getByText("Published.", { exact: true })).toBeVisible();
 }
 

@@ -5,11 +5,12 @@ import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import type { Draft } from "@/lib/draft";
-import { draftFor } from "@/lib/draft";
+import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
 import { HANDOVER_CONFLICTS, loadHandoverList } from "@/lib/handover";
 import { toLocalInput } from "@/lib/log-day";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -239,38 +240,51 @@ export default async function HandoverListPage({
   const { log, page } = await searchParams;
   const here = `/${org}/log/handovers`;
   const jar = await cookies();
-  const flash = jar.get(FLASH_COOKIE)?.value;
+  const flash = flashOn(jar, here);
   const session = await requireSession(here);
+  const safetyMenu = hasSafety(session.accessToken, org);
+  const read = (name: string) => jar.get(name)?.value;
+  const returningLog =
+    flash === SIGNED_OUT_FLASH
+      ? draftLogAfterSignIn(read, session.userId)
+      : undefined;
   const result = await loadHandoverList(
     session.accessToken,
     org,
-    log,
+    log ?? returningLog,
     Number(page ?? "1")
   );
+  const safety = await safetyMenu;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
   const base = `/${encodeURIComponent(org)}`;
   const draft =
     result.kind === "ok" && result.logId
-      ? draftFor((name) => jar.get(name)?.value, {
-          about: result.logId,
-          by: session.userId,
-        })
+      ? draftFor(read, { about: result.logId, by: session.userId })
       : null;
-  const notice = draft
-    ? { good: false, text: `Not handed over. ${draft.reason}` }
-    : noticeFromFlash(flash, {
-        entry: {
-          ok: "Handover made. The next shift can now acknowledge it.",
-          conflict: HANDOVER_CONFLICTS.create,
-        },
-      });
+  const said = noticeFromFlash(flash, {
+    entry: {
+      ok: "Handover made. The next shift can now acknowledge it.",
+      conflict: HANDOVER_CONFLICTS.create,
+    },
+  });
+  // The kept fields last five minutes; the refusal is announced only once.
+  // An older draft's reason must not hide a lost or oversized post.
+  const own =
+    draft?.reason &&
+    flash !== SIGNED_OUT_FLASH &&
+    !flash?.startsWith("too-large");
+  const notice =
+    own && said && !said.good
+      ? { good: false, text: `Not handed over. ${draft.reason}` }
+      : said;
   return (
     <Shell
       email={session.email}
       name={session.name}
       org={org}
+      safety={safety}
       title={
         result.kind === "ok"
           ? `${result.organisationName}, shift handover`

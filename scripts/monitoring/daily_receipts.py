@@ -61,7 +61,17 @@ Unavailable = ops.Unavailable
 # `core.sh backup` writes, by hand (#3403). Every database that workflow dumps.
 DUMP_DATABASES = (*restore_drill.DAILY_REQUIRED, "gms_cms")
 DUMP_MAX_AGE_HOURS = 24
-EXTRA_BACKUP_KINDS = frozenset({"dumps"})
+# The backup job and this check use the same clock, so no real dump is further ahead.
+DUMP_MAX_AHEAD = timedelta(minutes=5)
+# The storage's own upload time, after the time in the name: the backup job ends within
+# 30 minutes (backup-database.yml). A later one means that the file was replaced.
+DUMP_UPLOADED_WITHIN = timedelta(hours=1)
+# The smallest real dump was 40 KB on 21 December 2026; an empty database makes about 1 KB.
+DUMP_MIN_BYTES = 10_000
+# `pitr` asks the database container whether point-in-time recovery works (#2195).
+EXTRA_BACKUP_KINDS = frozenset({"dumps", "pitr"})
+PITR_HEALTH_CHECK = "/opt/grenmet/pitr/pitr-health.sh"
+PITR_CHECK_SECONDS = 120
 
 SOURCES = (
     "sentry",
@@ -91,7 +101,13 @@ MAX_RESPONSE_BYTES = 1_000_000
 # tuple keeps this file valid on the droplet's system Python (older than 3.14).
 MARKER_ERRORS = (KeyError, IndexError, TypeError, ValueError, AttributeError)
 # Anything else a source can raise; recorded as "collector error" for that source.
-SOURCE_ERRORS = (*MARKER_ERRORS, OSError, subprocess.SubprocessError)
+# RecursionError: JSON that is nested too deeply.
+SOURCE_ERRORS = (
+    *MARKER_ERRORS,
+    OSError,
+    RecursionError,
+    subprocess.SubprocessError,
+)
 SENTRY_QUERIES = (
     # New in the last day, then regressed and still seen in the last day.
     "is:unresolved firstSeen:-24h",
@@ -233,70 +249,8 @@ def job_counters(
     return jobs
 
 
-def dump_failures(
-    environment: str,
-    bucket: str,
-    endpoint: str,
-    aws_env: dict[str, str],
-    runner: Runner,
-    now: datetime,
-) -> int:
-    """1 when a nightly dump is missing or older than the limit, else 0.
-
-    Lists the day folders `<environment>/YYYY/MM/DD/` the Database Backup writes;
-    an unreadable listing is a gap (Unavailable), never a pass or a failure.
-    """
-    keys: list[str] = []
-    for offset in range(3):
-        day = (now - timedelta(days=offset)).strftime("%Y/%m/%d")
-        result = runner(
-            [
-                "aws",
-                "s3api",
-                "list-objects-v2",
-                "--bucket",
-                bucket,
-                "--prefix",
-                f"{environment}/{day}/",
-                "--query",
-                "Contents[].Key",
-                "--output",
-                "json",
-                "--endpoint-url",
-                endpoint,
-            ],
-            env=aws_env,
-        )
-        if result.returncode != 0 or len(result.stdout) > MAX_RESPONSE_BYTES:
-            raise Unavailable("backup marker unavailable")
-        try:
-            keys += json.loads(result.stdout or "null") or []
-        except json.JSONDecodeError as exc:
-            raise Unavailable("backup marker invalid") from exc
-    if not all(isinstance(key, str) for key in keys):
-        raise Unavailable("backup marker invalid")
-    try:
-        restore_drill.discover_daily(
-            keys, now, required=DUMP_DATABASES, max_age_hours=DUMP_MAX_AGE_HOURS
-        )
-    except ValueError:
-        return 1
-    return 0
-
-
-def backup_failures(
-    environment: str, env: dict[str, str], runner: Runner, now: datetime
-) -> int:
-    kinds = [kind.strip() for kind in env.get("MONITORING_BACKUP_KINDS", "").split(",")]
-    kinds = [kind for kind in kinds if kind]
-    if not kinds:
-        if environment in BACKUPS_OPTIONAL:
-            raise NotApplicable("no backup kinds declared")
-        raise Unavailable(f"backup kinds required in {environment}")
-    if len(set(kinds)) != len(kinds) or any(
-        kind not in ops.BACKUP_KINDS | EXTRA_BACKUP_KINDS for kind in kinds
-    ):
-        raise Unavailable("backup coverage config unavailable")
+def backup_storage(env: dict[str, str]) -> tuple[str, str, dict[str, str]]:
+    """(bucket, endpoint, environment for the `aws` command)."""
     bucket = env.get("MONITORING_SPACES_BUCKET", "")
     try:
         endpoint = https_origin(env.get("MONITORING_SPACES_ENDPOINT", ""), SPACES_HOST)
@@ -317,37 +271,189 @@ def backup_failures(
         "AWS_DEFAULT_REGION": env.get("MONITORING_SPACES_REGION") or "us-east-1",
         "AWS_EC2_METADATA_DISABLED": "true",
     }
-    failures = 0
-    for kind in kinds:
-        if kind == "dumps":
-            failures += dump_failures(
-                environment, bucket, endpoint, aws_env, runner, now
-            )
-            continue
+    return bucket, endpoint, aws_env
+
+
+def upload_time(text: str) -> datetime:
+    """The storage's time for an object; ValueError without a time zone."""
+    received = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if received.tzinfo is None:
+        raise ValueError("no time zone")
+    return received
+
+
+def dump_files(
+    environment: str, env: dict[str, str], runner: Runner, now: datetime
+) -> dict[str, tuple[int, datetime]]:
+    """{object key: (bytes, upload time)} of the day folders `<environment>/YYYY/MM/DD/`.
+
+    An unreadable listing is a gap (Unavailable), never a pass or a failure.
+    """
+    bucket, endpoint, aws_env = backup_storage(env)
+    files: dict[str, tuple[int, datetime]] = {}
+    # Tomorrow's folder too: a dump put there would count as fresh once its day comes.
+    for offset in range(-1, 3):
+        day = (now - timedelta(days=offset)).strftime("%Y/%m/%d")
         result = runner(
             [
                 "aws",
-                "s3",
-                "cp",
-                f"s3://{bucket}/{environment}/{kind}/latest-success.json",
-                "-",
+                "s3api",
+                "list-objects-v2",
+                "--bucket",
+                bucket,
+                "--prefix",
+                f"{environment}/{day}/",
+                "--query",
+                "Contents[].[Key,Size,LastModified]",
+                "--output",
+                "json",
                 "--endpoint-url",
                 endpoint,
-                "--only-show-errors",
             ],
             env=aws_env,
         )
         if result.returncode != 0 or len(result.stdout) > MAX_RESPONSE_BYTES:
             raise Unavailable("backup marker unavailable")
         try:
-            marker = json.loads(result.stdout)
-        except json.JSONDecodeError as exc:
+            found = json.loads(result.stdout or "null")
+            if found is not None and not isinstance(found, list):
+                raise ValueError("not a list")
+            for key, size, received in found or []:
+                if not isinstance(key, str) or type(size) is not int:
+                    raise ValueError("not a file name and a size")
+                files[key] = (size, upload_time(received))
+        except (AttributeError, TypeError, ValueError) as exc:
             raise Unavailable("backup marker invalid") from exc
+    return files
+
+
+def dump_failures(
+    environment: str, env: dict[str, str], runner: Runner, now: datetime
+) -> int:
+    """0 when every database has a recent, encrypted dump of a believable size, else 1.
+
+    Any unencrypted file is a failure as well, and any dump that is dated in the future or
+    that the storage did not receive when its name says.
+    """
+    files = dump_files(environment, env, runner, now)
+    # Only the nightly job writes to these folders. A storage console can add an empty
+    # object for the folder itself, with a name that ends in a slash.
+    if any(
+        not key.endswith(".age")
+        for key, (size, _) in files.items()
+        if size or not key.endswith("/")
+    ):
+        return 1
+    latest = now + DUMP_MAX_AHEAD
+    try:
+        dumps = [
+            (parsed, key)
+            for key in files
+            if (parsed := restore_drill.parse_daily_key(key))
+        ]
+        # Dated by its name or by its folder: the job files a dump under the day it
+        # uploads it.
+        if any(
+            taken > latest or "/".join(key.split("/")[1:4]) > f"{latest:%Y/%m/%d}"
+            for (_, taken), key in dumps
+        ):
+            return 1
+        if not all(
+            -DUMP_MAX_AHEAD <= files[key][1] - taken <= DUMP_UPLOADED_WITHIN
+            for (_, taken), key in dumps
+        ):
+            return 1
+        newest = restore_drill.discover_daily(
+            files, now, required=DUMP_DATABASES, max_age_hours=DUMP_MAX_AGE_HOURS
+        )
+    except ValueError:
+        return 1
+    return int(
+        any(
+            files[key][0] < DUMP_MIN_BYTES
+            for name, key in newest
+            if name in DUMP_DATABASES
+        )
+    )
+
+
+def recovery_failures(environment: str, env: dict[str, str], runner: Runner) -> int:
+    """0 when the health check in the db container passes, else 1.
+
+    No answer is a failure, not a gap: a deploy that dropped recovery takes the script
+    away too, and a gap in one environment hides the other's result in the merge.
+    """
+    try:
+        container = compose_container(environment, "db", env, runner)
+        result = runner(
+            ["docker", "exec", "-u", "postgres", container, "sh", PITR_HEALTH_CHECK],
+            env=docker_env(env),
+            timeout=PITR_CHECK_SECONDS,
+        )
+    except (Unavailable, ValueError):  # ValueError: output that is not text
+        return 1
+    return int(result.returncode != 0)
+
+
+def marker_failures(
+    environment: str, kind: str, env: dict[str, str], runner: Runner, now: datetime
+) -> int:
+    """0 when the kind's `latest-success.json` is fresh and complete, else 1."""
+    bucket, endpoint, aws_env = backup_storage(env)
+    result = runner(
+        [
+            "aws",
+            "s3",
+            "cp",
+            f"s3://{bucket}/{environment}/{kind}/latest-success.json",
+            "-",
+            "--endpoint-url",
+            endpoint,
+            "--only-show-errors",
+        ],
+        env=aws_env,
+    )
+    if result.returncode != 0 or len(result.stdout) > MAX_RESPONSE_BYTES:
+        raise Unavailable("backup marker unavailable")
+    try:
+        marker = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise Unavailable("backup marker invalid") from exc
+    try:
+        backup_age.check_marker(marker, environment, kind, now)
+    except MARKER_ERRORS:
+        # A readable marker that is stale or incomplete is a real failure.
+        return 1
+    return 0
+
+
+def backup_failures(
+    environment: str, env: dict[str, str], runner: Runner, now: datetime
+) -> int:
+    kinds = [kind.strip() for kind in env.get("MONITORING_BACKUP_KINDS", "").split(",")]
+    kinds = [kind for kind in kinds if kind]
+    if not kinds:
+        if environment in BACKUPS_OPTIONAL:
+            raise NotApplicable("no backup kinds declared")
+        raise Unavailable(f"backup kinds required in {environment}")
+    if len(set(kinds)) != len(kinds) or any(
+        kind not in ops.BACKUP_KINDS | EXTRA_BACKUP_KINDS for kind in kinds
+    ):
+        raise Unavailable("backup coverage config unavailable")
+    failures, gap = 0, None
+    for kind in kinds:
         try:
-            backup_age.check_marker(marker, environment, kind, now)
-        except MARKER_ERRORS:
-            # A readable marker that is stale or incomplete is a real failure.
-            failures += 1
+            if kind == "pitr":
+                failures += recovery_failures(environment, env, runner)
+            elif kind == "dumps":
+                failures += dump_failures(environment, env, runner, now)
+            else:
+                failures += marker_failures(environment, kind, env, runner, now)
+        except (Unavailable, *SOURCE_ERRORS) as exc:
+            gap = gap or exc
+    # A kind that cannot be read must not hide the failure of another.
+    if gap and not failures:
+        raise gap
     return failures
 
 

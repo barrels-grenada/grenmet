@@ -2,29 +2,63 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-23
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
-weekday cuts (08:17 to 17:17 Grenada) (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
-train). Agents never open, edit or merge it by hand while that is on, and do
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it every
+three hours at :17, day and night (while `PROMOTE_STAGING_ENABLED` is `true`,
+read with `gh variable get PROMOTE_STAGING_ENABLED`; `docs/scrum.md` → Daily release train).
+Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
 with the automation off or held. Production has one owner approval a day (owner,
 15 Dec 2026, replacing the 21:00 nightly call): see "Daily release approval"
-below. Automatic rollback is on. Main merges and
+below. Automatic rollback depends on
+`AUTO_ROLLBACK_ENABLED` ("Automatic rollback" below). Main merges and
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
 
 Before anyone asks the owner for a release, run the readiness check
 (`node scripts/ops/release-readiness.mjs --version vX.Y.Z`, #3971). It confirms
 staging has something new, the blog post and release notes are there, CI and the
-`Staging Smoke` run (smoke and journeys) are green on that exact commit and no
+`Staging Smoke` run (smoke and journeys) are green on that exact commit, no
+journey skipped outside the written list
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
 incident is open. The request quotes its report and the run link; a failing
-check means no request.
+check means no request. For a staging commit made before the skip check reached
+staging, the script on `main` decides, only until the check is released.
+
+## Releases stop after 31 January 2027 unless the skip list is renewed
+
+All four entries in `scripts/ops/accepted-journey-skips.json` have the review date
+2027-01-31 (#4343). The date counts to the end of that day in Grenada. From
+**1 February 2027** the readiness check says NOT READY for every release,
+hotfixes included, while any of those journeys still skips. The failing check is
+"No required journey skipped", with "review date 2027-01-31 passed".
+
+| Journeys | Why they skip | What clears them |
+| --- | --- | --- |
+| Admin console: audit, people, sign-in (3) | The staging admin sign-in secrets are not set | The owner sets the secrets and the journeys pass, or the date is renewed |
+| Events Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
+
+So setting the secrets is not enough: the rehearsal entry needs a new date too.
+
+1. Review each entry on #4343: is the reason still true?
+2. Open a pull request into `dev` that changes `reviewBy`. The new date may be at
+   most 120 days after the day of the check; a later date is refused as well.
+   The owner merges it (`docs/testing.md`, "Skips and the release").
+3. Get it onto staging. The check reads the list at the staging commit it judges,
+   so a merge into `dev` alone changes nothing. Do it before 31 January. The
+   automatic cuts run every three hours, day and night. If the new date is not on
+   staging in time, the summary says NOT READY until a cut brings it there and
+   its Staging Smoke run is green.
+
+The dates in `scripts/ops/parked-journeys.json` are also 2027-01-31, but no
+script enforces them: when they pass, parked products still only warn. Review
+them at the same time.
 
 ## Daily release approval and the Sunday snapshot
 
@@ -83,7 +117,7 @@ current staging commit is recorded and frozen as the review tree, named
 review pack and in a comment on the sprint tracking issue, not a pushed git
 tag (agents never push tags). The review pack shows exactly that commit on
 staging, so the owner reviews a tree that does not move while staging keeps
-receiving hourly cuts on weekdays; stories merged afterwards belong to the next
+receiving cuts every three hours; stories merged afterwards belong to the next
 review. If staging has moved when the owner reviews, the pack still names the
 snapshot sha, and any finding is checked against that sha.
 
@@ -108,10 +142,54 @@ branch's security scans current; production deploys only images staging verified
 
 A deploy skips a migration service (prestart, cms-migrate) whose image and
 configuration already completed against the same database: same volume, same
-databases and the same Alembic revision (#1239). After any manual change to a
-database outside a deploy (a restore, a dropped table, a hand-run migration),
-run the next deploy with `FORCE_MIGRATIONS=1` on the environment, or delete
-`~/.local/state/grenmet-deploy/<project>/migrated` on the host.
+databases and the same Alembic revision of the main database (#1239). For the volume,
+`core.sh` looks only at `<project>_pgdata`. The database can be on another volume: on
+staging it is `grenmet-staging_pgdata18`. The skip then does not notice a changed volume,
+so do not count on it to see what you did.
+
+### Make the next deploy run the migrations
+
+Do this after any manual change to a database outside a deploy (a dropped table, a
+hand-run migration) and before the next deploy. A
+[restore of the live database](restore-live.md) does it by itself. The record of finished
+migrations is in the home folder of the account that runs the deploys. That is not the
+account you sign in with, so `~` is the wrong folder, and its name can differ per server.
+On the server:
+
+```bash
+# 1. The account that runs the deploys. This must print exactly one name.
+ps -o user:32= -C Runner.Listener | sort -u
+
+# 2. Its home folder. Put the name from step 1 in place of <account>.
+getent passwd <account> | cut -d: -f6
+
+# 3. The record. <home> is the answer of step 2, <project> is grenmet (production)
+#    or grenmet-staging. This must list prestart, cms-migrate or both.
+sudo ls <home>/.local/state/grenmet-deploy/<project>/migrated
+
+# 4. Delete it.
+sudo rm -r <home>/.local/state/grenmet-deploy/<project>/migrated
+```
+
+**Step 1 prints nothing:** the runner is not running. Look at
+`systemctl list-units 'actions.runner.*' --all`, start it, and begin again. **It prints
+several names:** more than one runner is on this server; the right one has `production` or
+`staging` in the `.runner` file of its folder. If that does not tell you, ask.
+
+**Step 3 says that the folder does not exist:** check the account and the project name.
+If both are right, somebody deleted it already or no deploy has written it yet. Then there
+is nothing to delete: go on with the deploy.
+
+Then deploy and read the log of the migrations phase. It must not say
+`Unchanged prestart` or `Unchanged cms-migrate`. If it does, the migrations did not run,
+because the wrong folder was deleted. The new release then runs on a database that may be
+behind it, so do not leave it: stop the services that write
+(`docker stop $(docker ps -q --filter label=com.docker.compose.project=<project> --filter label=com.docker.compose.service=<service>)`
+for `api`, `worker`, `nhc-worker` and `web-cms`), delete the right folder with steps 1 to 4,
+and deploy again. The deploy starts them.
+
+`core.sh` also knows `FORCE_MIGRATIONS=1`, but the Deploy workflow does not pass it on, so
+a GitHub environment variable of that name does nothing.
 
 ## Pull-request check selection
 
@@ -183,13 +261,33 @@ or the reverse), add that path to `apiReadsPath` or `webReadsPath`; the
 guardrail test fails when an API test mentions a top-level folder the map would
 skip.
 
+## Shared dependency caches
+
+The pnpm store and Playwright's Chromium are shared copies, saved only by a push
+to `dev` or `main` (`.github/actions/setup-node`,
+`.github/workflows/ci-shared-caches.yml`;
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). Pull
+requests, merge-queue runs and other events only restore them. Every push to
+either branch re-creates a missing copy, so deleting one is safe.
+
+GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
+request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s
+copy, while merge-queue runs, staging and releases read `main`'s only; it
+appears after the first push to `main` that carries these workflows, and after a
+lockfile change on `dev` it is the older store until the next release.
+`scripts/ci/install-chromium.sh` gives each browser install phase two bounded
+attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
+is how to recover from a bad one.
+
 ## 1. Pre-flight on dev
 
 - Dev CI is green on the head to promote. CI is the gate: do not re-run the full
   `pnpm check:ci` or `pnpm type-check` locally (promotion reuses dev's results when
   the tree matches; a local full run is killed by the memory cap, use
   `turbo run <task> --concurrency=2` if one is ever needed).
-- Merges into `dev` carry on at any time; the automatic cuts take whatever is on
+- Merges into `dev` carry on at any time, except while Staging Smoke has been
+  red for more than two hours, when only what rule 2 allows is queued
+  (`docs/scrum.md` → Release); the automatic cuts take whatever is on
   `dev` at each hourly cut (`docs/scrum.md` → Release). In a manual promotion,
   land the last PRs back to back before opening the promotion PR.
 - Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
@@ -212,8 +310,8 @@ skip.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 17:17
-  Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
+  creates or updates the `dev` to `staging` PR every three hours at :17, day and night,
+  and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
   `docs/operations/staging-promotion-automation.md`. The steps below apply
@@ -328,7 +426,8 @@ job and nothing writes the new tag. To let that release through:
 ## 4. Publish the release (deploys prod)
 
 - Tag convention: `vX.Y.Z`, strictly increasing (v1.0.0, v1.0.1, …). Releases
-  before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag — it must be new.
+  before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag (not the `image_tag` of
+  Deploy) — it must be new.
 - Easiest: run the **Draft Release** workflow (`gh workflow run draft-release.yml`).
   It picks the next `vX.Y.Z` (patch plus one, also for a nightly release; the
   owner passes `-f tag=vX.Y.Z` for a minor or major release, `docs/scrum.md` → Release), creates a **draft** release on `main` with notes
@@ -340,16 +439,42 @@ job and nothing writes the new tag. To let that release through:
 - Publishing triggers `pipeline-prod.yml`: promotes the staging-verified
   digests for the tagged commit's git tree (nothing is rebuilt; it fails if
   staging never deployed that tree), then deploys via `deploy.yml` on the
-  self-hosted `production` runner. `main` must carry exactly what staging ran:
+  self-hosted `production` runner, and builds and deploys each Worker from the
+  tagged commit. `main` must carry exactly what staging ran:
   no commits on `main` or `staging` that did not come from `dev`. The runner
   must be online or the job queues silently — check with
   `gh run list --workflow=pipeline-prod.yml --limit 1`.
-- **Approve the production deployment.** The `production` GitHub environment
-  has a required reviewer and accepts only `v*` tags, so the deploy job waits
-  in "Waiting for review" until the owner approves it (the run page, **Review
+- **Approve the production deployment, once.** The `production` GitHub
+  environment has a required reviewer and accepts only `v*` tags. The one
+  `Production Pipeline` run of the release holds the droplet deploy and every
+  Cloudflare Worker (`worker-<app>`, ADR-0073), and they wait in "Waiting for
+  review" together until the owner approves (the run page, **Review
   deployments**, tick `production`, **Approve and deploy**). Nothing reaches
-  production before that click; a run left unapproved stays pending and does
-  not deploy. Agents do not approve it.
+  production before that click, and no job reads a production secret before it;
+  a run left unapproved stays pending and does not deploy. Agents do not approve
+  it.
+  - Wait until the `Deploy production core` job and the Worker jobs all show
+    "Waiting" before approving. A job that starts waiting after an approval can
+    ask again, for example when a manual deploy of the same target is still
+    running and holds its concurrency lock.
+  - The approval covers everything that is waiting, and so does a rejection:
+    there is no per-app choice. To take one Worker back, redeploy it from an
+    earlier tag.
+  - Workers deploy only after `release-scope` and `promote` pass, like the
+    droplet. After that they are independent: a failed Worker stops no other
+    Worker, the droplet deploy, its automatic rollback or the image tags, but
+    the run ends red. Expect **Re-run failed jobs** to ask for approval again.
+  - The automatic rollback never touches a Worker ("Automatic rollback"
+    below).
+  - Never cancel the run while the server is deploying: cancelling stops every
+    job in it and interrupts that deploy, with no rollback and no incident. A
+    running Worker job ends by itself after 30 minutes; a waiting one does not.
+  - Approve or reject every waiting Worker before the next release: one left
+    waiting keeps the run open and holds the `prod-pipeline` lock.
+- **Redeploy one Worker alone:** Actions, `Deploy <app> to Cloudflare Workers`,
+  **Run workflow** on the release tag (or `gh workflow run
+  deploy-<app>-workers.yml --ref vX.Y.Z`). That run asks for its own approval.
+  To redeploy one Worker use its own workflow, not **Re-run failed jobs**.
 
 ### Release notes checklist
 
@@ -366,6 +491,18 @@ The draft's generated notes only list pull request titles. Before publishing, ad
 
 - API readiness: `curl -fsS https://api.barrels.gd/api/v1/utils/ready/` (the liveness `health-check/` always answers `true`, so it proves only that the process runs)
 - Spot-check app domains: `auth` / `admin` / `account` / `gms` / `weather` / `cap` / `gmsdash` / `cms` / `docs` / `signal` / `mbia` / `events` / `bookings` `.barrels.gd`.
+
+## 6. Review after the release
+
+Within two days of a production release the lead re-reads the actions of the
+previous review first and says for each whether it was done, and why. Then the
+lead has the repository, the agent rules and the measured delivery numbers read
+afresh, and gives the owner one plan with at most five actions, each with one
+owner, a date and a check. At least one is something only a person can do. An
+action not started twice in a row is dropped. Private notes are never quoted in
+this repository.
+
+- Add a row for this release to [Corrective work by release](release-reverts.md).
 
 ## Irreversible data migrations need a verified backup first
 
@@ -428,7 +565,7 @@ daily monitoring receipts).
   production only.
 
 Migrations are not detected as pending: `prestart` runs `alembic upgrade head`
-for seven histories plus the Payload CMS, with no cheap reliable comparison in
+for six histories plus the Payload CMS, with no cheap reliable comparison in
 `core.sh`. The gate therefore checks on every deploy that has migration
 services, not only ones that change the schema.
 
@@ -463,15 +600,12 @@ Issue 1097 (production v1.0.3): `ALTER TABLE hr.employment_record ADD
 COLUMN` waited 19 minutes for a read lock held by a session that had been idle in
 a transaction for five days. Every app query on that table queued behind the
 `ALTER`. Three guards now stop a repeat from stalling a deploy silently. They cover
-the main database's Alembic migrations only (the `prestart` upgrade of the main
-history). They do not cover:
+every database whose Alembic history `prestart` runs: the main one and the weather
+(`wxproducts`, `wxwatch`), eRegister, janitorial and transport databases. They do not
+cover the Payload CMS migration (`cms-migrate`, database `gms_cms`): a lock wait there
+can still hang the deploy.
 
-- the Payload CMS migration (`cms-migrate`, database `gms_cms`), or
-- the weather, eRegister, janitorial and transport Alembic histories, which
-  `prestart` also runs. A lock wait in those is not timed out or retried, so it
-  can still hang the deploy as before.
-
-- **Migrations fail fast.** `alembic/env.py` sets `lock_timeout` on the migration
+- **Migrations fail fast.** Each history's `env.py` sets `lock_timeout` on its migration
   connection (`MIGRATION_LOCK_TIMEOUT`, default `10s`; `0` disables). The setting is
   session-level, not transaction-local, so it survives the commits that Alembic's
   `autocommit_block` makes mid-upgrade (three HR and CAP revisions use it). The
@@ -486,10 +620,13 @@ history). They do not cover:
   3) and pauses `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` (default 30) between them. Any
   other failure stops the deploy at once. A rerun is safe because each committed
   step stays committed: Alembic commits at every `autocommit_block` and its version
-  table records what finished, and Payload records each applied migration. The
+  table records what finished, and Payload records each applied migration. `prestart`
+  runs the histories one after the other, so a lock wait in a later one leaves the
+  earlier ones migrated, and the rerun passes over them. The
   previous release keeps serving until the deploy passes `migrations`.
-- **Idle transactions end, for new connections only.** The main async engine passes
-  `idle_in_transaction_session_timeout` to every connection it opens
+- **Idle transactions end, for new connections only.** The six async engines (main,
+  weather products, weather watch, eRegister, janitorial and transport) pass
+  `idle_in_transaction_session_timeout` to every connection they open
   (`DB_IDLE_IN_TRANSACTION_TIMEOUT`, default `300` seconds; `0` disables). Postgres
   sets it per connection when that connection opens, so a session left over from an
   older release never gets it. A request holds its transaction only while it runs.
@@ -497,8 +634,7 @@ history). They do not cover:
   and 3600 seconds). Those jobs are safe because they hold no transaction during
   their fetch. A connection idle in a transaction for five minutes is therefore
   almost certainly leaked. Watch for `terminating connection due to idle-in-transaction
-  timeout` in the logs. The separate weather, eRegister, janitorial and transport
-  engines do not set it. The limit can also be set on the application role in the
+  timeout` in the logs. The limit can also be set on the application role in the
   database instead.
 
 **Limit of the retry.** Three attempts with a 10-second lock wait and two 30-second
@@ -610,14 +746,30 @@ existing release, dispatch **Deploy** with `image_tag=sha-<commit>`, the
 no digest list, `manual_redeploy`. A tree that never passed through dev has no
 fallback: merge it into dev first.
 
+**Rolling staging back below the test recipient list (#3041).** Older images write to
+anybody. So take away what staging needs to send before they start, and give it back
+only when the rule is deployed again. In the GitHub environment `staging`:
+
+- `RESEND_API_KEY`: a key that Resend refuses. A deploy does not go on without one.
+- `WEBPUSH_VAPID_PRIVATE_KEY`, `META_PAGE_ACCESS_TOKEN` and
+  `WIS2BOX_S3_SECRET_ACCESS_KEY`: removed.
+- `ORG_SECRET_ENCRYPTION_KEYS`: removed. Then no signed webhook leaves. A CAP webhook
+  without a signing secret, or with one from before the encryption, needs no key: switch
+  those off on the warning desk.
+
+Keep the values that you take away: what is stored under the last one opens only with
+the same keys. Then deploy the older images. Until the rule is back, nobody on staging
+gets a code by email. Production holds nothing and needs none of this.
+
 **Rollback by digest.**
 
 1. Find the last good release and its promotion run: `gh release list --limit 3`,
    then `gh run list --workflow=pipeline-prod.yml --limit 5`. The run summary lists
-   the image digests it deployed.
-2. Dispatch **Deploy** (`deploy.yml`) with `environment=production`,
-   `image_tag=production-sha-<commit>` of the last good release (the images already
-   exist) and `image_digests` copied from that run summary. Only when no digest list
+   the image digests it deployed. To find the commit of a tag: `git fetch --tags`, then 
+   `git rev-parse vX.Y.Z^{commit}`.
+2. Dispatch **Deploy** (`deploy.yml`) from the last good release's tag (`vX.Y.Z`) with
+   `environment=production`, `image_tag=sha-<commit>` (the full commit of that tag;
+   the images already exist) and `image_digests` copied from that run summary. Only when no digest list
    is available, tick `manual_redeploy`; `core.sh` then accepts the commit label or
    a `gd.barrels.build-once=true` image.
 3. Watch `gh run watch`, then run section 5, "Verify prod".
@@ -641,20 +793,56 @@ How the older release starts on the newer schema: each prestart records its
 migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
+It does the same for each of the other five databases (weather products, wxwatch,
+eRegister, janitorial and transport). Their record is one table in the main database,
+`public.schema_history_release`. A database counts as ahead only when it is exactly at
+the revision that the newer release recorded, when the older image does not ship that
+revision, and when no contract migration removed something that the older image needs.
+So a database that was restored to an older state is migrated again by the next release
+whose prestart runs. A deploy of the same release can skip prestart, so after any restore
+first [make the next deploy run the migrations](#make-the-next-deploy-run-the-migrations).
+The whole order of a restore is in
+[infrastructure](../infrastructure.md#restore-a-live-database).
+
+Never reuse or rewrite a revision ID that reached staging or production, also not after a
+rollback: the next release would take the database for finished and skip the new content.
+Fix forward with a new revision.
+
+After a rollback to a release without `ahead-others`, the runtime role can write
+`public.schema_history_release` again, because that release's grant script does not know
+the table. Take the right away directly after that deploy, and after each further deploy
+of that release: in the main database (`POSTGRES_DB`), as the migration role
+(`POSTGRES_USER`), from the runtime role (`FASTAPI_DB_USER`):
+
+```sql
+REVOKE INSERT, UPDATE, DELETE ON public.schema_history_release FROM <FASTAPI_DB_USER>;
+```
+
 Two limits:
 
-- **Main database only, for the skip.** The weather products, wxwatch, eRegister,
-  janitorial and transport databases migrate unconditionally. In images that
-  include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
+- **Main database only, for the skip, in older images.** An image whose
+  `scripts/prestart.sh` does not call `ahead-others` accepts a newer revision only in the
+  main database. Images with the preflight (PR #2120, for #2073) check all databases before any
+  migration (`src/operations/rollback_preflight.py`). If one of the other five is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll
   forward or restore from backup (this section). An image from before #2120 has no
   preflight: its prestart fails part-way, on an Alembic error for the first
   database that is ahead, instead of this message; the recovery is the same.
-  Per-database lineage, which would let such a rollback start, is later work.
-  Check the release's migration list before rolling back.
+
+  To see which kind the release you want to go back to is:
+
+  ```bash
+  git show vX.Y.Z:apps/api/fastapi/scripts/prestart.sh | grep ahead-others
+  ```
+
+  No output: it accepts a newer revision only in the main database. `v1.28.1` is such
+  a release, and the release after it adds `eregister_0014`. So the first release that
+  calls `ahead-others` does not go back to `v1.28.1` by itself.
+
+  Check the release's migration list before every manual rollback, whichever image you
+  go back to.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.
@@ -666,9 +854,9 @@ by correcting the GitHub environment variable and redeploying; no rebuild.
 
 When a published release passes container health but fails external acceptance
 (the `smoke` phase of `core.sh`), the `rollback` job of `pipeline-prod.yml` can
-redeploy the previous release (issue #2338). It is **on**: the owner set the
-repository variable `AUTO_ROLLBACK_ENABLED` to `true` on 2 Dec 2026
-(`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
+redeploy the previous release (issue #2338). It runs only while the
+repository variable `AUTO_ROLLBACK_ENABLED` is `true` (read it with
+`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
 variable or set it to anything else; a failed release then waits for a person,
 as before.
 
@@ -694,11 +882,27 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    already shipped was applied while it was live, so a later edit to it does not
    count. Rename detection is off, so a renamed (and possibly edited) migration
    counts as added and is checked.
-4. It rolls back at most once per failed release. Before it starts the rollback
+4. If the failed release added a migration to one of the other five databases
+   (weather products, wxwatch, eRegister, janitorial, transport) and the previous
+   release's `scripts/prestart.sh` does not call `ahead-others`, it stops and names the
+   database. Such a release refuses to start on it ("Main database only, for the skip,
+   in older images" above), so its deploy would fail in the `migrations` phase.
+   It also stops when it cannot tell which database an added migration file changes,
+   because the file is in an unusual folder or has a letter outside English in its name.
+   **Before you approve a rollback, read every migration that the failed release
+   added.** The incident issue names them. The `CONTRACT` marker does not show every
+   change that older code cannot work with. A new CHECK rule, a trigger that refuses
+   writes, or `ADD COLUMN ... NOT NULL` in plain SQL has no marker
+   (`wxproducts_0007` is an example). In the five databases this matters most,
+   because an older release used to refuse them and now starts on them.
+   The check does not look at the CMS database, so the issue does not name its
+   migrations: read "CMS migrations" below for every file the failed release added
+   in `apps/web/cms/src/migrations/`.
+5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
    counts.
-5. The previous release's own Deploy workflow must have the stale-rollback
+6. The previous release's own Deploy workflow must have the stale-rollback
    guard (the `expected_current_sha` input, below); an older release stops. So
    automatic rollback first works once the release that added the guard is
    itself the release being rolled back to.
@@ -738,17 +942,25 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, a
-  previous release without the stale-rollback guard, or already rolled back
-  once) or failed. A stale rollback shows as a failed rollback deploy in phase
+  other than acceptance, no earlier accepted release, a migration file at an unknown
+  path, a contract migration, a new migration in another database that the previous
+  release does not accept, a previous release without the stale-rollback
+  guard, or already rolled back once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.
+- **Put the Workers back.** The rollback deploys the server only (API and
+  Docker web apps). Every `Worker <app>` job of the failed run that succeeded or
+  is still running puts that app on the failed release. If the server is back on
+  an earlier release, reject any still waiting and put each back from that tag
+  (`gh workflow run deploy-<app>-workers.yml --ref vX.Y.Z`, or the workflow's
+  **Run workflow** button), each with its own approval. If the server stays on
+  the failed release, leave the Workers there until you decide.
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 
-The rollback never undoes a database migration, and the older image's prestart
-can still refuse to start ("Database" above); that shows as a failed rollback
-deploy, and the incident says so.
+The rollback never undoes a database migration. If the older image's prestart still
+refuses to start ("Database" above), that shows as a failed rollback deploy, and the
+incident says so.
 
 ### Reverting pay after acceptance (bookings)
 
@@ -841,6 +1053,9 @@ therefore means redeploying the old image and leaving the schema as it is.
 
 | Migration | Change | Old image on new schema? | If the release is reverted |
 | --- | --- | --- | --- |
+| `20261222_211901_desk_pin_until` | Adds `pin_until` (timestamp, nullable) and its time zone (enum, default `America/Grenada`) to `desk_updates`, and the matching `version_*` columns to `_desk_updates_v`, plus two enum types | Yes (additive: default or nullable) | Leave the schema. The old image ignores the end, so a pin stays until somebody removes it. `down` drops the columns and loses the ends; use it only on staging. |
+| `20261222_044728_media_uploader` | Adds `uploaded_by_id` (nullable, foreign key to `users` with `ON DELETE set null`) to `media`, and the time zones of the card picture dates (enums, default `America/Grenada`) | Yes (additive: default or nullable) | Leave the schema |
+| `20261222_001655_card_pictures` | Adds the `card_pictures` table and its versions, `_card_pictures_v` | Yes (additive) | Leave the schema; the old image shows no chosen card pictures |
 | `20261102_101957_desk_pin_and_platform_images` | Adds `pinned` (boolean, default false) and per-platform social image references (Facebook, Instagram, WhatsApp; nullable, foreign keys to `media` with `ON DELETE set null`) to `desk_updates`, and the matching `version_*` columns to `_desk_updates_v` | Yes (additive: default or nullable) | Leave the schema. Pins and per-platform images are ignored by the old image. `down` drops the columns and loses those values; use it only on staging. |
 | `20261101_172726_desk_post_types` | Adds `format` (enum, NOT NULL, default `standard`), `media_url`, `author_role` to `desk_updates`, and the matching `version_*` columns to `_desk_updates_v`, plus two enum types | Yes: old inserts omit the columns and the default applies | Leave the schema. Posts created with a non-standard format show as ordinary posts in the old image. `down` drops the columns and loses those values; use it only on staging. |
 | `20261029_150427_author_name_and_desk_cover` | Adds `author_name` (live posts) and a cover image reference (desk updates) | Yes (additive, nullable) | Leave the schema |

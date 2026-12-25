@@ -39,6 +39,8 @@ from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 # Captured before conftest swaps both for recorders that never reach the SDK.
 _real_send_email = email_module.send_email
 _real_resend_send = resend.Emails.send
@@ -64,6 +66,10 @@ def _timeout(_address: str) -> Exception:
 
 def _rate_limit(_address: str) -> Exception:
     return _resend(429, "rate_limit_exceeded", "Too many requests")
+
+
+def _quota(_address: str) -> Exception:
+    return _resend(429, "daily_quota_exceeded", "Daily quota used up")
 
 
 def _bad_key(_address: str) -> Exception:
@@ -393,13 +399,166 @@ async def test_a_refused_email_send_message_logs_one_failed_row(
     assert address not in caplog.text
 
 
-@pytest.mark.parametrize("failure", [_timeout, _rate_limit])
+def _queue_warnings(db: AsyncSession, count: int) -> None:
+    for _ in range(count):
+        notification_service.enqueue_email(
+            session=db,
+            to_email=_address(),
+            subject="Warning",
+            template="cap-alert",
+            html="<p>Warning</p>",
+            transactional=False,
+        )
+
+
 @pytest.mark.usefixtures("configured")
-async def test_a_timeout_or_rate_limit_is_retried_as_before(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, failure: Failure
+async def test_one_rate_limit_does_not_hold_the_rest_of_the_warning(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    def refuse_first(**kwargs: Any) -> None:
+        calls.append(kwargs["email_to"])
+        if len(calls) == 1:
+            raise _rate_limit(kwargs["email_to"])
+
+    monkeypatch.setattr(email_module, "send_email", refuse_first)
+    _queue_warnings(db_async, 3)
+    await db_async.commit()
+
+    topic = notification_service.EMAIL_DELIVER
+    assert await outbox.drain(db_async, only_topics=[topic]) == 2
+    assert len(calls) == 3
+
+
+@pytest.mark.usefixtures("configured")
+async def test_repeated_rate_limits_stop_mail_but_not_other_work(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fail_sends(monkeypatch, _rate_limit)
+    _queue_warnings(db_async, 5)
+
+    async def handle(_session: AsyncSession, _message: outbox.OutboxMessage) -> None:
+        return None
+
+    other = f"test.{uuid.uuid4().hex}"
+    monkeypatch.setitem(outbox._HANDLERS, other, handle)
+    await outbox.enqueue(db_async, topic=other, dedupe_key="other", payload={})
+    await db_async.commit()
+
+    topic = notification_service.EMAIL_DELIVER
+    assert await outbox.drain(db_async, only_topics=[topic, other]) == 1
+
+    assert len(calls) == 3
+    attempts = await db_async.scalars(
+        select(Outbox.attempts).where(Outbox.topic == topic)
+    )
+    assert list(attempts) == [0] * 5
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_skipped_mail_does_not_reset_the_refusals_in_a_row(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fail_sends(monkeypatch, _rate_limit)
+    _queue_warnings(db_async, 2)
+    notification_service.enqueue_email(
+        session=db_async,
+        to_email=_address(),
+        subject="Withdrawn",
+        template="cap-alert",
+        html="<p>Warning</p>",
+        transactional=False,
+    )
+
+    async def withdrawn(_session: AsyncSession, row: OutboundEmail) -> str | None:
+        return "withdrawn" if row.subject == "Withdrawn" else None
+
+    monkeypatch.setattr(dispatch, "_withdrawn_reason", withdrawn)
+    _queue_warnings(db_async, 3)
+    await db_async.commit()
+
+    topic = notification_service.EMAIL_DELIVER
+    assert await outbox.drain(db_async, only_topics=[topic]) == 1
+    assert len(calls) == 3
+
+
+@pytest.mark.usefixtures("configured")
+async def test_rate_limits_leave_a_warning_all_its_attempts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fail_sends(monkeypatch, _rate_limit)
+    _queue_warnings(db_async, 1)
+    await db_async.commit()
+    topic = notification_service.EMAIL_DELIVER
+    moment = utc_now()
+
+    for _ in range(6):
+        assert await outbox.drain(db_async, now=moment, only_topics=[topic]) == 0
+        pending = await _outbox_row(db_async, topic)
+        assert (pending.status, pending.attempts) == (OutboxStatus.PENDING.value, 0)
+        assert pending.next_attempt_at > moment
+        moment = pending.next_attempt_at
+
+    assert len(calls) == 6
+    monkeypatch.setattr(email_module, "send_email", lambda **_kwargs: None)
+    assert await outbox.drain(db_async, now=moment, only_topics=[topic]) == 1
+    assert (await _outbox_row(db_async, topic)).attempts == 1
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_rate_limit_spends_attempts_of_other_mail(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fail_sends(monkeypatch, _rate_limit)
+    email_id, topic = await _queued_deliver(db_async, monkeypatch, _address())
+    moment = utc_now()
+
+    for _ in range(outbox.MAX_ATTEMPTS):
+        await outbox.drain(db_async, now=moment, only_topics=[topic])
+        moment = (await _outbox_row(db_async, topic)).next_attempt_at
+
+    assert len(calls) == outbox.MAX_ATTEMPTS
+    assert (await _outbox_row(db_async, topic)).status == OutboxStatus.DEAD.value
+    assert (await _email(db_async, email_id)).status == OutboundEmailStatus.FAILED.value
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_warning_throttled_for_an_hour_spends_attempts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fail_sends(monkeypatch, _rate_limit)
+    _queue_warnings(db_async, 1)
+    await db_async.commit()
+    topic = notification_service.EMAIL_DELIVER
+    moment = (await _outbox_row(db_async, topic)).created_at + timedelta(minutes=61)
+
+    await outbox.drain(db_async, now=moment, only_topics=[topic])
+
+    assert (await _outbox_row(db_async, topic)).attempts == 1
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_used_up_quota_spends_attempts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fail_sends(monkeypatch, _quota)
+    _queue_warnings(db_async, 1)
+    await db_async.commit()
+    topic = notification_service.EMAIL_DELIVER
+    moment = utc_now() + timedelta(seconds=1)
+
+    await outbox.drain(db_async, now=moment, only_topics=[topic])
+
+    assert (await _outbox_row(db_async, topic)).attempts == 1
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_timeout_is_retried_as_before(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     address = _address()
-    calls = _fail_sends(monkeypatch, failure)
+    calls = _fail_sends(monkeypatch, _timeout)
     email_id, topic = await _queued_deliver(db_async, monkeypatch, address)
     moment = utc_now() + timedelta(seconds=1)
 

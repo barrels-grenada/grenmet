@@ -8,9 +8,9 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 ## Owners and scope
 
 - Product module, tier `high`, schema `forecast_verification` (main database, table `daily_score`), entitlement `gaa-admin`.
-- One read route in the `org` zone, `GET /forecast-verification/org/mbia`, behind `gaa-admin.forecast-verification.read` (declared in `register.py`). No superuser bypass, read only.
+- Two read routes in the `org` zone, `GET /forecast-verification/org/mbia` and `GET /forecast-verification/org/tafs`, both behind `gaa-admin.forecast-verification.read` (declared in `register.py`). No superuser bypass, read only.
 - Worker job `score_forecasts` (06:20 UTC = 02:20 Grenada, `jobs.py`) rescores the last seven days with `service.score_recent`; upserts on `(station_id, day)`, so it is safe to rerun and a late approval fills in its day.
-- Imports no other product (ADR-0077): wxproducts (`wxproducts/verification_source.py`) and eRegister (`eregister/verification_source.py`) register their sources with `src/verification_sources.py` from their manifests.
+- Imports no other product (ADR-0077): wxproducts (`wxproducts/verification_source.py`) and eRegister (`eregister/verification_source.py`) register their sources with `src/verification_sources.py` from their manifests. For TAF verification so do aviationmet (issued TAFs) and aviation_reports (METAR, SPECI).
 
 ## Invariants
 
@@ -23,6 +23,22 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 - Not built yet: other reference models, native ECMWF open data (GRIB), more stations, other lead times and products, probability scores.
 - Screen: `apps/web/gaa-admin/src/app/(admin)/forecast-verification` (client page, summary and daily table; a missing value prints "No value", never zero).
 
+## TAF verification
+
+Method, differences from the 2007 workbook, and limits: `docs/operations/taf-verification.md`.
+
+- `taf/` is pure (no database, network, clock or FastAPI) and is also used by `scripts/verify_tafs.py`: `conditions.py` (categories, report reading), `timeline.py` (five minute slots, variability), `groups.py` (TEMPO, PROB), `score.py` (counts, persistence), `accuracy.py` (ICAO ranges and shares, on the exact values in `conditions.Exact`).
+  `taf_service.score_texts` scores twice: the second time without light rain, for `moderate_rain` only. TAFs are read by the platform reader `src/iwxxm/taf.py`; do not write a second one.
+- `taf_service.py` turns counts into `schemas_taf.py`; computed on request, nothing stored, scoring runs in a worker thread, one at a time per process and with the main database session released, 10 requests a minute and one running or waiting score per account (429). A cancelled request keeps its place until its thread is done.
+- Results are given by the month, never for one TAF: `taf_service.period` takes one whole calendar month whose last TAF has ended, and `MIN_TAFS` (10) is the least for the month (422), for every start hour when one is asked for (422), and for each element, start hour and choice of groups (`score.Result.withhold`). Do not widen the period, lower the number, add a finer filter or show a single TAF's score without the owner's decision.
+- The last report before a TAF comes from `score.SentReport` (its own time and when it was sent), never from the slots, which are filled backwards across a gap. A report without a known issue time (`ReportText.issued_at` is `None`) is never what a forecaster knew. TAF and last report are counted together (`score.Versus`), only where both can be verified.
+- An FM group ends every group written before it. A report that says nothing (NIL, slashes only, unreadable) ends the report before it, but never replaces one of the same time that says something.
+- The scorer reads TAFs with `any_weather=True` (every weather group of the coding rules, as on the desk); the IWXXM encoder stays with the WMO codes it can name. Weather that the rules forbid (`aviation_rules.is_allowed_weather`: MIRA, VCRA) is unknown weather in a TAF and in a report: only the other elements of that group are scored.
+- Only the caller's organisation's original TAFs, as issued; amendments are never scored and never remove the original. A TAF is never scored before its issue time.
+- Never add results by forecaster: that is staff data and needs the owner's decision first.
+- What a report leaves out is unknown, never fair weather; an unreadable TAF or report is counted as unreadable, never guessed at; too many TAFs or reports are refused, never cut short. No weather database is a 503, not an empty score.
+- For every element justified + should be prevailing + benign + hurt = TEMPO slots (`test_taf_scoring.py`).
+
 ## Tests
 
-`tests/forecast_verification/` (`test_scoring.py` pure, `test_sources.py` real weather and register databases, `test_service_and_route.py`).
+`tests/forecast_verification/` (`test_scoring.py` pure, `test_sources.py` real weather and register databases, `test_service_and_route.py`; TAFs: `test_taf_scoring.py` pure, with the manual's examples and real TGPY messages, `test_taf_accuracy.py` pure, with Hong Kong's worked example, `test_taf_route.py` route and sources, `test_verify_tafs_script.py`).

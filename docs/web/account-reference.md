@@ -41,6 +41,8 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
   The helpers come from gaa-admin (`api-proxy-target.ts`, `request-guards.ts`)
   and are copies; extracting one shared proxy is a follow-up.
 - The generated client points at the same origin (`src/lib/api-client-setup.ts`).
+  A panel makes its client with `createPanelQueryClient` (`src/lib/query-client.ts`):
+  a press without signal fails at once and is never sent later.
   Only mutations (upload, remove) use React Query hooks from
   `@barrelsgd/api-client`. The photo is read on the server
   (`src/lib/profile-photo-api.ts`, `authApiFetch` with the generated Zod schema).
@@ -86,6 +88,7 @@ src/app/
   staff-access/actions.ts      ← "Request staff access" (`lib/account-user-api.ts`)
   notifications/page.tsx       ← notification preferences: server read of `GET /notifications/preferences` (`lib/notification-preferences-api.ts`), then a bell and an email switch per notification that save at once through the generated `useNotificationsUpdateNotificationPreferences` hook (`components/notification-preferences/`); urgent bells and always-emailed notifications are locked
   delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
+  your-data/page.tsx           ← Download your data (#2921): what the file holds and what it does not (`FactsList`), then `export-form.tsx` (client): two outline buttons, "Readable page (HTML)" and "File for another service (JSON)", that POST `/api/v1/auth/users/me/export` through the same-origin proxy and save the answer as a download; `actions.ts` `exportProofAction` gives the "Confirm it's you" needs (`lib/account-api-client.ts`); `lib/personal-export.ts` holds the path, the file name and the 429 wording
   account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
   auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. Not used for delete, email, password or two-step changes any more (#3083: they use the inline `components/confirm-its-you.tsx` through `components/confirm-gate.tsx`); it stays for the staff authenticator check, passkey removal and the notifications gate. If ending the sessions fails (anything but a 401), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
@@ -189,6 +192,13 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   posts to `/auth/reauth` (`returnTo=/security`): a plain `/auth/start` would reuse
   the auth.barrels.gd session that skipped the authenticator check and loop (#2366).
 - "Confirm it's you" (#3083): email change, password change and two-step set-up, turn-off and new recovery codes call the API with no proof typed; a 403 `recent_sign_in_required` becomes a `confirm` result (`GuardedResult` in `lib/security-types.ts`), the page shows `ConfirmItsYou` inline (`useConfirmGate`) and runs the change again once `POST /auth/users/me/confirm` accepts it. A password or email change keeps this device signed in and ends the other sessions. The email change is two steps in one action (`changeEmailAction`): a code is sent to the NEW address (`POST /auth/users/me/email-change/code`), and the address switches only when the code comes back with `PATCH /auth/users/me`; then it lands on `/security?notice=email-changed`.
+- One password or two-step change at a time: the button that starts it is locked while the change runs or that
+  box is open. Closing a two-step dialog, or leaving the page, ends the change that waits.
+  If a change fails, the form shows its usual error and the person decides whether to try
+  again; the page says it for a two-step change whose dialog was already closed. New
+  recovery codes that arrive then stay behind "Show new codes". The
+  new password is checked and taken when the confirmation is sent; its field is locked
+  until the answer is there.
 - Redirects after a change are fixed paths; sign out everywhere ends every app through the
   auth signed-out page. None of them takes a path from user input.
 - The shared components (`settings-rows.tsx`, `password-field.tsx`,
@@ -240,6 +250,37 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   next sign-in asks for the authenticator; #2366). Other 4xx keep `/auth/start`.
 - Preference errors never show the API's wording (`lib/notification-preferences.ts`);
   only 5xx and network failures are reported (`account-notification-preferences`).
+
+## Download your data (#2921)
+
+- Found from the Data & privacy card on home and from `/delete-account` ("Want a
+  copy first? Download your data."). Signed-out visitors are sent to sign in.
+- The page says what the file holds and what it does not, and whom to ask. It
+  reads no data itself: the copy lists are static text that follows the API's
+  `NOT_INCLUDED` and the sections of `personal_data` (change both together;
+  `tests/auth/test_personal_export_map.py` in the API compares them).
+- The buttons POST `/api/v1/auth/users/me/export` with `{format}` through the
+  same-origin proxy, which adds the token; the browser never sees it and no GET
+  address makes a file. The answer keeps the API's `Content-Disposition`,
+  `Cache-Control: no-store` and `nosniff`; the browser saves the blob and lets go
+  of it after ten seconds. Nothing of the body is logged, reported or kept.
+- 403 `recent_sign_in_required`: the inline "Confirm it's you" (`ConfirmItsYou`,
+  the same as deleting the account) and then the file that was asked for. 429:
+  "You can make five downloads a day. The next one is possible in about 3 hours."
+  (from `Retry-After`). A staff account that needs two-step sign-in (the API's
+  two sentences about it) gets a sentence and, for a sign-in that skipped the authenticator, the sign-in-again form on this page (`SignInAgainForm`, back to `/your-data`, one of `REAUTH_RETURN_PATHS`), or a link to the setup in Security when there is no authenticator; nothing is reported. A
+  sign-in that ended, also during the lookup below, is named as that. Any other
+  failure, also another 403: one sentence and `reportError(error, "account-export")`, with no value
+  from the response.
+- While a file is made the pressed button says "Making your file…" and both
+  buttons are `aria-disabled` (not `disabled`, so the focus stays put); a second
+  press sends nothing. Both are locked too while "Confirm it's you" is being checked
+  (`onCheck` / `onAnswer`), so two presses cannot spend two of the five downloads.
+  The account search finds the page for "download" and "data", above the delete page. Success is a `role="status"` line.
+- The proof lookup (`confirmProofNeeds`) is in `lib/account-api-client.ts`,
+  shared with deleting the account. It answers `signed-out` for a 401.
+- The person gets a mail for each download (the API's security notice), and the page
+  says so.
 
 ## Cloudflare Workers (ADR-0073, #2654)
 

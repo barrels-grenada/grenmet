@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from botocore.exceptions import EndpointConnectionError
 
-from src.eregister.config import Wis2boxConfig
+from src import provider_health, recipients
 from src.storage.service import StorageService
 from src.storage.wis2box_incoming import (
     Wis2boxIncomingConfig,
@@ -20,7 +21,7 @@ from src.storage.wis2box_incoming import (
 def _no_real_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test can reach a real wis2box target, whatever the machine's settings hold."""
     for name in list(os.environ):
-        if name.startswith("WIS2BOX_"):
+        if name.upper().startswith("WIS2BOX_"):
             monkeypatch.delenv(name, raising=False)
 
 
@@ -69,6 +70,22 @@ def test_directory_sink_refuses_a_key_outside_the_incoming_directory(
     assert not (tmp_path / "outside.xml").exists()
 
 
+@pytest.mark.parametrize("environment", ["local", "staging", "production"])
+def test_only_production_writes_to_a_bucket(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, environment: str
+) -> None:
+    """The bucket may be that of the wis2box that publishes to the world."""
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    production = environment == "production"
+    bucket = Wis2boxIncomingConfig(_env_file=None, **S3)
+    assert bucket.sink == ("s3" if production else None)
+    assert (default_sink(bucket) is not None) is production
+    folder = Wis2boxIncomingConfig(
+        _env_file=None, WIS2BOX_INCOMING_DIR=str(tmp_path), **S3
+    )
+    assert folder.sink == "dir"
+
+
 def test_s3_sink_puts_the_key_bytes_and_content_type(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -92,40 +109,21 @@ def test_no_sink_when_nothing_is_configured() -> None:
     assert default_sink(Wis2boxIncomingConfig(_env_file=None)) is None
 
 
-@pytest.mark.parametrize(
-    "env",
-    [
-        {},
-        {"WIS2BOX_INCOMING_DIR": "/tmp/in"},
-        S3,
-        {"WIS2BOX_S3_ENDPOINT_URL": "https://s3.example"},
-        {**S3, "WIS2BOX_INCOMING_DIR": "/tmp/in", "WIS2BOX_S3_BUCKET": "other"},
-    ],
-)
-def test_settings_stay_in_step_with_eregister(
-    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+def test_a_failed_write_counts_for_wis2box_and_not_for_the_platform_storage(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Delete this test when eRegister uses ``src.storage.wis2box_incoming`` itself.
+    class Down:
+        def put_object(self, **_: Any) -> None:
+            raise EndpointConnectionError(endpoint_url="https://s3.example")
 
-    Until then eRegister's ``Wis2boxConfig`` is a second copy of these settings and
-    must keep the same names, defaults and dir/s3/none rule. It compares only the
-    fields this module has, over the five environments listed above; eRegister's
-    other fields and its sinks are not checked.
-    """
-    for name in Wis2boxConfig.model_fields:
-        monkeypatch.delenv(name, raising=False)
-    for name, value in env.items():
-        monkeypatch.setenv(name, value)
-    shared = [
-        n for n in Wis2boxIncomingConfig.model_fields if n in Wis2boxConfig.model_fields
-    ]
-    assert set(shared) == set(Wis2boxIncomingConfig.model_fields)
-    ours = Wis2boxIncomingConfig(_env_file=None)
-    theirs = Wis2boxConfig(_env_file=None)
-    for name in shared:
-        assert getattr(ours, name) == getattr(theirs, name), name
-        assert (
-            Wis2boxIncomingConfig.model_fields[name].default
-            == Wis2boxConfig.model_fields[name].default
-        )
-    assert ours.sink == theirs.sink
+    counted: list[tuple[str, str]] = []
+    monkeypatch.setattr(StorageService, "client", Down())
+    monkeypatch.setattr(
+        provider_health,
+        "record_failure",
+        lambda provider, operation, _error: counted.append((provider, operation)),
+    )
+    put = s3_sink(Wis2boxIncomingConfig(_env_file=None, **S3))
+    with pytest.raises(EndpointConnectionError):
+        put("p/alert_x.xml", b"<a/>", "application/xml")
+    assert counted == [("wis2box", "put")]

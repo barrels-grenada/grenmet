@@ -13,7 +13,7 @@ from src.auth.config import auth_settings
 from src.auth.modern_models import AuthChallenge
 from tests.factories import make_user
 
-PHONE_APPS = ("salesbus", "shopkeeper", "janitor", "ticketing")
+PHONE_APPS = ("salesbus", "shopkeeper", "janitor", "bus", "ticketing")
 CODE = "424242"
 
 

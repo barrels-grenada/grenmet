@@ -1,9 +1,10 @@
 """Tell the account holder when their sign-in security changes (#2918, ASVS audit).
 
 One notice for each of: the password was changed or set, two-step verification was
-switched on or off, the recovery codes were replaced. Whoever made the change (the
-holder, a reset link or an administrator), the holder learns of it, so a stolen
-session or a hijacked reset cannot change the sign-in quietly.
+switched on or off, the recovery codes were replaced, a copy of the person's data was
+downloaded (#2921). Whoever made the change (the holder, a reset link or an
+administrator), the holder learns of it, so a stolen session or a hijacked reset cannot
+change the sign-in, or take the data, quietly.
 
 ``notify`` only queues the email in the caller's transaction (the notifications
 outbox, transactional so a marketing opt-out or suppression never holds it back); the
@@ -17,7 +18,8 @@ Callers: ``service.set_password`` (signed-in change and reset link), ``update_us
 (administrator, to the address held before the save), the password setup and
 activation links ("set" wording when ``password_setup_pending`` was true),
 ``activate_totp`` (privileged accounts get the authenticator-added alert instead),
-``disable_totp`` and recovery-code replacement. No bell item: the notifications event
+``disable_totp``, recovery-code replacement and
+``personal_export.make_download``. No bell item: the notifications event
 registry needs a per-event setting. Tests: ``tests/auth/test_account_change_notices.py``.
 """
 
@@ -26,6 +28,7 @@ from enum import Enum
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
+from src import recipients
 from src.auth.config import auth_settings
 from src.notifications import service as notification_service
 
@@ -44,6 +47,7 @@ class Change(str, Enum):
     # A passkey sign-in was refused because its counter went backwards or its
     # backup flag changed (a possible copy); the passkey may have been disabled.
     PASSKEY_REFUSED = "passkey_refused"
+    DATA_DOWNLOADED = "data_downloaded"
 
 
 SUBJECTS = {
@@ -55,6 +59,7 @@ SUBJECTS = {
     Change.PASSKEY_ADDED: "A passkey was added to your account",
     Change.PASSKEY_REMOVED: "A passkey was removed from your account",
     Change.PASSKEY_REFUSED: "A passkey sign-in was refused",
+    Change.DATA_DOWNLOADED: "Your data was downloaded",
 }
 WHAT_HAPPENED = {
     Change.PASSWORD_CHANGED: "The password on your Barrels account was changed.",
@@ -75,8 +80,12 @@ WHAT_HAPPENED = {
         "another way, such as an emailed code, and contact the Barrels team if you "
         "need help with your passkeys."
     ),
+    Change.DATA_DOWNLOADED: (
+        "A copy of the data that the Barrels products hold about you was downloaded "
+        "from your Barrels account."
+    ),
 }
-IF_YOU_DID = "If you made this change, there is nothing to do."
+IF_YOU_DID = "If this was you, there is nothing to do."
 IF_NOT_YOU = (
     "If this was not you, secure your account now: change your password and sign out "
     "your other sessions on the Security page of your Barrels account."
@@ -115,8 +124,8 @@ def card(change: Change) -> layout.EmailCard:
             ),
             primary=layout.Action(SECURE_LABEL, url) if url else None,
             footer=(
-                "You are getting this email because the sign-in security of your "
-                "account changed."
+                "You are getting this email because it is about the security of your "
+                "account."
             ),
         ),
     )
@@ -127,11 +136,21 @@ def password_change(*, was_pending: bool) -> Change:
     return Change.PASSWORD_SET if was_pending else Change.PASSWORD_CHANGED
 
 
-def notify(session: AsyncSession, *, email: str, change: Change) -> None:
-    """Queue the notice to ``email`` in the caller's transaction (it does not commit)."""
+def notify(
+    session: AsyncSession,
+    *,
+    email: str,
+    change: Change,
+    kind: recipients.EmailKind,
+) -> None:
+    """Queue the notice to ``email`` in the caller's transaction (it does not commit).
+
+    ``kind`` is ``requested`` for a change the holder made, or a try to get into their
+    account, and ``broadcast`` for one that somebody else made for them."""
     built = card(change)
     notification_service.enqueue_email(
         session=session,
+        kind=kind,
         to_email=email,
         subject=built.subject,
         transactional=True,
@@ -149,6 +168,7 @@ def notify_staff_added(
     built = email_cards.staff_added(department=department, roles=roles)
     notification_service.enqueue_email(
         session=session,
+        kind="broadcast",
         to_email=email,
         subject=built.subject,
         transactional=True,

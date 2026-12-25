@@ -33,6 +33,9 @@ Rules of thumb:
 - Write the smallest test that would have caught the bug: a unit test before a
   browser journey, a domain test before a staging spec.
 - A bug fix starts with a test that fails for the bug.
+- Code that works out a date or an hour is tested at the awkward moments too (year
+  end, month end, midnight in Grenada, 29 February): use the table
+  `packages/gms/src/awkward-moments.cases.json`, which the staff pages and the API share.
 - Do not make a test pass by skipping it. A skip needs an issue number and a
   review date in its reason (`(#1234, review by 2027-01-31)`); the owner of the
   skip is the issue.
@@ -210,21 +213,28 @@ Where each floor is enforced:
   `coverage/coverage-summary.json` reports with the baseline. Apps without a report
   are skipped.
 - **Web, in CI.** `ci-web.yml` runs the `web-coverage` job: one matrix entry per
-  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsdash`, `mbia`,
-  `signal`), each running `pnpm -C <app> run test:coverage` and then
+  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsadmin` (gaa-admin),
+  `gmsdash`, `mbia`, `signal`), each running `pnpm -C <app> run test:coverage` and then
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
   TypeScript Tests job, which excludes these apps: `web-coverage` is their only
-  vitest run (#3267). It is part of the `build` aggregate gate. Dev PRs and dev
-  pushes run only the apps whose files changed (shared packages and root files
-  select all, as in image selection); promotion PRs and pushes run all of them. A
-  skipped matrix leaves the gate green only when selection succeeded.
-- **gaa-admin is not in CI coverage.** Its full run takes about 40 minutes locally
-  and hit a 30 s test timeout under instrumentation, so its floor is enforced only
-  by `pnpm -C apps/web/gaa-admin run test:coverage` on a developer machine. Add it
-  to `coverageApps` only after a measured CI run fits the job timeout. If that
-  happens, shard it with `vitest run --coverage --shard=i/n --reporter=blob` and
-  merge in a final job with `vitest --mergeReports --coverage`; do not check a
-  floor per shard.
+  vitest run (#3267), except gaa-admin, which also runs in the sharded
+  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. Which apps a
+  run measures is decided in `scripts/ci/select-images.mjs` (`narrowCoverage`
+  and the entry point's reuse of earlier results). A pull request into dev
+  measures the apps whose image its diff selects, and every app when a path is
+  one the web tests read (API sources, the contract, the generated client,
+  `docs/ports.md`) or is code that no web image owns. Every other run of the web
+  tests measures every app: the merge queue, a dev push the queue did not test,
+  and a promotion PR that cannot reuse dev's results. A run that selects no web
+  tests (a documentation-only diff, for example) measures none, and neither does
+  a run that reuses earlier results: a dev push the merge queue already tested,
+  or a promotion PR whose tree passed on dev. A skipped matrix leaves the gate
+  green only when selection succeeded.
+- **gaa-admin's coverage run** is the slowest: 281 test files, 7 min 33 s of tests
+  in a CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout.
+  If it outgrows the job timeout, shard it with
+  `vitest run --coverage --shard=i/n --reporter=blob` and merge in a final job with
+  `vitest --mergeReports --coverage`; do not check a floor per shard.
 
 ## Endpoint ledger
 
@@ -311,8 +321,11 @@ suite was not needed.
   in the queue. `Run Tests` accepts that skip only for a `pull_request` event with
   selected targets and a successful `test-shard`; any other skip fails. Shared modules,
   `conftest`, migrations, non-API code or a `ci:full` label run the whole suite on the
-  pull request too. Adding the `ci:full` label does not re-trigger CI: re-run the
-  workflow (or push) afterwards for the label to take effect.
+  pull request too. A selection holding more than 2,000 test functions
+  (`MAX_SELECTED_TESTS`) is too much for one job and also runs the whole suite,
+  in the eight shards. Adding the `ci:full` label does not re-trigger CI, and a
+  re-run does not see it either (it reuses the original event): push a commit
+  afterwards, for example a merge of `dev`.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other
@@ -369,10 +382,8 @@ reason, because `coverage-baseline.json` is a high-risk path in `risk-tier.mjs`)
 Thresholds are only as honest as the measurement. The web figures on 2026-10-18
 were measured on the default coverage scope of each app (files the suite loads),
 except mbia and signal, which use `src/**` as configured. Keep the scope
-unchanged when raising a floor; changing it moves the number. gaa-admin's floor was
-not re-measured on 2026-10-18 because a full coverage run there took about 41
-minutes locally and hit a 30 s test timeout under instrumentation, so its floor
-stays at the committed value.
+unchanged when raising a floor; changing it moves the number. gaa-admin's floor
+(`src/**`) was measured on 2026-12-22: 80.02 lines, 75.15 branches.
 
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
 Vitest and `node --test` suites but no coverage report); adding one is a separate change.
@@ -388,7 +399,7 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 | --- | --- | --- | --- |
 | API: `test_account_invite`, `test_mail_drain` (deploy compose file and Dockerfile), `wxproducts/test_synop_codes`, `wxproducts/test_forecast_pdf` (monorepo packages), `test_email_code` and `monitoring/test_client_errors` (Redis), `bookings/test_row_level_security` (superuser login), `iwxxm_support` (XSD schemas) | the API-only container lacks the file, service or role | `API Tests (shard i/8)` in `ci-api.yml`: full checkout, the Redis and Postgres (`app`, a superuser) services, the fetched IWXXM schemas | fails: `tests/dependency_policy.py` (`missing_dependency`) |
 | API: `almanac/test_astro.py::test_sun_and_moon_match_usno_within_tolerance` | `tests/almanac/fixtures/usno_oneday_grenada.json` is missing | nowhere until the fixture is committed (#4340: the US Naval Observatory API refused every connection from both build machines on 19 Dec 2026) | still skips |
-| Journeys: cap and GMS Admin specs, `*.setup.ts`, `tests/journeys/ops` (reason "Not the browser-journeys API") | the API on `E2E_API_URL` is not the journeys stack | `Browser journeys` in `e2e.yml`. A pull request runs only the `@smoke` journeys of the apps it touches (cap: `cap-desk-board`; GMS Admin: both setups and `eregister-wis2`, none skipped in the run of 19 Dec 2026); the other cap and GMS Admin specs run when the workflow is dispatched by hand (all apps, no `@smoke` filter) | fails: `isJourneyStack` throws when the marker is absent and `CI` is set (`scripts/guardrails/e2e-kit.test.mjs`). `tests/journeys/ops` is not wired into `e2e.yml` yet |
+| Journeys: cap and GMS Admin specs, `*.setup.ts`, `tests/journeys/ops` (reason "Not the browser-journeys API") | the API on `E2E_API_URL` is not the journeys stack | `Browser journeys` in `e2e.yml`. A pull request runs only the `@smoke` journeys of the apps it touches (cap: `cap-desk-board`, `cap-forecaster-cycle` and all 12 pages of `desk-a11y`; GMS Admin: both setups, `eregister-wis2` and, since 23 Dec 2026, `page-walk`; none skipped in the run of 19 Dec 2026); the other cap and GMS Admin specs run when the workflow is dispatched by hand (all apps, no `@smoke` filter) | fails: `isJourneyStack` throws when the marker is absent and `CI` is set (`scripts/guardrails/e2e-kit.test.mjs`). `tests/journeys/ops` is not wired into `e2e.yml` yet |
 | Staging: every signed-in spec in `tests/staging` (`STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`) | the account secrets are unset | `Staging journeys` in `staging-smoke.yml`, the release gate; it requires the secrets and sets `STAGING_REQUIRE_ACCOUNT=1` | fails (`requireAccount`) |
 | Staging: the three admin console specs (`STAGING_ADMIN_EMAIL`, `STAGING_ADMIN_PASSWORD`) | the admin account secrets are unset | `Staging journeys` in `staging-smoke.yml` passes them; the run sets `STAGING_REQUIRE_ADMIN_ACCOUNT=1` whenever `STAGING_ADMIN_EMAIL` is set, so the specs run once the owner adds the secrets (#3535) | skips with a reason (named in the job summary, with an every-journey-skipped warning) while the secrets are unset; fails once they are set. The test account holds only the `console-auditor` role (read-only: `app.barrels-admin.access`, `user.read.all`, `audit.entries.read`); never `console-staff` or `console-admin`, which carry write keys. The account is staging-only, holds an authenticator (privileged console members need MFA), and its secrets live only in the `staging-e2e` environment |
 | Staging: `a11y.spec.ts` for `admin` | the host redirects to Cloudflare Access and the journeys hold no service token for it | never (accepted exception: the other six maintained sites are checked) | skips; any other host behind Access fails |
@@ -397,6 +408,36 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 | Auth: `two-step.spec.ts` | no account in `E2E_ACCOUNTS` has a TOTP secret | the code step runs in the staging release gate (`STAGING_E2E_TOTP_SECRET`); the journeys stack has no two-step account | skips |
 | GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
 | API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
+
+**Skips and the release.** `scripts/ops/release-readiness.mjs` reads the
+`Staging journeys` log of the commit and says NOT READY when any journey skipped,
+whatever the reason, unless it is listed in
+`scripts/ops/accepted-journey-skips.json` with an issue number and a `reviewBy`
+date that has not passed. A quarantine tag anywhere in
+`tests/staging` or `tests/kit` is NOT READY (`quarantine > <file>`) and cannot
+be accepted, because the excluded journeys cannot be named. Only runs that leave
+quarantined tests out list them (CI and the local target): a hand run against
+staging runs them. A log whose listed skips do not match the
+reporter's `journey counts` line is NOT READY, as is a run made before the
+reporter printed that line. A deleted spec is not a skip: nothing here reports
+it, so removing a journey is for review to catch. The list is read at the judged
+commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
+most 120 days ahead. It names every skipped journey, and the job summary
+labels each missing-account skip as accepted or not. Adding or extending an entry
+is owner-merge. The list (#4343, review by 2027-01-31) holds the admin console
+journeys, which skip when their sign-in secrets are not set, and the Printix
+rehearsal, which is run by hand.
+
+**Parked products warn (#1634).** The staging journeys of the specs in
+`scripts/ops/parked-journeys.json` run on every smoke but do not stop a release.
+When they are all that failed, `safe-list-reporter.ts` passes the run and names
+each one "warning, parked product" in the log and the job summary, and
+`release-readiness.mjs` lists them as `WARN`. Only the parked products listed
+here may be parked: Bookings, Events, Events Scanner (`printix`), Games,
+Salesbus and Shop Keeper. A list with a parse error, no reason, an unknown spec
+or any other name parks nothing. Each entry names an issue and a review date.
+Any run-level error still fails the run, and skips are judged as above. The
+local target parks nothing. Adding an entry is owner-merge.
 
 ## Current gaps and follow-up
 
@@ -457,6 +498,8 @@ approved synthetic event without introducing real user data.
 ## Staging journeys, locally
 
 The `tests/staging/` specs also run before merge against the locally built journeys stack (#4367): `STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts`, after `bash scripts/verification/e2e-api.sh prepare` and serving the apps of `e2e.yml`. The `local` project uses loopback origins (`host()` maps each app to its port in `docs/ports.md`), no basic auth, no Cloudflare Access headers and no authenticator code, signs in as the seeded superuser, and checks the journeys-stack marker instead of the deployed release. Specs written for a real edge or an app the stack does not build carry `@staging-only` with a one-line reason; the local project skips them, and `scripts/testing/check-browser-tests.mjs` caps their count so it can only shrink (`scripts/guardrails/staging-only-cap.test.mjs`, in `test:guardrails`, checks the count against the committed cap; the merge-base ratchet runs only when someone runs `node scripts/testing/check-browser-tests.mjs`, as no workflow calls it yet). Name hosts with `appUrl`, `isOnApp` and `onApp` from `staging.ts`, never a hostname regex. `scripts/guardrails/staging-spec-list.test.mjs` (in `test:guardrails`) lists both targets so a spec that does not load fails in review. `bash scripts/testing/staging-local.sh [playwright arguments]` does the whole run (disposable Postgres, Redis and Mailpit on free ports, the API, production builds and servers of auth, account, gms, gaa-admin, cap, bookings and games, with a single sign-on secret for each app that signs people in) and removes what it started; run it through `heavy`, on a machine with the memory for six Next.js builds. The issued-products feed is `@staging-only` until the journeys stack creates the weather database (the cap rose from 19 to 20 for it; drop the tag and lower the cap by one then). The Workers request body check (`workers-body-limit.spec.ts`, #2351) is `@staging-only` for good: the cap lives in each app's Workers entry, which the journeys stack does not run (the cap rose from 20 to 21 for it). It checks whichever Worker version is live: the Workers deploy runs beside the staging pipeline, so the journey asks for the 413 every 30 s for two minutes, and a green run does not prove the live Worker is the commit under test. Unset, `STAGING_TARGET` changes nothing for the real staging run.
+
+On a pull request into dev the "Browser journeys" workflow (`.github/workflows/e2e.yml`) also has a report-only job, "Staging journeys (local stack)", that runs `bash scripts/testing/staging-local.sh`, so a change that no longer fits a staging journey is seen before the merge and not on staging. It starts when the diff touches `tests/staging`, `tests/kit`, the script, one of auth, account, gms, gaa-admin, cap, bookings or games, the API or a shared package they use, or a file the stack runs (migrations, the `seed_e2e_*` scripts, the worker; read from `scripts/verification/e2e-api.sh` and the API's `prestart.sh`), and never for documentation alone (`scripts/ci/select-staging-journeys.mjs`; an error in the selection starts it, and so does a path the image selection does not know, such as `apps/web/hr`, `apps/web/ops` or another workflow file). The job only reports and does not hold up a merge: it ends green whatever the journeys do (only a checkout that fails turns it red), so that it does not count as a failed check: the first line of its summary says PASSED, FAILED or DID NOT RUN, its summary also names the journeys that were skipped, and a warning annotation names those that failed (`scripts/ci/staging-local-result.mjs`). After ten runs in a row that were right, a pass that was truly fine or a failure that was a real fault, the green-in-any-case wrapper (`continue-on-error` on the steps) is removed and a failing journey fails the check. It is not a required check. `cap-warning-cycle.signed-in` is not tagged `@staging-only`: it skips itself on the local stack (only staging starts a new warning as Exercise), and the `@staging-only` journeys are left out by the config.
 
 ## Flaky tests
 

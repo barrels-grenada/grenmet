@@ -2,7 +2,8 @@ import asyncio
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
@@ -11,6 +12,7 @@ import sqlalchemy as sa
 from fastapi.concurrency import run_in_threadpool
 from lxml import etree
 from sqlalchemy import select
+from sqlalchemy.exc import DataError, DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -44,6 +46,7 @@ from src.cap.common import (
 from src.cap.event_term_map import with_event_terms
 from src.cap.events import publish_alert_step
 from src.cap.exceptions import (
+    CapAlertChangedError,
     CapAlertNotFoundError,
     CapFeedNotFoundError,
     CapHostRefusedError,
@@ -56,7 +59,13 @@ from src.cap.exceptions import (
 )
 from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
-from src.cap.levels import INTERNAL_PARAMETERS
+from src.cap.leading import has_ended, is_all_clear, part_in_effect
+from src.cap.levels import (
+    INTERNAL_PARAMETERS,
+    PRODUCT_PARAMETER,
+    RETIRED_PRODUCT_MESSAGE,
+    is_retired_product,
+)
 from src.cap.mapping import (
     _alert_selectinload_options,
     _area_to_public,
@@ -118,6 +127,8 @@ from src.cap.schemas import (
     CapReviewRecord,
     CapSnapshotPublic,
     CapValidationResult,
+    CapWithdrawAction,
+    cap_name_problem,
 )
 from src.cap.sign import (
     CapSigningError,
@@ -138,6 +149,8 @@ from src.cap.transitions import (
 from src.cap.validation import (
     MAX_IMPORT_BYTES,
     ensure_public_host,
+    identity_errors,
+    name_problems,
     validate_cap_alert,
     validate_feed_url,
     validate_import_url,
@@ -145,8 +158,10 @@ from src.cap.validation import (
 from src.cap.xml import alert_to_cap_xml, ensure_well_formed, xml_to_alert_data
 from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
+from src.db_io import end_transaction
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from src.feature_flags.service import is_enabled as is_flag_enabled
+from src.hazard_library.levels import GmsProduct
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -260,6 +275,7 @@ async def list_alerts(
     current_user: User,
     lifecycle_state: CapLifecycleState | None = None,
     review_pending: bool | None = None,
+    exclude_cancel: bool = False,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[CapAlertPublic], int]:
@@ -271,6 +287,8 @@ async def list_alerts(
         base = base.where(
             CapAlert.self_approved.is_(True), CapAlert.reviewed_at.is_(None)
         )
+    if exclude_cancel:
+        base = base.where(CapAlert.msg_type != CapMessageType.CANCEL)
     total = await session.scalar(select(sa.func.count()).select_from(base.subquery()))
     stmt = (
         base.order_by(CapAlert.sent.desc())
@@ -307,6 +325,9 @@ async def get_alert_by_identifier(
 async def get_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
+    # Local, as in submit_alert and approve_alert.
+    from src.baseline.models import ApprovalPolicy
+
     require_permission(current_user=current_user, permission_key="cap.alert.read")
     alert = await get_alert_or_404(session=session, alert_id=alert_id)
     public = await _to_public(session=session, alert=alert)
@@ -315,6 +336,8 @@ async def get_alert(
     public.author_user_ids = sorted(
         await _content_authors(session=session, alert=alert), key=str
     )
+    policy = await session.get(ApprovalPolicy, "cap")
+    public.self_approval_allowed = policy is not None and policy.allow_self_approval
     # The desk shows where a cancelled or updated alert went, so a forecaster
     # can follow the cycle forward. Any status and scope: the desk sees all.
     successors = await session.execute(
@@ -325,7 +348,10 @@ async def get_alert(
             CapAlert.msg_type.in_({CapMessageType.UPDATE, CapMessageType.CANCEL}),
             CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
         )
-        .order_by(CapAlert.sent.desc())
+        # Oldest first: a later message may name this one among several, and the
+        # desk follows the cycle one step at a time (#913). ``sent`` holds whole
+        # seconds, so two messages of one second need the publish time as well.
+        .order_by(CapAlert.sent, CapAlert.published_at)
     )
     for identifier, msg_type in successors.all():
         if msg_type == CapMessageType.CANCEL:
@@ -394,10 +420,14 @@ async def _fetch_document(
         async with asyncio.timeout_at(deadline):
             address = await ensure_public_host(urlparse(url).hostname or "")
     except TimeoutError as exc:
-        raise CapImportError("source did not finish within the deadline") from exc
+        raise CapImportError(
+            "source did not finish within the deadline", temporary=True
+        ) from exc
     remaining = deadline - loop.time()
     if remaining <= 0:
-        raise CapImportError("source did not finish within the deadline")
+        raise CapImportError(
+            "source did not finish within the deadline", temporary=True
+        )
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
         trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT
@@ -433,24 +463,17 @@ def _prepare_import(raw: bytes) -> tuple[CapAlertCreate, str | None]:
     return payload, "; ".join(problems)[:1000] or None
 
 
-async def import_alert(
+async def _read_import(
     *,
-    session: AsyncSession,
-    current_user: User,
     source: str,
     value: str,
-    http_client: httpx.AsyncClient | None = None,
-    origin: str = "manual",
-) -> CapAlertPublic:
-    """Import a CAP alert from a source URL or pasted XML, and store it.
+    http_client: httpx.AsyncClient | None,
+    origin: str,
+) -> tuple[CapAlertCreate, str | None]:
+    """Fetch or take a document and parse it: the alert, and the problems to record.
 
-    Only malformed XML and a DTD are refused (400). A document that breaks the CAP
-    1.2 schema, or that had to be changed to be stored, is kept with
-    ``schema_conformant`` false and every problem listed in ``schema_error``. It is
-    never published without the author's confirmation. ``origin`` records whether the
-    alert came from a feed or a manual import.
+    Asks no database, so a feed fetches each entry with no transaction open.
     """
-    require_permission(current_user=current_user, permission_key="cap.alert.import")
     if source == "url":
         validate_import_url(value)
         _, _, body = await _fetch_document(value, http_client=http_client)
@@ -470,12 +493,43 @@ async def import_alert(
                 "schema_error": import_problem,
             },
         )
+    return payload, import_problem
+
+
+async def _refuse_stored(*, session: AsyncSession, payload: CapAlertCreate) -> None:
     if payload.identifier:
         existing = await session.execute(
             select(CapAlert).where(CapAlert.identifier == payload.identifier)
         )
         if existing.scalars().first() is not None:
             raise CapImportError(f"alert {payload.identifier} already exists")
+
+
+async def import_alert(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    source: str,
+    value: str,
+    http_client: httpx.AsyncClient | None = None,
+    origin: str = "manual",
+) -> CapAlertPublic:
+    """Import a CAP alert from a source URL or pasted XML, and store it.
+
+    Only malformed XML and a DTD are refused (400). A document that breaks the CAP
+    1.2 schema, or that had to be changed to be stored, is kept with
+    ``schema_conformant`` false and every problem listed in ``schema_error``. It is
+    never published without the author's confirmation. ``origin`` records whether the
+    alert came from a feed or a manual import.
+    """
+    require_permission(current_user=current_user, permission_key="cap.alert.import")
+    if source == "url":
+        # Nothing is written yet: no transaction while the source answers (#2842).
+        await end_transaction(session)
+    payload, import_problem = await _read_import(
+        source=source, value=value, http_client=http_client, origin=origin
+    )
+    await _refuse_stored(session=session, payload=payload)
     return await create_alert(
         session=session,
         current_user=current_user,
@@ -486,7 +540,33 @@ async def import_alert(
     )
 
 
-async def create_alert(
+def _refuse_retired_product(infos: Sequence[CapInfoCreate] | None) -> None:
+    if any(
+        is_retired_product(parameter)
+        for info in infos or ()
+        for parameter in info.parameters
+    ):
+        raise CapValidationFailedError([RETIRED_PRODUCT_MESSAGE])
+
+
+def _refuse_bad_names(
+    msg_type: CapMessageType,
+    payload: CapAlertCreate | CapAlertUpdate,
+    *,
+    sender: str | None,
+) -> None:
+    """New identifiers and senders follow the CAP character rules (422 otherwise)."""
+    problems = name_problems(
+        msg_type=msg_type,
+        identifier=payload.identifier,
+        sender=sender,
+        references=payload.references or [],
+    )
+    if problems:
+        raise CapValidationFailedError(problems)
+
+
+async def _add_draft(
     *,
     session: AsyncSession,
     current_user: User,
@@ -494,10 +574,21 @@ async def create_alert(
     schema_error: str | None = None,
     import_source: str | None = None,
     permission_key: str = "cap.alert.create",
-) -> CapAlertPublic:
-    """Create a draft. Import and escalation pass their own key (#3424)."""
+) -> CapAlert:
+    """Add a draft with its parts and its audit entry, and flush.
+
+    The caller commits it together with what else belongs to the same step (ADR-0090).
+    """
     require_permission(current_user=current_user, permission_key=permission_key)
+    # Another service's warning is stored as it was sent.
+    if import_source is None:
+        _refuse_retired_product(payload.info)
     settings = await get_or_create_settings(session=session)
+    if import_source is None:
+        # The sender of the settings too: a draft that cannot go out is not saved.
+        _refuse_bad_names(
+            payload.msg_type, payload, sender=payload.sender or settings.sender
+        )
     now = utc_now()
     alert = CapAlert(
         identifier=payload.identifier or _new_identifier(settings=settings),
@@ -528,6 +619,28 @@ async def create_alert(
         previous_state=None,
         next_state=alert.lifecycle_state.value,
     )
+    await session.flush()
+    return alert
+
+
+async def create_alert(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    payload: CapAlertCreate,
+    schema_error: str | None = None,
+    import_source: str | None = None,
+    permission_key: str = "cap.alert.create",
+) -> CapAlertPublic:
+    """Create a draft. Import and escalation pass their own key (#3424)."""
+    alert = await _add_draft(
+        session=session,
+        current_user=current_user,
+        payload=payload,
+        schema_error=schema_error,
+        import_source=import_source,
+        permission_key=permission_key,
+    )
     await session.commit()
     await session.refresh(alert)
     return await _to_public(session=session, alert=alert)
@@ -545,6 +658,11 @@ async def update_alert(
     if alert.lifecycle_state not in OPEN_STATES:
         raise CapStateError(
             "Only draft, submitted, or approved CAP alerts can be edited."
+        )
+    if alert.import_source is None:
+        _refuse_retired_product(payload.info)
+        _refuse_bad_names(
+            payload.msg_type or alert.msg_type, payload, sender=payload.sender
         )
 
     previous_state = alert.lifecycle_state.value
@@ -599,13 +717,22 @@ def _copy_payload(
     msg_type: CapMessageType,
     references: list[CapReferenceCreate],
     note: str | None,
-    headline_prefix: str,
+    times_after: datetime | None = None,
 ) -> CapAlertCreate:
     """A new draft's input copied from ``public`` (timestamps already UTC-aware).
 
     Internal parameters (the override reason) are left out: a copy is a new
-    decision and needs its own.
+    decision and needs its own. So is a retired product: the forecaster chooses
+    one of the current three. With ``times_after``, a time of the first text up to that
+    instant is left out too: it belongs to the warning that was copied. The desk edits
+    only the first text, so a time left out of another one could never be given again.
     """
+
+    def kept(position: int, time: datetime | None) -> datetime | None:
+        if position or time is None or times_after is None:
+            return time
+        return time if time > times_after else None
+
     return CapAlertCreate(
         sender=public.sender,
         status=status,
@@ -617,7 +744,8 @@ def _copy_payload(
         codes=public.codes,
         note=note,
         references=references,
-        incidents=public.incidents,
+        # A copy is about another event; only an Update goes on with the same one.
+        incidents=public.incidents if msg_type == CapMessageType.UPDATE else [],
         info=[
             CapInfoCreate(
                 language=info.language,
@@ -629,11 +757,11 @@ def _copy_payload(
                 severity=info.severity,
                 certainty=info.certainty,
                 audience=info.audience,
-                effective=info.effective,
-                onset=info.onset,
-                expires=info.expires,
+                effective=kept(position, info.effective),
+                onset=kept(position, info.onset),
+                expires=kept(position, info.expires),
                 sender_name=info.sender_name,
-                headline=f"{headline_prefix}{info.headline}",
+                headline=info.headline,
                 description=info.description,
                 instruction=info.instruction,
                 web=info.web,
@@ -643,6 +771,7 @@ def _copy_payload(
                     item
                     for item in info.parameters
                     if item.value_name not in INTERNAL_PARAMETERS
+                    and not is_retired_product(item)
                 ],
                 resources=[
                     CapResourceCreate(
@@ -671,9 +800,12 @@ def _copy_payload(
                     for area in info.areas
                 ],
             )
-            for info in public.info
+            for position, info in enumerate(public.info)
         ],
     )
+
+
+DRILL_STATUSES = frozenset({CapStatus.EXERCISE, CapStatus.TEST})
 
 
 async def duplicate_alert(
@@ -695,16 +827,20 @@ async def duplicate_alert(
         current_user=current_user,
         payload=_copy_payload(
             public,
-            status=CapStatus.DRAFT,
-            msg_type=public.msg_type,
-            references=[
-                CapReferenceCreate(
-                    sender=item.sender, identifier=item.identifier, sent=item.sent
-                )
-                for item in public.references
-            ],
-            note=public.note,
-            headline_prefix="Copy of ",
+            # A drill stays a drill. A copy of a real warning starts as Draft, so
+            # nobody issues one by accident.
+            status=public.status
+            if public.status in DRILL_STATUSES
+            else CapStatus.DRAFT,
+            # A copy is a new warning. The desk cannot change the type or the
+            # references, so a copied Update or Cancel would withdraw the warning
+            # it names, or could never go out when that one has ended.
+            msg_type=CapMessageType.ALERT,
+            references=[],
+            # The note of a Cancel is the reason for that cancellation.
+            note=None if public.msg_type == CapMessageType.CANCEL else public.note,
+            # Its times are chosen anew; one still to come may be meant, so it stays.
+            times_after=datetime.now(UTC),
         ),
     )
 
@@ -767,7 +903,7 @@ async def issue_update(
         return await _to_public(session=session, alert=existing), False
     public = await _to_public(session=session, alert=original)
     public = CapAlertPublic.model_validate(public.model_dump(mode="json"))
-    draft = await create_alert(
+    draft = await _add_draft(
         session=session,
         current_user=current_user,
         payload=_copy_payload(
@@ -784,7 +920,6 @@ async def issue_update(
                 )
             ],
             note=None,
-            headline_prefix="",
         ),
     )
     _record_audit(
@@ -797,7 +932,9 @@ async def issue_update(
         note=f"Update drafted as {draft.identifier}",
         payload={"update_alert_id": str(draft.id)},
     )
+    # The draft and the entry on the original warning, or neither of them.
     await session.commit()
+    await session.refresh(draft)
     logger.info(
         "CAP update drafted",
         extra={
@@ -806,22 +943,69 @@ async def issue_update(
             "user_id": str(current_user.id),
         },
     )
-    return draft, True
+    return await _to_public(session=session, alert=draft), True
 
 
 async def validate_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapValidationResult:
     require_permission(current_user=current_user, permission_key="cap.alert.read")
-    alert = await _to_public(
-        session=session,
-        alert=await get_alert_or_404(session=session, alert_id=alert_id),
-    )
+    row = await get_alert_or_404(session=session, alert_id=alert_id)
+    alert = await _to_public(session=session, alert=row)
     result = validate_cap_alert(alert)
+    # Only here: publish refuses a retired product before its own validation.
+    retired = await _retired_product_errors(session=session, alert=row)
     repeats = await _recent_repeat_warnings(session=session, public=alert)
-    if not repeats:
-        return result
-    return result.model_copy(update={"warnings": [*result.warnings, *repeats]})
+    gap = await _gap_warnings(session=session, public=alert)
+    return CapValidationResult(
+        is_valid=result.is_valid and not retired,
+        errors=[*result.errors, *retired],
+        warnings=[*result.warnings, *repeats, *gap],
+    )
+
+
+async def _gap_warnings(*, session: AsyncSession, public: CapAlertPublic) -> list[str]:
+    """Warn when publishing an Update leaves a time without a warning.
+
+    Publishing ends the warning that an Update names at once, also when the Update
+    itself starts later. A warning only, never a block. The desk shows it in its own
+    words (``check-words.ts``), also before an emergency publish.
+    """
+    now = _as_naive(utc_now())
+    left = [info for info in public.info if not has_ended(info, now)]
+    # An All Clear beside a warning is no warning in effect, and not its start.
+    parts = [info for info in left if not is_all_clear(info)] or left
+    starts = [_as_naive(info.effective) for info in parts if info.effective]
+    if (
+        public.msg_type != CapMessageType.UPDATE
+        or not starts
+        or part_in_effect(parts, now)
+    ):
+        return []
+    for reference in public.references:
+        replaced = (
+            (
+                await session.execute(
+                    select(CapAlert).where(
+                        CapAlert.identifier == reference.identifier,
+                        CapAlert.sender == reference.sender,
+                        CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if replaced is None:
+            continue
+        old = await _to_public(session=session, alert=replaced)
+        current = part_in_effect(old.info, now)
+        if current and not is_all_clear(current):
+            return [
+                "The warning it replaces ends when this Update is published. Until "
+                f"{min(starts):%Y-%m-%dT%H:%MZ} neither of them is in effect."
+            ]
+    return []
 
 
 REPEAT_WINDOW = timedelta(minutes=60)
@@ -882,6 +1066,55 @@ async def _recent_repeat_warnings(
     return []
 
 
+async def _retired_product_errors(
+    *, session: AsyncSession, alert: CapAlert
+) -> list[str]:
+    """Why an unpublished draft with the retired Advisory product cannot go out.
+
+    Empty for Cancel messages, another service's warnings and anything published.
+    """
+    if (
+        alert.import_source
+        or alert.msg_type == CapMessageType.CANCEL
+        or not can_transition(alert.lifecycle_state, "emergency_publish")
+    ):
+        return []
+    for info in await _info_rows(session=session, alert_id=alert.id):
+        if any(
+            item.get("value_name") == PRODUCT_PARAMETER
+            and item.get("value") == GmsProduct.ADVISORY.value
+            for item in info.parameters or []
+        ):
+            return [
+                "This draft still has the retired product Advisory. Open Edit "
+                "draft, choose Outlook, Watch or Warning, and save, or ask a "
+                "colleague who can edit."
+            ]
+    return []
+
+
+async def _require_current_product(*, session: AsyncSession, alert: CapAlert) -> None:
+    """A draft saved with the retired Advisory product is not issued (22 Dec 2026)."""
+    if errors := await _retired_product_errors(session=session, alert=alert):
+        raise CapValidationFailedError(errors)
+
+
+async def _require_as_read(
+    *, session: AsyncSession, alert: CapAlert, version: str | None
+) -> None:
+    """Refuse when the saved warning is not the one the person read (#4753).
+
+    Call it right after the row lock and before any other check, so an edit saved in
+    between answers "changed" and not "submit it first". Without a version nothing is
+    compared: a client that could not read one must still get a warning out.
+    """
+    if not version:
+        return
+    saved = await _to_public(session=session, alert=alert, fresh=True)
+    if saved.content_version != version:
+        raise CapAlertChangedError()
+
+
 async def submit_alert(
     *,
     session: AsyncSession,
@@ -891,6 +1124,9 @@ async def submit_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.submit")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     from src.baseline.models import ApprovalPolicy
 
     policy = await session.get(ApprovalPolicy, "cap")
@@ -901,6 +1137,11 @@ async def submit_alert(
             "Configure the CAP approval policy in HR Setup before submitting", 409
         )
     alert.allow_self_approval = policy.allow_self_approval
+    if can_transition(alert.lifecycle_state, "submit"):
+        await _require_current_product(session=session, alert=alert)
+        public = await _to_public(session=session, alert=alert)
+        if errors := identity_errors(public):
+            raise CapValidationFailedError(errors)
     return await _transition(
         session=session,
         current_user=current_user,
@@ -920,6 +1161,9 @@ async def approve_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.approve")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     from src.baseline.models import ApprovalPolicy
 
     # ADR-0023 amendments (2026-10-23, 2026-12-20): the author may approve their
@@ -1073,6 +1317,9 @@ async def publish_alert(
     """
     require_permission(current_user=current_user, permission_key="cap.alert.publish")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     if not can_transition(alert.lifecycle_state, "publish"):
         raise CapStateError(
             "Only an approved alert can be published. Submit it for approval, "
@@ -1081,6 +1328,7 @@ async def publish_alert(
     if not await _has_approval(session=session, alert=alert):
         raise CapStateError("This alert has no recorded approval.")
     _require_imported_confirmation(alert, payload.confirm_imported)
+    await _require_current_product(session=session, alert=alert)
     return await _publish(
         session=session, current_user=current_user, alert=alert, note=payload.note
     )
@@ -1106,11 +1354,15 @@ async def emergency_publish_alert(
     if not reason:
         raise CapValidationFailedError(["An emergency publish reason is required."])
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     if not can_transition(alert.lifecycle_state, "emergency_publish"):
         raise CapStateError(
             "Only a draft, submitted or approved alert can be published."
         )
     _require_imported_confirmation(alert, payload.confirm_imported)
+    await _require_current_product(session=session, alert=alert)
     return await _publish(
         session=session,
         current_user=current_user,
@@ -1165,11 +1417,18 @@ async def _publish(
     replaced = await _published_references_for_update(
         session=session, alert=alert, public=public
     )
+    # Every earlier message of the warning that may still be in force (#913).
+    earlier, chain_note = await _earlier_messages(
+        session=session, alert=alert, direct=replaced, first_sequence=len(replaced)
+    )
     # CAP "sent" is the time the message went out, not when it was drafted. Set it
     # here, on publish, so the XML, the snapshot and the feeds all carry it.
     alert.sent = utc_now().replace(microsecond=0)
     session.add(alert)
     await session.flush()
+    if earlier:
+        # The first load of the references is held by the session: read them again.
+        session.expire(alert, ["cap_references"])
     public = await _to_public(session=session, alert=alert)
     emergency = emergency_reason is not None
     xml, mismatch = await gate_cap_xml(
@@ -1221,12 +1480,26 @@ async def _publish(
         scope=alert.scope,
         signed=alert.signed,
         signing_failed=alert.signing_failed,
+        msg_type=alert.msg_type,
+        # Another sender's warning, or an update of one, is not handed to wis2box.
+        imported=alert.import_source is not None
+        or any(item.import_source is not None for item in replaced),
     )
-    for predecessor in replaced:
-        enqueue_picture_redraws(session=session, alert=predecessor)
+    if alert.msg_type == CapMessageType.CANCEL:
+        # An earlier message shown as replaced now reads cancelled: draw it again.
+        for message in (*replaced, *earlier):
+            enqueue_picture_redraws(
+                session=session, alert=message, standing="cancelled"
+            )
+    else:
+        for predecessor in replaced:
+            enqueue_picture_redraws(
+                session=session, alert=predecessor, standing="replaced"
+            )
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
+    audit_payload.update(chain_note)
     if emergency:
         audit_payload["emergency"] = True
         audit_payload["reason"] = emergency_reason
@@ -1288,7 +1561,7 @@ async def cancel_alert(
     session: AsyncSession,
     current_user: User,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.cancel")
     alert = (
@@ -1341,6 +1614,9 @@ async def cancel_alert(
             sent=alert.sent,
         )
     )
+    earlier, chain_note = await _earlier_messages(
+        session=session, alert=cancellation, direct=[alert], first_sequence=1
+    )
     await session.flush()
     public_cancel = await _to_public(session=session, alert=cancellation)
     validation = validate_cap_alert(public_cancel)
@@ -1375,8 +1651,12 @@ async def cancel_alert(
         scope=cancellation.scope,
         signed=cancellation.signed,
         signing_failed=cancellation.signing_failed,
+        msg_type=cancellation.msg_type,
+        imported=alert.import_source is not None
+        or cancellation.import_source is not None,
     )
-    enqueue_picture_redraws(session=session, alert=alert)
+    for message in (alert, *earlier):
+        enqueue_picture_redraws(session=session, alert=message, standing="cancelled")
     _record_audit(
         session=session,
         alert_id=alert.id,
@@ -1388,6 +1668,7 @@ async def cancel_alert(
         payload={
             "snapshot_id": str(snapshot.id),
             "cancellation_identifier": cancellation.identifier,
+            **chain_note,
             **({"schema_mismatch": cancel_mismatch} if cancel_mismatch else {}),
             **(
                 {"signing_failed": cancel_signing_failure}
@@ -1426,6 +1707,134 @@ async def cancel_alert(
         public_xml_key(cancellation.identifier),
     )
     return await _to_public(session=session, alert=alert)
+
+
+# The most earlier messages that one Update or Cancel names. A warning with more is not
+# expected, and its row stays locked while the walk runs.
+MAX_EARLIER_MESSAGES = 25
+
+
+async def _earlier_messages(
+    *,
+    session: AsyncSession,
+    alert: CapAlert,
+    direct: list[CapAlert],
+    first_sequence: int,
+) -> tuple[list[CapAlert], dict[str, bool]]:
+    """The earlier messages of the same warning that may still be in force (#913).
+
+    CAP 1.2 lets a message name several earlier ones, and the Canadian profile asks an
+    Update or Cancel to name every active one, so a receiver that missed the message
+    in between still withdraws the first. The chain is read by the server from its own
+    records, never from a payload. Each message found is added to ``alert`` as a
+    reference after the direct ones, newest first. When the chain cannot be read, the
+    message goes out with its direct reference: a Cancel never waits for this. The
+    second value is for the audit entry, when the message does not name them all.
+    """
+    if alert.msg_type not in {CapMessageType.UPDATE, CapMessageType.CANCEL}:
+        return [], {}
+    try:
+        async with session.begin_nested():
+            found, cut = await _walk_earlier(
+                session=session, alert=alert, direct=direct
+            )
+            for offset, message in enumerate(found):
+                session.add(
+                    CapReference(
+                        alert_id=alert.id,
+                        sequence=first_sequence + offset,
+                        sender=message.sender,
+                        identifier=message.identifier,
+                        sent=message.sent,
+                    )
+                )
+            await session.flush()
+    except Exception:
+        logger.exception(
+            "cap reference chain skipped: it could not be read",
+            extra={"identifier": alert.identifier},
+        )
+        return [], {"earlier_messages_not_named": True}
+    return found, {"earlier_messages_cut": True} if cut else {}
+
+
+async def _walk_earlier(
+    *, session: AsyncSession, alert: CapAlert, direct: list[CapAlert]
+) -> tuple[list[CapAlert], bool]:
+    """Follow every message back to what it replaced, as our own records say it.
+
+    A stored reference alone proves nothing: an Alert can carry references that nobody
+    checked. So only an Update is followed, and only to a message that publishing this
+    Update ended: ``_publish`` writes one instant into both rows. Returns the messages
+    and whether the limit left some out; it looks at no more than the limit and one.
+    """
+    now = utc_now()
+    still_open = (
+        select(CapInfo.id)
+        .where(
+            CapInfo.alert_id == CapAlert.id,
+            sa.or_(CapInfo.expires.is_(None), CapInfo.expires > now),
+        )
+        .exists()
+    )
+    seen = {item.id for item in direct}
+    waiting = deque(direct)
+    found: list[CapAlert] = []
+    room = MAX_EARLIER_MESSAGES
+    cut = False
+    while waiting and not cut:
+        current = waiting.popleft()
+        if not _replaced_others(current):
+            continue
+        replaced = await session.execute(
+            select(CapAlert, still_open)
+            .join(CapReference, CapReference.identifier == CapAlert.identifier)
+            .where(
+                CapReference.alert_id == current.id,
+                CapAlert.expired_at == current.published_at,
+                CapAlert.published_at.is_not(None),
+                CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
+                CapAlert.sender == alert.sender,
+                CapAlert.status == alert.status,
+                CapAlert.scope == alert.scope,
+                CapAlert.import_source.is_(None),
+                CapAlert.id.not_in(list(seen)),
+            )
+            .order_by(CapReference.sequence)
+            .limit(room + 1)
+        )
+        for message, is_open in replaced.all():
+            if message.id in seen:
+                continue
+            if room == 0:
+                logger.warning(
+                    "cap reference chain cut: more earlier messages than the limit",
+                    extra={
+                        "identifier": alert.identifier,
+                        "limit": MAX_EARLIER_MESSAGES,
+                    },
+                )
+                cut = True
+                break
+            room -= 1
+            seen.add(message.id)
+            waiting.append(message)
+            # An identifier from before the CAP character rule would spoil the list.
+            if is_open and not cap_name_problem(message.identifier, "identifier"):
+                found.append(message)
+    newest_first = sorted(
+        found, key=lambda message: message.published_at or now, reverse=True
+    )
+    return newest_first, cut
+
+
+def _replaced_others(message: CapAlert) -> bool:
+    """An own, published Update: the only message whose references we checked."""
+    return (
+        message.msg_type == CapMessageType.UPDATE
+        and message.published_at is not None
+        and message.import_source is None
+    )
 
 
 async def _published_references_for_update(
@@ -1483,7 +1892,7 @@ async def expire_alert(
     session: AsyncSession,
     current_user: User,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.expire")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
@@ -1495,6 +1904,10 @@ async def expire_alert(
         action="expire",
         note=payload.note,
         timestamp_field="expired_at",
+        # Queued in the same transaction as the state change.
+        after_state_check=lambda ended: enqueue_picture_redraws(
+            session=session, alert=ended, standing="ended"
+        ),
     )
     # Expiring removes the alert from the active feeds; invalidate the public
     # caches so latest-active/past reflect it immediately (matches publish/cancel).
@@ -1898,7 +2311,40 @@ async def flag_insecure_feed(
     return flagged
 
 
-async def ingest_feed(
+async def _import_entry(
+    *,
+    session: AsyncSession,
+    system_user: User,
+    payload: CapAlertCreate,
+    import_problem: str | None,
+) -> None:
+    """Add one entry of a feed, unless it is stored already. Flushes only."""
+    await _refuse_stored(session=session, payload=payload)
+    await _add_draft(
+        session=session,
+        current_user=system_user,
+        payload=payload,
+        schema_error=import_problem,
+        import_source="feed",
+        permission_key="cap.alert.import",
+    )
+
+
+def _entry_is_at_fault(exc: Exception) -> bool:
+    """True when the content of an entry failed: a value that Python or the database
+    refuses, so the next look would end the same way. Anything else (no connection, a
+    full pool, a lock, a timeout, a fault of ours) says nothing about the entry."""
+    if isinstance(exc, (ValueError, IntegrityError, DataError)):
+        return True
+    # The driver itself refuses some values, such as a number too large for its column.
+    return (
+        isinstance(exc, DBAPIError)
+        and exc.orig is not None
+        and isinstance(exc.orig.__cause__, ValueError)
+    )
+
+
+async def import_feed(
     *,
     session: AsyncSession,
     feed: CapFeedImport,
@@ -1907,9 +2353,10 @@ async def ingest_feed(
 ) -> dict[str, int]:
     """Fetch a feed, then import each entry (dedupe by identifier).
 
-    The feed and every entry go through the same SSRF guard and size cap. A bad entry
-    is skipped and the loop carries on, so one poison entry cannot stop the feed. The
-    feed's etag and progress are saved at the end.
+    The feed and every entry go through the same SSRF guard and size cap. Each entry is
+    saved on its own. A bad one is undone and skipped and the loop carries on, so one
+    poison entry cannot stop the feed. The feed's progress is saved at the end, and its
+    new etag only when no entry was missed for a reason that may pass.
     """
     now = utc_now()
     if is_plain_http(feed.url) and feed.insecure_since is None:
@@ -1930,9 +2377,14 @@ async def ingest_feed(
             session.add(feed)
             await session.commit()
         return {"created": 0, "skipped": 0}
+    # The importing account's right is checked once, before anything is fetched: without
+    # it the feed fails as a whole (marked, the next feed is still read) and is never
+    # counted as read with every entry skipped.
+    require_permission(current_user=system_user, permission_key="cap.alert.import")
     try:
         validate_import_url(feed.url)
         headers = {"If-None-Match": feed.last_etag} if feed.last_etag else None
+        await end_transaction(session)
         status, response_headers, body = await _fetch_document(
             feed.url,
             http_client=http_client,
@@ -1969,23 +2421,42 @@ async def ingest_feed(
         links = links[:MAX_FEED_ENTRIES]
     created = 0
     skipped = 0
+    unread = False
     for link in links:
         try:
-            await import_alert(
-                session=session,
-                current_user=system_user,
-                source="url",
-                value=link,
-                http_client=http_client,
-                origin="feed",
+            payload, import_problem = await _read_import(
+                source="url", value=link, http_client=http_client, origin="feed"
             )
-            created += 1
-        except CapImportError:  # malformed, a DTD, or a duplicate: skip, keep going
+            async with session.begin_nested():
+                await _import_entry(
+                    session=session,
+                    system_user=system_user,
+                    payload=payload,
+                    import_problem=import_problem,
+                )
+        except CapImportError as exc:
+            # Malformed, a DTD or a duplicate: skip, keep going. When its source did not
+            # answer just now, this look must not count as complete.
             skipped += 1
+            unread = unread or exc.temporary
+        except Exception as exc:  # refused by the database, for example: the same
+            skipped += 1
+            unread = unread or not _entry_is_at_fault(exc)
+            logger.warning(
+                "CAP feed entry could not be stored",
+                extra={"feed_id": str(feed.id), "error_type": type(exc).__name__},
+            )
+        else:
+            created += 1
+        # commit: each entry is a unit of its own, and a later one must not undo it
+        await session.commit()
 
     feed.last_checked_at = utc_now()
     feed.last_error = None
-    feed.last_etag = response_headers.get("etag") or feed.last_etag
+    if not unread:
+        # The old one stays when an entry was missed for a reason that may pass: the next
+        # look then reads the feed again (what is stored counts as a duplicate), not a 304.
+        feed.last_etag = response_headers.get("etag") or feed.last_etag
     session.add(feed)
     await session.commit()
     return {"created": created, "skipped": skipped}
@@ -1994,38 +2465,60 @@ async def ingest_feed(
 async def ingest_all_active_feeds(
     *, session: AsyncSession, http_client: httpx.AsyncClient | None = None
 ) -> int:
-    """Worker entrypoint: ingest every ACTIVE feed. Returns count processed."""
-    system_user = await _system_user(session=session)
-    if system_user is None:
+    """Worker entrypoint: ingest every ACTIVE feed. Returns count processed.
+
+    A feed that fails is undone and marked, and the feeds behind it are still read.
+    """
+    if await _system_user(session=session) is None:
         logger.warning("CAP feed ingestion skipped: no superuser seeded")
         return 0
-    result = await session.execute(
-        select(CapFeedImport).where(CapFeedImport.status == CapIntegrationStatus.ACTIVE)
+    feed_ids = list(
+        await session.scalars(
+            select(CapFeedImport.id).where(
+                CapFeedImport.status == CapIntegrationStatus.ACTIVE
+            )
+        )
     )
-    feeds = list(result.scalars().all())
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
         trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT
     )
     try:
-        for feed in feeds:
+        for feed_id in feed_ids:
             try:
-                await ingest_feed(
+                # Read for each feed: a rollback expires what was read before it, and
+                # somebody may have deleted the feed, switched it off or given it
+                # another address while the ones before it were read.
+                feed = await session.get(CapFeedImport, feed_id, populate_existing=True)
+                system_user = await _system_user(session=session)
+                if (
+                    feed is None
+                    or feed.status != CapIntegrationStatus.ACTIVE
+                    or system_user is None
+                ):
+                    continue
+                await import_feed(
                     session=session,
                     feed=feed,
                     system_user=system_user,
                     http_client=client,
                 )
             except Exception as exc:
-                feed.last_error = FEED_ERROR_INGEST
-                feed.last_checked_at = utc_now()
-                session.add(feed)
+                # Undone first: a commit would keep what is half done, and after a
+                # database error it would fail and stop the feeds behind this one.
+                await session.rollback()
+                await session.execute(
+                    sa.update(CapFeedImport)
+                    .where(CapFeedImport.id == feed_id)
+                    .values(last_error=FEED_ERROR_INGEST, last_checked_at=utc_now())
+                )
+                # commit: each feed is a unit of its own, and its failure is kept
                 await session.commit()
                 logger.warning(
                     "CAP feed ingest failed",
-                    extra={"feed_id": str(feed.id), "detail": repr(exc)},
+                    extra={"feed_id": str(feed_id), "detail": repr(exc)},
                 )
     finally:
         if owns_client:
             await client.aclose()
-    return len(feeds)
+    return len(feed_ids)

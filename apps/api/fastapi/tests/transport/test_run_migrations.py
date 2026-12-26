@@ -82,3 +82,7 @@ def test_a_database_that_already_holds_runs_keeps_every_row(
         for old, new in zip(rows, after[table], strict=True):
             # What came later is empty: no cancellation, and nobody was removed.
             assert new == old | dict.fromkeys(new.keys() - old.keys())
+    for table in ("run_steps", "check_ins"):
+        for row in after[table]:
+            assert "person_removed_at" in row, table
+            assert row["person_removed_at"] is None, table

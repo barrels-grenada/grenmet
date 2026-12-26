@@ -1,8 +1,8 @@
 # Comparing the 78958 parallel run with the Excel sheet, hour by hour
 
-**Status:** Active runbook (built for the run from 4 January 2027)
+**Status:** Active runbook (for the run from 1 January 2027, 00 UTC)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-24
 **Issue:** #4227 (plan: `eregister-78958-cutover.md`, section 3 step 5)
 
 Station 78958 has three records during the run: the paper register, the Excel sheet (the
@@ -12,7 +12,7 @@ as a file. **The paper register settles a difference**: it says which of the two
 
 The platform runtime does this once for every UTC day, when the sheet for that day is complete and a
 GMS lead has handed it over, and the reviewer explains the differences. It may be some days later if
-the sheet is filled in from paper, but all 14 days are compared before the decision on 18 January.
+the sheet is filled in from paper, but all 17 days are compared before the decision on 18 January.
 The files are handed over privately, never through an issue or a pull request.
 The script reads two files, writes to no database and lists every difference as one
 line: hour, element, both values and the reason.
@@ -41,7 +41,7 @@ line: hour, element, both values and the reason.
 uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
   --sheet /home/<you>/private/78958/january.csv --export /home/<you>/private/78958/export.json \
   --report /home/<you>/private/78958/differences.csv \
-  --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
+  --start 2027-01-02T00:00:00Z --end 2027-01-03T00:00:00Z
 ```
 
 `--start` (inclusive) and `--end` (exclusive) are required: UTC, on the hour, at most 366
@@ -52,7 +52,18 @@ listed too. Run a day only after it has ended, or the hours still to come are li
 
 The sheet's hours are local standard time (UTC-4); `--utc-offset-hours` changes that. A UTC
 day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the day itself:
-4 January UTC starts at 20:00 on 3 January in Grenada.
+2 January UTC starts at 20:00 on 1 January in Grenada.
+
+**1 January, the first day of the run, needs two workbooks.** Its first four hours are 20:00 to 23:00 on
+31 December in Grenada, so they are in the December workbook. Save both months as CSV and run the
+script twice with the same export, with a different `--report` file each time:
+
+| Sheet | `--start` | `--end` | A pass reads |
+| --- | --- | --- | --- |
+| December | `2027-01-01T00:00:00Z` | `2027-01-01T04:00:00Z` | 4 of 4 |
+| January | `2027-01-01T04:00:00Z` | `2027-01-02T00:00:00Z` | 20 of 20 |
+
+With the January sheet alone the day fails with four hours "not recorded in the Excel sheet".
 
 ## The copies
 

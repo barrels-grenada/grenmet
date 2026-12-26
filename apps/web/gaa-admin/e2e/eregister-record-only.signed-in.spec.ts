@@ -210,7 +210,10 @@ test("two staff accounts record, review and export without sending", {
     expect(Date.parse(row?.observed_at ?? "")).toBe(
       Date.parse(record.observed_at)
     );
-    expect(Date.parse(row?.reviewed_at ?? "")).toBe(
+    // The JSON download keeps fractional seconds, while API reads use UTC seconds.
+    const exportedReviewTime = Date.parse(row?.reviewed_at ?? "");
+    expect(Number.isFinite(exportedReviewTime)).toBe(true);
+    expect(Math.floor(exportedReviewTime / 1000) * 1000).toBe(
       Date.parse(reviewed?.reviewed_at ?? "")
     );
   } finally {

@@ -2,10 +2,10 @@
 # `src.*` import root resolves; mutmut cannot (it rejects modules named `src.*`).
 # Guide: docs/testing.md, Mutation testing.
 #
-# --noconftest: tests/conftest.py creates and migrates a database for every mutant.
-# These tests need none, and with it the run did not fit in the job's hour. A module
-# whose tests use the database or a shared fixture needs its own command without it.
-# timeout: some mutants never end; a normal run takes about 5 seconds.
+# --noconftest: loading tests/conftest.py takes 10 to 14 seconds for each mutant, and
+# with it the run often did not fit in the job's hour. These tests use nothing from
+# it. A module whose tests use the database or a shared fixture needs it back.
+# timeout: a normal run takes about 5 seconds; a mutant that hangs counts as killed.
 [cosmic-ray]
 module-path = "src/utils/signed_token.py"
 timeout = 40.0

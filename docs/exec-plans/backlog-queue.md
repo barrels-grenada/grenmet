@@ -130,6 +130,9 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [ ] #1181 explicit state machines, the four open bullets: M.
 
 ## Wave 4: Bookings and Babydoll
+
+Parked until after the GAA and GMS work. The Babydoll relaunch has no date (owner, 23 December 2026).
+
 - [x] #1978 block a slot from the agenda: M (PR #2102).
 - [x] #1977 import an external calendar's busy times (per provider; reason hidden): L. Issue closed 1 Dec (as done).
 - [x] #1966 aborted view transition on the Studio booking page: S (PR #2105; closed 30 Nov).

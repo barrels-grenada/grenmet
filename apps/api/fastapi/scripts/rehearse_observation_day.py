@@ -165,7 +165,7 @@ class Rehearsal:
         )
         return next((d for d in found["days"] if d["day"] == str(self.day)), {})
 
-    async def missing_hours(self) -> list[dict[str, Any]]:
+    async def missing_hours(self) -> dict[datetime, dict[str, Any]]:
         day = str(self.day)
         found = await self.call(
             "GET",
@@ -173,7 +173,16 @@ class Rehearsal:
             params={"station_id": STATION, "start": day, "end": day},
         )
         hours: list[dict[str, Any]] = found["hours"]
-        return hours
+        if len(hours) != len(HOURS):
+            raise Stopped(f"the page lists {len(hours)} hours")
+        try:
+            by_hour = {datetime.fromisoformat(row["hour"]): row for row in hours}
+        except (KeyError, TypeError, ValueError) as error:
+            raise Stopped("the page lists an invalid hour") from error
+        expected = {self.start + timedelta(hours=hour) for hour in HOURS}
+        if by_hour.keys() != expected:
+            raise Stopped("the page does not list each UTC hour of the chosen day once")
+        return by_hour
 
     async def export(self) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = await self.call(
@@ -212,10 +221,7 @@ class Rehearsal:
                 f"Sending was not off for the whole of {self.day}, so check 3 could not "
                 "pass. Choose a day after it was turned off."
             )
-        if len(await self.missing_hours()) != len(HOURS):
-            raise Refused(
-                f"{STATION} does not expect {len(HOURS)} hours a day on staging."
-            )
+        await self.missing_hours()
         if await self.export():
             raise Refused(f"The export of {self.day} is not empty. Choose another day.")
 
@@ -248,12 +254,9 @@ class Rehearsal:
 
     async def check_hours(self) -> list[str]:
         hours = await self.missing_hours()
-        wrong = (
-            [] if len(hours) == len(HOURS) else [f"the page lists {len(hours)} hours"]
-        )
-        return wrong + [
-            f"{hour['hour'][11:13]} UTC is {hour['status']} ({hour['observation_state']})"
-            for hour in hours
+        return [
+            f"{at.astimezone(UTC):%H} UTC is {hour['status']} ({hour['observation_state']})"
+            for at, hour in hours.items()
             if (hour["status"], hour["observation_state"]) != ("recorded", "accepted")
         ]
 
@@ -346,7 +349,7 @@ async def run(
         nothing_went_out = failed.isdisjoint({1, 3})
         return 1 if failed else 0
     except Refused as refusal:
-        say(f"REFUSED  {refusal} No hour was recorded.")
+        say(f"REFUSED  {str(refusal).rstrip('.')}. No hour was recorded.")
         return 2
     except Stopped as stop:
         say(f"FAIL  Stopped: {stop}")

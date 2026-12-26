@@ -161,7 +161,8 @@ ends; leave the code empty for an account without an authenticator:
   evening before). A switch holder there (`eregister-qc`) turns it off; the account of the
   rehearsal cannot. A day on which sending was still on is refused, because check 3 could not pass.
 - It only talks to staging. It also refuses to start while sending is on, or when the day
-  already holds an hour, also a rejected one.
+  already holds an hour, also a rejected one. The missing-hours page must list each of
+  the chosen day's 24 UTC hours once, before any save and again in check 2.
 - Use your own staging account with `eregister-observer` and `gms-lead` (GMS Admin on staging,
   Users, Manage roles and access), never a borrowed one and never a superuser account. Take a role
   that you only needed for this away again afterwards. Never put the password in a file here.

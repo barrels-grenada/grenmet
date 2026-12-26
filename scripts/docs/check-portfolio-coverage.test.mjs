@@ -27,9 +27,15 @@ const write = (root, file, contents = "") => {
   writeFileSync(destination, contents);
 };
 
+// A hook may point Git at the developer's checkout or staged index.
+const fixtureEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
+);
+
 const run = (root) =>
   spawnSync(process.execPath, [cliPath, "--root", root], {
     encoding: "utf8",
+    env: fixtureEnv,
   });
 
 const createFixture = () => {
@@ -135,6 +141,7 @@ test("keeps Git ignore rules when the Git file list is large", (t) => {
   const git = (args, input) => {
     const result = spawnSync("git", ["-C", root, ...args], {
       encoding: "utf8",
+      env: fixtureEnv,
       input,
     });
     assert.equal(result.status, 0, result.stderr);

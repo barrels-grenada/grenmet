@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
 import { REGISTER_ACCOUNT_INDEX } from "./eregister-accounts";
-import { freshStorageState } from "./fresh-session";
+import { enterSynop, runRegisterStack } from "./eregister-journey";
+import { API_URL, freshStorageState } from "./fresh-session";
 import { isJourneyStack } from "./journey-stack";
 
 // An observer keys a SYNOP for station 78958 in the eRegister (gaa-admin
@@ -17,11 +17,6 @@ import { isJourneyStack } from "./journey-stack";
 // a real wis2box or MQTT broker. The journey reads the file that landed there and
 // asserts the topic, the station and the keyed values, not only that a page loads.
 
-const API_URL = processEnv.E2E_API_URL ?? "http://127.0.0.1:8000/api/v1";
-const STACK_SCRIPT = resolve(
-  process.cwd(),
-  "../../../scripts/verification/e2e-api.sh"
-);
 const DROP_NAME = "barrels-e2e-wis2-incoming";
 const TOPIC =
   "origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop";
@@ -29,36 +24,6 @@ const LINE_BREAK = /\r?\n/u;
 const HOUR_MS = 3_600_000;
 const FILE_NAME =
   /^wmo_data_0-20000-0-78958_(\d{4})(\d{2})(\d{2})T(\d{2})00\.csv$/u;
-
-/**
- * The environment of the stack script: ours, minus anything that names a
- * register database, wis2box drop or broker, so the script's own throwaway
- * values apply (it refuses a database that is not the journeys' own).
- */
-function stackEnvironment(): NodeJS.ProcessEnv {
-  const env: Record<string, string | undefined> = {
-    ...processEnv,
-    ENVIRONMENT: "local",
-  };
-  for (const name of Object.keys(env)) {
-    if (name.startsWith("EREGISTER_") || name.startsWith("WIS2BOX_")) {
-      // child_process leaves out variables whose value is undefined.
-      env[name] = undefined;
-    }
-  }
-  // A plain record: NODE_ENV, which the Next.js types require, comes through
-  // with the rest of processEnv.
-  return env as NodeJS.ProcessEnv;
-}
-
-function stack(command: "reset-wis2" | "drain-wis2"): string[] {
-  return execFileSync("bash", [STACK_SCRIPT, command], {
-    encoding: "utf8",
-    env: stackEnvironment(),
-  })
-    .trim()
-    .split("\n");
-}
 
 /** Deletes the stand-in drop only: never any other directory the stack names. */
 function removeDrop(path: string): void {
@@ -98,27 +63,15 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
 
   try {
     // Start clean: an earlier attempt's observation, send and file.
-    stack("reset-wis2");
-    const [, dropDirectory] = stack("drain-wis2");
+    runRegisterStack("reset-wis2");
+    const [, dropDirectory] = runRegisterStack("drain-wis2");
     drop = dropDirectory;
     expect(drop).toBeTruthy();
     removeDrop(drop as string);
 
     const page = await context.newPage();
     await page.goto("/wxproducts/hourly");
-    await page.getByRole("button", { name: "New observation" }).click();
-    // The form starts empty, so key what every hour reports.
-    for (const [label, value] of [
-      ["Visibility (km) (km)", "10"],
-      ["Total Cloud (N)", "6"],
-      ["Wind Direction ((ddd) dd)", "07"],
-      ["Wind Speed ((fmfm) ff)", "14"],
-      ["Air Temperature (TTT)", "271"],
-      ["Wet Bulb (T'dT'd)", "0230"],
-      ["Barometer as Read (Bar.)", "1013.5"],
-    ] as const) {
-      await page.getByLabel(label, { exact: true }).fill(value);
-    }
+    await enterSynop(page);
     // The station's fixed pressure amounts load after the form; a confirmation
     // opened before they arrive is dropped by the form, so wait for them.
     await expect(page.getByLabel("QFE amount (hPa)")).toHaveValue("0.3");
@@ -139,7 +92,7 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
     // Approval alone sends nothing: the file reaches the drop only when the
     // worker's transfer runs.
     expect(() => readdirSync(drop as string)).toThrow();
-    const [handled] = stack("drain-wis2");
+    const [handled] = runRegisterStack("drain-wis2");
     expect(handled).toBe("1");
 
     // Exactly one file, under the dataset topic, named for the station and hour.

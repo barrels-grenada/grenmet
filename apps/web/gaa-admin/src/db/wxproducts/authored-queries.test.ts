@@ -15,14 +15,14 @@ it("loads dashboard products from FastAPI without credentials or cached data", a
   expect(await listPublishedProducts("marine")).toEqual([]);
   expect(fetcher).toHaveBeenCalledWith(
     new URL("http://api.test/api/v1/wxproducts/public/products?kind=marine"),
-    expect.objectContaining({ cache: "no-store" })
+    expect.objectContaining({ cache: "no-store", redirect: "manual" })
   );
   expect(fetcher.mock.calls[0]?.[1]).not.toHaveProperty("headers");
 });
-it("reports an unavailable source instead of an empty feed", async () => {
+it.each([503, 307])("reports an unavailable source on %i", async (status) => {
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue(new Response(null, { status: 503 }))
+    vi.fn().mockResolvedValue(Response.json({ products: [] }, { status }))
   );
   await expect(listPublishedProducts()).rejects.toThrow(
     "Weather products unavailable"

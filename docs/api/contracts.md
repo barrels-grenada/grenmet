@@ -3552,6 +3552,9 @@ A run is one published trip on one service date. Service dates are from
   The Bus app keeps them and sends them again later.
 - `runId` in the answer to a check-in and in `cancelled` of the next-bus answer is the
   run. It stays the same when a new timetable gives the run another `tripId`.
+  A bus cancelled after it started is shown at stops in either timetable. When
+  both serve the stop, `scheduledAt` uses the timetable in force. The rider's
+  cancellation stays visible through the later finish, including after midnight.
 - `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was
   deleted meanwhile.
 - `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when

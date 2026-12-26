@@ -759,7 +759,7 @@ async def test_a_bus_cancelled_on_the_road_is_named_at_a_stop_added_later(
           (43, 51, 1, 1, 1, 'inbound', 39600);
         INSERT INTO timetable_stop_times
           (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
-          (43, 1, 1, 39600), (43, 2, 2, 41000), (43, 7, 3, 46800);
+          (43, 1, 1, 39600), (43, 2, 2, 41400), (43, 7, 3, 46800);
         """,
     )
     assert await _publish_draft(world, db_async, NEXT_DRAFT, 51, TUESDAY) == []
@@ -767,14 +767,56 @@ async def test_a_bus_cancelled_on_the_road_is_named_at_a_stop_added_later(
     [added] = (await world.next_bus(7))["cancelled"]
     assert (added["runId"], added["tripId"]) == (run, 1)
     assert instant(added["scheduledAt"]) == at(f"{TUESDAY}T13:00")
-    # A stop it was driven to is named once, and one the new timetable left stays.
-    for stop in (2, 3):
-        assert [b["runId"] for b in (await world.next_bus(stop))["cancelled"]] == [run]
+    # Use the current timetable's call at a shared stop and keep an old-only call.
+    [shared] = (await world.next_bus(2))["cancelled"]
+    [old_only] = (await world.next_bus(3))["cancelled"]
+    assert (shared["runId"], old_only["runId"]) == (run, run)
+    assert instant(shared["scheduledAt"]) == at(f"{TUESDAY}T11:30")
+    assert instant(old_only["scheduledAt"]) == at(f"{TUESDAY}T11:20")
     # Until the time the timetable in force gives the last stop.
     clock["now"] = at(f"{TUESDAY}T12:55")
     assert [b["runId"] for b in (await world.next_bus(7))["cancelled"]] == [run]
     clock["now"] = at(f"{TUESDAY}T13:01")
     assert (await world.next_bus(7))["cancelled"] == []
+
+
+async def test_a_cancelled_night_run_stays_until_the_new_timetable_finishes(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(
+        world,
+        """
+        UPDATE timetable_trips SET arrive_seconds = 86100 WHERE id = 4;
+        UPDATE timetable_stop_times SET departure_seconds = 85800
+          WHERE trip_id = 4 AND stop_sequence = 2;
+        UPDATE timetable_stop_times SET departure_seconds = 86100
+          WHERE trip_id = 4 AND stop_sequence = 3;
+        """,
+    )
+    run = await world.run(4)
+    clock["now"] = at(f"{TUESDAY}T23:35")
+    assert (await world.step(run, "stop", 1)).status_code == 200
+    assert (await _cancel(world, 4)).status_code == 200
+    await _run_sql(
+        world,
+        """
+        INSERT INTO timetable_trips (id, version_id, route_id, shift_id,
+          service_calendar_id, direction, depart_seconds, arrive_seconds) VALUES
+          (44, 51, 1, 1, 1, 'outbound', 84600, 87600);
+        INSERT INTO timetable_stop_times
+          (trip_id, stop_id, stop_sequence, departure_seconds) VALUES
+          (44, 1, 1, 84600), (44, 2, 2, 87000), (44, 3, 3, 87600);
+        """,
+    )
+    assert await _publish_draft(world, db_async, NEXT_DRAFT, 51, TUESDAY) == []
+
+    for time in ("00:01", "00:20"):
+        clock["now"] = at(f"2026-03-11T{time}")
+        [cancelled] = (await world.next_bus(3))["cancelled"]
+        assert (cancelled["runId"], cancelled["serviceDate"]) == (run, TUESDAY)
+        assert instant(cancelled["scheduledAt"]) == at("2026-03-11T00:20")
+    clock["now"] = at("2026-03-11T00:21")
+    assert (await world.next_bus(3))["cancelled"] == []
 
 
 async def test_a_run_that_is_due_stays_when_the_new_timetable_has_no_such_bus(

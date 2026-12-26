@@ -267,8 +267,9 @@ The pnpm store, Playwright's Chromium and the pinned IWXXM schemas are shared
 copies, saved only by a push to `dev` or `main` (`.github/actions/setup-node`,
 `.github/workflows/ci-shared-caches.yml`;
 `scripts/guardrails/shared-caches.test.mjs` fails on any other writer of the first
-two). Pull requests, merge-queue runs and other events only restore them. Every push
-to either branch re-creates a missing copy, so deleting one is safe.
+two; `scripts/ci/copy-iwxxm-schemas.test.mjs` checks the steps of the third). Pull
+requests, merge-queue runs and other events only restore them. Every push to
+either branch re-creates a missing copy, so deleting one is safe.
 
 GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
 request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s

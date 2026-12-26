@@ -284,11 +284,17 @@ jobs:
 
       - name: Restore the pinned IWXXM schemas
         # Read only: .github/workflows/ci-shared-caches.yml saves them from dev and
-        # main. On a miss, the next step downloads them.
+        # main. The merge queue can read only main's copy; on a miss, the next step
+        # copies them from their Git tag.
+        id: iwxxm-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/api/fastapi/src/iwxxm/iwxxm_xsd/2025-2
           key: iwxxm-schemas-${{ hashFiles('apps/api/fastapi/src/iwxxm/iwxxm_schema_manifest.json') }}
+
+      - name: Copy the pinned IWXXM schemas from their Git tag
+        if: steps.iwxxm-cache.outputs.cache-hit != 'true'
+        run: bash ../../../scripts/ci/copy-iwxxm-schemas.sh
 
       - name: Fetch the pinned IWXXM schemas
         # Each file is checked against its committed SHA-256. In CI a missing schema

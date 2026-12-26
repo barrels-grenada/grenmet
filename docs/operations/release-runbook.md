@@ -279,8 +279,9 @@ lockfile change on `dev` it is the older store until the next release.
 attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
 is how to recover from a bad one.
 
-The API tests restore the IWXXM schemas and then run
-`python -m scripts.fetch_iwxxm_schemas`, which checks every file against its
+The API tests restore the IWXXM schemas. Without a copy,
+`scripts/ci/copy-iwxxm-schemas.sh` takes them from one shallow clone of their Git
+tag. Then `python -m scripts.fetch_iwxxm_schemas` checks every file against its
 committed SHA-256 and downloads the set again when one is missing or changed. The
 cache key is the hash of `iwxxm_schema_manifest.json`, so a new schema version makes
 a new copy.

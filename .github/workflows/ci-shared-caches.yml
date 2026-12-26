@@ -94,6 +94,10 @@ jobs:
           enable-cache: true
           cache-local-path: ~/.cache/uv
 
+      - name: Copy the pinned IWXXM schemas from their Git tag
+        if: steps.iwxxm-cache.outputs.cache-hit != 'true'
+        run: bash scripts/ci/copy-iwxxm-schemas.sh
+
       - name: Fetch the pinned IWXXM schemas
         # Each file is checked against its committed SHA-256, here and again after
         # every restore.

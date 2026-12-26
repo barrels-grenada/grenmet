@@ -2,7 +2,7 @@
 
 **Status:** Plan, not yet run. What it says about the cutover is an earlier draft (runbook, section 5)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-26
 **Issue:** #3041 (context #3027)
 
 The hourly observations of station 78958 (MBIA, manual, 24 hours a day) have two records
@@ -10,11 +10,11 @@ today: the **paper register**, and the **Excel sheet** (the eRegister in Excel, 
 month, also called the CL1 sheet). The **present routes** of the hourly SYNOP to WMO are the email
 through EDIS (the **EDIS email**) and the present WIS2 route.
 The new **eRegister** in GMS Admin becomes the third record. The owner has decided (14, 15 and 16 Dec
-2026):
+2026; the start was moved from 4 to 1 January on 24 Dec):
 
-- The observers run eRegister **beside what they do today from Monday 4 January 2027, 00 UTC**
-  (20:00 on Sunday 3 January in Grenada), and what they do today is kept as the fallback.
-- If the run is clean for **two weeks** (to Sunday 17 January), eRegister takes over, by the plan for
+- The observers run eRegister **beside what they do today from Friday 1 January 2027, 00 UTC**
+  (20:00 on Thursday 31 December 2026 in Grenada), and what they do today is kept as the fallback.
+- If the run is clean **to Sunday 17 January** (17 days, so at least two weeks), eRegister takes over, by the plan for
   the change named below; the decision is taken on Monday 18 January.
 - From the change on, eRegister is the source of truth that publishes 78958 to WIS2. SURFACE does
   not publish under this identifier (#619, #2221, ADR-0032).
@@ -41,10 +41,10 @@ rollback and communications are in `eregister-78958-parallel-run-runbook.md`. Co
 the WMO rules are in `docs/operations/eregister-wmo-conformance.md`. It names no
 person and no contact: roles only, because this repository is public.
 
-## 1. Prerequisites (on production by Saturday 2 January 2027)
+## 1. Prerequisites (on production by Wednesday 30 December 2026)
 
 Production releases need the owner's one approval per window (two a day), so the last release that can
-carry a fix is the one approved on Friday 1 January. Rehearse on staging first
+carry a fix is the one that is live before 20:00 in Grenada on Wednesday 30 December. Rehearse on staging first
 (item 1.1). Tick each box on the day it was checked; the evidence is kept privately.
 
 ### 1.1 Rehearsal and build
@@ -100,13 +100,13 @@ could go out as a real report.
 - [ ] Accounts and roles as in section 2 are granted and each observer has signed in
       once on a work device.
 - [ ] Observer guide (`eregister-observer-quick-guide.md`, #4226) handed out and the hands-on session held. The owner agrees
-      the date with GMS; the session is before Monday 4 January.
+      the date with GMS; the session is before the first hour on Thursday 31 December.
 
 ### 1.4 Alerts and checks
 
-- [ ] Feature flag `eregister-observation-alerts` created and enabled (section 4.3).
-      The owner decides whether it goes on at the start of the run (recommended, so a
-      missed hour is seen on day one) or at the cutover.
+- [ ] The owner records by 30 December whether to enable missing-hour alerts during the
+      parallel run or at cutover. Leave `eregister-observation-alerts` off through the
+      last sweep for the hour before the run (section 4.3).
 - [ ] The missing-hours page (`/wxproducts/hourly/missing`) answers for 78958 for a past
       day, for the person who will read it each day: it needs
       `eregister.missing_hours.read`, which only `gms-lead` holds.
@@ -124,7 +124,7 @@ needs an account, and every entry is audited to a person).
 
 | Who                                      | Role                 | What it allows                                                                                                            |
 | ---------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Each observer                            | `eregister-observer` | Create entries, validate, accept, reject, reopen, review and correct their own entries; cannot send or review a whole day |
+| Each observer                            | `eregister-observer` | Create, validate, accept, reject, reopen and correct their own entries. Review another observer's entry one at a time. |
 | Sender (any observer who also hands off) | `eregister-sender`   | Adds email and WIS2 publish (`eregister.observations.email`, `.publish`)                                                  |
 | Duty or senior forecaster                | `eregister-qc`       | Everything above plus the BUFR override, station management and review of a whole day (`eregister.days.review`)           |
 | GMS lead                                 | `gms-lead`           | Reads missing hours and can recover one (queues its WIS2 file), QMS metrics, QC limits and sets them, and the export      |
@@ -140,11 +140,11 @@ Rules the plan relies on:
 - Remove the role from anyone who leaves the roster the same day; the audit trail
   (`audit` entity `eregister_observation`) keeps what they did.
 
-## 3. The parallel run (4 to 17 January 2027)
+## 3. The parallel run (1 to 17 January 2027, UTC)
 
 Every hour of 78958 (00 to 23 UTC) is recorded in the paper register and the Excel sheet, as
-today, and also in eRegister, by the observer on duty. The first is 00 UTC on 4 January, which is
-20:00 on Sunday 3 January in Grenada.
+today, and also in eRegister, by the observer on duty. The first is 00 UTC on Friday 1 January, which is
+20:00 on Thursday 31 December in Grenada.
 
 1. Observer enters the hour in wxRegister (gaa-admin, `/wxproducts/hourly`, on the
    sidebar) with the coded groups as on the paper register
@@ -167,7 +167,9 @@ today, and also in eRegister, by the observer on duty. The first is 00 UTC on 4 
    nothing sent). A GMS lead reads `GET /org/missing-hours` (every hour accepted), because
    only that role holds its key. Who does which check: runbook, sections 1 and 3.
 5. Comparison of each hour with the Excel sheet, one UTC day at a time when the sheet for that
-   day is complete, and all 14 days before 18 January; the paper register settles any difference.
+   day is complete, and all 17 days before the decision on 18 January. The paper register
+   settles any difference.
+   1 January needs two workbooks, December and January (comparison page, "Steps").
    Follow `eregister-parallel-run-comparison.md` (`scripts/compare_parallel_run.py`,
    #4227): it compares the Excel sheet with `GET /eregister/export` and lists every
    difference as a line with hour, element, both values and the reason.
@@ -175,9 +177,10 @@ today, and also in eRegister, by the observer on duty. The first is 00 UTC on 4 
    TGPY METAR (`GET /eregister/awc-crosscheck`, worker `crosscheck_awc_metars` at :07
    and :37) and the QC flags (`GET /eregister/org/qc-flags`). Both are advisory; reading
    the cross-check is optional, not a daily check.
-7. Weekly (Mon 11 and Mon 18 January) the lead reads
-   `GET /eregister/org/qms-metrics` (archive completeness only: SYNOP on time reads 0%
-   while sending is off) and `GET /eregister/org/missing-hours`.
+7. On 11 and 18 January the lead reads `GET /eregister/org/qms-metrics` (archive completeness)
+   and `GET /eregister/org/missing-hours`. Use `start=2027-01-01` with `end=2027-01-10` for the
+   first reading and `end=2027-01-17` for the final one. Both dates are inclusive UTC dates.
+   Include `station_id=78958` for `missing-hours`.
 
 ## 4. Go / no-go
 
@@ -201,16 +204,17 @@ check 7). That does not count for the go decision.
 Go means that the run was good. It does not turn sending on: that waits for the plan for the change
 (runbook, section 5). Go needs all of:
 
-1. Two consecutive weeks with section 4.1 true on every day, or each exception
-   explained and fixed with no repeat.
-2. `qms-metrics` archive completeness is 100% in both weeks. SYNOP on time is not a
-   criterion: it counts only what eRegister sent, so it reads 0% while sending is off. It is
-   judged after the change, by its own plan.
+1. All 17 UTC days of the run (1 to 17 January) with section 4.1 true on every day, or each
+   exception explained and fixed with no repeat. Complete the 17 January Grenada local review
+   after 00:30 Grenada on 18 January, before making the decision.
+2. `qms-metrics` archive completeness covers all 408 hours of the final 1 to 17 January UTC
+   range. Judge SYNOP delivery timeliness after the change, by its own plan.
 3. No unresolved difference against the Excel sheet that points to an eRegister fault
    (a data-entry difference is training, not a fault).
 4. No unreviewed `failed` send and no open incident for eRegister (`incident-runbook.md`).
 5. Observers and the reviewers say they are ready; the GMS lead agrees.
-6. The success metric of the flag holds: every 78958 hour recorded in eRegister for 7 days.
+6. Every 78958 hour was recorded in eRegister for 7 days, the flag's success metric.
+   Use the daily missing-hours log as the evidence if the flag stayed off.
 
 No-go: extend the run another week (decide again the following Monday) or stop
 (section 6). The paper register, the Excel sheet and the present routes go on in both cases.
@@ -218,13 +222,18 @@ No-go: extend the run another week (decide again the following Monday) or stop
 ### 4.3 The missing-hour alert
 
 `eregister-observation-alerts` gates the hourly "Observation missing" sweep
-(`src/eregister/gms_sweeps.py`, run by `run_notification_sweeps`). Create it through
-`POST /api/v1/feature-flags/admin`: enabled, audience `everyone: true`,
+(`src/eregister/gms_sweeps.py`, run by `run_gms_notification_sweeps` every five minutes).
+Create it through `POST /api/v1/feature-flags/admin`: audience `everyone: true`,
 environments empty or including production, and a non-blank success metric (outside
 local the API refuses to enable a flag without one). An organisation, user or
 percentage audience leaves the alert silently off, because the sweep evaluates the
-flag with no subject. The worker picks it up within 30 seconds. Switch off with
-`PATCH .../{flag_id}`.
+flag with no subject. The owner may create it disabled in advance.
+
+Keep it disabled through the 00:10 UTC sweep on 1 January (20:10 Grenada on
+31 December). That sweep still checks the 23:00 UTC observation on 31 December,
+before the run. The 00:00 UTC trial observation first becomes eligible at 00:15 UTC
+(20:15 Grenada). If the owner chooses alerts during the run, enable the flag at or
+after 00:15 UTC and verify the next sweep. Enable or disable it with `PATCH .../{flag_id}`.
 
 ## 5. Routes and jobs this plan uses (all on `dev`)
 
@@ -275,7 +284,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Step                              | Signs                                                                |
 | --------------------------------- | -------------------------------------------------------------------- |
 | Prerequisites ticked (section 1)  | Barrels platform runtime, then the owner                             |
-| Start of the run (4 January UTC)  | GMS lead agrees; owner confirms the flag decision                    |
+| Start of the run (1 January UTC)  | GMS lead agrees; owner confirms the flag decision                    |
 | Weekly review (11 and 18 January) | GMS lead and the duty or senior forecaster                           |
 | Go (18 January): the run was good. Sending waits for the plan for the change | Owner, on the GMS lead's recommendation                              |
 | When a present record or route stops | Owner and GMS lead decide together; the GMS lead gives the word in writing and confirms it by a call |

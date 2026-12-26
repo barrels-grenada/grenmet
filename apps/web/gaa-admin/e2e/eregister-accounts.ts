@@ -4,3 +4,19 @@
 
 export const ORIGIN = "http://localhost:3001";
 export const REGISTER_ACCOUNT_INDEX = 3;
+
+export const REGISTER_OBSERVER = {
+  index: 4,
+  account: {
+    email: "e2e.eregister.observer@example.com",
+    password: "e2e-eregister-pass-123",
+  },
+};
+
+export const REGISTER_REVIEWER = {
+  index: 5,
+  account: {
+    email: "e2e.eregister.reviewer@example.com",
+    password: "e2e-eregister-pass-123",
+  },
+};

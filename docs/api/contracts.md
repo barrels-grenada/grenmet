@@ -2961,8 +2961,8 @@ newest SYNOP for MBIA (station 78958) that is accepted (an hour the hourly-sheet
 importer made stays public as a draft; a correction that is not accepted yet leaves
 the approved version public; a keyed draft is never public) and is not timed more
 than 15 minutes ahead and not older than 7 days,
-decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
-wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
+decoded into public units: temperature/dew point (°C), relative humidity (the
+saved percentage when valid, otherwise from the dew-point group), wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
 present weather and cloud cover. The day's highest is null until the 14:00 reading in
 Grenada and its lowest until the 08:00 one: the groups of the earlier main hours repeat

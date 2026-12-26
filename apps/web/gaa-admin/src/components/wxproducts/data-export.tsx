@@ -17,6 +17,11 @@ import {
   exportUrl,
 } from "@/lib/wxproducts/data-export";
 
+const MEDIA_TYPE: Record<ExportFormat, string> = {
+  csv: "text/csv",
+  json: "application/json",
+};
+
 const COPY: Record<ExportKind, { title: string; hint: string }> = {
   products: {
     title: "Export published products",
@@ -77,6 +82,16 @@ export function DataExport({ kind }: { kind: ExportKind }) {
       });
       if (!response.ok) {
         setError(exportErrorMessage(response.status));
+        return;
+      }
+      const contentType = response.headers
+        .get("Content-Type")
+        ?.split(";", 1)[0]
+        ?.trim()
+        .toLowerCase();
+      if (contentType !== MEDIA_TYPE[format]) {
+        void response.body?.cancel().catch(() => undefined);
+        setError(exportErrorMessage(0));
         return;
       }
       downloadBlob(

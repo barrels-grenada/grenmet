@@ -61,7 +61,7 @@ export default function FeedsPage() {
           aggregators. Find a document through the RSS feed, or from the alert's
           page.
         </p>
-        <p className="text-body-sm font-mono">
+        <p className="text-body-sm font-mono [overflow-wrap:anywhere]">
           {site}/feeds/alerts/&lt;identifier&gt;.xml
         </p>
       </section>
@@ -81,7 +81,7 @@ export default function FeedsPage() {
             <p className="text-body-sm text-gm-text-secondary mt-1">
               {feed.description}
             </p>
-            <p className="text-caption text-gm-text-muted mt-1 font-mono">
+            <p className="text-caption text-gm-text-muted mt-1 font-mono [overflow-wrap:anywhere]">
               {site}
               {feed.href}
             </p>

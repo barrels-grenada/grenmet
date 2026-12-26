@@ -167,6 +167,15 @@ reason to stop: such a login was made by hand (the one for
 Look with the command that step 4 printed. Compare the table with what you expect: is the time of
 the backup right, is what was damaged whole here?
 
+**After an interrupted stop**, check delivery logs from `stop_started` through
+`stop_resumed` in UTC. Use the operator log if the start time is unknown.
+A worker may have stopped before the other services. The counts use `stop_time`,
+so they may include items that fell due while the worker was already down.
+For that interval, do not run the bulk updates below as written. Check mail,
+eRegister transfers and social posts individually. Hold back only confirmed
+deliveries and leave unsent items pending. If delivery is uncertain, pause
+before the switch and ask the service owner.
+
 **What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made, and was
 due before you stopped the site. Most of it went out a minute later, and would go out again after the deploy.
 What fell due while the site was down was sent by nobody: it still goes out. Lines with 0 need

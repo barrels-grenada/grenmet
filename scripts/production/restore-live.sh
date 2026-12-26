@@ -257,13 +257,26 @@ case "$step" in
       [[ -n "$old_volume" ]] || fail "The db container has no data volume. Nothing was changed."
       run_dir=$(mktemp -d "$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")
     fi
-    [[ "$phase" == stopped ]] || write_marker stopping
-    stop_services
-    if [[ "$phase" == stopping ]]; then
-      # Workers can still send until the service stop succeeds.
-      date -u +'%Y-%m-%d %H:%M:%S' > "$run_dir/stop-time"
-      write_marker stopped
+    prior_phase=$phase
+    if [[ -z "$prior_phase" ]]; then
+      date -u +'%Y-%m-%d %H:%M:%S' > "$run_dir/stop-started"
+    elif [[ "$prior_phase" == stopped ]]; then
+      # Remember the first confirmed cutoff even if a repeated stop fails.
+      [[ -s "$run_dir/stop-time" ]] || fail "Missing the previous stop time. Check the restore folder before continuing."
+      touch "$run_dir/stop-confirmed"
     fi
+    # Restore must stay blocked until this attempt stops every service.
+    write_marker stopping
+    stop_services
+    stopped_at=$(date -u +'%Y-%m-%d %H:%M:%S')
+    if [[ ! -e "$run_dir/stop-confirmed" ]]; then
+      printf '%s\n' "$stopped_at" > "$run_dir/stop-time"
+    fi
+    if [[ "$prior_phase" == stopping ]]; then
+      # Some workers may have stopped before other services.
+      printf '%s\n' "$stopped_at" > "$run_dir/stop-resumed"
+    fi
+    write_marker stopped
     echo "The database still runs on $old_volume. Deploys and backups are refused from now on."
     echo "NEXT: restore. To undo this step: back." ;;
 
@@ -445,6 +458,15 @@ SQL
     echo
     echo "Waiting in the copy and due before the site stopped, so probably sent already. For what is not 0: docs/operations/restore-live.md, step 5."
     echo "stop_time=$stop_time"
+    if [[ -s "$run_dir/stop-resumed" ]]; then
+      echo "WARNING: interrupted stop. Check individual deliveries before holding anything back in step 5."
+      if [[ -s "$run_dir/stop-started" ]]; then
+        echo "stop_started=$(cat "$run_dir/stop-started")"
+      else
+        echo "stop_started=unknown (check the operator log)"
+      fi
+      echo "stop_resumed=$(cat "$run_dir/stop-resumed")"
+    fi
     waiting platform.outbox "messages (platform.outbox)" "status = 'pending' AND next_attempt_at <= '$stop_time'" topic
     waiting public.outbound_email "mail (outbound_email)" "(status = 'pending' OR (status = 'failed' AND next_retry_at <= '$stop_time' AND attempts < 5)) AND NOT EXISTS (SELECT FROM platform.outbox o WHERE o.topic = 'email.deliver' AND o.dedupe_key = outbound_email.id::text AND o.status = 'pending')"
     waiting public.notification_delivery "mail (notification_delivery)" "status = 'pending' OR (status = 'failed' AND next_retry_at <= '$stop_time' AND attempts < 5)"

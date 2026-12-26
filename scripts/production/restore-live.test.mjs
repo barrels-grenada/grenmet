@@ -470,7 +470,8 @@ withWorld("a completed stop keeps its cutoff even if repeated", (place) => {
   const file = join(place.root, "work", run, "stop-time");
   writeFileSync(file, "2026-12-24 01:02:03\n");
   assert.equal(place.run("stop", [], { TEST_STOP_FAILS: "1" }).status, 1);
-  assert.match(place.marker(), STOPPED_PHASE);
+  assert.match(place.marker(), STOPPING_PHASE);
+  assert.equal(place.restore().status, 1);
   assert.equal(place.run("stop").status, 0);
   assert.ok(place.restore().stdout.includes("stop_time=2026-12-24 01:02:03"));
 });
@@ -483,6 +484,9 @@ withWorld(
     const run = place.marker().match(RESTORE_RUN_PATH)?.[1];
     assert.ok(run);
     const file = join(run, "stop-time");
+    const started = join(run, "stop-started");
+    assert.ok(readFileSync(started, "utf8").trim());
+    writeFileSync(started, "2026-12-24 01:00:00\n");
     const abandonedCutoff = "2026-12-24 01:02:03";
     writeFileSync(file, `${abandonedCutoff}\n`);
 
@@ -495,9 +499,24 @@ withWorld(
     const restored = place.restore();
     assert.equal(restored.status, 0, restored.stderr);
     assert.ok(restored.stdout.includes(`stop_time=${cutoff}`));
+    assert.ok(restored.stdout.includes("interrupted stop"));
+    assert.ok(restored.stdout.includes("stop_started=2026-12-24 01:00:00"));
+    assert.ok(restored.stdout.includes(`stop_resumed=${cutoff}`));
     assert.ok(place.log().includes(`next_attempt_at <= '${cutoff}'`));
   }
 );
+
+withWorld("a legacy interrupted stop flags an unknown start", (place) => {
+  assert.equal(place.run("stop", [], { TEST_STOP_FAILS: "1" }).status, 1);
+  const run = place.marker().match(RESTORE_RUN_PATH)?.[1];
+  assert.ok(run);
+  writeFileSync(join(run, "stop-started"), "");
+  assert.equal(place.run("stop").status, 0);
+  const restored = place.restore();
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.ok(restored.stdout.includes("stop_started=unknown"));
+  assert.ok(restored.stdout.includes("stop_resumed="));
+});
 
 withWorld("a count that fails does not stop a good restore", (place) => {
   place.run("stop");

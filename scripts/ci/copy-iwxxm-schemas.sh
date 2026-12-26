@@ -11,37 +11,42 @@ manifest="${IWXXM_MANIFEST:-$api/src/iwxxm/iwxxm_schema_manifest.json}"
 destination="${IWXXM_DESTINATION:-$api/src/iwxxm/iwxxm_xsd/2025-2}"
 
 give_up() {
-  echo "::warning::could not copy the IWXXM schemas from their Git tag; downloading them one by one"
+  echo "::warning::could not copy the IWXXM schemas from their Git tag; the next step downloads them one by one"
   exit 0
 }
 
-# Next to the destination, so the last step is a rename. Without this directory the
-# paths below would start at the root, so stop here.
+# Files that are already there are never replaced: the fetch step judges them.
+if [ -e "$destination" ]; then
+  echo "IWXXM schemas are already there; nothing copied"
+  exit 0
+fi
+
+source="$(jq -er .source "$manifest")" || give_up
+tag="$(jq -er .tag "$manifest")" || give_up
+commit="$(jq -er .tag_commit "$manifest")" || give_up
+# Every name must stay inside the clone and the copy, and take one line below.
+jq -e '.files | keys | length > 0 and all((test("[[:cntrl:]]") | not) and (split("/") | all(. != "" and . != "." and . != "..")))' \
+  "$manifest" >/dev/null || give_up
+
+# Next to the destination, so the last step is one rename.
 mkdir -p "$(dirname "$destination")" || give_up
 work="$(mktemp -d "$(dirname "$destination")/.copy-XXXXXX")" && [ -n "$work" ] || give_up
 trap 'rm -rf "$work"' EXIT
 
 copy() {
-  local source tag
-  source="$(jq -er .source "$manifest")" && tag="$(jq -er .tag "$manifest")" || return 1
-  rm -rf "${work:?}/clone" "${work:?}/files"
-  GIT_TERMINAL_PROMPT=0 timeout 60 git -c advice.detachedHead=false \
-    clone --quiet --depth 1 --branch "$tag" -- "$source" "$work/clone" || return 1
-  mkdir -p "$work/files" || return 1
+  local try="$work/$1"
+  mkdir -p "$try/files" || return 1
+  GIT_TERMINAL_PROMPT=0 timeout 60 git -c advice.detachedHead=false -c core.symlinks=false \
+    clone --quiet --depth 1 --branch "$tag" -- "$source" "$try/clone" || return 1
+  [ "$(git -C "$try/clone" rev-parse HEAD)" = "$commit" ] || return 1
   # Only the files that the manifest names.
   jq -r '.files | keys[]' "$manifest" |
-    (cd "$work/clone" && xargs -d '\n' cp --parents -t "$work/files" --) || return 1
-  # Keep the old files until the new ones are in place.
-  if [ -e "$destination" ]; then
-    rm -rf "${work:?}/old" && mv -T "$destination" "$work/old" || return 1
-  fi
-  mv -T "$work/files" "$destination" && return 0
-  [ ! -e "$work/old" ] || mv -T "$work/old" "$destination"
-  return 1
+    (cd "$try/clone" && xargs -d '\n' cp --parents -t "$try/files" --) || return 1
+  mv -T "$try/files" "$destination"
 }
 
 for attempt in 1 2 3; do
-  if copy; then
+  if copy "$attempt"; then
     echo "copied the IWXXM schemas from their Git tag"
     exit 0
   fi

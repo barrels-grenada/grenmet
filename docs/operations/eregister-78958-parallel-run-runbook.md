@@ -232,9 +232,12 @@ issue. **Checks 1 to 3 and check 7 go on every day after
    04:00 UTC of that date up to, not including, 04:00 UTC of the next date. Run it after
    04:30 UTC for the local day just ended, and note that it covers hours 00 to 03 UTC of
    the following UTC day, so one local day never lines up with the UTC day of checks 2, 3
-   and 5. Review the local days from 31 December through 17 January, including the first
-   evening. The final local review is available from 04:30 UTC (00:30 Grenada) on 18 January.
-   The GMS lead reads the QC flags (GMS Admin, `/quality-limits`); they are advisory.
+   and 5. Review the local days from 31 December through 17 January. If the day includes
+   hours outside the run, review the trial hours individually (20:00 to 23:00 on 31 December,
+   and 00:00 to 19:00 on 17 January). Ask another reviewer to check any hours skipped because
+   the reviewer recorded them. Reload and review changed rows. The final local review is
+   available from 04:30 UTC (00:30 Grenada) on 18 January. The GMS lead reads the advisory QC
+   flags (GMS Admin, `/quality-limits`).
    Note anything an observer should be coached on. The comparison with the US aviation
    weather data (`GET /awc-crosscheck`) is not a daily check: it has no page and is an
    optional read when a METAR looks wrong.

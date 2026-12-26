@@ -167,7 +167,8 @@ today, and also in eRegister, by the observer on duty. The first is 00 UTC on Fr
    nothing sent). A GMS lead reads `GET /org/missing-hours` (every hour accepted), because
    only that role holds its key. Who does which check: runbook, sections 1 and 3.
 5. Comparison of each hour with the Excel sheet, one UTC day at a time when the sheet for that
-   day is complete, and all 17 days before 18 January; the paper register settles any difference.
+   day is complete, and all 17 days before the decision on 18 January. The paper register
+   settles any difference.
    1 January needs two workbooks, December and January (comparison page, "Steps").
    Follow `eregister-parallel-run-comparison.md` (`scripts/compare_parallel_run.py`,
    #4227): it compares the Excel sheet with `GET /eregister/export` and lists every

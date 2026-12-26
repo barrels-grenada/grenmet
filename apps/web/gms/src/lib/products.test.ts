@@ -235,6 +235,29 @@ describe("issued products and their PDFs", () => {
     );
   });
 
+  it("refuses an upstream PDF redirect and cancels its body", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream({ cancel });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(body, {
+          headers: {
+            location: "https://elsewhere.example.test/document.pdf",
+            "content-type": "application/pdf",
+          },
+          status: 307,
+        })
+      )
+    );
+    const response = await proxyProductPdf(ID);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe("Product PDF unavailable");
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it("answers 404 for a malformed id without calling the API, and keeps upstream errors", async () => {
     const fetcher = vi
       .fn()

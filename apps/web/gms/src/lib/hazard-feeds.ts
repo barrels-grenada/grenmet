@@ -40,7 +40,7 @@ async function readFeed<T extends { available: boolean }>(
     const response = await fetch(url, {
       next: { revalidate: HAZARD_REVALIDATE_SECONDS },
       credentials: "omit",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return { status: "unavailable" };

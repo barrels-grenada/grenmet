@@ -3522,7 +3522,9 @@ answer is the version plus `lostAssignments`: the drivers whose bus is not in it
 Cancelled runs that had not started move in the same way. Of several buses that leave together, the one with
 the same stops is the same bus. When that leaves a doubt, nothing moves: the run is in
 `lostAssignments`, a cancelled one with `cancelled: true` and maybe without a driver.
-A run that one version dropped does not come back with a later one.
+A cancellation that kept its driven trip is reported when a later publication
+first makes the matching bus unclear. A run that one version dropped does not
+come back with a later one.
 
 ### Staff bus runs
 

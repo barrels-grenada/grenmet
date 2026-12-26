@@ -13,7 +13,7 @@ const ENTRY_ADDED = /entry added/iu;
 const UPDATE_ADDED = /update added/iu;
 const INCIDENT_OPENED = /incident opened/iu;
 const ACTION_RECORDED = /action recorded/iu;
-const INCIDENT_CLOSED = /incident closed/iu;
+const INCIDENT_CLOSED = /^incident closed\.$/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 const LOG_URL = /\/gaa\/log$/u;
 const ENTRY_URL = /\/gaa\/log\/entries\/[\w-]+$/u;
@@ -38,17 +38,29 @@ test("a duty manager works the ops log and the incident pages", {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const base = `/${ORGANISATION_SLUG}`;
+    const main = page.getByRole("main");
 
     // The Now view.
     await page.goto(base);
     await expect(page.getByText(NOW_TITLE)).toBeVisible();
-    await expect(page.getByText("No active aviation warnings")).toBeVisible();
+    const aviationPanel = page.getByRole("region", {
+      name: "Aviation warnings",
+    });
+    await expect(aviationPanel).toContainText(
+      "Aviation warnings are not switched on for this organisation."
+    );
+    await expect(aviationPanel).not.toContainText(
+      "No active aviation warnings"
+    );
     const publicPanel = page.getByRole("region", {
       name: "Public weather warnings",
     });
     await expect(publicPanel).toBeVisible();
     // The public list was read: a panel that says it cannot be fails here.
     await expect(publicPanel).not.toContainText("cannot be read");
+    await expect(publicPanel).toContainText(
+      "No public weather warnings in effect"
+    );
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
 
     // Add an entry from the Now view.
@@ -57,7 +69,7 @@ test("a duty manager works the ops log and the incident pages", {
     await expect(page.getByText(ENTRY_ADDED)).toBeVisible();
 
     // The ops log lists it; open it and add an update.
-    await page.getByRole("link", { name: "Ops log" }).click();
+    await main.getByRole("link", { name: "Ops log", exact: true }).click();
     await expect(page).toHaveURL(LOG_URL);
     await page.getByRole("link", { name: entryText }).click();
     await expect(page).toHaveURL(ENTRY_URL);
@@ -75,7 +87,7 @@ test("a duty manager works the ops log and the incident pages", {
     await expect(page.getByText(INCIDENT_OPENED)).toBeVisible();
 
     // The incident list and the incident page.
-    await page.getByRole("link", { name: "Incidents" }).click();
+    await main.getByRole("link", { name: "Incidents", exact: true }).click();
     await page.getByRole("link", { name: incidentTitle }).click();
     await expect(page).toHaveURL(INCIDENT_URL);
     await expect(
@@ -88,7 +100,9 @@ test("a duty manager works the ops log and the incident pages", {
 
     // Close it: the exercise has no required checklist item.
     await page.getByRole("button", { name: "Close incident" }).click();
-    await expect(page.getByText(INCIDENT_CLOSED)).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: INCIDENT_CLOSED })
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Record action" })
     ).toHaveCount(0);

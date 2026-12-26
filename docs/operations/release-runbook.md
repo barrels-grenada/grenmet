@@ -2,21 +2,21 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-26
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
-once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it every
-three hours at :17, day and night (while `PROMOTE_STAGING_ENABLED` is `true`,
-read with `gh variable get PROMOTE_STAGING_ENABLED`; `docs/scrum.md` → Daily release train).
+once CI is green and the review is clean. `promote-staging.yml` opens and merges
+the `dev → staging` PR automatically on the
+[staging schedule](../agents/workflow.md#staging-and-production) when the workflow
+is enabled and unheld.
 Agents never open, edit or merge it by hand while that is on, and do
-not arm auto-merge; a manual cut (section 2) happens only when the owner asks
-with the automation off or held. Production has one owner approval a day (owner,
-15 Dec 2026, replacing the 21:00 nightly call): see "Daily release approval"
-below. Automatic rollback depends on
+not arm auto-merge. A manual cut (section 2) happens only when the owner asks
+with the automation off or held. Production has two release-candidate windows,
+about 07:30 and 13:30 Grenada time. Each approval is for the exact version and
+staging SHA in that window's summary. Automatic rollback depends on
 `AUTO_ROLLBACK_ENABLED` ("Automatic rollback" below). Main merges and
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
@@ -52,7 +52,7 @@ So setting the secrets is not enough: the rehearsal entry needs a new date too.
    The owner merges it (`docs/testing.md`, "Skips and the release").
 3. Get it onto staging. The check reads the list at the staging commit it judges,
    so a merge into `dev` alone changes nothing. Do it before 31 January. The
-   automatic cuts run every three hours, day and night. If the new date is not on
+   scheduled cuts follow the staging schedule above. If the new date is not on
    staging in time, the summary says NOT READY until a cut brings it there and
    its Staging Smoke run is green.
 
@@ -117,8 +117,8 @@ current staging commit is recorded and frozen as the review tree, named
 review pack and in a comment on the sprint tracking issue, not a pushed git
 tag (agents never push tags). The review pack shows exactly that commit on
 staging, so the owner reviews a tree that does not move while staging keeps
-receiving cuts every three hours; stories merged afterwards belong to the next
-review. If staging has moved when the owner reviews, the pack still names the
+receiving scheduled cuts. Stories merged afterwards belong to the next review.
+If staging has moved when the owner reviews, the pack still names the
 snapshot sha, and any finding is checked against that sha.
 
 **Feature switches.** A user-visible feature reaches production switched off
@@ -288,7 +288,7 @@ is how to recover from a bad one.
 - Merges into `dev` carry on at any time, except while Staging Smoke has been
   red for more than two hours, when only what rule 2 allows is queued
   (`docs/scrum.md` → Release); the automatic cuts take whatever is on
-  `dev` at each hourly cut (`docs/scrum.md` → Release). In a manual promotion,
+  `dev` at each eligible scheduled cut (`docs/scrum.md` → Release). In a manual promotion,
   land the last PRs back to back before opening the promotion PR.
 - Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
   sync, Actions pinning). Fix findings before promoting.
@@ -309,13 +309,16 @@ is how to recover from a bad one.
 
 ## 2. Promote dev → staging
 
-- **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every three hours at :17, day and night,
-  and arms auto-merge on it (staging only). Agents then do not open, edit or
-  merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
-  result; review that and do the signed-in checks. Setup, hold and recovery:
-  `docs/operations/staging-promotion-automation.md`. The steps below apply
-  only to a manual cut, which happens only when the owner asks, with the
+- **Automated.** With `PROMOTE_STAGING_ENABLED=true` and no hold,
+  `promote-staging.yml` creates or updates the `dev` to `staging` PR on eligible
+  scheduled runs and arms auto-merge for staging. The workflow owns that PR while
+  automation runs. `staging-smoke.yml` tests the deployed staging and comments the
+  result. Review it and do the signed-in checks. A hold stops new cuts through
+  the workflow. An existing PR with auto-merge armed can still merge. Dry runs
+  honor enablement and hold and report eligible cuts.
+  Dry, held and disabled runs skip the staging smoke gate. See the
+  [staging automation guide](staging-promotion-automation.md) for setup, hold and
+  recovery. The steps below apply only to an owner-requested manual cut with
   automation off or held.
 - When the owner asks for a manual cut, the Scrum Master opens or updates the
   promotion PR with a recap (`docs/scrum.md`). Agents never open or merge the
@@ -342,15 +345,18 @@ is how to recover from a bad one.
 
 ### The release gate: green journeys on the exact commit
 
-Production receives a commit only if the `Staging Smoke` run for it passed both
-the smoke and the journeys jobs (the end-to-end testing decision (#3077), owner decision 9 Dec 2026). Only the
-final `verify` job of that run adds `staging-journeys-verified-tree-<tree>`, so a red or
-aborted run leaves the tree unverified and `promote production` fails with "no
-staging-journeys-verified-tree digests". It never blocks the next hourly staging
-cut: the next tree is verified on its own run. Residual risk: the journeys test the
-commit staging serves (checked by the ready `release` field), not a recorded list of
-digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
-`promote staging` writes and lists them in its summary.
+Production requires the newest automatic `Staging Smoke` run for the release
+tree to pass, including its `Record staging-verified images` job. That job runs
+after smoke and journeys pass and adds `staging-journeys-verified-tree-<tree>`.
+A failed, aborted, or unfinished newer run blocks production even if the tree
+has a verified digest. Journeys check the commit staging serves using the ready `release` field.
+The verification job tags the digests in `staging-sha-<commit>` that staging
+promotion wrote and lists them in its summary.
+
+Before an actual cut, `promote-staging.yml` checks the newest completed automatic
+`Staging Smoke` run from `main`. If one exists, it must have succeeded. This also
+applies when someone dispatches the promotion workflow by hand. Both gates read
+automatic smoke runs. Re-run the original automatic smoke after recovering the failure.
 
 - **Journeys aborted** ("Aborted without testing" or "Staging changed during the
   run"): a deploy landed or staging was not serving that commit. Re-run on the
@@ -358,15 +364,11 @@ digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
   A re-run keeps the original commit and does not redeploy it. If a newer
   commit B was deployed meanwhile, the older run can never pass (and `verify`
   refuses a tree when a newer staging deploy started): use B's run instead.
-- **A journey failed:** a real failure rides the next cut (`docs/scrum.md`). A
-  green re-run of a flaky journey on the same commit verifies it; the flake
-  needs an issue.
-- **No override (owner decision, 9 Dec 2026):** a red staging night means fix and
-  re-run. A wrong journey is fixed on `dev` and rides the next cut. An override
-  workflow was left out on purpose: agents use the owner's GitHub login, so
-  nobody could independently approve it, and GitHub would create its environment
-  unprotected on the first dispatch. It is revisited when there is a second
-  trusted reviewer (a Later issue tracks it).
+- **A journey failed.** Fix it on `dev`. For a flake, file an issue and re-run the
+  automatic smoke on the same commit. The staging gate clears when that run succeeds.
+- **A repair needs a staging cut.** Once `dev` is green, only the owner can set
+  `PROMOTE_STAGING_SMOKE_GATE=off` for that repair cut and remove it afterwards.
+  The production gate still requires the automatic verification run to pass.
 
 #### Rollout: the transition release and the owner cutover
 
@@ -415,7 +417,7 @@ job and nothing writes the new tag. To let that release through:
 ## 3. Promote staging → main
 
 - `gh pr create --base main --head staging --title "chore: promote staging to main"`
-- The head is the moving `staging` branch, so an hourly cut can move an open
+- The head is the moving `staging` branch, so a scheduled cut can move an open
   promotion PR past the sha the owner approved. The agent puts the exact merge
   command in the PR body, and the owner merges with
   `gh pr merge <n> --merge --match-head-commit <approved sha>`, which refuses if
@@ -716,7 +718,8 @@ a settings change reaches browsers within a minute.
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
-| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`) while staging still serves it, or start a fresh run with `gh workflow run staging-smoke.yml -f sha=<staging commit>` (omit `sha` for the staging head; refused unless that commit is the newest green Staging Pipeline deploy, and production's gate still reads only the automatic runs), or use the run of the newer commit when one was deployed; when green its `verify` job tags the tree and `promote production` works. A real failure, or a wrong journey, is fixed on `dev` and rides the next cut: there is no override. |
+| Staging says `Promotion blocked` | The newest completed automatic staging smoke ended without success | Recover and re-run the original automatic smoke. When the fix needs a new cut, follow the owner-only repair procedure in section 2. |
+| Production refuses the staging tree | Staging has no verified digests for the tree, or its newest automatic smoke or verification job has yet to pass | Use the automatic `Staging Smoke` run for the candidate tree. Re-run it for the same commit while staging still serves it (`gh run rerun <run-id> --failed`). If staging moved, verify the new candidate through its own automatic run and get approval for its exact staging SHA. |
 
 ## Rollback / redeploy
 

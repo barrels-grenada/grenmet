@@ -9,7 +9,12 @@ import type {
   CleanerVisit,
 } from "@barrelsgd/api-client";
 import type { TodayData } from "@/lib/cleaner-api";
-import { grenadaDates, shiftHours, shiftIsOn } from "@/lib/cleaner-api";
+import {
+  grenadaDates,
+  shiftHours,
+  shiftIsOn,
+  shiftWindow,
+} from "@/lib/cleaner-api";
 import { labelAreaCode } from "@/lib/label";
 import type { PhotoTarget, ScanRef, WorkJobOf } from "@/lib/work-queue";
 
@@ -281,6 +286,25 @@ function areaState(
 /** The time an area's next round is due; an area without one comes last. */
 function dueTime(area: CleanerArea): number {
   return area.dueAt ? Date.parse(area.dueAt) : Number.POSITIVE_INFINITY;
+}
+
+/** Next shift window or due time that could change the loaded Today screen. */
+export function nextTodayChange(
+  shifts: readonly CleanerShift[],
+  now: Date
+): number | null {
+  const after = now.getTime();
+  let next = Number.POSITIVE_INFINITY;
+  for (const shift of shifts) {
+    const { closesAt, opensAt } = shiftWindow(shift);
+    // The closing instant itself still counts as on.
+    for (const time of [opensAt, closesAt + 1, ...shift.areas.map(dueTime)]) {
+      if (after < time && time < next) {
+        next = time;
+      }
+    }
+  }
+  return Number.isFinite(next) ? next : null;
 }
 
 function byDueTime(a: CleanerArea, b: CleanerArea): number {

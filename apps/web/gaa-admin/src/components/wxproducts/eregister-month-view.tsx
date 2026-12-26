@@ -423,7 +423,12 @@ function DayReview({
   );
 }
 
-export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
+export function MonthWorkbook(props: MonthViewProps) {
+  // A review's follow-up read belongs to the month that started it.
+  return <MonthWorkbookContent {...props} key={props.month} />;
+}
+
+function MonthWorkbookContent({ month, day, filters }: MonthViewProps) {
   const router = useRouter();
   const can = useEregisterCan();
   const [state, setState] = useState<LoadState>("loading");

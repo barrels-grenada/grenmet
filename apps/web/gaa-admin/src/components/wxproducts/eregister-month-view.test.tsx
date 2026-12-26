@@ -31,6 +31,7 @@ import { MonthWorkbook } from "./eregister-month-view";
 
 const DAY_14 = /^Wed 14 Oct/u;
 const NO_REVIEW_ANSWER = /not certain that the day was reviewed/u;
+const ONE_HOUR_RECORDED = /1 of 24 hours recorded/u;
 const REVIEW_NOTE = /note/iu;
 
 function observation(
@@ -211,6 +212,65 @@ describe("MonthWorkbook", () => {
       screen.getByRole("button", { name: "Review this day" })
     ).toBeEnabled();
   });
+
+  it.each(["succeeds", "fails"])(
+    "keeps January's rows when the December review refresh %s late",
+    async (outcome) => {
+      const december = observation({
+        id: "december",
+        observed_at: "2027-01-01T00:00:00Z",
+        updated_at: "2027-01-01T00:05:00Z",
+      });
+      const january = observation({
+        id: "january",
+        observed_at: "2027-01-01T04:00:00Z",
+        updated_at: "2027-01-01T04:05:00Z",
+      });
+      const decemberRefresh =
+        Promise.withResolvers<ReturnType<typeof listing>>();
+      mocks.list
+        .mockResolvedValueOnce(listing([december]))
+        .mockReturnValueOnce(decemberRefresh.promise)
+        .mockResolvedValue(listing([january]));
+      mocks.reviewDay.mockResolvedValue({
+        data: { reviewed: 1, skipped_already: 0, skipped_own: 0 },
+        response: new Response(null, { status: 200 }),
+      });
+      const view = render(
+        <MonthWorkbook day="2026-12-31" filters={NO_FILTERS} month="2026-12" />
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Review this day" })
+      );
+      await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+
+      view.rerender(
+        <MonthWorkbook day="2027-01-01" filters={NO_FILTERS} month="2027-01" />
+      );
+      await screen.findByText(ONE_HOUR_RECORDED);
+      await act(() => {
+        if (outcome === "succeeds") {
+          decemberRefresh.resolve(listing([december]));
+        } else {
+          decemberRefresh.reject(new TypeError("December listing unavailable"));
+        }
+      });
+
+      expect(screen.getByText(ONE_HOUR_RECORDED)).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Review this day" }));
+      await waitFor(() =>
+        expect(mocks.reviewDay).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            body: expect.objectContaining({
+              date: "2027-01-01",
+              seen: [{ id: "january", updated_at: january.updated_at }],
+            }),
+          })
+        )
+      );
+    }
+  );
 
   it("hides the day review without eregister.days.review", async () => {
     mocks.list.mockResolvedValue(listing([observation({})]));

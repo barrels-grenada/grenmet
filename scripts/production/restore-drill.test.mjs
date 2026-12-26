@@ -535,6 +535,13 @@ if os.environ.get("FAKE_CHECK_ALARM_HANDOFF") == "1":
             raise RuntimeError(f"{args[0]} {args[1]} started with alarm calls {alarms}, expected {expected}")
         return run(args, **options)
     drill.run = run_with_alarm_check
+if os.environ.get("FAKE_RESTORE_STDOUT_FAILURE") == "1":
+    class ClosedOutput:
+        def write(self, text):
+            raise BrokenPipeError("fixture closed stdout")
+        def flush(self):
+            pass
+    sys.stdout = ClosedOutput()
 sys.exit(drill.main(sys.argv[2:]))
 `;
 
@@ -651,6 +658,30 @@ const removedDatabase = (run) =>
 const fail = (message) => {
   throw new Error(message);
 };
+
+for (const [name, env, error] of [
+  ["step summary", { GITHUB_STEP_SUMMARY: "." }, "IsADirectoryError"],
+  ["stdout", { FAKE_RESTORE_STDOUT_FAILURE: "1" }, "BrokenPipeError"],
+]) {
+  test(`structured restore result survives a failing ${name}`, () => {
+    const run = drillRun({
+      environment: "staging",
+      env,
+      limits: {},
+      populate: (root) => writeCore(root, 0, { environment: "staging" }),
+    });
+    if (run.code !== 1 || !run.stderr.includes(error)) {
+      fail(run.stdout + run.stderr);
+    }
+    if (!(run.result.passed && removedDatabase(run))) {
+      fail("the completed restore and cleanup were not recorded");
+    }
+    const survivingSummary = name === "stdout" ? run.summary : run.stdout;
+    if (!survivingSummary.includes("Backup picked: newest")) {
+      fail("the available summary output was not written");
+    }
+  });
+}
 
 test("the default pick is still the newest backup", () => {
   const run = drillRun();

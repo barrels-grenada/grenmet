@@ -1819,21 +1819,25 @@ def drill(args):
     summary, passed = render_summary(
         environment, results, timings, args.max_seconds, problems, api_checks, backup
     )
-    print(summary)
-    target = os.environ.get("GITHUB_STEP_SUMMARY")
-    if target:
-        with open(target, "a") as output:
-            output.write(summary)
-    if args.result_file:
-        report = {
-            "passed": passed,
-            "backup": backup,
-            "timings": timings,
-            "databases": results,
-        }
-        if api_checks is not None:
-            report["api_checks"] = api_checks
-        Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
+    try:
+        try:
+            print(summary)
+        finally:
+            target = os.environ.get("GITHUB_STEP_SUMMARY")
+            if target:
+                with open(target, "a") as output:
+                    output.write(summary)
+    finally:
+        if args.result_file:
+            report = {
+                "passed": passed,
+                "backup": backup,
+                "timings": timings,
+                "databases": results,
+            }
+            if api_checks is not None:
+                report["api_checks"] = api_checks
+            Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
     return 0 if passed else 1
 
 

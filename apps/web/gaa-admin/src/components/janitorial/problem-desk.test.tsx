@@ -429,30 +429,58 @@ describe("marking a report as sorted", () => {
     expect(sent).toEqual({ note: null });
   });
 
-  it.each([
-    [
-      "the reason of the API",
-      () =>
-        HttpResponse.json(
-          { detail: "This problem is already resolved" },
-          { status: 409 }
-        ),
-      "This problem is already resolved",
-    ],
-    [
-      "that it was not saved without a connection",
-      () => HttpResponse.error(),
-      "The problem was not marked as sorted. Try again.",
-    ],
-  ])("shows %s and keeps the note", async (_case, answer, words) => {
-    server.use(http.post(SORT, answer));
+  it("refreshes the stale report after another supervisor sorts it", async () => {
+    const resolve = vi.fn(() =>
+      HttpResponse.json(
+        { detail: "This problem is already resolved" },
+        { status: 409 }
+      )
+    );
+    server.use(http.post(SORT, resolve));
+    const { show } = renderDesk(
+      { problems: [handledProblem], selectedId: handledProblem.id },
+      "Lyn Peters"
+    );
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "New washer fitted." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: MARK }));
+
+    expect(
+      await screen.findByText("This problem is already resolved")
+    ).toHaveAttribute("role", "alert");
+    expect(screen.getByLabelText(NOTE)).toHaveValue("New washer fitted.");
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
+
+    show({ problems: [], selectedId: handledProblem.id });
+    expect(
+      screen.queryByRole("region", { name: "Being handled, 1" })
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: MARK })).toBeNull();
+    expect(screen.queryByRole("button", { name: TAKE_OVER })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Look in Sorted" })
+    ).toHaveAttribute(
+      "href",
+      `/janitor/problems?status=resolved&problem=${handledProblem.id}`
+    );
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("shows that it was not saved without a connection and keeps the note", async () => {
+    server.use(http.post(SORT, () => HttpResponse.error()));
     renderDesk({ selectedId: openProblem.id });
     fireEvent.change(screen.getByLabelText(NOTE), {
       target: { value: "New washer fitted." },
     });
     fireEvent.click(screen.getByRole("button", { name: MARK }));
 
-    expect(await screen.findByText(words)).toHaveAttribute("role", "alert");
+    expect(
+      await screen.findByText(
+        "The problem was not marked as sorted. Try again."
+      )
+    ).toHaveAttribute("role", "alert");
     expect(screen.getByLabelText(NOTE)).toHaveValue("New washer fitted.");
     expect(screen.getByRole("button", { name: MARK })).toBeEnabled();
     expect(screen.getByRole("region", { name: "New, 2" })).toBeInTheDocument();

@@ -521,6 +521,20 @@ elif stop == "alarm":
             drill.signal.raise_signal(drill.signal.SIGALRM)
         return alarm(seconds)
     drill.signal.alarm = signal_when_disarming
+if os.environ.get("FAKE_CHECK_ALARM_HANDOFF") == "1":
+    alarms = []
+    drill.signal.alarm = alarms.append
+    run = drill.run
+    def run_with_alarm_check(args, **options):
+        expected = None
+        if args[0] in ("aws", "age"):
+            expected = [drill.DOWNLOAD_SECONDS]
+        elif args[:2] == ["docker", "run"] or (args[0] == "docker" and "pg_restore" in args):
+            expected = [drill.DOWNLOAD_SECONDS, 0, drill.RESTORE_SECONDS]
+        if expected is not None and alarms != expected:
+            raise RuntimeError(f"{args[0]} {args[1]} started with alarm calls {alarms}, expected {expected}")
+        return run(args, **options)
+    drill.run = run_with_alarm_check
 sys.exit(drill.main(sys.argv[2:]))
 `;
 
@@ -1136,10 +1150,22 @@ test("the time limit ends with the download", () => {
   const run = drillRun({
     aws: true,
     limits: { DOWNLOAD_SECONDS: 5 },
-    env: { FAKE_SLOW_RESTORE: "2" },
+    env: { FAKE_CHECK_ALARM_HANDOFF: "1" },
   });
-  if (run.code !== 0) {
-    fail(run.stdout + run.stderr);
+  const restores = run.argv.filter((args) =>
+    args.includes("pg_restore")
+  ).length;
+  const downloads = copied(run).filter((key) =>
+    key.endsWith(".dump.age")
+  ).length;
+  if (
+    run.code !== 0 ||
+    downloads !== DATABASES.length ||
+    restores !== DATABASES.length
+  ) {
+    fail(
+      `Downloaded ${downloads} and restored ${restores} of ${DATABASES.length} databases.\n${run.stdout}${run.stderr}`
+    );
   }
 });
 

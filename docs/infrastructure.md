@@ -93,7 +93,7 @@ Deployment requires FastAPI liveness and the health checks for every routed web 
 
 ### Workers web apps without a Docker service (hr, ops)
 
-HR and Ops are Cloudflare Workers only (ADR-0073); `deploy-hr-workers.yml` and `deploy-ops-workers.yml` deploy them, and nothing in the Compose deploy health-checks them. Check them from outside once the owner attaches the Worker domains (staging sits behind Cloudflare Access, so send the Access service-token headers):
+`deploy-hr-workers.yml` and `deploy-ops-workers.yml` deploy the HR and Ops Workers (ADR-0073). The 22 Dec 2026 runbooks record both staging domains attached behind Cloudflare Access. Check these services separately from the Compose stack. Use authorized Access service-token headers to check staging. For production, follow the verification step in the [HR](operations/hr-on-workers.md) and [Ops](operations/ops-on-workers.md) runbooks.
 
 | Service | Staging check | Production check | Expected |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ A timer on marcus100 runs the local checks (and, with a service token, the stagi
 
 ### Staging access and noindex on the Pages hosts
 
-`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+`bus`, `janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) use Cloudflare Pages. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ## Incident Triage
 

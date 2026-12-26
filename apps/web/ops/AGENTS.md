@@ -2,7 +2,7 @@
 
 Last verified against the code: 2026-12-21.
 
-Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Staging Worker `ops-web-staging` is live behind Access; production go-live planned 28 Dec 2026 (#4265, `docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
+Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Staging Worker `ops-web-staging` is live behind Access. Public launch awaits the Worker sign-in repair (#2653), signed-in staging verification and owner approval (#4265, `docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
 
 ## Boundary
 

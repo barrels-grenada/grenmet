@@ -39,12 +39,18 @@ JOBS = (
 
 
 def api_counted_jobs():
-    """Every job the worker counts: JOBS in the API's operational metrics."""
+    """Every job the API permits in its worker outcome counters."""
     path = daily_receipts.ROOT / "apps/api/fastapi/src/operational_metrics.py"
     # Read as text: the API needs a newer Python than the runner that tests this.
     source = path.read_text(encoding="utf-8")
-    block = re.search(r"^JOBS = frozenset\((.*?)^\)", source, re.MULTILINE | re.DOTALL)
-    return set(re.findall(r'"([^"]+)"', block[1]))
+    blocks = re.findall(
+        r"^(?:JOBS =|COUNTED_JOBS = JOBS \|) frozenset\((.*?)^\)",
+        source,
+        re.MULTILINE | re.DOTALL,
+    )
+    if len(blocks) != 2:
+        raise AssertionError("Expected baseline and additional worker counter names")
+    return set().union(*(ast.literal_eval(block.strip()) for block in blocks))
 
 
 def core_marker(environment="staging", age=timedelta(hours=3)):
@@ -584,7 +590,10 @@ class DailyReceiptTests(unittest.TestCase):
         )
 
     def test_a_failing_job_the_check_does_not_track_is_still_counted(self):
-        rows = JOBS + "expire_cap_alerts|completed\n280\nexpire_cap_alerts|failed\n7\n"
+        rows = (
+            JOBS
+            + "send_wis2_publications|completed\n280\nsend_wis2_publications|failed\n7\n"
+        )
         receipt, _runner, _fetch = self.collect(runner=FakeRunner(redis=rows))
         self.assertEqual(
             receipt["sources"]["worker-jobs"], {"complete": True, "failures": 2 + 7}

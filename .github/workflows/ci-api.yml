@@ -282,6 +282,14 @@ jobs:
         # job on that exact resolution.
         run: uv sync --frozen --package fast-back
 
+      - name: Restore the pinned IWXXM schemas
+        # Read only: .github/workflows/ci-shared-caches.yml saves them from dev and
+        # main. On a miss, the next step downloads them.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/fastapi/src/iwxxm/iwxxm_xsd/2025-2
+          key: iwxxm-schemas-${{ hashFiles('apps/api/fastapi/src/iwxxm/iwxxm_schema_manifest.json') }}
+
       - name: Fetch the pinned IWXXM schemas
         # Each file is checked against its committed SHA-256. In CI a missing schema
         # fails the IWXXM tests rather than skipping them (tests/iwxxm_support.py).

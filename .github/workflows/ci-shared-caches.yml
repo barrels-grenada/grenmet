@@ -1,5 +1,6 @@
-# The writer of the shared Playwright browser cache, and a standing writer of
-# the shared pnpm store (./.github/actions/setup-node). Saved from pushes to dev
+# The writer of the shared Playwright browser cache and of the pinned IWXXM
+# schemas, and a standing writer of the shared pnpm store
+# (./.github/actions/setup-node). Saved from pushes to dev
 # and main only: a pull request into dev reads dev's copy, and every ref can read
 # main's (the merge queue, staging and releases). Each push to either runs this,
 # which also brings back an evicted copy and picks up a new lockfile or
@@ -19,6 +20,10 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  PYTHON_VERSION: "3.14.7"
+  UV_CACHE_DIR: ~/.cache/uv
 
 jobs:
   warm:
@@ -58,3 +63,47 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browser-cache.outputs.cache-primary-key }}
+
+  warm-iwxxm:
+    name: Warm the IWXXM schemas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for the IWXXM schemas
+        id: iwxxm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/fastapi/src/iwxxm/iwxxm_xsd/2025-2
+          key: iwxxm-schemas-${{ hashFiles('apps/api/fastapi/src/iwxxm/iwxxm_schema_manifest.json') }}
+          lookup-only: true
+
+      - name: Set up Python
+        if: steps.iwxxm-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        if: steps.iwxxm-cache.outputs.cache-hit != 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-local-path: ~/.cache/uv
+
+      - name: Fetch the pinned IWXXM schemas
+        # Each file is checked against its committed SHA-256, here and again after
+        # every restore.
+        if: steps.iwxxm-cache.outputs.cache-hit != 'true'
+        working-directory: apps/api/fastapi
+        run: uv run --frozen --package fast-back python -m scripts.fetch_iwxxm_schemas
+
+      - name: Save the IWXXM schemas
+        if: steps.iwxxm-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/fastapi/src/iwxxm/iwxxm_xsd/2025-2
+          key: ${{ steps.iwxxm-cache.outputs.cache-primary-key }}

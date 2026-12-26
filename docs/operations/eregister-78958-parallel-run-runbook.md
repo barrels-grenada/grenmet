@@ -156,11 +156,25 @@ Pressing publish and email by hand and seeing both refused stays a step for a pe
 
 Run it in bash from `apps/api/fastapi`, from 00:30 UTC after the chosen day, with that day in
 place of the date. Run `uv sync --frozen --package fast-back` once before, so that nothing is
-installed while the account is in use. The command asks for the account and forgets it when it
-ends; leave the code empty for an account without an authenticator:
+installed while the account is in use. Use your own named staging account with an enrolled
+authenticator app. Enter a fresh six-digit code when prompted. `gms-lead` includes an elevated
+permission, so password-only sign-in cannot run the rehearsal when
+[privileged multi-factor authentication](privileged-mfa.md) is enforced.
 
 ```bash
-(read -rp "Email: " REHEARSAL_EMAIL; IFS= read -rsp "Password: " REHEARSAL_PASSWORD; echo; read -rp "Code: " REHEARSAL_CODE; export REHEARSAL_EMAIL REHEARSAL_PASSWORD REHEARSAL_CODE; uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29)
+(
+  read -rp "Email: " REHEARSAL_EMAIL || exit 2
+  IFS= read -rsp "Password: " REHEARSAL_PASSWORD || exit 2
+  echo
+  IFS= read -rsp "Authenticator code: " REHEARSAL_CODE || exit 2
+  echo
+  if [[ ! $REHEARSAL_CODE =~ ^[0-9]{6}$ ]]; then
+    echo "Enter a fresh six-digit code from your authenticator app." >&2
+    exit 2
+  fi
+  export REHEARSAL_EMAIL REHEARSAL_PASSWORD REHEARSAL_CODE
+  uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29
+)
 ```
 
 - **Sending has to be off on staging before the chosen day begins** (20:00 in Grenada the

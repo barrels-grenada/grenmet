@@ -104,9 +104,9 @@ could go out as a real report.
 
 ### 1.4 Alerts and checks
 
-- [ ] Feature flag `eregister-observation-alerts` created and enabled (section 4.3).
-      The owner decides whether it goes on at the start of the run (recommended, so a
-      missed hour is seen on day one) or at the cutover.
+- [ ] The owner records by 30 December whether to enable missing-hour alerts during the
+      parallel run or at cutover. Leave `eregister-observation-alerts` off through the
+      last sweep for the hour before the run (section 4.3).
 - [ ] The missing-hours page (`/wxproducts/hourly/missing`) answers for 78958 for a past
       day, for the person who will read it each day: it needs
       `eregister.missing_hours.read`, which only `gms-lead` holds.
@@ -213,7 +213,8 @@ Go means that the run was good. It does not turn sending on: that waits for the 
    (a data-entry difference is training, not a fault).
 4. No unreviewed `failed` send and no open incident for eRegister (`incident-runbook.md`).
 5. Observers and the reviewers say they are ready; the GMS lead agrees.
-6. The success metric of the flag holds: every 78958 hour recorded in eRegister for 7 days.
+6. Every 78958 hour was recorded in eRegister for 7 days, the flag's success metric.
+   Use the daily missing-hours log as the evidence if the flag stayed off.
 
 No-go: extend the run another week (decide again the following Monday) or stop
 (section 6). The paper register, the Excel sheet and the present routes go on in both cases.
@@ -221,13 +222,18 @@ No-go: extend the run another week (decide again the following Monday) or stop
 ### 4.3 The missing-hour alert
 
 `eregister-observation-alerts` gates the hourly "Observation missing" sweep
-(`src/eregister/gms_sweeps.py`, run by `run_notification_sweeps`). Create it through
-`POST /api/v1/feature-flags/admin`: enabled, audience `everyone: true`,
+(`src/eregister/gms_sweeps.py`, run by `run_gms_notification_sweeps` every five minutes).
+Create it through `POST /api/v1/feature-flags/admin`: audience `everyone: true`,
 environments empty or including production, and a non-blank success metric (outside
 local the API refuses to enable a flag without one). An organisation, user or
 percentage audience leaves the alert silently off, because the sweep evaluates the
-flag with no subject. The worker picks it up within 30 seconds. Switch off with
-`PATCH .../{flag_id}`.
+flag with no subject. The owner may create it disabled in advance.
+
+Keep it disabled through the 00:10 UTC sweep on 1 January (20:10 Grenada on
+31 December). That sweep still checks the 23:00 UTC observation on 31 December,
+before the run. The 00:00 UTC trial observation first becomes eligible at 00:15 UTC
+(20:15 Grenada). If the owner chooses alerts during the run, enable the flag at or
+after 00:15 UTC and verify the next sweep. Enable or disable it with `PATCH .../{flag_id}`.
 
 ## 5. Routes and jobs this plan uses (all on `dev`)
 

@@ -115,7 +115,7 @@ key: if the platform runtime has no account with it, the GMS lead saves the expo
 | 1 | Confirm the present routes of 78958 (top of this page) | Before the run |
 | 2 | Make sure that sending is off for 78958 before the first hour; the evidence is kept privately (steps 1 and 2 below) | Before 20:00 on 31 December, better days earlier |
 | 3 | Confirm that a GMS lead does checks 2 and 4 (QC flags), asks the question of check 7 and hands over the Excel sheet (check 5) every day of the run (section 1) | 30 December |
-| 4 | Decide whether the missing-hour alert is on from the first hour (recommended), and create its flag (plan, section 4.3) | 30 December |
+| 4 | Decide whether to enable missing-hour alerts during the run or at cutover. If preparing the flag early, create it disabled (plan, section 4.3). | 30 December |
 | 5 | The settings for sending (plan, section 1.2) | They belong to the plan for the change: nobody touches them for the run |
 
 The plan's section 1 is ticked, except section 1.2, which belongs to the plan for the change.
@@ -283,8 +283,11 @@ issue. **Checks 1 to 3 and check 7 go on every day after
       and rerun, do not skip the day.
       Whatever the status, also read the lines marked "not counted": a rule let that value
       pass and names itself there. Raise any that looks wrong with the GMS lead.
-6. **Platform health.** The platform runtime confirms the API answers, the worker is
-   running and the flag sweep `eregister-observation-alerts` fired for any missing hour.
+6. **Platform health.** The platform runtime confirms the API answers and the worker is
+   running. If `eregister-observation-alerts` is enabled, confirm the
+   `run_gms_notification_sweeps` job reports any missing scheduled manual observation
+   after its 15-minute grace period. Otherwise record that alerts are off and use
+   check 2 to track missing hours.
 7. **Every email report went out.** eRegister cannot see the EDIS email, so once a day the GMS lead asks
    the EDIS sender one question: **"Did the report of every hour of the UTC day go out?"** That is up to
    and with the 19:00 hour in Grenada. The sender looks through the sent messages for all 24 hours, not
@@ -327,7 +330,7 @@ section 4.2 in checkable form):
 | --- | --- | --- |
 | 1 | All 17 UTC days of the run (1 to 17 January) with checks 1 to 4 passed, or every exception explained, fixed and not repeated | Daily log |
 | 2 | Comparison: every difference explained; none traced to an eRegister fault; data-entry differences fall week on week | Differences reports |
-| 3 | Every hour of the 17 days accepted in eRegister: each of the 408 hours has `observation_state: accepted` in `missing-hours` (a `recorded` status alone is not enough, it includes draft and qc_pending), and the alert-flag success metric holds (all hours recorded for 7 days) | `missing-hours` daily log, flag metric |
+| 3 | Every hour of the 17 days accepted in eRegister: each of the 408 hours has `observation_state: accepted` in `missing-hours` (a `recorded` status alone is not enough, it includes draft and qc_pending), and the alert-flag success metric holds (all hours recorded for 7 days) | `missing-hours` daily log, plus the flag metric if the flag was on |
 | 4 | `qms-metrics` `archive_completeness` includes all 408 hours of 1 to 17 January UTC (hours with an accepted or historical SYNOP in the register). Judge delivery timeliness after the change, by its own plan | Dated QMS readings in section 3 |
 | 5 | No open incident for eRegister, no unresolved QC flag that points to a fault | `incident-runbook.md`, `qc-flags` |
 | 6 | Earlier draft, see the note at the start of section 5: not asked for on 18 January. The preconditions for sending (wis2box up, recipients set, monitoring configured) are ready before sending goes on | The plan for the change |

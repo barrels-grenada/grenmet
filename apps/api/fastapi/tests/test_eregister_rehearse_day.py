@@ -240,7 +240,7 @@ async def test_it_refuses_while_sending_is_on(
     assert await _rows() == []
 
 
-async def test_it_refuses_a_day_on_which_sending_was_still_on(
+async def test_it_refuses_a_day_with_fewer_than_24_sending_off_hours(
     staff: User,
     staging: tuple[httpx.AsyncClient, list[str]],
     db_async: AsyncSession,
@@ -252,7 +252,9 @@ async def test_it_refuses_a_day_on_which_sending_was_still_on(
     await _switch(db_async, enabled=False, at=noon)
     said: list[str] = []
     assert await rehearsal.run(client, day, _account(staff), said.append) == 2
-    assert said[0].startswith(f"REFUSED  Sending was not off for the whole of {day}")
+    assert said[0].startswith(
+        f"REFUSED  The delivery figures for {day} do not show 24 sending_off hours"
+    )
     assert await _rows() == []
 
 

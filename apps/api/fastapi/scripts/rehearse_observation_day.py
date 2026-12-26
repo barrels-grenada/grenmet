@@ -7,11 +7,12 @@ one line that starts with PASS or FAIL.
 
     uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29
 
-It only talks to the staging API: the address is fixed here and is not an option. Before
-it writes anything it refuses to start unless sending is off for the station, was off for
-the whole of that day, and the day holds no hour of any kind. It never switches sending,
-never sends and never deletes: the hours stay in staging's register, so each rehearsal
-needs a day of its own.
+It only talks to the staging API: the address is fixed here and is not an option. The
+switch holder confirms sending stayed off from before the chosen day and keeps it off
+through the rehearsal. Before it writes, the script checks the current off state,
+24 delivery hours classified as sending_off, and an empty day. Delivery figures alone
+cannot establish continuous switch history. The script never switches sending, sends
+or deletes: the hours stay in staging's register, so each rehearsal needs its own day.
 
 The account comes from the environment only: ``REHEARSAL_EMAIL``, ``REHEARSAL_PASSWORD``
 and, when the account signs in with a code, ``REHEARSAL_CODE``. It needs the roles
@@ -218,8 +219,8 @@ class Rehearsal:
             )
         if (await self.deliveries()).get("sending_off") != len(HOURS):
             raise Refused(
-                f"Sending was not off for the whole of {self.day}, so check 3 could not "
-                "pass. Choose a day after it was turned off."
+                f"The delivery figures for {self.day} do not show 24 sending_off hours, "
+                "so check 3 could not pass. Choose a day when sending stayed off."
             )
         await self.missing_hours()
         if await self.export():

@@ -368,6 +368,7 @@ def parameter_errors(values: dict[str, str]) -> list[str]:
 
 
 _ABOVE_GREEN_NOTICES = ("Watch", "Warning")
+_DEFINITION_EXAMPLE = re.compile(r"\bfor\s+example\s*,", re.IGNORECASE)
 
 
 def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
@@ -466,18 +467,24 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
             not system.name.strip() for system in body.guidance.systems
         ):
             errors.append("Name every meteorological system before publishing")
-        # Placeholder wording is looked for in short typed fields only: not in
-        # the captured advisories snapshot, and (Climate Bulletin) not in its
-        # long free-text fields, where "for example" is ordinary prose.
-        long_text = (
-            {r.key for r in rules if r.type == "textarea"}
-            if hook and hook.prose_may_say_example
-            else set()
-        )
+        # Captured advisories and Climate Bulletin prose may contain examples.
+        excluded = {"advisories"}
+        if hook and hook.prose_may_say_example:
+            excluded.update(r.key for r in rules if r.type == "textarea")
+        if kind in ISSUE_HOURS:
+            # Ignore only the explanatory phrase in Word of the day. Still
+            # catch an example draft marker elsewhere in the same definition.
+            excluded.add("definition")
+            definition = _DEFINITION_EXAMPLE.sub(" ", values.get("definition", ""))
+            if "example" in definition.lower():
+                errors.append(
+                    "Word of the day: Meaning contains example draft wording. "
+                    "Replace it before publishing."
+                )
         if any(
             "example" in value.lower()
             for key, value in values.items()
-            if key != "advisories" and key not in long_text
+            if key not in excluded
         ):
             errors.append("Replace example draft wording before publishing")
         if not body.reviewed:

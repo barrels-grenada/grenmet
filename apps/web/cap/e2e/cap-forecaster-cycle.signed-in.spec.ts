@@ -151,9 +151,23 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
     await expect(
       desk.getByText("Self-approved — review pending").first()
     ).toBeVisible();
+    const delivery = desk.getByRole("region", { name: "Delivery by channel" });
     await expect(
-      desk.getByText("On the website, marked as a drill")
+      delivery.getByText("On the website, marked as a drill")
     ).toBeVisible();
+    for (const channel of [
+      "Email",
+      "Browser push",
+      "Webhooks",
+      "Social image",
+    ]) {
+      const row = delivery.getByRole("row").filter({
+        has: desk.getByRole("rowheader", { name: channel, exact: true }),
+      });
+      await expect(
+        row.getByRole("cell", { name: "Not sent", exact: true })
+      ).toBeVisible();
+    }
 
     // The public feed carries Actual only, so a published Exercise is not in it.
     const feed = await request.get(`${API_ORIGIN}/api/cap/latest-active`);
@@ -194,6 +208,21 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
       expect(bottom).toBeLessThanOrEqual(top);
     }).toPass({ timeout: 5000 });
     await duplicate.click({ trial: true });
+
+    await expect(desk.getByText("Cancelled by", { exact: true })).toBeVisible();
+    await desk.getByRole("definition").getByRole("link").click();
+    await expect(
+      desk.getByText("Exercise · Cancel · Public", { exact: true })
+    ).toBeVisible();
+    await expect(
+      desk.getByText("Exercise ended", { exact: true })
+    ).toBeVisible();
+    await expect(desk.getByText("Replaces", { exact: true })).toBeVisible();
+    await expect(
+      desk
+        .getByRole("definition")
+        .and(desk.getByText(draft.identifier, { exact: true }))
+    ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     // A failed step must not leave a published Exercise behind.

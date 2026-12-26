@@ -14,7 +14,7 @@ export async function noticeClient() {
   const client = createClient({
     baseURL: getAuthApiBaseUrl(),
     headers: { Authorization: `Bearer ${token}` },
-    options: { cache: "no-store", redirect: "error" },
+    options: { cache: "no-store", redirect: "manual" },
   });
   client.interceptors.request.use((request) => ({
     ...request,

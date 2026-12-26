@@ -659,7 +659,8 @@ export function ERegisterWorkbook({
             >
               This observation has {approval.warningCount}{" "}
               {approval.warningCount === 1 ? "note" : "notes"} (listed above).
-              Approving saves it and queues it for WIS2 and email.
+              Approving saves the observation. WIS2 and email require station
+              sending to be on.
             </SaveConfirm>
           )}
           {approval?.status === "approved" && (
@@ -683,7 +684,8 @@ export function ERegisterWorkbook({
           <SendStatus send={send} />
           {saveStatus === "saved" && approval?.status !== "approved" && (
             <p className="text-muted-foreground text-xs" role="status">
-              Draft saved. Approve it to send it to WIS2 and email.
+              Draft saved. Approve it to mark it as accepted. WIS2 and email
+              require station sending to be on.
             </p>
           )}
           {saveStatus === "unchanged" && approval?.status !== "approved" && (

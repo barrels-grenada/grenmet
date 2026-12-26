@@ -63,9 +63,17 @@ async function call<T>(
       cache: "no-store",
       headers,
       method: options.method ?? "GET",
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }
   );
+  if (response.status >= 300 && response.status < 400) {
+    void response.body?.cancel().catch(() => undefined);
+    throw new GuidanceApiError(
+      response.status,
+      `Request failed (${response.status})`
+    );
+  }
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try {

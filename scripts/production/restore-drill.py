@@ -309,20 +309,35 @@ def remove_container(name):
     return remove(["rm", "-f", "-v"], ["ps", "--all"], name)
 
 
+@contextmanager
+def cleanup_step(problems, action):
+    try:
+        yield
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        problems.append(f"{action}: {describe(error)}")
+
+
 def clean_up(work, postgres, api):
     """Remove all that the drill made. Returns the problems."""
     problems = []
-    try:
+    with cleanup_step(problems, "could not disarm the drill time limit"):
         signal.alarm(0)
-    finally:
-        # The decrypted dumps before anything that waits for Docker.
+    # The decrypted dumps before anything that waits for Docker.
+    with cleanup_step(problems, "could not remove the downloaded dumps"):
         shutil.rmtree(work, ignore_errors=True)
-        if work.exists():
+        try:
+            work.stat()
+        except FileNotFoundError:
+            pass
+        else:
             problems.append(f"the downloaded dumps are still in {work}")
-        if api:
+    if api:
+        with cleanup_step(problems, "could not remove the API container"):
             problems += api.stop()
+    with cleanup_step(problems, "could not remove the database container"):
         problems += postgres.stop()
-        if api:
+    if api:
+        with cleanup_step(problems, "could not remove the drill network"):
             problems += api.remove_network()
     return problems
 
@@ -1626,7 +1641,8 @@ def drill_attempt(problems, work, postgres, api):
     ) as error:
         problems.append(f"drill stopped: {describe(error)}")
     finally:
-        problems += clean_up(work, postgres, api)
+        with cleanup_step(problems, "drill cleanup failed"):
+            problems += clean_up(work, postgres, api)
         stopped = True
 
 

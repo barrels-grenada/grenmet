@@ -521,6 +521,24 @@ elif stop == "alarm":
             drill.signal.raise_signal(drill.signal.SIGALRM)
         return alarm(seconds)
     drill.signal.alarm = signal_when_disarming
+if os.environ.get("FAKE_CLEANUP_ERRORS") == "1":
+    clean_up = drill.clean_up
+    drill.tempfile.tempdir = os.path.dirname(os.environ["FAKE_LOG"])
+    def cleanup_with_errors(work, postgres, api):
+        (work / "leftover.dump").write_text("fixture dump")
+        def fail_alarm(_):
+            raise OSError("fixture alarm disarm failed")
+        def fail_api_stop():
+            raise drill.subprocess.CalledProcessError(
+                17, ["docker", "fixture command argument"], stderr="fixture command output"
+            )
+        drill.signal.alarm = fail_alarm
+        api.stop = fail_api_stop
+        try:
+            return clean_up(work, postgres, api)
+        finally:
+            assert not work.exists(), "cleanup left the decrypted dumps behind"
+    drill.clean_up = cleanup_with_errors
 if os.environ.get("FAKE_CHECK_ALARM_HANDOFF") == "1":
     alarms = []
     drill.signal.alarm = alarms.append
@@ -1949,6 +1967,35 @@ test("a stop at cleanup still produces the failed report", () => {
     }
     if (Object.keys(run.result.databases).length !== DATABASES.length) {
       fail(`${point}: the report lost the restored database checks`);
+    }
+  }
+});
+
+test("cleanup exceptions produce a failed report and continue cleanup", () => {
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_CLEANUP_ERRORS: "1" },
+    limits: {},
+  });
+  if (
+    run.code !== 1 ||
+    run.result.passed !== false ||
+    Object.keys(run.result.databases).length !== DATABASES.length ||
+    !removedDatabase(run) ||
+    !removedNetwork(run) ||
+    run.stderr.includes("Traceback") ||
+    (run.stdout + run.stderr + run.summary).includes("fixture command")
+  ) {
+    fail(`${run.code} ${run.stdout}${run.stderr}`);
+  }
+  const expected = [
+    "## Restore drill: FAILED",
+    "fixture alarm disarm failed",
+    "docker exited with 17",
+  ];
+  for (const summary of [run.stdout, run.summary]) {
+    if (!expected.every((line) => summary.includes(line))) {
+      fail(summary);
     }
   }
 });

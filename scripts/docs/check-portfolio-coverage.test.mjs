@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -111,6 +117,40 @@ test("passes when all governed surfaces are classified", (t) => {
 
   const result = run(root);
 
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, successPattern);
+});
+
+test("keeps Git ignore rules when the Git file list is large", (t) => {
+  const root = createFixture();
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  write(root, ".gitignore", ".ruff_cache/\ntest-results/\n");
+  write(root, ".ruff_cache/ignored.txt");
+  write(root, "test-results/ignored.txt");
+  appendFileSync(
+    join(root, "docs/portfolio/repository-delivery-map.md"),
+    "\n`.gitignore`\n"
+  );
+
+  const git = (args, input) => {
+    const result = spawnSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      input,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+
+  git(["init", "-q"]);
+  const blob = git(["hash-object", "-w", "--stdin"], "");
+  const directory = `apps/web/example/${"nested/".repeat(65)}`;
+  const entries = Array.from(
+    { length: 3000 },
+    (_, number) => `100644 ${blob}\t${directory}${number}.ts\n`
+  ).join("");
+  git(["update-index", "--index-info"], entries);
+
+  const result = run(root);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, successPattern);
 });

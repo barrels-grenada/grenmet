@@ -2,7 +2,7 @@
 
 **Status:** Active guide  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-26
 
 What it is, where it runs, how to check it and roll it back for `apps/web/auth`, the
 sign-in hub every other Barrels app redirects to (ADR-0017). Code context:
@@ -10,10 +10,28 @@ sign-in hub every other Barrels app redirects to (ADR-0017). Code context:
 
 ## What it is
 
-`@barrelsgd/web-auth`, the only place a person signs in or creates an account (emailed
-six-digit code, Google, or password). It holds no domain logic: it calls FastAPI under
-`/api/v1/auth/`. Other apps get their own session through `/continue`. FastAPI also calls
-its `POST /api/email/render` endpoint to render email templates.
+`@barrelsgd/web-auth` signs people in and creates Barrels accounts. Its first screen
+offers an emailed six-digit code and Google. An existing password is available under
+**More ways to sign in → Sign in with a password**. An eligible account with a registered
+passkey can also sign in with it when the browser supports passkeys and the feature is enabled.
+Auth calls FastAPI under `/api/v1/auth/`. Other apps get their own session through `/continue`.
+FastAPI also calls `POST /api/email/render` to render email templates.
+
+## GMS Admin staff sign-in
+
+1. Open GMS Admin and use your own approved staff account. Check the name Auth shows.
+   If it shows someone else, choose **Use another account**.
+2. GMS Admin requires a sign-in within the last ten minutes when it establishes its app
+   session. If Auth asks you to sign in again, follow that prompt. If it opens the
+   password form and you use emailed codes, choose **Email me a code instead**.
+3. If prompted to **Set up two-step verification**, choose **Open account security**,
+   set up your authenticator, save your recovery codes and sign in again. If asked to
+   **Confirm your two-step sign-in**, use **Sign in again** with an authenticator or
+   recovery code. Eligible privileged staff who have a working passkey can confirm with
+   it when passkeys are enabled. Superusers use their authenticator or a recovery code.
+
+If you still cannot sign in or open the register, contact the GMS lead and follow the
+[existing reporting procedure](eregister-78958-parallel-run-runbook.md) while access is restored.
 
 ## Where it runs
 
@@ -26,7 +44,7 @@ DigitalOcean stack behind Traefik and Cloudflare: production `auth.barrels.gd`, 
 | --- | --- |
 | `GET https://auth.barrels.gd/api/health` | `{"status":"ok","service":"web-auth"}` (the deploy requires it) |
 | `GET https://api.barrels.gd/api/v1/utils/ready/` | `{"status":"ready"}`; auth cannot sign anyone in while this fails |
-| Open `https://auth.barrels.gd/` | The "Sign in or create an account" screen |
+| Open `https://auth.barrels.gd/` | A signed-out browser opens the sign-in page. An existing session may open Account or return to the requested app. |
 
 Use the staging host first when you are unsure. Health table: [ports](../ports.md#served-by-the-digitalocean-stack-traefik),
 liveness and readiness rules: [infrastructure](../infrastructure.md#health-checks).
@@ -51,5 +69,5 @@ production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).
 
 Do not roll back the API image to a release from before encrypted TOTP support without
-reading the warning in the incident runbook (Rollback). Signing out here signs the person
-out of every Barrels app.
+reading the warning in the incident runbook (Rollback). Use **Sign out of all apps** to
+end all sessions.

@@ -18,7 +18,7 @@ async function get(path: string): Promise<unknown> {
         Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
       },
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     }
   );

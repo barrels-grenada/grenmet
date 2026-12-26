@@ -46,7 +46,7 @@ export async function loadQmsMetrics(range: QmsRange = {}) {
         Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
       },
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     }
   );

@@ -209,22 +209,19 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
     }).toPass({ timeout: 5000 });
     await duplicate.click({ trial: true });
 
-    const cancelLink = desk
-      .getByText("Cancelled by", { exact: true })
-      .locator("..")
-      .getByRole("link");
-    await cancelLink.click();
+    await expect(desk.getByText("Cancelled by", { exact: true })).toBeVisible();
+    await desk.getByRole("definition").getByRole("link").click();
     await expect(
       desk.getByText("Exercise · Cancel · Public", { exact: true })
     ).toBeVisible();
     await expect(
       desk.getByText("Exercise ended", { exact: true })
     ).toBeVisible();
+    await expect(desk.getByText("Replaces", { exact: true })).toBeVisible();
     await expect(
       desk
-        .getByText("Replaces", { exact: true })
-        .locator("..")
-        .getByText(draft.identifier, { exact: true })
+        .getByRole("definition")
+        .and(desk.getByText(draft.identifier, { exact: true }))
     ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {

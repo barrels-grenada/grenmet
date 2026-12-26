@@ -287,6 +287,15 @@ class Rehearsal:
             if row is None or datetime.fromisoformat(row["observed_at"]) != at:
                 wrong.append(f"{at:%H} UTC is not in the export at its own time")
                 continue
+            if (row.get("station_id"), row.get("kind"), row.get("state")) != (
+                STATION,
+                "SYNOP",
+                "accepted",
+            ):
+                wrong.append(
+                    f"{at:%H} UTC is not an accepted SYNOP for station {STATION}"
+                )
+                continue
             wrong += [
                 f"{at:%H} UTC {name} is {row['fields'].get(name)}, recorded {value}"
                 for name, value in body.items()

@@ -546,6 +546,30 @@ async def test_a_day_with_a_filled_export_is_refused(day: date) -> None:
     assert fake.saves == 0
 
 
+@pytest.mark.parametrize(
+    ("field", "value"), [("station_id", "99999"), ("kind", "METAR"), ("state", "draft")]
+)
+async def test_the_export_must_hold_accepted_synop_hours_for_the_station(
+    day: date, field: str, value: str
+) -> None:
+    fake, said = FakeStaging(day), list[str]()
+
+    def wrong_export(state: FakeStaging) -> list[dict[str, Any]]:
+        rows = state.exported_hours()
+        if rows:
+            rows[0][field] = value
+        return rows
+
+    fake.answers["export"] = wrong_export
+    assert await fake.rehearse(said) == 1
+    assert (
+        "FAIL  Check 5, the export holds the 24 hours as recorded:"
+        " 00 UTC is not an accepted SYNOP for station 78958."
+    ) in said
+    assert "PASS  Check 2, all 24 hours are recorded and accepted." in said
+    assert fake.saves == 24
+
+
 async def test_a_client_that_follows_redirects_is_refused(day: date) -> None:
     fake, said = FakeStaging(day), list[str]()
     assert await fake.rehearse(said, follow_redirects=True) == 2

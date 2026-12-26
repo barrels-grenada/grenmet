@@ -146,6 +146,7 @@ after one, before anybody approves an hour.
 **A whole day on staging with one command.** It does the first half of step 3 for a full day:
 it records and approves 24 made-up hours for a past UTC day, as an observer does, and then does
 daily checks 1 to 3 and the export of check 5 (section 3), one line each: PASS or FAIL.
+Check 5 verifies that each saved hour is exported as an accepted SYNOP for station 78958.
 Pressing publish and email by hand and seeing both refused stays a step for a person.
 
 Run it in bash from `apps/api/fastapi`, from 00:30 UTC after the chosen day, with that day in

@@ -385,12 +385,11 @@ function journeyChecks({ sha, runs, jobsOf, gh, accepted, parked, today }) {
       smoke && jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
     if (!job)
       return [result(JOURNEYS_CHECK, false, "no Staging journeys job to read")];
-    const log = journeyStepLog(
-      gh(["run", "view", "--job", String(job.id), "--log"])
-    );
+    const log = gh(["run", "view", "--job", String(job.id), "--log"]);
+    const scopedLog = journeyStepLog(log);
     return [
-      checkJourneySkips(log, accepted(), today, smoke.url),
-      checkParked(log, parked, smoke.url),
+      checkJourneySkips(scopedLog, accepted(), today, smoke.url),
+      checkParked(scopedLog, parked, smoke.url),
     ];
   } catch (error) {
     return [

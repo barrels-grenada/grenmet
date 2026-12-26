@@ -58,6 +58,8 @@ export interface ApprovalController {
   /** Check, save and (after confirming any notes) approve. */
   start: () => void;
   status: "idle" | "confirming" | "working" | "approved" | "error";
+  /** The values on the screen are the ones the register holds approved. */
+  valuesApproved: boolean;
   /** How many notes the confirmation is about. */
   warningCount: number;
 }
@@ -465,7 +467,13 @@ export function ERegisterWorkbook({
             <div className="flex flex-wrap items-stretch gap-4">
               {REGISTER_SECTIONS.slice(0, 1).map(renderTable)}
               <SectionCard
-                action={<Badge variant="light-info">Draft · QC required</Badge>}
+                action={
+                  approval?.valuesApproved ? (
+                    <Badge variant="light-success">Approved</Badge>
+                  ) : (
+                    <Badge variant="light-info">Draft · QC required</Badge>
+                  )
+                }
                 className="w-fit max-w-full"
                 title="Observation"
               >

@@ -135,6 +135,7 @@ focuses the error message after a failed submission. The API checks the content.
 - The marine forecast fills the moon name from the Grenada day row and the next principal phase date from the first event on or after that day (`lib/wxproducts/almanac-fill.ts`).
 - **Weather ownership:** authored products and wxproducts migrations belong to FastAPI; do not introduce weather Drizzle writers or migrations.
 - **DB conventions:** keep separate domain databases (never merged). FastAPI owns every module's schema and migrations (e.g. `src/wxproducts/alembic.ini`, `src/wxwatch/alembic.ini`). gaa-admin has no ORM and no database access (no Drizzle). Types come from `@barrelsgd/api-client`.
+- **Worker readiness and weather reads (#2653):** FastAPI and imagery readiness, the dashboard products read, imagery metadata and the archive use manual redirects. Their existing status checks treat an upstream redirect as unavailable. The local Worker fixture checks all five reads with an invented session and the app's pinned Worker configuration.
 - **Fonts:** `Noto_Sans` is loaded in the root layout to back the `--brand-font-document`
   token (`font-document` Tailwind alias) used by HR print documents. Forecast,
   bulletin and outlook PDFs are rendered by FastAPI; the editor previews them in an iframe.

@@ -618,6 +618,8 @@ it("says so when approved but a send could not be queued", async () => {
   await waitFor(() => expect(screen.getByText(SEND_FAILED)).toBeTruthy());
 });
 
+const SENDING_REQUIREMENT = "WIS2 and email require station sending to be on.";
+
 it("asks the observer to confirm when the checks have notes, and waits", async () => {
   checked([
     {
@@ -635,6 +637,7 @@ it("asks the observer to confirm when the checks have notes, and waits", async (
 
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toMatch(ONE_NOTE);
+  expect(dialog.textContent).toContain(SENDING_REQUIREMENT);
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.accept).not.toHaveBeenCalled();
 
@@ -904,7 +907,8 @@ it("saves one correction as a draft only after confirmation", async () => {
   expect(question.textContent).toContain("waiting for a check");
   expect(mocks.correct).not.toHaveBeenCalled();
   clickButton(REPLACE);
-  await screen.findByText(DRAFT_SAVED);
+  const saved = await screen.findByText(DRAFT_SAVED);
+  expect(saved.textContent).toContain(SENDING_REQUIREMENT);
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
     path: { observation_id: SAVED.id },

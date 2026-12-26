@@ -497,11 +497,12 @@ function writeCore(
 }
 
 const WITH_LIMITS = `
-import importlib.util, json, os, sys
+import builtins, importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("drill", "scripts/production/restore-drill.py")
 drill = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(drill)
 vars(drill).update(json.loads(sys.argv[1]))
+drill.tempfile.tempdir = os.path.dirname(os.environ["FAKE_LOG"])
 stop = os.environ.get("FAKE_STOP_DURING_CLEANUP")
 if stop == "entry":
     clean_up = drill.clean_up
@@ -521,14 +522,46 @@ elif stop == "alarm":
             drill.signal.raise_signal(drill.signal.SIGALRM)
         return alarm(seconds)
     drill.signal.alarm = signal_when_disarming
-if os.environ.get("FAKE_CLEANUP_ERRORS") == "1":
+elif stop == "handoff":
+    # Deliver the signal as the drill calls out to begin cleanup, before
+    # the old context manager can resume past its yield.
+    def signal_at_handoff(frame, event, _):
+        if (
+            event == "call"
+            and frame.f_code.co_name in ("__exit__", "clean_up")
+            and frame.f_back is not None
+            and frame.f_back.f_code is drill.drill.__code__
+        ):
+            sys.setprofile(None)
+            drill.signal.raise_signal(drill.signal.SIGTERM)
+    sys.setprofile(signal_at_handoff)
+swallowed = os.environ.get("FAKE_SWALLOWED_STOP")
+if swallowed:
+    run_api_check = drill.run_api_check
+    def stop_during_api_check(*args):
+        result = run_api_check(*args)
+        try:
+            drill.signal.raise_signal(drill.signal.SIGTERM)
+        except RuntimeError:
+            pass  # Model a helper swallowing the first interruption.
+        if swallowed == "alarm":
+            drill.signal.raise_signal(drill.signal.SIGALRM)
+        return result
+    drill.run_api_check = stop_during_api_check
+cleanup_error = os.environ.get("FAKE_CLEANUP_ERRORS")
+if cleanup_error:
     clean_up = drill.clean_up
-    drill.tempfile.tempdir = os.path.dirname(os.environ["FAKE_LOG"])
     def cleanup_with_errors(work, postgres, api):
         (work / "leftover.dump").write_text("fixture dump")
         def fail_alarm(_):
             raise OSError("fixture alarm disarm failed")
         def fail_api_stop():
+            if cleanup_error == "timeout":
+                raise drill.subprocess.TimeoutExpired(
+                    ["docker", "fixture command argument"], 1, stderr="fixture command output"
+                )
+            if cleanup_error != "1":
+                raise getattr(builtins, cleanup_error)("fixture cleanup error")
             raise drill.subprocess.CalledProcessError(
                 17, ["docker", "fixture command argument"], stderr="fixture command output"
             )
@@ -633,6 +666,11 @@ function drillRun({
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line));
+    if (!existsSync(result)) {
+      fail(
+        `missing restore report (exit ${run.status})\n${run.stdout}${run.stderr}`
+      );
+    }
     return {
       code: run.status,
       stdout: run.stdout,
@@ -1997,6 +2035,69 @@ test("cleanup exceptions produce a failed report and continue cleanup", () => {
     if (!expected.every((line) => summary.includes(line))) {
       fail(summary);
     }
+  }
+});
+
+test("restore regression: cleanup catches malformed results and redacts timeouts", () => {
+  for (const [error, detail] of [
+    ["KeyError", "KeyError"],
+    ["TypeError", "TypeError"],
+    ["AttributeError", "AttributeError"],
+    ["timeout", "timed out"],
+  ]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_CLEANUP_ERRORS: error },
+      limits: {},
+    });
+    if (
+      run.code !== 1 ||
+      run.result.passed !== false ||
+      !removedDatabase(run) ||
+      !removedNetwork(run) ||
+      run.stderr.includes("Traceback") ||
+      (run.stdout + run.stderr + run.summary).includes("fixture command") ||
+      !run.summary.includes("could not remove the API container") ||
+      !run.summary.includes(detail)
+    ) {
+      fail(`${error}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+test("restore regression: a swallowed stop fails the report and the next alarm interrupts", () => {
+  for (const mode of ["alarm", "only"]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_SWALLOWED_STOP: mode },
+      limits: {},
+    });
+    if (
+      run.code !== 1 ||
+      run.result.passed !== false ||
+      (run.result.api_checks === undefined) !== (mode === "alarm") ||
+      !run.summary.includes("stopped by SIGTERM") ||
+      !(removedApi(run) && removedDatabase(run) && removedNetwork(run))
+    ) {
+      fail(`${mode}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+test("restore regression: a stop at the handoff to cleanup still writes a failed report", () => {
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_STOP_DURING_CLEANUP: "handoff" },
+    limits: {},
+  });
+  if (
+    run.code !== 1 ||
+    run.result.passed !== false ||
+    Object.keys(run.result.databases).length !== DATABASES.length ||
+    !run.summary.includes("stopped by SIGTERM") ||
+    !(removedApi(run) && removedDatabase(run) && removedNetwork(run))
+  ) {
+    fail(`${run.code} ${run.stdout}${run.stderr}`);
   }
 });
 

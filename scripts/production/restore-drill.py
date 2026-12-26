@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Timed restore drill (ADR-0021): rebuild every core database from an off-host
 backup in a throwaway PostgreSQL container and check it matches the code.
 
@@ -309,11 +310,22 @@ def remove_container(name):
     return remove(["rm", "-f", "-v"], ["ps", "--all"], name)
 
 
+DRILL_ERRORS = (
+    OSError,
+    ValueError,
+    KeyError,
+    AttributeError,
+    TypeError,
+    RuntimeError,
+    subprocess.SubprocessError,
+)
+
+
 @contextmanager
 def cleanup_step(problems, action):
     try:
         yield
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+    except DRILL_ERRORS as error:
         problems.append(f"{action}: {describe(error)}")
 
 
@@ -784,6 +796,8 @@ def describe(error):
     """A log-safe description: tool output and arguments can quote data or secrets."""
     if isinstance(error, subprocess.CalledProcessError):
         return f"{Path(str(error.cmd[0])).name} exited with {error.returncode}"
+    if isinstance(error, subprocess.TimeoutExpired):
+        return "command timed out"
     return f"{type(error).__name__}: {error}"
 
 
@@ -1608,44 +1622,6 @@ def run_api_check(api, postgres, main_database, timings, timeout):
     return checks, problems
 
 
-@contextmanager
-def drill_attempt(problems, work, postgres, api):
-    """Stop work on the first signal, and collect a late stop without interrupting cleanup."""
-    finishing = False
-    stopped = False
-
-    def stop(reason):
-        nonlocal stopped
-        if stopped:
-            return
-        stopped = True
-        error = StopNow(reason)
-        if not finishing:
-            raise error
-        problems.append(f"drill stopped: {describe(error)}")
-
-    try:
-        try:
-            yield stop
-        finally:
-            finishing = True
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        # A marker with the wrong JSON types: report it like any other bad marker.
-        AttributeError,
-        TypeError,
-        RuntimeError,
-        subprocess.SubprocessError,
-    ) as error:
-        problems.append(f"drill stopped: {describe(error)}")
-    finally:
-        with cleanup_step(problems, "drill cleanup failed"):
-            problems += clean_up(work, postgres, api)
-        stopped = True
-
-
 def drill(args):
     environment = args.environment
     heads = json.loads(Path(args.heads).read_text())
@@ -1668,7 +1644,21 @@ def drill(args):
     timings, results, problems = {}, {}, []
     backup = {"pick": args.pick}
     required = tuple(item for item in args.required.split(",") if item)
-    with drill_attempt(problems, work, postgres, api) as stop:
+    phase = "work"
+    stop_error = None
+    failure = None
+
+    def stop(reason):
+        nonlocal stop_error
+        if phase == "report":
+            return
+        error = StopNow(reason)
+        if stop_error is None:
+            stop_error = error
+        if phase == "work":
+            raise error
+
+    try:
         clean_up_when_stopped(stop)
         started = time.monotonic()
         start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup", stop)
@@ -1832,6 +1822,17 @@ def drill(args):
                     api, postgres, args.main_database, timings, args.api_timeout
                 )
                 problems += api_problems
+    except DRILL_ERRORS as error:
+        failure = error
+    finally:
+        phase = "cleanup"
+        with cleanup_step(problems, "drill cleanup failed"):
+            problems += clean_up(work, postgres, api)
+        phase = "report"
+    if stop_error is not None:
+        problems.append(f"drill stopped: {describe(stop_error)}")
+    if failure is not None and (stop_error is None or not isinstance(failure, StopNow)):
+        problems.append(f"drill stopped: {describe(failure)}")
     summary, passed = render_summary(
         environment, results, timings, args.max_seconds, problems, api_checks, backup
     )

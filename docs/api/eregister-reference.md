@@ -12,6 +12,7 @@ invariants and says which section to read. Paths without a folder are files in
 
 ## Encoders (#3003)
 
+- In FM 12 TAC, the keyed rainfall group `6RRRtR` goes in Section 3 for `iR=2` and in Section 1 for `iR=1` (WMO Code table 1819).
 - `encoders/` holds `encode`, `bufr`, `iwxxm` (the METAR/SPECI builder from the SYNOP workbook) and `bufr_template/`: pure, one-way. They take the workbook and decoded values and never import `rules`, `public`, `models`, SQLAlchemy or FastAPI (`tests/test_eregister_encoders_boundary.py`). `encodings.py` runs `rules.validate_synop` once (`decode_row`) and calls them; `code_tables.py` holds the code-table constants (re-exported by `rules` and `public`). The shared IWXXM document helpers, XSD and Schematron check, TAF encoder, aerodrome reference and the fetched XSD bundle are the platform module `src/iwxxm` (#4101, `src/iwxxm/AGENTS.md`); eregister imports it, never the reverse. `tests/test_eregister_encoder_golden.py` pins stored TAC, CSV, BUFR `record_sha256` and IWXXM XML.
 
 ## SYNOP register rules

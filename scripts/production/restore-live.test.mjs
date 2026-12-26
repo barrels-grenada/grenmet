@@ -44,6 +44,9 @@ const NOT_ONE_RUN = /not of one backup run: they are 45 minutes apart/u;
 const NOT_OURS = /was not made by this script/u;
 const NO_CHECKED_COPY = /no copy that passed its checks/u;
 const NEEDS_CONSENT = /run back with --accept-data-loss\. Nothing was changed/u;
+const STOPPING_PHASE = /^phase=stopping$/mu;
+const STOPPED_PHASE = /^phase=stopped$/mu;
+const RESTORE_RUN_PATH = /^run=(.+)$/mu;
 const STOP_TIME = /^stop_time=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)$/mu;
 const MADE = /^ {2}wxwatch: made 2026-12-24 02:00:05 UTC$/mu;
 const NOT_COUNTED =
@@ -109,6 +112,7 @@ case "$args" in
   "exec "*"pg_restore -U "*)
     if [[ "$last" == "$TEST_RESTORE_FAILS" ]]; then echo "pg_restore: error: no space"; echo "COPY user, line 1: $TEST_ROW"; exit 1; fi ;;
   "start "*) [[ -z "$TEST_START_FAILS" ]] || exit 1 ;;
+  "stop --time 60 "*) [[ -z "$TEST_STOP_FAILS" ]] || exit 1 ;;
   "exec c-db "*pg_dumpall*) [[ -z "$TEST_ROLE_GONE" ]] || exit 0; printf 'CREATE ROLE app;\\nCREATE ROLE grenmet_monitor;\\nALTER ROLE grenmet_monitor WITH LOGIN PASSWORD %s;\\n' "'$TEST_SECRET'" ;;
   "exec -i "*"-d postgres")
     cat > "$state/input"
@@ -458,16 +462,42 @@ withWorld(
   }
 );
 
-withWorld("the time of the stop stays the first one", (place) => {
+withWorld("a completed stop keeps its cutoff even if repeated", (place) => {
   place.run("stop");
   const run = readdirSync(join(place.root, "work")).find((name) =>
     name.startsWith("live-restore-")
   );
   const file = join(place.root, "work", run, "stop-time");
   writeFileSync(file, "2026-12-24 01:02:03\n");
+  assert.equal(place.run("stop", [], { TEST_STOP_FAILS: "1" }).status, 1);
+  assert.match(place.marker(), STOPPED_PHASE);
   assert.equal(place.run("stop").status, 0);
   assert.ok(place.restore().stdout.includes("stop_time=2026-12-24 01:02:03"));
 });
+
+withWorld(
+  "an interrupted stop records its cutoff when it finishes",
+  (place) => {
+    assert.equal(place.run("stop", [], { TEST_STOP_FAILS: "1" }).status, 1);
+    assert.match(place.marker(), STOPPING_PHASE);
+    const run = place.marker().match(RESTORE_RUN_PATH)?.[1];
+    assert.ok(run);
+    const file = join(run, "stop-time");
+    const abandonedCutoff = "2026-12-24 01:02:03";
+    writeFileSync(file, `${abandonedCutoff}\n`);
+
+    const resumed = place.run("stop");
+    assert.equal(resumed.status, 0, resumed.stderr);
+    assert.match(place.marker(), STOPPED_PHASE);
+    const cutoff = readFileSync(file, "utf8").trim();
+    assert.notEqual(cutoff, abandonedCutoff);
+
+    const restored = place.restore();
+    assert.equal(restored.status, 0, restored.stderr);
+    assert.ok(restored.stdout.includes(`stop_time=${cutoff}`));
+    assert.ok(place.log().includes(`next_attempt_at <= '${cutoff}'`));
+  }
+);
 
 withWorld("a count that fails does not stop a good restore", (place) => {
   place.run("stop");

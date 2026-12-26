@@ -124,6 +124,7 @@ bash scripts/production/restore-live.sh stop --environment production --confirm 
 
 **Good:** `Stopped:` with the names of the services, among them `api` and `worker`, and
 `Deploys and backups are refused from now on.` The database itself keeps running, untouched.
+Step 4 uses the time the service stop first completed to count what might go out twice.
 
 **Not good, or stopped halfway:** run the same command again; it goes on where it was. `A deploy or
 a backup is running` means wait for it. To undo this step, use [back](#the-way-back).

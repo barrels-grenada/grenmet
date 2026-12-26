@@ -256,12 +256,14 @@ case "$step" in
       old_volume=$(volume_of "$db")
       [[ -n "$old_volume" ]] || fail "The db container has no data volume. Nothing was changed."
       run_dir=$(mktemp -d "$work_root/live-restore-$environment-$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")
-      # What falls due from here on is not sent by anybody, so it must still go out later.
-      date -u +'%Y-%m-%d %H:%M:%S' > "$run_dir/stop-time"
     fi
-    write_marker stopping
+    [[ "$phase" == stopped ]] || write_marker stopping
     stop_services
-    write_marker stopped
+    if [[ "$phase" == stopping ]]; then
+      # Workers can still send until the service stop succeeds.
+      date -u +'%Y-%m-%d %H:%M:%S' > "$run_dir/stop-time"
+      write_marker stopped
+    fi
     echo "The database still runs on $old_volume. Deploys and backups are refused from now on."
     echo "NEXT: restore. To undo this step: back." ;;
 

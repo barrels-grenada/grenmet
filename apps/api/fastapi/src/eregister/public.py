@@ -335,6 +335,9 @@ def decode(row: dict[str, Any]) -> PublicObservation:
     lowest = temperature(_value(workbook, "s3_min_temp"))
     temp = temperature(_value(workbook, "air_temp"))
     dew, relative_humidity = dew_point_and_humidity(_value(workbook, "dew_point"), temp)
+    stored_humidity = _code(_value(workbook, "relative_humidity"))
+    if stored_humidity is not None and stored_humidity <= MAX_PERCENT:
+        relative_humidity = stored_humidity
     calm, direction, speed_kt = wind(workbook)
     change = _code(_value(workbook, "pressure_change"))
     if change is not None and change > value_limits.PRESSURE_CHANGE_MAX_TENTHS:

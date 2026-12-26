@@ -82,6 +82,11 @@ def test_decode_workbook_into_public_units():
         ({"air_temp": "1034"}, "temperature_c", -3.4),  # sn 1 is negative
         ({"air_temp": "2254"}, "temperature_c", None),  # sign digit must be 0 or 1
         ({"dew_point": "0243", "air_temp": "0280"}, "relative_humidity", 80),
+        ({"relative_humidity": "0"}, "relative_humidity", 0),
+        ({"relative_humidity": "100"}, "relative_humidity", 100),
+        ({"relative_humidity": "101"}, "relative_humidity", 66),
+        ({"relative_humidity": "70.5"}, "relative_humidity", 66),
+        ({"relative_humidity": 70}, "relative_humidity", 66),
         ({"s3_rainfall_24h": "0123"}, "rain_24h_mm", 12.3),  # tenths, not mm
         ({"s3_rainfall_24h": "9999"}, "rain_24h_mm", 0.0),  # trace
         ({"precip_amount": "993"}, "rain_mm", 0.3),

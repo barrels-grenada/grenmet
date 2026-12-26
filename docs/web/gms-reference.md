@@ -149,8 +149,9 @@ src/app/
   (`components/with-alerts.tsx`) shows a warning at once and awaits the outlook
   only when no warning is in effect. `fetchGreenStatus` / `fetchGreenAlerts`
   (`lib/green-status.ts`) never reject; an unread or incomplete outlook is never
-  "No active alerts". The outlook call is cached per request; a short revalidate
-  is a possible later improvement.
+  "No active alerts". CAP must answer HTTP 200 to count as a complete feed.
+  Other responses put the alerts in the unavailable state. The outlook call is
+  cached per request; a short revalidate is a possible later improvement.
 - **Canonical and Open Graph:** root metadata (`lib/site-metadata.ts`) sets
   `alternates.canonical: "./"`, which Next resolves against each page's own
   path. Share titles for pages without their own `openGraph` use the site name.

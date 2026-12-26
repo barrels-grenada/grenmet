@@ -497,11 +497,102 @@ function writeCore(
 }
 
 const WITH_LIMITS = `
-import importlib.util, json, sys
+import builtins, importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("drill", "scripts/production/restore-drill.py")
 drill = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(drill)
 vars(drill).update(json.loads(sys.argv[1]))
+drill.tempfile.tempdir = os.path.dirname(os.environ["FAKE_LOG"])
+stop = os.environ.get("FAKE_STOP_DURING_CLEANUP")
+if stop == "entry":
+    clean_up = drill.clean_up
+    def signal_before_cleanup(*args):
+        drill.signal.raise_signal(drill.signal.SIGTERM)
+        return clean_up(*args)
+    drill.clean_up = signal_before_cleanup
+elif stop == "alarm":
+    alarm = drill.signal.alarm
+    armed = 0
+    def signal_when_disarming(seconds):
+        global armed
+        if seconds:
+            armed += 1
+        elif armed == 2:
+            armed += 1
+            drill.signal.raise_signal(drill.signal.SIGALRM)
+        return alarm(seconds)
+    drill.signal.alarm = signal_when_disarming
+elif stop == "handoff":
+    # Deliver the signal as the drill calls out to begin cleanup, before
+    # the old context manager can resume past its yield.
+    def signal_at_handoff(frame, event, _):
+        if (
+            event == "call"
+            and frame.f_code.co_name in ("__exit__", "clean_up")
+            and frame.f_back is not None
+            and frame.f_back.f_code is drill.drill.__code__
+        ):
+            sys.setprofile(None)
+            drill.signal.raise_signal(drill.signal.SIGTERM)
+    sys.setprofile(signal_at_handoff)
+swallowed = os.environ.get("FAKE_SWALLOWED_STOP")
+if swallowed:
+    run_api_check = drill.run_api_check
+    def stop_during_api_check(*args):
+        result = run_api_check(*args)
+        try:
+            drill.signal.raise_signal(drill.signal.SIGTERM)
+        except RuntimeError:
+            pass  # Model a helper swallowing the first interruption.
+        if swallowed == "alarm":
+            drill.signal.raise_signal(drill.signal.SIGALRM)
+        return result
+    drill.run_api_check = stop_during_api_check
+cleanup_error = os.environ.get("FAKE_CLEANUP_ERRORS")
+if cleanup_error:
+    clean_up = drill.clean_up
+    def cleanup_with_errors(work, postgres, api):
+        (work / "leftover.dump").write_text("fixture dump")
+        def fail_alarm(_):
+            raise OSError("fixture alarm disarm failed")
+        def fail_api_stop():
+            if cleanup_error == "timeout":
+                raise drill.subprocess.TimeoutExpired(
+                    ["docker", "fixture command argument"], 1, stderr="fixture command output"
+                )
+            if cleanup_error != "1":
+                raise getattr(builtins, cleanup_error)("fixture cleanup error")
+            raise drill.subprocess.CalledProcessError(
+                17, ["docker", "fixture command argument"], stderr="fixture command output"
+            )
+        drill.signal.alarm = fail_alarm
+        api.stop = fail_api_stop
+        try:
+            return clean_up(work, postgres, api)
+        finally:
+            assert not work.exists(), "cleanup left the decrypted dumps behind"
+    drill.clean_up = cleanup_with_errors
+if os.environ.get("FAKE_CHECK_ALARM_HANDOFF") == "1":
+    alarms = []
+    drill.signal.alarm = alarms.append
+    run = drill.run
+    def run_with_alarm_check(args, **options):
+        expected = None
+        if args[0] in ("aws", "age"):
+            expected = [drill.DOWNLOAD_SECONDS]
+        elif args[:2] == ["docker", "run"] or (args[0] == "docker" and "pg_restore" in args):
+            expected = [drill.DOWNLOAD_SECONDS, 0, drill.RESTORE_SECONDS]
+        if expected is not None and alarms != expected:
+            raise RuntimeError(f"{args[0]} {args[1]} started with alarm calls {alarms}, expected {expected}")
+        return run(args, **options)
+    drill.run = run_with_alarm_check
+if os.environ.get("FAKE_RESTORE_STDOUT_FAILURE") == "1":
+    class ClosedOutput:
+        def write(self, text):
+            raise BrokenPipeError("fixture closed stdout")
+        def flush(self):
+            pass
+    sys.stdout = ClosedOutput()
 sys.exit(drill.main(sys.argv[2:]))
 `;
 
@@ -535,6 +626,7 @@ function drillRun({
     populate(join(work, "bucket"));
     writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
     const result = join(work, "result.json");
+    const summary = join(work, "summary.md");
     const log = join(work, "docker.log");
     writeFileSync(log, "");
     const run = spawnSync(
@@ -565,7 +657,7 @@ function drillRun({
           DO_SPACES_BUCKET: "drill-bucket",
           DO_SPACES_ENDPOINT: "https://example.invalid",
           AWS_ACCESS_KEY_ID: "x",
-          GITHUB_STEP_SUMMARY: "",
+          GITHUB_STEP_SUMMARY: summary,
           ...env,
         },
       }
@@ -574,11 +666,17 @@ function drillRun({
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line));
+    if (!existsSync(result)) {
+      fail(
+        `missing restore report (exit ${run.status})\n${run.stdout}${run.stderr}`
+      );
+    }
     return {
       code: run.status,
       stdout: run.stdout,
       stderr: run.stderr,
       result: JSON.parse(readFileSync(result, "utf8")),
+      summary: existsSync(summary) ? readFileSync(summary, "utf8") : "",
       argv: lines.filter(([kind]) => kind === "argv").map(([, v]) => v),
       aws: readFileSync(awsLog, "utf8")
         .split("\n")
@@ -616,6 +714,30 @@ const removedDatabase = (run) =>
 const fail = (message) => {
   throw new Error(message);
 };
+
+for (const [name, env, error] of [
+  ["step summary", { GITHUB_STEP_SUMMARY: "." }, "IsADirectoryError"],
+  ["stdout", { FAKE_RESTORE_STDOUT_FAILURE: "1" }, "BrokenPipeError"],
+]) {
+  test(`structured restore result survives a failing ${name}`, () => {
+    const run = drillRun({
+      environment: "staging",
+      env,
+      limits: {},
+      populate: (root) => writeCore(root, 0, { environment: "staging" }),
+    });
+    if (run.code !== 1 || !run.stderr.includes(error)) {
+      fail(run.stdout + run.stderr);
+    }
+    if (!(run.result.passed && removedDatabase(run))) {
+      fail("the completed restore and cleanup were not recorded");
+    }
+    const survivingSummary = name === "stdout" ? run.summary : run.stdout;
+    if (!survivingSummary.includes("Backup picked: newest")) {
+      fail("the available summary output was not written");
+    }
+  });
+}
 
 test("the default pick is still the newest backup", () => {
   const run = drillRun();
@@ -1115,10 +1237,22 @@ test("the time limit ends with the download", () => {
   const run = drillRun({
     aws: true,
     limits: { DOWNLOAD_SECONDS: 5 },
-    env: { FAKE_SLOW_RESTORE: "2" },
+    env: { FAKE_CHECK_ALARM_HANDOFF: "1" },
   });
-  if (run.code !== 0) {
-    fail(run.stdout + run.stderr);
+  const restores = run.argv.filter((args) =>
+    args.includes("pg_restore")
+  ).length;
+  const downloads = copied(run).filter((key) =>
+    key.endsWith(".dump.age")
+  ).length;
+  if (
+    run.code !== 0 ||
+    downloads !== DATABASES.length ||
+    restores !== DATABASES.length
+  ) {
+    fail(
+      `Downloaded ${downloads} and restored ${restores} of ${DATABASES.length} databases.\n${run.stdout}${run.stderr}`
+    );
   }
 });
 
@@ -1845,6 +1979,128 @@ test("a drill that is told to stop still removes everything and says why", () =>
   }
 });
 
+test("a stop at cleanup still produces the failed report", () => {
+  for (const [point, reason] of [
+    ["entry", "stopped by SIGTERM"],
+    ["alarm", "Restoring and checking the databases took longer"],
+  ]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_STOP_DURING_CLEANUP: point },
+      limits: {},
+    });
+    if (!(removedApi(run) && removedDatabase(run) && removedNetwork(run))) {
+      fail(`${point}: cleanup left a resource behind`);
+    }
+    if (
+      run.code !== 1 ||
+      run.stderr.includes("Traceback") ||
+      run.result.passed !== false ||
+      !run.stdout.includes("## Restore drill: FAILED") ||
+      !run.stdout.includes(reason) ||
+      !run.summary.includes("## Restore drill: FAILED") ||
+      !run.summary.includes(reason)
+    ) {
+      fail(`${point}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+    if (Object.keys(run.result.databases).length !== DATABASES.length) {
+      fail(`${point}: the report lost the restored database checks`);
+    }
+  }
+});
+
+test("cleanup exceptions produce a failed report and continue cleanup", () => {
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_CLEANUP_ERRORS: "1" },
+    limits: {},
+  });
+  if (
+    run.code !== 1 ||
+    run.result.passed !== false ||
+    Object.keys(run.result.databases).length !== DATABASES.length ||
+    !removedDatabase(run) ||
+    !removedNetwork(run) ||
+    run.stderr.includes("Traceback") ||
+    (run.stdout + run.stderr + run.summary).includes("fixture command")
+  ) {
+    fail(`${run.code} ${run.stdout}${run.stderr}`);
+  }
+  const expected = [
+    "## Restore drill: FAILED",
+    "fixture alarm disarm failed",
+    "docker exited with 17",
+  ];
+  for (const summary of [run.stdout, run.summary]) {
+    if (!expected.every((line) => summary.includes(line))) {
+      fail(summary);
+    }
+  }
+});
+
+test("restore regression: cleanup catches malformed results and redacts timeouts", () => {
+  for (const [error, detail] of [
+    ["KeyError", "KeyError"],
+    ["TypeError", "TypeError"],
+    ["AttributeError", "AttributeError"],
+    ["timeout", "timed out"],
+  ]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_CLEANUP_ERRORS: error },
+      limits: {},
+    });
+    if (
+      run.code !== 1 ||
+      run.result.passed !== false ||
+      !removedDatabase(run) ||
+      !removedNetwork(run) ||
+      run.stderr.includes("Traceback") ||
+      (run.stdout + run.stderr + run.summary).includes("fixture command") ||
+      !run.summary.includes("could not remove the API container") ||
+      !run.summary.includes(detail)
+    ) {
+      fail(`${error}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+test("restore regression: a swallowed stop fails the report and the next alarm interrupts", () => {
+  for (const mode of ["alarm", "only"]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_SWALLOWED_STOP: mode },
+      limits: {},
+    });
+    if (
+      run.code !== 1 ||
+      run.result.passed !== false ||
+      (run.result.api_checks === undefined) !== (mode === "alarm") ||
+      !run.summary.includes("stopped by SIGTERM") ||
+      !(removedApi(run) && removedDatabase(run) && removedNetwork(run))
+    ) {
+      fail(`${mode}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+test("restore regression: a stop at the handoff to cleanup still writes a failed report", () => {
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_STOP_DURING_CLEANUP: "handoff" },
+    limits: {},
+  });
+  if (
+    run.code !== 1 ||
+    run.result.passed !== false ||
+    Object.keys(run.result.databases).length !== DATABASES.length ||
+    !run.summary.includes("stopped by SIGTERM") ||
+    !(removedApi(run) && removedDatabase(run) && removedNetwork(run))
+  ) {
+    fail(`${run.code} ${run.stdout}${run.stderr}`);
+  }
+});
+
 const NOT_REMOVED = [
   /restore-drill-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
   /restore-drill-api-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
@@ -1856,7 +2112,7 @@ test("nothing cuts the cleanup short once it has begun", () => {
 import sys, tempfile, types
 from pathlib import Path
 
-real, order = drill.signal.signal, []
+order = []
 def cleaned(work):
     def stop(name):
         def record():
@@ -1867,22 +2123,10 @@ def cleaned(work):
     postgres = types.SimpleNamespace(stop=stop("database"))
     return drill.clean_up(work, postgres, api)
 
-drill.signal.signal = lambda number, _: order.append(number)
 drill.signal.alarm = lambda _: order.append("limit off")
 said = cleaned(Path(tempfile.mkdtemp()))
-assert order == [*drill.STOP_SIGNALS, "limit off", "api", "database", "network"], order
+assert order == ["limit off", "api", "database", "network"], order
 assert said == ["api left", "database left", "network left"], said
-
-# A signal in the moment before they are ignored.
-def late(*_):
-    raise drill.StopNow("stopped by SIGTERM")
-drill.signal.signal, order[:] = late, []
-try:
-    cleaned(Path(tempfile.mkdtemp()))
-except drill.StopNow:
-    pass
-assert order == ["api", "database", "network"], order
-drill.signal.signal = real
 
 # Docker removes nothing and the terminal is gone.
 drill.CLEANUP_SECONDS = 0

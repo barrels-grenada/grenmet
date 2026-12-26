@@ -37,6 +37,7 @@ import sys
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
@@ -243,26 +244,30 @@ class StopNow(RuntimeError):
     """A time limit or a signal: nothing may come between this and the cleanup."""
 
 
-def start_time_limit(seconds, task):
+def _raise_stop(reason):
+    raise StopNow(reason)
+
+
+def start_time_limit(seconds, task, stop=_raise_stop):
     """Stop the drill if ``task`` is not done in time; ``signal.alarm(0)`` ends it."""
 
-    def stop(_signal, _frame):
-        raise StopNow(f"{task} took longer than {seconds // 60} minutes")
+    def expired(_signal, _frame):
+        stop(f"{task} took longer than {seconds // 60} minutes")
 
-    signal.signal(signal.SIGALRM, stop)
+    signal.signal(signal.SIGALRM, expired)
     signal.alarm(seconds)
 
 
-def clean_up_when_stopped():
+def clean_up_when_stopped(stop=_raise_stop):
     """A cancelled drill still cleans up: raise, instead of ending on the spot."""
 
-    def stop(number, _frame):
-        raise StopNow(f"stopped by {signal.Signals(number).name}")
+    def interrupted(number, _frame):
+        stop(f"stopped by {signal.Signals(number).name}")
 
     for number in STOP_SIGNALS:
         # `nohup` ignores SIGHUP, so that the drill outlives a closed terminal.
         if number != signal.SIGHUP or signal.getsignal(number) != signal.SIG_IGN:
-            signal.signal(number, stop)
+            signal.signal(number, interrupted)
 
 
 def remove(removal, listing, name):
@@ -305,23 +310,46 @@ def remove_container(name):
     return remove(["rm", "-f", "-v"], ["ps", "--all"], name)
 
 
+DRILL_ERRORS = (
+    OSError,
+    ValueError,
+    KeyError,
+    AttributeError,
+    TypeError,
+    RuntimeError,
+    subprocess.SubprocessError,
+)
+
+
+@contextmanager
+def cleanup_step(problems, action):
+    try:
+        yield
+    except DRILL_ERRORS as error:
+        problems.append(f"{action}: {describe(error)}")
+
+
 def clean_up(work, postgres, api):
     """Remove all that the drill made. Returns the problems."""
     problems = []
-    try:
-        # First, because a stop here would skip the cleanup. The time limit is one too.
-        for number in STOP_SIGNALS:
-            signal.signal(number, signal.SIG_IGN)
+    with cleanup_step(problems, "could not disarm the drill time limit"):
         signal.alarm(0)
-    finally:
-        # The decrypted dumps before anything that waits for Docker.
+    # The decrypted dumps before anything that waits for Docker.
+    with cleanup_step(problems, "could not remove the downloaded dumps"):
         shutil.rmtree(work, ignore_errors=True)
-        if work.exists():
+        try:
+            work.stat()
+        except FileNotFoundError:
+            pass
+        else:
             problems.append(f"the downloaded dumps are still in {work}")
-        if api:
+    if api:
+        with cleanup_step(problems, "could not remove the API container"):
             problems += api.stop()
+    with cleanup_step(problems, "could not remove the database container"):
         problems += postgres.stop()
-        if api:
+    if api:
+        with cleanup_step(problems, "could not remove the drill network"):
             problems += api.remove_network()
     return problems
 
@@ -768,6 +796,8 @@ def describe(error):
     """A log-safe description: tool output and arguments can quote data or secrets."""
     if isinstance(error, subprocess.CalledProcessError):
         return f"{Path(str(error.cmd[0])).name} exited with {error.returncode}"
+    if isinstance(error, subprocess.TimeoutExpired):
+        return "command timed out"
     return f"{type(error).__name__}: {error}"
 
 
@@ -1429,7 +1459,7 @@ class ApiUnderTest:
         try:
             if not self.running():
                 return f"{said} (container stopped: {self.why_it_stopped()})"
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):  # fmt: skip
             return said
         # The database has a limit of its own, so only for a command in this container.
         if getattr(error, "returncode", None) == 137 and self.name in error.cmd:
@@ -1614,10 +1644,24 @@ def drill(args):
     timings, results, problems = {}, {}, []
     backup = {"pick": args.pick}
     required = tuple(item for item in args.required.split(",") if item)
+    phase = "work"
+    stop_error = None
+    failure = None
+
+    def stop(reason):
+        nonlocal stop_error
+        if phase == "report":
+            return
+        error = StopNow(reason)
+        if stop_error is None:
+            stop_error = error
+        if phase == "work":
+            raise error
+
     try:
-        clean_up_when_stopped()
+        clean_up_when_stopped(stop)
         started = time.monotonic()
-        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup")
+        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup", stop)
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
@@ -1729,7 +1773,7 @@ def drill(args):
         timings["download"] = time.monotonic() - started
 
         started = time.monotonic()
-        start_time_limit(RESTORE_SECONDS, "Restoring and checking the databases")
+        start_time_limit(RESTORE_SECONDS, "Restoring and checking the databases", stop)
         if dumps:
             if api:
                 api.create_network()
@@ -1778,37 +1822,39 @@ def drill(args):
                     api, postgres, args.main_database, timings, args.api_timeout
                 )
                 problems += api_problems
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        # A marker with the wrong JSON types: report it like any other bad marker.
-        AttributeError,
-        TypeError,
-        RuntimeError,
-        subprocess.SubprocessError,
-    ) as error:
-        problems.append(f"drill stopped: {describe(error)}")
+    except DRILL_ERRORS as error:
+        failure = error
     finally:
-        problems += clean_up(work, postgres, api)
+        phase = "cleanup"
+        with cleanup_step(problems, "drill cleanup failed"):
+            problems += clean_up(work, postgres, api)
+        phase = "report"
+    if stop_error is not None:
+        problems.append(f"drill stopped: {describe(stop_error)}")
+    if failure is not None and (stop_error is None or not isinstance(failure, StopNow)):
+        problems.append(f"drill stopped: {describe(failure)}")
     summary, passed = render_summary(
         environment, results, timings, args.max_seconds, problems, api_checks, backup
     )
-    print(summary)
-    target = os.environ.get("GITHUB_STEP_SUMMARY")
-    if target:
-        with open(target, "a") as output:
-            output.write(summary)
-    if args.result_file:
-        report = {
-            "passed": passed,
-            "backup": backup,
-            "timings": timings,
-            "databases": results,
-        }
-        if api_checks is not None:
-            report["api_checks"] = api_checks
-        Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
+    try:
+        try:
+            print(summary)
+        finally:
+            target = os.environ.get("GITHUB_STEP_SUMMARY")
+            if target:
+                with open(target, "a") as output:
+                    output.write(summary)
+    finally:
+        if args.result_file:
+            report = {
+                "passed": passed,
+                "backup": backup,
+                "timings": timings,
+                "databases": results,
+            }
+            if api_checks is not None:
+                report["api_checks"] = api_checks
+            Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
     return 0 if passed else 1
 
 

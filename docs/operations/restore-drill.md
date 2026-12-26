@@ -2,7 +2,7 @@
 
 **Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs twice a month, the 1st (newest set) and the 15th (oldest kept set) (see Schedule below); the scheduled runs of 1 and 15 December 2026 succeeded; the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-26
 
 Proves that the latest off-host backups rebuild every core database and match the
 code, and once a month that the oldest backup set still kept restores too, so the whole
@@ -58,7 +58,8 @@ January drill should find only encrypted sets. After that, `ENCRYPTED_SINCE` and
 plaintext branch in `restore-drill.py` can be removed. With `--source-dir` the file's
 modification time counts as the upload time; `aws s3 cp` keeps it.
 
-To restore for real, or to run the full drill (owner, on a machine that holds the key):
+To restore for real, or to run the full drill (owner, on a machine that holds the key),
+see [manual bucket drills](#manual-bucket-drills) before using the bucket command below.
 
 ```bash
 # Decrypt one object (never leave the plaintext on a shared disk)
@@ -425,7 +426,20 @@ empty to check against the latest published release, and set `pick` to `oldest` 
 restore the oldest kept set. Use the reviewed core PostgreSQL
 image for `postgres_image` so versions match production.
 
-Locally, against a directory laid out like the bucket:
+### Manual bucket drills
+
+Use a machine approved to hold the restored data and get the owner's approval for the
+drill. Have Docker, Python and the AWS CLI available. Generate `heads.json` using the
+command below from a checkout of the exact release under test. Pass that file to the
+reviewed drill script with `--heads`.
+
+For direct bucket access, supply `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and
+`AWS_DEFAULT_REGION` for the selected backup store. Use the approved read-only Spaces
+credential in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The drill needs permission
+to list the bucket and read the backup objects. For a full decrypt-and-restore, follow
+the offline identity procedure above.
+
+For an existing local directory laid out like the bucket, pass `--source-dir` instead.
 
 ```bash
 scripts/agents/api-env.sh bash scripts/production/restore-drill-heads.sh > heads.json

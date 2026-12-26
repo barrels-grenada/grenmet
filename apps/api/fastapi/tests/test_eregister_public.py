@@ -86,6 +86,7 @@ def test_decode_workbook_into_public_units():
         ({"relative_humidity": "100"}, "relative_humidity", 100),
         ({"relative_humidity": "101"}, "relative_humidity", 66),
         ({"relative_humidity": "70.5"}, "relative_humidity", 66),
+        ({"relative_humidity": "0084"}, "relative_humidity", 66),
         ({"relative_humidity": 70}, "relative_humidity", 66),
         ({"s3_rainfall_24h": "0123"}, "rain_24h_mm", 12.3),  # tenths, not mm
         ({"s3_rainfall_24h": "9999"}, "rain_24h_mm", 0.0),  # trace

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-26
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -2136,10 +2136,10 @@ separate as-of column yet.
 | `GET /api/v1/hr/attendance/clock-punches/pending`             | `attendance.punches.approve` or `.reject` (named supervisor with a live assignment in the punch's organisation, or department scope) | Pending phone punches the caller may review; never their own |
 | `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve` | `attendance.punches.approve` (named supervisor with a live assignment in the punch's organisation, or department scope)              | Approve a punch; it then counts as attendance                |
 | `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject`  | `attendance.punches.reject` (named supervisor with a live assignment in the punch's organisation, or department scope)               | Reject a punch with a reason; it never counts                |
-| `GET /api/v1/hr/attendance/clock-sites`                       | `roster.manage` in the department scope                                                                                              | List a department's clock points (no tokens)                 |
-| `POST /api/v1/hr/attendance/clock-sites`                      | `roster.manage` in the department scope                                                                                              | Create a clock point; the token is returned once             |
-| `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate`     | `roster.manage` in the department scope                                                                                              | Replace the token; the old one stops working                 |
-| `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active`      | `roster.manage` in the department scope                                                                                              | Activate or deactivate a clock point                         |
+| `GET /api/v1/hr/attendance/clock-sites`                       | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | List a department's clock points (no tokens)                 |
+| `POST /api/v1/hr/attendance/clock-sites`                      | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | Create a clock point; the token is returned once             |
+| `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate`     | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | Replace the token; the old one stops working                 |
+| `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active`      | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | Activate or deactivate a clock point                         |
 
 `POST .../clock` takes an optional `idempotency_key` (8 to 100 characters), `device_time`
 and `location_accuracy_m` (#3309). A repeat of the same key by the same user answers the
@@ -2188,21 +2188,21 @@ come from the terminal import below and do not use this table.
 ### Terminal punch import
 
 ADR-0040, Decision 4: punches from the fingerprint and fob terminal count as
-attendance with no approval step. Every route needs `roster.manage` in the department
-scope. An upload accepts a ZKTeco ATTLOG text export (device user ID, then
+attendance with no approval step. Every route requires `roster.manage` and
+`attendance.terminals.manage` over the department. An upload accepts a ZKTeco ATTLOG text export (device user ID, then
 `YYYY-MM-DD HH:MM:SS`, then ignored columns) or a CSV with a `device_user_id,punched_at`
 header. Device times are Grenada local and stored as UTC. Only the device user ID and
 the punch time are stored, never biometric data. The terminal label is trimmed and
 lower-cased; the trimmed, lower-cased label is part of the dedupe key.
 
-| Endpoint                                                         | Permission                                                                            | Purpose                                                                                                                                                                      |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/hr/attendance/terminal-users`                       | `roster.manage` in the department scope                                               | List a department's device ID mappings                                                                                                                                       |
-| `POST /api/v1/hr/attendance/terminal-users`                      | `roster.manage` in the department scope and `timesheet.submit.proxy` for the employee | Map a device user ID to an employee of the department with a live employment (one ID per person, one person per ID)                                                          |
-| `DELETE /api/v1/hr/attendance/terminal-users/{terminal_user_id}` | `roster.manage` in the department scope                                               | Remove a mapping; a mapping outside the caller's scope answers 404, as a missing one does                                                                                    |
-| `POST /api/v1/hr/attendance/terminal-imports`                    | `roster.manage` in the department scope                                               | Upload an export (multipart `file`, `department_id`, `terminal` label). Returns counts per outcome for this upload and its attention rows (UNMAPPED, NO_SHIFT, REFUSED) only |
-| `GET /api/v1/hr/attendance/terminal-punches`                     | `roster.manage` in the department scope                                               | Punches needing HR attention (UNMAPPED, NO_SHIFT, REFUSED by default), filtered and paged in SQL                                                                             |
-| `POST /api/v1/hr/attendance/terminal-punches/reprocess`          | `roster.manage` in the department scope                                               | Decide again a department's UNMAPPED, NO_SHIFT, REFUSED and PENDING punches, oldest first, at most 1000 per call. `remaining` counts candidates beyond the cap               |
+| Endpoint                                                         | Permission                                                                                                              | Purpose                                                                                                                                                                      |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/hr/attendance/terminal-users`                       | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | List a department's device ID mappings                                                                                                                                       |
+| `POST /api/v1/hr/attendance/terminal-users`                      | `roster.manage` and `attendance.terminals.manage` in the department scope and `timesheet.submit.proxy` for the employee | Map a device user ID to an employee of the department with a live employment (one ID per person, one person per ID)                                                          |
+| `DELETE /api/v1/hr/attendance/terminal-users/{terminal_user_id}` | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Remove a mapping; a mapping outside the caller's scope answers 404, as a missing one does                                                                                    |
+| `POST /api/v1/hr/attendance/terminal-imports`                    | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Upload an export (multipart `file`, `department_id`, `terminal` label). Returns counts per outcome for this upload and its attention rows (UNMAPPED, NO_SHIFT, REFUSED) only |
+| `GET /api/v1/hr/attendance/terminal-punches`                     | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Punches needing HR attention (UNMAPPED, NO_SHIFT, REFUSED by default), filtered and paged in SQL                                                                             |
+| `POST /api/v1/hr/attendance/terminal-punches/reprocess`          | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Decide again a department's UNMAPPED, NO_SHIFT, REFUSED and PENDING punches, oldest first, at most 1000 per call. `remaining` counts candidates beyond the cap               |
 
 Proxy authority: every write (an arrival, a departure, a mapping) needs the HR actor to
 hold `timesheet.submit.proxy` and to pass `can_act_on_user` for the employee, including

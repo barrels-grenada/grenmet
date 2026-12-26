@@ -110,18 +110,16 @@ Rollback is `wrangler rollback` per Worker (runbooks: [HR](operations/hr-on-work
 
 ### Weather stack on marcus100
 
-SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (owner decision 15 Dec 2026, #4083). Both are running on staging (`surface.staging.barrels.gd`, `wis2box.staging.barrels.gd`), served from the marcus100 home server through the tunnel; the production names below are not live yet. Both bind loopback only and the tunnel connects locally. Run the local checks first, then the public ones; steps in [weather-marcus100](operations/weather-marcus100.md).
+SURFACE and local wis2box passed staging smoke checks on 16 December 2026. Both bind to loopback on marcus100 and use a Cloudflare Tunnel for staging. Run the local checks first, then the checks through the tunnel. Production acceptance requires a verified restore and observation handoff. [Weather runbook](operations/weather-marcus100.md) · [Staging receipt](https://github.com/barrels-grenada/grenmet/issues/4083#issuecomment-7754673796) · [Production acceptance #4265](https://github.com/barrels-grenada/grenmet/issues/4265)
 
-| Service | Local check | Public check | Expected |
+| Service | Local check | Staging check | Expected |
 | --- | --- | --- | --- |
-| SURFACE | `http://127.0.0.1:8081/health/ready/` (Host `surface.barrels.gd`) | `https://surface.barrels.gd/health/ready/` | `{"status":"ready"}`; sign-in required for data |
-| wis2box | `http://127.0.0.1:8082/oapi/collections` | `https://wis2box.barrels.gd/oapi/collections` | JSON collections list |
+| SURFACE | `http://127.0.0.1:8081/health/ready/` (Host set to the configured `SURFACE_HOST`) | `https://surface.staging.barrels.gd/health/ready/` | `{"status":"ready"}`; sign-in required for data |
+| wis2box | `http://127.0.0.1:8082/oapi/collections` | `https://wis2box.staging.barrels.gd/oapi/collections` | JSON collections list |
 | wis2box Elasticsearch | `docker inspect -f '{{.State.Health.Status}}' elasticsearch` | none | `healthy` |
 | Memory | `docker stats --no-stream` | none | every service under its cap (about 3.1 GiB in total) |
 
-Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are the running staging copies.
-
-A timer on marcus100 runs the local checks (and, with a service token, the staging names) every five minutes and alerts on the `factory-landed` issue after two failures in a row, and on recovery: `scripts/monitoring/weather_health.py`, install steps in [weather-marcus100](operations/weather-marcus100.md#scheduled-health-check-4083). Not installed until the owner runs them.
+Once the owner installs and enables the weather health timer, it checks local SURFACE, the wis2box API and Elasticsearch every five minutes. It can also check staging with a service token. It alerts on the `factory-landed` issue after two consecutive failures and again on recovery. [Timer setup](operations/weather-marcus100.md#scheduled-health-check-4083)
 
 ### Staging access and noindex on the Pages hosts
 

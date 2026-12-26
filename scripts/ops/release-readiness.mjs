@@ -42,7 +42,7 @@ const BLANKS = /[\s\p{Cc}]+/gu;
 const LOG_PREFIX =
   /^(?:[^\t]*\t[^\t]*\t)?\uFEFF?(?:\d{4}-\d{2}-\d{2}T[\d:.]+Z )?/u;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "gu");
-const SKIPPED_LINE = /^skipped \[[\w-]+\] (.+?)(?: \(retry #\d+\))?$/u;
+const JOURNEY_LINE = /^(ok|skipped) \[[\w-]+\] (.+?)(?: \(retry #\d+\))?$/u;
 const MISSING_HEADER = /^Journeys skipped for a missing secret: (\d+)$/u;
 const BLOCK_ITEM = "    - ";
 const COUNTS_LINE =
@@ -132,10 +132,20 @@ export function checkSmoke(sha, runs, jobsOf) {
   const name = "Staging Smoke (smoke + journeys) on this exact commit";
   const newest = newestSmokeRun(sha, runs);
   if (!newest) return result(name, false, "no Staging Smoke run for this sha");
-  const jobs = jobsOf(newest);
-  const bad = SMOKE_JOBS.filter(
-    (job) => jobs.find((item) => item.name === job)?.conclusion !== "success"
-  );
+  let bad;
+  try {
+    const jobs = jobsOf(newest);
+    bad = SMOKE_JOBS.filter(
+      (job) => jobs.find((item) => item.name === job)?.conclusion !== "success"
+    );
+  } catch (error) {
+    return result(
+      name,
+      false,
+      `could not read Staging Smoke jobs: ${oneLine(error?.message)}`,
+      newest.url
+    );
+  }
   const ok = newest.conclusion === "success" && bad.length === 0;
   let detail = "smoke, journeys and verify jobs passed";
   if (!ok)
@@ -181,9 +191,10 @@ function readLine(seen, line) {
     return;
   }
   seen.inBlock = false;
-  const skip = SKIPPED_LINE.exec(line);
+  const journey = JOURNEY_LINE.exec(line);
   const count = COUNTS_LINE.exec(line);
-  if (skip) seen.skipped.add(skip[1]);
+  if (journey?.[1] === "skipped") seen.skipped.add(journey[2]);
+  if (journey?.[1] === "ok") seen.passes.add(journey[2]);
   if (count) seen.counts.push(count.slice(1).map((n) => Number(n ?? 0)));
   if (line.startsWith(`${PARKED_WARNING}: `))
     seen.warned.add(line.slice(PARKED_WARNING.length + 2));
@@ -196,10 +207,11 @@ function readLine(seen, line) {
  * skip counts whatever its reason says. `complete` is false unless the report
  * finished and passed, the block adds up, and the skips read here are as many
  * as the reporter's one counts line says, so a line that cannot be read is
- * never dropped quietly.
+ * never dropped quietly. Named passes are informational.
  */
 export function parseJourneysLog(log) {
   const seen = {
+    passes: new Set(),
     skipped: new Set(),
     missing: new Set(),
     warned: new Set(),
@@ -210,7 +222,7 @@ export function parseJourneysLog(log) {
   };
   for (const raw of String(log ?? "").split("\n"))
     readLine(seen, raw.replace(ANSI, "").replace(LOG_PREFIX, "").trimEnd());
-  const { skipped, missing, warned, counts, passed, announced } = seen;
+  const { passes, skipped, missing, warned, counts, passed, announced } = seen;
   const journeys = new Set([...skipped, ...missing]);
   return {
     complete:
@@ -218,6 +230,9 @@ export function parseJourneysLog(log) {
       missing.size === announced &&
       countsAgree(counts, journeys, warned),
     ...(warned.size > 0 && { warned: [...warned] }),
+    passes: [...passes].filter(
+      (journey) => !(journeys.has(journey) || warned.has(journey))
+    ),
     skips: [...journeys].map((journey) => ({
       journey,
       missingAccount: missing.has(journey),
@@ -287,13 +302,24 @@ export function checkJourneySkips(log, accepted, today, link = "") {
     return fail(
       "accepted-journey-skips.json is invalid: each entry needs journey, issue and a real reviewBy date"
     );
-  const { complete, skips } = parseJourneysLog(log);
+  const { complete, passes, skips } = parseJourneysLog(log);
   if (!complete)
     return fail(
       "could not read a complete, passing journeys report in the Staging journeys log: the run must pass and its one counts line must match the skips listed (a run of a commit whose reporter prints no counts line reads this way)"
     );
+  const review = accepted
+    .filter(({ journey }) => passes.includes(journey))
+    .map(
+      ({ journey, issue }) =>
+        `- ${journey} (accepted but did not skip; review #${issue})`
+    );
   if (skips.length === 0)
-    return result(JOURNEYS_CHECK, true, "no journey skipped", link);
+    return result(
+      JOURNEYS_CHECK,
+      true,
+      ["no journey skipped", ...review].join("\n      "),
+      link
+    );
   const judged = skips.map((skip) => judgeSkip(skip, accepted, today));
   const blocked = judged.filter((item) => !item.ok).length;
   const head =
@@ -303,7 +329,7 @@ export function checkJourneySkips(log, accepted, today, link = "") {
   return result(
     JOURNEYS_CHECK,
     blocked === 0,
-    [head, ...judged.map((item) => item.line)].join("\n      "),
+    [head, ...judged.map((item) => item.line), ...review].join("\n      "),
     link
   );
 }
@@ -371,10 +397,31 @@ function oneLine(text) {
 function journeyChecks({ sha, runs, jobsOf, gh, accepted, parked, today }) {
   try {
     const smoke = newestSmokeRun(sha, runs);
-    const job =
-      smoke && jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
+    if (!smoke)
+      return [
+        result(JOURNEYS_CHECK, false, "no Staging Smoke run for this sha"),
+      ];
+    if (smoke.status !== "completed" || smoke.conclusion !== "success")
+      return [
+        result(
+          JOURNEYS_CHECK,
+          false,
+          `newest Staging Smoke run is ${smoke.status ?? "unknown"} (${smoke.conclusion ?? "no conclusion"})`,
+          smoke.url
+        ),
+      ];
+    const job = jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
     if (!job)
       return [result(JOURNEYS_CHECK, false, "no Staging journeys job to read")];
+    if (job.status !== "completed" || job.conclusion !== "success")
+      return [
+        result(
+          JOURNEYS_CHECK,
+          false,
+          `Staging journeys job is ${job.status ?? "unknown"} (${job.conclusion ?? "no conclusion"})`,
+          smoke.url
+        ),
+      ];
     const log = gh(["run", "view", "--job", String(job.id), "--log"]);
     return [
       checkJourneySkips(log, accepted(), today, smoke.url),

@@ -39,6 +39,10 @@ All four entries in `scripts/ops/accepted-journey-skips.json` have the review da
 hotfixes included, while any of those journeys still skips. The failing check is
 "No required journey skipped", with "review date 2027-01-31 passed".
 
+The readiness report reads the journey log and the skip list after the newest
+automatic Staging Smoke run for that exact commit and its Staging journeys job
+both finish successfully.
+
 | Journeys | Why they skip | What clears them |
 | --- | --- | --- |
 | Admin console: audit, people, sign-in (3) | The staging admin sign-in secrets are not set | The owner sets the secrets and the journeys pass, or the date is renewed |

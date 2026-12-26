@@ -612,6 +612,7 @@ async def _apply_submit(
         )
     target = transitions.next_state_after(None, set(plan.not_needed))
     transitions.move_budget_request(req, "submit", target=target)
+    req.revision += 1
     req.general_by_deputy = plan.by_deputy
     req.submitted_at = utc_now()
     await session.flush()

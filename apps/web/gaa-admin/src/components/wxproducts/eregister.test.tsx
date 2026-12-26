@@ -171,12 +171,19 @@ it.each([
     message: "METAR reports are shown to register staff only.",
   },
   { failure: "rejected request", status: null, message: METAR_UNAVAILABLE },
+  { failure: "non-register response", status: 200, message: METAR_UNAVAILABLE },
 ])(
   "preserves SYNOP and a genuinely empty SPECI tab after a METAR $failure",
   async ({ status, message }) => {
     const synop = { ...SAVED, raw_tac: "AAXX trial reading" };
     mocks.list.mockImplementation(({ query }) => {
       if (query.kind === "METAR") {
+        if (status === 200) {
+          return Promise.resolve({
+            data: "Service status page",
+            response: { status },
+          });
+        }
         return status === null
           ? Promise.reject(new TypeError("METAR request failed"))
           : Promise.resolve({

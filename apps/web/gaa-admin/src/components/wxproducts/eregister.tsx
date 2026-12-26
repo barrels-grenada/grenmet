@@ -236,7 +236,7 @@ async function readLatestObservations(kind: ReportKind): Promise<{
       query: { kind, station_id: STATION.number, limit: 24 },
       throwOnError: false,
     });
-    if (!error && data) {
+    if (!error && Array.isArray(data?.observations)) {
       return { observations: data.observations, state: "ready" };
     }
     return {
@@ -421,10 +421,13 @@ export function ERegister() {
     async function readAviation(kind: "METAR" | "SPECI") {
       const { observations, state } = await readLatestObservations(kind);
       if (!active) return;
-      setLiveAviation((current) => ({
-        ...current,
-        [kind]: { rows: toReportRows(observations), state },
-      }));
+      let report: ReportList;
+      try {
+        report = { rows: toReportRows(observations), state };
+      } catch {
+        report = { rows: [], state: "unavailable" };
+      }
+      setLiveAviation((current) => ({ ...current, [kind]: report }));
     }
     void readAviation("METAR");
     void readAviation("SPECI");

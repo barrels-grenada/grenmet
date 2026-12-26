@@ -138,7 +138,7 @@ focuses the error message after a failed submission. The API checks the content.
 - **Fonts:** `Noto_Sans` is loaded in the root layout to back the `--brand-font-document`
   token (`font-document` Tailwind alias) used by HR print documents. Forecast,
   bulletin and outlook PDFs are rendered by FastAPI; the editor previews them in an iframe.
-- **eRegister latest reports:** The SYNOP read determines the main register status. When it succeeds, each aviation tab shows the status of its own read. A tab says it has no records only after a successful empty response.
+- **eRegister latest reports:** The SYNOP read determines the main register status. When it succeeds, each aviation tab shows the status of its own read. A tab says it has no records only after a successful empty observation list. An unreadable response leaves that tab unavailable without removing the SYNOP list.
 - **TAF/METAR composer** (`/wxproducts/aviation`, no menu item: linked from the TAF page and the search dialog): Use the wxRegister-style data-entry and review layout; do not add a PDF preview to this working composer.
 - **Field widths match data:** size inputs to their data type (numbers/times narrow, selects to their longest option, only prose full width); never stretch every field to the column.
 - **NHC and Alerts:** `/wxproducts/nhc` is for NHC product collection and viewing only; keep authoring links/actions out of it. `/wxproducts/alerts` hosts outlook and existing hazard bulletin editors, including reviewed source selection. Old Bulletin/editor routes redirect there.

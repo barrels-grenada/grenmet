@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Timed restore drill (ADR-0021): rebuild every core database from an off-host
 backup in a throwaway PostgreSQL container and check it matches the code.
 
@@ -82,7 +81,7 @@ RESTORE_SECONDS = 30 * 60
 # Each container ends itself after this, even when the drill was killed.
 CONTAINER_SECONDS = RESTORE_SECONDS + 5 * 60
 CLEANUP_SECONDS = 60  # for each container or network
-STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
 # The drill holds a command's output in memory. The longest real one, the list of every
 # kept dump, is about 30 KB.
 MAX_OUTPUT_BYTES = 4 * MIB
@@ -1057,6 +1056,8 @@ class ThrowawayPostgres:
                 DATABASE_CPUS,
                 "--pids-limit",
                 DATABASE_PIDS,
+                "--ulimit",
+                "core=0:0",
                 "--security-opt",
                 "no-new-privileges",
                 # Nothing on the host's disk but a small log.
@@ -1343,6 +1344,8 @@ class ApiUnderTest:
             API_CPUS,
             "--pids-limit",
             API_PIDS,
+            "--ulimit",
+            "core=0:0",
             "--cap-drop",
             "ALL",
             "--security-opt",
@@ -1429,7 +1432,7 @@ class ApiUnderTest:
         try:
             if not self.running():
                 return f"{said} (container stopped: {self.why_it_stopped()})"
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):  # fmt: skip
             return said
         # The database has a limit of its own, so only for a command in this container.
         if getattr(error, "returncode", None) == 137 and self.name in error.cmd:

@@ -268,7 +268,12 @@ production host (2 CPUs, 3.8 GB of memory, of which the services use about 2.2 G
 | Data | 768 MB (`--tmpfs-size`) | Fills up before the memory does, so an oversized restore stops with a message instead of a killed process |
 | CPU | 1 | Leaves the other one to production |
 | Processes | 100 | A drill used 23 at most |
+| Core files | 0 bytes (`--ulimit core=0:0`) | Sets the soft and hard core-file limits for container processes |
 | Disk | none, but a log of at most 10 MB | The container is read-only; `/tmp` and the socket folder are 16 MB in memory each |
+
+The optional API container uses the same [Docker core-file limit](https://docs.docker.com/reference/cli/docker/container/run/).
+A host configured to pipe core dumps to a collector can still receive them. See
+[Linux core(5)](https://man7.org/linux/man-pages/man5/core.5.html).
 
 How the memory was worked out, on 22 December 2026: made-up dumps with the tables and row
 counts of the drill of 16 December (412 tables, 14,128 rows), restored the same way with no
@@ -305,6 +310,7 @@ really grew, then:
 
 At a limit the drill stops, cleans up and says which limit it was. The time limits are
 `DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
+`SIGQUIT` also requests an orderly stop through the usual cleanup and failure report.
 
 It also cleans up when it is told to stop: by a cancelled job, Ctrl+C, SIGTERM or a closed
 terminal. A cancelled job gives it only a few seconds. So the step after it in the workflow,

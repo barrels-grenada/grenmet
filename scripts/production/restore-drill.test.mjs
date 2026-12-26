@@ -1583,8 +1583,21 @@ const valuesOf = (command, flag) =>
 const MIB = { m: 1, g: 1024 };
 const inMib = (size) => Number(size.slice(0, -1)) * MIB[size.at(-1)];
 
+function assertCoreFileLimit(command, image) {
+  const core = valuesOf(command.slice(0, image), "--ulimit").filter((limit) =>
+    limit.startsWith("core=")
+  );
+  if (core.join(" ") !== "core=0:0") {
+    fail(`Expected core=0:0 before the image, got ${core.join(" ") || "none"}`);
+  }
+}
+
 test("the throwaway database is bounded: no network, memory, CPU, processes", () => {
   const start = databaseRun(drillRun());
+  assertCoreFileLimit(
+    start,
+    start.findIndex((arg) => arg.startsWith("postgres:18@"))
+  );
   if (JSON.stringify(valuesOf(start, "--network")) !== '["none"]') {
     fail(`network: ${valuesOf(start, "--network")}`);
   }
@@ -1674,6 +1687,7 @@ test("the API container is bounded, and ends itself as well", () => {
     fail("the API may fill the host's disk");
   }
   const image = start.indexOf("ghcr.io/x/y:production-sha-1");
+  assertCoreFileLimit(start, image);
   const [kill, seconds, ...command] = start.slice(image + 1);
   if (
     valuesOf(start.slice(0, image), "--entrypoint")[0] !== "timeout" ||
@@ -1903,6 +1917,22 @@ drill.signal.signal(hangup, ignored)
 drill.clean_up_when_stopped()
 assert drill.signal.getsignal(hangup) == ignored
 assert drill.signal.getsignal(drill.signal.SIGTERM) != drill.signal.SIG_DFL
+`);
+});
+
+test("SIGQUIT follows the normal reported stop path", () => {
+  python(`
+drill.clean_up_when_stopped()
+quit_signal = drill.signal.SIGQUIT
+handler = drill.signal.getsignal(quit_signal)
+assert callable(handler) and handler is drill.signal.getsignal(drill.signal.SIGTERM), handler
+# Invoke the handler directly. The default OS action can write a core file.
+try:
+    handler(quit_signal, None)
+except drill.StopNow as stop:
+    assert str(stop) == "stopped by SIGQUIT", stop
+else:
+    raise AssertionError("SIGQUIT did not request an orderly stop")
 `);
 });
 

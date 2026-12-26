@@ -232,6 +232,54 @@ def _period(start: str, end: str) -> list[str]:
 ONE_HOUR = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
 
 
+def test_first_utc_day_compares_both_monthly_workbooks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    start = datetime(2027, 1, 1, tzinfo=UTC)
+    rollover = start + timedelta(hours=4)  # Midnight in Grenada.
+    end = start + timedelta(days=1)
+    fields = matching_fields()
+    observed_at = [(start + timedelta(hours=h)).isoformat() for h in range(24)]
+    export = [export_row(fields, at) for at in observed_at]
+    december = sheet(*(cells(c0=2026, c1=12, c2=31, c3=h) for h in range(20, 24)))
+    january = sheet(*(cells(c0=2027, c1=1, c2=1, c3=h) for h in range(20)))
+
+    args = _files(tmp_path, december, export)
+    assert (
+        compare_parallel_run.main(
+            [*args, *_period(start.isoformat(), rollover.isoformat())]
+        )
+        == 0
+    )
+    assert (
+        "Hours in both records: 4 of 4; identical: 4; differences: 0"
+        in capsys.readouterr().out
+    )
+
+    args = _files(tmp_path, january, export)
+    assert (
+        compare_parallel_run.main(
+            [*args, *_period(rollover.isoformat(), end.isoformat())]
+        )
+        == 0
+    )
+    assert (
+        "Hours in both records: 20 of 20; identical: 20; differences: 0"
+        in capsys.readouterr().out
+    )
+
+    assert (
+        compare_parallel_run.main([*args, *_period(start.isoformat(), end.isoformat())])
+        == 1
+    )
+    summary, *differences = capsys.readouterr().out.splitlines()
+    assert "Hours in both records: 20 of 24; identical: 20; differences: 4" in summary
+    missing = [
+        line.split()[0] for line in differences if parallel_compare.ONLY_NEW in line
+    ]
+    assert missing == [f"2027-01-01T{hour:02d}:00Z" for hour in range(4)]
+
+
 def test_script_fails_a_period_with_an_hour_in_neither_record(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

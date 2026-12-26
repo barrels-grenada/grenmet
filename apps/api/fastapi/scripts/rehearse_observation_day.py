@@ -7,11 +7,12 @@ one line that starts with PASS or FAIL.
 
     uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29
 
-It only talks to the staging API: the address is fixed here and is not an option. Before
-it writes anything it refuses to start unless sending is off for the station, was off for
-the whole of that day, and the day holds no hour of any kind. It never switches sending,
-never sends and never deletes: the hours stay in staging's register, so each rehearsal
-needs a day of its own.
+It only talks to the staging API: the address is fixed here and is not an option. The
+switch holder confirms sending stayed off from before the chosen day and keeps it off
+through the rehearsal. Before it writes, the script checks the current off state,
+24 delivery hours classified as sending_off, and an empty day. Delivery figures alone
+cannot establish continuous switch history. The script never switches sending, sends
+or deletes: the hours stay in staging's register, so each rehearsal needs its own day.
 
 The account comes from the environment only: ``REHEARSAL_EMAIL``, ``REHEARSAL_PASSWORD``
 and, when the account signs in with a code, ``REHEARSAL_CODE``. It needs the roles
@@ -165,7 +166,7 @@ class Rehearsal:
         )
         return next((d for d in found["days"] if d["day"] == str(self.day)), {})
 
-    async def missing_hours(self) -> list[dict[str, Any]]:
+    async def missing_hours(self) -> dict[datetime, dict[str, Any]]:
         day = str(self.day)
         found = await self.call(
             "GET",
@@ -173,7 +174,16 @@ class Rehearsal:
             params={"station_id": STATION, "start": day, "end": day},
         )
         hours: list[dict[str, Any]] = found["hours"]
-        return hours
+        if len(hours) != len(HOURS):
+            raise Stopped(f"the page lists {len(hours)} hours")
+        try:
+            by_hour = {datetime.fromisoformat(row["hour"]): row for row in hours}
+        except (KeyError, TypeError, ValueError) as error:
+            raise Stopped("the page lists an invalid hour") from error
+        expected = {self.start + timedelta(hours=hour) for hour in HOURS}
+        if by_hour.keys() != expected:
+            raise Stopped("the page does not list each UTC hour of the chosen day once")
+        return by_hour
 
     async def export(self) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = await self.call(
@@ -209,13 +219,10 @@ class Rehearsal:
             )
         if (await self.deliveries()).get("sending_off") != len(HOURS):
             raise Refused(
-                f"Sending was not off for the whole of {self.day}, so check 3 could not "
-                "pass. Choose a day after it was turned off."
+                f"The delivery figures for {self.day} do not show 24 sending_off hours, "
+                "so check 3 could not pass. Choose a day when sending stayed off."
             )
-        if len(await self.missing_hours()) != len(HOURS):
-            raise Refused(
-                f"{STATION} does not expect {len(HOURS)} hours a day on staging."
-            )
+        await self.missing_hours()
         if await self.export():
             raise Refused(f"The export of {self.day} is not empty. Choose another day.")
 
@@ -248,12 +255,9 @@ class Rehearsal:
 
     async def check_hours(self) -> list[str]:
         hours = await self.missing_hours()
-        wrong = (
-            [] if len(hours) == len(HOURS) else [f"the page lists {len(hours)} hours"]
-        )
-        return wrong + [
-            f"{hour['hour'][11:13]} UTC is {hour['status']} ({hour['observation_state']})"
-            for hour in hours
+        return [
+            f"{at.astimezone(UTC):%H} UTC is {hour['status']} ({hour['observation_state']})"
+            for at, hour in hours.items()
             if (hour["status"], hour["observation_state"]) != ("recorded", "accepted")
         ]
 
@@ -283,6 +287,15 @@ class Rehearsal:
             row = found.get(identifier)
             if row is None or datetime.fromisoformat(row["observed_at"]) != at:
                 wrong.append(f"{at:%H} UTC is not in the export at its own time")
+                continue
+            if (row.get("station_id"), row.get("kind"), row.get("state")) != (
+                STATION,
+                "SYNOP",
+                "accepted",
+            ):
+                wrong.append(
+                    f"{at:%H} UTC is not an accepted SYNOP for station {STATION}"
+                )
                 continue
             wrong += [
                 f"{at:%H} UTC {name} is {row['fields'].get(name)}, recorded {value}"
@@ -346,7 +359,7 @@ async def run(
         nothing_went_out = failed.isdisjoint({1, 3})
         return 1 if failed else 0
     except Refused as refusal:
-        say(f"REFUSED  {refusal} No hour was recorded.")
+        say(f"REFUSED  {str(refusal).rstrip('.')}. No hour was recorded.")
         return 2
     except Stopped as stop:
         say(f"FAIL  Stopped: {stop}")

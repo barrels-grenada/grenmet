@@ -1206,6 +1206,10 @@ export function ERegister() {
     message: approvalMessage,
     start: startApproval,
     status: approvalStatus,
+    // After an earlier version was approved, the values shown are still not saved.
+    valuesApproved:
+      approvalStatus === "approved" &&
+      approvalMessage !== EARLIER_APPROVED_MESSAGE,
     warningCount: approvalNotes,
   };
 

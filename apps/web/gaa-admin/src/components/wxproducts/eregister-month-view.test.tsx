@@ -31,6 +31,7 @@ import { MonthWorkbook } from "./eregister-month-view";
 
 const DAY_14 = /^Wed 14 Oct/u;
 const NO_REVIEW_ANSWER = /not certain that the day was reviewed/u;
+const NO_HOURS_RECORDED = /0 of 24 hours recorded/u;
 const ONE_HOUR_RECORDED = /1 of 24 hours recorded/u;
 const REVIEW_NOTE = /note/iu;
 
@@ -271,6 +272,49 @@ describe("MonthWorkbook", () => {
       );
     }
   );
+
+  it("refreshes the current workbook when a review saves after returning to its month", async () => {
+    const december = observation({
+      id: "december",
+      observed_at: "2027-01-01T00:00:00Z",
+    });
+    const held = Promise.withResolvers();
+    mocks.reviewDay.mockReturnValueOnce(held.promise);
+    mocks.list
+      .mockResolvedValueOnce(listing([december]))
+      .mockResolvedValueOnce(listing([]))
+      .mockResolvedValueOnce(listing([december]))
+      .mockResolvedValue(
+        listing([{ ...december, review_outcome: "reviewed" }])
+      );
+
+    const view = render(
+      <MonthWorkbook day="2026-12-31" filters={NO_FILTERS} month="2026-12" />
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review this day" })
+    );
+    const nextMonth = screen.getByRole("button", { name: "Next month" });
+    nextMonth.focus();
+
+    view.rerender(
+      <MonthWorkbook day="2027-01-01" filters={NO_FILTERS} month="2027-01" />
+    );
+    await screen.findByText(NO_HOURS_RECORDED);
+    const focusStayedOnMonthNavigation = document.activeElement === nextMonth;
+    view.rerender(
+      <MonthWorkbook day="2026-12-31" filters={NO_FILTERS} month="2026-12" />
+    );
+    await screen.findByText(ONE_HOUR_RECORDED);
+    await act(() =>
+      held.resolve({
+        data: { reviewed: 1, skipped_already: 0, skipped_own: 0 },
+      })
+    );
+
+    expect(await screen.findByRole("cell", { name: "Reviewed" })).toBeVisible();
+    expect(focusStayedOnMonthNavigation).toBe(true);
+  });
 
   it("hides the day review without eregister.days.review", async () => {
     mocks.list.mockResolvedValue(listing([observation({})]));

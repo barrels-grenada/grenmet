@@ -293,8 +293,13 @@ Next.js/PostHog producer was removed: API status totals are the available auth
 aggregate, not a claim of end-to-end workflow completion.
 
 ARQ records completion and failure totals for the job names in
-`operational_metrics.COUNTED_JOBS`, with atomic Redis deduplication by a hash of
-the execution ID. A worker heartbeat
+`operational_metrics.COUNTED_JOBS`. Daily totals expire after 14 days.
+Redis counts the same job, execution and outcome only once within an hour.
+Each marker uses a hash of the job name and execution ID. The one-hour expiry
+limits memory use on the queue server, so a later replay can count again.
+Delivery retries still follow the durable outbox rules.
+
+A worker heartbeat
 means a successful CAP polling run, not startup and not proof that every queued
 business operation succeeded. Individual delivery failures remain in their
 existing durable outboxes/Sentry. Outbox dead letters and backlog are now

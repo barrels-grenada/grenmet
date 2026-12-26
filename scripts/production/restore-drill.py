@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Timed restore drill (ADR-0021): rebuild every core database from an off-host
 backup in a throwaway PostgreSQL container and check it matches the code.
 
@@ -37,6 +36,7 @@ import sys
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
@@ -243,26 +243,30 @@ class StopNow(RuntimeError):
     """A time limit or a signal: nothing may come between this and the cleanup."""
 
 
-def start_time_limit(seconds, task):
+def _raise_stop(reason):
+    raise StopNow(reason)
+
+
+def start_time_limit(seconds, task, stop=_raise_stop):
     """Stop the drill if ``task`` is not done in time; ``signal.alarm(0)`` ends it."""
 
-    def stop(_signal, _frame):
-        raise StopNow(f"{task} took longer than {seconds // 60} minutes")
+    def expired(_signal, _frame):
+        stop(f"{task} took longer than {seconds // 60} minutes")
 
-    signal.signal(signal.SIGALRM, stop)
+    signal.signal(signal.SIGALRM, expired)
     signal.alarm(seconds)
 
 
-def clean_up_when_stopped():
+def clean_up_when_stopped(stop=_raise_stop):
     """A cancelled drill still cleans up: raise, instead of ending on the spot."""
 
-    def stop(number, _frame):
-        raise StopNow(f"stopped by {signal.Signals(number).name}")
+    def interrupted(number, _frame):
+        stop(f"stopped by {signal.Signals(number).name}")
 
     for number in STOP_SIGNALS:
         # `nohup` ignores SIGHUP, so that the drill outlives a closed terminal.
         if number != signal.SIGHUP or signal.getsignal(number) != signal.SIG_IGN:
-            signal.signal(number, stop)
+            signal.signal(number, interrupted)
 
 
 def remove(removal, listing, name):
@@ -309,9 +313,6 @@ def clean_up(work, postgres, api):
     """Remove all that the drill made. Returns the problems."""
     problems = []
     try:
-        # First, because a stop here would skip the cleanup. The time limit is one too.
-        for number in STOP_SIGNALS:
-            signal.signal(number, signal.SIG_IGN)
         signal.alarm(0)
     finally:
         # The decrypted dumps before anything that waits for Docker.
@@ -1429,7 +1430,7 @@ class ApiUnderTest:
         try:
             if not self.running():
                 return f"{said} (container stopped: {self.why_it_stopped()})"
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):  # fmt: skip
             return said
         # The database has a limit of its own, so only for a command in this container.
         if getattr(error, "returncode", None) == 137 and self.name in error.cmd:
@@ -1592,6 +1593,43 @@ def run_api_check(api, postgres, main_database, timings, timeout):
     return checks, problems
 
 
+@contextmanager
+def drill_attempt(problems, work, postgres, api):
+    """Stop work on the first signal, and collect a late stop without interrupting cleanup."""
+    finishing = False
+    stopped = False
+
+    def stop(reason):
+        nonlocal stopped
+        if stopped:
+            return
+        stopped = True
+        error = StopNow(reason)
+        if not finishing:
+            raise error
+        problems.append(f"drill stopped: {describe(error)}")
+
+    try:
+        try:
+            yield stop
+        finally:
+            finishing = True
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        # A marker with the wrong JSON types: report it like any other bad marker.
+        AttributeError,
+        TypeError,
+        RuntimeError,
+        subprocess.SubprocessError,
+    ) as error:
+        problems.append(f"drill stopped: {describe(error)}")
+    finally:
+        problems += clean_up(work, postgres, api)
+        stopped = True
+
+
 def drill(args):
     environment = args.environment
     heads = json.loads(Path(args.heads).read_text())
@@ -1614,10 +1652,10 @@ def drill(args):
     timings, results, problems = {}, {}, []
     backup = {"pick": args.pick}
     required = tuple(item for item in args.required.split(",") if item)
-    try:
-        clean_up_when_stopped()
+    with drill_attempt(problems, work, postgres, api) as stop:
+        clean_up_when_stopped(stop)
         started = time.monotonic()
-        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup")
+        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup", stop)
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
@@ -1729,7 +1767,7 @@ def drill(args):
         timings["download"] = time.monotonic() - started
 
         started = time.monotonic()
-        start_time_limit(RESTORE_SECONDS, "Restoring and checking the databases")
+        start_time_limit(RESTORE_SECONDS, "Restoring and checking the databases", stop)
         if dumps:
             if api:
                 api.create_network()
@@ -1778,19 +1816,6 @@ def drill(args):
                     api, postgres, args.main_database, timings, args.api_timeout
                 )
                 problems += api_problems
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        # A marker with the wrong JSON types: report it like any other bad marker.
-        AttributeError,
-        TypeError,
-        RuntimeError,
-        subprocess.SubprocessError,
-    ) as error:
-        problems.append(f"drill stopped: {describe(error)}")
-    finally:
-        problems += clean_up(work, postgres, api)
     summary, passed = render_summary(
         environment, results, timings, args.max_seconds, problems, api_checks, backup
     )

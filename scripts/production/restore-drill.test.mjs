@@ -497,11 +497,30 @@ function writeCore(
 }
 
 const WITH_LIMITS = `
-import importlib.util, json, sys
+import importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("drill", "scripts/production/restore-drill.py")
 drill = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(drill)
 vars(drill).update(json.loads(sys.argv[1]))
+stop = os.environ.get("FAKE_STOP_DURING_CLEANUP")
+if stop == "entry":
+    clean_up = drill.clean_up
+    def signal_before_cleanup(*args):
+        drill.signal.raise_signal(drill.signal.SIGTERM)
+        return clean_up(*args)
+    drill.clean_up = signal_before_cleanup
+elif stop == "alarm":
+    alarm = drill.signal.alarm
+    armed = 0
+    def signal_when_disarming(seconds):
+        global armed
+        if seconds:
+            armed += 1
+        elif armed == 2:
+            armed += 1
+            drill.signal.raise_signal(drill.signal.SIGALRM)
+        return alarm(seconds)
+    drill.signal.alarm = signal_when_disarming
 sys.exit(drill.main(sys.argv[2:]))
 `;
 
@@ -535,6 +554,7 @@ function drillRun({
     populate(join(work, "bucket"));
     writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
     const result = join(work, "result.json");
+    const summary = join(work, "summary.md");
     const log = join(work, "docker.log");
     writeFileSync(log, "");
     const run = spawnSync(
@@ -565,7 +585,7 @@ function drillRun({
           DO_SPACES_BUCKET: "drill-bucket",
           DO_SPACES_ENDPOINT: "https://example.invalid",
           AWS_ACCESS_KEY_ID: "x",
-          GITHUB_STEP_SUMMARY: "",
+          GITHUB_STEP_SUMMARY: summary,
           ...env,
         },
       }
@@ -579,6 +599,7 @@ function drillRun({
       stdout: run.stdout,
       stderr: run.stderr,
       result: JSON.parse(readFileSync(result, "utf8")),
+      summary: existsSync(summary) ? readFileSync(summary, "utf8") : "",
       argv: lines.filter(([kind]) => kind === "argv").map(([, v]) => v),
       aws: readFileSync(awsLog, "utf8")
         .split("\n")
@@ -1845,6 +1866,36 @@ test("a drill that is told to stop still removes everything and says why", () =>
   }
 });
 
+test("a stop at cleanup still produces the failed report", () => {
+  for (const [point, reason] of [
+    ["entry", "stopped by SIGTERM"],
+    ["alarm", "Restoring and checking the databases took longer"],
+  ]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_STOP_DURING_CLEANUP: point },
+      limits: {},
+    });
+    if (!(removedApi(run) && removedDatabase(run) && removedNetwork(run))) {
+      fail(`${point}: cleanup left a resource behind`);
+    }
+    if (
+      run.code !== 1 ||
+      run.stderr.includes("Traceback") ||
+      run.result.passed !== false ||
+      !run.stdout.includes("## Restore drill: FAILED") ||
+      !run.stdout.includes(reason) ||
+      !run.summary.includes("## Restore drill: FAILED") ||
+      !run.summary.includes(reason)
+    ) {
+      fail(`${point}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+    if (Object.keys(run.result.databases).length !== DATABASES.length) {
+      fail(`${point}: the report lost the restored database checks`);
+    }
+  }
+});
+
 const NOT_REMOVED = [
   /restore-drill-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
   /restore-drill-api-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
@@ -1856,7 +1907,7 @@ test("nothing cuts the cleanup short once it has begun", () => {
 import sys, tempfile, types
 from pathlib import Path
 
-real, order = drill.signal.signal, []
+order = []
 def cleaned(work):
     def stop(name):
         def record():
@@ -1867,22 +1918,10 @@ def cleaned(work):
     postgres = types.SimpleNamespace(stop=stop("database"))
     return drill.clean_up(work, postgres, api)
 
-drill.signal.signal = lambda number, _: order.append(number)
 drill.signal.alarm = lambda _: order.append("limit off")
 said = cleaned(Path(tempfile.mkdtemp()))
-assert order == [*drill.STOP_SIGNALS, "limit off", "api", "database", "network"], order
+assert order == ["limit off", "api", "database", "network"], order
 assert said == ["api left", "database left", "network left"], said
-
-# A signal in the moment before they are ignored.
-def late(*_):
-    raise drill.StopNow("stopped by SIGTERM")
-drill.signal.signal, order[:] = late, []
-try:
-    cleaned(Path(tempfile.mkdtemp()))
-except drill.StopNow:
-    pass
-assert order == ["api", "database", "network"], order
-drill.signal.signal = real
 
 # Docker removes nothing and the terminal is gone.
 drill.CLEANUP_SECONDS = 0

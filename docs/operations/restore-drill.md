@@ -307,7 +307,8 @@ At a limit the drill stops, cleans up and says which limit it was. The time limi
 `DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
 
 It also cleans up when it is told to stop: by a cancelled job, Ctrl+C, SIGTERM or a closed
-terminal. A cancelled job gives it only a few seconds. So the step after it in the workflow,
+terminal. The summary and result file report a failure if a stop arrives during cleanup.
+A cancelled job gives it only a few seconds. So the step after it in the workflow,
 "Remove what a killed drill left", removes the containers and network that are left, and
 fails if one stays.
 

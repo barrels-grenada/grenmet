@@ -122,10 +122,12 @@ Each account is a dedicated test account used for nothing else. Create it like
 any other account, give it only the roles its name says, and keep two-factor
 authentication off (the checker cannot answer a code).
 
-The fixture owner checks sign-in through the app that the sweep exercises during
-account setup and after a Terms or Privacy Notice update. For the Events member
-fixture, use the Events sign-in on staging and complete any required agreement
-through the normal flow.
+At setup and after each Terms or Privacy Notice update, the fixture owner checks
+sign-in through each app the checker uses. For Events, sign in with the designated
+member account in each environment that checks Events and complete any required
+agreement there. This includes the staging sweep and the five-minute checks on
+both staging and production wherever they are enabled.
+
 Account sign-in is exempt from the app-login agreement gate. When Events returns
 `403 terms_acceptance_required`, handle the agreement before rerunning the
 sweep. For another 403 response, record its reason before choosing a fix.

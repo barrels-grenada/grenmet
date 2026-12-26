@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { reportError } from "@/lib/report-error";
 import { sendNotice } from "./actions";
 import SendNoticePage from "./page";
 
@@ -347,6 +348,71 @@ it("keeps an oversized paste for editing and blocks review", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Shorten the message");
   expect(screen.getByLabelText("Message")).toHaveValue(longText);
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+const NOTICE_REDIRECT = new URL("/notice-redirect-fixture", OPTIONS).href;
+
+function expectSafeReport(operation: "load" | "send") {
+  expect(reportError).toHaveBeenCalledTimes(1);
+  expect(reportError).toHaveBeenCalledWith(
+    new Error(`Notice ${operation} failed`),
+    "notifications"
+  );
+  const error = vi.mocked(reportError).mock.calls[0]?.[0];
+  expect(error).not.toHaveProperty("cause");
+  expect(error).not.toHaveProperty("request");
+}
+
+it("does not follow a redirect while loading notice recipients", async () => {
+  vi.mocked(reportError).mockClear();
+  const redirected = vi.fn(() => HttpResponse.json(targets));
+  const read = vi.fn((_context: { request: Request }) =>
+    HttpResponse.json(targets, {
+      status: 307,
+      headers: { Location: NOTICE_REDIRECT },
+    })
+  );
+  server.use(http.get(OPTIONS, read), http.get(NOTICE_REDIRECT, redirected));
+
+  await renderPage();
+
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Could not load the list of recipients."
+  );
+  expect(screen.queryByRole("button", REVIEW)).toBeNull();
+  expect(read).toHaveBeenCalledTimes(1);
+  const readRequest = read.mock.calls[0]?.[0].request;
+  expect(readRequest?.redirect).toBe("manual");
+  expect(readRequest?.headers.get("Authorization")).toBe("Bearer test-token");
+  expect(redirected).not.toHaveBeenCalled();
+  expectSafeReport("load");
+});
+
+it("keeps a notice draft and does not follow or retry a send redirect", async () => {
+  vi.mocked(reportError).mockClear();
+  const redirected = vi.fn(() => HttpResponse.json({ recipients: 1 }));
+  const send = vi.fn((_context: { request: Request }) =>
+    HttpResponse.json(
+      { recipients: 1 },
+      { status: 307, headers: { Location: NOTICE_REDIRECT } }
+    )
+  );
+  server.use(http.post(NOTICES, send), http.post(NOTICE_REDIRECT, redirected));
+
+  await renderPage();
+  fireEvent.click(review());
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Check with a recipient before sending again."
+  );
+  expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+  const sendRequest = send.mock.calls[0]?.[0].request;
+  expect(sendRequest?.redirect).toBe("manual");
+  expect(sendRequest?.headers.get("Authorization")).toBe("Bearer test-token");
+  expect(redirected).not.toHaveBeenCalled();
+  expectSafeReport("send");
 });
 
 it.each([408, 503, "network"])(

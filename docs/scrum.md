@@ -47,8 +47,9 @@ The 23 December decision sets the current order. Earlier changes are recorded he
 
 ### Contractor and live-client order
 
-- **Janitor contractor onboarding:** Sprint 4 (the owner step before it comes
-  first).
+- **Janitor:** The GAA airport supervisor pilots the app in one terminal zone.
+  Contractor office and multi-client work follow the pilot.
+  [23 December Janitor decision](https://github.com/barrels-grenada/grenmet/issues/2926#issuecomment-7985867730).
 - **Bus contractor:** later (`horizon:next`, R2).
 - **Shop Keeper and Salesbus** (live clients): their Ready bugs and slices get
   priority right after the sprint goal, with a share of Sprints 4-6 alongside

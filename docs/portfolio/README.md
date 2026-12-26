@@ -39,9 +39,11 @@ architecture for organisation-owned work accounts.
   the GAA and GMS slices that use it.
 - **Babydoll Beauty Bar relaunches on Barrels Bookings after the GAA and GMS
   work.** The relaunch date is open. Bookings opens to businesses with the relaunch.
-- Janitor contractor onboarding is in Sprint 4; the bus contractor follows in
-  Release 2; Shop Keeper and Salesbus (live clients) come right after the
-  sprint goal.
+- The GAA airport supervisor pilots Janitor in one terminal zone first.
+  Contractor office and multi-client work follow the pilot.
+  [23 December Janitor decision](https://github.com/barrels-grenada/grenmet/issues/2926#issuecomment-7985867730).
+- The bus contractor follows in Release 2. Shop Keeper and Salesbus, as live
+  clients, come right after the sprint goal.
 - The [Scrum plan](../scrum.md#replaces-ch-16-17-one-vision-one-order)
   records the earlier focus decisions and the operating rules.
 

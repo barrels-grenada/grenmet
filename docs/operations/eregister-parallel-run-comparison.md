@@ -72,7 +72,7 @@ The first line counts the hours that are in both records out of the hours in the
 for a day), identical hours and differences. The exit status is 0 only when every hour of the
 period is in both records and matches, 1 when any hour differs or is missing or a sheet row
 cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
-export holds another station (export `station_id=78958` only).
+export holds another station (export `station_id=78958` only). Each JSON row needs `station_id`, `kind` and `state`. If a field is missing or blank, save a fresh JSON export from eRegister.
 
 A sheet row without a date that can be read (a totals row, for example) is listed as "sheet row
 N" and fails every day of that month, because nobody can tell which hour it is. Delete such a

@@ -29,7 +29,13 @@ def row(**changes: object) -> list[str]:
 
 
 def export_row(fields: dict[str, str], at: str = "2027-01-04T16:00:00Z") -> dict:
-    return {"kind": "SYNOP", "observed_at": at, "state": "accepted", "fields": fields}
+    return {
+        "station_id": "78958",
+        "kind": "SYNOP",
+        "observed_at": at,
+        "state": "accepted",
+        "fields": fields,
+    }
 
 
 def matching_fields() -> dict[str, str]:
@@ -608,6 +614,22 @@ def test_an_export_of_another_station_is_refused() -> None:
     other = export_row(matching_fields()) | {"station_id": "78954"}
     with pytest.raises(ValueError, match="78954"):
         parallel_compare.new_hours([other])
+
+
+@pytest.mark.parametrize("field", ["station_id", "kind", "state"])
+@pytest.mark.parametrize("blank", [False, True], ids=["omitted", "blank"])
+def test_script_refuses_export_missing_record_fields(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], field: str, blank: bool
+) -> None:
+    incomplete = export_row(matching_fields())
+    if blank:
+        incomplete[field] = " "
+    else:
+        del incomplete[field]
+    args = _files(tmp_path, sheet(row()), [incomplete])
+
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+    assert f"Export row 1 is missing {field}" in capsys.readouterr().out
 
 
 def test_short_sheet_row_exits_with_2(

@@ -123,11 +123,12 @@ Restore drill, into new throwaway projects and volumes, never over the running s
 
 | Target | Check | Passes when |
 | --- | --- | --- |
-| `surface-local` | `http://127.0.0.1:8081/health/ready/`, Host `surface.barrels.gd` | HTTP 200 and `{"status":"ready"}` |
+| `surface-local` | `http://127.0.0.1:8081/health/ready/` | HTTP 200 and `{"status":"ready"}` |
 | `wis2box-local` | `http://127.0.0.1:8082/oapi/collections` | HTTP 200 and JSON with a `collections` list |
 | `elasticsearch` | `docker inspect -f '{{.State.Health.Status}}' elasticsearch` | `healthy` |
 | `surface-staging`, `wis2box-staging` | `https://surface.staging.barrels.gd/health/ready/`, `https://wis2box.staging.barrels.gd/oapi/collections` | same answers; only when `WEATHER_HEALTH_PUBLIC=staging` |
 
+- **Local Host header.** The SURFACE probe uses `127.0.0.1` from its loopback URL. The SURFACE Compose profile allows that host alongside the configured external hostname.
 - **Timeouts.** Each HTTP call has a hard 10 second timeout. A correct answer slower than 5 seconds counts as a failure ("slow"). Redirects are never followed: a redirect is a wrong answer.
 - **Alerts.** After two failures in a row for one target (so within about ten minutes) it alerts once, with one comment per run listing every target that changed; it stays quiet while the target stays down; it alerts once more on recovery. State is `/var/lib/grenmet-weather-health/state.json` (failure count and alerted flag per target; no secrets). If an alert cannot be sent, the next run tries again and the unit exits 2, so `systemctl --failed` shows it.
 - **Channel.** The same one the other factory checks use: a comment on the open `factory-landed` issue, which the owner's phone follows (as in `docs/agents/factory-health.md` and `backup-stale-alert.yml`). It needs `gh` and a `GH_TOKEN` in the environment file; with no open `factory-landed` issue no alert is sent, and the failure still shows in the journal and as a failed unit.

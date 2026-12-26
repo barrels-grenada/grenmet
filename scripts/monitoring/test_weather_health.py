@@ -296,6 +296,16 @@ class TargetTests(unittest.TestCase):
     def test_public_names_off_by_default(self):
         self.assertEqual(len(wh.build_targets({})), 3)
 
+    def test_surface_local_uses_the_loopback_host(self):
+        server = Server(READY)
+        self.addCleanup(server.close)
+        with patch.object(wh, "LOCAL_SURFACE", server.url):
+            surface_local, *_ = wh.build_targets({})
+
+        with patch.dict("os.environ", {"no_proxy": "127.0.0.1"}):
+            self.assertIsNone(wh.run_check(surface_local))
+        self.assertEqual(server.hosts, [f"127.0.0.1:{server.httpd.server_port}"])
+
     def test_staging_gets_the_access_token_only_on_staging(self):
         env = {
             "WEATHER_HEALTH_PUBLIC": "staging",

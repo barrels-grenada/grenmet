@@ -19,10 +19,11 @@ FastAPI also calls `POST /api/email/render` to render email templates.
 
 ## GMS Admin staff sign-in
 
-1. Open GMS Admin and use your own approved staff account. Check the name Auth shows.
-   If it shows someone else, choose **Use another account**.
-2. GMS Admin requires a sign-in within the last ten minutes when it establishes its app
-   session. If Auth asks you to sign in again, follow that prompt. If it opens the
+1. Open GMS Admin and use your own approved staff account. If Auth asks who is signing
+   in, check the name and choose **Use another account** as needed. If GMS Admin opens
+   directly, check the name in the account menu before entering an observation.
+2. To start the GMS Admin sign-in from Auth, your last sign-in must be within ten
+   minutes. If Auth asks you to sign in again, follow that prompt. If it opens the
    password form and you use emailed codes, choose **Email me a code instead**.
 3. If prompted to **Set up two-step verification**, choose **Open account security**,
    set up your authenticator, save your recovery codes and sign in again. If asked to
@@ -69,5 +70,5 @@ production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).
 
 Do not roll back the API image to a release from before encrypted TOTP support without
-reading the warning in the incident runbook (Rollback). Use **Sign out of all apps** to
-end all sessions.
+reading the warning in the incident runbook (Rollback). To end all sessions, use
+**Sign out of all apps** in Auth or **Log out of all apps** in GMS Admin.

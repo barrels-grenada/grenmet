@@ -315,7 +315,7 @@ is how to recover from a bad one.
   automation runs. `staging-smoke.yml` tests the deployed staging and comments the
   result. Review it and do the signed-in checks. A hold stops new cuts through
   the workflow. An existing PR with auto-merge armed can still merge. Dry runs
-  honor enablement and hold and report eligible cuts.
+  honor enablement and hold and report the proposed PR body.
   Dry, held and disabled runs skip the staging smoke gate. See the
   [staging automation guide](staging-promotion-automation.md) for setup, hold and
   recovery. The steps below apply only to an owner-requested manual cut with
@@ -719,7 +719,7 @@ a settings change reaches browsers within a minute.
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
 | Staging says `Promotion blocked` | The newest completed automatic staging smoke ended without success | Recover and re-run the original automatic smoke. When the fix needs a new cut, follow the owner-only repair procedure in section 2. |
-| Production refuses the staging tree | Staging has no verified digests for the tree, or its newest automatic smoke or verification job has yet to pass | Use the automatic `Staging Smoke` run for the candidate tree. Re-run it for the same commit while staging still serves it (`gh run rerun <run-id> --failed`). If staging moved, verify the new candidate through its own automatic run and get approval for its exact staging SHA. |
+| Production refuses the staging tree | Staging has no verified digests for the tree, or its newest automatic smoke or verification job has yet to pass | If the staging deploy failed, repair and re-run Staging Pipeline, then use its new automatic smoke. If staging still serves the commit and smoke jobs failed, re-run those jobs (`gh run rerun <run-id> --failed`). If the deployed commit needs verification again and no job failed, re-run all jobs of the original automatic smoke. A newer staging SHA needs its own passing run and approval. |
 
 ## Rollback / redeploy
 

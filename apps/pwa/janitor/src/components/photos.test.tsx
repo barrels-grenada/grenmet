@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { File as NodeFile } from "node:buffer";
 import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   cleanup,
@@ -137,7 +138,7 @@ function setup() {
 const PHOTO_BYTES = "photo-bytes-xyz";
 
 function pick(label: string) {
-  const file = new File([PHOTO_BYTES], "p.jpg", { type: "image/jpeg" });
+  const file = new NodeFile([PHOTO_BYTES], "p.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
 }
 
@@ -152,6 +153,8 @@ function setOnline(value: boolean) {
 }
 
 beforeEach(() => {
+  // Node's Request uses its own signal and file implementations in this test.
+  vi.stubGlobal("AbortSignal", new Request(ORIGIN).signal.constructor);
   window.localStorage.clear();
 });
 afterEach(() => {
@@ -195,6 +198,10 @@ describe("photo proof", () => {
     await queue.flush();
     expect(countCalls(spy, CREATE)).toBe(1);
     expect(countCalls(spy, PUT)).toBe(1);
+    const put = spy.mock.calls.find(
+      ([request]) => request.method === "PUT"
+    )?.[0];
+    expect(await put?.text()).toBe(PHOTO_BYTES);
     expect(countCalls(spy, COMPLETE)).toBe(1);
     expect(countCalls(spy, ATTACH)).toBe(1);
     expect((await photos.all()).length).toBe(0);

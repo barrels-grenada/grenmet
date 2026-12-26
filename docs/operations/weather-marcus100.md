@@ -84,6 +84,7 @@ Use these steps for staging. Django accepts the loopback address and the configu
 The owner verifies these controls before creating any DNS route, including staging.
 
 - **Cloudflare Access on both staging names.** Keep `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` behind the [staging gate](../security.md). Allow only named staff addresses and the approved staging service token. Scripted clients need the token even when they have application credentials. Keep SURFACE login in place behind Access.
+- Before routing any production SURFACE hostname, including `surface.barrels.gd`, verify Cloudflare Access on the whole host and keep SURFACE sign-in enabled.
 - Keep the wis2box admin paths blocked. Follow the separate national-domain plan for production.
 - **WAF rate limit** on the SURFACE sign-in path (for example 10 requests per minute per IP on `/accounts/login/` and the token endpoint; confirm the path in the browser first).
 - **Real client address.** The tunnel connects from loopback, so without a fix every visitor shares one source IP and the wis2box nginx limit (25 requests per second) throttles everyone together. Both nginx files trust `CF-Connecting-IP` from the Docker bridge only (`set_real_ip_from 172.16.0.0/12`); this relies on the images including nginx's standard real_ip module, which is unverified until bring-up: after start, `$W logs web-proxy` should show visitor addresses, not 172.x.

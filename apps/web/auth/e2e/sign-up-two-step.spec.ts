@@ -7,6 +7,7 @@ import {
   processEnv,
   test,
 } from "../../../../tests/kit";
+import { authJourney } from "./env";
 import { requireJourneyApi } from "./journey-guard";
 
 // ADR-0081 step 5: a new person signs up with the emailed code, turns on
@@ -19,8 +20,7 @@ import { requireJourneyApi } from "./journey-guard";
 // reaches the person through auth's single sign-on hand-off, so the session the
 // sign-up made is the one the security page uses.
 
-const ACCOUNT_APP = "http://localhost:3018";
-const AUTH_ORIGIN = "http://localhost:3000";
+const { accountOrigin: ACCOUNT_APP, authOrigin: AUTH_ORIGIN } = authJourney;
 const ACCOUNT_STUB = "http://account.e2e.test/";
 
 const CONTINUE = /^continue$/iu;
@@ -79,7 +79,7 @@ async function requestCode(
 
 test("a new person signs up by email code, turns on two-step and signs in with both", {
   tag: "@journey-sign-up-two-step",
-}, async ({ page, context, data, mailbox }) => {
+}, async ({ page, context, data, mailbox, request }) => {
   expect(
     processEnv.ACCOUNT_SSO_CLIENT_SECRET,
     "export ACCOUNT_SSO_CLIENT_SECRET (the same value for the API and this run)"
@@ -87,6 +87,14 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   // The 60-second emailed-code cooldown makes the second sign-in slow, so this
   // journey is not tagged @smoke: it runs in the full set only.
   test.setTimeout(240_000);
+  // Compile the Account routes before the browser needs a short-lived handoff.
+  // This request fixture has its own cookies.
+  for (const path of ["/security", "/auth/callback"]) {
+    await request.get(`${ACCOUNT_APP}${path}`, {
+      maxRedirects: 0,
+      timeout: ACCOUNT_FIRST_LOAD_MS,
+    });
+  }
   // The account app lives on another host in production; here its home is a
   // stub so the sign-in redirect can be asserted without loading it.
   await page.route(`${ACCOUNT_STUB}**`, (route) =>

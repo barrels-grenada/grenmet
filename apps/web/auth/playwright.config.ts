@@ -1,18 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
 import { accountPool, declinedConsent } from "../../../tests/kit";
+import { authJourney } from "./e2e/env";
 import { AUTH_API_ORIGIN } from "./e2e/journey-guard";
 
-const ORIGIN = "http://localhost:3000";
+const { authOrigin: AUTH_ORIGIN, accountOrigin: ACCOUNT_ORIGIN } = authJourney;
 
 // E2E_WEB_SERVER=start serves the production build (`next build` first), which
 // is what the "Browser journeys" workflow does; the default stays `pnpm dev`.
-const production = process.env.E2E_WEB_SERVER === "start";
+const mode = process.env.E2E_WEB_SERVER === "start" ? "start" : "dev";
 
 // The account app runs for real beside auth (the sign-up and two-step journey
 // turns two-step on there). It shares a random single sign-on secret with the
 // API through ACCOUNT_SSO_CLIENT_SECRET (see scripts/verification/e2e-api.sh).
-const ACCOUNT_ORIGIN = "http://localhost:3018";
 const ACCOUNT_SSO_SECRET = process.env.ACCOUNT_SSO_CLIENT_SECRET;
+const nextMode = mode === "start" ? mode : "dev --turbopack";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -38,17 +39,19 @@ export default defineConfig({
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
-    baseURL: ORIGIN,
+    baseURL: AUTH_ORIGIN,
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made (the local key of packages/ui/src/lib/consent.ts),
     // so the prompt never sits over a control they use.
-    storageState: { cookies: [], origins: [declinedConsent(ORIGIN)] },
+    storageState: { cookies: [], origins: [declinedConsent(AUTH_ORIGIN)] },
     trace: process.env.CI ? "on-first-retry" : "off",
   },
   webServer: [
     {
-      command: production ? "pnpm start" : "pnpm dev",
-      url: "http://localhost:3000",
+      command: authJourney.isolated
+        ? `pnpm exec next ${nextMode} --hostname localhost --port ${authJourney.authPort}`
+        : `pnpm ${mode}`,
+      url: AUTH_ORIGIN,
       // Never reuse a running auth server: its AUTH_API_URL is its own, and the
       // journey guard probes the API this config pins (e2e/journey-guard.ts).
       reuseExistingServer: false,
@@ -61,18 +64,22 @@ export default defineConfig({
         // The redirect only happens while account sign-in is configured (#2307).
         ACCOUNT_SSO_ENABLED: "true",
         // A plain allowed return host for the returnTo journey (no app handoff).
-        AUTH_ALLOWED_RETURN_HOSTS: "return.e2e.test",
+        AUTH_ALLOWED_RETURN_HOSTS: authJourney.isolated
+          ? `return.e2e.test,${ACCOUNT_ORIGIN}`
+          : "return.e2e.test",
+        ...(authJourney.isolated && { AUTH_APP_URL: AUTH_ORIGIN }),
       },
     },
     {
-      command: production
-        ? "pnpm --dir ../account start"
-        : "pnpm --dir ../account dev",
+      command: authJourney.isolated
+        ? `pnpm --dir ../account exec next ${nextMode} --hostname localhost --port ${authJourney.accountPort}`
+        : `pnpm --dir ../account ${mode}`,
       url: `${ACCOUNT_ORIGIN}/api/health`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !(authJourney.isolated || process.env.CI),
       timeout: 120_000,
       env: {
-        AUTH_APP_URL: ORIGIN,
+        AUTH_APP_URL: AUTH_ORIGIN,
+        ...(authJourney.isolated && { AUTH_API_URL: AUTH_API_ORIGIN }),
         // The production build refuses a local ACCOUNT_APP_URL (#3312).
         ACCOUNT_APP_URL: "https://account.e2e.test",
         ...(ACCOUNT_SSO_SECRET

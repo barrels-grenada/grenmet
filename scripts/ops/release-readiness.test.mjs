@@ -539,7 +539,7 @@ test("the counts line must be there once and add up", () => {
 });
 
 /** Drives the real staging reporter and returns what it printed. */
-function reported(results, metadata = {}) {
+function reported(results, metadata = {}, setupOutput = "") {
   const printed = [];
   const reporter = new SafeListReporter();
   reporter.out = { write: (text) => printed.push(text) };
@@ -552,6 +552,7 @@ function reported(results, metadata = {}) {
     status,
   }));
   reporter.onBegin({ metadata }, { allTests: () => tests });
+  if (setupOutput) reporter.onStdOut(setupOutput);
   for (const item of tests)
     if (item.status)
       reporter.onTestEnd(item, {
@@ -562,6 +563,19 @@ function reported(results, metadata = {}) {
   reporter.onEnd({ status: "passed" });
   return printed.join("");
 }
+
+test("a result after partial setup output starts on its own line", () => {
+  const output = reported(
+    [["needs an account", "skipped"]],
+    {},
+    "Setup progress"
+  );
+  const checked = parseJourneysLog(output);
+  assert.equal(checked.complete, true);
+  assert.deepEqual(checked.skips, [
+    { journey: "signed-in > needs an account", missingAccount: false },
+  ]);
+});
 
 test("the reporter prints counts that readiness reads back", () => {
   const output = reported([
@@ -666,7 +680,7 @@ test("a very long block line is read quickly", () => {
 });
 
 /** run() on a commit whose log skips `journey` and whose list is `listAt`. */
-function judged(journey, listAt) {
+function judged(journey, listAt, log = journeysLog([journey])) {
   const base = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
   const asked = [];
   const gh = (args) => {
@@ -678,12 +692,29 @@ function judged(journey, listAt) {
     if (text.startsWith("run list"))
       return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","status":"completed","conclusion":"success","url":"u"}]`;
     if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
-    if (text.startsWith("run view")) return journeysLog([journey]);
+    if (text.startsWith("run view")) return log;
     return base(args);
   };
   const { checks } = run({ version: "v1.0.1", sha: SHA, gh, today: TODAY });
   return { check: checks[4], asked };
 }
+
+test("the release reads only the named journey step in a prefixed job log", () => {
+  const actual = journeysLog([CAP]);
+  const setup = journeysLog([]).replaceAll(
+    "\tRun the journeys\t",
+    "\tSet up\t"
+  );
+  const list = () => contentsOf([entry(CAP)]);
+  const combined = judged(CAP, list, [setup, actual].join("\n")).check;
+  assert.equal(combined.ok, true, combined.detail);
+
+  const unknown = actual.replaceAll("\tRun the journeys\t", "\tUNKNOWN STEP\t");
+  const unattributed = judged(CAP, list, unknown).check;
+  assert.equal(unattributed.ok, true, unattributed.detail);
+  const missingStep = judged(CAP, list, [setup, unknown].join("\n")).check;
+  assert.equal(missingStep.ok, false, missingStep.detail);
+});
 
 test("the accepted list is the one on the judged commit", () => {
   // Accepted on that commit, unknown to the list beside this script.

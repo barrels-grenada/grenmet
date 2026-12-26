@@ -152,4 +152,6 @@ focuses the error message after a failed submission. The API checks the content.
 
 Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`); `.github/workflows/deploy-gaa-admin-workers.yml` deploys the Worker (staging on the `staging` branch, production on a `v*` release) and Docker stays the live service. Runbook: `docs/operations/gaa-admin-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks. Baseline security headers come from `next.config.ts` and `public/_headers` (a test keeps them equal).
 
+The missing-hours, WMO deliveries, quality metrics and value-check limits pages send the signed-in session only to the configured FastAPI origin. Their server reads use manual redirects on Workers. The pages treat a redirect as unavailable.
+
 - Theme (#2506 audit): Has a dark theme, switched by `@barrelsgd/theme` (`ThemeBootScript`, theme switcher, layout controls). First load follows the device (`PREFERENCE_DEFAULTS.theme_mode` is `system`); a stored Light or Dark choice wins.

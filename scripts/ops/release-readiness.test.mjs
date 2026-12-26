@@ -63,6 +63,8 @@ const ADMIN =
   "signed-in > admin-audit.signed-in.spec.ts > Admin console, audit > an admin opens the audit log";
 const CAP =
   "signed-in > cap-warning-cycle.signed-in.spec.ts > CAP desk, warning cycle > an Exercise warning";
+const PUBLIC_PASS =
+  "ok [desktop] desktop > public.spec.ts > public weather site > renders";
 const entry = (journey, extra = {}) => ({
   journey,
   issue: 4343,
@@ -73,7 +75,7 @@ const entry = (journey, extra = {}) => ({
 /** A journeys job log as `gh run view --log` prints it. */
 function journeysLog(
   skipped,
-  { missing = [], end = "run passed", counts } = {}
+  { missing = [], end = "run passed", counts, pass = PUBLIC_PASS } = {}
 ) {
   const count = new Set([...skipped, ...missing]).size;
   const line =
@@ -88,7 +90,7 @@ function journeysLog(
       ]
     : [];
   return [
-    "ok [desktop] desktop > public.spec.ts > public weather site > renders",
+    pass,
     ...skipped.map((title) => `skipped [signed-in] ${title}`),
     "",
     ...(line ? [line, ""] : []),
@@ -344,6 +346,32 @@ test("an accepted skip passes and is still named with its issue and date", () =>
   );
 });
 
+test("an accepted skip is suggested for review only when the log names a pass", () => {
+  const pass = `ok [signed-in] ${ADMIN} (retry #1)`;
+  const log = journeysLog([], { pass });
+  const check = checkJourneySkips(log, [entry(ADMIN), entry(CAP)], TODAY);
+  assert.equal(check.ok, true);
+  assert.ok(check.detail.includes(`${ADMIN} (accepted but did not skip`));
+  assert.ok(!check.detail.includes(CAP));
+
+  const skipped = checkJourneySkips(
+    journeysLog([ADMIN], { pass }),
+    [entry(ADMIN)],
+    TODAY
+  );
+  assert.equal(skipped.ok, true);
+  assert.ok(!skipped.detail.includes("accepted but did not skip"));
+
+  const blocked = checkJourneySkips(
+    journeysLog([CAP], { pass }),
+    [entry(ADMIN)],
+    TODAY
+  );
+  assert.equal(blocked.ok, false);
+  assert.ok(blocked.detail.includes(`${ADMIN} (accepted but did not skip`));
+  assert.ok(blocked.detail.includes("NOT ACCEPTED"));
+});
+
 test("an accepted skip past its review date no longer passes", () => {
   const log = journeysLog([ADMIN]);
   assert.equal(checkJourneySkips(log, [entry(ADMIN)], "2027-01-31").ok, true);
@@ -546,6 +574,7 @@ test("the reporter prints counts that readiness reads back", () => {
   assert.ok(output.endsWith("\nrun passed\n"));
   assert.deepEqual(parseJourneysLog(output), {
     complete: true,
+    passes: ["signed-in > a"],
     skips: [{ journey: "signed-in > b", missingAccount: false }],
   });
   // A test that never reported leaves the numbers short.

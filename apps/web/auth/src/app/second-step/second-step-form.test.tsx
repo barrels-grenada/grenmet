@@ -52,7 +52,9 @@ describe("SecondStepForm", () => {
     calls.startAuthentication.mockRejectedValue(new Error("NotAllowedError"));
     render(<SecondStepForm returnTo={RETURN_TO} />);
     fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("did not work");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("did not work")
+    );
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -77,7 +79,9 @@ describe("SecondStepForm", () => {
       target: { value: "ABCDEF123456" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Use recovery code" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Too many");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many")
+    );
     expect(assign).not.toHaveBeenCalled();
   });
 });

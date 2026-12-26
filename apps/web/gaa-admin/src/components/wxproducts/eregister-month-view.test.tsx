@@ -120,7 +120,7 @@ describe("MonthWorkbook", () => {
   it("puts a chosen day and filters in the URL", async () => {
     mocks.list.mockResolvedValue(listing([observation({})]));
     render(<MonthWorkbook filters={NO_FILTERS} month="2026-10" />);
-    await screen.findByText("Historical");
+    await screen.findAllByText("Not recorded");
 
     fireEvent.click(screen.getByRole("button", { name: DAY_14 }));
     expect(mocks.push).toHaveBeenLastCalledWith(
@@ -146,8 +146,7 @@ describe("MonthWorkbook", () => {
     render(
       <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
     );
-    await screen.findByText("Historical");
-    expect(screen.getAllByText("Not recorded")).toHaveLength(23);
+    expect(await screen.findAllByText("Not recorded")).toHaveLength(23);
 
     fireEvent.click(screen.getByRole("button", { name: "Review this day" }));
     await waitFor(() =>
@@ -176,7 +175,7 @@ describe("MonthWorkbook", () => {
     render(
       <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
     );
-    await screen.findByText("Historical");
+    await screen.findAllByText("Not recorded");
     const note = screen.getByRole("textbox", { name: REVIEW_NOTE });
     fireEvent.change(note, { target: { value: "Checked against the book" } });
     fireEvent.click(screen.getByRole("button", { name: "Review this day" }));
@@ -195,7 +194,7 @@ describe("MonthWorkbook", () => {
     const view = render(
       <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
     );
-    await screen.findByText("Historical");
+    await screen.findAllByText("Not recorded");
     fireEvent.change(screen.getByRole("textbox", { name: REVIEW_NOTE }), {
       target: { value: "Checked against the book" },
     });
@@ -222,7 +221,7 @@ describe("MonthWorkbook", () => {
     render(
       <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
     );
-    await screen.findByText("Historical");
+    await screen.findAllByText("Not recorded");
     expect(
       screen.queryByRole("button", { name: "Review this day" })
     ).toBeNull();
@@ -242,7 +241,7 @@ describe("MonthWorkbook", () => {
     render(
       <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
     );
-    await screen.findByText("Historical");
+    await screen.findAllByText("Not recorded");
     fireEvent.click(screen.getByRole("button", { name: "Review this day" }));
     expect(
       await screen.findByText(

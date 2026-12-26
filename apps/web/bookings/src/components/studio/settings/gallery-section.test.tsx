@@ -123,9 +123,11 @@ describe("the gallery section", () => {
         "f9"
       );
     });
-    expect(screen.getAllByRole("img").length).toBe(2);
-    expect(screen.getByRole("status").textContent).toContain(
-      "Photograph added"
+    await waitFor(() => expect(screen.getAllByRole("img").length).toBe(2));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain(
+        "Photograph added"
+      )
     );
   });
 
@@ -146,9 +148,11 @@ describe("the gallery section", () => {
         [TWO.id, ONE.id]
       );
     });
-    expect(
-      screen.getAllByRole("img").map((img) => img.getAttribute("src"))
-    ).toEqual(["/files/f2", "/files/f1"]);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("img").map((img) => img.getAttribute("src"))
+      ).toEqual(["/files/f2", "/files/f1"])
+    );
   });
 
   it("removes a photograph and keeps what the API answers", async () => {
@@ -168,7 +172,7 @@ describe("the gallery section", () => {
         ONE.id
       );
     });
-    expect(screen.getAllByRole("img").length).toBe(1);
+    await waitFor(() => expect(screen.getAllByRole("img").length).toBe(1));
     // Says what removing really does (#1972): gone from view now, from storage
     // within a day, and its direct link stops working within about an hour (#2014).
     expect(

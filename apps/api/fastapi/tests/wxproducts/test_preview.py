@@ -49,6 +49,31 @@ def test_signed_in_forecaster_and_fixed_forecast_area():
     assert marine.values["area"] == complete("marine")["area"]
 
 
+@pytest.mark.parametrize("kind", ["morning", "midday", "evening"])
+def test_forecast_definition_can_explain_a_term_with_an_example(kind):
+    definition = (
+        "Several spells in a short time. For example, three showers in one hour."
+    )
+    values = complete(kind) | {"word": "Frequent showers", "definition": definition}
+    revision = {"expectedRevision": 4, "changeSummary": "Test revision"}
+    preview = validation.preview(payload(kind, values=values, **revision), now=NOW)
+    assert preview.errors == []
+    assert preview.values["definition"] == definition
+    assert validation.validate(body(kind, values=values, **revision), now=NOW) == []
+
+
+@pytest.mark.parametrize(
+    "definition",
+    ["EXAMPLE ONLY — replace this wording", "For example, two spells. Example draft"],
+)
+def test_forecast_definition_still_flags_placeholder_text(definition):
+    values = complete("morning") | {"definition": definition}
+    preview = validation.preview(payload("morning", values=values), now=NOW)
+    assert preview.errors == [
+        "Word of the day: Meaning contains example draft wording. Replace it before publishing."
+    ]
+
+
 def test_checks_publication_content_but_not_review_acknowledgement():
     assert validation.preview(payload(), now=NOW).errors == []
     expired = validation.preview(payload(), now=datetime(2026, 10, 1, tzinfo=UTC))

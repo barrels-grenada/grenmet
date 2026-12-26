@@ -240,7 +240,7 @@ async def test_it_refuses_while_sending_is_on(
     assert await _rows() == []
 
 
-async def test_it_refuses_a_day_on_which_sending_was_still_on(
+async def test_it_refuses_a_day_with_fewer_than_24_sending_off_hours(
     staff: User,
     staging: tuple[httpx.AsyncClient, list[str]],
     db_async: AsyncSession,
@@ -252,7 +252,9 @@ async def test_it_refuses_a_day_on_which_sending_was_still_on(
     await _switch(db_async, enabled=False, at=noon)
     said: list[str] = []
     assert await rehearsal.run(client, day, _account(staff), said.append) == 2
-    assert said[0].startswith(f"REFUSED  Sending was not off for the whole of {day}")
+    assert said[0].startswith(
+        f"REFUSED  The delivery figures for {day} do not show 24 sending_off hours"
+    )
     assert await _rows() == []
 
 
@@ -385,6 +387,29 @@ class FakeStaging:
         self.saves = 0
         self.days_asked: set[int] = set()
 
+    def hours(self) -> list[dict[str, str]]:
+        return [
+            {
+                "hour": f"{self.day}T{hour:02d}:00:00Z",
+                "status": "recorded",
+                "observation_state": "accepted",
+            }
+            for hour in range(24)
+        ]
+
+    def exported_hours(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": str(hour + 1),
+                "station_id": rehearsal.STATION,
+                "kind": "SYNOP",
+                "state": "accepted",
+                "observed_at": row["hour"],
+                "fields": rehearsal.made_up_hour(self.day, hour),
+            }
+            for hour, row in enumerate(self.hours()[: self.saves])
+        ]
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
         name = request.url.path.rsplit("/", 1)[-1]
         self.calls.append(name)
@@ -399,19 +424,13 @@ class FakeStaging:
                 return answer
             return httpx.Response(200, json=answer)
         zero = {"day": str(self.day), "on_time": 0, "late": 0, "missing": 0}
-        accepted = {"status": "recorded", "observation_state": "accepted"}
         usual: dict[str, Any] = {
             "sessions": {"session_token": "session", "access_token": "access"},
             "settings": {"sends_enabled": False},
             "observations": {"id": str(self.saves), "total": 0},
             "accept": {"state": "accepted"},
             "wmo-deliveries": {"days": [{**zero, "sending_off": 24}]},
-            "missing-hours": {
-                "hours": [
-                    {"hour": f"{self.day}T{hour:02d}:00:00Z", **accepted}
-                    for hour in range(24)
-                ]
-            },
+            "missing-hours": {"hours": self.hours()},
             "export": [],
             "sends": {"sends": []},
             "logout": {},
@@ -432,8 +451,7 @@ def _no_answer(_: FakeStaging) -> httpx.Response:
 
 async def test_a_page_without_hours_is_never_a_pass(day: date) -> None:
     fake, said = FakeStaging(day), list[str]()
-    listed = [{"hours": [{}] * 24}, {"hours": []}]  # before the first write, then after
-    fake.answers["missing-hours"] = lambda _: listed.pop(0)
+    fake.answers["missing-hours"] = _no_hours_after_the_last_approval
     assert await fake.rehearse(said) == 1
     assert (
         "FAIL  Check 2, all 24 hours are recorded and accepted: the page lists 0 hours."
@@ -454,7 +472,40 @@ def _on_after_the_last_approval(state: FakeStaging) -> dict[str, Any]:
 
 
 def _no_hours_after_the_last_approval(state: FakeStaging) -> dict[str, Any]:
-    return {"hours": [] if _all_approved(state) else [{}] * 24}
+    return {"hours": [] if _all_approved(state) else state.hours()}
+
+
+@pytest.mark.parametrize("after_approval", [False, True], ids=["preflight", "check"])
+@pytest.mark.parametrize("problem", ["duplicate", "wrong-day"])
+async def test_a_rehearsal_requires_every_utc_hour_exactly_once(
+    day: date, after_approval: bool, problem: str
+) -> None:
+    fake, said = FakeStaging(day), list[str]()
+
+    def wrong_hours(state: FakeStaging) -> dict[str, Any]:
+        hours = state.hours()
+        if not after_approval or _all_approved(state):
+            hours[-1]["hour"] = (
+                hours[-2]["hour"]
+                if problem == "duplicate"
+                else f"{day - timedelta(days=1)}T23:00:00Z"
+            )
+        return {"hours": hours}
+
+    fake.answers["missing-hours"] = wrong_hours
+    fake.answers["export"] = FakeStaging.exported_hours
+    reason = "the page does not list each UTC hour of the chosen day once"
+    if after_approval:
+        assert await fake.rehearse(said) == 1
+        assert (
+            f"FAIL  Check 2, all 24 hours are recorded and accepted: {reason}." in said
+        )
+        assert "PASS  Check 5, the export holds the 24 hours as recorded." in said
+        assert fake.saves == 24
+    else:
+        assert await fake.rehearse(said) == 2
+        assert said == [f"REFUSED  {reason}. No hour was recorded."]
+        assert fake.saves == 0
 
 
 @pytest.mark.parametrize(
@@ -495,6 +546,30 @@ async def test_a_day_with_a_filled_export_is_refused(day: date) -> None:
         " No hour was recorded."
     ]
     assert fake.saves == 0
+
+
+@pytest.mark.parametrize(
+    ("field", "value"), [("station_id", "99999"), ("kind", "METAR"), ("state", "draft")]
+)
+async def test_the_export_must_hold_accepted_synop_hours_for_the_station(
+    day: date, field: str, value: str
+) -> None:
+    fake, said = FakeStaging(day), list[str]()
+
+    def wrong_export(state: FakeStaging) -> list[dict[str, Any]]:
+        rows = state.exported_hours()
+        if rows:
+            rows[0][field] = value
+        return rows
+
+    fake.answers["export"] = wrong_export
+    assert await fake.rehearse(said) == 1
+    assert (
+        "FAIL  Check 5, the export holds the 24 hours as recorded:"
+        " 00 UTC is not an accepted SYNOP for station 78958."
+    ) in said
+    assert "PASS  Check 2, all 24 hours are recorded and accepted." in said
+    assert fake.saves == 24
 
 
 async def test_a_client_that_follows_redirects_is_refused(day: date) -> None:

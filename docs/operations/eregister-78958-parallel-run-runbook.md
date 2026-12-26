@@ -146,6 +146,7 @@ after one, before anybody approves an hour.
 **A whole day on staging with one command.** It does the first half of step 3 for a full day:
 it records and approves 24 made-up hours for a past UTC day, as an observer does, and then does
 daily checks 1 to 3 and the export of check 5 (section 3), one line each: PASS or FAIL.
+Check 5 verifies that each saved hour is exported as an accepted SYNOP for station 78958.
 Pressing publish and email by hand and seeing both refused stays a step for a person.
 
 Run it in bash from `apps/api/fastapi`, from 00:30 UTC after the chosen day, with that day in
@@ -158,10 +159,14 @@ ends; leave the code empty for an account without an authenticator:
 ```
 
 - **Sending has to be off on staging before the chosen day begins** (20:00 in Grenada the
-  evening before). A switch holder there (`eregister-qc`) turns it off; the account of the
-  rehearsal cannot. A day on which sending was still on is refused, because check 3 could not pass.
+  evening before). The staging switch holder (`eregister-qc`) confirms from the switch
+  record that it stayed off from before the first hour, then keeps it off through the
+  rehearsal. The script checks that it is off now and that the delivery figures show 24
+  `sending_off` hours. That figure can include an hour in which the off period overlaps
+  the first 30 minutes, so it does not replace the switch holder's confirmation.
 - It only talks to staging. It also refuses to start while sending is on, or when the day
-  already holds an hour, also a rejected one.
+  already holds an hour, also a rejected one. The missing-hours page must list each of
+  the chosen day's 24 UTC hours once, before any save and again in check 2.
 - Use your own staging account with `eregister-observer` and `gms-lead` (GMS Admin on staging,
   Users, Manage roles and access), never a borrowed one and never a superuser account. Take a role
   that you only needed for this away again afterwards. Never put the password in a file here.

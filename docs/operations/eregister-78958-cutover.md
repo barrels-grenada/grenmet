@@ -124,7 +124,7 @@ needs an account, and every entry is audited to a person).
 
 | Who                                      | Role                 | What it allows                                                                                                            |
 | ---------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Each observer                            | `eregister-observer` | Create entries, validate, accept, reject, reopen, review and correct their own entries; cannot send or review a whole day |
+| Each observer                            | `eregister-observer` | Create, validate, accept, reject, reopen and correct their own entries. Review another observer's entry one at a time. |
 | Sender (any observer who also hands off) | `eregister-sender`   | Adds email and WIS2 publish (`eregister.observations.email`, `.publish`)                                                  |
 | Duty or senior forecaster                | `eregister-qc`       | Everything above plus the BUFR override, station management and review of a whole day (`eregister.days.review`)           |
 | GMS lead                                 | `gms-lead`           | Reads missing hours and can recover one (queues its WIS2 file), QMS metrics, QC limits and sets them, and the export      |

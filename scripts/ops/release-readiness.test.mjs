@@ -42,9 +42,13 @@ const RE_LINE_BREAK = /[\n\r\u2028]/u;
 const SHA = "a".repeat(40);
 const OTHER = "b".repeat(40);
 const GOOD_JOBS = [
-  { name: "Smoke test staging", conclusion: "success" },
-  { name: "Staging journeys", conclusion: "success" },
-  { name: "Record staging-verified images", conclusion: "success" },
+  { name: "Smoke test staging", status: "completed", conclusion: "success" },
+  { name: "Staging journeys", status: "completed", conclusion: "success" },
+  {
+    name: "Record staging-verified images",
+    status: "completed",
+    conclusion: "success",
+  },
 ];
 GOOD_JOBS[1].id = 42;
 
@@ -190,7 +194,7 @@ test("run wires the gh calls and treats a missing file as not present", () => {
     if (text.includes("/check-runs"))
       return '{"check_runs":[{"name":"a","status":"completed","conclusion":"success"}]}';
     if (text.startsWith("run list"))
-      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
+      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","status":"completed","conclusion":"success","url":"u"}]`;
     if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
     if (text.startsWith("run view")) return journeysLog([]);
     if (text.startsWith("issue list")) return "[]";
@@ -371,7 +375,7 @@ test("an unreadable journeys log is NOT READY, not a crash", () => {
   const gh = (args) => {
     const text = args.join(" ");
     if (text.startsWith("run list"))
-      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
+      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","status":"completed","conclusion":"success","url":"u"}]`;
     if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
     if (text.startsWith("run view")) throw new Error("HTTP 410 log expired");
     return base(args);
@@ -381,6 +385,82 @@ test("an unreadable journeys log is NOT READY, not a crash", () => {
   assert.ok(checks[4].detail.includes("could not read"));
   assert.match(report, RE_NOT_READY);
 });
+
+test("an unreadable staging job list leaves a NOT READY report", () => {
+  const base = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
+  let logReads = 0;
+  const gh = (args) => {
+    const text = args.join(" ");
+    if (text.startsWith("run list"))
+      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","status":"completed","conclusion":"success","url":"u"}]`;
+    if (text.includes("/jobs")) throw new Error("HTTP 503");
+    if (text.startsWith("run view")) {
+      logReads += 1;
+      return journeysLog([]);
+    }
+    return base(args);
+  };
+  const { checks, report } = run({ version: "v1.0.1", sha: SHA, gh });
+  assert.equal(checks[3].ok, false);
+  assert.match(checks[3].detail, RE_COULD_NOT);
+  assert.equal(checks[4].ok, false);
+  assert.match(checks[4].detail, RE_COULD_NOT);
+  assert.equal(logReads, 0);
+  assert.match(report, RE_NOT_READY);
+});
+
+for (const [description, runState, jobState] of [
+  ["the run failed", { conclusion: "failure" }, {}],
+  ["the run is in progress", { status: "in_progress", conclusion: null }, {}],
+  ["the journey job failed", {}, { conclusion: "failure" }],
+  ["the journey job was skipped", {}, { conclusion: "skipped" }],
+  [
+    "the journey job is in progress",
+    {},
+    { status: "in_progress", conclusion: null },
+  ],
+]) {
+  test(`a passing log does not count when ${description}`, () => {
+    const base = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
+    const older = {
+      databaseId: 1,
+      displayTitle: `Staging Smoke ${SHA}`,
+      event: "workflow_run",
+      status: "completed",
+      conclusion: "success",
+      url: "older",
+    };
+    const newest = { ...older, databaseId: 2, url: "newest", ...runState };
+    const jobRequests = [];
+    let logReads = 0;
+    let acceptedListReads = 0;
+    const gh = (args) => {
+      const text = args.join(" ");
+      if (text.startsWith("run list")) return JSON.stringify([newest, older]);
+      if (text.includes("/jobs")) {
+        jobRequests.push(text);
+        const jobs = GOOD_JOBS.map((job) =>
+          job.name === "Staging journeys" ? { ...job, ...jobState } : job
+        );
+        return JSON.stringify({ jobs });
+      }
+      if (text.startsWith("run view")) {
+        logReads += 1;
+        return journeysLog([]);
+      }
+      if (RE_LIST_PATH.test(text)) {
+        acceptedListReads += 1;
+        return contentsOf([]);
+      }
+      return base(args);
+    };
+    const { checks } = run({ version: "v1.0.1", sha: SHA, gh });
+    assert.equal(checks[4].ok, false);
+    assert.equal(logReads, 0);
+    assert.equal(acceptedListReads, 0);
+    assert.ok(jobRequests.every((request) => request.includes("/runs/2/jobs")));
+  });
+}
 
 test("the written list holds only today's known skips, each with an issue and date", () => {
   const list = JSON.parse(
@@ -567,7 +647,7 @@ function judged(journey, listAt) {
       return listAt();
     }
     if (text.startsWith("run list"))
-      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
+      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","status":"completed","conclusion":"success","url":"u"}]`;
     if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
     if (text.startsWith("run view")) return journeysLog([journey]);
     return base(args);

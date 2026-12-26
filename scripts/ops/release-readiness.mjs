@@ -132,10 +132,20 @@ export function checkSmoke(sha, runs, jobsOf) {
   const name = "Staging Smoke (smoke + journeys) on this exact commit";
   const newest = newestSmokeRun(sha, runs);
   if (!newest) return result(name, false, "no Staging Smoke run for this sha");
-  const jobs = jobsOf(newest);
-  const bad = SMOKE_JOBS.filter(
-    (job) => jobs.find((item) => item.name === job)?.conclusion !== "success"
-  );
+  let bad;
+  try {
+    const jobs = jobsOf(newest);
+    bad = SMOKE_JOBS.filter(
+      (job) => jobs.find((item) => item.name === job)?.conclusion !== "success"
+    );
+  } catch (error) {
+    return result(
+      name,
+      false,
+      `could not read Staging Smoke jobs: ${oneLine(error?.message)}`,
+      newest.url
+    );
+  }
   const ok = newest.conclusion === "success" && bad.length === 0;
   let detail = "smoke, journeys and verify jobs passed";
   if (!ok)
@@ -371,10 +381,31 @@ function oneLine(text) {
 function journeyChecks({ sha, runs, jobsOf, gh, accepted, parked, today }) {
   try {
     const smoke = newestSmokeRun(sha, runs);
-    const job =
-      smoke && jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
+    if (!smoke)
+      return [
+        result(JOURNEYS_CHECK, false, "no Staging Smoke run for this sha"),
+      ];
+    if (smoke.status !== "completed" || smoke.conclusion !== "success")
+      return [
+        result(
+          JOURNEYS_CHECK,
+          false,
+          `newest Staging Smoke run is ${smoke.status ?? "unknown"} (${smoke.conclusion ?? "no conclusion"})`,
+          smoke.url
+        ),
+      ];
+    const job = jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
     if (!job)
       return [result(JOURNEYS_CHECK, false, "no Staging journeys job to read")];
+    if (job.status !== "completed" || job.conclusion !== "success")
+      return [
+        result(
+          JOURNEYS_CHECK,
+          false,
+          `Staging journeys job is ${job.status ?? "unknown"} (${job.conclusion ?? "no conclusion"})`,
+          smoke.url
+        ),
+      ];
     const log = gh(["run", "view", "--job", String(job.id), "--log"]);
     return [
       checkJourneySkips(log, accepted(), today, smoke.url),

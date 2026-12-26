@@ -46,6 +46,7 @@ it("asks for one day of 78958 with the session cookie", async () => {
   expect(url.searchParams.get("end")).toBe("2026-12-10");
   expect(url.searchParams.get("station_id")).toBe("78958");
   expect(options.headers.Cookie).toBe("session=opaque-secret");
+  expect(options.redirect).toBe("manual");
   expect(result.ok && result.data.counts.sent).toBe(1);
 });
 
@@ -53,6 +54,7 @@ it.each([
   [401, "Sign in again"],
   [403, "cannot view"],
   [422, "no observer hours"],
+  [307, "unavailable"],
   [500, "unavailable"],
 ])("turns a %i into a readable message", async (status, message) => {
   mocks.fetch.mockResolvedValue(new Response("{}", { status }));

@@ -60,32 +60,45 @@ W="docker compose --env-file $V -p wis2box-marcus100 -f ../../wis2box/docker-com
 
 ## Bring-up, staging names first
 
-Use these steps for a staging bring-up. Use the configured `SURFACE_HOST` in local HTTP checks so Django accepts the request. Keep eRegister WIS2 and email sending off during the record-only trial.
+Use these steps for staging. Django accepts the loopback address and the configured `SURFACE_HOST`. Keep eRegister WIS2 and email sending off during the record-only trial.
 
 1. Set `SURFACE_HOST=surface.staging.barrels.gd` and `WIS2BOX_HOST=wis2box.staging.barrels.gd` in the private variable file.
 2. Validate without starting anything: `$S config -q && $W config -q`.
 3. Start wis2box, then SURFACE: `$W up -d`, wait until `$W ps` shows `elasticsearch` and `wis2box-api` healthy, then `$S up -d`.
 4. Local smoke checks (before any tunnel):
-   - `curl -fsS http://127.0.0.1:8081/health/ready/` returns `{"status":"ready"}` (send `-H 'Host: surface.staging.barrels.gd'`; Django refuses other hosts).
+   - `curl -fsS http://127.0.0.1:8081/health/ready/` returns `{"status":"ready"}`. To check the configured staging name as well, repeat with `-H 'Host: surface.staging.barrels.gd'`.
    - `curl -fsS http://127.0.0.1:8082/oapi/collections` returns JSON.
    - `docker stats --no-stream`: every service under its cap, `docker ps --filter status=restarting` empty.
    - `ss -ltn` shows 8081, 8082 and 3100 bound to `127.0.0.1` only.
    - `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: surface.staging.barrels.gd' http://127.0.0.1:8081/data/exported_data/1.csv` prints 404, with no cookie. Repeat on the public hostname after the tunnel is up: 403 or 404, never 200.
    - Bridge: `docker exec surface-marcus100-celery_worker_maintenance-1 curl -sf http://wis2box-minio:9000/minio/health/live` succeeds.
-5. Tunnel (owner): `cloudflared tunnel create weather-marcus100`, copy the template to `~/.cloudflared/config.yml` with the tunnel UUID, `cloudflared tunnel route dns` for the two staging hostnames, then run it as a service. Add both hostnames to the Cloudflare "Unbuilt and unknown hosts" allowlist (`docs/deployment.md`) first, or the edge redirects them to the homepage.
-6. Public smoke checks. On wis2box, `/wis2box-incoming/`, `//mqtt`, `/./mqtt`, `/MQTT`, `/mqttx`, `/wis2box-webapp/` and `/sns` must all answer 404, locally on 8082 first. On SURFACE, an anonymous `/api/rawdata/`, `/api/livedata/x/` and `/` give 401 or a login redirect (Access in front of it answers first once enabled), and `/data/exported_data/1.csv` is 403 or 404: `https://surface.staging.barrels.gd/health/ready/` and `https://wis2box.staging.barrels.gd/oapi/collections` answer 200. Open SURFACE in a browser and sign in with a SURFACE staff account (login is required; an anonymous request must not show station data). Keep the wis2box OGC API and public UI reachable. The staging listener blocks the admin paths.
+5. The owner verifies [Access on both staging names](#access-control-owner-and-lead-steps-in-cloudflare) before creating DNS routes. Add those names to the Cloudflare "Unbuilt and unknown hosts" allowlist (`docs/deployment.md`) to avoid the homepage redirect. Run `cloudflared tunnel create weather-marcus100`, copy the template to `~/.cloudflared/config.yml` with the tunnel UUID and run `cloudflared tunnel route dns` for the two staging names only. Run the tunnel as a service. Leave the separate incoming route disabled.
+6. Check the listeners locally, then repeat through Cloudflare Access as authorised staff or with the approved staging probe.
+   - On wis2box, `/wis2box-incoming/`, `//mqtt`, `/./mqtt`, `/MQTT`, `/mqttx`, `/wis2box-webapp/` and `/sns` must all answer 404. The OGC API and UI should open after Access admits the caller.
+   - Without a SURFACE login, `/api/rawdata/`, `/api/livedata/x/` and `/` should return 401 or a login redirect. Check that station data only appears after a SURFACE staff sign-in. The export path in step 4 must remain blocked.
+   - Verify HTTP 200 and the same response bodies as in step 4 at `https://surface.staging.barrels.gd/health/ready/` and `https://wis2box.staging.barrels.gd/oapi/collections`. An Access login page is a failed smoke check.
 7. The first publishing source is eRegister 78958 manual SYNOP. After the owner approves a separate publishing exercise, follow the [78958 sending checks](eregister-78958-cutover.md#12-sending-wis2-and-email-before-cutover-not-before-the-run) for that source. Keep global WIS2 registration off until the owner approves it.
 
 ## Access control (owner and lead steps, in Cloudflare)
 
-None of this is in the repository. Step 1 is **mandatory before any DNS route is created**, including the staging names.
+The owner verifies these controls before creating any DNS route, including staging.
 
-- **Cloudflare Access on the SURFACE staging hostname** (`surface.staging.barrels.gd`): one self-hosted application covering `/`, policy Allow with the one-time email code and an explicit list of allowed email addresses (the owner supplies the GMS and Barrels staff addresses; no domain-wide allow for GMS). Add a Bypass policy only for `/health/ready/` so probes work. Access also blocks token, JWT and Basic API clients unless they send a Cloudflare service token, so any scripted SURFACE client needs one. Access is the outer gate and SURFACE's own login the inner one, so a mistake in either does not expose observations.
-- Keep the wis2box staging API and public UI available, with the admin paths blocked. Follow the separate national-domain plan for production.
+- **Cloudflare Access on both staging names.** Keep `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` behind the [staging gate](../security.md). Allow only named staff addresses and the approved staging service token. Scripted clients need the token even when they have application credentials. Keep SURFACE login in place behind Access.
+- Keep the wis2box admin paths blocked. Follow the separate national-domain plan for production.
 - **WAF rate limit** on the SURFACE sign-in path (for example 10 requests per minute per IP on `/accounts/login/` and the token endpoint; confirm the path in the browser first).
 - **Real client address.** The tunnel connects from loopback, so without a fix every visitor shares one source IP and the wis2box nginx limit (25 requests per second) throttles everyone together. Both nginx files trust `CF-Connecting-IP` from the Docker bridge only (`set_real_ip_from 172.16.0.0/12`); this relies on the images including nginx's standard real_ip module, which is unverified until bring-up: after start, `$W logs web-proxy` should show visitor addresses, not 172.x.
-- **eRegister publishing.** Keep eRegister WIS2 and email sending off during the record-only trial. Once the owner approves a separate publishing exercise, use the [78958 routes and jobs](eregister-78958-cutover.md#5-routes-and-jobs-this-plan-uses-all-on-dev) to verify the approved ingress and local observation handoff.
+- **eRegister publishing.** Leave WIS2 and email sending off during the record-only trial. Keep the separate [incoming route](#before-enabling-the-incoming-route) disabled.
 - **Real-IP limit.** `CF-Connecting-IP` is trusted from the Docker bridge, and the tunnel reaches nginx from there, so anyone who can open the loopback port locally (any local user or container on the host) can forge it. It is only for rate-limit and log accuracy, never for access decisions.
+
+### Before enabling the incoming route
+
+The tunnel template includes `wis2box-incoming.barrels.gd`. Copying the template gives no approval to route it. The owner must approve a separate publishing exercise and verify all of the following first.
+
+1. Limit the incoming hostname to `^/wis2box-incoming/` on MinIO at `127.0.0.1:9000`. All other paths must return 404. Keep the console, admin API and other buckets unreachable and `MINIO_PROMETHEUS_AUTH_TYPE=jwt` in the overlay.
+2. Create a dedicated write-only MinIO user with only `s3:PutObject` on `arn:aws:s3:::wis2box-incoming/*`. Grant no list or read access. Never use the root key. The owner supplies the private eRegister settings `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY` and `WIS2BOX_S3_ENDPOINT_URL=https://wis2box-incoming.barrels.gd`.
+3. Require Cloudflare Access Service Auth for one service token on the whole incoming hostname. Allow no human login. The eRegister S3 client does not yet send `CF-Access-Client-Id` and `CF-Access-Client-Secret`. Keep the route disabled until the client supports them.
+4. Any temporary exception requires separate owner approval. Limit it to the publishing droplet's single public address (`/32`) and the same write-only user. Record an expiry date and removal owner before activation. Remove the exception at expiry or as soon as the client sends the headers, whichever comes first. Never extend it to a staging host.
+5. Before sending, verify that an anonymous request from outside any approved exception meets an Access challenge or denial and receives no MinIO response. Stop on any unexpected result. Only then follow the [78958 sending checks](eregister-78958-cutover.md#12-sending-wis2-and-email-before-cutover-not-before-the-run) for the approved exercise.
 
 ## Backup and restore drill on marcus100
 
@@ -121,7 +134,7 @@ Restore drill, into new throwaway projects and volumes, never over the running s
 
 ## Scheduled health check (#4083)
 
-Once the owner installs and enables `grenmet-weather-health.timer` (`infra/weather/systemd/`), it runs `scripts/monitoring/weather_health.py` every five minutes. The timer uses the fixed SURFACE Host header in the table. Before enabling it, verify that the local listener accepts that header.
+The owner must leave `grenmet-weather-health.timer` disabled on staging while the installed probe forces `Host: surface.barrels.gd`. The staging profile rejects that name. Verify that the installed probe uses loopback or the configured `SURFACE_HOST` and that `surface-local` passes before enabling the timer. Once enabled, the unit in `infra/weather/systemd/` runs `scripts/monitoring/weather_health.py` every five minutes.
 
 | Target | Check | Passes when |
 | --- | --- | --- |
@@ -133,7 +146,7 @@ Once the owner installs and enables `grenmet-weather-health.timer` (`infra/weath
 - **Timeouts.** Each HTTP call has a hard 10 second timeout. A correct answer slower than 5 seconds counts as a failure ("slow"). Redirects are never followed: a redirect is a wrong answer.
 - **Alerts.** After two failures in a row for one target (so within about ten minutes) it alerts once, with one comment per run listing every target that changed; it stays quiet while the target stays down; it alerts once more on recovery. State is `/var/lib/grenmet-weather-health/state.json` (failure count and alerted flag per target; no secrets). If an alert cannot be sent, the next run tries again and the unit exits 2, so `systemctl --failed` shows it.
 - **Channel.** The same one the other factory checks use: a comment on the open `factory-landed` issue, which the owner's phone follows (as in `docs/agents/factory-health.md` and `backup-stale-alert.yml`). It needs `gh` and a `GH_TOKEN` in the environment file; with no open `factory-landed` issue no alert is sent, and the failure still shows in the journal and as a failed unit.
-- **Public names and Cloudflare Access.** SURFACE staging sits behind Cloudflare Access. The staging wis2box OGC API and public UI remain public. The public checks send the Access service token (`PROBE_ACCESS_CLIENT_ID` and `PROBE_ACCESS_CLIENT_SECRET`, the same names `scripts/monitoring/probe.py` uses) read from the environment file, and only to https hosts under `staging.barrels.gd`. Without `WEATHER_HEALTH_PUBLIC=staging` only the local checks run. Enable production checks only after production acceptance under the national-domain plan.
+- **Staging and Cloudflare Access.** Both staging hosts require Access. The optional checks send the service token (`PROBE_ACCESS_CLIENT_ID` and `PROBE_ACCESS_CLIENT_SECRET`) only to HTTPS hosts under `staging.barrels.gd`. Without `WEATHER_HEALTH_PUBLIC=staging` only the local checks run. Enable production checks only after production acceptance under the national-domain plan.
 
 Why a new script and not an existing mechanism: the API uptime worker (`apps/api/fastapi/src/monitoring/uptime.py`) records the QMS availability of the GMS website and CAP feed from the API host, so it cannot reach marcus100's loopback ports or Docker, and it stores history rather than alerting. `scripts/monitoring/probe.py` probes the service catalogue from the droplets and reports to Better Stack through `deploy.yml`; it also cannot see loopback or Docker, and wiring it in means editing `.github`. The new script reuses the monitoring folder (its tests already run in CI), the Access token names and the factory alert channel.
 

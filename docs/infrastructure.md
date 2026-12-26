@@ -110,11 +110,11 @@ Rollback is `wrangler rollback` per Worker (runbooks: [HR](operations/hr-on-work
 
 ### Weather stack on marcus100
 
-SURFACE and local wis2box passed staging smoke checks on 16 December 2026. Both bind to loopback on marcus100 and use a Cloudflare Tunnel for staging. Run the local checks first, then the checks through the tunnel. Production acceptance requires a verified restore and observation handoff. [Weather runbook](operations/weather-marcus100.md) · [Staging receipt](https://github.com/barrels-grenada/grenmet/issues/4083#issuecomment-7754673796) · [Production acceptance #4265](https://github.com/barrels-grenada/grenmet/issues/4265)
+SURFACE and local wis2box passed staging smoke checks on 16 December 2026. Both bind to loopback on marcus100 and use a Cloudflare Tunnel for staging. Run the local checks first, then check both staging hosts through Cloudflare Access. Production acceptance requires a verified restore and observation handoff. [Weather runbook](operations/weather-marcus100.md) · [Staging receipt](https://github.com/barrels-grenada/grenmet/issues/4083#issuecomment-7754673796) · [Production acceptance #4265](https://github.com/barrels-grenada/grenmet/issues/4265)
 
 | Service | Local check | Staging check | Expected |
 | --- | --- | --- | --- |
-| SURFACE | `http://127.0.0.1:8081/health/ready/` (Host set to the configured `SURFACE_HOST`) | `https://surface.staging.barrels.gd/health/ready/` | `{"status":"ready"}`; sign-in required for data |
+| SURFACE | `http://127.0.0.1:8081/health/ready/` (loopback or the configured `SURFACE_HOST`) | `https://surface.staging.barrels.gd/health/ready/` | `{"status":"ready"}`; sign-in required for data |
 | wis2box | `http://127.0.0.1:8082/oapi/collections` | `https://wis2box.staging.barrels.gd/oapi/collections` | JSON collections list |
 | wis2box Elasticsearch | `docker inspect -f '{{.State.Health.Status}}' elasticsearch` | none | `healthy` |
 | Memory | `docker stats --no-stream` | none | every service under its cap (about 3.1 GiB in total) |

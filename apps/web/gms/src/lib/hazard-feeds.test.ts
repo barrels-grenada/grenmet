@@ -33,7 +33,7 @@ describe("hazard feeds", () => {
     expect(String(url)).toBe(
       "http://api.example.test/api/v1/environment/public/earthquakes?days=30&limit=25"
     );
-    expect(init).toMatchObject({ credentials: "omit", redirect: "error" });
+    expect(init).toMatchObject({ credentials: "omit", redirect: "manual" });
   });
 
   it("is unavailable when the feed is off (available:false)", async () => {

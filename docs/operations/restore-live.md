@@ -124,6 +124,7 @@ bash scripts/production/restore-live.sh stop --environment production --confirm 
 
 **Good:** `Stopped:` with the names of the services, among them `api` and `worker`, and
 `Deploys and backups are refused from now on.` The database itself keeps running, untouched.
+Step 4 uses the time the service stop first completed to count what might go out twice.
 
 **Not good, or stopped halfway:** run the same command again; it goes on where it was. `A deploy or
 a backup is running` means wait for it. To undo this step, use [back](#the-way-back).
@@ -165,6 +166,15 @@ reason to stop: such a login was made by hand (the one for
 
 Look with the command that step 4 printed. Compare the table with what you expect: is the time of
 the backup right, is what was damaged whole here?
+
+**After an interrupted stop**, check delivery logs from `stop_started` through
+`stop_resumed` in UTC. Use the operator log if the start time is unknown.
+A worker may have stopped before the other services. The counts use `stop_time`,
+so they may include items that fell due while the worker was already down.
+For that interval, do not run the bulk updates below as written. Check mail,
+eRegister transfers and social posts individually. Hold back only confirmed
+deliveries and leave unsent items pending. If delivery is uncertain, pause
+before the switch and ask the service owner.
 
 **What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made, and was
 due before you stopped the site. Most of it went out a minute later, and would go out again after the deploy.

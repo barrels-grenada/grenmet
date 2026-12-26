@@ -34,7 +34,7 @@ ingress:
     service: http://127.0.0.1:9000
   - hostname: wis2box-incoming.barrels.gd
     service: http_status:404
-  # STAGING NAMES: delete these two entries (and their DNS routes) after promotion.
+  # Keep both staging entries and their DNS routes after promotion.
   - hostname: surface.staging.barrels.gd
     service: http://127.0.0.1:8081
   - hostname: wis2box.staging.barrels.gd

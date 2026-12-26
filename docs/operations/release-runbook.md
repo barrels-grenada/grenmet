@@ -263,12 +263,12 @@ skip.
 
 ## Shared dependency caches
 
-The pnpm store and Playwright's Chromium are shared copies, saved only by a push
-to `dev` or `main` (`.github/actions/setup-node`,
+The pnpm store, Playwright's Chromium and the pinned IWXXM schemas are shared
+copies, saved only by a push to `dev` or `main` (`.github/actions/setup-node`,
 `.github/workflows/ci-shared-caches.yml`;
-`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). Pull
-requests, merge-queue runs and other events only restore them. Every push to
-either branch re-creates a missing copy, so deleting one is safe.
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer of the first
+two). Pull requests, merge-queue runs and other events only restore them. Every push
+to either branch re-creates a missing copy, so deleting one is safe.
 
 GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
 request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s
@@ -278,6 +278,13 @@ lockfile change on `dev` it is the older store until the next release.
 `scripts/ci/install-chromium.sh` gives each browser install phase two bounded
 attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
 is how to recover from a bad one.
+
+The API tests restore the IWXXM schemas. Without a copy,
+`scripts/ci/copy-iwxxm-schemas.sh` takes them from one shallow clone of their Git
+tag. Then `python -m scripts.fetch_iwxxm_schemas` checks every file against its
+committed SHA-256 and downloads the set again when one is missing or changed. The
+cache key is the hash of `iwxxm_schema_manifest.json`, so a new schema version makes
+a new copy.
 
 ## 1. Pre-flight on dev
 

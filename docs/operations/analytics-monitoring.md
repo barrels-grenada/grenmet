@@ -292,8 +292,9 @@ counters use status classes and coarse timings, with 14-day expiration and a
 Next.js/PostHog producer was removed: API status totals are the available auth
 aggregate, not a claim of end-to-end workflow completion.
 
-ARQ records four scheduled job completion/failure totals after the operation,
-with atomic Redis deduplication by a hash of the execution ID. A worker heartbeat
+ARQ records completion and failure totals for the job names in
+`operational_metrics.COUNTED_JOBS`, with atomic Redis deduplication by a hash of
+the execution ID. A worker heartbeat
 means a successful CAP polling run, not startup and not proof that every queued
 business operation succeeded. Individual delivery failures remain in their
 existing durable outboxes/Sentry. Outbox dead letters and backlog are now

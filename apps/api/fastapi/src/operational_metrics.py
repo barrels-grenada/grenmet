@@ -94,13 +94,40 @@ JOBS = frozenset(
     }
 )
 
+# Each recorder uses a fixed job name. Some jobs run on demand, so keep the
+# previous-day coverage and freshness rules on the existing JOBS baseline.
+COUNTED_JOBS = JOBS | frozenset(
+    {
+        "build_scan_exports",
+        "check_alert_outbox",
+        "clear_former_staff_personal_details",
+        "clear_old_booking_manage_tokens",
+        "drain_outbox",
+        "end_due_employment_records",
+        "enqueue_event_reminders",
+        "expire_unpaid_event_orders",
+        "fetch_model_guidance",
+        "maintain_opspicture",
+        "poll_flights",
+        "purge_expired_data",
+        "purge_scan_grants",
+        "purge_superuser_invitations",
+        "reconcile_provider_refunds",
+        "release_social_posts",
+        "send_daily_newsletter",
+        "send_invoice_reminders",
+        "send_outbound_emails",
+        "send_wis2_publications",
+    }
+)
+
 
 async def record_job(redis: Any, name: str, operation_id: str, success: bool) -> None:
     if (
         redis is None
         or not operation_id
         or not settings.ENABLED
-        or name not in JOBS
+        or name not in COUNTED_JOBS
         or settings.ENVIRONMENT not in {"development", "staging", "production"}
     ):
         return
@@ -120,7 +147,7 @@ async def record_job(redis: Any, name: str, operation_id: str, success: bool) ->
             )
     except RedisError, TimeoutError, OSError:
         pass
-    if success:
+    if success and name in JOBS:
         # Its own write, so a timeout on the counter above still leaves the job's
         # last-success time fresh. The counter answers "how often"; this answers
         # "when last", which is what tells us a job has stopped.

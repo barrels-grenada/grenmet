@@ -1,4 +1,6 @@
+import ast
 import asyncio
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -49,6 +51,48 @@ async def test_job_keys_are_deterministic_and_environment_scoped(monkeypatch):
     assert "NX" in first.args[0]
     await metrics.record_job(client, "unreviewed-private-job", "job-1", True)
     assert client.eval.call_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("success", [False, True])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "build_scan_exports",
+        "drain_outbox",
+        "maintain_opspicture",
+        "send_wis2_publications",
+    ],
+)
+async def test_other_worker_outcomes_are_counted(monkeypatch, name, success):
+    monkeypatch.setattr(metrics.settings, "ENABLED", True)
+    monkeypatch.setattr(metrics.settings, "ENVIRONMENT", "staging")
+    client = AsyncMock()
+    await metrics.record_job(client, name, "job-1", success)
+    client.eval.assert_awaited_once()
+    outcome = "completed" if success else "failed"
+    assert client.eval.call_args.args[-2] == f"{name}|{outcome}"
+    client.hset.assert_not_called()
+
+
+def test_literal_job_calls_use_registered_counters():
+    source_root = Path(__file__).resolve().parents[2] / "src"
+    uncatalogued = set()
+    for path in source_root.rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        if "record_job(" not in source:
+            continue
+        for node in ast.walk(ast.parse(source)):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "record_job"
+                and len(node.args) > 1
+                and isinstance(node.args[1], ast.Constant)
+                and node.args[1].value not in metrics.COUNTED_JOBS
+            ):
+                uncatalogued.add(node.args[1].value)
+    assert not uncatalogued
 
 
 @pytest.mark.asyncio

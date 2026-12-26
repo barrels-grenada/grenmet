@@ -240,7 +240,7 @@ def collect_metric_counts(
 def job_failures(source: str, jobs: dict[str, Any]) -> int:
     """Failed runs on the day; every tracked job must have run.
 
-    The worker counts more jobs than the tracked ones (`JOBS` in the API's
+    The worker counts more jobs than the tracked ones (`COUNTED_JOBS` in the API's
     `src/operational_metrics.py`). A row for another job is normal: its failures
     count for `worker-jobs`, but the report does not need it to have run, so
     counting a new job never makes the report incomplete (#646).

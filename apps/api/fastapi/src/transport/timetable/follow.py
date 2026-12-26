@@ -311,10 +311,11 @@ async def take_runs_along(
             key = (trip.version_id, previous, run.service_date)
             if key not in followed_to_previous:
                 followed_to_previous[key] = await followed(session, *key)
-            previous_trip_id = followed_to_previous[key].get(trip.id)
-            if previous_trip_id is None:
+            matched_trip_id = followed_to_previous[key].get(trip.id)
+            if matched_trip_id is None:
                 # This run was already missing or unclear.
                 continue
+            previous_trip_id = matched_trip_id
         if previous not in found:
             found[previous] = await same_buses(session, previous, version_id)
         same = found[previous]

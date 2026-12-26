@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -559,6 +560,7 @@ function drillRun({
         env: {
           ...process.env,
           PATH: `${bin}:${process.env.PATH}`,
+          TMPDIR: work,
           FAKE_LOG: log,
           FAKE_BUCKET: join(work, "bucket"),
           FAKE_AWS_LOG: awsLog,
@@ -1934,6 +1936,55 @@ except drill.StopNow as stop:
 else:
     raise AssertionError("SIGQUIT did not request an orderly stop")
 `);
+});
+
+test("the drill warns about other work directories and leaves them in place", () => {
+  const parent = mkdtempSync(join(tmpdir(), "drill-leftover-test-"));
+  try {
+    const earlier = ["restore-drill-left0001", "restore-drill-left0002"];
+    for (const name of [...earlier, "restore-drill-ghcr"]) {
+      mkdirSync(join(parent, name));
+    }
+    writeFileSync(join(parent, "restore-drill-file0001"), "synthetic file");
+    symlinkSync(
+      join(parent, earlier[0]),
+      join(parent, "restore-drill-link0001")
+    );
+    const marker = join(parent, earlier[0], "test-dump");
+    const invented = "synthetic leftover dump bytes";
+    writeFileSync(marker, invented);
+
+    const run = drillRun({ env: { TMPDIR: parent } });
+    const warning = "Found 2 possible leftover restore drill work directories.";
+    if (run.code !== 0 || run.stderr.split(warning).length !== 2) {
+      fail(run.stdout + run.stderr);
+    }
+    const output = run.stdout + run.stderr + JSON.stringify(run.result);
+    if (
+      earlier.some((name) => output.includes(name)) ||
+      output.includes(invented)
+    ) {
+      fail("the warning revealed a directory name or its contents");
+    }
+    if (
+      readFileSync(marker, "utf8") !== invented ||
+      !existsSync(join(parent, earlier[1]))
+    ) {
+      fail("the drill changed an earlier work directory");
+    }
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("a fresh restore has no leftover work directory warning", () => {
+  const run = drillRun();
+  if (
+    run.code !== 0 ||
+    run.stderr.includes("possible leftover restore drill")
+  ) {
+    fail(run.stdout + run.stderr);
+  }
 });
 
 test("a container or network that stays behind fails the drill and is named", () => {

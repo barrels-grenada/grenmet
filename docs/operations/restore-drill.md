@@ -317,6 +317,10 @@ terminal. A cancelled job gives it only a few seconds. So the step after it in t
 "Remove what a killed drill left", removes the containers and network that are left, and
 fails if one stays.
 
+At startup, a warning counts other restore work directories for the same user in the
+temporary parent. Check the earlier drill's result and whether another run is active
+before removing anything.
+
 A drill that you started by hand and that was killed outright (`kill -9`) cannot clean up:
 
 - The database container ends and removes itself after 35 minutes, and the restored data

@@ -31,6 +31,7 @@ import secrets
 import selectors
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,8 @@ from pathlib import Path
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
 REVISION = re.compile(r"[0-9A-Za-z_]{1,64}")
+WORK_DIRECTORY_PREFIX = "restore-drill-"
+WORK_DIRECTORY_NAME = re.compile(WORK_DIRECTORY_PREFIX + r"[a-z0-9_]{8}")
 TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
 # What the log may repeat of an API container that stopped: a kind of error from this
 # list, and a setting that the deploy file, which is public, names as well.
@@ -297,6 +300,33 @@ def remove(removal, listing, name):
     except (OSError, ValueError):  # fmt: skip
         pass  # The terminal is gone: the rest must still be removed.
     return [problem]
+
+
+def warn_about_other_work_directories(work):
+    """Count other same-user drill directories without opening them."""
+    count = 0
+    owner = os.geteuid()
+    try:
+        with os.scandir(work.parent) as siblings:
+            for entry in siblings:
+                if entry.name == work.name or not WORK_DIRECTORY_NAME.fullmatch(
+                    entry.name
+                ):
+                    continue
+                try:
+                    metadata = entry.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if stat.S_ISDIR(metadata.st_mode) and metadata.st_uid == owner:
+                    count += 1
+        if count:
+            print(
+                f"Found {count} possible leftover restore drill work directories. "
+                "Check whether another drill is active before cleanup.",
+                file=sys.stderr,
+            )
+    except (OSError, ValueError):  # fmt: skip
+        pass  # Directory inspection and warning output are best-effort.
 
 
 def remove_container(name):
@@ -1605,7 +1635,7 @@ def drill(args):
     )
     non_alembic = [item for item in args.non_alembic.split(",") if item]
     source = Source(environment, args.source_dir)
-    work = Path(tempfile.mkdtemp(prefix="restore-drill-"))
+    work = Path(tempfile.mkdtemp(prefix=WORK_DIRECTORY_PREFIX))
     work.chmod(0o700)
     postgres = ThrowawayPostgres(args.image, args.tmpfs_size, args.memory)
     api = (
@@ -1624,6 +1654,7 @@ def drill(args):
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
+        warn_about_other_work_directories(work)
         has_marker = source.exists(marker_key)
 
         def load(key):

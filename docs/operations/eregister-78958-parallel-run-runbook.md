@@ -132,10 +132,16 @@ owner. The issue is public, so it says only "prerequisites ticked", never the st
    says that sending is switched off.
    Do it early: the daily send monitor counts a refused send for seven days (#2789, #2791), so
    one from before this step would still show in the first days of the run.
-3. Prove it on staging first (Wednesday 30 December rehearsal): approve a test hour with
-   the switch off and check that no send row of any kind appears (`GET /observations/{id}/sends`:
-   neither WIS2 nor email). Then press publish and email by hand and check both refusals.
-   The rehearsal proves recording and the refusals only, never a real send.
+3. Prove it on staging first (Wednesday 30 December rehearsal). Have the switch holder
+   confirm that the staging **Sending** card says "off". Have the observer approve a
+   recent invented hour outside the whole-day test below and confirm that
+   `GET /observations/{id}/sends` has no WIS2 or email rows.
+   Use a named staging `eregister-sender` or `eregister-qc` account for the manual checks.
+   Before each action, have the switch holder reload the card and confirm "off".
+   Use **Send last obs** (WIS2) and **Email observation** in turn for the same test
+   observation ID. Each request must return HTTP 409 and say that sending is switched
+   off. Confirm that the send log is still empty. Stop on any other result and record
+   the failure privately.
 4. Confirm the missing-hour alert flag decision (plan, section 4.3) and that the observers
    know that approval sends nothing to WMO, and that the public weather pages show what they approve.
 

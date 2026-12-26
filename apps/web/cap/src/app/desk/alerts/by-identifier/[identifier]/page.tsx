@@ -14,7 +14,9 @@ export default async function DeskAlertByIdentifierPage({
 }: {
   params: Promise<{ identifier: string }>;
 }) {
-  const { identifier } = await params;
+  const { identifier: segment } = await params;
+  // Next supplies an encoded segment. The generated client encodes its own path.
+  const identifier = decodeURIComponent(segment);
   const gate = await requireDeskGate(
     `/desk/alerts/by-identifier/${encodeURIComponent(identifier)}`
   );

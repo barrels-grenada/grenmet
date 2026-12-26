@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-12-16 (R1 scope; operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 and 15 December 2026)
+**Last updated:** 2026-12-23 (GAA and GMS delivery priority. Operating model v3 follows Kenneth Rubin's *Essential Scrum*.)
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
@@ -28,23 +28,22 @@ repository.
   FastAPI backend (owner decision, 16 December 2026); other products are parked. Live apps get bug and safety fixes from the reserve, and
   the live clients' apps (Shop Keeper, Salesbus) get a share right after the
   sprint goal (Ch 9 and Ch 16: the Product Owner orders the backlog and the portfolio).
-- **Proving app: Bookings, with Babydoll Beauty Bar.** Each R1 sprint's shared
-  work goes live where Bookings uses it, in the same sprint (Ch 12: feature
-  teams over component teams), so platform work still ships a vertical slice.
-- **Babydoll relaunches on Barrels Bookings in Sprint 7 (11–17 January 2027) or
-  later** (owner, 14 December; exact date agreed with her), and Bookings opens to
-  businesses with her relaunch (moved from 20 December 2026).
+- **GAA and GMS work comes first** (owner, 23 December 2026). Release 1
+  validates shared work through the GAA and GMS slices that use it.
+- **Babydoll Beauty Bar relaunches on Barrels Bookings after the GAA and GMS
+  work.** The relaunch date is open. Bookings opens to businesses with the relaunch.
 
 ### Replaces (Ch 16-17: one vision, one order)
 
-The 14 December 2026 decisions replace these earlier focus decisions:
+The 23 December decision sets the current order. Earlier changes are recorded here.
 
-| Date | Earlier decision | Now |
+| Date | Earlier decision | Replacement at the time |
 | --- | --- | --- |
 | 24 November 2026 | Bookings leads the roadmap | Shared platform first; Bookings is the proving app |
 | 10 December 2026 | Bookings first until 20 December; Bookings opens to businesses on 20 December | Bookings opens to businesses with the Babydoll relaunch, Sprint 7 (11–17 January 2027) or later |
 | 12 December 2026 | Harness (factory) work only | Factory track is a fixed 20% of every sprint |
 | 14 December 2026 (earlier the same day) | HR is the proving app | Bookings with Babydoll is the proving app; HR moves to R2 |
+| 23 December 2026 | Bookings is the proving app and Babydoll relaunches in Sprint 7 or later | GAA and GMS work comes first. The Babydoll relaunch follows with no date. |
 
 ### Contractor and live-client order
 
@@ -60,15 +59,17 @@ The 14 December 2026 decisions replace these earlier focus decisions:
 | Release | Sprints | Date | Scope |
 | --- | --- | --- | --- |
 | **R1 Shared platform** | 3-6 | ends Sunday 10 January 2027 | Scope: GMS and GAA work, plus hardening Barrels fundamentals (especially the FastAPI backend); other products parked. Must-haves: one sign-in front door; the access and people model; permission keys (one action each, step-up on console roles); monitoring and the Stripe adapter (first to slip) |
-| **R2 Apps on the platform** | from Sprint 7 | February-March 2027 | HR, Bookings, Events money, contractor apps, each built on R1 |
+| **R2 Apps on the platform** | from Sprint 7 | February-March 2027 | HR, Events money and contractor apps, each built on R1. Bookings follows GAA and GMS work without a release date. |
 | R3 | later | — | Operations Center, app store, Health and the rest |
 
 - The date is fixed and the scope flexes. **Slip order:** if R1 cannot fit,
   **monitoring and the Stripe adapter slip to R2 first**; the backup alerts
   stay in Sprint 3. Sign-in, access and permission keys are the minimum
   releasable set.
-- R1 is tracked by its epic issue ("R1 Shared platform") and a burn-up of
-  points done against R1 scope, re-forecast at every review.
+- The [R1 epic](https://github.com/barrels-grenada/grenmet/issues/3969) tracks
+  scope with a burn-up, re-forecast at every review. At release review, use the
+  [owner hardening checklist](https://github.com/barrels-grenada/grenmet/issues/2341)
+  to confirm the controls selected for R1 and record evidence and deferred items.
 - GitHub allows one milestone per issue, so sprint milestones carry the
   schedule; the `R1 Shared platform` and `R2 Apps on the platform` milestones
   hold release-level work that is not yet in a sprint.

@@ -309,8 +309,9 @@ Order: N0 → N1 → N2 (both done in PF1). N3 runs alongside, one domain at a t
 
 ### Bookings
 
-Shared appointments domain ([ADR-0024](../adr/0024-bookings-domain.md)),
-Babydoll first. Main-database slices, one at a time.
+The remaining work on the shared appointments domain
+([ADR-0024](../adr/0024-bookings-domain.md)) follows the GAA and GMS work.
+Babydoll remains the first tenant. The relaunch has no date (owner, 23 December 2026).
 
 | # | Slice | Size | Mode |
 | --- | --- | --- | --- |
@@ -318,7 +319,7 @@ Babydoll first. Main-database slices, one at a time.
 | B1 | `bookings` schema and models; migration with the `btree_gist` exclusion constraint; studio CRUD for profile, services, providers, working plans and exceptions; `src/utils/timezones.py`; domain `AGENTS.md`; contracts and regenerated client | L | Done: on dev (`src/bookings`) |
 | B2 | Pure availability engine with property-style tests; public services and availability endpoints | M | Done: on dev with B1 |
 | B3 | Public create, manage, cancel and reschedule (Turnstile, honeypot, idempotency, hashed manage token); ICS; confirmation, studio and 24-hour reminder emails; retention | L | Done: on dev (checked 2026-10-20: `src/bookings/public.py`, `ics.py`, `reminders.py`, `emails.py`, `tests/bookings/test_public_bookings.py`); CI not re-run |
-| B4 | Babydoll organisation and service seed (`src/bookings/seed.py`). The first plan also had `/book` and `/booking/[token]` pages on the Babydoll site behind a switch flag; those pages and the `BABYDOLL_ONLINE_BOOKING` switch were removed on 13 Nov 2026 when the site became static | M | O: seed built on dev. Babydoll is seeded on staging and, since 15 Nov 2026, on production (14 services; the studio owner's account and the test booking are still to do). Booking happens on the bookings app at `bookings.barrels.gd/babydoll-beauty-bar`. Since 4 Dec 2026 (owner) the site's Book buttons open the studio's Acuity page again until the January 2027 relaunch on the bookings site (`apps/web/babydoll/src/data/site.ts`). Owner: studio access and one test booking, then switch the buttons. See `docs/operations/babydoll-cutover.md` |
+| B4 | Babydoll organisation and service seed (`src/bookings/seed.py`). The first plan also had `/book` and `/booking/[token]` pages on the Babydoll site behind a switch flag; those pages and the `BABYDOLL_ONLINE_BOOKING` switch were removed on 13 Nov 2026 when the site became static | M | O: seed built on dev. Babydoll is seeded on staging and, since 15 Nov 2026, on production (14 services; the studio owner's account and the test booking are still to do). Booking happens on the bookings app at `bookings.barrels.gd/babydoll-beauty-bar`. Since 4 Dec 2026 (owner) the site's Book buttons open the studio's Acuity page again until the relaunch on the bookings site (`apps/web/babydoll/src/data/site.ts`). Owner: studio access and one test booking, then switch the buttons. See `docs/operations/babydoll-cutover.md` |
 | B5 | Babydoll Barrels ID sign-on and `/studio` (agenda, actions, services, hours, time off) | L | Done: the studio is built (`apps/web/bookings/src/app/studio`) |
 | B6 | Provider-neutral payments (E6) on Barrels' merchant account: Stripe and Republic Bank ePay; deposits held as `pending_payment`; callback; refunds; settlement and payouts | L | Partly built on dev (checked 2026-10-20: `src/bookings/deposit_payments.py`, `deposits.py`, `outbox_handlers.py`, `expire_unpaid_bookings` job; `src/payments/providers` has `manual` and `stripe` only, no ePay adapter; `/admin/payouts` records payouts by hand, no automated settlement). O: a provider approved in writing (handoff A2). Deposits stay at 0 until then |
 | B7 | Switch Babydoll off Acuity; second tenant | S | O |

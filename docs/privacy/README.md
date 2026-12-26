@@ -12,8 +12,6 @@ One short statement per product: who is responsible for the data, what is stored
 | Barrels Events | [events.md](events.md) | `apps/web/events/src/app/(public)/privacy/page.tsx` |
 | Barrels HR | [hr.md](hr.md) | None: HR is a signed-in staff product, with no public page yet |
 
-Order set by the owner on 29 Nov 2026: Bookings first, then Events, then HR.
-
 ## What is the same in every product
 
 **Who is responsible.** Barrels Grenada owns the software and runs the platform. In Barrels' own products (Bookings, Events) each business controls its own records on it (ADR-0033 amendment, item 3). GAA and GMS own their data and Barrels only processes it for them (ADR-0033 amendment, item 1): where a statement says GAA, that is the case.

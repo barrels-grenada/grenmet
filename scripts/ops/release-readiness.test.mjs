@@ -602,7 +602,9 @@ test("the release reads only the named journey step in a prefixed job log", () =
 
   const unknown = actual.replaceAll("\tRun the journeys\t", "\tUNKNOWN STEP\t");
   const unattributed = judged(CAP, list, unknown).check;
-  assert.equal(unattributed.ok, false, unattributed.detail);
+  assert.equal(unattributed.ok, true, unattributed.detail);
+  const missingStep = judged(CAP, list, [setup, unknown].join("\n")).check;
+  assert.equal(missingStep.ok, false, missingStep.detail);
 });
 
 test("the accepted list is the one on the judged commit", () => {

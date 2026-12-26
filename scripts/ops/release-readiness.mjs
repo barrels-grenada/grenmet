@@ -33,7 +33,8 @@ const VERSION = /^v\d+\.\d+\.\d+$/u;
 const SHA = /^[0-9a-f]{40}$/u;
 const JOURNEYS_JOB = "Staging journeys";
 const JOURNEYS_STEP = "Run the journeys";
-const JOB_STEP_LINE = /^[^\t]+\t[^\t]+\t\d{4}-\d{2}-\d{2}T/u;
+const ATTRIBUTED_STEP_LINE =
+  /^[^\t]+\t(?!UNKNOWN STEP\t)[^\t]+\t\d{4}-\d{2}-\d{2}T/u;
 const ACCEPTED_SKIPS = "scripts/ops/accepted-journey-skips.json";
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const MAX_REVIEW_DAYS = 120;
@@ -369,10 +370,12 @@ function oneLine(text) {
   return String(text).replace(BLANKS, " ").slice(0, MAX_ERROR);
 }
 
-// When gh supplies job and step columns, the rest of the job cannot supply a receipt.
+// When gh identifies steps, the rest of the job cannot supply the receipt.
 function journeyStepLog(log) {
   const lines = log.split("\n");
-  if (!lines.some((line) => JOB_STEP_LINE.test(line))) return log;
+  // Some gh versions label the whole job UNKNOWN STEP. Keep the full report
+  // completeness check used for those and for plain logs.
+  if (!lines.some((line) => ATTRIBUTED_STEP_LINE.test(line))) return log;
   const prefix = `${JOURNEYS_JOB}\t${JOURNEYS_STEP}\t`;
   return lines.filter((line) => line.startsWith(prefix)).join("\n");
 }

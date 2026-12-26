@@ -263,6 +263,11 @@ stays down until the deploy.
 2. Run **Deploy** for the release that was live, with the inputs in
    [Rollback by digest](release-runbook.md#rollback--redeploy), step 2, and approve it.
 
+If the enforced [backup gate](release-runbook.md#backup-gate) blocks the deploy,
+check the reason in the run summary. The default backup age limit is 26 hours.
+For an emergency deploy the owner approves, enter the reason in the
+`backup_gate_override` input on **Deploy**. The run summary records the reason.
+
 **Good:** the run is green. Its log says no `Unchanged prestart` and no `Unchanged cms-migrate`.
 
 **An older release.** The check of the volume is only in releases from v1.29.0 on, because Deploy

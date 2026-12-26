@@ -32,6 +32,8 @@ import {
 const VERSION = /^v\d+\.\d+\.\d+$/u;
 const SHA = /^[0-9a-f]{40}$/u;
 const JOURNEYS_JOB = "Staging journeys";
+const JOURNEYS_STEP = "Run the journeys";
+const JOB_STEP_LINE = /^[^\t]+\t[^\t]+\t\d{4}-\d{2}-\d{2}T/u;
 const ACCEPTED_SKIPS = "scripts/ops/accepted-journey-skips.json";
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const MAX_REVIEW_DAYS = 120;
@@ -367,6 +369,14 @@ function oneLine(text) {
   return String(text).replace(BLANKS, " ").slice(0, MAX_ERROR);
 }
 
+// When gh supplies job and step columns, the rest of the job cannot supply a receipt.
+function journeyStepLog(log) {
+  const lines = log.split("\n");
+  if (!lines.some((line) => JOB_STEP_LINE.test(line))) return log;
+  const prefix = `${JOURNEYS_JOB}\t${JOURNEYS_STEP}\t`;
+  return lines.filter((line) => line.startsWith(prefix)).join("\n");
+}
+
 // Any failure to read the run, its log or the list is NOT READY, never a pass.
 function journeyChecks({ sha, runs, jobsOf, gh, accepted, parked, today }) {
   try {
@@ -375,7 +385,9 @@ function journeyChecks({ sha, runs, jobsOf, gh, accepted, parked, today }) {
       smoke && jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
     if (!job)
       return [result(JOURNEYS_CHECK, false, "no Staging journeys job to read")];
-    const log = gh(["run", "view", "--job", String(job.id), "--log"]);
+    const log = journeyStepLog(
+      gh(["run", "view", "--job", String(job.id), "--log"])
+    );
     return [
       checkJourneySkips(log, accepted(), today, smoke.url),
       checkParked(log, parked, smoke.url),

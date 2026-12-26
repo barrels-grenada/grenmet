@@ -571,7 +571,7 @@ test("a very long block line is read quickly", () => {
 });
 
 /** run() on a commit whose log skips `journey` and whose list is `listAt`. */
-function judged(journey, listAt) {
+function judged(journey, listAt, log = journeysLog([journey])) {
   const base = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
   const asked = [];
   const gh = (args) => {
@@ -583,12 +583,27 @@ function judged(journey, listAt) {
     if (text.startsWith("run list"))
       return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
     if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
-    if (text.startsWith("run view")) return journeysLog([journey]);
+    if (text.startsWith("run view")) return log;
     return base(args);
   };
   const { checks } = run({ version: "v1.0.1", sha: SHA, gh, today: TODAY });
   return { check: checks[4], asked };
 }
+
+test("the release reads only the named journey step in a prefixed job log", () => {
+  const actual = journeysLog([CAP]);
+  const setup = journeysLog([]).replaceAll(
+    "\tRun the journeys\t",
+    "\tSet up\t"
+  );
+  const list = () => contentsOf([entry(CAP)]);
+  const combined = judged(CAP, list, [setup, actual].join("\n")).check;
+  assert.equal(combined.ok, true, combined.detail);
+
+  const unknown = actual.replaceAll("\tRun the journeys\t", "\tUNKNOWN STEP\t");
+  const unattributed = judged(CAP, list, unknown).check;
+  assert.equal(unattributed.ok, false, unattributed.detail);
+});
 
 test("the accepted list is the one on the judged commit", () => {
   // Accepted on that commit, unknown to the list beside this script.

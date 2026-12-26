@@ -28,8 +28,9 @@ FastAPI also calls `POST /api/email/render` to render email templates.
 3. If prompted to **Set up two-step verification**, choose **Open account security**,
    set up your authenticator, save your recovery codes and sign in again. If asked to
    **Confirm your two-step sign-in**, use **Sign in again** with an authenticator or
-   recovery code. Eligible privileged staff who have a working passkey can confirm with
-   it when passkeys are enabled. Superusers use their authenticator or a recovery code.
+   recovery code. When passkey confirmation is enabled, eligible privileged staff can
+   choose **Use your passkey or a recovery code**. Superusers use their authenticator
+   or a recovery code.
 
 If you still cannot sign in or open the register, contact the GMS lead and follow the
 [existing reporting procedure](eregister-78958-parallel-run-runbook.md) while access is restored.

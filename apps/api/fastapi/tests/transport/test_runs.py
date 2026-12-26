@@ -1728,6 +1728,27 @@ async def test_a_cancelled_run_stands_in_for_its_own_bus_after_two_new_timetable
     assert (board[1]["runId"], board[62]["status"]) == (run, "scheduled")
 
 
+async def test_a_second_publication_reports_a_newly_unclear_cancellation(
+    world: World, db_async: AsyncSession, clock: dict[str, datetime]
+) -> None:
+    await _run_sql(world, TWIN)
+    run = await world.run(1)
+    assert (await world.step(run, "stop", 1)).status_code == 200
+    assert (await _cancel(world, 1)).status_code == 200
+    assert await _publish_draft(world, db_async, SECOND_TWIN_CHANGED, 51, TUESDAY) == []
+    clock["now"] += timedelta(minutes=1)
+
+    # Both trips change their stop list, so the old run could mean either one.
+    ambiguous = FIRST_TWIN_CHANGED.replace("(62, 3, 2, 40000);", "(62, 2, 2, 41000);")
+    lost = await _publish_draft(world, db_async, ambiguous, 53, TUESDAY)
+    assert [item["cancelled"] for item in lost] == [True]
+    assert await _lost_on(world, TUESDAY) == lost
+    board = await world.board()
+    assert set(board) == {1, 61, 62}
+    assert (board[1]["runId"], board[1]["status"]) == (run, "cancelled")
+    assert [board[trip]["status"] for trip in (61, 62)] == ["scheduled", "scheduled"]
+
+
 async def test_an_undo_that_names_a_trip_of_a_draft_is_refused(
     world: World, clock: dict[str, datetime]
 ) -> None:

@@ -48,6 +48,8 @@ pnpm --filter @barrelsgd/web-cms test              # unit
 CMS_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @barrelsgd/web-cms test   # + integration (isolated schema)
 ```
 
+The editorial Postgres suite compares an already-read story with the stored-story query at the exact show-from and take-off times. It checks that the start is included and the end is excluded.
+
 ## Related
 
 `README.md` (setup and editorial workflow), `docs/portfolio/repository-delivery-map.md`.

@@ -2,7 +2,7 @@
 
 **Status:** Active runbook (for the run from 1 January 2027, 00 UTC)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 **Issue:** #4227 (plan: `eregister-78958-cutover.md`, section 3 step 5)
 
 Station 78958 has three records during the run: the paper register, the Excel sheet (the
@@ -35,13 +35,19 @@ line: hour, element, both values and the reason.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.
-3. Run from `apps/api/fastapi` on the host machine:
+3. For **1 January 2027 UTC**, save both monthly sheets and the single 24-hour export.
+   Run both commands from `apps/api/fastapi` on the host. Keep the two reports separate.
 
 ```bash
+folder="$HOME/private/78958"
 uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
-  --sheet /home/<you>/private/78958/january.csv --export /home/<you>/private/78958/export.json \
-  --report /home/<you>/private/78958/differences.csv \
-  --start 2027-01-02T00:00:00Z --end 2027-01-03T00:00:00Z
+  --sheet "$folder/december.csv" --export "$folder/export.json" \
+  --report "$folder/differences-jan01-december.csv" \
+  --start 2027-01-01T00:00:00Z --end 2027-01-01T04:00:00Z
+uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
+  --sheet "$folder/january.csv" --export "$folder/export.json" \
+  --report "$folder/differences-jan01-january.csv" \
+  --start 2027-01-01T04:00:00Z --end 2027-01-02T00:00:00Z
 ```
 
 `--start` (inclusive) and `--end` (exclusive) are required: UTC, on the hour, at most 366

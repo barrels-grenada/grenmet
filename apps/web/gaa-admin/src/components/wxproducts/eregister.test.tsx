@@ -679,6 +679,34 @@ it("labels the hour approved after approval, and a draft again after an edit", a
   expect(screen.queryByText(APPROVED_LABEL)).toBeNull();
 });
 
+it("no longer labels the hour approved when new station amounts change its pressures", async () => {
+  const amounts = {
+    qfe_offset_hpa: 0.3,
+    qnh_offset_hpa: 0.1,
+    sea_level_offset_hpa: 1,
+    station_id: "78958",
+    total_correction_hpa: 0,
+  };
+  mocks.settings.mockResolvedValue({ data: amounts });
+  mocks.putSettings.mockResolvedValue({
+    data: { ...amounts, qfe_offset_hpa: 0.4 },
+  });
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  await openEntryForm();
+  const qfe = () => screen.getByLabelText<HTMLInputElement>("QFE amount (hPa)");
+  await waitFor(() => expect(qfe().value).toBe("0.3"));
+  approve();
+  await screen.findByText(APPROVED_LABEL);
+
+  fireEvent.change(qfe(), { target: { value: "0.4" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+  await screen.findByText(DRAFT_LABEL);
+  expect(screen.queryByText(APPROVED_LABEL)).toBeNull();
+});
+
 it("says so when approved but a send could not be queued", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });

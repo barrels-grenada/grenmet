@@ -4,6 +4,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { addDepartmentAction } from "@/app/[orgSlug]/setup/departments/actions";
+import { AccountForm } from "@/components/account-form";
 import type { AddDepartmentState } from "@/lib/add-department-state";
 import { ADD_DEPARTMENT_IDLE } from "@/lib/add-department-state";
 import { DEPARTMENT_NAME_MAX } from "@/lib/setup-sections";
@@ -21,7 +22,7 @@ export function AddDepartment({ orgSlug }: { orgSlug: string }) {
   );
 
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       <label htmlFor={`${id}-name`}>
         Department name
         <Input
@@ -42,6 +43,6 @@ export function AddDepartment({ orgSlug }: { orgSlug: string }) {
           {state.message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

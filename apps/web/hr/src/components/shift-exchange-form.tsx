@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { useActionState, useId, useState } from "react";
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
+import { AccountForm } from "@/components/account-form";
 import type { CoApproverChoice } from "@/lib/hr-co-approvers";
 import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
@@ -89,11 +90,12 @@ export function ShiftExchangeForm({
   }
 
   return (
-    <form
+    <AccountForm
       action={action}
       aria-describedby={message ? `${id}-message` : undefined}
       className="grid max-w-md gap-4"
       onSubmit={check}
+      state={state}
     >
       <div className="space-y-1">
         <p className="text-sm font-medium">Department</p>
@@ -186,6 +188,6 @@ export function ShiftExchangeForm({
           {message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

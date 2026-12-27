@@ -7,6 +7,12 @@ import type { CDPSession, Page } from "@playwright/test";
  * project.
  */
 export interface VirtualAuthenticator {
+  /**
+   * Whether the person touches the device when it asks. True (the start) answers
+   * every request at once, also the one a sign-in page makes for the autofill
+   * list as it loads. Turn it off to load such a page without signing in by it.
+   */
+  answers: (enabled: boolean) => Promise<void>;
   /** The authenticator's stored credentials (one per passkey it made). */
   credentials: () => Promise<{ credentialId: string }[]>;
   /** Removes the authenticator and closes the session. Safe to call twice. */
@@ -44,6 +50,12 @@ export async function addVirtualAuthenticator(
   );
   let removed = false;
   return {
+    answers: async (enabled) => {
+      await client.send("WebAuthn.setAutomaticPresenceSimulation", {
+        authenticatorId,
+        enabled,
+      });
+    },
     credentials: async () => {
       const { credentials } = await client.send("WebAuthn.getCredentials", {
         authenticatorId,

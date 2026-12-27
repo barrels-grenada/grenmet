@@ -17,12 +17,13 @@ import { parseUuid } from "@/lib/desk/uuid";
 
 /** Each action checks the gate and `cap.feed.manage` (`cap.feed.delete` to delete), then FastAPI checks again. */
 export async function createFeed(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapFeedImportPublic>> {
   const parsed = capFeedImportCreateSchema.safeParse(input);
   if (!parsed.success)
     return failedAction(validationError(parsed.error.issues));
-  const result = await runDeskAction("feedsManage", (token) =>
+  const result = await runDeskAction("feedsManage", account, (token) =>
     createCapFeed(token, parsed.data)
   );
   return result;
@@ -30,25 +31,27 @@ export async function createFeed(
 
 export async function updateFeed(
   feedId: unknown,
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapFeedImportPublic>> {
   const id = parseUuid(feedId);
   if (!id) return failedAction(badId());
   const parsed = capFeedImportUpdateSchema.safeParse(input);
   if (!parsed.success)
     return failedAction(validationError(parsed.error.issues));
-  const result = await runDeskAction("feedsManage", (token) =>
+  const result = await runDeskAction("feedsManage", account, (token) =>
     updateCapFeed(token, id, parsed.data)
   );
   return result;
 }
 
 export async function deleteFeed(
-  feedId: unknown
+  feedId: unknown,
+  account: string | null
 ): Promise<DeskActionResult<null>> {
   const id = parseUuid(feedId);
   if (!id) return failedAction(badId());
-  const result = await runDeskAction("feedDelete", async (token) => {
+  const result = await runDeskAction("feedDelete", account, async (token) => {
     await deleteCapFeed(token, id);
     return null;
   });

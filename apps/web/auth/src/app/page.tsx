@@ -8,6 +8,7 @@ import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
 import {
   AppIdentity,
+  asksContinueAs,
   BarrelsAppsRow,
   frontDoorKey,
 } from "@/components/front-door-apps";
@@ -19,7 +20,7 @@ import {
   MoreWaysToSignIn,
 } from "@/components/sign-in-options";
 import { WhoIsSigningIn } from "@/components/who-is-signing-in";
-import { accountPageUrl } from "@/lib/account-links";
+import { accountPageUrlFor } from "@/lib/account-links";
 import { getAppHrefs } from "@/lib/app-links";
 import {
   APP_LABEL_TIMEOUT_MS,
@@ -27,6 +28,7 @@ import {
   handoffRequestFromReturnTo,
 } from "@/lib/handoff";
 import { reportError } from "@/lib/report-error";
+import { accountOfReturn, returnForAccount } from "@/lib/return-for-account";
 import {
   getRequestedAppName,
   getSafeReturnTo,
@@ -282,6 +284,36 @@ function CodeScreen({
   );
 }
 
+/**
+ * A sign-in action found a session, or this step was confirmed for another
+ * account: ask who it is instead of going on.
+ */
+function asksWho(
+  signedIn: string,
+  account: string | null,
+  ask: string | null
+): boolean {
+  return ask === "1" || (account !== null && account !== signedIn);
+}
+
+/**
+ * Where a signed-in visitor goes on to. It names their account when a step before
+ * this one confirmed it, or when the app opens without asking who it is. Without
+ * that confirmation an address made for another account keeps its id: /continue
+ * then asks who is signing in.
+ */
+function onwardPath(
+  signedIn: string,
+  confirmed: string | null,
+  returnTo: Route | null
+): Route | null {
+  const handoff = handoffRequestFromReturnTo(returnTo);
+  const opensSilently = handoff !== null && !asksContinueAs(handoff);
+  const named =
+    confirmed || (opensSilently && accountOfReturn(returnTo) === null);
+  return named ? returnForAccount(returnTo, signedIn) : returnTo;
+}
+
 export default async function Home({ searchParams }: PageProps) {
   noStore();
 
@@ -297,8 +329,11 @@ export default async function Home({ searchParams }: PageProps) {
       ? { pageError: null, sessionData: null }
       : await loadSessionState();
 
-  // A sign-in action found a session: ask who it is instead of going on.
-  if (sessionData && readQueryParam(params.ask) === "1") {
+  const account = readQueryParam(params.account);
+  if (
+    sessionData &&
+    asksWho(sessionData.user.id, account, readQueryParam(params.ask))
+  ) {
     const { user } = sessionData;
     return (
       <WhoIsSigningIn
@@ -311,17 +346,18 @@ export default async function Home({ searchParams }: PageProps) {
 
   // A new Terms or Privacy Notice version shows the one "Agree" screen first (#3419).
   if (sessionData) {
-    const agree = await agreeDestination(sessionData.access_token, returnTo);
+    const destination = onwardPath(sessionData.user.id, account, returnTo);
+    const agree = await agreeDestination(sessionData.access_token, destination);
     if (agree) redirect(agree);
+    if (destination) redirect(destination);
   }
 
-  if (sessionData && returnTo) {
-    redirect(returnTo);
-  }
-
-  // The signed-in home is the account app (ADR-0057). Without a known account
-  // host the sign-in form stays, so the visitor is never sent to a guessed URL.
-  const accountHome = sessionData ? accountPageUrl("/") : null;
+  // The signed-in home is the account app (ADR-0057), opened for this account. Without a
+  // known account host the sign-in form stays, so the visitor is never sent to a guessed
+  // URL.
+  const accountHome = sessionData
+    ? accountPageUrlFor(sessionData.user.id, "/")
+    : null;
   if (accountHome) {
     redirect(accountHome as Route);
   }

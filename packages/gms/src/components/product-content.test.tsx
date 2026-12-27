@@ -29,6 +29,11 @@ describe("ProductContentView values", () => {
     expect(printed()).toEqual([["Maximum temperature (°C)", "0"]]);
   });
 
+  it("leaves out a chance of rain that was not given", () => {
+    show("evening", { rainChance: "Not given", day1RainChance: "Low" });
+    expect(printed()).toEqual([["Chance of rain", "Low"]]);
+  });
+
   it("keeps the minus sign of a negative value", () => {
     show("morning", { minTemperature: "-1" });
     expect(printed()).toEqual([["Minimum temperature (°C)", "-1"]]);

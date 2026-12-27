@@ -11,6 +11,7 @@ import {
   changeStatusAction,
   moveStaffAction,
 } from "@/app/[orgSlug]/staff/[userId]/actions";
+import { AccountForm } from "@/components/account-form";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
@@ -69,7 +70,11 @@ export function StaffEdit({
       <h2 className="text-lg font-semibold" id="edit-heading">
         Change this record
       </h2>
-      <form action={statusAction} className="grid max-w-md gap-3">
+      <AccountForm
+        action={statusAction}
+        className="grid max-w-md gap-3"
+        state={statusState}
+      >
         <label htmlFor={`${id}-status`}>
           Employment status
           <select
@@ -96,9 +101,13 @@ export function StaffEdit({
           </Button>
         </div>
         <Result state={statusState} />
-      </form>
+      </AccountForm>
       {active.length > 0 ? (
-        <form action={moveAction} className="grid max-w-md gap-3">
+        <AccountForm
+          action={moveAction}
+          className="grid max-w-md gap-3"
+          state={moveState}
+        >
           <label htmlFor={`${id}-grade`}>
             Department and grade
             <select
@@ -127,7 +136,7 @@ export function StaffEdit({
             </Button>
           </div>
           <Result state={moveState} />
-        </form>
+        </AccountForm>
       ) : null}
     </section>
   );

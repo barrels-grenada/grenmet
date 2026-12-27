@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
+import { ACCOUNT_HOME } from "./account-stub";
 import { agreeIfAsked } from "./agree";
 import { requireJourneyApi } from "./journey-guard";
 
@@ -27,7 +28,6 @@ const RE_PASSWORD_MODE = /method=password/u;
 
 // The sign-in page leads with an emailed code; these cases use the password form.
 const PASSWORD_SIGN_IN = "/?method=password";
-const ACCOUNT_HOME = "http://account.e2e.test/";
 
 // By role: the "Show password" button carries the word "password" as well.
 const password = (page: Page) =>
@@ -35,7 +35,7 @@ const password = (page: Page) =>
 
 test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
   // Every test here sends the pool account's real password (or a wrong one): the
-  // journey stack check runs before any of them.
+  // journey stack check runs before any of them, and again before each send.
   test.beforeEach(async () => {
     await requireJourneyApi();
   });
@@ -68,6 +68,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
     await page.goto(PASSWORD_SIGN_IN);
     await page.getByLabel("Email address").fill(email);
     await password(page).fill(secret);
+    await requireJourneyApi();
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // A session now exists: auth sends the signed-in person to the account app
@@ -84,6 +85,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
     await page.goto(PASSWORD_SIGN_IN);
     await page.getByLabel("Email address").fill(email);
     await password(page).fill("wrong-password");
+    await requireJourneyApi();
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page.getByText(RE_WRONG_CREDENTIALS)).toBeVisible();
@@ -108,6 +110,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
     );
     await page.getByLabel("Email address").fill(email);
     await password(page).fill(secret);
+    await requireJourneyApi();
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // The exact address: the sign-in address carries the target as a

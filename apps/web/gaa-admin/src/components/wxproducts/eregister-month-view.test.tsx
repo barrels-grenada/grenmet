@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
 }));
 
+// Stands for the client that names the account of the page (tested in account-changed.test.tsx).
+vi.mock("@/lib/page-account-client", () => ({
+  useAccountClient: () => "page-client",
+}));
 vi.mock("@barrelsgd/api-client", () => ({
   eregisterListRegisterObservations: mocks.list,
   eregisterReviewRegisterDay: mocks.reviewDay,

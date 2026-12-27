@@ -12,6 +12,7 @@ import { offNavSearchEntries, sidebarFor } from "@/navigation/sidebar-items";
 export interface GmsAdminShellUser {
   readonly avatar?: string;
   readonly email: string;
+  readonly id: string;
   readonly name: string;
 }
 
@@ -25,10 +26,13 @@ export interface GmsAdminShellUser {
 export function GmsAdminShell({
   children,
   menuRights,
+  switchedOn,
   user,
 }: Readonly<{
   children: ReactNode;
   menuRights: MenuRights;
+  /** The release switches of the menu that are on. */
+  switchedOn: ReadonlySet<string>;
   user: GmsAdminShellUser;
 }>) {
   return (
@@ -42,7 +46,7 @@ export function GmsAdminShell({
           name: "GMS Admin",
         }}
         layoutControls={{ fontOptions }}
-        navigation={sidebarFor(menuRights)}
+        navigation={sidebarFor(menuRights, switchedOn)}
         notifications={<NotificationBell />}
         search={{
           extraEntries: offNavSearchEntries,
@@ -55,7 +59,11 @@ export function GmsAdminShell({
           ],
           signOut: [
             { action: "/auth/logout", label: "Log out" },
-            { action: "/auth/logout-all", label: "Log out of all apps" },
+            {
+              action: "/auth/logout-all",
+              fields: { account: user.id },
+              label: "Log out of all apps",
+            },
           ],
           user,
         }}

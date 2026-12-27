@@ -5,7 +5,10 @@ import { addTrainingRecordAction } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -18,6 +21,7 @@ const IDLE = { status: "idle" as const, message: "" };
 
 function form(values: Record<string, string>) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   const base = {
     course_name: "Fire safety",
     provider: "GAA Academy",

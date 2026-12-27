@@ -8,6 +8,7 @@ import {
   removeRequirementAction,
   saveRequirementAction,
 } from "@/app/[orgSlug]/training/requirements/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   HiddenFields,
   SELECT_CLASS,
@@ -31,10 +32,11 @@ export function AddRequirement({
     SETUP_FORM_IDLE
   );
   return (
-    <form
+    <AccountForm
       action={action}
       aria-label={`Require training in ${department.name}`}
       className="grid max-w-md gap-4 pt-3 text-sm"
+      state={state}
     >
       <HiddenFields
         values={{ department_id: department.id, org_slug: orgSlug }}
@@ -97,7 +99,7 @@ export function AddRequirement({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -115,7 +117,7 @@ export function RemoveRequirement({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action}>
+    <AccountForm action={action} state={state}>
       <HiddenFields
         values={{ org_slug: orgSlug, requirement_id: requirementId }}
       />
@@ -129,6 +131,6 @@ export function RemoveRequirement({
         {pending ? "Saving…" : "Stop requiring"}
       </Button>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

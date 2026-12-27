@@ -26,7 +26,7 @@ function post(body: BodyInit, headers: Record<string, string>) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  getSession.mockResolvedValue({ accessToken: "tok" });
+  getSession.mockResolvedValue({ accessToken: "tok", userId: "user-a" });
 });
 
 describe("POST .../log/entries/<id>/comment", () => {
@@ -45,9 +45,12 @@ describe("POST .../log/entries/<id>/comment", () => {
   });
 
   it("rejects empty text with 422", async () => {
-    const response = await POST(post(JSON.stringify({ text: " " }), json), {
-      params,
-    });
+    const response = await POST(
+      post(JSON.stringify({ writer: "user-a", text: " " }), json),
+      {
+        params,
+      }
+    );
     expect(response.status).toBe(422);
     expect(addLogComment).not.toHaveBeenCalled();
   });
@@ -55,7 +58,7 @@ describe("POST .../log/entries/<id>/comment", () => {
   it("adds the update to the entry in the path", async () => {
     addLogComment.mockResolvedValue({ kind: "ok", message: "Update added." });
     const response = await POST(
-      post(JSON.stringify({ text: "Crew back" }), json),
+      post(JSON.stringify({ writer: "user-a", text: "Crew back" }), json),
       { params }
     );
     expect(response.status).toBe(201);
@@ -67,14 +70,19 @@ describe("POST .../log/entries/<id>/comment", () => {
   it("passes a refusal on as 403", async () => {
     addLogComment.mockResolvedValue({ kind: "forbidden", message: "no" });
     expect(
-      (await POST(post(JSON.stringify({ text: "x" }), json), { params })).status
+      (
+        await POST(
+          post(JSON.stringify({ writer: "user-a", text: "x" }), json),
+          { params }
+        )
+      ).status
     ).toBe(403);
   });
 
   it("sends a scripts-off post back to the entry page with a fixed code", async () => {
     addLogComment.mockResolvedValue({ kind: "ok", message: "x" });
     const response = await POST(
-      post(new URLSearchParams({ text: "Crew back" }), {
+      post(new URLSearchParams({ writer: "user-a", text: "Crew back" }), {
         origin: "https://ops.barrels.gd",
       }),
       { params }
@@ -88,7 +96,10 @@ describe("POST .../log/entries/<id>/comment", () => {
 
   it("refuses an oversized body with 413", async () => {
     const response = await POST(
-      post(JSON.stringify({ text: "y".repeat(70_000) }), json),
+      post(
+        JSON.stringify({ writer: "user-a", text: "y".repeat(70_000) }),
+        json
+      ),
       { params }
     );
     expect(response.status).toBe(413);

@@ -9,6 +9,7 @@ import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
 import { useActionState, useId, useState } from "react";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
+import { AccountForm } from "@/components/account-form";
 import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
@@ -100,11 +101,12 @@ export function LeaveRequestForm({
     dateProblem ?? (state.status === "error" ? state.message : "");
 
   return (
-    <form
+    <AccountForm
       action={action}
       aria-describedby={message ? `${id}-message` : undefined}
       className="grid max-w-md gap-4"
       onSubmit={checkDates}
+      state={state}
     >
       <div className="space-y-1">
         <p className="text-sm font-medium">Department</p>
@@ -195,7 +197,7 @@ export function LeaveRequestForm({
           {message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }
 

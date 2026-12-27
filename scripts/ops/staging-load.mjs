@@ -20,7 +20,10 @@ const STAFF_PROBE = "https://api.staging.barrels.gd/api/v1/utils/ready/";
 // Staging has its own server. This only proves that live does not feel the test.
 const LIVE_PROBE = "https://weather.barrels.gd/api/health";
 
-/** What a storm visitor opens; the last one is what an open page asks by itself. */
+/**
+ * What a storm visitor opens; the last one is what an open page asks by itself. A mix
+ * of its own: it does not stand for many tabs that stay open.
+ */
 const VERSION = "/api/alerts/version";
 export const PATHS = ["/", "/alerts", "/", "/weather", VERSION];
 const PAGES_IN_TURN = PATHS.filter((path) => path !== VERSION).length;

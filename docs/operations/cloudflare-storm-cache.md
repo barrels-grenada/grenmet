@@ -194,7 +194,12 @@ again
   page or part that shows a warning;**
 - every two minutes on any other page.
 
-These times count from the start of the question, so a slow answer does not stretch them.
+These times count from the start of the question, so slow answers don't add up. One slow
+check can still make a reading of the page up to 8 seconds late: the page waits for the
+answer, because a reading without one could bring the browser's error page. A clock that is
+set back, on the phone or the server, does not stretch them either. After a return to a
+release without `/api/alerts/version` (404), the page reads itself again within half a
+minute, once its own address answers.
 
 It never reads the page again without an answer, because Next.js would then replace it with
 the browser's error page. The page then keeps its last warnings, on four conditions:

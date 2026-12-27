@@ -53,7 +53,10 @@ export async function sharedRead<T>(
 
   const now = Date.now();
   const known = sharedAnswers.get(key);
-  if (known && now < known.until) return known.answer as Promise<T>;
+  // A clock that was set back must not keep an answer for longer.
+  const inTime =
+    known && now < known.until && now >= known.until - SHARED_FOR_MS;
+  if (inTime) return known.answer as Promise<T>;
 
   const answer = read();
   const entry: SharedAnswer = { answer, until: now + SHARED_FOR_MS };

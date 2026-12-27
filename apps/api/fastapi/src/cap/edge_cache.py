@@ -24,6 +24,7 @@ ICONS = f"public, max-age={EDGE_FRESH_SECONDS}, stale-if-error=86400"
 
 def warnings(*, started: datetime, now: datetime) -> str:
     """The header of an answer about warnings, after a read that began at ``started``."""
-    spent = (_as_naive(now) - _as_naive(started)).total_seconds()
+    # Below zero when the server's clock was set back during the read.
+    spent = max(0, (_as_naive(now) - _as_naive(started)).total_seconds())
     fresh = max(0, EDGE_FRESH_SECONDS - math.ceil(spent))
     return f"public, max-age={fresh}, stale-if-error=0"

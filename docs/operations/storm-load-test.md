@@ -9,6 +9,9 @@ the staff side get slow? `scripts/ops/staging-load.mjs` opens the pages that sto
 open, at 2, 5, 10 and then 20 a second, three minutes each. It only reads, and it reaches
 staging only.
 
+It measures this mix of page views and checks. It does not measure many tabs that stay
+open, which each ask and read themselves again.
+
 ## What staging and live share
 
 | | Shared? | From |

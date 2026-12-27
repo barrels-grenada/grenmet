@@ -162,6 +162,70 @@ describe("KeepCurrent", () => {
     }
   );
 
+  it.each(["during", "between"])(
+    "keeps its times when the device's clock is set back an hour %s checks",
+    async (moment) => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      const asked: number[] = [];
+      const setBack = () => vi.setSystemTime(Date.now() - 3_600_000);
+      const answer = answers(shown("a"));
+      vi.stubGlobal("fetch", (url: string) => {
+        asked.push(performance.now());
+        if (moment === "during" && asked.length === 1) setBack();
+        return answer(url);
+      });
+      render(
+        <>
+          <KeepCurrent alerts={shown("a")} readAt={Date.now()} />
+          <ReadOften />
+        </>
+      );
+      const start = performance.now();
+      const reads: number[] = [];
+      refresh.mockImplementation(() => reads.push(performance.now() - start));
+      await pass(CHECK_EVERY_MS + 1000);
+      if (moment === "between") setBack();
+      await pass(14_000);
+      expect(asked.length).toBeGreaterThan(1);
+      expect(reads[0]).toBeLessThanOrEqual(30_000);
+      // The reading hangs, so the page must say so in time, too.
+      await pass(SILENT_AFTER_MS);
+      expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
+    }
+  );
+
+  it("counts the time that a device slept", async () => {
+    vi.stubGlobal("fetch", answers(shown("a")));
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+    vi.setSystemTime(START + READ_EVERY_MS);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the page every half minute when the site knows no version", async () => {
+    let up = true;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "HEAD"
+        ? new Response(null, { status: up ? 200 : 502 })
+        : new Response(null, { status: 404 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = () => <KeepCurrent alerts={shown("a")} readAt={Date.now()} />;
+    const view = render(page());
+    refresh.mockImplementation(() => view.rerender(page()));
+    for (let second = 0; second < 90; second += 1) await pass(1000);
+    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole("status")).toBeNull();
+    // The page itself doesn't answer: reading it would bring the browser's error page.
+    up = false;
+    for (let second = 0; second < 60; second += 1) await pass(1000);
+    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
+  });
+
   it("says at once that the warnings can't be read when the site says so", async () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({ version: null }, { status: 503 })

@@ -20,6 +20,8 @@ export const READ_EVERY_MS = 120_000;
 /** Without an answer for this long, the page says that it has stopped updating. */
 export const SILENT_AFTER_MS = 30_000;
 const CHECK_TIMEOUT_MS = 8000;
+/** The site answers, but this release of it knows no version. */
+const NO_VERSION = "none";
 
 /** Spreads the pages that a storm brings in at the same moment. Never later than `ms`. */
 const spread = (ms: number) => ms * (1 - Math.random() * 0.2);
@@ -43,16 +45,25 @@ export function ReadOften() {
 
 /**
  * The present version of the warnings, "unavailable" when the site answers that it
- * can't read them, null without an answer from the site.
+ * can't read them, null without an answer from the site. After a return to a release
+ * without versions the address is gone; then the page itself must answer.
  */
 async function presentVersion(): Promise<string | null> {
+  const options: RequestInit = {
+    cache: "no-store",
+    // Staging lets a visitor in by a cookie. The route itself reads none.
+    credentials: "same-origin",
+    signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+  };
   try {
-    const response = await fetch("/api/alerts/version", {
-      cache: "no-store",
-      // Staging lets a visitor in by a cookie. The route itself reads none.
-      credentials: "same-origin",
-      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-    });
+    const response = await fetch("/api/alerts/version", options);
+    if (response.status === 404) {
+      const page = await fetch(window.location.href, {
+        ...options,
+        method: "HEAD",
+      });
+      return page.ok ? NO_VERSION : null;
+    }
     if (!(response.ok || response.status === 503)) return null;
     const { version } = (await response.json()) as { version?: unknown };
     if (version === null) return "unavailable";
@@ -61,6 +72,25 @@ async function presentVersion(): Promise<string | null> {
     // Expected while the site or the reader's connection is down: the notice says so.
     return null;
   }
+}
+
+/**
+ * The site's clock, from the time that a page was written. It never goes back when the
+ * device's clock is set, and counts on while a phone sleeps, when `performance` can stand
+ * still.
+ */
+function clockFrom(readAt: number): () => number {
+  let time = readAt;
+  let wall = Date.now();
+  let steady = performance.now();
+  return () => {
+    const nowWall = Date.now();
+    const nowSteady = performance.now();
+    time += Math.max(nowWall - wall, nowSteady - steady);
+    wall = nowWall;
+    steady = nowSteady;
+    return time;
+  };
 }
 
 /** What the page says after silence. Both times are by the site's clock. */
@@ -115,12 +145,11 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     failed: false,
     read: readAt,
   });
-  /** How far the site's clock is ahead of this device's, which can be wrong. */
-  const ahead = useRef(0);
-  const siteTime = () => Date.now() + ahead.current;
+  const clock = useRef(() => readAt);
+  const siteTime = () => clock.current();
 
   useEffect(() => {
-    ahead.current = readAt - Date.now();
+    clock.current = clockFrom(readAt);
     times.current.answer = readAt;
     times.current.asked = 0;
     times.current.failed = false;
@@ -175,12 +204,12 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     const speak = unsure
       ? window.setTimeout(sayIfSilent, Math.max(0, untilSilent()))
       : undefined;
-    const asked = Date.now();
+    const asked = siteTime();
     const version = await presentVersion();
     window.clearTimeout(speak);
     const now = siteTime();
     // All waits count from the question: slow answers must not add up.
-    const took = Date.now() - asked;
+    const took = now - asked;
     if (version === null) {
       // Never refresh now: Next.js would swap the page for the browser's error page.
       seen.failed = true;
@@ -189,12 +218,14 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     }
     seen.failed = false;
     const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
-    const changed = version !== warningVersion(alerts);
+    const known = version !== NO_VERSION;
+    const changed = known && version !== warningVersion(alerts);
     // The check is light and can answer while the page itself hangs. So it confirms
     // only a page that shows the same warnings and isn't being read again.
-    if (!(changed || wasSilent || seen.asked)) seen.answer = now;
+    if (known && !(changed || wasSilent || seen.asked)) seen.answer = now;
     // Decided at the answer, and early when the next one would come too late.
-    const readEvery = showingWarnings > 0 ? READ_OFTEN_MS : READ_EVERY_MS;
+    const readEvery =
+      showingWarnings > 0 || !known ? READ_OFTEN_MS : READ_EVERY_MS;
     const due = now + took >= seen.read + readEvery;
     if (due || wasSilent || changed) {
       seen.read = now;

@@ -23,6 +23,14 @@ function counter() {
 }
 
 describe("sharedRead", () => {
+  it("keeps no answer for longer when the clock is set back", async () => {
+    const read = vi.fn(async () => "a");
+    await sharedRead("clock", read, { isGood: () => true });
+    vi.setSystemTime(START - 3_600_000);
+    await sharedRead("clock", read, { isGood: () => true });
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it("gives visitors of the same seconds one answer, then reads again", async () => {
     const read = counter();
     const many = await Promise.all(

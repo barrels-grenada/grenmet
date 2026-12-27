@@ -44,7 +44,8 @@ def test_server_and_edge_together_keep_an_answer_for_15_seconds_at_most() -> Non
 
 
 def test_a_slow_read_uses_up_the_time_at_the_edge() -> None:
-    for spent, left in ((0, 8), (2.5, 5), (30, 0)):
+    # The last one: the server's clock was set back during the read.
+    for spent, left in ((0, 8), (2.5, 5), (30, 0), (-3600, 8)):
         header = edge_cache.warnings(started=NOW, now=NOW + timedelta(seconds=spent))
         assert header == f"public, max-age={left}, stale-if-error=0"
 

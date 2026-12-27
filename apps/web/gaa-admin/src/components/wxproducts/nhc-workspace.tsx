@@ -2,6 +2,7 @@
 
 import type { NhcContent, NhcJob, NhcPage } from "@barrelsgd/api-client";
 import { nhcContentSchema, nhcJobSchema } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
@@ -31,6 +32,7 @@ export function NhcWorkspace({
   loadError?: string;
 }) {
   const can = useEregisterCan();
+  const user = useSessionUser();
   const router = useRouter();
   const params = new URLSearchParams(query);
   const [families, setFamilies] = useState<string[]>(Object.keys(NHC_FAMILIES));
@@ -112,7 +114,10 @@ export function NhcWorkspace({
     setBusy(true);
     setError("");
     try {
-      const request = await nhcRequest("pulls", nhcJobSchema, { families });
+      const request = await nhcRequest("pulls", nhcJobSchema, {
+        payload: { families },
+        user,
+      });
       setJob(request);
       router.replace(href({ request: request.id }));
     } catch (caught) {

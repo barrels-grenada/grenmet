@@ -41,7 +41,7 @@ export default function AboutPage() {
             {
               label: "Aviation",
               value: "TGPY · TGPZ",
-              detail: "Point Salines and Lauriston",
+              detail: "Maurice Bishop International and Herbert A. Blaize",
             },
             {
               label: "Hurricane season",

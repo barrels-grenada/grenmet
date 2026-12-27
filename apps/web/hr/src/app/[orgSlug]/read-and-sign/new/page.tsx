@@ -29,7 +29,7 @@ export default async function NewDocumentPage({ params }: NewDocumentProps) {
   const allowed = load.ok && load.value.can_publish;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

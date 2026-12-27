@@ -13,6 +13,7 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { useId, useState } from "react";
+import { pageAccountReason } from "@/lib/page-account";
 
 const PARISH_OPTIONS: { label: string; value: Parish }[] = [
   { value: "SAINT_GEORGE", label: "St. George" },
@@ -80,8 +81,11 @@ export default function UserAddressCard({
         },
       });
       closeModal();
-    } catch {
-      setError("Unable to save your changes. Please try again.");
+    } catch (caught) {
+      setError(
+        pageAccountReason(caught) ??
+          "Unable to save your changes. Please try again."
+      );
     } finally {
       setSubmitting(false);
     }

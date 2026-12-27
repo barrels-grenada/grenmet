@@ -2,6 +2,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AccountShell } from "@/components/account-shell";
+import { PageAccountProvider } from "@/components/page-account";
 import type { AccountSection } from "@/lib/account-sections";
 import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { profilePhotoSrc } from "@/lib/profile-photo-src";
@@ -73,6 +74,7 @@ export async function AccountPage({
   }
   return (
     <AccountShell
+      account={session.userId}
       backToHome
       current={current}
       email={session.email}
@@ -90,7 +92,9 @@ export async function AccountPage({
           ) : null}
         </header>
         {securitySection ? <SecurityNav current={securitySection} /> : null}
-        {children}
+        <PageAccountProvider account={session.userId} key={session.userId}>
+          {children}
+        </PageAccountProvider>
       </main>
     </AccountShell>
   );

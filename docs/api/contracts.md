@@ -2059,6 +2059,13 @@ refuses `RETURNED`; returning goes through the workflow action so a reason is
 always recorded. Deleting a returned form stays blocked because approval history
 is retained.
 
+Named co-approvers on a leave request (`co_approver_user_ids` on
+`POST /hr/leave-requests` and `POST /hr/leave-requests/{id}/submit`, so also on
+`preview-pdf`, which accepts `LeaveRequestCreate`) are limited to 10 (`maxItems`,
+422 above it). Submitting with the requester among them is refused with 400,
+whatever the department policy's `allow_self_approval` says. Repeated ids, in any
+letter case, become one co-approver step for every HR form (#2273).
+
 ### Department calendar
 
 The calendar is the department's own record — meetings, training, inspections, visits,
@@ -3679,6 +3686,10 @@ metadata is not proof of generated or validated BUFR/IWXXM. Lifecycle and
 domain-level author/reviewer permissions remain separate acceptance gaps.
 
 ### Janitorial portal
+
+The supervisor problem list and responses to taking or sorting a report include
+`handledByMe`. It says whether the requesting account last took the report on.
+`handledBy` remains the display name in the supervisor and cleaner reads.
 
 `janitorial_0002` adds sites (GND, CRU), area codes, space types, APPA target
 levels, contractor staff, building grants, shifts and a `change_events` history

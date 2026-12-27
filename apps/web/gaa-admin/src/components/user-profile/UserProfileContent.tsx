@@ -22,6 +22,7 @@ import { BarrelsAccountCard } from "@/components/user-profile/BarrelsAccountCard
 import { EmployeeDetailsCard } from "@/components/user-profile/EmployeeDetailsCard";
 import UserAddressCard from "@/components/user-profile/UserAddressCard";
 import UserInfoCard from "@/components/user-profile/UserInfoCard";
+import { pageAccountReason } from "@/lib/page-account";
 
 export default function UserProfileContent({
   accountHref,
@@ -62,7 +63,8 @@ export default function UserProfileContent({
   if (profileQuery.isError || !profileQuery.data) {
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        Unable to load profile data. Please refresh and try again.
+        {pageAccountReason(profileQuery.error) ??
+          "Unable to load profile data. Please refresh and try again."}
       </div>
     );
   }

@@ -6,7 +6,7 @@ import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
 import { changeEmploymentStatus, moveStaff } from "@/lib/hr-staff-edit";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot change staff records in this organisation.";
@@ -29,8 +29,14 @@ function text(data: FormData, key: string): string {
  * refused here before anything is written. Nothing but the chosen value comes
  * from the form.
  */
-async function findRecord(orgSlug: string, userId: string) {
-  const session = await requireSession(`/${orgSlug}/staff/${userId}`);
+async function findRecord(orgSlug: string, userId: string, data: FormData) {
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/staff/${userId}`,
+    data
+  );
+  if (refusal) {
+    return { ok: false as const, state: error(refusal) };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { ok: false as const, state: error(NO_ACCESS) };
@@ -61,7 +67,7 @@ export async function changeStatusAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const found = await findRecord(orgSlug, userId);
+  const found = await findRecord(orgSlug, userId, data);
   if (!found.ok) {
     return found.state;
   }
@@ -94,7 +100,7 @@ export async function moveStaffAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const found = await findRecord(orgSlug, userId);
+  const found = await findRecord(orgSlug, userId, data);
   if (!found.ok) {
     return found.state;
   }

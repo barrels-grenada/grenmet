@@ -2,6 +2,7 @@ import type {
   LAND_FORECAST_KINDS,
   ProductValues,
 } from "@barrelsgd/gms/products";
+import { isRainChanceNotGiven } from "@barrelsgd/gms/products";
 import Link from "next/link";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
@@ -74,7 +75,9 @@ function NextDays({ values }: { values: ProductValues }) {
       temperature(values[`${prefix}Min`]),
       values[`${prefix}Wind`],
       values[`${prefix}SeaState`],
-      values[`${prefix}RainChance`],
+      isRainChanceNotGiven(`${prefix}RainChance`, values[`${prefix}RainChance`])
+        ? ""
+        : values[`${prefix}RainChance`],
     ];
     return [cells.map((cell) => (cell?.trim() ? cell : "—"))];
   });

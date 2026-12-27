@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountForm } from "@/components/account-form";
 import { PASSKEY_PENDING_KEY } from "@/lib/hr-passkey-step-up-shared";
 
 /**
@@ -11,11 +12,11 @@ export function PasskeyStepUpButton({
   action,
   returnPath,
 }: {
-  action: () => Promise<void>;
+  action: (data: FormData) => Promise<void>;
   returnPath: string;
 }) {
   return (
-    <form action={action}>
+    <AccountForm action={action} state={{ message: "", status: "idle" }}>
       <button
         className="hover:bg-muted min-h-11 rounded-md border px-3 py-1.5 text-sm"
         onClick={() =>
@@ -25,6 +26,6 @@ export function PasskeyStepUpButton({
       >
         Use your passkey
       </button>
-    </form>
+    </AccountForm>
   );
 }

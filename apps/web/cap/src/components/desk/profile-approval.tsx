@@ -15,6 +15,7 @@ import { useState, useTransition } from "react";
 import { approveHazardProfileAction } from "@/app/desk/profiles/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 import { approvalCheck } from "@/lib/desk/profiles";
 
 export interface ProfileApprovalProps {
@@ -42,9 +43,12 @@ export function ProfileApproval({
   function confirm() {
     setError(null);
     startTransition(async () => {
-      const outcome = await approveHazardProfileAction({
-        profileId: profile.id,
-      });
+      const outcome = await approveHazardProfileAction(
+        {
+          profileId: profile.id,
+        },
+        pageAccount()
+      );
       if (!outcome.ok) {
         setError(outcome.error);
         return;
@@ -63,7 +67,6 @@ export function ProfileApproval({
       <Button onClick={() => setOpen(true)} type="button" variant="outline">
         Approve version {profile.version}
       </Button>
-      <DeskErrorNotice error={error} />
       <AlertDialog onOpenChange={setOpen} open={open}>
         <AlertDialogContent>
           <AlertDialogTitle>
@@ -75,6 +78,7 @@ export function ProfileApproval({
             as the approver with the time. Only approve it if you have checked
             it against the source.
           </AlertDialogDescription>
+          <DeskErrorNotice error={error} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
             <Button disabled={pending} onClick={confirm} type="button">

@@ -68,12 +68,19 @@ const MESSAGES: Record<Refusal | "failed", string> = {
 };
 
 /** What the person can do after a refusal; nothing after a server failure. */
-function NextStep({ reason }: { readonly reason: Refusal | "failed" }) {
+function NextStep({
+  account,
+  reason,
+}: {
+  readonly account: string;
+  readonly reason: Refusal | "failed";
+}) {
   if (reason === "authenticator") {
     // /auth/start would reuse the auth.barrels.gd session, which lacks the
     // check, and loop back to this refusal (#2366).
     return (
       <SignInAgainForm
+        account={account}
         label="Sign in again with your authenticator"
         returnTo={RETURN_TO}
       />
@@ -120,7 +127,7 @@ export default async function NotificationPreferencesPage({
       ) : (
         <div className="space-y-2 text-sm" role="alert">
           <p>{MESSAGES[result.reason]}</p>
-          <NextStep reason={result.reason} />
+          <NextStep account={session.userId} reason={result.reason} />
         </div>
       )}
       <p className="text-muted-foreground text-sm">

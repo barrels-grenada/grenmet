@@ -6,10 +6,11 @@ import { signOutAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import {
   AppIdentity,
+  asksContinueAs,
   FRONT_DOOR_APPS,
   frontDoorKey,
 } from "@/components/front-door-apps";
-import { accountPageHref } from "@/lib/account-links";
+import { accountPageUrlFor } from "@/lib/account-links";
 import type { HandoffRequest, HandoffResult } from "@/lib/handoff";
 import {
   continuePath,
@@ -18,12 +19,14 @@ import {
   startHandoff,
   withoutPrompt,
 } from "@/lib/handoff";
+import { returnForAccount } from "@/lib/return-for-account";
 import { readQueryParam } from "@/lib/return-to";
 import {
   exchangeSessionForAccessToken,
   isAuthApiError,
   readSessionCookie,
 } from "@/lib/session";
+import { signedInPerson, whoIsSigningInPath } from "@/lib/signed-in-person";
 import { agreeDestinationForSession } from "@/lib/terms-api";
 import { continueAsAccount, joinApp, signInAgain } from "./actions";
 
@@ -36,13 +39,17 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** Signing in is the confirmation: coming back from it never asks "Continue as". */
-function confirmedPath(request: HandoffRequest): Route {
-  return `${continuePath(request)}&continue=1` as Route;
-}
-
-function signInPath(request: HandoffRequest, reauth = false): Route {
-  return `/?${new URLSearchParams({ app: request.app, returnTo: confirmedPath(request), ...(reauth ? { reauth: "1" } : {}) })}`;
+/**
+ * Signing in is the confirmation: it comes back here with the account's id. The
+ * account that was `expected` goes along: the page asks when another one signed in
+ * by the time it is shown.
+ */
+function signInPath(
+  request: HandoffRequest,
+  expected: string | null,
+  reauth = false
+): Route {
+  return `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(request), ...(expected ? { account: expected } : {}), ...(reauth ? { reauth: "1" } : {}) })}`;
 }
 
 function Notice({ title, children }: { title: string; children: string }) {
@@ -76,7 +83,14 @@ function PkceFields({ request }: { request: HandoffRequest }) {
 }
 
 /** `prompt=login`: never issue a code on the live session. No "Continue" button. */
-function SignInAgainScreen({ request }: { request: HandoffRequest }) {
+function SignInAgainScreen({
+  account,
+  request,
+}: {
+  /** Only this account's session may end here; empty when it is not known. */
+  account: string;
+  request: HandoffRequest;
+}) {
   return (
     <AuthShell>
       <AuthHeading title="Sign in again to continue">
@@ -84,6 +98,7 @@ function SignInAgainScreen({ request }: { request: HandoffRequest }) {
         account again to open it.
       </AuthHeading>
       <form action={signInAgain} className="grid gap-3">
+        <input name="account" type="hidden" value={account} />
         <input name="app" type="hidden" value={request.app} />
         <input name="state" type="hidden" value={request.state} />
         <input name="prompt" type="hidden" value="login" />
@@ -99,15 +114,17 @@ function SignInAgainScreen({ request }: { request: HandoffRequest }) {
 /** The account shown on "Continue as"; only a dead session means "sign in". */
 async function shownAccount(
   sessionToken: string,
-  request: HandoffRequest
+  request: HandoffRequest,
+  expected: string | null
 ): Promise<{ id: string; name: string }> {
   try {
     const { user } = await exchangeSessionForAccessToken(sessionToken);
     return { id: user.id, name: user.full_name.trim() || user.email };
   } catch (error) {
-    // Only a dead session means "sign in"; an outage must not look like one.
-    if (isAuthApiError(error) && error.status === 401) {
-      redirect(signInPath(request));
+    // Only a dead session, or a cookie that is no session (422), means "sign in"; an
+    // outage must not look like one.
+    if (isAuthApiError(error) && [401, 422].includes(error.status)) {
+      redirect(signInPath(request, expected));
     }
     throw error;
   }
@@ -148,6 +165,7 @@ function ContinueAsScreen({
         </button>
       </form>
       <form action={signInAgain} className="grid gap-3">
+        <input name="account" type="hidden" value={account} />
         <input name="app" type="hidden" value={request.app} />
         <input name="state" type="hidden" value={request.state} />
         <input
@@ -168,21 +186,29 @@ function ContinueAsScreen({
   );
 }
 
-function MfaEnrolScreen() {
+function MfaEnrolScreen({ account }: { account: string | null }) {
+  const securityHref = accountPageUrlFor(account, "/security") ?? "/";
   return (
     <AuthShell>
       <AuthHeading title="Set up two-step verification">
         Barrels staff tools need an authenticator. Set it up, save recovery
         codes, then sign in again with your code.
       </AuthHeading>
-      <a className="text-sm underline" href={accountPageHref("/security")}>
+      <a className="text-sm underline" href={securityHref}>
         Open account security
       </a>
     </AuthShell>
   );
 }
 
-function MfaSignInScreen({ request }: { request: HandoffRequest }) {
+function MfaSignInScreen({
+  account,
+  request,
+}: {
+  /** The second step is for this account only. */
+  account: string;
+  request: HandoffRequest;
+}) {
   return (
     <AuthShell>
       <AuthHeading title="Confirm your two-step sign-in">
@@ -192,13 +218,13 @@ function MfaSignInScreen({ request }: { request: HandoffRequest }) {
       <div className="grid gap-3">
         <a
           className="inline-flex min-h-11 items-center text-sm underline"
-          href={`/second-step?${new URLSearchParams({ returnTo: continuePath(request) })}`}
+          href={`/second-step?${new URLSearchParams({ account, returnTo: continuePath(request) })}`}
         >
           Use your passkey or a recovery code
         </a>
         <a
           className="inline-flex min-h-11 items-center text-sm underline"
-          href={signInPath(request, true)}
+          href={signInPath(request, null, true)}
         >
           Sign in again
         </a>
@@ -207,7 +233,14 @@ function MfaSignInScreen({ request }: { request: HandoffRequest }) {
   );
 }
 
-function UnavailableScreen({ request }: { request: HandoffRequest }) {
+function UnavailableScreen({
+  account,
+  request,
+}: {
+  /** Sign out counts for this account only; empty when it is not known. */
+  account: string;
+  request: HandoffRequest;
+}) {
   return (
     <AuthShell>
       <AuthHeading title="This app is not set up for Barrels sign-in yet">
@@ -224,6 +257,7 @@ function UnavailableScreen({ request }: { request: HandoffRequest }) {
           Go to your account
         </a>
         <form action={signOutAction}>
+          <input name="account" type="hidden" value={account} />
           <button
             className="border-border hover:bg-muted h-11 w-full rounded-lg border text-sm font-medium"
             type="submit"
@@ -237,18 +271,25 @@ function UnavailableScreen({ request }: { request: HandoffRequest }) {
 }
 
 function JoinScreen({
+  account,
   label,
+  name,
   request,
 }: {
+  /** The request to join counts for this account only. */
+  account: string;
   label: string;
+  name: string;
   request: HandoffRequest;
 }) {
   return (
     <AuthShell>
       <AuthHeading title={`Join ${label}?`}>
-        {`An administrator approves access to ${label}. Join to send your request.`}
+        {`An administrator approves access to ${label}. Join to send your request.`}{" "}
+        <span className="wrap-anywhere">You are signed in as {name}.</span>
       </AuthHeading>
       <form action={joinApp} className="grid grid-cols-2 gap-3">
+        <input name="account" type="hidden" value={account} />
         <input name="app" type="hidden" value={request.app} />
         <input name="state" type="hidden" value={request.state} />
         <PkceFields request={request} />
@@ -266,23 +307,32 @@ function JoinScreen({
   );
 }
 
-function HandoffResultScreen({
-  request,
-  result,
-}: {
-  request: HandoffRequest;
+async function handoffResultScreen(
+  request: HandoffRequest,
   result: Exclude<
     HandoffResult,
-    { kind: "redirect" | "sign-in" | "reauth" | "agree" }
-  >;
-}) {
+    {
+      kind:
+        | "redirect"
+        | "sign-in"
+        | "reauth"
+        | "agree"
+        | "join"
+        | "mfa-sign-in";
+    }
+  >,
+  /** Who was already confirmed for this request; null looks it up. */
+  confirmed: { id: string } | null
+) {
   switch (result.kind) {
-    case "mfa-enrol":
-      return <MfaEnrolScreen />;
-    case "mfa-sign-in":
-      return <MfaSignInScreen request={request} />;
-    case "unavailable":
-      return <UnavailableScreen request={request} />;
+    case "mfa-enrol": {
+      const person = confirmed ?? (await signedInPerson().catch(() => null));
+      return <MfaEnrolScreen account={person?.id ?? null} />;
+    }
+    case "unavailable": {
+      const person = confirmed ?? (await signedInPerson().catch(() => null));
+      return <UnavailableScreen account={person?.id ?? ""} request={request} />;
+    }
     case "pending":
       return (
         <Notice title={`Waiting for approval to use ${result.label}`}>
@@ -296,11 +346,30 @@ function HandoffResultScreen({
           Ask an administrator to give your account access, then try again.
         </Notice>
       );
-    case "join":
-      return <JoinScreen label={result.label} request={request} />;
     default:
       return null;
   }
+}
+
+/**
+ * Whether the account that signed in or was confirmed one step ago is still the
+ * one of the session that the code is asked for, so the answer holds to the end.
+ * When it is not, the person is asked: on this page for an app that asks first,
+ * otherwise on the sign-in page.
+ */
+async function namedAccount(
+  named: string | null,
+  asksFirst: boolean,
+  sessionToken: string,
+  request: HandoffRequest
+) {
+  if (!(named || asksFirst)) return { confirmed: false, person: null };
+  const person = await shownAccount(sessionToken, request, named);
+  const confirmed = person.id === named;
+  if (!(confirmed || asksFirst)) {
+    redirect(whoIsSigningInPath(continuePath(request)));
+  }
+  return { confirmed, person };
 }
 
 /**
@@ -323,44 +392,52 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     );
   }
 
-  const confirmed = readQueryParam(params.continue) === "1";
   const sessionToken = await readSessionCookie();
-  if (!sessionToken) redirect(signInPath(withoutPrompt(request)));
+  const expected = readQueryParam(params.account);
+  if (!sessionToken) redirect(signInPath(withoutPrompt(request), expected));
 
   // The app asked for a fresh credential (`prompt=login`, after its sign-out on a
   // shared phone): never issue a code on this live session. No "Continue" button.
-  if (request.promptLogin) return <SignInAgainScreen request={request} />;
+  if (request.promptLogin) {
+    const shown = await signedInPerson().catch(() => null);
+    return <SignInAgainScreen account={shown?.id ?? ""} request={request} />;
+  }
+
+  // An everyday phone app asks "Continue as <name>" first, so a shared phone
+  // never opens the app as the last account by accident (#3755). Staff tools and
+  // the scanner are not in this list, and `prompt=login` was handled above.
+  const appKey = frontDoorKey(request.app);
+  const asksFirst = asksContinueAs(request);
+
+  const { confirmed, person } = await namedAccount(
+    expected,
+    asksFirst,
+    sessionToken,
+    request
+  );
 
   // A new Terms or Privacy Notice version shows the one "Agree" screen first, then
   // comes back here (#3419).
   // The account app is exempt: a person who will not agree must still reach it to
   // delete their account, see their sessions and sign out.
+  const here =
+    confirmed && person
+      ? returnForAccount(continuePath(request), person.id)
+      : continuePath(request);
+  // An app that does not ask first opens only for the account that agrees.
+  const names = { namesAccount: !asksFirst };
   const agree =
     request.app === ACCOUNT_APP
       ? null
-      : await agreeDestinationForSession(
-          sessionToken,
-          confirmed ? confirmedPath(request) : continuePath(request)
-        );
+      : await agreeDestinationForSession(sessionToken, here, names);
   if (agree) redirect(agree);
 
-  // An everyday phone app asks "Continue as <name>" first, so a shared phone
-  // never opens the app as the last account by accident (#3755). A person who
-  // confirmed comes back with `continue=1`. Staff tools and the scanner are not
-  // in this list, and `prompt=login` was handled above.
-  const appKey = frontDoorKey(request.app);
-  if (
-    appKey &&
-    FRONT_DOOR_APPS[appKey].continueAs &&
-    request.codeChallenge &&
-    !confirmed
-  ) {
-    const { id, name } = await shownAccount(sessionToken, request);
+  if (asksFirst && appKey && person && !confirmed) {
     return (
       <ContinueAsScreen
-        account={id}
+        account={person.id}
         appKey={appKey}
-        name={name}
+        name={person.name}
         request={request}
       />
     );
@@ -371,21 +448,33 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   // staff app keeps a screen here: its access request.
   const result = await startHandoff(request, sessionToken);
   if (result.kind === "redirect") redirect(result.url);
-  if (result.kind === "sign-in") redirect(signInPath(request));
+  if (result.kind === "sign-in") redirect(signInPath(request, expected));
   // Staff tools and the scanner never open on an old sign-in (ADR-0086 f): sign in
   // again, then this page runs again on the new session and the code is issued.
-  if (result.kind === "reauth") redirect(signInPath(request, true));
+  if (result.kind === "reauth") redirect(signInPath(request, expected, true));
   // The server's own terms gate (#3661) caught what the page check missed (a
   // lookup that failed open): show the Agree screen, then come back here.
   if (result.kind === "agree") {
     const destination = await agreeDestinationForSession(
       sessionToken,
-      confirmed ? confirmedPath(request) : continuePath(request)
+      here,
+      names
     );
     if (destination) redirect(destination);
-    return (
-      <HandoffResultScreen request={request} result={{ kind: "unavailable" }} />
+    return await handoffResultScreen(request, { kind: "unavailable" }, person);
+  }
+  if (result.kind === "join" || result.kind === "mfa-sign-in") {
+    const { id, name } = await shownAccount(sessionToken, request, expected);
+    return result.kind === "join" ? (
+      <JoinScreen
+        account={id}
+        label={result.label}
+        name={name}
+        request={request}
+      />
+    ) : (
+      <MfaSignInScreen account={id} request={request} />
     );
   }
-  return <HandoffResultScreen request={request} result={result} />;
+  return await handoffResultScreen(request, result, person);
 }

@@ -27,7 +27,7 @@ export default function AviationHomePage() {
               "GND",
               "METAR, SPECI, TAF, aerodrome warnings",
             ],
-            ["Lauriston, Carriacou", "TGPZ", "CRU", "METAR, SPECI"],
+            ["Herbert A. Blaize, Carriacou", "TGPZ", "CRU", "METAR, SPECI"],
           ]}
         />
       </PageSection>

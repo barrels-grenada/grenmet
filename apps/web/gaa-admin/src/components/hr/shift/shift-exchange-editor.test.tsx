@@ -108,7 +108,7 @@ function renderEditor() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <SessionUserProvider
         user={{
@@ -123,6 +123,7 @@ function renderEditor() {
       </SessionUserProvider>
     </QueryClientProvider>
   );
+  return queryClient;
 }
 
 async function pickDate(
@@ -198,6 +199,7 @@ describe("ShiftExchangeEditor (wired)", () => {
         HttpResponse.json({
           data: [
             {
+              user_id: "u-1",
               category: "WORK",
               shift_code: "N",
               is_draft: false,
@@ -213,6 +215,30 @@ describe("ShiftExchangeEditor (wired)", () => {
         "N"
       )
     );
+  });
+
+  it("does not suggest a shift of another person", async () => {
+    let answered = false;
+    server.use(
+      http.get(`${BASE}/api/v1/hr/rosters/assignments`, () => {
+        answered = true;
+        return HttpResponse.json({
+          data: [
+            {
+              user_id: "u-2",
+              category: "WORK",
+              shift_code: "N",
+              is_draft: false,
+            },
+          ],
+          count: 1,
+        });
+      })
+    );
+    const queries = renderEditor();
+    await waitFor(() => expect(answered).toBe(true));
+    await waitFor(() => expect(queries.isFetching()).toBe(0));
+    expect(screen.getByLabelText("Shift Requested for Change")).toHaveValue("");
   });
 
   it("submits a shift swap with the selected counterpart, dates, and shift codes", async () => {

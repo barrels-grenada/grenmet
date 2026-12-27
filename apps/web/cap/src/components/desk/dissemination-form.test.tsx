@@ -7,7 +7,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const action = vi.hoisted(() => ({ recordDissemination: vi.fn() }));
 vi.mock("@/app/desk/alerts/[id]/dissemination-actions", () => action);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { DisseminationForm } from "./dissemination-form";
+
+openDeskFor(STAFF_ID);
 
 const ALERT_ID = "11111111-2222-4333-8444-555555555555";
 const FORM = { name: "Record who was told" };
@@ -98,12 +102,16 @@ describe("DisseminationForm", () => {
     fill({ recipient: "   ", note: "" });
     fireEvent.click(screen.getByRole("button", SUBMIT));
     await waitFor(() =>
-      expect(action.recordDissemination).toHaveBeenCalledWith(ALERT_ID, {
-        channel: "phone",
-        disseminated_at: "2026-12-21T18:30:00.000Z",
-        note: null,
-        recipient: null,
-      })
+      expect(action.recordDissemination).toHaveBeenCalledWith(
+        ALERT_ID,
+        {
+          channel: "phone",
+          disseminated_at: "2026-12-21T18:30:00.000Z",
+          note: null,
+          recipient: null,
+        },
+        STAFF_ID
+      )
     );
   });
 
@@ -120,7 +128,8 @@ describe("DisseminationForm", () => {
         expect.objectContaining({
           note: "Confirmed by radio",
           recipient: "Duty officer, airport tower",
-        })
+        }),
+        STAFF_ID
       )
     );
   });

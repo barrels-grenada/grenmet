@@ -8,6 +8,7 @@ import {
   clearDepartmentRulesAction,
   saveRuleSetAction,
 } from "@/app/[orgSlug]/setup/roster-rules/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   CheckboxField,
   SELECT_CLASS,
@@ -39,7 +40,7 @@ export function RuleSetForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid max-w-2xl gap-5">
+    <AccountForm action={action} className="grid max-w-2xl gap-5" state={state}>
       <label htmlFor={`${id}-pattern`}>
         Work pattern
         <select
@@ -103,7 +104,7 @@ export function RuleSetForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -122,13 +123,13 @@ export function UseOrganisationRulesForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid max-w-2xl gap-2">
+    <AccountForm action={action} className="grid max-w-2xl gap-2" state={state}>
       <div>
         <Button disabled={disabled || pending} type="submit" variant="outline">
           Use the organisation rules
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

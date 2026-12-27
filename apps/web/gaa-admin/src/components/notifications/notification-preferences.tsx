@@ -8,6 +8,7 @@ import {
 import { Switch } from "@barrelsgd/ui/components/ui/switch";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { failureText } from "@/lib/page-account";
 
 /** Personal choice per notification: the bell and email. Urgent ones keep the bell. */
 export function NotificationPreferences() {
@@ -29,9 +30,7 @@ export function NotificationPreferences() {
         saved
       );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not save preference"
-      );
+      toast.error(failureText(error, "Could not save preference"));
     }
   }
 

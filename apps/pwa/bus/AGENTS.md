@@ -3,7 +3,7 @@
 Port **3062** (local dev only). Static export (`output: "export"`, written to
 `out/`), the phone app of a staff bus service (#2895), a Barrels product
 (ADR-0079). Built on `packages/pwa-kit`: read `packages/pwa-kit/AGENTS.md` before
-changing a shared part. Planned address: `https://bus.barrels.gd`. Not deployed.
+changing a shared part. Address: `https://bus.barrels.gd` (Cloudflare Pages, live 27 Dec 2026).
 Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`.
 
 ## What exists

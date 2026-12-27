@@ -2,6 +2,7 @@
 
 import type { FormEvent } from "react";
 import { useState } from "react";
+import { WriterField } from "@/components/writer";
 
 interface Choice {
   id: string;
@@ -104,6 +105,7 @@ export function QuickActions({
           method="post"
           onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
         >
+          <WriterField />
           <h2 className="font-semibold">Add a log entry</h2>
           {logs.length > 1 ? (
             <label className="block text-sm">
@@ -141,6 +143,7 @@ export function QuickActions({
           method="post"
           onSubmit={(e) => submit(e, "incident", "Incident opened.")}
         >
+          <WriterField />
           <h2 className="font-semibold">Open an incident</h2>
           <label className="block text-sm">
             Title

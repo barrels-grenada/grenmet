@@ -9,14 +9,20 @@ const api = vi.hoisted(() => ({
 const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 
-vi.mock("next/headers", () => ({ cookies: () => Promise.resolve(jar) }));
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve(jar),
+  headers: async () => new Headers({ "next-action": "abc" }),
+}));
 vi.mock("@/lib/hr-passkey-step-up", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/hr-passkey-step-up")>()),
   ...api,
 }));
 vi.mock("@/lib/report-error", () => report);
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -27,6 +33,12 @@ vi.mock("next/navigation", () => ({
 const { redeemPasskeyStepUpAction, startPasskeyStepUpAction } = await import(
   "./passkey-step-up-actions"
 );
+
+function from(account: string) {
+  const data = new FormData();
+  data.set("page_account", account);
+  return data;
+}
 
 function apiError(status: number) {
   return new AuthApiError(status, "refused", []);
@@ -52,7 +64,9 @@ describe("startPasskeyStepUpAction", () => {
       request_id: "req-1",
     });
     api.authPageUrl.mockReturnValue("https://auth.test/step-up#request=req-1");
-    const to = await redirectOf(() => startPasskeyStepUpAction("gms", "rates"));
+    const to = await redirectOf(() =>
+      startPasskeyStepUpAction("gms", "rates", from("signed-in"))
+    );
     expect(to).toBe("https://auth.test/step-up#request=req-1");
     expect(api.createPasskeyStepUpRequest).toHaveBeenCalledWith("tok-1");
     expect(jar.set).toHaveBeenCalledWith(
@@ -62,13 +76,24 @@ describe("startPasskeyStepUpAction", () => {
     );
   });
 
+  it("asks for nothing from a page of another account", async () => {
+    const to = await redirectOf(() =>
+      startPasskeyStepUpAction("gms", "rates", from("somebody-else"))
+    );
+    expect(to).toBe("/auth/not-done?back=%2Fgms%2Fpayroll%2Frates");
+    expect(api.createPasskeyStepUpRequest).not.toHaveBeenCalled();
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+
   it("does not leave for an address outside the auth site, and sets no cookie", async () => {
     api.createPasskeyStepUpRequest.mockResolvedValue({
       auth_url: "https://evil.test/step-up",
       request_id: "req-1",
     });
     api.authPageUrl.mockReturnValue(null);
-    const to = await redirectOf(() => startPasskeyStepUpAction("gms", "rates"));
+    const to = await redirectOf(() =>
+      startPasskeyStepUpAction("gms", "rates", from("signed-in"))
+    );
     expect(to).toBe("/gms/payroll/rates?step_up=failed");
     expect(jar.set).not.toHaveBeenCalled();
   });
@@ -77,7 +102,7 @@ describe("startPasskeyStepUpAction", () => {
     for (const status of [403, 404]) {
       api.createPasskeyStepUpRequest.mockRejectedValue(apiError(status));
       const to = await redirectOf(() =>
-        startPasskeyStepUpAction("gms", "tables")
+        startPasskeyStepUpAction("gms", "tables", from("signed-in"))
       );
       expect(to).toBe("/gms/payroll/tables?step_up=passkey-unavailable");
     }
@@ -86,17 +111,23 @@ describe("startPasskeyStepUpAction", () => {
 
   it("reports a server fault and shows the generic failure", async () => {
     api.createPasskeyStepUpRequest.mockRejectedValue(apiError(500));
-    const to = await redirectOf(() => startPasskeyStepUpAction("gms", "rates"));
+    const to = await redirectOf(() =>
+      startPasskeyStepUpAction("gms", "rates", from("signed-in"))
+    );
     expect(to).toBe("/gms/payroll/rates?step_up=failed");
     expect(report.reportError).toHaveBeenCalledOnce();
   });
 
   it("refuses a slug or section it did not make, without calling the API", async () => {
     expect(
-      await redirectOf(() => startPasskeyStepUpAction("../x", "rates"))
+      await redirectOf(() =>
+        startPasskeyStepUpAction("../x", "rates", from("signed-in"))
+      )
     ).toBe("/");
     expect(
-      await redirectOf(() => startPasskeyStepUpAction("gms", "evil"))
+      await redirectOf(() =>
+        startPasskeyStepUpAction("gms", "evil", from("signed-in"))
+      )
     ).toBe("/");
     expect(api.createPasskeyStepUpRequest).not.toHaveBeenCalled();
   });

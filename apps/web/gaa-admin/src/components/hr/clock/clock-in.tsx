@@ -10,6 +10,7 @@ import {
 } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useState } from "react";
+import { pageAccountReason } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 
 interface ClockInProps {
@@ -27,6 +28,8 @@ function timeLabel(value: string | null | undefined): string {
 }
 
 function errorMessage(error: unknown): string {
+  const reason = pageAccountReason(error);
+  if (reason) return reason;
   const status = (error as { status?: number } | null)?.status;
   if (status === 409) return "You have no rostered shift to clock in to now.";
   if (status === 403) return "This clock point belongs to another department.";

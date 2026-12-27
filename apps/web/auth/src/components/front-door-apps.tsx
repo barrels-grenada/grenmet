@@ -100,6 +100,20 @@ export function frontDoorKey(requested: string | null): FrontDoorKey | null {
   return Object.hasOwn(FRONT_DOOR_APPS, key) ? (key as FrontDoorKey) : null;
 }
 
+/**
+ * An everyday phone app asks "Continue as <name>" before it opens, so a shared
+ * phone never opens it as the last account by accident (#3755).
+ */
+export function asksContinueAs(request: {
+  app: string;
+  codeChallenge?: string;
+}): boolean {
+  const key = frontDoorKey(request.app);
+  return Boolean(
+    key && FRONT_DOOR_APPS[key].continueAs && request.codeChallenge
+  );
+}
+
 function Tile({
   className,
   entry,

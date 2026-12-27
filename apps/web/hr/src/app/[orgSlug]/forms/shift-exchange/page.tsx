@@ -46,7 +46,7 @@ export default async function ShiftExchangePage({ params }: Props) {
   ]);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

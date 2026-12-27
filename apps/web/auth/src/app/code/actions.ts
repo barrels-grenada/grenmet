@@ -1,5 +1,6 @@
 "use server";
 
+import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import {
   messageSchema,
   sessionLoginResponseSchema,
@@ -13,6 +14,7 @@ import { clearCodeBrowser, startCodeBrowser } from "@/lib/code-link-cookies";
 import { EMAIL_CODE_RESEND_SECONDS } from "@/lib/email-code";
 import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
+import { returnForAccount } from "@/lib/return-for-account";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
 import { askWhenSomeoneIsSignedIn } from "@/lib/signed-in-person";
@@ -102,23 +104,29 @@ export async function emailCodeAction(
     return { email, error: "Enter your email address.", step: "email" };
   }
 
+  // Asked before a code is sent, and again before one is used.
+  if (
+    read(formData, ASK_WHEN_SIGNED_IN) &&
+    !(await askWhenSomeoneIsSignedIn({ email, returnTo }))
+  ) {
+    return {
+      email,
+      error: UNAVAILABLE,
+      ...(previous.newsletter ? { newsletter: true } : {}),
+      step: previous.step,
+    };
+  }
+
   if (!code) {
-    // Asked before the code is sent, so none goes out for nothing.
-    if (
-      read(formData, ASK_WHEN_SIGNED_IN) &&
-      !(await askWhenSomeoneIsSignedIn({ email, returnTo }))
-    ) {
-      return { email, error: UNAVAILABLE, step: previous.step };
-    }
     return await sendCode(email, read(formData, "turnstile_token"), previous, {
       newsletter: read(formData, "newsletter") === "on",
       returnTo,
     });
   }
 
-  let accessToken: string | null = null;
+  let session: SessionLoginResponse;
   try {
-    const session = await authApiFetch(
+    session = await authApiFetch(
       getAuthConfig(),
       "/auth/email-code/verify",
       sessionLoginResponseSchema,
@@ -129,7 +137,6 @@ export async function emailCodeAction(
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
     await clearCodeBrowser();
-    accessToken = session.access_token;
   } catch (error) {
     if (isAuthApiError(error) && error.detail === MFA_REQUIRED) {
       return {
@@ -149,8 +156,10 @@ export async function emailCodeAction(
     };
   }
   // Once per browser, and only to an account with no passkey (ADR-0082).
-  const upgrade = accessToken
-    ? await passkeyUpgradeDestination(accessToken, returnTo)
-    : null;
-  redirect(upgrade ?? returnTo ?? "/");
+  const destination = returnForAccount(returnTo, session.user.id);
+  const upgrade = await passkeyUpgradeDestination(
+    session.access_token,
+    destination
+  );
+  redirect(upgrade ?? destination ?? "/");
 }

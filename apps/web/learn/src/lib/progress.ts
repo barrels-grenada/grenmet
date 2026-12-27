@@ -127,11 +127,29 @@ export function removeResult(key: string): void {
   save(key, null);
 }
 
+/** A lesson another tab finished since is newer than this tab's unsaved removal. */
+function dropOldRemovals({ key, newValue, oldValue }: StorageEvent): void {
+  if (key !== STORAGE_KEY) {
+    return;
+  }
+  const before = parseProgress(oldValue);
+  for (const lesson of Object.keys(parseProgress(newValue))) {
+    if (before[lesson] === undefined && unsaved.get(lesson) === null) {
+      unsaved.delete(lesson);
+      lastProgress = null;
+    }
+  }
+}
+
 export function subscribeProgress(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    dropOldRemovals(event);
+    listener();
+  };
   listeners.add(listener);
-  window.addEventListener("storage", listener);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", listener);
+    window.removeEventListener("storage", onStorage);
   };
 }

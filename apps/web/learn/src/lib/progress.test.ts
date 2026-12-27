@@ -138,6 +138,36 @@ describe("saving in the browser", () => {
     });
   });
 
+  it("does not take away a lesson another tab finished after the failed removal", async () => {
+    stored = '{"myrote/a":100,"myrote/b":100}';
+    refuses = "saving";
+    const first = await openTab();
+    const onStorage = vi.fn<(event: unknown) => void>();
+    Object.assign(window, {
+      addEventListener: (_type: string, listener: typeof onStorage) =>
+        onStorage.mockImplementation(listener),
+    });
+    first.subscribeProgress(() => undefined);
+    first.removeResult("myrote/a");
+    first.removeResult("myrote/b");
+    refuses = "nothing";
+    const second = await openTab();
+    const inSecond = (change: () => void) => {
+      const oldValue = stored;
+      change();
+      onStorage({
+        key: "barrels-learn-progress-v1",
+        newValue: stored,
+        oldValue,
+      });
+    };
+    inSecond(() => second.removeResult("myrote/a"));
+    inSecond(() => second.saveResult("myrote/a", 100));
+    expect(first.readProgress()).toEqual({ "myrote/a": 100 });
+    first.saveResult("math-lab/sets", 67);
+    expect(saved()).toEqual({ "math-lab/sets": 67, "myrote/a": 100 });
+  });
+
   it("keeps a lesson taken away while saving failed, and its later return", async () => {
     stored = '{"myrote/a":100,"myrote/b":100}';
     refuses = "saving";

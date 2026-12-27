@@ -691,7 +691,7 @@ Rule 8 is gone. No cache re-run is needed.
 | --- | --- | --- |
 | Cache rules `grenmet-<env>-*` | `cloudflare-cache-rules.py` | Match the scripts (15 Dec 2026), `account` pinned by a test. |
 | Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | In the repo, not yet applied. Allowlist hosts live in `cloudflare-hosts.json` (janitor production: #3301). |
-| Pages build watch paths (`barrels`, `elections`, `babydoll`, `commit`) | Nothing: Pages project settings | Dashboard only. Include path per project: its own app folder plus `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` (the shape in [deployment.md](../deployment.md) for `docs` and `signal`); live value was `*` on 7 Dec. |
+| Pages build watch paths (`barrels`, `elections`, `babydoll`, `commit`) | Nothing: Pages project settings | Dashboard only. Include path per project: its own app folder plus `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` (`docs`, `signal` and `mbia` have their own list in [pages-cutover.md](pages-cutover.md#pages-projects)); live value was `*` on 7 Dec. |
 | Pages preview links (`*.pages.dev`) | Nothing: Pages project settings | Open decision: restrict with Cloudflare Access, or set preview branches to None. Production unaffected. |
 
 Owner run (token: Redirect Rules edit on `barrels.gd`, deleted after use), after #4056 is on dev:

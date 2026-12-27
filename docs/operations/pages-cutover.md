@@ -10,8 +10,7 @@ Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are stat
 the Cloudflare dashboard and DNS steps below are the owner's.
 
 **State, 27 Dec 2026:** the three staging projects exist, build `staging`, and serve
-`docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access. The gate covers
-those addresses; whether it also covers the projects' `pages.dev` addresses is not confirmed. The three
+`docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access. The three
 production projects do not exist; `docs`, `signal` and `mbia.barrels.gd` are still served by
 the droplet. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
 `SKIP_DEPENDENCY_INSTALL`: without `NEXT_PUBLIC_TURNSTILE_SITE_KEY` their forms send no bot
@@ -38,7 +37,8 @@ because `CF_PAGES_BRANCH` is not `main`.
 | `barrels-signal-staging` | `signal.staging.barrels.gd` | `https://signal.staging.barrels.gd` | `staging` |
 | `barrels-mbia-staging` | `mbia.staging.barrels.gd` | `https://mbia.staging.barrels.gd` | `staging` |
 
-Also set `NEXT_PUBLIC_ENVIRONMENT=staging`, the staging Sentry address
+Also set `NEXT_PUBLIC_ENVIRONMENT=staging`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging` (without it
+errors are reported as `development`), the staging Sentry address
 (`SENTRY_DSN_STAGING`), `SENTRY_PROJECT=grenmet-staging` and the staging Turnstile key; no PostHog key.
 `NODE_VERSION` and `SKIP_DEPENDENCY_INSTALL` are as in production. Add a Cloudflare Access application for each
 staging host. The API CORS list already names the three staging origins
@@ -163,14 +163,19 @@ can go first.
 
 ## Rollback
 
-Put the DNS record back as step 2 wrote it down: delete the `CNAME` when the wildcard served the
-host before, otherwise restore the old record. Then remove the custom domain from the Pages
-project. Never delete a project while a record still points at it. The host is back on the droplet as soon as the record changes. While `rollback` is in
-`COMPOSE_PROFILES` the container still serves the site, with the content of the last deploy.
+1. **Check that the container runs** and is healthy (`docker ps` on the host). It runs while
+   `rollback` is in `COMPOSE_PROFILES`, with the content of the last deploy. If it was stopped,
+   start it on the host and wait until it reads `healthy`:
+   `docker compose --env-file <env>.env --env-file runtime/.env.local -f docker-compose.deploy.yml -p <project> --profile rollback up -d web-<app>`
+   (the invocation at the top of the Compose file). Adding `rollback` back to the env file keeps it
+   on after the next deploy, but needs a repository change and a release.
+2. **Put the DNS record back** as step 2 of the cutover wrote it down: delete the `CNAME` when the
+   wildcard served the host before, otherwise restore the old record. The host is back on the
+   droplet as soon as the record changes.
+3. **Remove the custom domain** from the Pages project. Never delete a project while a record
+   still points at it.
+
 Traefik cannot renew the certificate of a host whose DNS points at Pages, so do not count on this
 way back for more than one release: after the certificate expires the host answers 526 until
 Traefik has a new one. Traefik looks for certificates to renew once a day and when it starts, so
 restarting the proxy container asks at once, with a short interruption for every site on the droplet.
-
-If the container was already stopped, add `rollback` back and
-redeploy (run the Deploy workflow, or on the host `docker compose --env-file <env>.env --env-file runtime/.env.local -f docker-compose.deploy.yml -p <project> --profile rollback up -d web-<app>`, the invocation at the top of the Compose file).

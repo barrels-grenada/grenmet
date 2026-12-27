@@ -139,6 +139,12 @@ export function sendingOf(
   return { state: now.getTime() < lateFrom ? "not-started" : "unknown" };
 }
 
+/** Whether a report was seen outside or recorded as sent, also when somebody must look at it. */
+export function isOut(...report: Parameters<typeof sendingOf>): boolean {
+  const { state } = sendingOf(...report);
+  return state === "issued" || state === "check";
+}
+
 /** The SPECIs seen outside or recorded as sent after `from`, until `end`, oldest first. */
 export function specisBetween(
   reports: ShiftReportsPage,

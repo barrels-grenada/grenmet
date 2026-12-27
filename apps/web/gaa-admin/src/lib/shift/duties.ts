@@ -63,7 +63,8 @@ export const DEFAULT_GRACE_MINUTES = 15;
 
 /**
  * Off while TAFs are issued outside this system: a TAF that is not found is
- * then "not recorded here" and never "late". Turn it on with the TAF desk.
+ * then "not recorded here" and never "late". Turn it on with the TAF desk, and let
+ * "Next issues" on the home page count the TAFs issued there then.
  */
 export const TAFS_ARE_ISSUED_HERE = false;
 

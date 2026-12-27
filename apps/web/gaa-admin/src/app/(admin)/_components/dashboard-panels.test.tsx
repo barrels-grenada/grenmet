@@ -8,10 +8,12 @@ vi.mock("./home-loaders", () => ({
 
 const mocks = vi.hoisted(() => ({
   on: new Set<string>(),
+  reports: vi.fn(),
   settings: {} as Record<string, unknown>,
 }));
 vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => mocks.on }));
 vi.mock("./shift-loaders", () => ({
+  loadSentReports: mocks.reports,
   readShiftSettings: async () => mocks.settings,
 }));
 
@@ -20,6 +22,7 @@ import { NextIssuesPanel } from "./next-issues-panel";
 
 beforeEach(() => {
   vi.useFakeTimers();
+  mocks.reports.mockResolvedValue({ message: "no", ok: false });
   vi.setSystemTime(new Date("2026-12-19T10:22:00Z"));
 });
 
@@ -27,6 +30,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   loadLatestMetar.mockReset();
+  mocks.reports.mockReset();
 });
 
 describe("NextIssuesPanel", () => {
@@ -55,6 +59,61 @@ describe("NextIssuesPanel", () => {
     render(await NextIssuesPanel());
     expect(screen.getByText("TAF TGPY 1918/2018")).toBeTruthy();
   });
+});
+
+it("no longer lists a TAF that was seen outside or recorded as sent", async () => {
+  mocks.on = new Set(["met-shift-page"]);
+  mocks.settings = {
+    data: { shiftDuties: null, tafIssueTime: "undecided" },
+    ok: true,
+  };
+  vi.setSystemTime(new Date("2026-12-19T16:30:00Z"));
+  const reports = (found: object[], sent: object[]) =>
+    mocks.reports.mockResolvedValue({
+      data: {
+        can_record: false,
+        found,
+        metar_answered: [],
+        sent,
+        taf_answered: [],
+      },
+      ok: true,
+    });
+  const taf = { for_at: "2026-12-19T18:00:00Z", id: "avs_1", kind: "TAF" };
+  const TITLE = "TAF TGPY 1918/2018";
+  reports([], []);
+  render(await NextIssuesPanel());
+  expect(screen.getByText(TITLE)).toBeTruthy();
+  cleanup();
+  reports(
+    [
+      {
+        ...taf,
+        found_at: "2026-12-19T16:16:00Z",
+        received_at: null,
+        text: "TAF TGPY",
+        unreadable: null,
+      },
+    ],
+    []
+  );
+  render(await NextIssuesPanel());
+  expect(screen.queryByText(TITLE)).toBeNull();
+  expect(screen.getByText("TAF TGPY 2000/2024")).toBeTruthy();
+  cleanup();
+  reports(
+    [],
+    [
+      {
+        ...taf,
+        channel: "edis",
+        replaces_id: null,
+        sent_at: "2026-12-19T16:20:00Z",
+      },
+    ]
+  );
+  render(await NextIssuesPanel());
+  expect(screen.queryByText(TITLE)).toBeNull();
 });
 
 it("lists the forecasts at the times that the office saved", async () => {

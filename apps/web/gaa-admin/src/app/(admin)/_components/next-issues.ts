@@ -61,6 +61,12 @@ function dayHour(date: Date): string {
   return `${two(date.getUTCDate())}${two(date.getUTCHours())}`;
 }
 
+/** The end of a period: midnight is hour 24 of the day before, as in the TAF itself. */
+function endDayHour(date: Date): string {
+  if (date.getUTCHours() !== 0) return dayHour(date);
+  return `${two(new Date(date.getTime() - HOUR).getUTCDate())}24`;
+}
+
 /** "in 18 min" / "in 2 h 5 min" counted from `now`. */
 export function dueIn(at: Date, now: Date): string {
   const minutes = Math.max(
@@ -82,7 +88,11 @@ function utcMidnight(date: Date, dayOffset: number): number {
   );
 }
 
-function tafDeadlines(now: Date, issueTime: TafIssueTime): Deadline[] {
+function tafDeadlines(
+  now: Date,
+  issueTime: TafIssueTime,
+  isOut: (validFrom: Date, due: Date) => boolean
+): Deadline[] {
   const { due, from } = TAF_HOURS[issueTime];
   const out: Deadline[] = [];
   for (const dayOffset of [0, 1, 2]) {
@@ -92,6 +102,7 @@ function tafDeadlines(now: Date, issueTime: TafIssueTime): Deadline[] {
       );
       const validTo = new Date(validFrom.getTime() + TAF_VALIDITY_HOURS * HOUR);
       const at = new Date(validFrom.getTime() - due * HOUR);
+      if (isOut(validFrom, at)) continue;
       out.push({
         at,
         clock: zuluClock(at),
@@ -101,7 +112,7 @@ function tafDeadlines(now: Date, issueTime: TafIssueTime): Deadline[] {
           from > due
             ? `From ${zuluClock(new Date(validFrom.getTime() - from * HOUR))}`
             : "Routine",
-        title: `TAF ${AERODROME} ${dayHour(validFrom)}/${dayHour(validTo)}`,
+        title: `TAF ${AERODROME} ${dayHour(validFrom)}/${endDayHour(validTo)}`,
       });
     }
   }
@@ -164,16 +175,18 @@ function productDeadlines(
  * the daily products at the times the office saved, or else at the product
  * desk's own issue times. Anything within
  * the hour is marked due. These are the desk's schedules, not issue records:
- * the page does not claim a draft was started or a product sent.
+ * the page does not claim a draft was started or a product sent. Only a TAF that
+ * `isOut` knows to be out already is left away.
  */
 export function upcomingDeadlines(
   now: Date,
   count = 5,
   tafIssueTime: TafIssueTime = "two_hours",
-  shiftDuties: readonly ShiftDuty[] | null = null
+  shiftDuties: readonly ShiftDuty[] | null = null,
+  isOut: (validFrom: Date, due: Date) => boolean = () => false
 ): Deadline[] {
   return [
-    ...tafDeadlines(now, tafIssueTime),
+    ...tafDeadlines(now, tafIssueTime, isOut),
     metarDeadline(now),
     ...productDeadlines(now, shiftDuties),
   ]

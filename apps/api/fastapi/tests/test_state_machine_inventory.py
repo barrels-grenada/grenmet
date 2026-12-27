@@ -245,6 +245,9 @@ INVENTORY: dict[str, Decision] = {
     "src/organisations/models.py:PlatformOrganisation.verification_status": _table(
         "src/organisations/transitions.py"
     ),
+    "src/organisations/models.py:JoinRequest.status": _table(
+        "src/organisations/transitions.py"
+    ),
     "src/organisations/models.py:Membership.status": _table(
         "src/organisations/transitions.py"
     ),

@@ -1173,6 +1173,12 @@ All routes below need `OrgContext` with at least the `admin` role, and the path
 | `DELETE /organisations/{id}/members/{membership_id}`     | Sets the membership to `removed`                                                                                                               |
 | `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address; 429 after 5 requests in 10 seconds per account |
 
+Asking to join, and answering: `/organisations/me/join-requests` is the person's own
+list (account or account-app session; the answer is the same whether an organisation
+was found or not), `/organisations/org/join-requests` is for its owners and admins,
+and `/organisations/admin/join-requests` for Barrels. Accepting always makes a plain
+`member`. Rules: `docs/api/organisations-reference.md`, Membership and audit.
+
 Admins manage members and admins; only owners invite owners or grant, change or
 remove the owner role. The last active owner cannot be demoted or removed (409).
 Only a SHA-256 of the token is stored; the token appears only in the email link

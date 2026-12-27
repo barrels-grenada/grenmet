@@ -47,6 +47,7 @@ PERSON: dict[str, tuple[str, ...]] = {
     "held_username": ("username_lower",),
     "superuser_invitation": ("email", "reason"),
     "org.invitation": ("email",),
+    "org.join_request": ("asked_for",),
     "audit_entry": ("changes",),
     "access_review": ("reason", "snapshot"),
     "outbound_email": (
@@ -465,6 +466,7 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
     "user_image": ("object_key",),
     "superuser_invitation": ("token_hash",),
     "org.invitation": ("id", "role", "token_hash"),
+    "org.join_request": ("id", "app_key", "status"),
     "audit_entry": (
         "entity_type",
         "entity_id",

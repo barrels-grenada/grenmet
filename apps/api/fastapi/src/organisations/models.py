@@ -249,6 +249,53 @@ class Invitation(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
 
+class JoinRequestStatus(str, Enum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    WITHDRAWN = "withdrawn"
+
+
+def new_join_request_id() -> str:
+    return f"jreq_{secrets.token_hex(12)}"
+
+
+class JoinRequest(Base):
+    """A person asks to join an organisation they name themselves.
+
+    ``organisation_id`` is empty when no active organisation has that name or code.
+    The person is never told: their own list shows ``asked_for`` either way, so asking
+    cannot be used to find out who is a customer. A request gives no access.
+    """
+
+    __tablename__ = "join_request"
+    __table_args__ = (
+        sa.CheckConstraint(f"status IN ({_values(JoinRequestStatus)})", name="status"),
+        sa.Index("ix_org_join_request_org_status", "organisation_id", "status"),
+        sa.Index("ix_org_join_request_user", "user_id"),
+        {"schema": "org"},
+    )
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE")
+    )
+    organisation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("org.organisation.id", ondelete="CASCADE"), nullable=True
+    )
+    asked_for: Mapped[str] = mapped_column(String(120))
+    app_key: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(20), default=JoinRequestStatus.PENDING.value
+    )
+    decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
 class TurnstileMode(str, Enum):
     """Bot check for one public site's forms.
 

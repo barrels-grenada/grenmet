@@ -1,4 +1,4 @@
-"""Organisations' part of "Download your data": your memberships.
+"""Organisations' part of "Download your data": your memberships, and what you asked to join.
 
 Access keys and uploads belong to the organisation and are not in the file."""
 
@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.personal_data import Person, Section, read_pages, utc_text
-from src.organisations.models import Membership, PlatformOrganisation
+from src.organisations.models import JoinRequest, Membership, PlatformOrganisation
 
 
 async def about(session: AsyncSession, person: Person) -> list[Section]:
@@ -26,6 +26,17 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
         .where(Membership.user_id == person.user_id)
         .order_by(Membership.created_at, Membership.id),
     )
+    asked = await read_pages(
+        session,
+        select(
+            JoinRequest.asked_for,
+            JoinRequest.status,
+            JoinRequest.created_at,
+            JoinRequest.updated_at,
+        )
+        .where(JoinRequest.user_id == person.user_id)
+        .order_by(JoinRequest.created_at, JoinRequest.id),
+    )
     return [
         Section(
             "organisations",
@@ -39,6 +50,19 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                     "changed_at": utc_text(r.updated_at),
                 }
                 for r in memberships
+            ],
+        ),
+        Section(
+            "organisation_join_requests",
+            "Organisations you asked to join",
+            [
+                {
+                    "asked_for": r.asked_for,
+                    "status": r.status,
+                    "asked_at": utc_text(r.created_at),
+                    "changed_at": utc_text(r.updated_at),
+                }
+                for r in asked
             ],
         ),
     ]

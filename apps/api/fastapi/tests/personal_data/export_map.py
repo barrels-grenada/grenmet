@@ -23,6 +23,7 @@ EXPORTED: dict[str, tuple[str, ...]] = {
     "events.announcements": ("body",),
     "events.reports": ("subject_type", "reason"),
     "events.suggestions": PERSON["events.suggestions"],
+    "org.join_request": ("asked_for",),
     "rewards.leaderboard_opt_in": ("display_alias",),
 }
 

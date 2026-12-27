@@ -1018,11 +1018,14 @@ export { opslogUpdateProject } from "./clients/opslogUpdateProject.js";
 export { opspictureGetPicture } from "./clients/opspictureGetPicture.js";
 export { organisationsAcceptInvitation } from "./clients/organisationsAcceptInvitation.js";
 export { organisationsAddMemberAdmin } from "./clients/organisationsAddMemberAdmin.js";
+export { organisationsAskToJoin } from "./clients/organisationsAskToJoin.js";
 export { organisationsCreateAdminSite } from "./clients/organisationsCreateAdminSite.js";
 export { organisationsCreateApiKey } from "./clients/organisationsCreateApiKey.js";
 export { organisationsCreateInvitation } from "./clients/organisationsCreateInvitation.js";
 export { organisationsCreateOne } from "./clients/organisationsCreateOne.js";
 export { organisationsCreatePushAgentPairingCode } from "./clients/organisationsCreatePushAgentPairingCode.js";
+export { organisationsDecideJoinRequestAdmin } from "./clients/organisationsDecideJoinRequestAdmin.js";
+export { organisationsDecideOrgJoinRequest } from "./clients/organisationsDecideOrgJoinRequest.js";
 export { organisationsDeleteMember } from "./clients/organisationsDeleteMember.js";
 export { organisationsDeleteMemberAdmin } from "./clients/organisationsDeleteMemberAdmin.js";
 export { organisationsGetCurrent } from "./clients/organisationsGetCurrent.js";
@@ -1037,11 +1040,14 @@ export { organisationsListAll } from "./clients/organisationsListAll.js";
 export { organisationsListApiKeyScopes } from "./clients/organisationsListApiKeyScopes.js";
 export { organisationsListInvitations } from "./clients/organisationsListInvitations.js";
 export { organisationsListIssuedGrants } from "./clients/organisationsListIssuedGrants.js";
+export { organisationsListJoinRequestsAdmin } from "./clients/organisationsListJoinRequestsAdmin.js";
 export { organisationsListMemberGrants } from "./clients/organisationsListMemberGrants.js";
 export { organisationsListMembers } from "./clients/organisationsListMembers.js";
 export { organisationsListMembersAdmin } from "./clients/organisationsListMembersAdmin.js";
 export { organisationsListMine } from "./clients/organisationsListMine.js";
+export { organisationsListMyJoinRequests } from "./clients/organisationsListMyJoinRequests.js";
 export { organisationsListOrgApiKeys } from "./clients/organisationsListOrgApiKeys.js";
+export { organisationsListOrgJoinRequests } from "./clients/organisationsListOrgJoinRequests.js";
 export { organisationsListOrgSites } from "./clients/organisationsListOrgSites.js";
 export { organisationsListPushAgentDevices } from "./clients/organisationsListPushAgentDevices.js";
 export { organisationsListRoleBundles } from "./clients/organisationsListRoleBundles.js";
@@ -1062,6 +1068,7 @@ export { organisationsUpdateMember } from "./clients/organisationsUpdateMember.j
 export { organisationsUpdateMemberAdmin } from "./clients/organisationsUpdateMemberAdmin.js";
 export { organisationsUpdateOne } from "./clients/organisationsUpdateOne.js";
 export { organisationsVerifyOne } from "./clients/organisationsVerifyOne.js";
+export { organisationsWithdrawJoinRequest } from "./clients/organisationsWithdrawJoinRequest.js";
 export { passesApprove } from "./clients/passesApprove.js";
 export { passesCheck } from "./clients/passesCheck.js";
 export { passesExportOwn } from "./clients/passesExportOwn.js";
@@ -6860,6 +6867,11 @@ export {
   useOrganisationsAddMemberAdmin,
 } from "./hooks/useOrganisationsAddMemberAdmin.js";
 export {
+  organisationsAskToJoinMutationKey,
+  organisationsAskToJoinMutationOptions,
+  useOrganisationsAskToJoin,
+} from "./hooks/useOrganisationsAskToJoin.js";
+export {
   organisationsCreateAdminSiteMutationKey,
   organisationsCreateAdminSiteMutationOptions,
   useOrganisationsCreateAdminSite,
@@ -6884,6 +6896,16 @@ export {
   organisationsCreatePushAgentPairingCodeMutationOptions,
   useOrganisationsCreatePushAgentPairingCode,
 } from "./hooks/useOrganisationsCreatePushAgentPairingCode.js";
+export {
+  organisationsDecideJoinRequestAdminMutationKey,
+  organisationsDecideJoinRequestAdminMutationOptions,
+  useOrganisationsDecideJoinRequestAdmin,
+} from "./hooks/useOrganisationsDecideJoinRequestAdmin.js";
+export {
+  organisationsDecideOrgJoinRequestMutationKey,
+  organisationsDecideOrgJoinRequestMutationOptions,
+  useOrganisationsDecideOrgJoinRequest,
+} from "./hooks/useOrganisationsDecideOrgJoinRequest.js";
 export {
   organisationsDeleteMemberMutationKey,
   organisationsDeleteMemberMutationOptions,
@@ -6965,6 +6987,12 @@ export {
   organisationsListIssuedGrantsQueryOptions,
   useOrganisationsListIssuedGrants,
 } from "./hooks/useOrganisationsListIssuedGrants.js";
+export type { OrganisationsListJoinRequestsAdminQueryKey } from "./hooks/useOrganisationsListJoinRequestsAdmin.js";
+export {
+  organisationsListJoinRequestsAdminQueryKey,
+  organisationsListJoinRequestsAdminQueryOptions,
+  useOrganisationsListJoinRequestsAdmin,
+} from "./hooks/useOrganisationsListJoinRequestsAdmin.js";
 export type { OrganisationsListMemberGrantsQueryKey } from "./hooks/useOrganisationsListMemberGrants.js";
 export {
   organisationsListMemberGrantsQueryKey,
@@ -6989,12 +7017,24 @@ export {
   organisationsListMineQueryOptions,
   useOrganisationsListMine,
 } from "./hooks/useOrganisationsListMine.js";
+export type { OrganisationsListMyJoinRequestsQueryKey } from "./hooks/useOrganisationsListMyJoinRequests.js";
+export {
+  organisationsListMyJoinRequestsQueryKey,
+  organisationsListMyJoinRequestsQueryOptions,
+  useOrganisationsListMyJoinRequests,
+} from "./hooks/useOrganisationsListMyJoinRequests.js";
 export type { OrganisationsListOrgApiKeysQueryKey } from "./hooks/useOrganisationsListOrgApiKeys.js";
 export {
   organisationsListOrgApiKeysQueryKey,
   organisationsListOrgApiKeysQueryOptions,
   useOrganisationsListOrgApiKeys,
 } from "./hooks/useOrganisationsListOrgApiKeys.js";
+export type { OrganisationsListOrgJoinRequestsQueryKey } from "./hooks/useOrganisationsListOrgJoinRequests.js";
+export {
+  organisationsListOrgJoinRequestsQueryKey,
+  organisationsListOrgJoinRequestsQueryOptions,
+  useOrganisationsListOrgJoinRequests,
+} from "./hooks/useOrganisationsListOrgJoinRequests.js";
 export type { OrganisationsListOrgSitesQueryKey } from "./hooks/useOrganisationsListOrgSites.js";
 export {
   organisationsListOrgSitesQueryKey,
@@ -7100,6 +7140,11 @@ export {
   organisationsVerifyOneMutationOptions,
   useOrganisationsVerifyOne,
 } from "./hooks/useOrganisationsVerifyOne.js";
+export {
+  organisationsWithdrawJoinRequestMutationKey,
+  organisationsWithdrawJoinRequestMutationOptions,
+  useOrganisationsWithdrawJoinRequest,
+} from "./hooks/useOrganisationsWithdrawJoinRequest.js";
 export {
   passesApproveMutationKey,
   passesApproveMutationOptions,
@@ -10147,6 +10192,12 @@ export { janitorialStaffMemberPropertiesRoleEnum } from "./models/JanitorialStaf
 export type { JanitorialTask } from "./models/JanitorialTask.js";
 export type { JanitorialZone } from "./models/JanitorialZone.js";
 export type { JobFreshness } from "./models/JobFreshness.js";
+export type { JoinRequestAdminPublic } from "./models/JoinRequestAdminPublic.js";
+export type { JoinRequestCreate } from "./models/JoinRequestCreate.js";
+export type { JoinRequestDecide } from "./models/JoinRequestDecide.js";
+export type { JoinRequestPublic } from "./models/JoinRequestPublic.js";
+export type { JoinRequestStatus } from "./models/JoinRequestStatus.js";
+export { joinRequestStatus } from "./models/JoinRequestStatus.js";
 export type { JsonValue } from "./models/JsonValue.js";
 export type { KeyChange } from "./models/KeyChange.js";
 export type { KeyCreate } from "./models/KeyCreate.js";
@@ -10253,6 +10304,7 @@ export { movementKind } from "./models/MovementKind.js";
 export type { MyAccess } from "./models/MyAccess.js";
 export type { MyDeductionPublic } from "./models/MyDeductionPublic.js";
 export type { MyDeductionsPublic } from "./models/MyDeductionsPublic.js";
+export type { MyJoinRequestPublic } from "./models/MyJoinRequestPublic.js";
 export type { MyMembershipPublic } from "./models/MyMembershipPublic.js";
 export type { MyProfile } from "./models/MyProfile.js";
 export type { MyProfilePropertiesIntentsItemsEnum } from "./models/MyProfilePropertiesIntentsItemsEnum.js";
@@ -24581,6 +24633,11 @@ export {
 } from "./zod/janitorialVisitPhotoLinkSchema.js";
 export { janitorialZoneSchema } from "./zod/janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./zod/jobFreshnessSchema.js";
+export { joinRequestAdminPublicSchema } from "./zod/joinRequestAdminPublicSchema.js";
+export { joinRequestCreateSchema } from "./zod/joinRequestCreateSchema.js";
+export { joinRequestDecideSchema } from "./zod/joinRequestDecideSchema.js";
+export { joinRequestPublicSchema } from "./zod/joinRequestPublicSchema.js";
+export { joinRequestStatusSchema } from "./zod/joinRequestStatusSchema.js";
 export { jsonValueSchema } from "./zod/jsonValueSchema.js";
 export { keyChangeSchema } from "./zod/keyChangeSchema.js";
 export { keyCreateSchema } from "./zod/keyCreateSchema.js";
@@ -24777,6 +24834,7 @@ export { movementKindSchema } from "./zod/movementKindSchema.js";
 export { myAccessSchema } from "./zod/myAccessSchema.js";
 export { myDeductionPublicSchema } from "./zod/myDeductionPublicSchema.js";
 export { myDeductionsPublicSchema } from "./zod/myDeductionsPublicSchema.js";
+export { myJoinRequestPublicSchema } from "./zod/myJoinRequestPublicSchema.js";
 export { myMembershipPublicSchema } from "./zod/myMembershipPublicSchema.js";
 export { myProfilePropertiesIntentsItemsEnumSchema } from "./zod/myProfilePropertiesIntentsItemsEnumSchema.js";
 export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfilePropertiesVisibilityEnumSchema.js";
@@ -25732,6 +25790,17 @@ export {
   organisationsAddMemberAdminStatus422Schema,
 } from "./zod/organisationsAddMemberAdminSchema.js";
 export {
+  organisationsAskToJoinBodySchema,
+  organisationsAskToJoinErrorSchema,
+  organisationsAskToJoinResponseSchema,
+  organisationsAskToJoinStatus200Schema,
+  organisationsAskToJoinStatus401Schema,
+  organisationsAskToJoinStatus403Schema,
+  organisationsAskToJoinStatus409Schema,
+  organisationsAskToJoinStatus422Schema,
+  organisationsAskToJoinStatus429Schema,
+} from "./zod/organisationsAskToJoinSchema.js";
+export {
   organisationsCreateAdminSiteBodySchema,
   organisationsCreateAdminSiteErrorSchema,
   organisationsCreateAdminSiteResponseSchema,
@@ -25791,6 +25860,36 @@ export {
   organisationsCreatePushAgentPairingCodeStatus404Schema,
   organisationsCreatePushAgentPairingCodeStatus422Schema,
 } from "./zod/organisationsCreatePushAgentPairingCodeSchema.js";
+export {
+  organisationsDecideJoinRequestAdminBodySchema,
+  organisationsDecideJoinRequestAdminErrorSchema,
+  organisationsDecideJoinRequestAdminPathRequestIdSchema,
+  organisationsDecideJoinRequestAdminPathSchema,
+  organisationsDecideJoinRequestAdminResponseSchema,
+  organisationsDecideJoinRequestAdminStatus204Schema,
+  organisationsDecideJoinRequestAdminStatus401Schema,
+  organisationsDecideJoinRequestAdminStatus403Schema,
+  organisationsDecideJoinRequestAdminStatus404Schema,
+  organisationsDecideJoinRequestAdminStatus409Schema,
+  organisationsDecideJoinRequestAdminStatus422Schema,
+} from "./zod/organisationsDecideJoinRequestAdminSchema.js";
+export {
+  organisationsDecideOrgJoinRequestBodySchema,
+  organisationsDecideOrgJoinRequestErrorSchema,
+  organisationsDecideOrgJoinRequestHeadersSchema,
+  organisationsDecideOrgJoinRequestHeaderXBarrelsOrganisationSchema,
+  organisationsDecideOrgJoinRequestPathRequestIdSchema,
+  organisationsDecideOrgJoinRequestPathSchema,
+  organisationsDecideOrgJoinRequestResponseSchema,
+  organisationsDecideOrgJoinRequestStatus204Schema,
+  organisationsDecideOrgJoinRequestStatus400Schema,
+  organisationsDecideOrgJoinRequestStatus401Schema,
+  organisationsDecideOrgJoinRequestStatus402Schema,
+  organisationsDecideOrgJoinRequestStatus403Schema,
+  organisationsDecideOrgJoinRequestStatus404Schema,
+  organisationsDecideOrgJoinRequestStatus409Schema,
+  organisationsDecideOrgJoinRequestStatus422Schema,
+} from "./zod/organisationsDecideOrgJoinRequestSchema.js";
 export {
   organisationsDeleteMemberAdminBodySchema,
   organisationsDeleteMemberAdminErrorSchema,
@@ -25964,6 +26063,14 @@ export {
   organisationsListIssuedGrantsStatus422Schema,
 } from "./zod/organisationsListIssuedGrantsSchema.js";
 export {
+  organisationsListJoinRequestsAdminErrorSchema,
+  organisationsListJoinRequestsAdminResponseSchema,
+  organisationsListJoinRequestsAdminStatus200Schema,
+  organisationsListJoinRequestsAdminStatus401Schema,
+  organisationsListJoinRequestsAdminStatus403Schema,
+  organisationsListJoinRequestsAdminStatus422Schema,
+} from "./zod/organisationsListJoinRequestsAdminSchema.js";
+export {
   organisationsListMemberGrantsErrorSchema,
   organisationsListMemberGrantsHeadersSchema,
   organisationsListMemberGrantsHeaderXBarrelsOrganisationSchema,
@@ -26018,6 +26125,14 @@ export {
   organisationsListMineStatus422Schema,
 } from "./zod/organisationsListMineSchema.js";
 export {
+  organisationsListMyJoinRequestsErrorSchema,
+  organisationsListMyJoinRequestsResponseSchema,
+  organisationsListMyJoinRequestsStatus200Schema,
+  organisationsListMyJoinRequestsStatus401Schema,
+  organisationsListMyJoinRequestsStatus403Schema,
+  organisationsListMyJoinRequestsStatus422Schema,
+} from "./zod/organisationsListMyJoinRequestsSchema.js";
+export {
   organisationsListOrgApiKeysErrorSchema,
   organisationsListOrgApiKeysHeadersSchema,
   organisationsListOrgApiKeysHeaderXBarrelsOrganisationSchema,
@@ -26032,6 +26147,18 @@ export {
   organisationsListOrgApiKeysStatus404Schema,
   organisationsListOrgApiKeysStatus422Schema,
 } from "./zod/organisationsListOrgApiKeysSchema.js";
+export {
+  organisationsListOrgJoinRequestsErrorSchema,
+  organisationsListOrgJoinRequestsHeadersSchema,
+  organisationsListOrgJoinRequestsHeaderXBarrelsOrganisationSchema,
+  organisationsListOrgJoinRequestsResponseSchema,
+  organisationsListOrgJoinRequestsStatus200Schema,
+  organisationsListOrgJoinRequestsStatus400Schema,
+  organisationsListOrgJoinRequestsStatus401Schema,
+  organisationsListOrgJoinRequestsStatus403Schema,
+  organisationsListOrgJoinRequestsStatus404Schema,
+  organisationsListOrgJoinRequestsStatus422Schema,
+} from "./zod/organisationsListOrgJoinRequestsSchema.js";
 export {
   organisationsListOrgSitesErrorSchema,
   organisationsListOrgSitesHeadersSchema,
@@ -26297,6 +26424,18 @@ export {
   organisationsVerifyOneStatus409Schema,
   organisationsVerifyOneStatus422Schema,
 } from "./zod/organisationsVerifyOneSchema.js";
+export {
+  organisationsWithdrawJoinRequestErrorSchema,
+  organisationsWithdrawJoinRequestPathRequestIdSchema,
+  organisationsWithdrawJoinRequestPathSchema,
+  organisationsWithdrawJoinRequestResponseSchema,
+  organisationsWithdrawJoinRequestStatus204Schema,
+  organisationsWithdrawJoinRequestStatus401Schema,
+  organisationsWithdrawJoinRequestStatus403Schema,
+  organisationsWithdrawJoinRequestStatus404Schema,
+  organisationsWithdrawJoinRequestStatus409Schema,
+  organisationsWithdrawJoinRequestStatus422Schema,
+} from "./zod/organisationsWithdrawJoinRequestSchema.js";
 export { organisationUpdateSchema } from "./zod/organisationUpdateSchema.js";
 export { organiserCreateSchema } from "./zod/organiserCreateSchema.js";
 export { organiserLogoUpdateSchema } from "./zod/organiserLogoUpdateSchema.js";

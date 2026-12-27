@@ -289,6 +289,16 @@ def rearm(row: Outbox, now: datetime) -> None:
     row.updated_at = now
 
 
+async def free_key(session: AsyncSession, message: OutboxMessage) -> None:
+    """Let the ``dedupe_key`` of the message being handled be used again. For a handler
+    that dropped it because what it says is over. Commits with the handler's work."""
+    await session.execute(
+        sa.update(Outbox)
+        .where(Outbox.id == message.id)
+        .values(dedupe_key=f"dropped:{message.id}")
+    )
+
+
 def erase_payload(row: Outbox, now: datetime) -> None:
     """Empty a row's payload and dedupe key because they hold personal data that is no
     longer wanted (issue #1629). The dedupe key becomes ``erased:<row id>``: still

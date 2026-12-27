@@ -671,3 +671,23 @@ async def test_a_reminder_that_waited_is_checked_before_it_is_sent(
     assert len(reminded) == (1 if change is None else 0)
     # A moved event is reminded again by the hourly job, for its new time.
     assert await _run(db_async, now) == (1 if change is _move_event else 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery")
+async def test_an_event_moved_away_and_back_is_still_reminded(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    sent_emails: list[dict[str, Any]],  # noqa: F811  (imported fixture)
+) -> None:
+    now = utc_now()
+    first = now + timedelta(hours=10)
+    shop, _ = await _rsvp_shop(db_async, events_db, first)
+    assert await _run(db_async, now) == 1
+    await _set_start(events_db, shop.listing_id, now + timedelta(hours=40))
+    await outbox.drain(db_async, only_topics={"email.send"})
+    await _set_start(events_db, shop.listing_id, first)
+    assert await _run(db_async, now) == 1
+    await outbox.drain(db_async, only_topics={"email.send"})
+    reminded = [m for m in sent_emails if m["subject"].startswith("Reminder:")]
+    assert len(reminded) == 1

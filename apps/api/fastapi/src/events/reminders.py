@@ -60,7 +60,7 @@ def reminder_key(listing_id: uuid.UUID, user_id: uuid.UUID, starts_at: datetime)
 @send_check(REMINDER_PREFIX)
 async def _reminder_not_to_send(db: AsyncSession, message: OutboxMessage) -> str | None:
     """A reminder that waited: the event was cancelled or moved, or the member has no
-    valid ticket any more. The hourly job queues one for the new time by itself."""
+    valid ticket any more. The hourly job queues one again when it is due again."""
     listing_id, user_id, starts_at = message.dedupe_key.removeprefix(
         REMINDER_PREFIX
     ).split(":", 2)

@@ -41,6 +41,8 @@ EMAIL_SEND = "email.send"
 
 #: Asked right before each try of an ``email.send`` mail: why it must not go out any
 #: more, or None. An error is a failed try, so the mail waits and is asked about again.
+#: A mail that is dropped frees its key, so its sender can queue it again when it is
+#: wanted again, e.g. for a new time.
 SendCheck = Callable[[AsyncSession, outbox.OutboxMessage], Awaitable[str | None]]
 _send_checks: dict[str, SendCheck] = {}
 
@@ -125,12 +127,15 @@ async def enqueue_email(
     from_name: str | None = None,
     reply_to: str | None = None,
     log_as: str | None = None,
+    written_for: str | None = None,
 ) -> bool:
     """Queue an email through the outbox; no commit. Returns False for a repeat.
 
     Structured mail passes ``template`` and ``props`` (rendered at delivery).
     ``useless_after`` is when the mail is no longer worth sending (``usefulness``; a
     day unless given).
+    ``written_for`` is kept for the mail's ``send_check``: the state its text describes,
+    such as the start of a booking.
     ``from_name`` and ``reply_to`` are the business sender identity (see
     ``notifications.sender_identity.business_identity``); the sender cleans and checks both at send time.
     Mail that a test environment holds is logged at once, without its content, and leaves
@@ -150,6 +155,8 @@ async def enqueue_email(
         payload["kind"] = kind
     if log_as:
         payload["log_as"] = log_as
+    if written_for:
+        payload["written_for"] = written_for
     if from_name:
         payload["from_name"] = from_name
     if reply_to:
@@ -240,6 +247,7 @@ async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> No
         transitions.mark_skipped(row, reason)
         _scrub_if_logged_as(row, message.payload)
         session.add(row)
+        await outbox.free_key(session, message)
         await session.flush()
         return
     await dispatch.send_outbound_row(

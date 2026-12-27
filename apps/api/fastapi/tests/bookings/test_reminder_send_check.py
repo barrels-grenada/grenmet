@@ -15,8 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.bookings import reminders, waitlist
-from src.bookings.models import Booking, BookingStatus, WaitlistEntry
+from src.bookings.models import Booking, BookingProfile, BookingStatus, WaitlistEntry
 from src.domains import worker_modules
+from src.notifications import outbox_handlers
 from src.notifications.outbox_handlers import EMAIL_SEND
 from src.outbox import OutboxMessage
 from src.utils.datetime import utc_now
@@ -43,8 +44,7 @@ def subjects(request: pytest.FixtureRequest) -> Callable[[], list[str]]:
     ]
 
 
-async def _send(db: AsyncSession, studio: Studio, now: datetime | None = None) -> None:
-    del studio
+async def _send(db: AsyncSession, now: datetime | None = None) -> None:
     db.expire_all()
     await outbox.drain(db, only_topics={EMAIL_SEND}, now=now)
 
@@ -88,8 +88,8 @@ async def test_an_unchanged_booking_is_reminded(
     async_client: httpx.AsyncClient,
     subjects: Callable[[], list[str]],
 ) -> None:
-    studio, _, _ = await _waiting_reminder(db_async, async_client)
-    await _send(db_async, studio)
+    await _waiting_reminder(db_async, async_client)
+    await _send(db_async)
     assert len(subjects()) == 1
 
 
@@ -103,51 +103,76 @@ async def test_a_cancelled_booking_is_not_reminded(
     gone = await async_client.post(f"{API}/public/bookings/{token}/cancel")
     assert gone.status_code == 200, gone.text
 
-    await _send(db_async, studio)
+    await _send(db_async)
 
     assert subjects() == []
-    [row] = await _reminders(db_async, studio)
-    assert row.status == "done"
+    assert await _reminders(db_async, studio) == []  # its key is free again
 
 
-async def test_a_moved_booking_is_reminded_once_and_of_its_new_time(
+async def _move(
+    db: AsyncSession, client: httpx.AsyncClient, receipt: dict, starts_at: str
+) -> datetime:
+    token = receipt["manage_token"]
+    moved = await client.post(
+        f"{API}/public/bookings/{token}/reschedule", json={"starts_at": starts_at}
+    )
+    assert moved.status_code == 200, moved.text
+    return (await _booking_for(db, receipt["booking"]["id"])).starts_at
+
+
+@pytest.mark.parametrize("moves", [1, 2, 3], ids=["once", "twice", "and back"])
+@pytest.mark.parametrize("tried_between", [False, True])
+async def test_a_moved_booking_is_reminded_once_and_of_its_last_time(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     subjects: Callable[[], list[str]],
+    moves: int,
+    tried_between: bool,
 ) -> None:
     studio, receipt, slots = await _waiting_reminder(db_async, async_client)
-    token = receipt["manage_token"]
-    moved = await async_client.post(
-        f"{API}/public/bookings/{token}/reschedule", json={"starts_at": slots[-1]}
-    )
-    assert moved.status_code == 200, moved.text
-
-    await _send(db_async, studio)
-
+    once = {"organisation_id": studio.org_id}
+    last = None
+    for target in (slots[-1], slots[-2], slots[-1])[:moves]:
+        last = await _move(db_async, async_client, receipt, target)
+        if tried_between:
+            await _send(db_async)
+    assert last is not None
+    await _send(db_async)
     assert subjects() == []  # the one with the old time is dropped
-    starts_at = (await _booking_for(db_async, receipt["booking"]["id"])).starts_at
-    due = starts_at - timedelta(hours=48)
-    old, new = await _reminders(db_async, studio)
-    old_id = old.id
-    assert old.status == "done"
-    assert abs(new.next_attempt_at - max(due, utc_now())) < timedelta(minutes=1)
-    assert new.payload["useless_after"] == starts_at.isoformat()
 
-    await _send(db_async, studio, now=max(due, utc_now()) + timedelta(minutes=1))
+    due = last - timedelta(hours=1)
+    assert await reminders.enqueue_due_reminders(db_async, now=due, **once) == 1
+    await db_async.commit()
+    [waiting] = [
+        row for row in await _reminders(db_async, studio) if row.status == "pending"
+    ]
+    assert waiting.payload["written_for"] == last.isoformat()
+    await _send(db_async)
     assert len(subjects()) == 1
+    assert await reminders.enqueue_due_reminders(db_async, now=due, **once) == 0
 
-    # The hourly job does not add another, also once the first row was cleaned up.
-    await db_async.execute(
-        update(outbox.Outbox)
-        .where(outbox.Outbox.id == old_id)
-        .values(dedupe_key=f"gone:{uuid.uuid4()}")
-    )
-    again = await reminders.enqueue_due_reminders(
-        db_async,
-        now=starts_at - timedelta(hours=1),
-        organisation_id=studio.org_id,
-    )
-    assert again == 0
+
+async def test_a_check_that_fails_is_a_failed_try(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    subjects: Callable[[], list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    studio, _, _ = await _waiting_reminder(db_async, async_client)
+
+    async def broken(*_args: object) -> str | None:
+        raise RuntimeError
+
+    with monkeypatch.context() as patch:
+        patch.setitem(
+            outbox_handlers._send_checks, reminders.REMINDER_DEDUPE_PREFIX, broken
+        )
+        await _send(db_async)
+    assert subjects() == []
+    [row] = await _reminders(db_async, studio)
+    assert (row.status, row.attempts) == ("pending", 1)
+    await _send(db_async, now=utc_now() + timedelta(hours=1))
+    assert len(subjects()) == 1
 
 
 async def test_a_reminder_of_the_release_before_goes_out(
@@ -158,9 +183,9 @@ async def test_a_reminder_of_the_release_before_goes_out(
     """Its payload does not say which time it was written for."""
     studio, _, _ = await _waiting_reminder(db_async, async_client)
     [row] = await _reminders(db_async, studio)
-    row.payload = {k: v for k, v in row.payload.items() if k != "useless_after"}
+    row.payload = {k: v for k, v in row.payload.items() if k != "written_for"}
     await db_async.commit()
-    await _send(db_async, studio)
+    await _send(db_async)
     assert len(subjects()) == 1
 
 
@@ -180,12 +205,21 @@ async def _stopped(db: AsyncSession, booking: Booking) -> None:
     await db.commit()
 
 
+async def _business_paused(db: AsyncSession, booking: Booking) -> None:
+    await db.execute(
+        update(BookingProfile)
+        .where(BookingProfile.organisation_id == booking.organisation_id)
+        .values(paused_at=utc_now())
+    )
+    await db.commit()
+
+
 async def _did_not_happen(db: AsyncSession, booking: Booking) -> None:
     booking.status = BookingStatus.CANCELLED.value
     await db.commit()
 
 
-@pytest.mark.parametrize("change", [None, _stopped, _did_not_happen])
+@pytest.mark.parametrize("change", [None, _stopped, _business_paused, _did_not_happen])
 async def test_a_reminder_to_book_again_is_checked(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,

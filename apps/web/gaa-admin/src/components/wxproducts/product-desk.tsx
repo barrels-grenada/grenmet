@@ -323,6 +323,12 @@ function periodHours(issueDate: string, prefix: string) {
     hours: `${hour(covered.validFrom)} to ${hour(covered.validTo)}`,
   };
 }
+/** The IDs of the date and the hours that a tab shows, so it names none that is absent. */
+function periodDescription(id: string, issueDate: string, prefix: string) {
+  const covered = periodHours(issueDate, prefix);
+  if (!covered) return;
+  return covered.day ? `${id}-day ${id}-hours` : `${id}-hours`;
+}
 function PeriodTabLabel({
   id,
   issueDate,
@@ -1094,7 +1100,11 @@ function ProductEditor({
                         {PERIOD_PREFIXES.map((prefix, index) => (
                           <TabsTrigger
                             aria-controls="evening-period-panel"
-                            aria-describedby={`evening-${prefix || "tonight"}-tab-day evening-${prefix || "tonight"}-tab-hours`}
+                            aria-describedby={periodDescription(
+                              `evening-${prefix || "tonight"}-tab`,
+                              (values.issuedAt ?? "").slice(0, 10),
+                              prefix
+                            )}
                             aria-labelledby={`evening-${prefix || "tonight"}-tab-name`}
                             disabled={pending || disabled}
                             id={`evening-${prefix || "tonight"}-tab`}

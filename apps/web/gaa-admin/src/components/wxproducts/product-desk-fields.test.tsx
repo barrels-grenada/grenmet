@@ -61,6 +61,8 @@ const VALIDITY_TEXT = /Validity description/u;
 const ARCHIVE_REFERENCE = /Archive reference/u;
 const ALL_CLEAR_HELP = /All clear: the hazard has ended/u;
 const ISSUE_DATE = /Issue date and time/u;
+const EVENING_TAB = /^(?:Tonight|Day \d)$/u;
+const OPEN_EVENING = /^Open Evening/u;
 const OPEN_FLOOD = /^Open Flood/u;
 const OPEN_MARINE = /^Open Marine/u;
 const NEW_FLOOD = /^New Flood/u;
@@ -1312,6 +1314,32 @@ it("shows the date and the hours each evening tab covers", async () => {
   expect(tab("Day 1")).toHaveAccessibleDescription("Tue 10 Nov 7 AM to 7 AM");
   expect(tab("Day 4")).toHaveAccessibleDescription("Fri 13 Nov 7 AM to 7 AM");
   expect(tab("Day 1")).toHaveTextContent("Day 1, Tue 10 Nov7 AM to 7 AM");
+});
+
+it("describes an evening tab only by the date and hours on the page", async () => {
+  const described = () =>
+    screen
+      .getAllByRole("tab", { name: EVENING_TAB })
+      .map((item) => item.getAttribute("aria-describedby"));
+  await open(
+    ["evening"],
+    [
+      {
+        id: "undated",
+        kind: "evening",
+        revision: 1,
+        publishedRevision: null,
+        updatedAt: "2026-11-09T18:00:00-04:00",
+        values: { issuedAt: "", summary: "No issue date." },
+      },
+    ]
+  );
+  const ids = described().flatMap((value) => value?.split(" ") ?? []);
+  expect(ids).toHaveLength(9);
+  for (const id of ids) expect(document.getElementById(id)).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: OPEN_EVENING }));
+  expect(screen.getByRole("tab", { name: "Day 1" }).textContent).toBe("Day 1");
+  expect(described()).toEqual([null, null, null, null, null]);
 });
 
 it("names the next year on the evening tabs of 31 December", async () => {

@@ -79,6 +79,8 @@ import type { SendController, SendTarget } from "./eregister-send";
 import { describeSends } from "./eregister-send";
 import type { SettingsSaveResult } from "./eregister-station-settings";
 import { StationSettingsCard } from "./eregister-station-settings";
+import type { TypedCopy } from "./eregister-typed";
+import { KEPT_HOURS } from "./eregister-typed";
 import {
   PendingSettingsNote,
   RegisterTable,
@@ -127,6 +129,10 @@ interface Props {
   send: SendController;
   station: Station;
   stationSettings?: StationSettings | null;
+  /** Whether what is typed and not saved is kept on this computer. */
+  typedCopy?: TypedCopy;
+  /** Somebody else may have typed some of it. */
+  typedUnsure?: boolean;
   validationStatus: Status;
   values: Record<string, string>;
 }
@@ -312,6 +318,8 @@ export function ERegisterWorkbook({
   onSubmit,
   onSaveStationSettings,
   stationSettings = null,
+  typedCopy = null,
+  typedUnsure = false,
 }: Props) {
   const saving = saveStatus === "saving";
   const awaitingReplacement = replacement !== undefined;
@@ -690,6 +698,34 @@ export function ERegisterWorkbook({
             </p>
           ) : null}
           <SendStatus send={send} />
+          {typedCopy === "kept" && (
+            <p className="text-muted-foreground text-xs">
+              Not saved in the register yet. What is typed here is kept in this
+              browser for {station.observer}, who opened this page, and offered
+              again for {KEPT_HOURS} hours after the last change.
+            </p>
+          )}
+          {typedCopy === "elsewhere" && (
+            <p className="text-destructive text-xs" role="alert">
+              Another account is signed in now, so what is typed here is not
+              kept and cannot be saved. Are you {station.observer}? Do not
+              reload. In a new tab, ask the other person first, choose Log out
+              of all apps and sign in as yourself, then come back here. Are you
+              somebody else? Reload the page before you type.
+            </p>
+          )}
+          {typedUnsure && typedCopy !== "elsewhere" && (
+            <p className="text-destructive text-xs" role="alert">
+              This page cannot tell who typed all of this. Check every reading
+              before you save.
+            </p>
+          )}
+          {typedCopy === "failed" && (
+            <p className="text-destructive text-xs" role="alert">
+              This computer cannot keep what you type. Save it before you close
+              or reload this page, or write it down.
+            </p>
+          )}
           {saveStatus === "saved" && approval?.status !== "approved" && (
             <p className="text-muted-foreground text-xs" role="status">
               Draft saved. Approve it to mark it as accepted. WIS2 and email

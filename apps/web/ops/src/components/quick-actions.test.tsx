@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QuickActions } from "@/components/quick-actions";
+import { WriterProvider } from "@/components/writer";
 import { noticeFrom, noticeFromFlash } from "@/lib/notice";
 
 afterEach(() => {
@@ -31,6 +32,34 @@ describe("QuickActions", () => {
       "/api/org/gaa/incident",
     ]);
     for (const f of forms) expect(f.method).toBe("post");
+  });
+
+  it("sends who opened the page with both forms", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({ kind: "ok" }, { status: 201 }))
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <WriterProvider id="user-a">
+        <QuickActions {...props} />
+      </WriterProvider>
+    );
+    fireEvent.change(screen.getByLabelText(WHAT_HAPPENED), {
+      target: { value: "Runway swept" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    await waitFor(() => expect(screen.getByText("Entry added.")).toBeVisible());
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Bird strike" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open incident" }));
+    await waitFor(() =>
+      expect(screen.getByText("Incident opened.")).toBeVisible()
+    );
+    const sent = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(sent).toMatchObject([{ writer: "user-a" }, { writer: "user-a" }]);
   });
 
   it("adds a log entry in place and tells the controller", async () => {

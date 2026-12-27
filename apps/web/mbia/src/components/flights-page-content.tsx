@@ -13,7 +13,7 @@ export function FlightsPageContent() {
       <SectionHero
         dek={
           isSample
-            ? "Sample schedule, not live flights: example arrivals and departures for Maurice Bishop International Airport (GND) and Lauriston Airport, Carriacou (CRU)."
+            ? "Sample schedule, not live flights: example arrivals and departures for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU)."
             : "Recent aircraft movements at Maurice Bishop International Airport (GND), from OpenSky Network research data."
         }
         eyebrow="Flight Information"

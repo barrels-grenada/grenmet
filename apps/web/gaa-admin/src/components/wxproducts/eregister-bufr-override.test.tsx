@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 
+// Stands for the client that names the account of the page (tested in account-changed.test.tsx).
+vi.mock("@/lib/page-account-client", () => ({
+  useAccountClient: () => "page-client",
+}));
 vi.mock("@barrelsgd/api-client", () => ({
   eregisterOverrideRegisterObservationBufr: mocks.override,
   useAuthGetEffectiveAccess: () => mocks.access(),
@@ -240,6 +244,7 @@ describe("BufrCheck", () => {
     await waitFor(() => expect(onOverridden).toHaveBeenCalledWith(updated));
     expect(mocks.override).toHaveBeenCalledWith({
       body: { reason: "Checked against the paper register" },
+      client: "page-client",
       path: { observation_id: ID },
       throwOnError: false,
     });

@@ -70,7 +70,13 @@ function finish(
   return response;
 }
 
-/** Remember where to come back to, then send the browser to auth's /continue. */
+const ACCOUNT_ID = /^[0-9a-f-]{36}$/iu;
+
+/**
+ * Remember where to come back to, then send the browser to auth's /continue. An
+ * `account` in the address is the person expected back: auth asks who is signing
+ * in when another account is signed in there.
+ */
 export function startAppSignIn(
   config: AuthConfig,
   request: NextRequest
@@ -81,6 +87,10 @@ export function startAppSignIn(
   const target = new URL("/continue", config.authAppUrl);
   target.searchParams.set("app", config.appName);
   target.searchParams.set("state", state);
+  const account = request.nextUrl.searchParams.get("account");
+  if (account && ACCOUNT_ID.test(account)) {
+    target.searchParams.set("account", account);
+  }
   const response = NextResponse.redirect(target);
   response.cookies.set(
     stateCookieName(config),

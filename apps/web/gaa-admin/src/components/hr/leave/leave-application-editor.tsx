@@ -64,6 +64,9 @@ import { hrFormFilename } from "@/lib/pdf-filename";
 import { reportError } from "@/lib/report-error";
 import { EMPTY_LEAVE, JURY_DUTY_LABEL, LEAVE_TYPES } from "./leave-values";
 
+// FastAPI refuses more than ten co-approvers on a leave request (#2273).
+const MAX_LEAVE_CO_APPROVERS = 10;
+
 /** Paper-form labels → API LeaveType values. */
 const LEAVE_TYPE_MAP: Record<string, LeaveType> = {
   "Annual Vacation": "VACATION",
@@ -904,6 +907,7 @@ export function LeaveApplicationEditor() {
                       <CoApproverPicker
                         departmentId={departmentId}
                         excludeUserId={sessionUser.id}
+                        maxSelected={MAX_LEAVE_CO_APPROVERS}
                         onChange={setCoApprovers}
                         selected={coApprovers}
                       />

@@ -39,7 +39,7 @@ describe("sitemap", () => {
   it("lists the static routes and section indexes", () => {
     expect(urls).toContain("https://mbia.example.gd");
     expect(urls).toContain("https://mbia.example.gd/flights");
-    expect(urls).toContain("https://mbia.example.gd/airports/lauriston");
+    expect(urls).toContain("https://mbia.example.gd/airports/herbert-a-blaize");
     expect(urls).toContain("https://mbia.example.gd/contact");
     expect(urls).toContain("https://mbia.example.gd/travel");
   });

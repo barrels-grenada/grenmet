@@ -24,7 +24,7 @@ const json = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  getSession.mockResolvedValue({ accessToken: "tok" });
+  getSession.mockResolvedValue({ accessToken: "tok", userId: "user-a" });
 });
 
 describe("POST /api/org/<org>/incident", () => {
@@ -44,7 +44,7 @@ describe("POST /api/org/<org>/incident", () => {
 
   it("returns to Now through sign-in after an API 401", async () => {
     reportIncident.mockResolvedValue({ kind: "signed-out" });
-    const body = new URLSearchParams({ title: "Debris" });
+    const body = new URLSearchParams({ writer: "user-a", title: "Debris" });
     const request = post(body, { origin: json.origin });
     const response = await POST(request, { params });
     expect(response.status).toBe(303);
@@ -59,9 +59,12 @@ describe("POST /api/org/<org>/incident", () => {
   });
 
   it("rejects a missing title with 422 and calls nothing", async () => {
-    const response = await POST(post(JSON.stringify({ title: " " }), json), {
-      params,
-    });
+    const response = await POST(
+      post(JSON.stringify({ writer: "user-a", title: " " }), json),
+      {
+        params,
+      }
+    );
     expect(response.status).toBe(422);
     expect(reportIncident).not.toHaveBeenCalled();
   });
@@ -69,7 +72,14 @@ describe("POST /api/org/<org>/incident", () => {
   it("opens an incident and answers 201", async () => {
     reportIncident.mockResolvedValue({ kind: "ok", message: "INC-1 is open." });
     const response = await POST(
-      post(JSON.stringify({ title: "Bird strike", exercise: true }), json),
+      post(
+        JSON.stringify({
+          writer: "user-a",
+          title: "Bird strike",
+          exercise: true,
+        }),
+        json
+      ),
       { params }
     );
     expect(response.status).toBe(201);
@@ -81,16 +91,19 @@ describe("POST /api/org/<org>/incident", () => {
 
   it("passes a refusal on as 403", async () => {
     reportIncident.mockResolvedValue({ kind: "forbidden", message: "no" });
-    const response = await POST(post(JSON.stringify({ title: "x" }), json), {
-      params,
-    });
+    const response = await POST(
+      post(JSON.stringify({ writer: "user-a", title: "x" }), json),
+      {
+        params,
+      }
+    );
     expect(response.status).toBe(403);
   });
 
   it("redirects a plain form post back to the Now view with a fixed code", async () => {
     reportIncident.mockResolvedValue({ kind: "ok", message: "INC-1 is open." });
     const response = await POST(
-      post(new URLSearchParams({ title: "Bird strike" }), {
+      post(new URLSearchParams({ writer: "user-a", title: "Bird strike" }), {
         origin: "https://ops.barrels.gd",
         "x-forwarded-proto": "https",
       }),
@@ -113,7 +126,7 @@ describe("POST /api/org/<org>/incident", () => {
   it("marks the flash cookie Secure from the request URL, with no forwarded-proto header", async () => {
     reportIncident.mockResolvedValue({ kind: "ok", message: "ok" });
     const response = await POST(
-      post(new URLSearchParams({ title: "x" }), {
+      post(new URLSearchParams({ writer: "user-a", title: "x" }), {
         origin: "https://ops.barrels.gd",
       }),
       { params }
@@ -125,7 +138,7 @@ describe("POST /api/org/<org>/incident", () => {
     reportIncident.mockResolvedValue({ kind: "ok", message: "ok" });
     const response = await POST(
       new Request("http://localhost:3000/api/org/gaa/incident", {
-        body: new URLSearchParams({ title: "x" }),
+        body: new URLSearchParams({ writer: "user-a", title: "x" }),
         headers: { host: "localhost:3000", origin: "http://localhost:3000" },
         method: "POST",
       }),
@@ -137,7 +150,14 @@ describe("POST /api/org/<org>/incident", () => {
 
   it("refuses an oversized JSON body with 413 and calls nothing", async () => {
     const response = await POST(
-      post(JSON.stringify({ title: "x", summary: "y".repeat(70_000) }), json),
+      post(
+        JSON.stringify({
+          writer: "user-a",
+          title: "x",
+          summary: "y".repeat(70_000),
+        }),
+        json
+      ),
       { params }
     );
     expect(response.status).toBe(413);
@@ -145,7 +165,11 @@ describe("POST /api/org/<org>/incident", () => {
   });
 
   it("refuses an oversized body that lies about its length", async () => {
-    const big = JSON.stringify({ title: "x", summary: "y".repeat(70_000) });
+    const big = JSON.stringify({
+      writer: "user-a",
+      title: "x",
+      summary: "y".repeat(70_000),
+    });
     const response = await POST(
       post(big, { ...json, "content-length": "10" }),
       { params }
@@ -156,9 +180,16 @@ describe("POST /api/org/<org>/incident", () => {
 
   it("sends an oversized plain form post back with a too-large flash", async () => {
     const response = await POST(
-      post(new URLSearchParams({ title: "x", summary: "y".repeat(70_000) }), {
-        origin: "https://ops.barrels.gd",
-      }),
+      post(
+        new URLSearchParams({
+          writer: "user-a",
+          title: "x",
+          summary: "y".repeat(70_000),
+        }),
+        {
+          origin: "https://ops.barrels.gd",
+        }
+      ),
       { params }
     );
     expect(response.status).toBe(303);

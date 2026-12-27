@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { PasskeyUpgradePrompt } from "@/components/passkey-upgrade-prompt";
 import { passkeyAvailableForSession } from "@/lib/passkey-offer";
+import { accountOfReturn } from "@/lib/return-for-account";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
+import { signedInPerson, whoIsSigningInPath } from "@/lib/signed-in-person";
 
 export const metadata: Metadata = { title: "Add a passkey — Barrels" };
 export const dynamic = "force-dynamic";
@@ -37,12 +39,20 @@ export default async function AddPasskeyPage({ searchParams }: PageProps) {
     redirect(returnTo ?? "/");
   }
 
+  const person = await signedInPerson().catch(() => null);
+  if (!person) redirect(returnTo ?? "/");
+  const account = accountOfReturn(returnTo);
+  if (account && account !== person.id) {
+    redirect(whoIsSigningInPath(signInPath("/passkeys/new", { returnTo })));
+  }
+
   return (
     <AuthShell>
       <AuthHeading title="Sign in faster next time">
-        Add a passkey to this account.
+        Add a passkey to the account of{" "}
+        <span className="wrap-anywhere">{person.email}</span>.
       </AuthHeading>
-      <PasskeyUpgradePrompt returnTo={returnTo} />
+      <PasskeyUpgradePrompt account={person.id} returnTo={returnTo} />
     </AuthShell>
   );
 }

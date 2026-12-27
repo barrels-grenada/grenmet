@@ -33,6 +33,11 @@ const SHOW: Record<string, { filter: DeskFilter; words: string }> = {
     ])
   ),
 };
+// The filter follows the status, which stays "in" for a key that a tenant has.
+SHOW.in = {
+  filter: { status: "in" },
+  words: `${KEY_WORDS.in} or with a tenant`,
+};
 
 function Mine({
   api,

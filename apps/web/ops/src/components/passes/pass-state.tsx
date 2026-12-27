@@ -8,8 +8,7 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react";
-import { grenadaToday } from "@/lib/log-day";
-import { STATUS_WORDS } from "@/lib/passes/words";
+import { STATUS_WORDS, stateOf } from "@/lib/passes/words";
 import { longDay } from "@/lib/report-format";
 
 const ICONS: Record<PassStatus, typeof IdCard> = {
@@ -24,12 +23,6 @@ const ICONS: Record<PassStatus, typeof IdCard> = {
   revoked: OctagonX,
   submitted: Hourglass,
 };
-
-/** The nightly job can be late, so an issued pass also reads its own last day. */
-export const stateOf = (pass: AccessPassPublic): PassStatus =>
-  pass.status === "issued" && pass.valid_to && pass.valid_to < grenadaToday()
-    ? "expired"
-    : pass.status;
 
 /** Where a pass stands, in words with an icon. */
 export function PassState({ pass }: Readonly<{ pass: AccessPassPublic }>) {

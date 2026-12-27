@@ -6,11 +6,11 @@ import type {
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { Ask } from "@/components/passes/ask";
-import { PassState, stateOf } from "@/components/passes/pass-state";
+import { PassState } from "@/components/passes/pass-state";
 import { FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import { grenadaToday } from "@/lib/log-day";
 import { loadPasses } from "@/lib/passes/data";
-import { ACTION_WORDS } from "@/lib/passes/words";
+import { ACTION_WORDS, stateOf } from "@/lib/passes/words";
 import { when } from "@/lib/report-format";
 
 export const dynamic = "force-dynamic";

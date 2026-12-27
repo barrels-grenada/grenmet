@@ -32,6 +32,8 @@ PRODUCT_OFF = "product_off"
 class WorkOrderCompletion(BaseModel):
     by: uuid.UUID
     at: UtcDateTime
+    #: When the server heard of it. ``at`` can come from the clock of a phone.
+    recorded_at: UtcDateTime | None = None
 
 
 class WorkOrderChanged(BaseModel):

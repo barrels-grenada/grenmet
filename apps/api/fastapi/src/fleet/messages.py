@@ -27,11 +27,13 @@ class WorkOrderOpen(BaseModel):
 class Completion(BaseModel):
     by: UUID
     at: UtcDateTime
+    recorded_at: UtcDateTime | None = None
 
 
 class OrderChanged(BaseModel):
     organisation_id: str
     repaired_by: UUID | None
+    assigned_to: UUID | None = None
     repaired_at: UtcDateTime | None = None
     completions: list[Completion] = Field(default_factory=list)
     source_kind: str

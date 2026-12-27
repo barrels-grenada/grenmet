@@ -1,6 +1,7 @@
 import type { KeyPublic } from "@barrelsgd/api-client";
 import {
   Archive,
+  Building2,
   CircleHelp,
   KeyRound,
   TriangleAlert,
@@ -29,15 +30,21 @@ export function holderOf(
   return key.holder_name ? `${key.holder_name}, ${key.holder_company}` : null;
 }
 
+/** A key that is not signed out, but that a tenancy handed to a tenant. */
+export const withTenant = (key: Pick<KeyPublic, "status" | "with_tenant">) =>
+  key.status === "in" && key.with_tenant;
+
 /** Where a key is now, in words with an icon. */
 export function KeyState({ item }: Readonly<{ item: KeyPublic }>) {
-  const Icon = ICONS[item.status];
+  const tenant = withTenant(item);
+  const Icon = tenant ? Building2 : ICONS[item.status];
   const holder = item.status === "out" ? holderOf(item) : null;
+  const place = tenant ? "With a tenant" : KEY_WORDS[item.status];
   return (
     <div className="space-y-1">
       <p className="inline-flex items-center gap-1.5 font-semibold break-words">
         <Icon aria-hidden="true" className="size-5 shrink-0" />
-        {holder ? `With ${holder}` : KEY_WORDS[item.status]}
+        {holder ? `With ${holder}` : place}
       </p>
       {item.out_since && item.status === "out" ? (
         <p className="text-muted-foreground">Since {when(item.out_since)}</p>
@@ -57,7 +64,8 @@ export function KeyState({ item }: Readonly<{ item: KeyPublic }>) {
           The holder is no longer in this organisation
         </p>
       ) : null}
-      {item.with_tenant ? <p>A tenant has this key</p> : null}
+      {tenant ? <p>It comes back on the page of the tenancy.</p> : null}
+      {item.with_tenant && !tenant ? <p>A tenant has this key</p> : null}
       {item.offered_to && !item.offered_to_me ? (
         <p>
           Offered to {item.offered_to_name ?? "a colleague without a name"}, not

@@ -106214,7 +106214,7 @@
           "fleet"
         ],
         "summary": "Hand over a key",
-        "description": "A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.",
+        "description": "A holder offers their key to an active member. Officers send custody_id, as the key showed it, to transfer it directly for another holder or to a contractor.",
         "operationId": "fleetHandedOverKey",
         "security": [
           {
@@ -106849,7 +106849,7 @@
           "fleet"
         ],
         "summary": "Report a missing key",
-        "description": "Send the current loan_id or null if the key was in storage.",
+        "description": "Send custody_id as the key showed it: null if the key was in storage.",
         "operationId": "fleetReportedLostKey",
         "security": [
           {
@@ -189293,7 +189293,7 @@
               }
             ],
             "title": "Custody Id",
-            "description": "As the key showed it; null for a key that never moved."
+            "description": "As the key showed it; null for a key in storage."
           }
         },
         "additionalProperties": false,

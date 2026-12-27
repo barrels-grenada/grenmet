@@ -323,6 +323,8 @@ class Defect(Base):
     work_order_version: Mapped[int | None] = mapped_column(sa.BigInteger())
     work_order_repaired_by: Mapped[UUID | None] = mapped_column(sa.Uuid())
     work_order_repaired_at: Mapped[datetime | None] = mapped_column(sa.DateTime())
+    #: Who has the order now, when it is one person.
+    work_order_assigned_to: Mapped[UUID | None] = mapped_column(sa.Uuid())
     #: Everybody the work orders of this fault named, with the time: an order sent back
     #: and repaired by somebody else keeps the first person here.
     work_order_repairs: Mapped[list[dict[str, str]]] = mapped_column(

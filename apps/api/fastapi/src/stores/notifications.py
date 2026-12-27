@@ -10,6 +10,7 @@ approver notes and line detail stay behind the login. Every event uses a
 import uuid
 from collections.abc import Collection
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -406,6 +407,8 @@ async def delivered(
     )
 
 
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+
 #: Where the deputy is named, below the budget pages of Ops.
 DEPUTY_PAGE = "/deputy"
 
@@ -413,7 +416,13 @@ DEPUTY_PAGE = "/deputy"
 async def _budget_link(
     session: AsyncSession, organisation_id: str, page: str = ""
 ) -> str | None:
-    """The page of the Ops app (``apps/web/ops``, ``/<slug>/budget``)."""
+    """The page of the Ops app (``apps/web/ops``, ``/<slug>/budget``), or None when that
+    app has no address a person can open: without ``OPS_APP_URL`` a process has the
+    local default, which stays out of notices elsewhere (as in ``cases/case_links.py``)."""
+    base = auth_settings.OPS_APP_URL.rstrip("/")
+    host = urlsplit(base).hostname or ""
+    if not host or (auth_settings.ENVIRONMENT != "local" and host in _LOCAL_HOSTS):
+        return None
     slug = await session.scalar(
         select(PlatformOrganisation.slug).where(
             PlatformOrganisation.id == organisation_id
@@ -421,7 +430,7 @@ async def _budget_link(
     )
     if slug is None:
         return None
-    return f"{auth_settings.OPS_APP_URL.rstrip('/')}/{slug}/budget{page}"
+    return f"{base}/{slug}/budget{page}"
 
 
 async def _notify_budget(

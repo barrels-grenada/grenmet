@@ -575,6 +575,21 @@ async def test_issue_waits_for_an_account_deletion_in_progress(
         assert not (await w.post(w.desk, "/check", {"number": number}))["valid"]
 
 
+async def test_approve_waits_for_what_locks_the_account(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """A revocation takes this lock too, so it finds the approval or comes first."""
+    w = await _world(async_client, db_async)
+    path = await w.submit()
+    async with async_session_factory() as other:
+        await grants.lock_user(other, w.applicant.id)
+        approving = asyncio.create_task(w.approve(path))
+        await wait_until_blocked()
+        assert not approving.done()
+        await other.rollback()
+    await approving
+
+
 async def test_one_reminder_when_both_thresholds_passed_during_downtime(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

@@ -31,6 +31,8 @@ const LEFT_OUT = /1 more people are not in this list/u;
 const LATE = /Late, was due back/u;
 const TAKE_BACK = "Take it back";
 
+const PASS_ON = /Pass it to a colleague/u;
+
 async function show(page: Promise<React.ReactElement>) {
   const element = await page;
   render(await ReportFrame(element.props as Parameters<typeof ReportFrame>[0]));
@@ -140,8 +142,8 @@ describe("the key desk", () => {
     "fleet.keys.report_lost",
     "fleet.keys.retire",
   ]);
-  const one = (item: object) =>
-    ok({ can, events: [], key: item, others, vehicles: null });
+  const one = (item: object, rights: ReadonlySet<string> = can) =>
+    ok({ can: rights, events: [], key: item, others, vehicles: null });
 
   it("takes back the loan that is shown", async () => {
     loads.loadKey.mockResolvedValue(
@@ -162,8 +164,21 @@ describe("the key desk", () => {
   it("does not sign out a key that a tenant has", async () => {
     loads.loadKey.mockResolvedValue(one(key({ with_tenant: true })));
     await show(KeyPage({ params }));
-    expect(screen.getByText("A tenant has this key")).toBeVisible();
+    expect(screen.getByText("With a tenant")).toBeVisible();
+    expect(screen.queryByText("In storage")).toBeNull();
+    expect(screen.queryByText("Retire the key")).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign it out" })).toBeNull();
+  });
+
+  it("speaks of passing a key on only to who may do that", async () => {
+    const own = key({ holder_user_id: "u-me", status: "out" });
+    for (const may of [true, false]) {
+      const rights = may ? ["fleet.keys.hand_over"] : [];
+      loads.loadKey.mockResolvedValue(one(own, new Set(rights)));
+      await show(KeyPage({ params }));
+      expect(screen.queryAllByText(PASS_ON)).toHaveLength(may ? 1 : 0);
+      cleanup();
+    }
   });
 
   it("brings a lost key back only as found", async () => {

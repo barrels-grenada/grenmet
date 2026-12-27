@@ -23,7 +23,7 @@ export const lossSchema = z.strictObject({
   reason: z.string().max(2000).regex(/\S/),
   /**
    * Custody Id
-   * As the key showed it; null for a key that never moved.
+   * As the key showed it; null for a key in storage.
    */
   custody_id: z.union([z.uuid(), z.null().nullable()]),
 });

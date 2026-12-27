@@ -164,7 +164,10 @@ returns 409. All safety defects must be repaired. Anyone who recorded a repair
 of any defect since the last release, or was named as a repairer on its work
 order, must leave release to someone else. While the work order of a fault repaired
 since the last release is not finished, or the news of it still waits, nobody can
-release the vehicle (409): complete or cancel the order first.
+release the vehicle (409): complete or cancel the order first. While Work orders is
+switched off no news can come, so that wait falls away; whoever has the order then counts
+as a repairer. A completion counts by the later of the time the phone gave and the time
+the server heard of it.
 
 ## Defects and messages
 

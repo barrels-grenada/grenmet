@@ -167,7 +167,7 @@ in the same transaction. Any number of modules can consume it. Its data:
 | `repaired_by` | Account id of who completed the work, else null |
 | `assigned_to`, `team` | Account id of the member, or the name of the team, that has the work; both null when nobody has it |
 | `repaired_at` | When that person completed it, else null. Use this and not the time the message arrived |
-| `completions` | Everybody who ever completed this order (`by`, `at`), also before it was sent back. Every message carries all of them |
+| `completions` | Everybody who ever completed this order (`by`, `at`, and `recorded_at`: when the server heard of it, because `at` can come from the clock of a phone), also before it was sent back. Every message carries all of them |
 
 The asking module makes a new `request_id` for every request:
 

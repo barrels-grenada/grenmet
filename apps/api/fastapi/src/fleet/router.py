@@ -194,7 +194,7 @@ async def signed_out_key(
     response_model=s.KeyEventPublic,
     status_code=200,
     summary="Hand over a key",
-    description="A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.",
+    description="A holder offers their key to an active member. Officers send custody_id, as the key showed it, to transfer it directly for another holder or to a contractor.",
     operation_id="fleetHandedOverKey",
     responses=WRITE_ERRORS,
 )
@@ -279,7 +279,7 @@ async def taken_back_key(
     response_model=s.KeyEventPublic,
     status_code=200,
     summary="Report a missing key",
-    description="Send the current loan_id or null if the key was in storage.",
+    description="Send custody_id as the key showed it: null if the key was in storage.",
     operation_id="fleetReportedLostKey",
     responses=WRITE_ERRORS,
 )

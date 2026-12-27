@@ -233,7 +233,7 @@ def block(
 RELEASE_STOPS: dict[s.ReleaseStop, str] = {
     "open_fault": "A safety fault is still open. Record its repair, then release the vehicle.",
     "unfinished_order": "The work order of a repaired fault is not finished yet. Complete or cancel it in Work orders, then release the vehicle.",
-    "own_repair": "You repaired this vehicle. Somebody else has to release it.",
+    "own_repair": "You repaired this vehicle, or have the work order of its repair. Somebody else has to release it.",
 }
 
 
@@ -262,8 +262,18 @@ async def release_stop(
     )
     if since is not None:
         unsettled = unsettled.where(Defect.repaired_at > since)
-    if await session.scalar(unsettled.limit(1)):
-        return "unfinished_order"
+    holders = (
+        await session.scalars(
+            unsettled.with_only_columns(Defect.work_order_assigned_to)
+        )
+    ).all()
+    if holders:
+        if await work_orders.switched_on(session, org.organisation_id):
+            return "unfinished_order"
+        # No news can come, so nothing waits for it. Whoever has the order counts as
+        # the one who repaired, as for a finding of an inspection.
+        if actor in holders:
+            return "own_repair"
     named = Defect.work_order_repairs.contains([{"by": str(actor)}])
     repaired = or_(Defect.repaired_by == actor, named)
     if since is not None:

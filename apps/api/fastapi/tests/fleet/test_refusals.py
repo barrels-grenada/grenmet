@@ -66,6 +66,7 @@ async def test_release_refusals(w: World) -> None:
     await w.call("/defects/" + fault["id"] + "/repair", {"note": "Fixed"})
     refused = await w.call(path + "/release", phone(block_id=block), code=409)
     assert refused["detail"] == (
-        "You repaired this vehicle. Somebody else has to release it."
+        "You repaired this vehicle, or have the work order of its repair. "
+        "Somebody else has to release it."
     )
     await w.call(path + "/release", phone(block_id=block), by=w.manager)

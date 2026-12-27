@@ -343,3 +343,18 @@ async def test_the_migration_changes_the_seeded_text_only(
     await db_async.rollback()
     assert shown.pop(names[0]) == "Our own words"
     assert shown == {name: migration._ROLES[name] for name in names[1:]}
+
+
+async def test_a_notice_carries_no_address_that_only_this_computer_has(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ask = n._budget_link(db_async, "gaa", "/deputy")
+    assert (await ask or "").endswith("/budget/deputy")
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
+    for address, reachable in (
+        ("http://localhost:3044", False),
+        ("https://ops.example.test/", True),
+    ):
+        monkeypatch.setattr(auth_settings, "OPS_APP_URL", address)
+        link = await n._budget_link(db_async, "gaa", "/deputy")
+        assert (link is not None) is reachable

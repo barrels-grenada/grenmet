@@ -1,6 +1,6 @@
 import type { KeyEventPublic, KeyPublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
-import { holderOf, KeyState } from "@/components/fleet/key-state";
+import { holderOf, KeyState, withTenant } from "@/components/fleet/key-state";
 import {
   BackIn,
   Give,
@@ -38,7 +38,7 @@ function Steps({
   const { status } = item;
   const give =
     can.has("fleet.keys.sign_out") &&
-    (status === "out" || (status === "in" && !item.with_tenant));
+    (status === "out" || (status === "in" && !withTenant(item)));
   return (
     <div className="space-y-4">
       {can.has("fleet.keys.take_back") && status === "out" ? (
@@ -53,7 +53,7 @@ function Steps({
         <Lost api={api} item={item} />
       ) : null}
       {can.has("fleet.keys.retire") &&
-      (status === "in" || status === "lost") ? (
+      (status === "lost" || (status === "in" && !withTenant(item))) ? (
         <RetireKey api={api} />
       ) : null}
     </div>
@@ -134,7 +134,7 @@ export default async function KeyPage({
                 Its vehicle: {vehicle.number}
               </a>
             ) : null}
-            {mine ? (
+            {mine && can.has("fleet.keys.hand_over") ? (
               <p>
                 You have this key. Pass it to a colleague on the page of all
                 keys.

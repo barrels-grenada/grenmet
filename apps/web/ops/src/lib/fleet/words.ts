@@ -67,7 +67,8 @@ export const TEXT_WORDS = {
 export const STOP_WORDS: Record<ReleaseStop, string> = {
   open_fault:
     "It can be released once the repair of every safety fault is recorded.",
-  own_repair: "You repaired this vehicle, so somebody else has to release it.",
+  own_repair:
+    "You repaired this vehicle, or have the work order of its repair, so somebody else has to release it.",
   unfinished_order:
     "It can be released once the work order of its repair is closed or cancelled in Work orders. That is still open.",
 };

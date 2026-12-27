@@ -105,7 +105,7 @@ class PhoneReason(Phone):
 
 class Loss(PhoneReason):
     custody_id: UUID | None = Field(
-        description="As the key showed it; null for a key that never moved."
+        description="As the key showed it; null for a key in storage."
     )
 
 

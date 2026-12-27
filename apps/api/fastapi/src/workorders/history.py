@@ -98,7 +98,7 @@ async def completions(session: AsyncSession, order: WorkOrder) -> Sequence[Row[A
     """Who completed the order and when, first to last, with the step just taken."""
     await session.flush()
     rows = await session.execute(
-        select(WorkOrderEvent.by, WorkOrderEvent.at)
+        select(WorkOrderEvent.by, WorkOrderEvent.at, WorkOrderEvent.created_at)
         .where(
             WorkOrderEvent.organisation_id == order.organisation_id,
             WorkOrderEvent.order_id == order.id,

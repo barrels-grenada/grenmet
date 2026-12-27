@@ -26,6 +26,13 @@ def _title(vehicle: Vehicle, point: str | None) -> str:
     return f"{number}: {label}"
 
 
+async def switched_on(session: AsyncSession, organisation_id: str) -> bool:
+    """While work orders is off, no request goes out and no news comes in."""
+    return entitlements.is_known("workorders") and await service.is_app_enabled(
+        session, organisation_id=organisation_id, app_key="workorders"
+    )
+
+
 async def ask(
     session: AsyncSession,
     row: Defect,
@@ -42,9 +49,7 @@ async def ask(
         raise transitions.Conflict(
             "A work order was already asked for. Follow it in Work orders."
         )
-    if not entitlements.is_known("workorders") or not await service.is_app_enabled(
-        session, organisation_id=row.organisation_id, app_key="workorders"
-    ):
+    if not await switched_on(session, row.organisation_id):
         if automatic:
             return
         raise transitions.Conflict(
@@ -58,6 +63,7 @@ async def ask(
     row.work_order_reason = None
     row.work_order_repaired_by = None
     row.work_order_repaired_at = None
+    row.work_order_assigned_to = None
     transitions.order_state(row, "requested")
     message = messages.WorkOrderOpen(
         organisation_id=row.organisation_id,
@@ -80,10 +86,12 @@ async def ask(
 
 
 def _remember_repairers(row: Defect, reply: messages.OrderChanged) -> None:
-    """Add who completed the order, and when. The same news again adds nothing."""
+    """Add who completed the order, and when: the later of the time that was given and
+    the time the server heard it. The same news again adds nothing."""
     known = list(row.work_order_repairs)
     for done in reply.completions:
-        entry = {"by": str(done.by), "at": schemas.naive(done.at).isoformat()}
+        at = max(done.at, done.recorded_at or done.at)
+        entry = {"by": str(done.by), "at": schemas.naive(at).isoformat()}
         if entry not in known:
             known.append(entry)
     if known != row.work_order_repairs:
@@ -152,6 +160,7 @@ async def receive(session: AsyncSession, event: IntegrationEvent) -> None:
     row.work_order_repaired_at = (
         schemas.naive(reply.repaired_at) if reply.repaired_at else None
     )
+    row.work_order_assigned_to = reply.assigned_to
     row.work_order_id = reply.order_id
     row.work_order_number = (
         str(reply.order_number) if reply.order_number is not None else None

@@ -250,6 +250,11 @@ export const listSchema = z
         const [area = "", ...rest] = text.split(":");
         return { area: area.trim(), item: rest.join(":").trim(), text };
       });
+    const seen = new Set<string>();
+    const twice = read.find(({ area, item }) => {
+      const key = JSON.stringify([area, item]);
+      return seen.has(key) || !seen.add(key);
+    });
     const bad = read.find(
       ({ area, item }) =>
         !(area && item) || area.length > NAME || item.length > 160
@@ -260,6 +265,13 @@ export const listSchema = z
         message: bad
           ? `Write each line as "Area: item". Check this one: ${bad.text.slice(0, 80)}`
           : "A list has at most 200 items",
+      });
+      return z.NEVER;
+    }
+    if (twice) {
+      context.addIssue({
+        code: "custom",
+        message: `Write each item once in its area. This one is there twice: ${twice.text.slice(0, 80)}`,
       });
       return z.NEVER;
     }

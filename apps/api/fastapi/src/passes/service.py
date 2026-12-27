@@ -429,6 +429,10 @@ async def approve(
     pass_id: uuid.UUID,
     payload: schemas.PassApproval,
 ) -> AccessPass:
+    # As in ``end``: a revocation of this person's card finds the approval, or comes first.
+    found = await get_pass(session, org.organisation_id, pass_id)
+    if found.applicant_id is not None:
+        await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
     row = await _for_review(session, org, pass_id, payload.version)
     move_pass(row, PassStatus.APPROVED)
     await _require_member(session, row)

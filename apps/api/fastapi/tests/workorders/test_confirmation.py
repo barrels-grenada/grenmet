@@ -724,9 +724,9 @@ async def test_the_messages_of_inspections_and_ours_stay_the_same(
         assert said[status]["repaired_by"] == who, status
         when = said[status]["repaired_at"]
         assert (when is None) == (example["repaired_at"] is None), status
-        assert said[status]["completions"] == (
-            [{"by": who, "at": when}] if example["completions"] else []
-        )
+        done = said[status]["completions"]
+        assert all(one.pop("recorded_at") for one in done), status
+        assert done == ([{"by": who, "at": when}] if example["completions"] else [])
         for field in (
             set(example)
             - refs

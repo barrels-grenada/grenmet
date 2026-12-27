@@ -2,6 +2,13 @@ import { ANSWER_FIELD, REMARK_FIELD } from "@/lib/fleet/inputs";
 
 /** What a person fills in on the vehicle, key, pass, tenant and budget forms, by field name. */
 const LABELS: Record<string, string> = {
+  asset_code: "Asset code",
+  home_place: "Where it belongs",
+  insurance_until: "Insurance until",
+  licence_until: "Licence until",
+  max_months: "Longest time in months",
+  registration: "Registration",
+  service_due_on: "Service due",
   activity: "What the company does",
   budget_line: "Budget line",
   budget_year: "Year of the budget",

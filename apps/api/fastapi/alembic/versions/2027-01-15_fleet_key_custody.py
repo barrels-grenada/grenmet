@@ -5,6 +5,10 @@ Revises: fleetcheckrelease20270115
 Create Date: 2027-01-15
 
 Additive. Existing keys get the last event that moved them.
+
+Code from before this step writes no custody_id. When it still ran after the step (a
+rolling deploy, or a return to the earlier code only), run the UPDATE below again once
+the new code runs everywhere: until then a key it moved cannot be taken back.
 """
 
 import sqlalchemy as sa

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { lastDay, nextDay } from "./days";
 import { applySchema, codeOf, levelSchema } from "./inputs";
 import { passFormPage } from "./pages";
-import { checkWords } from "./words";
+import { checkWords, foundWords } from "./words";
 
 describe("days, as FastAPI counts them", () => {
   it.each([
@@ -88,4 +88,22 @@ it("knows the page of each form", () => {
   );
   expect(passFormPage("gaa", "passes/p-1/delete")).toBeNull();
   expect(passFormPage("gaa", "constructor")).toBeNull();
+});
+
+it("says of a found pass whether it is still valid", () => {
+  const pass = {
+    applicant_name: "Ada Example",
+    company: "Example",
+    left: false,
+    number: "P1",
+    status: "issued",
+    valid_to: "2999-01-01",
+  } as const;
+  expect(foundWords(pass)).toBe("Ada Example, Example: P1, Issued");
+  expect(foundWords({ ...pass, valid_to: "2026-01-01" })).toBe(
+    "Ada Example, Example: P1, Ended"
+  );
+  expect(foundWords({ ...pass, left: true })).toBe(
+    "Ada Example, Example: P1, Not valid, the holder is no longer in this organisation"
+  );
 });

@@ -33,9 +33,13 @@ def overtaken(
 def changes(
     now: Mapping[str, Any], seen: Mapping[str, Any], wanted: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """What to write: the fields the person changed, unless they are so already."""
+    """What to write: the fields the person changed, unless they are so already.
+
+    A change of spaces only passes ``overtaken``, so it never replaces a newer value."""
     return {
         field: value
         for field, value in wanted.items()
-        if value != seen[field] and value != now[field]
+        if value != seen[field]
+        and value != now[field]
+        and not (same(value, seen[field]) and not same(now[field], seen[field]))
     }

@@ -1,9 +1,11 @@
 import type {
+  AccessPassPublic,
   PassAction,
   PassCheckPublic,
   PassInvalidReason,
   PassStatus,
 } from "@barrelsgd/api-client";
+import { grenadaToday } from "@/lib/log-day";
 import { longDay } from "@/lib/report-format";
 
 export const STATUS_WORDS: Record<PassStatus, string> = {
@@ -18,6 +20,30 @@ export const STATUS_WORDS: Record<PassStatus, string> = {
   revoked: "Revoked",
   submitted: "Waiting for a decision",
 };
+
+/** The nightly job can be late, so an issued pass also reads its own last day. */
+export const stateOf = (
+  pass: Pick<AccessPassPublic, "status" | "valid_to">
+): PassStatus =>
+  pass.status === "issued" && pass.valid_to && pass.valid_to < grenadaToday()
+    ? "expired"
+    : pass.status;
+
+/** One pass among the found ones: who, for which company, the card and its state. */
+export function foundWords(
+  pass: Pick<
+    AccessPassPublic,
+    "applicant_name" | "company" | "left" | "number" | "status" | "valid_to"
+  >
+): string {
+  const state = stateOf(pass);
+  const words =
+    state === "issued" && pass.left
+      ? `Not valid, ${REASON_WORDS.left}`
+      : STATUS_WORDS[state];
+  const card = pass.number ? `${pass.number}, ` : "";
+  return `${pass.applicant_name}, ${pass.company}: ${card}${words}`;
+}
 
 export const ACTION_WORDS: Record<PassAction, string> = {
   change_details: "Change of details",

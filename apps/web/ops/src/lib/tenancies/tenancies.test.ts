@@ -156,6 +156,13 @@ describe("the forms", () => {
     expect(
       said(listSchema.safeParse({ lines: "Hall: Door\nWindow", name: "A" }))
     ).toContain("Window");
+    // The same item may stand in two areas, but only once in each.
+    const twice = (lines: string) =>
+      said(listSchema.safeParse({ lines, name: "A" }));
+    expect(twice("Hall: Door\nOffice: Door")).toBeUndefined();
+    expect(twice("Hall: Door\nHall : Door")).toBe(
+      "Write each item once in its area. This one is there twice: Hall : Door"
+    );
   });
 
   it("says what is missing before FastAPI is asked", () => {

@@ -1,7 +1,7 @@
 import { findPasses } from "@/lib/passes/data";
 import { findSchema } from "@/lib/passes/inputs";
 import { question } from "@/lib/passes/question";
-import { STATUS_WORDS } from "@/lib/passes/words";
+import { foundWords } from "@/lib/passes/words";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ export const POST = question(
     return {
       links: data.map((pass) => ({
         id: pass.id,
-        words: `${pass.applicant_name}, ${pass.company}: ${pass.number ? `${pass.number}, ` : ""}${STATUS_WORDS[pass.status]}`,
+        words: foundWords(pass),
       })),
       text: more
         ? `${count} found. These are the newest ${data.length}: search for more letters to see fewer.`

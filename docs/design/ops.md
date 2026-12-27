@@ -287,7 +287,9 @@ it waits for text that is not saved yet.
      documents, and a warning without insurance. "Draft the next tenancy" fills in company,
      unit, start date and notice from this one and says so; the end date starts empty.
    - *Checks:* one item under the other. The condition at the move-in stands beside the
-     field, never in it. Who recorded the conditions gets no button to confirm them. The
+     field, never in it. Who recorded the conditions gets no button to confirm them.
+     The fields and the confirmation never stand together: somebody who may do both opens
+     the saved conditions to read and confirm them, so nothing unsaved is left out. The
      officer's name comes from the account.
    - *Not here:* the export of what is held about one person.
 

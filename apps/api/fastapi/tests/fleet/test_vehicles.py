@@ -1,7 +1,10 @@
 from datetime import timedelta
 from uuid import UUID
 
+import pytest
+
 from src.fleet.models import Defect
+from src.organisations import entitlements, service
 from src.utils.timezones import local_today
 
 from .support import VEHICLE, World, phone
@@ -164,7 +167,9 @@ async def test_a_change_the_page_did_not_show_is_never_undone(w: World) -> None:
     assert "what the page showed" in str(refused)
 
 
-async def test_the_page_knows_beforehand_what_stops_a_release(w: World) -> None:
+async def test_the_page_knows_beforehand_what_stops_a_release(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = await w.vehicle()
     fault = await w.call(path + "/defects", phone(safety=True, note="Brakes"), code=201)
     assert (await w.call(path))["release_stop"] == "open_fault"
@@ -175,6 +180,10 @@ async def test_the_page_knows_beforehand_what_stops_a_release(w: World) -> None:
     assert row["release_stop"] == "own_repair"
     defect = await w.db.get_one(Defect, UUID(fault["id"]))
     defect.work_order_status = "open"
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
     await w.db.commit()
     row = await w.call(path)
     assert row["release_stop"] == "unfinished_order"

@@ -34,6 +34,7 @@ import DraftPage from "./new/page";
 import TenanciesPage from "./page";
 
 const SOURCE = /^From the tenancy that ends on/u;
+const CONDITIONS = /conditions/u;
 const WAITS = /waits for another colleague/u;
 const STAYS = /stays without a confirmation/u;
 const STILL_OUT = /still out/u;
@@ -108,10 +109,11 @@ afterEach(() => {
 
 describe("a hand-over check", () => {
   const all = can("handovers.update", "handovers.confirm");
-  const open = (item: object, of: object = lease) =>
+  const reading = Promise.resolve({ confirm: "h-1" });
+  const open = (item: object, of: object = lease, rights = all) =>
     loads.loadChecks.mockResolvedValue(
       ok({
-        can: all,
+        can: rights,
         checks: [item],
         lease: of,
         lists: [],
@@ -122,7 +124,7 @@ describe("a hand-over check", () => {
 
   it("shows the condition at the move-in beside the field, never in it", async () => {
     open(check());
-    await show(ChecksPage({ params }));
+    await show(ChecksPage({ params, searchParams: none }));
     expect(screen.getByText("At the move-in: Good. New paint")).toBeVisible();
     expect(sent("Save the conditions")).toMatchObject({
       "area.0": "Hall",
@@ -135,7 +137,7 @@ describe("a hand-over check", () => {
 
   it("fills in the officer from the account, and not the other side", async () => {
     open(check());
-    await show(ChecksPage({ params }));
+    await show(ChecksPage({ params, searchParams: reading }));
     expect(screen.getByText("From your account.")).toBeVisible();
     expect(sent("Confirm the check")).toMatchObject({
       officer: "Fay Example",
@@ -144,13 +146,44 @@ describe("a hand-over check", () => {
     });
   });
 
+  it("confirms only what is saved: the fields and the button are never together", async () => {
+    const [saved] = check().lines;
+    open(check({ lines: [{ ...saved, condition: "Worn" }] }));
+    await show(ChecksPage({ params, searchParams: none }));
+    expect(screen.getByLabelText("Condition")).toHaveValue("Worn");
+    expect(
+      screen.queryByRole("button", { name: "Confirm the check" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("link", {
+        name: "Read the saved conditions and confirm",
+      })
+    ).toHaveAttribute("href", "/gaa/tenancies/l-1/check?confirm=h-1");
+    cleanup();
+    await show(ChecksPage({ params, searchParams: reading }));
+    expect(screen.queryByLabelText("Condition")).toBeNull();
+    expect(screen.getByText("Worn")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Change the conditions" })
+    ).toHaveAttribute("href", "/gaa/tenancies/l-1/check");
+  });
+
+  it("is read and confirmed at once by who may not change it", async () => {
+    open(check(), lease, can("handovers.confirm"));
+    await show(ChecksPage({ params, searchParams: none }));
+    expect(
+      screen.getByRole("button", { name: "Confirm the check" })
+    ).toBeVisible();
+    expect(screen.queryByRole("link", { name: CONDITIONS })).toBeNull();
+  });
+
   it("is not confirmed by who recorded it, nor before anything is recorded", async () => {
     for (const extra of [
       { recorded_by: "u-me" },
       { recorded_by: null, revision: 0 },
     ]) {
       open(check(extra));
-      await show(ChecksPage({ params }));
+      await show(ChecksPage({ params, searchParams: reading }));
       expect(
         screen.queryByRole("button", { name: "Confirm the check" })
       ).toBeNull();
@@ -160,11 +193,11 @@ describe("a hand-over check", () => {
 
   it("does not wait for a colleague after the tenancy ended", async () => {
     open(check());
-    await show(ChecksPage({ params }));
+    await show(ChecksPage({ params, searchParams: none }));
     expect(screen.getByText(WAITS)).toBeVisible();
     cleanup();
     open(check(), { ...lease, status: "ended" });
-    await show(ChecksPage({ params }));
+    await show(ChecksPage({ params, searchParams: none }));
     expect(screen.queryByText(WAITS)).toBeNull();
     expect(screen.getByText(STAYS)).toBeVisible();
   });

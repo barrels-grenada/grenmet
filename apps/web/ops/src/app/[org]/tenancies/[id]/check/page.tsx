@@ -69,17 +69,31 @@ function Check({
   api,
   check,
   data: { can, lease, me, people },
-}: Readonly<{ api: string; check: TenancyHandoverPublic; data: Data }>) {
+  page,
+  reading,
+}: Readonly<{
+  api: string;
+  check: TenancyHandoverPublic;
+  data: Data;
+  page: string;
+  /** Whether the person chose to read this check and confirm it. */
+  reading: boolean;
+}>) {
   const open = running(lease) && !check.confirmed_at;
   const own = check.recorded_by === me.user_id;
   const confirms = open && can.has("tenancies.handovers.confirm");
+  const ready = confirms && !own && check.revision > 0;
+  const edits = open && can.has("tenancies.handovers.update");
+  // The fields and the confirmation never stand together: what is typed and not
+  // saved would not be in what is confirmed.
+  const fields = edits && !(ready && reading);
   return (
     <section aria-labelledby={check.id} className="space-y-3">
       <h2 className="text-lg font-semibold" id={check.id}>
         {CHECK_WORDS[check.kind]}
       </h2>
       <CheckFacts check={check} open={open} />
-      {open && can.has("tenancies.handovers.update") ? (
+      {fields ? (
         <CheckForm api={api} check={check} key={check.revision} />
       ) : (
         <CheckLines check={check} />
@@ -87,8 +101,21 @@ function Check({
       {confirms && own ? (
         <p>You recorded the conditions, so a colleague has to confirm them.</p>
       ) : null}
-      {confirms && !own && check.revision > 0 ? (
+      {ready && fields ? (
+        <a
+          className={LINK}
+          href={`${page}/check?confirm=${encodeURIComponent(check.id)}`}
+        >
+          Read the saved conditions and confirm
+        </a>
+      ) : null}
+      {ready && !fields ? (
         <Confirm api={api} check={check} name={me.name} people={people} />
+      ) : null}
+      {ready && edits && reading ? (
+        <a className={LINK} href={`${page}/check`}>
+          Change the conditions
+        </a>
       ) : null}
     </section>
   );
@@ -96,10 +123,12 @@ function Check({
 
 export default async function ChecksPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; org: string }>;
+  searchParams: Promise<{ confirm?: string | string[] }>;
 }) {
-  const { id, org } = await params;
+  const [{ id, org }, { confirm }] = await Promise.all([params, searchParams]);
   const page = `/${encodeURIComponent(org)}/tenancies/${encodeURIComponent(id)}`;
   const api = `/api/org${page}`;
   return (
@@ -122,7 +151,14 @@ export default async function ChecksPage({
             {data.lease.company_name}
           </p>
           {data.checks.map((check) => (
-            <Check api={api} check={check} data={data} key={check.id} />
+            <Check
+              api={api}
+              check={check}
+              data={data}
+              key={check.id}
+              page={page}
+              reading={confirm === check.id}
+            />
           ))}
           <Start api={api} data={data} />
           {data.checks.length === 0 && !running(data.lease) ? (

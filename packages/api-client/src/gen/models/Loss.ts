@@ -18,7 +18,7 @@ export type Loss = {
    */
   reason: string;
   /**
-   * @description As the key showed it; null for a key that never moved.
+   * @description As the key showed it; null for a key in storage.
    */
   custody_id: string | null;
 };

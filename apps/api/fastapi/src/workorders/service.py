@@ -417,7 +417,9 @@ async def announce(
             team=order.team,
             repaired_at=order.completed_at,
             completions=[
-                messages.WorkOrderCompletion(by=done.by, at=done.at)
+                messages.WorkOrderCompletion(
+                    by=done.by, at=done.at, recorded_at=done.created_at
+                )
                 for done in await history.completions(session, order)
             ],
         ),

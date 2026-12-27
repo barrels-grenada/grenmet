@@ -280,8 +280,8 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     install: "open",
     publisher: "barrels",
     category: "people",
-    name: "Barrels Education",
-    summary: "Learning product",
+    name: "Learn",
+    summary: "Free short courses in Maths, Social Studies and IT",
   },
   knowledge: {
     audiences: ["personal", "business"],
@@ -334,6 +334,25 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     name: "Signal",
     summary: "News and daily briefing reader",
     url: "https://signal.barrels.gd",
+  },
+  games: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
+    category: "events",
+    kind: "web",
+    name: "Games",
+    summary: "Barrels Bingo, for a room full of people",
+    url: "https://games.barrels.gd",
+  },
+  // The Authority's own public website (ADR-0033: its content, our software).
+  gaa: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
+    category: "airport",
+    name: "Airports Authority",
+    summary: "The Authority’s website: airports, projects and notices",
   },
   elections: {
     audiences: ["personal"],

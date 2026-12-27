@@ -59,29 +59,29 @@
     >
     <link href="/tokens.css" rel="stylesheet">
     <link href="/style.css" rel="stylesheet">
+    <link href="/home.css" rel="stylesheet">
   </head>
   <body>
     <!-- @include site-header -->
-    <main class="store-page" id="main">
-      <!-- The store sections are built from packages/ui/src/lib/app-catalogue.ts by store.build.mjs. -->
-      <section class="hero">
-        <p class="eyebrow">Barrels apps</p>
+    <main class="home" id="main">
+      <!-- The apps come from packages/ui/src/lib/app-catalogue.ts through store.build.mjs. -->
+      <section class="home-hero">
         <h1>Apps made in Grenada</h1>
-        <p class="lead">
-          Open what you need today, and see what Barrels Grenada is building
-          next.
-        </p>
         <search class="store-search" id="search">
-          <label for="store-search-input">Search apps</label>
+          <label class="visually-hidden" for="store-search-input"
+            >Search apps</label
+          >
           <input
             aria-describedby="store-search-status"
             autocomplete="off"
             id="store-search-input"
+            placeholder="Search apps"
             type="search"
           >
+          <div class="search-results" data-search-results hidden></div>
           <p
             aria-live="polite"
-            class="form-note"
+            class="visually-hidden"
             id="store-search-status"
             role="status"
           ></p>
@@ -93,62 +93,33 @@
         </search>
       </section>
 
+      <!-- Filled by forecast.mjs only while GMS has a warning in force. -->
       <section
-        aria-labelledby="gms-forecast-title"
-        class="section gms-forecast"
-        id="gms-forecast"
+        aria-labelledby="gms-alerts-title"
+        class="gms-alerts"
+        data-forecast-alerts-card
+        hidden
       >
-        <h2 id="gms-forecast-title">Weather in Grenada</h2>
-        <p class="gms-forecast-source">
-          Forecast by the Grenada Meteorological Service.
-          <a href="https://weather.barrels.gd">
-            Official forecast and warnings on the GMS site
-          </a>
-        </p>
-        <p aria-live="polite" data-forecast-alerts-status role="status"></p>
-        <ul class="gms-forecast-alerts" data-forecast-alerts></ul>
-        <p aria-live="polite" data-forecast-status role="status"></p>
-        <ol class="gms-forecast-days" data-forecast-days hidden></ol>
-        <noscript>
-          <p class="form-note">
-            The forecast needs JavaScript here. Open the GMS site above for the
-            official forecast and warnings.
-          </p>
-        </noscript>
+        <h2 id="gms-alerts-title">Weather warnings in force</h2>
+        <ul data-forecast-alerts></ul>
+        <a href="https://cap.barrels.gd">See the warnings on the Alert hub</a>
       </section>
 
       <!-- @store -->
 
-      <section aria-labelledby="business-title" class="section business">
-        <h2 id="business-title">Put your business on Barrels</h2>
-        <p>
-          You can start taking bookings yourself: set up your business and open
-          your booking page today. Need tickets or software built for you? Work
-          with us.
-        </p>
-        <p class="actions">
-          <a
-            class="button-link"
-            href="https://bookings.barrels.gd/studio/signup"
-            >Start taking bookings</a
-          >
-          <a class="button-link button-link-quiet" href="/work-with-us/"
-            >Work with us</a
-          >
-        </p>
-      </section>
-
       <section
         aria-labelledby="newsletter-title"
-        class="section"
+        class="newsletter"
         id="newsletter"
       >
-        <h2 id="newsletter-title">Newsletter</h2>
-        <p>
-          Occasional news from Barrels Grenada, including each new app as it
-          opens. We send a confirmation link to every address before anything
-          else, so you only hear from us once you have confirmed.
-        </p>
+        <div>
+          <h2 id="newsletter-title">Every new app, by email</h2>
+          <p>
+            Occasional news from Barrels Grenada, including each new app as it
+            opens. We send a confirmation link first, so you only hear from us
+            once you have confirmed.
+          </p>
+        </div>
         <form
           aria-describedby="newsletter-note"
           class="form"
@@ -194,6 +165,36 @@
           </p>
         </noscript>
       </section>
+
+      <nav aria-label="More from Barrels" class="home-links">
+        <div>
+          <h2>Business</h2>
+          <ul>
+            <li>
+              <a href="https://bookings.barrels.gd/studio/signup"
+                >Take bookings</a
+              >
+            </li>
+            <li><a href="/work-with-us/">Work with us</a></li>
+            <li><a href="/services/">Services</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>How it’s built</h2>
+          <ul>
+            <li>
+              <a href="https://commit.barrels.gd">Commit, our blog</a>
+            </li>
+            <li><a href="https://docs.barrels.gd">Docs</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Talk to us</h2>
+          <ul>
+            <li><a href="/contact/">Contact</a></li>
+          </ul>
+        </div>
+      </nav>
     </main>
     <!-- @include site-footer -->
     <!-- @include privacy -->

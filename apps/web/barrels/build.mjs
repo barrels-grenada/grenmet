@@ -5,7 +5,7 @@ import { withCspReporting } from "../../../scripts/ops/csp-report-headers.mjs";
 import { apiOriginFor, cspForApi } from "./api-origin.mjs";
 import {
   assertStoreCatalogue,
-  launcherTiles,
+  homeSoonApps,
   loadCatalogue,
   loadSharedHeader,
   renderStore,
@@ -69,7 +69,7 @@ writeFileSync(
     Object.fromEntries(appCatalogue.apps.map(({ id, name }) => [id, name]))
   )};\n`
 );
-partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
+partials.store = renderStore(appCatalogue, { notify });
 // The shared Barrels header (ADR-0087), drawn by the same module the React
 // apps use. The grid lists the live apps that have an address.
 const { renderSharedHeaderHtml } = await loadSharedHeader();
@@ -176,7 +176,8 @@ const listedApps = appCatalogue.apps.filter(
 const liveProducts = listedApps
   .filter((app) => app.status === "live" && app.url)
   .map(({ name, summary, url }) => ({ name, summary: summary ?? "", url }));
-const soonProducts = listedApps.filter((app) => app.status === "soon");
+// Only the coming-soon apps the home page shows.
+const soonProducts = homeSoonApps(appCatalogue);
 const serviceGraph = JSON.parse(
   pageOf("services/index.html").html.match(JSON_LD)?.[1] ?? "null"
 );
@@ -246,7 +247,9 @@ const BRAND_ASSETS = [
 ];
 for (const file of [
   "style.css",
+  "home.css",
   "store.mjs",
+  "circles.mjs",
   "shared-header.mjs",
   "analytics.mjs",
   "forms.mjs",

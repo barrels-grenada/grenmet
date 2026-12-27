@@ -51,6 +51,8 @@ export const APP_STATUS = {
   passport: "soon",
   community: "soon",
   signal: "live",
+  games: "live",
+  gaa: "soon",
   elections: "live",
   streaming: "soon",
   health: "soon",

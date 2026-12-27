@@ -101,8 +101,8 @@ Sentry address and Turnstile key). Copy them before the switch. `NEXT_PUBLIC_POS
 empty there on 27 Dec 2026, which means PostHog's US host; set it only if the live value changes.
 Branch previews stay off: they would publish any branch at an open address.
 `main` and `staging` accept only pull requests with passing required checks, and no direct or
-forced push (`infra/github/rulesets.json`). That is the same gate as for a droplet deploy; keep it
-in place, because these projects publish whatever reaches the two branches.
+forced push (`infra/github/rulesets.json`). A droplet deploy also needs a published release and the
+owner's approval. A Pages site does not wait for those: a merge to `main` publishes it.
 
 Details per site: `docs/deployment.md` ("Docs static export", "Signal static export",
 "MBIA static export").

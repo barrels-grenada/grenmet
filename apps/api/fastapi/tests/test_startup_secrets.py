@@ -340,7 +340,7 @@ def test_restore_drill_api_environment_passes_the_startup_check(
     """scripts/production/restore-drill.py runs ``uvicorn src.main:app`` with
     ENVIRONMENT=production; its container settings must satisfy the API check."""
     drill = _load_restore_drill()
-    postgres = SimpleNamespace(password="drill-test-database-value-01")
+    postgres = SimpleNamespace(password="drill-test-database-value-01", owners={})
     api = drill.ApiUnderTest(
         "unused-image", postgres, list(drill.API_DATABASE_VARIABLES.values()), "app"
     )

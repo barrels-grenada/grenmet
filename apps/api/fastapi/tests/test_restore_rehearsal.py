@@ -115,7 +115,8 @@ def test_a_failed_revision_is_named_without_its_text(
     result = _run(drill, tmp_path)
     applied, error = drill.check_run(result, plan["pending"])
 
-    assert applied == []
+    # The updates before it, with their times: attempted, maybe rolled back.
+    assert [revision for revision, _ in applied] == plan["pending"][:-1]
     assert error == "both failed: OperationalError"
     assert "private" not in json.dumps(result)
 

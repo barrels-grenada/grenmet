@@ -3,6 +3,7 @@
 // time are loaded here (totp, accounts, data, storage-state).
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdtemp, readdir } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ import {
   declinedConsent,
   sessionStorageState,
 } from "../../tests/kit/storage-state.ts";
-import { claimTotp, totpCode } from "../../tests/kit/totp.ts";
+import { claimFolder, claimTotp, totpCode } from "../../tests/kit/totp.ts";
 
 register(new URL("../../tests/kit/extensionless-hook.mjs", import.meta.url));
 
@@ -529,6 +530,7 @@ test("signInViaApi sends nothing more when another API answers after the wait", 
 test("signInViaApi sends nothing when another API answers after the code is claimed", async () => {
   const { signInViaApi } = await import("../../tests/kit/session.ts");
   const api = limitedApi([200], { titles: [JOURNEY_TITLE, PLAIN_TITLE] });
+  const claimedAtCheck = [];
   // A new secret each run: a step claimed by an earlier run would mean a wait.
   const totpSecret = Array.from(
     randomBytes(16),
@@ -538,12 +540,17 @@ test("signInViaApi sends nothing when another API answers after the code is clai
     signInViaApi(
       SIGN_IN_API,
       { ...ACCOUNT, totpSecret },
-      api.fetchImpl,
+      (url) => {
+        claimedAtCheck.push(existsSync(claimFolder(totpSecret)));
+        return api.fetchImpl(url);
+      },
       api.wait
     ),
     REFUSED
   );
   assert.equal(api.posts(), 0);
+  // One check before the code is claimed and one after it.
+  assert.deepEqual(claimedAtCheck, [false, true]);
 });
 
 test("signInViaApi does not try a locked account again", async () => {

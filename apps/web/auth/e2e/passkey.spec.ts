@@ -58,6 +58,7 @@ async function requestCode(
   email: string,
   again = false
 ): Promise<string> {
+  await requireJourneyApi();
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);
@@ -125,6 +126,7 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     // 2. Sign out and sign in again with the passkey: first from the email box,
     // where the device answers the autofill offer as the page loads.
     await context.clearCookies();
+    await requireJourneyApi();
     await page.goto("/");
     await expect(page).toHaveURL(ACCOUNT_STUB);
 
@@ -137,6 +139,7 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     await expect(
       page.getByRole("button", { name: WAITING_FOR_PASSKEY })
     ).toBeVisible();
+    await requireJourneyApi();
     await authenticator.answers(true);
     await expect(page).toHaveURL(ACCOUNT_STUB);
 

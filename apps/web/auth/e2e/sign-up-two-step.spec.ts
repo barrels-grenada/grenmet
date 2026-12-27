@@ -58,6 +58,7 @@ async function requestCode(
   email: string,
   again = false
 ): Promise<string> {
+  await requireJourneyApi();
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);

@@ -393,7 +393,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   const [saving, setSaving] = useState(false);
   const unfinished = holdsReadings(structuredValues) && keptValues !== formKey;
   // Kept in this browser until the register holds it.
-  const typingCounts = useTypingCounts();
+  const typingCounts = useTypingCounts(sessionUser.id);
   const typed = useTypedEntry(
     sessionUser.id,
     unfinished

@@ -1,5 +1,6 @@
 import { authGetUserMe } from "@barrelsgd/api-client";
 import { useCallback, useRef } from "react";
+import { backgroundClient } from "./eregister-send";
 
 /** Typing is told to the server at most this often. */
 const TOLD_EVERY_MS = 5 * 60_000;
@@ -11,8 +12,11 @@ const TRY_AGAIN_MS = 30_000;
  * who was still typing, and what was typed went with the page. Call this for each
  * change that a person makes: it asks for something small that counts as activity.
  * A form that nobody touches still ends on time, and the absolute limit is the same.
+ *
+ * It first asks, without being counted, who is signed in: typing in this page is no
+ * activity of somebody else who signed in in another tab.
  */
-export function useTypingCounts(): () => void {
+export function useTypingCounts(userId: string): () => void {
   const next = useRef(0);
   return useCallback(() => {
     const now = Date.now();
@@ -21,10 +25,16 @@ export function useTypingCounts(): () => void {
     const again = () => {
       next.current = now + TRY_AGAIN_MS;
     };
-    authGetUserMe({ throwOnError: false })
-      .then(({ error }) => {
-        if (error) again();
-      })
-      .catch(again);
-  }, []);
+    const tell = async () => {
+      const { data, error } = await authGetUserMe({
+        client: backgroundClient,
+        throwOnError: false,
+      });
+      if (error || !data) return again();
+      if (data.id !== userId) return;
+      const told = await authGetUserMe({ throwOnError: false });
+      if (told.error) again();
+    };
+    tell().catch(again);
+  }, [userId]);
 }

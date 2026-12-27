@@ -3,10 +3,29 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useTransition } from "react";
 
 /** The account that opened this tab; a reload starts again. */
 let openedFor: string | null = null;
+
+/** Whether another person's page came to this tab, in any layout of the app. */
+let changedHands = false;
+
+/**
+ * `"no"` while the tab shows the person who opened it, `"yes"` when another person's page
+ * came, and `"back"` when the first one is signed in again after that, also in a layout
+ * that is new on the screen. Outside the component on purpose, like `cameFromAnotherPage`.
+ */
+function handsOf(id: string): "back" | "no" | "yes" {
+  // The server renders for everybody.
+  if (typeof window === "undefined") return "no";
+  openedFor ??= id;
+  if (openedFor !== id) {
+    changedHands = true;
+    return "yes";
+  }
+  return changedHands ? "back" : "no";
+}
 
 /** The page the tab shows; null until the first one is up. */
 let shownPath: string | null = null;
@@ -74,25 +93,6 @@ function useAskAfterLink(
   return reading;
 }
 
-/**
- * `"no"` while the tab shows the person who opened it, `"yes"` when a refresh brought
- * another person's page, and `"back"` when the first one is signed in again after that.
- */
-function useChangedHands(id: string): "back" | "no" | "yes" {
-  const [first] = useState(() => {
-    // The server renders for everybody.
-    if (typeof window === "undefined") return id;
-    openedFor ??= id;
-    return openedFor;
-  });
-  const [changed, setChanged] = useState(first !== id);
-  if (first !== id) {
-    if (!changed) setChanged(true);
-    return "yes";
-  }
-  return changed ? "back" : "no";
-}
-
 export interface PerAccountProps {
   readonly account: { readonly id: string; readonly name: string };
   /**
@@ -118,7 +118,7 @@ export function PerAccount({
   notYou,
 }: PerAccountProps) {
   const reading = useAskAfterLink(account.id, anotherIsSignedIn);
-  const hands = useChangedHands(account.id);
+  const hands = handsOf(account.id);
   if (hands === "yes") return <AskWho name={account.name} notYou={notYou} />;
   if (hands === "back") return <LoadAgain />;
   // Nothing can be typed that the notice would take away a moment later.

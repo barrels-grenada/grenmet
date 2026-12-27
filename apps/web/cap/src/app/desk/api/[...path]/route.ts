@@ -50,14 +50,25 @@ function refuse(status: number, detail: string): NextResponse {
   );
 }
 
-/** The answer to a change from a page that was opened for another account. */
+/** The read of one warning, the first call of a step: its refusal keeps what was typed. */
+const ALERT_READ = "/alerts/{id}";
+
+/**
+ * The answer to a change, or to the read before it, from a page that was opened for
+ * another account. A read from a page that names no account goes on.
+ */
 function refuseOtherPage(
   request: NextRequest,
   user: SessionUserPublic,
   call: DeskCall
 ): NextResponse | null {
-  if (request.method === "GET") return null;
-  const refusal = pageAccountRefusal(request.headers.get(PAGE_ACCOUNT_HEADER), {
+  const named = request.headers.get(PAGE_ACCOUNT_HEADER);
+  if (
+    request.method === "GET" &&
+    !(named && call.template.endsWith(ALERT_READ))
+  )
+    return null;
+  const refusal = pageAccountRefusal(named, {
     id: user.id,
     name: user.full_name || user.email,
   });

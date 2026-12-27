@@ -208,6 +208,22 @@ describe("POST /desk/api", () => {
     expect(sent.has("x-page-account")).toBe(false);
   });
 
+  it("compares the account of the read before a step", async () => {
+    const read = (path: string, account: string) =>
+      proxyGet(
+        new NextRequest(`https://cap.barrels.gd/desk/api/v1/cap/${path}`, {
+          headers: { ...HOST, "x-page-account": account },
+        })
+      );
+    const refused = await read(`alerts/${ID}`, ID);
+    expect(refused.status).toBe(412);
+    expect(await refused.json()).toMatchObject({ code: "account_changed" });
+    expect(refused.headers.get("set-cookie")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await read(`alerts/${ID}`, STAFF_ID)).status).toBe(200);
+    expect((await read("areas/predefined", ID)).status).toBe(200);
+  });
+
   it("lets a page read without naming its account", async () => {
     const response = await proxyGet(
       new NextRequest(`https://cap.barrels.gd/desk/api/v1/cap/alerts/${ID}`, {

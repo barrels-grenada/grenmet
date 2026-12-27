@@ -1,5 +1,11 @@
 import type { CapProfilePublic } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -107,7 +113,11 @@ describe("ProfileApproval", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Yes, approve version 2" })
     );
-    expect(await screen.findByText("The profile changed.")).toBeInTheDocument();
+    expect(
+      await within(screen.getByRole("alertdialog")).findByText(
+        "The profile changed."
+      )
+    ).toBeVisible();
     expect(router.refresh).not.toHaveBeenCalled();
   });
 });

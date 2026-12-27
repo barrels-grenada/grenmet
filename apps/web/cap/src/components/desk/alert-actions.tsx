@@ -519,6 +519,13 @@ function StepFailureNotice({ failure }: { readonly failure: StepFailure }) {
   const { error } = failure;
   return (
     <DeskErrorNotice
+      action={
+        isBehind(failure) ? (
+          <Button onClick={() => window.location.reload()} type="button">
+            Load this page again
+          </Button>
+        ) : null
+      }
       error={isBehind(failure) ? { ...error, items: BEHIND } : error}
     >
       {failure.steps.length > 1 ? (
@@ -527,11 +534,6 @@ function StepFailureNotice({ failure }: { readonly failure: StepFailure }) {
         </p>
       ) : null}
       <p>{stateSentence(failure.state)}</p>
-      {isBehind(failure) ? (
-        <Button onClick={() => window.location.reload()} type="button">
-          Load this page again
-        </Button>
-      ) : null}
     </DeskErrorNotice>
   );
 }

@@ -67,7 +67,6 @@ export function ProfileApproval({
       <Button onClick={() => setOpen(true)} type="button" variant="outline">
         Approve version {profile.version}
       </Button>
-      <DeskErrorNotice error={error} />
       <AlertDialog onOpenChange={setOpen} open={open}>
         <AlertDialogContent>
           <AlertDialogTitle>
@@ -79,6 +78,7 @@ export function ProfileApproval({
             as the approver with the time. Only approve it if you have checked
             it against the source.
           </AlertDialogDescription>
+          <DeskErrorNotice error={error} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
             <Button disabled={pending} onClick={confirm} type="button">

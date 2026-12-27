@@ -1889,6 +1889,8 @@ describe("a self-approved warning awaiting review", () => {
 });
 
 const TRY_HERE = /try again here/u;
+const AUDIT_NOTE = "Note for the audit history (optional)";
+const STANDS = /The warning is awaiting approval/u;
 
 describe("another person signed in after the page was opened", () => {
   const SIGNED_IN_NOW = "Not done: Ben Next is signed in now.";
@@ -1916,6 +1918,23 @@ describe("another person signed in after the page was opened", () => {
     ).toBeEnabled();
   });
 
+  it("keeps the note when the read before the first step finds it", async () => {
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    api.capGetAlert.mockReset();
+    api.capGetAlert.mockReturnValue(accountChanged());
+    fireEvent.change(screen.getByLabelText(AUDIT_NOTE), {
+      target: { value: "Checked with the radar" },
+    });
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(api.capApproveAlert).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(AUDIT_NOTE)).toHaveValue(
+      "Checked with the radar"
+    );
+  });
+
   it("takes no further step from a page whose first step was done", async () => {
     acceptAll();
     api.capApproveAlert.mockReturnValue(accountChanged());
@@ -1925,6 +1944,7 @@ describe("another person signed in after the page was opened", () => {
     expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
     expect(api.capSubmitAlert).toHaveBeenCalledOnce();
     expect(screen.queryByText(TRY_HERE)).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(STANDS);
     expect(
       screen.getByRole("button", { name: "Load this page again" })
     ).toBeEnabled();

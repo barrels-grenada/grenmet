@@ -75,6 +75,15 @@ it("asks who goes on when another person's page arrives, also after leaving the 
   expect(mocks.reload).toHaveBeenCalledOnce();
 });
 
+it("loads again for the first person also in a layout that is new on the screen", async () => {
+  const page = await openTab();
+  render(page(ANN)).unmount();
+  render(page(BEN)).unmount();
+  render(page(ANN));
+  expect(notes()).toBeNull();
+  expect(mocks.reload).toHaveBeenCalledOnce();
+});
+
 it("asks nothing of the person who loads the page", async () => {
   render((await openTab())(ANN)).unmount();
   render((await openTab())(BEN));

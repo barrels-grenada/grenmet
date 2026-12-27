@@ -3,13 +3,17 @@ import type { SecuritySessionPublic } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { revokeSecuritySession } from "../actions";
+import { loadSecurity, revokeSecuritySession } from "../actions";
 import { SessionsList } from "./sessions-list";
 
-vi.mock("../actions", () => ({ revokeSecuritySession: vi.fn() }));
+vi.mock("../actions", () => ({
+  loadSecurity: vi.fn(),
+  revokeSecuritySession: vi.fn(),
+}));
 
 const SIGN_OUT_CHROME = /^Sign out Chrome on Windows/u;
 const SIGN_OUT_SAFARI = /^Sign out Safari on iOS/u;
+const STAFF_APPS_TOO = /its other staff apps are signed out too/u;
 const LAST_ACTIVE_TWO = /Last active 2 minutes ago/u;
 
 const CHROME_WINDOWS =
@@ -44,7 +48,35 @@ afterEach(() => {
 });
 
 describe("SessionsList", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(loadSecurity).mockRejectedValue(new Error("not asked"));
+  });
+
+  it("says that a staff app ends its sign-in, and drops what went with it", async () => {
+    const three = [
+      ...sessions,
+      session("same-sign-in", SAFARI_IPHONE, "2026-09-22T09:00:00Z"),
+    ];
+    // The second one was ended with the first, so it is not found any more.
+    vi.mocked(revokeSecuritySession)
+      .mockResolvedValueOnce(undefined as never)
+      .mockRejectedValueOnce(new Error("Session not found"));
+    vi.mocked(loadSecurity).mockResolvedValue({
+      sessions: [sessions[1]],
+    } as never);
+    render(<SessionsList currentSessionId="current" sessions={three} />);
+    expect(screen.getByText(STAFF_APPS_TOO)).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out the other 2 devices" })
+    );
+
+    expect(
+      await screen.findByText("Other devices signed out.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Safari on iOS")).toBeNull();
+  });
 
   it("puts this device first and does not offer to revoke it", () => {
     render(<SessionsList currentSessionId="current" sessions={sessions} />);

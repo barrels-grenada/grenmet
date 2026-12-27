@@ -316,6 +316,7 @@ depend on what an app opens, never on one organisation's working hours.
    Scanner, and a staff route called with an account session, keep the 10 minutes.
 7. **Sign-out of a staff app ends the sign-in of that browser**: its account session and
    its other apps. Amends ADR-0017 decision 5 for staff apps. Other devices keep theirs.
+   Ending a staff app from the list of devices ends that device's sign-in the same way.
    A new sign-in in the same browser ends the one it replaces, with its staff apps. The
    name of the person is on every page with "Not you?", and every sign-out names the
    account of its page: when another one is signed in by then, nothing ends. The account

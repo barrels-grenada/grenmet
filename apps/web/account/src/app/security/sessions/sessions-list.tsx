@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/settings-rows";
 import { formatRelative } from "@/lib/security-format";
 import { describeDevice } from "@/lib/user-agent";
-import { revokeSecuritySession } from "../actions";
+import { loadSecurity, revokeSecuritySession } from "../actions";
 
 const outlineButton =
   "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted disabled:opacity-50";
@@ -45,21 +45,28 @@ export function SessionsList({
   const others = sessions.filter((session) => session.id !== currentSessionId);
 
   async function revoke(ids: readonly string[]) {
-    const revoked: string[] = [];
+    const revoked = new Set<string>();
     for (const id of ids) {
       try {
         await revokeSecuritySession(id);
-        revoked.push(id);
+        revoked.add(id);
       } catch {
         // Reported below; keep going so one stale session doesn't block the rest.
       }
     }
-    setSessions((items) => items.filter((item) => !revoked.includes(item.id)));
-    if (revoked.length === ids.length) {
+    // A staff app takes the rest of its sign-in with it, so the list is read again.
+    const left = await loadSecurity().catch(() => null);
+    if (left) {
+      setSessions(left.sessions);
+      for (const id of ids) {
+        if (!left.sessions.some((item) => item.id === id)) revoked.add(id);
+      }
+    } else {
+      setSessions((items) => items.filter((item) => !revoked.has(item.id)));
+    }
+    if (revoked.size === ids.length) {
       setNotice(
-        revoked.length === 1
-          ? "Device signed out."
-          : "Other devices signed out."
+        ids.length === 1 ? "Device signed out." : "Other devices signed out."
       );
     } else {
       setNotice("Some devices couldn't be signed out. Try again.");
@@ -90,6 +97,10 @@ export function SessionsList({
           </p>
         </div>
       ) : null}
+      <p className="text-muted-foreground text-sm">
+        Signing out a staff app ends the whole sign-in on that device: its other
+        staff apps are signed out too.
+      </p>
       <ul className="divide-border border-border divide-y border-y">
         {ordered.map((session) => {
           const device = describeDevice(session.user_agent);

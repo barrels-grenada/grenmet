@@ -26,7 +26,7 @@ from src.auth.lockout import (
 )
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
-from src.auth.sessions import is_session_active
+from src.auth.sessions import end_sign_in, is_session_active
 from src.auth.utils import decode_access_token, verify_password_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
@@ -310,8 +310,8 @@ async def revoke_owned_session(
     )
     if target is None:
         raise AppException("Session not found", 404)
-    target.revoked_at = utc_now()
-    session.add(target)
+    # A staff app alone would be opened again from the same sign-in without a proof.
+    await end_sign_in(session=session, db_session=target)
     await record_auth_event(
         session, user, SESSION_REVOKED, method="account", session_id=target.id
     )

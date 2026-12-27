@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { sessionStatePublicSchema } from "./sessionStatePublicSchema.js";
 import { sessionStateRequestSchema } from "./sessionStateRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -39,6 +40,14 @@ export const authSessionStateStatus409Schema = apiErrorSchema;
  */
 export const authSessionStateStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authsessionstate
+ */
+export const authSessionStateStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const authSessionStateResponseSchema = authSessionStateStatus200Schema;
 
 export const authSessionStateErrorSchema = z.union([
@@ -46,6 +55,7 @@ export const authSessionStateErrorSchema = z.union([
   authSessionStateStatus404Schema,
   authSessionStateStatus409Schema,
   authSessionStateStatus422Schema,
+  authSessionStateStatus429Schema,
 ]);
 
 /**

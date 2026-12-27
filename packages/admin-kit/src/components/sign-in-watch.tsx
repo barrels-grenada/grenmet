@@ -16,6 +16,8 @@ const MINUTE = 60_000;
 const LOCK_WARNING_MS = 5 * MINUTE;
 const END_WARNING_MS = 10 * MINUTE;
 const CHECK_EVERY_MS = 15_000;
+/** How long a page stays open when the server has never said when it locks. */
+const UNTOLD_IDLE_MS = 60 * MINUTE;
 /** Typing is reported at most this often, and sooner once the warning shows. */
 const REPORT_EVERY_MS = 5 * MINUTE;
 const REPORT_SOON_MS = 10_000;
@@ -26,6 +28,9 @@ const CLOCK = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
+
+/** On the cover, to tell its forms from those behind it. */
+const COVER_MARK = "data-sign-in-cover";
 
 /** The app's own sign-in and sign-out routes. */
 const SIGN_IN_PATHS = "/auth/";
@@ -82,7 +87,10 @@ function coverDue(
 ): LockAnswer | null {
   if (cover) return null;
   if (endsAt !== null && now >= endsAt) return ENDED;
-  if (locksAt === null || now < locksAt) return null;
+  if (locksAt === null) {
+    return now >= lastInput + UNTOLD_IDLE_MS ? COVER_NOW : null;
+  }
+  if (now < locksAt) return null;
   // Nobody was here in the minutes before the lock, or not for the whole time since.
   const left =
     lastInput < locksAt - LOCK_WARNING_MS || now >= lastInput + idleMs;
@@ -133,7 +141,8 @@ function after(
 function useWatch(account: string, coverOthers: boolean) {
   const [watched, setWatched] = useState(UNKNOWN);
   const latest = useRef(watched);
-  const lastInput = useRef(0);
+  /** The last press or key; opening the page is the first. */
+  const lastInput = useRef(Number.POSITIVE_INFINITY);
   const lastReport = useRef(0);
   /** The number of the last question, and of the last one whose answer was used. */
   const asked = useRef(0);
@@ -174,6 +183,7 @@ function useWatch(account: string, coverOthers: boolean) {
   );
 
   useEffect(() => {
+    lastInput.current = Math.min(lastInput.current, Date.now());
     const coverIfDue = () => {
       const due = coverDue(latest.current, lastInput.current, Date.now());
       if (due) take(due);
@@ -246,7 +256,14 @@ function useWatch(account: string, coverOthers: boolean) {
     const hold = (event: SubmitEvent) => {
       const form = event.target;
       if (!(form instanceof HTMLFormElement) || checked.delete(form)) return;
-      if (latest.current.cover || !isNear(latest.current, Date.now())) return;
+      if (latest.current.cover) {
+        // Only the cover's own forms: Enter can still reach a field behind it.
+        if (form.closest(`[${COVER_MARK}]`)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (!isNear(latest.current, Date.now())) return;
       if (form.getAttribute("action")?.startsWith(SIGN_IN_PATHS)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -314,6 +331,9 @@ function LockScreen({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
+    // Browsers print a page without its backdrop: what is behind stays off the paper.
+    document.body.classList.add("print:invisible");
+    return () => document.body.classList.remove("print:invisible");
   }, []);
   const canUnlock =
     cover.kind === "locked" && (cover.passkey || cover.password);
@@ -321,11 +341,12 @@ function LockScreen({
     <dialog
       aria-labelledby={title}
       // The width is forced: the shell's centred layout sets one on its children.
-      className="bg-background text-foreground pointer-events-auto m-auto w-full max-w-sm! space-y-4 rounded-xl border p-6 backdrop:bg-(--background)"
+      className="bg-background text-foreground pointer-events-auto m-auto w-full max-w-sm! space-y-4 rounded-xl border p-6 backdrop:bg-(--background) print:visible"
       onCancel={(event) => event.preventDefault()}
       // A browser can close it on a second Escape all the same.
       onClose={() => dialog.current?.showModal()}
       ref={dialog}
+      {...{ [COVER_MARK]: "" }}
     >
       <h2 className="text-xl font-semibold" id={title}>
         {TITLES[cover.kind]}

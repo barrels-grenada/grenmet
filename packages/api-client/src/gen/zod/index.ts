@@ -1588,6 +1588,7 @@ export {
   authSessionStateStatus404Schema,
   authSessionStateStatus409Schema,
   authSessionStateStatus422Schema,
+  authSessionStateStatus429Schema,
 } from "./authSessionStateSchema.js";
 export {
   authSessionUnlockOptionsBodySchema,

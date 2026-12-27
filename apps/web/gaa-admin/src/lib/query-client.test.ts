@@ -1,6 +1,10 @@
 import { ResponseError } from "@barrelsgd/api-client";
 import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
-import { MutationObserver, onlineManager } from "@tanstack/react-query";
+import {
+  MutationObserver,
+  onlineManager,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
@@ -48,6 +52,40 @@ it.each([
     })
   ).rejects.toBe(error);
   expect(signOut).toHaveBeenCalledTimes(shouldSignOut ? 1 : 0);
+});
+
+it("reads nothing again by itself when the connection returns", async () => {
+  const queryFn = vi.fn(() => Promise.resolve("read"));
+  const observer = new QueryObserver(queryClient, {
+    queryFn,
+    queryKey: ["desk"],
+    staleTime: 0,
+  });
+  const stop = observer.subscribe(() => undefined);
+  await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe("read"));
+  queryClient.mount();
+
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(queryFn).toHaveBeenCalledTimes(1);
+  queryClient.unmount();
+  stop();
+});
+
+it("finishes a read that waited for the connection", async () => {
+  onlineManager.setOnline(false);
+  queryClient.mount();
+  const waiting = queryClient.fetchQuery({
+    queryFn: () => Promise.resolve("read"),
+    queryKey: ["asked"],
+  });
+
+  onlineManager.setOnline(true);
+
+  await expect(waiting).resolves.toBe("read");
+  queryClient.unmount();
 });
 
 it("stays on a page that waits for its person to sign in again", async () => {

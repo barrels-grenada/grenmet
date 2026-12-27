@@ -108,12 +108,14 @@ describe("once it is locked", () => {
     await show();
     const dialog = screen.getByRole("dialog", { name: "Locked" });
     expect(dialog).toHaveTextContent("What you typed is still here");
+    expect(document.body).toHaveClass("print:invisible");
     fireEvent.change(screen.getByLabelText("Your password"), {
       target: { value: "secret words" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
     await wait(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.body).not.toHaveClass("print:invisible");
     expect(screen.getByLabelText("Remarks")).toHaveValue("typed words");
     expect(api).toHaveBeenCalledWith({
       account: "a1",
@@ -240,6 +242,26 @@ describe("without an answer from the server", () => {
     expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
   });
 
+  it("covers a page that never had an answer, an hour after the last key", async () => {
+    api.mockImplementation(down);
+    await show();
+    await wait(30 * MINUTE);
+    type();
+    await wait(59 * MINUTE);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await wait(2 * MINUTE);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
+  it("covers it an hour after it was opened when nobody was there", async () => {
+    api.mockImplementation(down);
+    await show();
+    await wait(59 * MINUTE);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await wait(2 * MINUTE);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
   it("covers it when the sign-in ends, also for somebody at work", async () => {
     api.mockImplementationOnce(() => open(60 * MINUTE, 90 * MINUTE));
     api.mockImplementation(down);
@@ -344,6 +366,18 @@ describe("a form that is sent as the page locks", () => {
     api.mockImplementation(() => open(60 * MINUTE, 6));
     expect(await press()).toEqual({ after: 0, atOnce: 0 });
     expect(screen.getByRole("dialog", { name: "Sign in again" })).toBeVisible();
+  });
+
+  it("sends nothing from behind the cover, and the cover's own forms still go", async () => {
+    api.mockImplementation(() => locked());
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    const sent = vi.fn((event: Event) => event.preventDefault());
+    document.addEventListener("submit", sent);
+    fireEvent.submit(
+      screen.getByRole("button", { name: "Unlock" }).closest("form") as Element
+    );
+    document.removeEventListener("submit", sent);
+    expect(sent).toHaveBeenCalledTimes(1);
   });
 
   it("never holds a sign-out", async () => {

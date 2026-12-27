@@ -88320,7 +88320,7 @@
           "modern-auth"
         ],
         "summary": "Revoke one of your sessions",
-        "description": "Revokes only a session owned by the authenticated user.",
+        "description": "Revokes only a session owned by the authenticated user. A staff app ends with the whole sign-in of its browser (its account session and its other staff apps), an account session with its staff apps; any other app ends alone.",
         "operationId": "authRevokeSecuritySession",
         "security": [
           {
@@ -89403,6 +89403,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsessionstate"
                 }
               }
             }

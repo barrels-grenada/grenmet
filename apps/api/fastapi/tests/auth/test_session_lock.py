@@ -10,7 +10,13 @@ from pydantic import SecretStr
 from sqlalchemy import select, update
 
 from src.audit.models import AuditEntry
-from src.auth import app_service, session_lock, session_policy, sessions
+from src.auth import (
+    account_security,
+    app_service,
+    session_lock,
+    session_policy,
+    sessions,
+)
 from src.auth.apps import get_app
 from src.auth.config import auth_settings
 from src.auth.lockout import (
@@ -29,6 +35,7 @@ from src.auth.utils import get_password_hash
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
+from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.auth.test_passkeys import add_passkey, authenticator, staff_person
 from tests.factories import make_user
@@ -385,6 +392,52 @@ async def test_log_out_of_a_staff_app_ends_this_browsers_sign_in_only(
     for secret in (account, hr, ops):
         assert (await exchange(async_client, secret)).status_code == 401
     assert (await exchange(async_client, elsewhere)).status_code == 200
+
+
+@pytest.mark.parametrize("ended", ["hr", None])
+async def test_ending_a_session_from_another_device_ends_the_sign_in_it_belongs_to(
+    async_client, db_async, clock, person, ended
+):
+    """Left behind, the account session would open the app again without a proof."""
+    lost = Browser(db_async, person)
+    opened = {name: await lost.open(name) for name in (None, "hr", "ops")}
+    advance(clock, seconds=5)
+    _, here = await Browser(db_async, person).open("hr")
+
+    await account_security.revoke_owned_session(db_async, person, opened[ended][0].id)
+
+    for _, secret in opened.values():
+        assert (await exchange(async_client, secret)).status_code == 401
+    assert (await exchange(async_client, here)).status_code == 200
+
+
+async def test_ending_an_everyday_app_from_another_device_ends_only_that_app(
+    async_client, db_async, person
+):
+    browser = Browser(db_async, person)
+    _, hr = await browser.open("hr")
+    events, _ = await browser.open("events")
+
+    await account_security.revoke_owned_session(db_async, person, events.id)
+
+    assert (await exchange(async_client, hr)).status_code == 200
+
+
+async def test_asking_too_often_stops_that_session_only(
+    async_client, db_async, person, monkeypatch
+):
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    browser = Browser(db_async, person)
+    _, busy = await browser.open("hr")
+    _, other = await browser.open("ops")
+    answers = [
+        (await call(async_client, "state", busy, person.id)).status_code
+        for _ in range(301)
+    ]
+    assert answers[:300] == [200] * 300
+    assert answers[300] == 429
+    assert (await call(async_client, "state", other, person.id)).status_code == 200
 
 
 async def test_signing_out_of_an_idle_account_session_ends_its_staff_apps(

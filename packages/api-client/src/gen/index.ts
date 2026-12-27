@@ -13236,6 +13236,7 @@ export {
   authSessionStateStatus404Schema,
   authSessionStateStatus409Schema,
   authSessionStateStatus422Schema,
+  authSessionStateStatus429Schema,
 } from "./zod/authSessionStateSchema.js";
 export {
   authSessionUnlockOptionsBodySchema,

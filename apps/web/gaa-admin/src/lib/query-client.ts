@@ -114,6 +114,9 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: 60 * 1000,
       refetchOnWindowFocus: false,
+      // Nobody asked for it, so it must not count as activity (#2915). A read that was
+      // waiting for the connection still goes on when it returns.
+      refetchOnReconnect: false,
       retry: (failureCount, error) => {
         // Neither changes by asking again.
         if (isAuthFailure(error) || pageAccountReason(error)) return false;

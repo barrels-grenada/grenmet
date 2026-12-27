@@ -1719,6 +1719,12 @@ async def test_the_database_allows_one_live_row_per_station_hour_and_kind(
     assert (await client.post(OBS_URL, json=record())).status_code == 201
 
 
+def update_sequence(content: str) -> str:
+    """The correction count, which the queued CSV carries for BUFR Section 1."""
+    head, values = list(csv.reader(io.StringIO(content)))
+    return values[head.index("update_sequence_number")]
+
+
 @pytest.mark.usefixtures("incoming", "recipients")
 async def test_correction_after_wis2_is_sent_again_marked_as_a_correction(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
@@ -1770,11 +1776,6 @@ async def test_correction_after_wis2_is_sent_again_marked_as_a_correction(
         r.detail["correction_indicator"] for r in stored if r.detail.get("correction")
     ] == ["CCA"]
 
-    # The queued CSV carries the correction count as the BUFR update sequence number.
-    def update_sequence(content: str) -> str:
-        head, values = list(csv.reader(io.StringIO(content)))
-        return values[head.index("update_sequence_number")]
-
     queued = [r for r in stored if r.detail.get("correction")]
     assert [update_sequence(r.detail["content"]) for r in queued] == ["1"]
     # The same hour cannot be sent a second time as a plain publish.
@@ -1798,6 +1799,63 @@ async def test_correction_after_wis2_is_sent_again_marked_as_a_correction(
         )
     ).one()
     assert update_sequence(newest.detail["content"]) == "1"
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+@pytest.mark.parametrize("own_file", [True, False])
+@pytest.mark.parametrize("original_had_file", [True, False])
+async def test_a_file_sent_again_stays_a_correction_or_a_first_report(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    own_file: bool,
+    original_had_file: bool,
+) -> None:
+    """A refused hand-off of the original sent nothing, so nothing is corrected."""
+    client, _ = send_client
+
+    async def wis2_row(observation: str) -> ERegisterSend:
+        return (
+            await db_async.scalars(
+                select(ERegisterSend)
+                .where(ERegisterSend.observation_id == UUID(observation))
+                .where(ERegisterSend.target == "wis2")
+                .order_by(ERegisterSend.created_at.desc())
+                .limit(1)
+            )
+        ).one()
+
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    if not original_had_file:
+        refused = await wis2_row(original)
+        refused.status = "failed"
+        refused.detail = {"refused": True, "policy": True}
+        await db_async.commit()
+        register = await anext(app.dependency_overrides[get_session]())
+        await register.execute(text("DELETE FROM observations.publish_gate"))
+        await register.commit()
+    fixed = await client.post(
+        qc_url(original, "correct"),
+        json={"body": {**FULL_ROW, "air_temp": "0290"}, "reason": "typo"},
+    )
+    assert fixed.status_code == 201, fixed.text
+    replacement = fixed.json()["id"]
+    assert (await client.post(qc_url(replacement, "accept"))).status_code == 200
+    failed = await wis2_row(replacement)
+    assert failed.detail["correction"] is original_had_file
+    if own_file:
+        failed.status = "failed"
+        failed.next_retry_at = None
+    else:
+        await db_async.delete(failed)
+    await db_async.commit()
+
+    resent = await client.post(publish_url(replacement))
+    assert resent.status_code in (200, 201, 202), resent.text
+    assert resent.json()["is_correction"] is original_had_file
+    newest = await wis2_row(replacement)
+    assert newest.status == "queued"
+    assert update_sequence(newest.detail["content"]) == str(int(original_had_file))
 
 
 async def test_a_bad_or_rejected_correction_is_refused(

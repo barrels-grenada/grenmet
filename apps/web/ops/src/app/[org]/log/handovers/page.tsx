@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
+import { WriterField, WriterProvider } from "@/components/writer";
 import type { Draft } from "@/lib/draft";
 import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
@@ -23,6 +24,8 @@ const LINK =
   "hover:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 text-sm";
 const BUTTON =
   "bg-primary text-primary-foreground min-h-11 rounded-md px-4 text-sm font-medium";
+/** Outcomes of a post whose fields were not kept as a draft. */
+const KEPT_NOTHING = new Set(["too-large", "other-person", "out-of-date"]);
 /** The start offered when a log has no handover yet. */
 const FIRST_SHIFT_MS = 12 * 60 * 60 * 1000;
 
@@ -94,6 +97,7 @@ function HandoverForm({
       className="bg-card max-w-xl space-y-3 rounded-md border p-4"
       method="post"
     >
+      <WriterField />
       <h2 className="font-semibold">Hand over {logName}</h2>
       <p className="text-muted-foreground text-sm">
         Every open item is included, and the items closed during your shift.
@@ -267,14 +271,18 @@ export default async function HandoverListPage({
     entry: {
       ok: "Handover made. The next shift can now acknowledge it.",
       conflict: HANDOVER_CONFLICTS.create,
+      "other-person":
+        "Somebody else signed in on this browser after the page was opened, so nothing was handed over. The note was not kept.",
+      "out-of-date":
+        "The page was out of date, so nothing was handed over. It is up to date now: enter it again. The note was not kept.",
     },
   });
   // The kept fields last five minutes; the refusal is announced only once.
-  // An older draft's reason must not hide a lost or oversized post.
+  // An older draft's reason must not hide a post that kept no fields.
   const own =
     draft?.reason &&
     flash !== SIGNED_OUT_FLASH &&
-    !flash?.startsWith("too-large");
+    !KEPT_NOTHING.has(flash?.split(".", 1)[0] ?? "");
   const notice =
     own && said && !said.good
       ? { good: false, text: `Not handed over. ${draft.reason}` }
@@ -303,7 +311,9 @@ export default async function HandoverListPage({
         </p>
       ) : null}
       {result.kind === "ok" ? (
-        <Loaded draft={draft} org={org} result={result} />
+        <WriterProvider id={session.userId}>
+          <Loaded draft={draft} org={org} result={result} />
+        </WriterProvider>
       ) : (
         <p role="alert">
           {result.kind === "no-access"

@@ -6,6 +6,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/form-styles";
+import { PageAccountField } from "@/components/page-account";
 import { StatusBadge } from "@/components/settings-rows";
 import type {
   GalleryAccountApp,
@@ -178,6 +179,7 @@ function AppKeyForm({
 }) {
   return (
     <form action={action}>
+      <PageAccountField />
       <input name="app" type="hidden" value={appKey} />
       {children}
     </form>

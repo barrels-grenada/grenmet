@@ -16,6 +16,7 @@ import { listAccountApps } from "@/lib/account-apps";
 import type { GalleryAccountApp } from "@/lib/app-gallery";
 import { galleryTile } from "@/lib/app-gallery";
 import { getAuthConfig } from "@/lib/auth-config";
+import { OTHER_ACCOUNT, OTHER_ACCOUNT_NOTICE } from "@/lib/page-account";
 import { requireSession } from "@/lib/session";
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";
 
@@ -25,6 +26,7 @@ export const dynamic = "force-dynamic";
 const NOTICES: Readonly<Record<string, string>> = {
   failed: "That didn't work. Try again, or ask the team if it keeps happening.",
   joined: "You joined the app.",
+  [OTHER_ACCOUNT]: OTHER_ACCOUNT_NOTICE,
   requested: "Request sent. You can sign in once an administrator approves it.",
   left: "You left the app and signed out of it. Your other apps are unchanged.",
   "left-still":

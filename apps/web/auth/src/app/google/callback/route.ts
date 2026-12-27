@@ -13,6 +13,7 @@ import {
 } from "@/lib/modern-auth";
 import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
+import { returnForAccount } from "@/lib/return-for-account";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { writeSessionCookie } from "@/lib/session";
 
@@ -78,12 +79,13 @@ export async function GET(request: NextRequest) {
     );
     // Once per browser, and only to an account with no passkey (ADR-0082): the same
     // decision as after an emailed code.
+    const target = returnForAccount(returnTo, finished.user.id);
     const upgrade = await passkeyUpgradeDestination(
       finished.access_token,
-      returnTo
+      target
     );
     return NextResponse.redirect(
-      new URL(upgrade ?? returnTo ?? "/", env.AUTH_APP_URL)
+      new URL(upgrade ?? target ?? "/", env.AUTH_APP_URL)
     );
   } catch (error) {
     const outcome = classifyGoogleFailure(error);

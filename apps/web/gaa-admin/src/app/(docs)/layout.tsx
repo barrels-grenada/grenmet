@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PerAccount } from "@/components/account-changed/per-account";
 import { DocsShell } from "@/components/docs/docs-shell";
 import { admitStaff } from "@/lib/admit-staff";
 import { docsCollections } from "@/lib/docs/chapters";
@@ -21,7 +22,7 @@ export default function DocsLayout({
   // would put them in a script anyone can download.
   return admitStaff(() => (
     <DocsShell collections={docsCollections()} searchIndex={docsSearchIndex()}>
-      {children}
+      <PerAccount>{children}</PerAccount>
     </DocsShell>
   ));
 }

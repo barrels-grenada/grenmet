@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const made = vi.hoisted(() => ({ byMe: false }));
 
 const update = {
   text: "Still waiting",
@@ -38,7 +40,7 @@ vi.mock("@/lib/handover", () => ({
         acknowledger_missed_private: 0,
         acknowledged_at: null,
         withdrawn_at: null,
-        created_by_me: false,
+        created_by_me: made.byMe,
         open_items_since: 0,
         open_count: 1,
         open_omitted: 0,
@@ -64,7 +66,25 @@ vi.mock("@/lib/handover", () => ({
 
 import HandoverPage from "./page";
 
+afterEach(cleanup);
+
 describe("the handover page", () => {
+  it.each([
+    { button: "Acknowledge handover", byMe: false },
+    { button: "Withdraw this handover", byMe: true },
+  ])("says who opened it: $button", async ({ button, byMe }) => {
+    made.byMe = byMe;
+    render(
+      await HandoverPage({
+        params: Promise.resolve({ org: "gaa", id: "olh_1" }),
+      })
+    );
+    const { form } = screen.getByRole<HTMLButtonElement>("button", {
+      name: button,
+    });
+    expect(form?.querySelector('[name="writer"]')).toHaveValue("user-a");
+  });
+
   it("lists two identical updates without a repeated key", async () => {
     const errors = vi.spyOn(console, "error");
     render(

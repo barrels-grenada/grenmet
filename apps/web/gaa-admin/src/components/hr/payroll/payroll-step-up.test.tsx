@@ -77,4 +77,10 @@ describe("PayrollStepUpForm passkey button", () => {
     expect(assign).not.toHaveBeenCalled();
     expect(window.sessionStorage.getItem(PASSKEY_PENDING_KEY)).toBeNull();
   });
+
+  it("sends the code form with post", () => {
+    render(<PayrollStepUpForm />);
+    const code = screen.getByLabelText<HTMLInputElement>("Authenticator code");
+    expect(code.form?.method).toBe("post");
+  });
 });

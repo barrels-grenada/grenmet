@@ -107,7 +107,8 @@ one's own too, because the history does not hold it.
 
 `PUT /org/settings` and `PATCH /org/found-items/{id}` take `seen` too: the settings, or the
 fields that are changed, as they were shown. Other values there now answer 409 and nothing is
-saved. `can_open_found_items` on a request says whether the reader may open its items: the
+saved, unless they are the ones being sent: the same save again after a lost answer succeeds.
+`can_open_found_items` on a request says whether the reader may open its items: the
 assistance and approver roles read requests, not found items.
 
 `POST /org/found-items` takes an `Idempotency-Key`. `unmatch` and `hand-over` take the

@@ -14,7 +14,9 @@ const ALL_KINDS = Object.keys(KINDS) as RequestKind[];
 export const tickOf = (kind: RequestKind) => `open_${kind}`;
 
 /** The settings as one line, to see whether somebody changed them meanwhile. */
-export function settingsPrint(settings: RequestSettingsPublic): string {
+export function settingsPrint(
+  settings: Omit<RequestSettingsPublic, "can_change">
+): string {
   const { airports, open_kinds, retention_days, teams } = settings;
   return JSON.stringify([
     [...open_kinds].sort(),

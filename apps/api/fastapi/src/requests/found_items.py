@@ -149,7 +149,11 @@ async def update(
     _require_held(item)
     changes = body.model_dump(exclude_unset=True, exclude={"seen"})
     shown = body.seen.model_dump(exclude_unset=True) if body.seen else {}
-    if any(shown[field] != getattr(item, field) for field in changes.keys() & shown):
+    # The new value is there already when the same edit is sent again after a lost answer.
+    if any(
+        getattr(item, field) not in (shown[field], changes[field])
+        for field in changes.keys() & shown
+    ):
         raise RequestConflictError("The item changed after it was read")
     for field, value in changes.items():
         setattr(item, field, value)

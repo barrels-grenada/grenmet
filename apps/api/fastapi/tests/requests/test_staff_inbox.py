@@ -739,6 +739,9 @@ async def test_of_two_saves_at_once_the_later_one_is_refused(
     now = (await async_client.get(url, headers=owner)).json()
     del now["can_change"]
     assert now in ({**seen, "open_kinds": []}, {**seen, "teams": ["Ramp"]})
+    # The one that was saved may come again: its answer can be lost on the way.
+    again = await async_client.put(url, headers=owner, json={**now, "seen": seen})
+    assert again.status_code == 200, again.text
     # The first save of an organisation has nothing stored to compare with.
     fresh = await open_desk(db_async, async_client, open_kinds=())
     headers = fresh.owner_headers
@@ -761,6 +764,8 @@ async def test_a_new_place_does_not_overwrite_one_that_was_not_seen(
         return await async_client.patch(url, headers=officer, json=body)
 
     shelf = {"storage_place": ITEM["storage_place"]}
+    assert (await move(storage_place="Safe", seen=shelf)).status_code == 200
+    # Sent again after a lost answer.
     assert (await move(storage_place="Safe", seen=shelf)).status_code == 200
     late = await move(storage_place="Desk", seen=shelf)
     assert late.status_code == 409

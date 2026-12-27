@@ -33,7 +33,8 @@ export async function saveSettings(
 ): Promise<ActionResult> {
   const result = await write(token, slug, SETTINGS_CONFLICT, async (orgId) => {
     const now = await read(token, orgId);
-    if (settingsPrint(now) !== shown) {
+    // The same save sent again after a lost answer finds what it wants to save.
+    if (![shown, settingsPrint(body)].includes(settingsPrint(now))) {
       return { kind: "conflict", message: SETTINGS_CONFLICT };
     }
     const { can_change: _can, ...seen } = now;

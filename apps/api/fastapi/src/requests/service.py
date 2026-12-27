@@ -128,8 +128,12 @@ async def update_settings(
         .execution_options(populate_existing=True)
     )
     assert row is not None
-    # Compared under the lock: of two saves at once, the later one is refused.
-    if body.seen is not None and _values(body.seen) != _values(row):
+    # Compared under the lock: of two different saves at once, the later one is refused.
+    # The same save sent again after a lost answer is not another one.
+    if body.seen is not None and _values(row) not in (
+        _values(body.seen),
+        _values(body),
+    ):
         raise RequestConflictError("The settings changed after they were read")
     row.open_kinds = sorted({kind.value for kind in body.open_kinds})
     row.airports = list(body.airports)

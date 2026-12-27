@@ -101,6 +101,16 @@ describe("the settings of the requests", () => {
     expect(orgRequest).toHaveBeenCalledTimes(1);
   });
 
+  it("takes the same save again when its first answer was lost", async () => {
+    await show(NOW);
+    const form = { ...posted(), teams: "Ramp" };
+    orgRequest.mockResolvedValue({ ...NOW, teams: ["Ramp"] });
+    expect(await save(form)).toMatchObject({ kind: "ok" });
+    expect(await save({ ...form, teams: "Gate" })).toMatchObject({
+      kind: "conflict",
+    });
+  });
+
   it("says so when a colleague saved in the same second", async () => {
     await show(NOW);
     const form = posted();

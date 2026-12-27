@@ -38,7 +38,6 @@ ALERT_AFTER = 2
 REPO = "barrels-grenada/grenmet"
 LOCAL_SURFACE = "http://127.0.0.1:8081/health/ready/"
 LOCAL_WIS2BOX = "http://127.0.0.1:8082/oapi/collections"
-SURFACE_LOCAL_HOST = "surface.barrels.gd"
 ELASTICSEARCH = "elasticsearch"
 ACCESS_DOMAIN = "staging.barrels.gd"
 
@@ -122,7 +121,7 @@ def build_targets(env):
             "surface-local",
             "http",
             LOCAL_SURFACE,
-            {"Host": SURFACE_LOCAL_HOST},
+            {},
             expect_surface,
         ),
         ("wis2box-local", "http", LOCAL_WIS2BOX, {}, expect_collections),

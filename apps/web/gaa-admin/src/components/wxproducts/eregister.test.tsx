@@ -590,6 +590,8 @@ const SAVED = {
   updated_at: "2026-11-08T12:01:00Z",
 };
 const ACCEPTED = { ...SAVED, state: "accepted" };
+const DRAFT_LABEL = "Draft · QC required";
+const APPROVED_LABEL = "Approved";
 const APPROVED_TEXT = /Approved\. Queued for WIS2/u;
 const ONE_NOTE = /1 note/u;
 const FIX_ERRORS = /Not approved: fix the errors/u;
@@ -657,6 +659,52 @@ it("saves and approves in one step when there are no notes", async () => {
     })
   );
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("labels the hour approved after approval, and a draft again after an edit", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  await openEntryForm();
+  expect(screen.getByText(DRAFT_LABEL)).toBeTruthy();
+
+  approve();
+
+  await screen.findByText(APPROVED_LABEL);
+  expect(screen.queryByText(DRAFT_LABEL)).toBeNull();
+
+  editAirTemperature();
+
+  expect(screen.getByText(DRAFT_LABEL)).toBeTruthy();
+  expect(screen.queryByText(APPROVED_LABEL)).toBeNull();
+});
+
+it("no longer labels the hour approved when new station amounts change its pressures", async () => {
+  const amounts = {
+    qfe_offset_hpa: 0.3,
+    qnh_offset_hpa: 0.1,
+    sea_level_offset_hpa: 1,
+    station_id: "78958",
+    total_correction_hpa: 0,
+  };
+  mocks.settings.mockResolvedValue({ data: amounts });
+  mocks.putSettings.mockResolvedValue({
+    data: { ...amounts, qfe_offset_hpa: 0.4 },
+  });
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  await openEntryForm();
+  const qfe = () => screen.getByLabelText<HTMLInputElement>("QFE amount (hPa)");
+  await waitFor(() => expect(qfe().value).toBe("0.3"));
+  approve();
+  await screen.findByText(APPROVED_LABEL);
+
+  fireEvent.change(qfe(), { target: { value: "0.4" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+  await screen.findByText(DRAFT_LABEL);
+  expect(screen.queryByText(APPROVED_LABEL)).toBeNull();
 });
 
 it("says so when approved but a send could not be queued", async () => {
@@ -1412,6 +1460,7 @@ it("an edit after an unclear accept that the register approved says the earlier 
   approve();
 
   await waitFor(() => expect(screen.getByText(EARLIER_APPROVED)).toBeTruthy());
+  expect(screen.getByText(DRAFT_LABEL)).toBeTruthy();
   expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(mocks.correct).not.toHaveBeenCalled();

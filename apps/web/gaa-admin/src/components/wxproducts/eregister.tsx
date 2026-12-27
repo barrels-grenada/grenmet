@@ -375,6 +375,9 @@ export function ERegister() {
   const [approvalStatus, setApprovalStatus] =
     useState<ApprovalController["status"]>("idle");
   const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
+  // What the screen showed when it was announced approved: the values, and the
+  // station amounts that the pressures are worked out from.
+  const [approvedShown, setApprovedShown] = useState<string | null>(null);
   const [approvalNotes, setApprovalNotes] = useState(0);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   // True for the whole of an approval run (the lock), whatever message it shows.
@@ -384,6 +387,7 @@ export function ERegister() {
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
   const [sending, setSendingState] = useState<SendingState>("loading");
+  const shownKey = JSON.stringify([formKey, stationSettings]);
   // New amounts change what the checks say: an open confirmation is stale.
   const settingsSeen = useRef(stationSettings);
   useEffect(() => {
@@ -730,8 +734,7 @@ export function ERegister() {
           markKept();
           return { kind: "approved", id: settled.id };
         }
-        setApprovalStatus("approved");
-        setApprovalMessage(EARLIER_APPROVED_MESSAGE);
+        announceEarlierApproved();
         setSaveState("idle");
         return null;
       }
@@ -964,6 +967,13 @@ export function ERegister() {
     setLiveObservations((current) => withEntry(current, approved));
   }
 
+  // An earlier version is approved; the values shown are not saved.
+  function announceEarlierApproved() {
+    setApprovedShown(null);
+    setApprovalStatus("approved");
+    setApprovalMessage(EARLIER_APPROVED_MESSAGE);
+  }
+
   // What the register now says about the approved observation's sends. The
   // accept call succeeds even when a send could not be queued.
   async function announceApproved(id: string) {
@@ -973,6 +983,7 @@ export function ERegister() {
     } catch {
       history = null;
     }
+    setApprovedShown(shownKey);
     setApprovalStatus("approved");
     const failure = history ? failedReason(history) : null;
     if (failure) {
@@ -1037,8 +1048,7 @@ export function ERegister() {
           markKept();
           await announceApproved(settled.id);
         } else {
-          setApprovalStatus("approved");
-          setApprovalMessage(EARLIER_APPROVED_MESSAGE);
+          announceEarlierApproved();
         }
         return;
       }
@@ -1206,6 +1216,7 @@ export function ERegister() {
     message: approvalMessage,
     start: startApproval,
     status: approvalStatus,
+    valuesApproved: approvalStatus === "approved" && approvedShown === shownKey,
     warningCount: approvalNotes,
   };
 

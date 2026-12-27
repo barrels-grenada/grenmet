@@ -1,8 +1,11 @@
 # Ops on Cloudflare Workers: runbook
 
-**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). The production Worker `ops-web` exists since 22 December 2026, with no public address yet; go-live is planned for Mon 28 Dec 2026 (section below). No Docker service exists for ops.  
-**Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-22  
+**Status:** The 22 December record shows `ops.staging.barrels.gd` attached to `ops-web-staging` behind Cloudflare Access. The v1.29.0 production Worker deploy passed on 25 December UTC. Public go-live awaits the prerequisites below.
+
+**Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)
+
+**Last updated:** 2026-12-26
+
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -83,22 +86,20 @@ put them in a file, a chat or a shell history line.
    attach `ops.barrels.gd` to `ops-web` the same way. Keep the Docker service
    (none yet) out of this until a later slice decides.
 
-## Production go-live (planned Mon 28 Dec 2026, #4265)
+## Production go-live (#4265)
 
-Why `ops.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
-"Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
-does not exempt the host. The production Worker `ops-web` exists since 22 December
-2026 but has no public address yet. `dev`, `main` and
-the release tag `v1.28.1` list `hr` and `ops` in the allowlist in
-`scripts/production/cloudflare-hosts.json` (commit 2b117c1fd; `v1.28.0` does not).
-The go-live release is the first release after `v1.28.1` at the earliest: it must
-contain their production deploy jobs. The rule is applied from that release's tag
-(step 6).
+The 23 December decision defers the public launch. Complete the #2653 API connection repair, verify signed-in access on staging and obtain the owner's approval of the exact release. [Go-live decision](https://github.com/barrels-grenada/grenmet/issues/4265#issuecomment-7986601215)
+
+On 22 December, `ops.barrels.gd` redirected to the homepage under the zone's
+"Unbuilt and unknown hosts to the Barrels homepage" rule. The production Worker
+deploy for `v1.29.0` passed on 25 December UTC. Public hostname acceptance follows the
+checklist below. Use the approved release tag for the redirect rule in step 6.
+[Production Worker deploy](https://github.com/barrels-grenada/grenmet/actions/runs/51705313365/job/159837430222)
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
 `ops-on-workers.md` carry the same order). Nothing here is run by an agent.
 
-0. **Pre-flight, no changes (hr and ops staging on 22 Dec, rest any time before).**
+0. **Pre-flight after the #2653 API connection repair.**
    - Signed-in pass on `hr.staging.barrels.gd` and `ops.staging.barrels.gd` while
      `pnpm exec wrangler tail --env staging` runs in both `apps/web/hr` and `apps/web/ops` (one terminal each). Purpose: prove the
      Worker-to-API origin gate (Traefik's `X-Barrels-Origin` check,
@@ -130,7 +131,7 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in
      `production`; confirm the API container has them (`render-env.py` writes them).
-   - Release contents (checked 22 Dec): `v1.28.1` has `hr` and `ops` in
+   - In the approved release, check for `hr` and `ops` in
      `scripts/production/cloudflare-hosts.json`, `deploy-hr-workers.yml`,
      `deploy-ops-workers.yml`, and `HR_APP_URL`, `OPS_APP_URL` and both hosts in
      `AUTH_ALLOWED_RETURN_HOSTS` in `infra/docker/docker-compose.deploy.yml`.

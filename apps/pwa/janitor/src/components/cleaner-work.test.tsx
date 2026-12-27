@@ -578,6 +578,70 @@ describe("Today tab", () => {
     ).toBeInTheDocument();
   });
 
+  describe("time changes while Today stays open", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      cleanup();
+      vi.useRealTimers();
+    });
+
+    it("opens and closes the clock-in button at the existing shift boundaries", async () => {
+      vi.setSystemTime(new Date("2026-12-10T09:44:59Z"));
+      const fetch = routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+      });
+      await act(async () => {
+        render(<CleanerWork session={session()} />);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const button = { name: "Clock in, Morning" };
+      expect(screen.getByText(RE_MORNING)).toBeInTheDocument();
+      expect(screen.queryByRole("button", button)).toBeNull();
+
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.getByRole("button", button)).toBeEnabled();
+
+      const untilClose = Date.parse("2026-12-10T18:30:00Z") - Date.now();
+      await act(async () => vi.advanceTimersByTimeAsync(untilClose));
+      expect(screen.getByRole("button", button)).toBeEnabled();
+      await act(async () => vi.advanceTimersByTimeAsync(1));
+      expect(screen.queryByRole("button", button)).toBeNull();
+      expect(countCalls(fetch, SHIFTS)).toBe(1);
+    });
+
+    it("points to a finished area's next round once its due time arrives", async () => {
+      vi.setSystemTime(new Date("2026-12-10T15:59:59Z"));
+      const [washroom, lobby] = shift.areas;
+      const fetch = routeFetch({
+        [SHIFTS]: () =>
+          json(200, [
+            {
+              ...shift,
+              areas: [
+                { ...washroom, dueAt: "2026-12-10T16:00:00Z" },
+                { ...lobby, dueAt: "2026-12-10T16:15:00Z" },
+              ],
+            },
+          ]),
+        [VISITS]: () => json(200, [visit("2026-12-10T10:05:00Z")]),
+      });
+      await act(async () => {
+        render(<CleanerWork session={session()} />);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText("Go here next").parentElement).toHaveTextContent(
+        "Lobby"
+      );
+
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.getByText("Go here again").parentElement).toHaveTextContent(
+        "Washroom 1"
+      );
+      expect(countCalls(fetch, SHIFTS)).toBe(1);
+    });
+  });
+
   describe("clock-in", () => {
     const CLOCK_KEY = `${CLOCK}${SHIFT_ID}/clock-in`;
     const clockIn = (duplicate: boolean) => ({

@@ -150,8 +150,13 @@ def connecting_address(request: Request) -> str:
 def request_ip(request: Request) -> str | None:
     """The address to record on a sign-in session, or None without a client.
 
-    Behind Cloudflare's proxy ``request.client`` is a Cloudflare edge; this is
-    the visitor (``connecting_ip``, unmasked)."""
+    The visitor that a trusted web host names, unmasked: a web app on Cloudflare
+    Workers connects from an address of Cloudflare, on every sign-in and token
+    exchange. Without a valid pair, ``connecting_ip``. For the record and the
+    new sign-in alert only: no limit, lock or access decision reads it."""
+    ip = _trusted_visitor_ip(request, allow_auth=True)
+    if ip is not None:
+        return str(ip)
     return connecting_ip(request) if request.client else None
 
 

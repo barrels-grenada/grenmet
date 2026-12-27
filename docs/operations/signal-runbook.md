@@ -16,10 +16,10 @@ CMS yet), a newsletter sign-up form that posts from the browser to FastAPI
 
 ## Where it runs
 
-Until the cutover: DigitalOcean stack, production `signal.barrels.gd`, staging
-`signal.staging.barrels.gd`, local port 3004, service `web-signal` (the same `out/` served
-by `serve-out.mjs`). After: Cloudflare Pages project `barrels-signal`; the container stays
-one release behind the `rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.md).
+Cloudflare Pages: production `signal.barrels.gd` (project `barrels-signal`, since 27 Dec 2026),
+staging `signal.staging.barrels.gd` (`barrels-signal-staging`), local port 3004. The
+DigitalOcean service `web-signal` (the same `out/` served by `serve-out.mjs`) stays one release
+behind the `rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.md).
 
 ## Health check
 
@@ -42,10 +42,12 @@ one release behind the `rollback` compose profile. Steps: [pages-cutover.md](pag
 
 ## Roll back
 
-While the `rollback` profile is on, Pages rollback is switching the `signal` DNS record back
-to the container ([pages-cutover.md](pages-cutover.md)). Application rollback is a redeploy of the previous release's images, by digest, through
-the **Deploy** workflow; follow [release runbook, rollback and redeploy](release-runbook.md#rollback--redeploy).
-It never undoes database migrations (see the same section). Tell the owner before and after:
+Pages serves this site. For a bad page, open the `barrels-signal` project in Cloudflare, Deployments,
+"Rollback to this deployment". If Pages itself is the problem and the `rollback` profile is on,
+delete the `signal` `CNAME`: the container answers again ([pages-cutover.md](pages-cutover.md#rollback)).
+A redeploy of the previous release's images through the **Deploy** workflow
+([release runbook](release-runbook.md#rollback--redeploy)) changes the API and the container, not
+the site on Pages. It never undoes database migrations (see the same section). Tell the owner before and after:
 production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).
 

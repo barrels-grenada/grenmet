@@ -16,10 +16,10 @@ export (ADR-0073, #2658); no sign-in and no database of its own.
 
 ## Where it runs
 
-Until the cutover: DigitalOcean stack, production `mbia.barrels.gd`, staging
-`mbia.staging.barrels.gd`, local port 3005, service `web-mbia` (the same `out/` served by
-`serve-out.mjs`). After: Cloudflare Pages project `barrels-mbia`; the container stays one
-release behind the `rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.md).
+Cloudflare Pages: production `mbia.barrels.gd` (project `barrels-mbia`, since 27 Dec 2026),
+staging `mbia.staging.barrels.gd` (`barrels-mbia-staging`), local port 3005. The DigitalOcean
+service `web-mbia` (the same `out/` served by `serve-out.mjs`) stays one release behind the
+`rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.md).
 
 ## Health check
 
@@ -44,9 +44,11 @@ The catalogue health path for external probes is `/` (`packages/ui/src/lib/servi
 
 ## Roll back
 
-While the `rollback` profile is on, Pages rollback is switching the `mbia` DNS record back to the
-container ([pages-cutover.md](pages-cutover.md)). Application rollback is a redeploy of the previous release's images, by digest, through
-the **Deploy** workflow; follow [release runbook, rollback and redeploy](release-runbook.md#rollback--redeploy).
-It never undoes database migrations (see the same section). Tell the owner before and after:
+Pages serves this site. For a bad page, open the `barrels-mbia` project in Cloudflare, Deployments,
+"Rollback to this deployment". If Pages itself is the problem and the `rollback` profile is on,
+delete the `mbia` `CNAME`: the container answers again ([pages-cutover.md](pages-cutover.md#rollback)).
+A redeploy of the previous release's images through the **Deploy** workflow
+([release runbook](release-runbook.md#rollback--redeploy)) changes the API and the container, not
+the site on Pages. It never undoes database migrations (see the same section). Tell the owner before and after:
 production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).

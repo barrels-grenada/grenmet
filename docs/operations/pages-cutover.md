@@ -10,9 +10,11 @@ Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are stat
 the Cloudflare dashboard and DNS steps below are the owner's.
 
 **State, 27 Dec 2026:** the three staging projects exist, build `staging`, and serve
-`docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access. The three
-production projects do not exist; `docs`, `signal` and `mbia.barrels.gd` are still served by
-the droplet. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
+`docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access.
+`signal.barrels.gd` and `mbia.barrels.gd` moved to `barrels-signal` and `barrels-mbia` that
+morning, on v1.30.0; before, the `*.barrels.gd` wildcard served them, so their way back is to
+delete the `CNAME`. `docs.barrels.gd` is still served by the droplet, and `barrels-docs` does
+not exist. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
 `SKIP_DEPENDENCY_INSTALL`: without `NEXT_PUBLIC_TURNSTILE_SITE_KEY` their forms send no bot
 check token, so the API refuses them wherever its check is on, and without the Sentry
 variables they report no errors.
@@ -22,6 +24,11 @@ with the container's own server: all 906 addresses in the three exports give the
 or a redirect to it, the three forms post to `https://api.barrels.gd` from the site's own origin with a bot check
 token, and the pages log no script or policy error. The API and the bot check were stand-ins,
 so step 3 below still sends one real message per form.
+
+Checked on the two live sites after the switch: every sitemap address, `/robots.txt`,
+`/sitemap.xml` and an unknown address give the same status and title as the container did, the
+headers come from Pages, and the bot check loads on both forms. Not done yet: one real newsletter
+sign-up and one real contact message.
 
 ## Staging projects
 
@@ -132,7 +139,10 @@ can go first.
    customers, so it can differ from the project name. Then, in this order: add the custom domain to the Pages
    project, and point the host at Pages with a proxied `CNAME` to that address. The
    dashboard does both in one step; the API adds only the domain. A `CNAME` made before the
-   domain is on the project answers 522. The edge allowlist already admits the three hosts.
+   domain is on the project answers 522. Through the API, ask Pages to check the domain again right
+   after the `CNAME` (one `PATCH` on the project's domain): it checks before the record exists and
+   then waits, and Signal answered 522 for about a minute. Send it once; a repeat can report
+   `error` for a moment while the site is fine. The edge allowlist already admits the three hosts.
    Keep the Traefik host rule: the container is the way back.
 3. Wait until the domain reads "Active", then check the live host: the home page and one inner
    page, `/robots.txt`, `/sitemap.xml`, one real form message (Docs: "Was this page helpful?";

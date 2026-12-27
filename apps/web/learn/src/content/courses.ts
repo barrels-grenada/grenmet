@@ -45,6 +45,8 @@ export const itLab: Course = {
   summary:
     "Nine short lessons, from choosing a computer to writing Python, for students getting ready for CSEC Information Technology.",
   lead: "Learn the idea, watch it solve a real problem, then try it yourself.",
+  notice:
+    "This is a first version. A teacher has not checked these lessons yet.",
   words: {
     unit: "Lesson",
     example: "Worked example",

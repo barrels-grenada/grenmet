@@ -18,6 +18,11 @@ export function CoursePage({ course }: { course: Course }) {
         <p className="text-muted-foreground mt-4 text-lg text-pretty">
           {course.lead}
         </p>
+        {course.notice ? (
+          <p className="bg-muted mt-6 rounded-xl p-4 text-sm">
+            {course.notice}
+          </p>
+        ) : null}
         <div className="mt-6">
           <CourseStart
             steps={course.lessons.map((lesson) => ({

@@ -38,6 +38,8 @@ export interface Course {
   readonly lead: string;
   readonly lessons: readonly Lesson[];
   readonly name: string;
+  /** Said under the course title, such as that a teacher has not read it yet. */
+  readonly notice?: string;
   readonly subject: string;
   readonly summary: string;
   readonly words: {

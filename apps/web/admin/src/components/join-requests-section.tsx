@@ -127,11 +127,7 @@ function Answers({ request }: { request: JoinRequestAdminPublic }) {
         action={answerJoinRequestAction}
         cancelLabel="Not now"
         confirmLabel="Decline"
-        description={
-          organisation
-            ? `${who} gets an email that ${organisation.name} did not accept the request.`
-            : `The request from ${who} is closed. They see “Not accepted” in their account and get no email.`
-        }
+        description={`${who} gets an email that the request was not accepted. It names no organisation.`}
         fields={{ request_id: request.id, answer: "decline" }}
         title={`Decline ${who}?`}
         triggerAriaLabel={`Decline ${who}`}

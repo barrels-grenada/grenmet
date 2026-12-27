@@ -1,6 +1,8 @@
-"""The two emails about a request to join, as cards (``src.email_layout``). Pure."""
+"""The emails about a request to join, as cards (``src.email_layout``). Pure."""
 
 from src import email_layout as layout
+
+_FOOTER = "You are getting this email because you asked to join an organisation."
 
 
 def asked(
@@ -26,24 +28,32 @@ def asked(
     return layout.with_subject(subject, card)
 
 
-def answered(*, organisation: str, accepted: bool, url: str) -> layout.EmailCard:
-    """To the person who asked."""
-    subject = (
-        f"You are now part of {organisation}"
-        if accepted
-        else f"{organisation} did not accept your request"
-    )
+def accepted(*, organisation: str, url: str) -> layout.EmailCard:
+    """To the person who asked: they are a member now."""
+    subject = f"You are now part of {organisation}"
     card = layout.EmailCard(
         title=subject,
         paragraphs=(
-            (
-                "You can open what the organisation shares with its members. If an "
-                "app still says no, ask your administrator to switch it on for you."
-            )
-            if accepted
-            else "If you think this is a mistake, speak to the organisation directly.",
+            "You can open what the organisation shares with its members. If an app "
+            "still says no, ask your administrator to switch it on for you.",
         ),
-        primary=layout.Action("Open your organisations", url) if accepted else None,
-        footer="You are getting this email because you asked to join an organisation.",
+        primary=layout.Action("Open your organisations", url),
+        footer=_FOOTER,
+    )
+    return layout.with_subject(subject, card)
+
+
+def declined(*, asked_for: str) -> layout.EmailCard:
+    """To the person who asked. It repeats their own words and names no organisation:
+    a "no" must not tell a stranger that the organisation exists."""
+    subject = "Your request to join was not accepted"
+    card = layout.EmailCard(
+        title=subject,
+        paragraphs=(
+            "If you think this is a mistake, check the name with the organisation, or "
+            "ask it for its code.",
+        ),
+        rows=(layout.Row("You asked for", asked_for),),
+        footer=_FOOTER,
     )
     return layout.with_subject(subject, card)

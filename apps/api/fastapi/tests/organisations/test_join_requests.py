@@ -23,6 +23,7 @@ from src.organisations.models import (
     MembershipStatus,
     OrganisationStatus,
 )
+from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.auth.test_account_app_session import _direct_token
 from tests.factories import make_user
@@ -206,6 +207,80 @@ async def test_asking_again_after_a_no_sends_no_second_email(
     await db_async.commit()
     await _ask(async_client, guest, "Quiet Co")
     assert len(await _mails(db_async, owner)) == 2
+
+
+async def test_a_no_never_says_whether_the_organisation_exists(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    """The code of a real organisation and a made-up name get the same "no", in the
+    person's own words, and one "no" leaves their other guesses as they were."""
+    admin = await _mfa_superuser(db_async)
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    org = await make_org(
+        db_async, "Hidden Name Limited", members=((owner, MembershipRole.OWNER),)
+    )
+    org.slug = "hnl"
+    await db_async.commit()
+    code = (await _ask(async_client, guest, org.slug)).json()["id"]
+    await _ask(async_client, guest, "Hidden Name Limited")
+    lost = (await _ask(async_client, guest, "made-up")).json()["id"]
+    assert (await _decide(async_client, owner, org.id, code, False)).status_code == 204
+    refused = await async_client.post(
+        f"{ADMIN}/{lost}/decision",
+        json={"accept": False},
+        headers=admin.__dict__["mfa_headers"],
+    )
+    assert refused.status_code == 204
+
+    real, made_up = await _mails(db_async, guest)
+    assert real.subject == made_up.subject
+    assert "Hidden Name" not in str(real.props)
+    assert str(real.props).replace(org.slug, "made-up") == str(made_up.props)
+    mine = (await async_client.get(MINE, headers=headers_for(guest))).json()
+    assert {m["asked_for"]: m["status"] for m in mine} == {
+        org.slug: "declined",
+        "Hidden Name Limited": "pending",
+        "made-up": "declined",
+    }
+
+
+async def test_many_accounts_cannot_flood_one_organisation(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(join_requests, "MAX_MAILS_A_DAY", 2)
+    owner = await make_user(db_async)
+    org = await make_org(db_async, "Busy Co", members=((owner, MembershipRole.OWNER),))
+    for _ in range(3):
+        guest = await make_user(db_async)
+        assert (await _ask(async_client, guest, "Busy Co")).status_code == 200
+    assert len(await _mails(db_async, owner)) == 2
+    # The third one is not lost: it waits in the list.
+    rows = (await async_client.get(ORG, headers=headers_for(owner, org.id))).json()
+    assert len(rows) == 3
+    await db_async.execute(
+        update(JoinRequest)
+        .where(JoinRequest.organisation_id == org.id)
+        .values(created_at=utc_now() - timedelta(days=2))
+    )
+    await db_async.commit()
+    await _ask(async_client, await make_user(db_async), "Busy Co")
+    assert len(await _mails(db_async, owner)) == 3
+
+
+async def test_guessing_names_stops_after_ten_an_hour(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(limiter, "enabled", True)
+    guest = await make_user(db_async)
+    await make_org(db_async, "Guess Me")
+    names = ["Guess Me", *(f"Guess {n}" for n in range(10))]
+    codes = [(await _ask(async_client, guest, name)).status_code for name in names]
+    # Five open requests are the first limit; a found name counts like any other.
+    assert codes == [200] * 5 + [409] * 5 + [429]
 
 
 async def test_a_member_may_ask_for_an_app_only(

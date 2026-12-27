@@ -3,7 +3,12 @@
 What this module promises:
 
 - **No list and no hint.** The person types a name or a code. The answer is the same
-  whether an organisation was found or not, and so is their own list.
+  whether an organisation was found or not, and so is their own list. A "no" repeats their words
+  and never the organisation's name, because a name that matched nothing can get a
+  "no" too.
+- **No flood.** Limits per account do not stop many accounts, so the people of one
+  organisation get at most ``MAX_MAILS_A_DAY`` of these emails a day. Later requests
+  wait in the list without an email.
 - **Asking gives nothing.** Only accepting makes a membership, always as a plain
   member. App access and roles are still given one by one afterwards.
 - **The address is real.** Only an account with a verified email may ask, because the
@@ -64,6 +69,8 @@ RECORD_TYPE = "organisation_join_request"
 MAX_OPEN = 5
 #: Asking the same organisation again within this time sends its people no second email.
 QUIET_FOR = timedelta(days=7)
+#: Emails about new requests to one organisation in 24 hours, whoever asks.
+MAX_MAILS_A_DAY = 10
 #: Answered and forgotten requests are deleted after this time.
 KEEP_FOR = timedelta(days=90)
 MAX_RECIPIENTS = 20
@@ -163,7 +170,10 @@ def _account_url(path: str) -> str:
 
 
 def _send(
-    session: AsyncSession, to: User, card: email_layout.EmailCard, organisation_id: str
+    session: AsyncSession,
+    to: User,
+    card: email_layout.EmailCard,
+    organisation_id: str | None,
 ) -> None:
     notification_service.enqueue_email(
         session=session,
@@ -192,6 +202,24 @@ async def _tell_the_people_who_answer(
     )
     for person in await _who_answers(session, organisation.id):
         _send(session, person, card, organisation.id)
+
+
+async def _may_send(
+    session: AsyncSession, user: User, organisation: PlatformOrganisation
+) -> bool:
+    """Whether a new request may send an email: not when this person asked lately, and
+    not when many people asked today. Counted before the new request is added."""
+    now = utc_now()
+    asked = select(func.count()).where(JoinRequest.organisation_id == organisation.id)
+    lately = await session.scalar(
+        asked.where(
+            JoinRequest.user_id == user.id, JoinRequest.created_at > now - QUIET_FOR
+        )
+    )
+    today = await session.scalar(
+        asked.where(JoinRequest.created_at > now - timedelta(days=1))
+    )
+    return not lately and (today or 0) < MAX_MAILS_A_DAY
 
 
 async def ask(
@@ -226,15 +254,7 @@ async def ask(
     # A member may still ask for an app they cannot open.
     if match and app_key is None and await _is_member(session, match.id, user.id):
         raise AlreadyMemberError()
-    told_lately = match is not None and await session.scalar(
-        select(JoinRequest.id)
-        .where(
-            JoinRequest.user_id == user.id,
-            JoinRequest.organisation_id == match.id,
-            JoinRequest.created_at > now - QUIET_FOR,
-        )
-        .limit(1)
-    )
+    send = match is not None and await _may_send(session, user, match)
     request = JoinRequest(
         id=new_join_request_id(),
         user_id=user.id,
@@ -244,7 +264,7 @@ async def ask(
         status=_PENDING,
     )
     session.add(request)
-    if match and not told_lately:
+    if match and send:
         await _tell_the_people_who_answer(session, user, match, app_key)
     await session.flush()
     logger.info("organisation join requested", extra={"user_id": str(user.id)})
@@ -340,7 +360,8 @@ async def _close(
     move: transitions.JoinRequestMove,
 ) -> JoinRequest:
     """Lock the request and answer it. Accepting also closes the person's other open
-    requests to the same organisation, asked in other words or for the same app."""
+    requests to the same organisation for the same app, asked in other words. A "no"
+    closes one only: two closing together would show that both names are real."""
     request = await session.scalar(
         select(JoinRequest)
         .where(JoinRequest.id == request_id)
@@ -350,7 +371,7 @@ async def _close(
     if request is None:
         raise JoinRequestNotFoundError()
     answered = [request]
-    if request.organisation_id is not None:
+    if move == "accept" and request.organisation_id is not None:
         same = await session.scalars(
             select(JoinRequest)
             .where(
@@ -390,19 +411,19 @@ async def _close(
     return request
 
 
-async def _tell_the_person(
-    session: AsyncSession, user: User, organisation: PlatformOrganisation, accept: bool
+def _say_yes(
+    session: AsyncSession, user: User, organisation: PlatformOrganisation
 ) -> None:
-    _send(
-        session,
-        user,
-        join_emails.answered(
-            organisation=organisation.name,
-            accepted=accept,
-            url=_account_url("/organisations"),
-        ),
-        organisation.id,
+    card = join_emails.accepted(
+        organisation=organisation.name, url=_account_url("/organisations")
     )
+    _send(session, user, card, organisation.id)
+
+
+def _say_no(session: AsyncSession, user: User, request: JoinRequest) -> None:
+    """The same email whether the words matched an organisation or not."""
+    card = join_emails.declined(asked_for=request.asked_for)
+    _send(session, user, card, request.organisation_id)
 
 
 async def _add_member(session: AsyncSession, context: OrgContext, user: User) -> None:
@@ -447,10 +468,14 @@ async def decide(
     user = await grants.lock_user(session, user_id)
     await grants.lock_roster(session, context.organisation_id)
     await members.reread_actor(session, context.organisation_id, context.membership.id)
-    await _close(session, request_id, context.user, "accept" if accept else "decline")
+    request = await _close(
+        session, request_id, context.user, "accept" if accept else "decline"
+    )
     if accept:
         await _add_member(session, context, user)
-    await _tell_the_person(session, user, context.organisation, accept)
+        _say_yes(session, user, context.organisation)
+    else:
+        _say_no(session, user, request)
 
 
 async def admin_decide(
@@ -462,7 +487,8 @@ async def admin_decide(
     if organisation_id is None:
         if accept:
             raise JoinRequestUnmatchedError()
-        await _close(session, request_id, actor, "decline")
+        asker = await grants.lock_user(session, user_id)
+        _say_no(session, asker, await _close(session, request_id, actor, "decline"))
         return
     organisation = await session.get(PlatformOrganisation, organisation_id)
     if organisation is None:  # pragma: no cover - the foreign key guarantees it
@@ -481,8 +507,13 @@ async def admin_decide(
                 role=MembershipRole.MEMBER,
                 reason=ACCEPT_REASON,
             )
-    await _close(session, request_id, actor, "accept" if accept else "decline")
-    await _tell_the_person(session, user, organisation, accept)
+    request = await _close(
+        session, request_id, actor, "accept" if accept else "decline"
+    )
+    if accept:
+        _say_yes(session, user, organisation)
+    else:
+        _say_no(session, user, request)
 
 
 async def erase_for(session: AsyncSession, *, user_id: uuid.UUID) -> None:

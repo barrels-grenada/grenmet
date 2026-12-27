@@ -18,6 +18,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { clean } from "./land.mjs";
+import { FACTORY_LOGIN } from "./land-ready-checks.mjs";
 import {
   checkCi,
   loadPull,
@@ -29,7 +30,6 @@ import {
 import { reviewHold } from "./review-worker.mjs";
 
 const REVIEWERS = ["code-reviewer", "security-reviewer"];
-const FACTORY_LOGIN = "barrels-factory[bot]";
 const HOUR_MS = 3_600_000;
 const TITLE_LIMIT = 60;
 

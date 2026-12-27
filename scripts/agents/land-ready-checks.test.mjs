@@ -129,6 +129,34 @@ test("strangers and bots do not hold a PR, an unfinished Codex run neither", () 
   );
 });
 
+test("a refusal that the factory's App posted counts, its other words do not", () => {
+  const app = {
+    author_association: "NONE",
+    user: { login: "barrels-factory[bot]", type: "Bot" },
+  };
+  const post = (body, extra = app) =>
+    remark([...BOTH, comment("02", body, extra)]);
+  assert.ok(post(codex("changes_requested")).includes("Codex"));
+  assert.equal(post(codex("approve")), "");
+  assert.equal(post("Landed."), "");
+  const stranger = { user: { login: "other[bot]", type: "Bot" } };
+  assert.equal(post(codex("changes_requested"), { ...app, ...stranger }), "");
+});
+
+test("two reviews in one comment, or a copied objection, wait", () => {
+  const blocked = review("code-reviewer", "blocking findings");
+  const both = comment("03", `${blocked}\n\n${SECURITY}`);
+  assert.ok(remark([...BOTH, both]).includes("code-reviewer"));
+  const copy = blocked.replaceAll(/^/gmu, "> ");
+  assert.ok(remark([...BOTH, comment("03", copy)]).includes("not clean"));
+});
+
+test("an old comment that was edited after the reviews waits", () => {
+  const edited = { updated_at: "2026-12-27T10:05:00Z" };
+  const old = comment("00", "Wait, this is broken", edited);
+  assert.ok(remark([old, ...BOTH]).includes("#00"));
+});
+
 test("Codex or a cross-family review that is not clean waits", () => {
   const refused = comment("02", codex("changes_requested"));
   assert.ok(remark([...BOTH, refused]).includes("Codex"));

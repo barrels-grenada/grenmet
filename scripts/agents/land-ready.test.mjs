@@ -401,6 +401,23 @@ test("auto-merge that an earlier run left behind is taken back", () => {
       sweep(["--apply"], [held], { ...mine, ...deps }).asked.at(-1),
       flags
     );
+  // With a memory that cannot be read, who armed it tells whose it is.
+  const broken = { reports: armed, state: { broken: "no JSON" } };
+  for (const [login, disarmed] of [
+    ["app/barrels-factory", true],
+    ["barrels-factory[bot]", true],
+    ["lead", false],
+  ])
+    for (const hold of [() => null, () => "its memory cannot be read"]) {
+      const autoMergeRequest = { enabledBy: { login } };
+      const { asked } = sweep(["--apply"], [pull(1, { autoMergeRequest })], {
+        ...broken,
+        hold,
+        pause: () => undefined,
+      });
+      const merges = asked.filter((args) => args.includes("--merge"));
+      assert.equal(merges.length, disarmed ? 1 : 0, login);
+    }
   for (const [argv, deps] of [
     [[], mine],
     [["--apply"], { reports: armed }],

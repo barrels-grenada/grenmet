@@ -66,7 +66,10 @@ import {
 import { reviewHold } from "./review-worker.mjs";
 
 const MAX_QUEUED = 6;
-const LIST_LIMIT = 100;
+// More than ever stay open: an armed PR behind the limit would not be seen.
+const LIST_LIMIT = 1000;
+// GitHub shows an App as "app/name" or "name[bot]", by the way it is asked.
+const FACTORY_APP = /^(?:app\/)?barrels-factory(?:\[bot\])?$/u;
 const REASON_LIMIT = 300;
 const TITLE_LIMIT = 60;
 const NUMBER = /^[1-9]\d*$/u;
@@ -82,7 +85,7 @@ const THREADS_QUERY =
 const QUEUE_QUERY =
   'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){mergeQueue(branch:"dev"){entries(first:100){totalCount nodes{pullRequest{number}}}}}}';
 const LIST_FIELDS =
-  "number,title,isDraft,isCrossRepository,labels,body,headRefOid";
+  "number,title,isDraft,isCrossRepository,labels,body,headRefOid,autoMergeRequest";
 
 export function parseArgs(argv) {
   const options = { apply: false, max: MAX_QUEUED };
@@ -221,6 +224,11 @@ function readerProblem(pr, asked, loaded, deps) {
 
 const hasGenerated = (data) => filePaths(data.files).some(isGeneratedPath);
 
+/** True for a PR that this tool queued, or that its App armed (without memory). */
+const isMine = (pr, deps) =>
+  deps.state.queued[pr.number] !== undefined ||
+  FACTORY_APP.test(pr.autoMergeRequest?.enabledBy?.login ?? "");
+
 /** Lets land.mjs turn auto-merge off; it may not merge if that changed. */
 function disarm(pr, deps) {
   const never = () => "only auto-merge was to be turned off";
@@ -234,7 +242,7 @@ function look(pr, queue, deps) {
     return { state: "queued", why: "in the merge queue" };
   const aside = setAside(pr, deps.now());
   // A PR that this tool queued before may still be armed, whatever holds it now.
-  const mine = deps.apply && deps.state.queued[pr.number];
+  const mine = deps.apply && isMine(pr, deps);
   if (aside && !mine) return { state: "waits", why: aside };
   const asked = JSON.parse(askLand(pr, ["--gate", "--json"], deps));
   // Merged, queued or armed meanwhile: land.mjs then prints that line alone.
@@ -336,7 +344,7 @@ function enqueue(entry, max, deps) {
 
 /** A pause queues nothing, but auto-merge that this tool left armed goes off. */
 function takeBack(deps) {
-  const mine = listPulls(deps.gh).filter((pr) => deps.state.queued[pr.number]);
+  const mine = listPulls(deps.gh).filter((pr) => isMine(pr, deps));
   if (mine.length === 0) return;
   const queue = deps.queue(deps.gh);
   for (const pr of mine) {

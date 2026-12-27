@@ -11,6 +11,7 @@ import {
   filePaths,
   memberRecords,
   parseRecord,
+  recordsIn,
   trusted,
 } from "./review-gate.mjs";
 
@@ -23,6 +24,7 @@ const RELATIVE_IMPORT = /\bfrom\s+"(\.{1,2}\/[^"]+)"/gu;
 const CODEX_COMMENT =
   /^\*\*Codex read-only review \(fresh context\)\*\* at `([0-9a-f]{40})`/u;
 const CODEX_REFUSED = /^Review: completed; verdict: changes_requested/mu;
+export const FACTORY_LOGIN = "barrels-factory[bot]";
 export const PLAN_FILE = "scripts/ci/ui-smoke/plan.mjs";
 // Files the sweeper runs or reads without importing them.
 const STARTED = [
@@ -135,15 +137,22 @@ export function openRemark(data) {
   const entries = memberRecords(data).map(({ body, html_url: url }) => ({
     body: body ?? "",
     record: parseRecord(body ?? ""),
+    records: recordsIn(body ?? ""),
     url,
   }));
-  const refused = entries.find(({ body }) => codexRefused(body, head));
-  if (refused) return `Codex asked for changes: ${refused.url}`;
+  // Codex's comment is posted by a member or by the factory's own App.
+  const refused = data.issueComments.find(
+    (comment) =>
+      (trusted(comment) || comment.user?.login === FACTORY_LOGIN) &&
+      codexRefused(comment.body ?? "", head)
+  );
+  if (refused) return `Codex asked for changes: ${refused.html_url}`;
 
   const latest = new Map(
     entries
-      .filter(({ record }) => record?.reviewer && record.head === head)
-      .map(({ record }) => [`${record.kind} ${record.reviewer}`, record])
+      .flatMap(({ records }) => records)
+      .filter((record) => record.reviewer && record.head === head)
+      .map((record) => [`${record.kind} ${record.reviewer}`, record])
   );
   for (const record of latest.values())
     if (!isClean(record))

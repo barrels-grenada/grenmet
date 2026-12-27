@@ -420,6 +420,11 @@ function latestPerReviewer(data, kind) {
   return [...latest.values()];
 }
 
+/** Reviewers with a fresh-context record for the head, whatever it says. */
+export function reviewersFor(data) {
+  return latestPerReviewer(data, "fresh").map((record) => record.reviewer);
+}
+
 /** Reviewers whose latest fresh-context record for the head is clean. */
 export function cleanReviewers(data) {
   return latestPerReviewer(data, "fresh")

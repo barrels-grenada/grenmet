@@ -199,6 +199,12 @@ check run a body edit (such as `attest.mjs`) re-triggers, and re-reads GitHub's
 live required checks; a raw `gh pr merge` has no such wait. The hook allows
 `--disable-auto` only on a PR into dev.
 
+**Finished PRs that nobody reviews.** `node scripts/agents/review-needed.mjs`
+lists the open PRs into `dev`, drafts included, whose checks are green and whose
+head has no record of a reviewer yet, the longest waiting first, with the head to
+review. Run it before handing out work and in every scheduled check of open work,
+and start the reviewers it names. It only reads and works in a cloud session.
+
 **Finished PRs that nobody lands.** `node scripts/agents/land-ready.mjs` lists the
 open PRs into `dev` and says for each what it waits for; with `--apply` it queues
 the ready ones through `land.mjs`. It is narrower than a person: only low and

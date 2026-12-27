@@ -20,6 +20,7 @@ from src.auth.models import RoleAssignmentScope, User
 from src.exceptions import AppException, NotFoundError
 from src.hr.models import Department
 from src.hr.organisations import active_assignments, require_organisation_permission
+from src.organisations import grants
 
 from .models import PayPeriod
 
@@ -139,11 +140,21 @@ async def lock_period(
 ) -> PayPeriod:
     """Check the organisation-wide key first, then lock the period row.
 
-    Nobody without the key can hold a row lock on another organisation's period.
+    Nobody without the key can hold a row lock on another organisation's period. The
+    accounts of whoever acts and of whoever sent the period come before the row, as in a
+    deletion: a decision names the sender.
     """
     period, _ = await load_period(session, actor, period_id)
     await require_organisation_wide(session, actor, period.organisation_id, key)
+    sent_by = period.submitted_by_user_id
+    await grants.hold_accounts(session, actor.id, sent_by or actor.id)
+    await grants.refuse_deleted_account(session, actor.id)
     await session.refresh(period, with_for_update=True)
+    if period.submitted_by_user_id != sent_by:
+        # Sent again while this waited: the account of the new sender is not held.
+        raise AppException(
+            "This pay period was sent again a moment ago. Reload it and try again.", 409
+        )
     return period
 
 

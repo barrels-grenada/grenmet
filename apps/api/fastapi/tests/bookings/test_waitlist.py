@@ -34,6 +34,8 @@ from src.bookings.models import (
 from src.bookings.schemas import BookingWaitlistWindow
 from src.bookings.waitlist_transitions import WaitlistMoveError, move_entry
 from src.contacts import references as contact_references
+from src.contacts import service as contacts_service
+from src.contacts.models import Contact
 from src.database import async_session_factory
 from src.notifications.outbox_handlers import EMAIL_SEND
 from src.outbox import Outbox, OutboxMessage, OutboxStatus
@@ -1484,3 +1486,32 @@ async def test_the_contact_merge_locks_entries_in_join_order(
     order = locking[0].split("ORDER BY", 1)[1].split("FOR UPDATE", 1)[0]
     columns = [part.strip().split(".")[-1] for part in order.split(",")]
     assert columns == ["wanted_on", "service_id", "created_at", "id"]
+
+
+async def test_a_signed_in_person_waits_under_a_contact_of_their_own(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The contact under their address is another account's. The notice of a free time goes
+    to the person who waits."""
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("own")
+    earlier = await contacts_service.upsert_contact(
+        db_async, studio.org_id, email=email, source="bookings"
+    )
+    earlier.former_user_id = uuid.uuid4()
+    person = await make_user(db_async, email=email)
+    await db_async.commit()
+    earlier_id = earlier.id
+
+    joined = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, email, None),
+        headers=headers_for(person),
+    )
+
+    assert joined.status_code == 201, joined.text
+    [entry] = await _entries(db_async, studio)
+    assert entry.contact_id != earlier_id
+    contact = await db_async.get_one(Contact, entry.contact_id)
+    assert contact.mail_address == email

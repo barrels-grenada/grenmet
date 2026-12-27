@@ -26,7 +26,7 @@ export async function getImagesByDateAndSynoptic(
       Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
     },
     cache: "no-store",
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error("Weather image metadata unavailable");
@@ -41,7 +41,7 @@ export async function checkImageryReady(): Promise<boolean> {
     );
     const response = await fetch(url, {
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
     return response.status === 204;
@@ -76,7 +76,7 @@ async function archiveRequest(path: string): Promise<unknown> {
         Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
       },
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     }
   );

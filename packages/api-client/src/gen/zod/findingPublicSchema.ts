@@ -127,6 +127,14 @@ export const findingPublicSchema = z.object({
    * Awaiting Check
    */
   awaiting_check: z.boolean(),
+  /**
+   * Repairer Unknown
+   */
+  repairer_unknown: z.boolean(),
+  /**
+   * Closed By Repairer
+   */
+  closed_by_repairer: z.boolean(),
   severity_lowered_from: z.union([severitySchema, z.null().nullable()]),
   /**
    * Severity Lowered By

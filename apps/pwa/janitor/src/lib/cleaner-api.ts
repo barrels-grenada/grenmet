@@ -92,14 +92,20 @@ export function shiftHours(shift: CleanerShift): {
   };
 }
 
+/** When the API starts and stops counting the shift as on, in epoch ms. */
+export function shiftWindow(shift: CleanerShift) {
+  const { end, start } = shiftHours(shift);
+  return {
+    opensAt: start - GRACE_BEFORE_MINUTES * MINUTE_MS,
+    closesAt: end + GRACE_AFTER_MINUTES * MINUTE_MS,
+  };
+}
+
 /** Whether the API counts this shift as on at a time (the same window as a visit). */
 export function shiftIsOn(shift: CleanerShift, at: Date): boolean {
-  const { end, start } = shiftHours(shift);
+  const { closesAt, opensAt } = shiftWindow(shift);
   const time = at.getTime();
-  return (
-    start - GRACE_BEFORE_MINUTES * MINUTE_MS <= time &&
-    time <= end + GRACE_AFTER_MINUTES * MINUTE_MS
-  );
+  return opensAt <= time && time <= closesAt;
 }
 
 /** The shifts of yesterday, today and tomorrow with their areas, and the visits since yesterday. */

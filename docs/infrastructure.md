@@ -93,7 +93,7 @@ Deployment requires FastAPI liveness and the health checks for every routed web 
 
 ### Workers web apps without a Docker service (hr, ops)
 
-HR and Ops are Cloudflare Workers only (ADR-0073); `deploy-hr-workers.yml` and `deploy-ops-workers.yml` deploy them, and nothing in the Compose deploy health-checks them. Check them from outside once the owner attaches the Worker domains (staging sits behind Cloudflare Access, so send the Access service-token headers):
+`deploy-hr-workers.yml` and `deploy-ops-workers.yml` deploy the HR and Ops Workers (ADR-0073). The 22 Dec 2026 runbooks record both staging domains attached behind Cloudflare Access. Check these services separately from the Compose stack. Use authorized Access service-token headers to check staging. For production, follow the verification step in the [HR](operations/hr-on-workers.md) and [Ops](operations/ops-on-workers.md) runbooks.
 
 | Service | Staging check | Production check | Expected |
 | --- | --- | --- | --- |
@@ -110,22 +110,20 @@ Rollback is `wrangler rollback` per Worker (runbooks: [HR](operations/hr-on-work
 
 ### Weather stack on marcus100
 
-SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (owner decision 15 Dec 2026, #4083). Both are running on staging (`surface.staging.barrels.gd`, `wis2box.staging.barrels.gd`), served from the marcus100 home server through the tunnel; the production names below are not live yet. Both bind loopback only and the tunnel connects locally. Run the local checks first, then the public ones; steps in [weather-marcus100](operations/weather-marcus100.md).
+SURFACE and local wis2box passed staging smoke checks on 16 December 2026. Both bind to loopback on marcus100 and use a Cloudflare Tunnel for staging. Run the local checks first, then check both staging hosts through Cloudflare Access. Production acceptance requires a verified restore and observation handoff. [Weather runbook](operations/weather-marcus100.md) · [Staging receipt](https://github.com/barrels-grenada/grenmet/issues/4083#issuecomment-7754673796) · [Production acceptance #4265](https://github.com/barrels-grenada/grenmet/issues/4265)
 
-| Service | Local check | Public check | Expected |
+| Service | Local check | Staging check | Expected |
 | --- | --- | --- | --- |
-| SURFACE | `http://127.0.0.1:8081/health/ready/` (Host `surface.barrels.gd`) | `https://surface.barrels.gd/health/ready/` | `{"status":"ready"}`; sign-in required for data |
-| wis2box | `http://127.0.0.1:8082/oapi/collections` | `https://wis2box.barrels.gd/oapi/collections` | JSON collections list |
+| SURFACE | `http://127.0.0.1:8081/health/ready/` (loopback or the configured `SURFACE_HOST`) | `https://surface.staging.barrels.gd/health/ready/` | `{"status":"ready"}`; sign-in required for data |
+| wis2box | `http://127.0.0.1:8082/oapi/collections` | `https://wis2box.staging.barrels.gd/oapi/collections` | JSON collections list |
 | wis2box Elasticsearch | `docker inspect -f '{{.State.Health.Status}}' elasticsearch` | none | `healthy` |
 | Memory | `docker stats --no-stream` | none | every service under its cap (about 3.1 GiB in total) |
 
-Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are the running staging copies.
-
-A timer on marcus100 runs the local checks (and, with a service token, the staging names) every five minutes and alerts on the `factory-landed` issue after two failures in a row, and on recovery: `scripts/monitoring/weather_health.py`, install steps in [weather-marcus100](operations/weather-marcus100.md#scheduled-health-check-4083). Not installed until the owner runs them.
+Once the owner installs and enables the weather health timer, it checks local SURFACE, the wis2box API and Elasticsearch every five minutes. It can also check staging with a service token. It alerts on the `factory-landed` issue after two consecutive failures and again on recovery. [Timer setup](operations/weather-marcus100.md#scheduled-health-check-4083)
 
 ### Staging access and noindex on the Pages hosts
 
-`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+`bus`, `janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) use Cloudflare Pages. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ## Incident Triage
 
@@ -227,7 +225,10 @@ docker exec -i grenmet-db-1 psql -U "$POSTGRES_USER" -d restore_test -c "\dt"
 docker exec -i grenmet-db-1 dropdb -U "$POSTGRES_USER" restore_test
 ```
 
-For a real production restore, stop dependent app containers first, restore to the exact target database, then run readiness checks and application smoke tests before reopening the service.
+### Restore a live database
+
+One order, with every command: [put a backup back into the live database](operations/restore-live.md).
+It restores into a new volume, never into the live one.
 
 ## Access Review
 

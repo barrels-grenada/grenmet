@@ -1456,6 +1456,12 @@ class BookingStudioCustomer(BaseModel):
     name: str
     email: str | None
     phone: str | None
+    gets_mail: bool = Field(
+        description=(
+            "False when there is no address to write to. If `email` is set, it is an "
+            "earlier address that is not in use any more: show it, never write to it."
+        )
+    )
 
 
 class BookingStudioEvent(BaseModel):
@@ -2220,7 +2226,7 @@ class BookingPublicDetail(BaseModel):
         default=None,
         description=(
             "Where a guest can create a free account or sign in, so this booking "
-            "is listed under My bookings. Null once the booking's contact is linked "
+            "can be listed under My bookings. Null once the booking's contact is linked "
             "to an account."
         ),
     )

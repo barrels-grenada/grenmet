@@ -9,7 +9,12 @@ vi.mock("@/lib/auth-config", () => ({
   getSessionCookieName: () => "session",
 }));
 
-import { checkImageryReady, getImagesByDateAndSynoptic } from "./queries";
+import {
+  checkImageryReady,
+  getArchive,
+  getArchiveHistory,
+  getImagesByDateAndSynoptic,
+} from "./queries";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -28,7 +33,7 @@ it("uses the UTC day and forwards the session only to the configured API", async
   expect(mocks.fetch.mock.calls[0]?.[1]).toMatchObject({
     headers: { Cookie: "session=opaque-secret" },
     cache: "no-store",
-    redirect: "error",
+    redirect: "manual",
   });
 });
 it("does not fetch private metadata without a session", async () => {
@@ -38,13 +43,24 @@ it("does not fetch private metadata without a session", async () => {
   );
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
-it("distinguishes unavailable storage from an empty gallery", async () => {
-  mocks.fetch.mockResolvedValue(new Response(null, { status: 503 }));
-  await expect(getImagesByDateAndSynoptic(new Date())).rejects.toThrow(
-    "unavailable"
-  );
-  expect(await checkImageryReady()).toBe(false);
-});
+it.each([503, 307])(
+  "reports unavailable imagery and archive data on %i",
+  async (status) => {
+    mocks.fetch.mockResolvedValue(
+      Response.json(
+        { groups: [], items: [], has_more: false, offset: 0 },
+        { status }
+      )
+    );
+    await expect(getImagesByDateAndSynoptic(new Date())).rejects.toThrow(
+      "Weather image metadata unavailable"
+    );
+    expect(await checkImageryReady()).toBe(false);
+    await expect(getArchive(new URLSearchParams())).rejects.toThrow(
+      "Archive unavailable"
+    );
+  }
+);
 it("readiness needs no user credentials", async () => {
   mocks.fetch.mockResolvedValue(new Response(null, { status: 204 }));
   expect(await checkImageryReady()).toBe(true);
@@ -53,7 +69,6 @@ it("readiness needs no user credentials", async () => {
 });
 
 it("forwards archive filters and validates the generated response", async () => {
-  const { getArchive, getArchiveHistory } = await import("./queries");
   mocks.fetch.mockResolvedValue(
     Response.json({ items: [], has_more: false, offset: 30 })
   );

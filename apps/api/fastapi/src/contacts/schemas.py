@@ -47,6 +47,12 @@ class ContactPublic(BaseModel):
     id: str
     organisation_id: str
     email: str | None
+    gets_mail: bool = Field(
+        description=(
+            "False when there is no address to write to. If `email` is set, it is an "
+            "earlier address that is not in use any more: show it, never write to it."
+        )
+    )
     name: str | None
     phone: str | None
     user_id: uuid.UUID | None

@@ -1733,7 +1733,9 @@ async def test_an_earlier_fault_is_of_the_same_subject(
 
 async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
-    inspection = await org.start(await org.template(), subject=subject)
+    inspection = await org.start(
+        await org.template(), subject=subject, location="Desk 4", latitude=12.5
+    )
     said = "J. Example skipped it"
     where: dict[str, Any] = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
     photos = [await org.photo()]
@@ -1776,6 +1778,11 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
         text = json.dumps({k: v for k, v in shown.items() if k != "sections"})
         assert said not in text
         assert "Room 4" not in text
+        assert (shown["location"], shown["latitude"]) == (None, None)
+        lists = "/today", "/inspections", "/inspections?location=desk+4"
+        for path_of in lists:
+            assert "Desk 4" not in json.dumps(await org.call("GET", path_of, by=reader))
+        assert (await org.call("GET", lists[2], by=reader))["count"] == 0
         assert photos[0] not in text
         # What the checklist asks stays: which points failed.
         results = {a["criterion_key"]: a["result"] for a in shown["answers"]}
@@ -1789,6 +1796,9 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     for reader in (org.inspector, org.owner):
         shown = await org.call("GET", detail, by=reader)
         assert shown["findings"][0]["description"] == said
+        assert shown["location"] == "Desk 4"
+        (row,) = (await org.call("GET", "/today", by=reader))["ad_hoc"]
+        assert row["location"] == "Desk 4"
         assert shown["corrections"][0]["text"] == said
         assert (await org.call("GET", path, by=reader))["description"] == said
 
@@ -1931,3 +1941,23 @@ async def test_a_finish_and_the_deletion_of_the_inspector_take_turns(
     row = await org.db.get_one(Inspection, inspection, populate_existing=True)
     assert (row.status, row.signature_name) == ("finished", None)
     assert row.finished_by == inspector_id
+
+
+async def test_photos_of_two_people_at_one_time_both_stay(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    fail = {"result": "fail", "raise_now": True}
+    await org.answer(inspection, "surface", **fail)
+    (finding,) = (await org.call("GET", "/findings"))["data"]
+    theirs, ours = str(uuid.uuid4()), await org.photo()
+    async with async_session_factory() as other:
+        held = await other.get_one(Finding, finding["id"], with_for_update=True)
+        held.photo_ids = [theirs]
+        await other.flush()
+        answer = asyncio.create_task(
+            org.answer(inspection, "surface", **fail, photo_ids=[ours])
+        )
+        await wait_until_blocked()
+        await other.commit()
+    await asyncio.wait_for(answer, 20)
+    found = await org.call("GET", f"/findings/{finding['id']}")
+    assert found["photo_ids"] == [theirs, ours]

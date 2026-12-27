@@ -301,7 +301,7 @@ def _users_of(function: str) -> set[str]:
 def test_the_photo_copy_is_used_by_its_outbox_handler_only() -> None:
     """Its exception holds for that handler, not for a request that would call it."""
     assert _users_of("copy_to_purpose") == {"workorders/photos.py::copy_photo"}
-    assert _users_of("discard_copy") >= {"workorders/photos.py::discard_copy"}
+    assert _users_of("discard_copy") == {"workorders/photos.py::discard_copy"}
 
 
 #: A domain whose reasons live in a reference document, not its ``AGENTS.md`` (size).

@@ -18,7 +18,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent, RefObject } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PanelEmpty } from "@/app/(admin)/_components/panel";
 import type { ProblemStatus, ProblemView } from "@/lib/janitorial/problems";
@@ -380,12 +380,14 @@ function OpenActions({
 }) {
   const id = useId();
   const me = useSessionUser().full_name;
+  const router = useRouter();
   const [error, setError] = useState("");
+  const [refreshing, startRefresh] = useTransition();
   const sort = useMutation({
     mutationFn: () => resolveProblem(problem.id, { note: note.trim() || null }),
   });
   const take = useMutation({ mutationFn: () => takeProblem(problem.id) });
-  const saving = sort.isPending || take.isPending;
+  const saving = sort.isPending || take.isPending || refreshing;
   const handled = isHandled(problem);
 
   async function save(work: () => Promise<SupervisorProblem>, failed: string) {
@@ -394,6 +396,14 @@ function OpenActions({
       onSaved({ ...problem, ...(await work()) });
     } catch (caught) {
       setError(errorMessage(caught, failed));
+      if (
+        typeof caught === "object" &&
+        caught !== null &&
+        "status" in caught &&
+        caught.status === 409
+      ) {
+        startRefresh(() => router.refresh());
+      }
     }
   }
 

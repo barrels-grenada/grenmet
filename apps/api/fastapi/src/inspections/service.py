@@ -28,6 +28,7 @@ from .models import (
     TemplateVersion,
     VersionStatus,
 )
+from .readers import shows_person
 from .schedule import MAX_CLOSE_MINUTES, occurrences, state_at
 from .schemas import (
     AdHocInspection,
@@ -580,7 +581,13 @@ def _midnight(day: date) -> datetime:
     return local_to_utc(day, time(0), GRENADA)
 
 
-async def today(session: AsyncSession, organisation_id: str) -> Today:
+async def today(
+    session: AsyncSession,
+    organisation_id: str,
+    *,
+    viewer_id: uuid.UUID,
+    sees_persons: bool,
+) -> Today:
     """Today's due times, earlier ones still open or missed today, and ad hoc work."""
     day = utc_to_local(utc_now(), GRENADA).date()
     start, end = _midnight(day), _midnight(day + timedelta(days=1))
@@ -627,7 +634,9 @@ async def today(session: AsyncSession, organisation_id: str) -> Today:
                 inspection_id=i.id,
                 template_id=i.template_id,
                 template_name=template_name,
-                location=i.location,
+                location=i.location
+                if shows_person(i, viewer_id=viewer_id, sees_persons=sees_persons)
+                else None,
                 state=OccurrenceState.DONE
                 if i.status == InspectionStatus.FINISHED.value
                 else OccurrenceState.UNDER_WAY,

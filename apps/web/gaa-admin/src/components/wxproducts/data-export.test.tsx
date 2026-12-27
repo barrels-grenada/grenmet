@@ -21,6 +21,8 @@ const DOWNLOAD = { name: "Download" };
 const FIRST = /First date/u;
 const PREPARING = /Preparing/u;
 const LAST = /Last date/u;
+const PRODUCTS_EXPORT_ROUTE = /^\/api\/v1\/wxproducts\/export\?/u;
+const PRODUCTS_CSV_FILENAME = /^weather-products-.*\.csv$/u;
 
 function grant(keys: string[], isSuperuser = false) {
   mocks.access.mockReturnValue({
@@ -88,8 +90,9 @@ describe("downloading", () => {
   beforeEach(() => grant(["eregister.observations.export"]));
 
   it("requests the proxied route and saves the file", async () => {
-    const blob = new Blob(["a,b\n"], { type: "text/csv" });
-    fetchMock.mockResolvedValue(new Response(blob, { status: 200 }));
+    fetchMock.mockResolvedValue(
+      new Response("[]", { headers: { "Content-Type": "application/json" } })
+    );
     render(<DataExport kind="register" />);
     fireEvent.change(screen.getByLabelText(FIRST), {
       target: { value: "2026-12-01" },
@@ -110,6 +113,48 @@ describe("downloading", () => {
     expect(mocks.download.mock.calls[0]?.[1]).toBe(
       "wx-register-2026-12-01-to-2026-12-03.json"
     );
+  });
+
+  it.each([
+    { format: "json", contentType: "text/csv" },
+    { format: "csv", contentType: "text/html" },
+    { format: "json", contentType: "" },
+  ])(
+    "refuses a $format download with unexpected file type $contentType",
+    async ({ format, contentType }) => {
+      const response = new Response(new TextEncoder().encode("fixture"), {
+        headers: contentType ? { "Content-Type": contentType } : {},
+      });
+      const blob = vi.spyOn(response, "blob");
+      fetchMock.mockResolvedValue(response);
+      render(<DataExport kind="register" />);
+      fireEvent.change(screen.getByLabelText("Format"), {
+        target: { value: format },
+      });
+      fireEvent.click(screen.getByRole("button", DOWNLOAD));
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", DOWNLOAD)).toBeEnabled()
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent("could not be made");
+      expect(blob).not.toHaveBeenCalled();
+      expect(mocks.download).not.toHaveBeenCalled();
+    }
+  );
+
+  it("downloads a CSV with its server charset for the products export", async () => {
+    grant(["wxproducts.products.export"]);
+    fetchMock.mockResolvedValue(
+      new Response("kind,station\n", {
+        headers: { "Content-Type": "Text/CSV; charset=utf-8" },
+      })
+    );
+    render(<DataExport kind="products" />);
+    fireEvent.click(screen.getByRole("button", DOWNLOAD));
+
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(PRODUCTS_EXPORT_ROUTE);
+    expect(mocks.download.mock.calls[0]?.[1]).toMatch(PRODUCTS_CSV_FILENAME);
   });
 
   it("shows a message and saves nothing when the server refuses", async () => {
@@ -138,7 +183,11 @@ describe("downloading", () => {
     expect(
       await screen.findByRole("button", { name: PREPARING })
     ).toHaveAttribute("aria-busy", "true");
-    finish(new Response("x", { status: 200 }));
+    finish(
+      new Response("a,b\n", {
+        headers: { "Content-Type": "text/csv; charset=utf-8" },
+      })
+    );
     await waitFor(() => expect(mocks.download).toHaveBeenCalled());
   });
 

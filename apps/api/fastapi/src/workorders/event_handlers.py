@@ -13,6 +13,7 @@ from src.integration_events import IntegrationEvent
 from src.models import BaseModel
 from src.notifications import service as notification_service
 from src.organisations import grants
+from src.organisations import service as organisations
 
 from . import history, notifications, photos, service
 from .dates import end_of_day
@@ -122,8 +123,7 @@ async def finding_changed(session: AsyncSession, event: IntegrationEvent) -> Non
         order.source_change is not None and body.number <= order.source_change
     ):
         return
-    if body.changed_by is not None:
-        audit_service.set_actor(session, body.changed_by)
+    audit_service.set_actor(session, body.changed_by)
     changed = _follow(order, body)
     if await photos.request_copies(session, order, body.photo_ids):
         changed = True
@@ -137,10 +137,13 @@ async def finding_changed(session: AsyncSession, event: IntegrationEvent) -> Non
 
 def _follow(order: WorkOrder, body: FindingChanged) -> bool:
     before = (order.priority, order.due_at)
-    if body.priority.value != order.source_priority:
-        order.priority = body.priority.value
-    if body.solve_before != order.source_solve_before:
-        order.due_at = end_of_day(body.solve_before)
+    # An order from before these columns does not say what its finding said last, so
+    # what differs may be a person's own choice: the first news is only kept.
+    if order.source_priority is not None:
+        if body.priority.value != order.source_priority:
+            order.priority = body.priority.value
+        if body.solve_before != order.source_solve_before:
+            order.due_at = end_of_day(body.solve_before)
     order.source_change = body.number
     order.source_priority = body.priority.value
     order.source_solve_before = body.solve_before
@@ -162,7 +165,10 @@ async def finding_accepted(session: AsyncSession, event: IntegrationEvent) -> No
     await session.flush()
     if order.status == WorkOrderStatus.DONE.value:
         return
-    if order.assigned_to is not None:
+    # Somebody who left the organisation keeps the order until it is given on.
+    if order.assigned_to is not None and await organisations.find_membership(
+        session, organisation_id=org, user_id=order.assigned_to
+    ):
         told = [order.assigned_to]
     else:
         told = list(

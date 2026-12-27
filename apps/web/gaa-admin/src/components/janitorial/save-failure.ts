@@ -1,11 +1,11 @@
 import { ZodError } from "zod";
-import type { TwoStepProblem } from "@/components/users/superuser-action-error";
 import {
   isRefusal,
   isStepUpRequired,
   notKnownMessage,
   twoStepProblem,
 } from "@/components/users/superuser-action-error";
+import type { TwoStepProblem } from "@/lib/two-step-refusal";
 import { errorMessage } from "./api";
 
 /** Found on the screen before anything was sent, and said as it is. */

@@ -23,6 +23,7 @@ import {
   isAuthApiError,
   readSessionCookie,
 } from "@/lib/server-session";
+import { twoStepProblemIn } from "@/lib/two-step-refusal";
 
 /**
  * Largest request body the proxy will read. The biggest upload staff make
@@ -220,6 +221,18 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
       );
       clearSessionCookieOnResponse(response);
       return response;
+    }
+    // A clear refusal, before anything was sent on: the page must be able to say that
+    // nothing was changed and which sign-in is missing. The session itself stays.
+    if (
+      isAuthApiError(error) &&
+      error.status === 403 &&
+      twoStepProblemIn(error.detail)
+    ) {
+      return NextResponse.json(
+        { detail: error.detail },
+        { headers: { "cache-control": "no-store" }, status: 403 }
+      );
     }
     reportError(error, "api-proxy");
 

@@ -17,6 +17,7 @@ import {
 } from "@/lib/server-session";
 import { signInPath } from "@/lib/sign-in-path";
 import { switchedOn } from "@/lib/switched-on";
+import { twoStepProblemIn } from "@/lib/two-step-refusal";
 import type { MenuRights } from "@/navigation/sidebar-items";
 import { MENU_SWITCHES, NO_MENU_RIGHTS } from "@/navigation/sidebar-items";
 
@@ -83,8 +84,7 @@ export async function admitStaff(
     if (
       isAuthApiError(error) &&
       error.status === 403 &&
-      (error.detail.startsWith("Set up two-step verification") ||
-        error.detail.startsWith("Sign in again with your authenticator"))
+      twoStepProblemIn(error.detail)
     ) {
       mfaDetail = error.detail;
     } else {

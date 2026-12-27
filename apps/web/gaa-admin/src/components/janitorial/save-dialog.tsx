@@ -15,13 +15,13 @@ import { useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { createContext, use, useState } from "react";
 import { toast } from "sonner";
-import type { TwoStepProblem } from "@/components/users/superuser-action-error";
-import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import {
+  STEP_UP_AGAIN_MESSAGE,
   TWO_STEP_NEEDED,
-  TwoStepNotice,
-} from "@/components/users/two-step-notice";
+} from "@/components/users/superuser-action-error";
+import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import type { TwoStepProblem } from "@/lib/two-step-refusal";
 import { saveFailure } from "./save-failure";
 
 const LockedContext = createContext(false);

@@ -1,14 +1,8 @@
 "use client";
 
+import type { TwoStepProblem } from "@/lib/two-step-refusal";
 import { useSecurityUrl } from "./security-url";
-import type { TwoStepProblem } from "./superuser-action-error";
-
-export const TWO_STEP_NEEDED: Record<TwoStepProblem, string> = {
-  "set-up":
-    "This change was not made. It needs two-step verification, which your account does not have yet. Set it up, then sign in again.",
-  "sign-in":
-    "This change was not made. It needs a sign-in with your authenticator code.",
-};
+import { TWO_STEP_NEEDED } from "./superuser-action-error";
 
 /**
  * For a superuser who cannot be asked for a code yet: what is missing, and the way on.

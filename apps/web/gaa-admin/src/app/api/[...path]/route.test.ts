@@ -23,10 +23,13 @@ vi.mock("@/lib/server-session", () => ({
   clearSessionCookieOnResponse: vi.fn(),
   exchangeSessionForAccessToken: (...args: unknown[]) =>
     exchangeSessionForAccessToken(...args),
-  isAuthApiError: () => false,
+  isAuthApiError: (error: unknown) =>
+    error instanceof Error && "status" in error,
   readSessionCookie: () => readSessionCookie(),
 }));
 
+import { reportError } from "@/lib/report-error";
+import { clearSessionCookieOnResponse } from "@/lib/server-session";
 import { DELETE, GET, PATCH, POST } from "./route";
 
 const POLICY = "content-security-policy-report-only";
@@ -106,6 +109,53 @@ describe("API proxy route: normal module calls", () => {
     expect(String(url)).toBe("http://fastapi.test/api/v1/cap/alerts");
     expect(init.method).toBe("POST");
     expect(new TextDecoder().decode(init.body)).toBe('{"title":"Wind"}');
+  });
+});
+
+describe("API proxy route: the session gives no token", () => {
+  const press = () =>
+    POST(request("/api/v1/janitorial/contractors", { method: "POST" }));
+
+  function refused(status: number, detail: string) {
+    const fetcher = vi.fn();
+    readSessionCookie.mockResolvedValue("session-token");
+    exchangeSessionForAccessToken.mockRejectedValue(
+      Object.assign(new Error(detail), { detail, status })
+    );
+    vi.stubGlobal("fetch", fetcher);
+    return fetcher;
+  }
+
+  it.each([
+    "Sign in again with your authenticator or recovery code before using privileged staff tools",
+    "Set up two-step verification and save recovery codes in account security before using privileged staff tools (mfa_enrolment_required)",
+  ])("says that two-step sign-in is missing: %s", async (detail) => {
+    const fetcher = refused(403, detail);
+    const response = await press();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ detail });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    // Nothing was sent on, the person stays signed in, and it is no fault of ours.
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(clearSessionCookieOnResponse).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, "Something else"],
+    [500, "Sign in again with your authenticator"],
+    [429, "Too many requests"],
+  ])("keeps any other failure a 503: %i %s", async (status, detail) => {
+    const fetcher = refused(status, detail);
+    expect((await press()).status).toBe(503);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+
+  it("ends a session that is over", async () => {
+    refused(401, "Invalid session");
+    expect((await press()).status).toBe(401);
+    expect(clearSessionCookieOnResponse).toHaveBeenCalledOnce();
   });
 });
 

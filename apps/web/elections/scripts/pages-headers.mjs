@@ -10,6 +10,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { sentryBuildEnv } from "./sentry-build-env.mjs";
 
 const REPORT_ONLY = "  Content-Security-Policy-Report-Only:";
 const REPORT_ADDRESS = /report-uri |report-to |Reporting-Endpoints/iu;
@@ -50,7 +51,7 @@ if (import.meta.main) {
     const reportingEntries = contentSecurityPolicyHeaders({
       app: "elections",
       dsn,
-      environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+      environment: sentryBuildEnv(process.env).NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       isProduction: true,
     });
     const baseText = readFileSync(

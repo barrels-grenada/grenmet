@@ -345,6 +345,7 @@ function ProductEditor({
   issuedProducts,
   lastIssued,
   onRaising,
+  covered,
   refusals,
 }: {
   /** The newest products, for proposing the next bulletin number; null until loaded. */
@@ -362,6 +363,8 @@ function ProductEditor({
   onBusy: (busy: boolean) => void;
   /** Whether the question about raising a warning is shown. Keep it the same function. */
   onRaising: (shown: boolean) => void;
+  /** Hides all but the question about raising a warning, which is drawn elsewhere. */
+  covered: boolean;
   disabled: boolean;
   /** How often the desk was refused its products since it was opened. */
   refusals: number;
@@ -1028,7 +1031,11 @@ function ProductEditor({
         }
         return (
           // Editor, preview and archive side by side: always full width.
-          <div className="@container" data-content-width="wide">
+          <div
+            className="@container"
+            data-content-width="wide"
+            hidden={covered}
+          >
             <DeskLayout
               archive={archive}
               editor={
@@ -1516,10 +1523,12 @@ function ProductEditor({
                         </p>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        {isBulletin(kind) && canRaise ? (
+                        {isBulletin(kind) && (canRaise || raiseOpen) ? (
                           <>
                             <Button
-                              disabled={!can("wxproducts.products.draft")}
+                              disabled={
+                                !(canRaise && can("wxproducts.products.draft"))
+                              }
                               onClick={() => setRaiseOpen(true)}
                               type="button"
                               variant="outline"
@@ -1743,11 +1752,16 @@ export function ProductDesk({
   useEffect(() => {
     unsaved.current = dirty;
   }, [dirty]);
-  // The question about raising a warning saves the alert first. A refusal of the
-  // products that arrives while it is open waits until it is closed: the colour and
-  // the reason typed in it are in no record.
+  // The question about raising a warning saves the alert first, and the colour and the
+  // reason typed in it are in no record. When the products are refused while it is
+  // open, the desk behind it is hidden at once and cleared when the question closes.
   const raising = useRef(false);
-  const clearWhenRaised = useRef(false);
+  const coveredNow = useRef(false);
+  const [covered, setCovered] = useState(false);
+  const cover = useCallback((next: boolean) => {
+    coveredNow.current = next;
+    setCovered(next);
+  }, []);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1764,11 +1778,11 @@ export function ProductDesk({
   const onRaising = useCallback(
     (shown: boolean) => {
       raising.current = shown;
-      if (shown || !clearWhenRaised.current) return;
-      clearWhenRaised.current = false;
+      if (shown || !coveredNow.current) return;
+      cover(false);
       clearEditor();
     },
-    [clearEditor]
+    [clearEditor, cover]
   );
   useEffect(() => {
     if (reload < 0) return;
@@ -1779,7 +1793,7 @@ export function ProductDesk({
       .then((result) => {
         if (!active) return;
         if (result.ok) {
-          clearWhenRaised.current = false;
+          cover(false);
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
         } else if (result.refused) {
@@ -1789,7 +1803,7 @@ export function ProductDesk({
           setProducts([]);
           setNewest(null);
           setRefusals((count) => count + 1);
-          if (raising.current) clearWhenRaised.current = true;
+          if (raising.current && !unsaved.current) cover(true);
           else clearEditor();
           setLoadError(result.error);
         } else {
@@ -1807,7 +1821,7 @@ export function ProductDesk({
     return () => {
       active = false;
     };
-  }, [archivePage, clearEditor, reload]);
+  }, [archivePage, clearEditor, cover, reload]);
   function leave(action: () => void) {
     if (saving) return;
     if (dirty) setDiscard(() => action);
@@ -1826,6 +1840,7 @@ export function ProductDesk({
         }}
         open={discard !== null}
       />
+      {covered ? <p className="text-destructive text-sm">{loadError}</p> : null}
       <ProductEditor
         archive={
           <ProductList
@@ -1894,6 +1909,7 @@ export function ProductDesk({
             </Tabs>
           ) : null
         }
+        covered={covered}
         disabled={loading}
         existingSystems={[
           ...new Map(

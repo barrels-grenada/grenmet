@@ -35,7 +35,10 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
 vi.mock("./eregister-access", () => ({ useEregisterCan: () => () => true }));
-vi.mock("./raise-access", () => ({ useCanRaiseToWarning: () => true }));
+const access = vi.hoisted(() => ({ canRaise: true }));
+vi.mock("./raise-access", () => ({
+  useCanRaiseToWarning: () => access.canRaise,
+}));
 vi.mock("./warning-raised-note", () => ({ WarningRaisedNote: () => null }));
 vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));
 vi.mock("./use-ibf-suggestion", () => ({
@@ -63,6 +66,7 @@ const later = () => {
 };
 
 beforeEach(() => {
+  access.canRaise = true;
   vi.resetAllMocks();
   URL.createObjectURL = vi.fn(() => "blob:preview");
   URL.revokeObjectURL = vi.fn();
@@ -122,18 +126,24 @@ it.each(["the list", "the warning"])(
       await act(async () => answer());
     }
 
-    expect(await screen.findByText(NOT_RAISED)).toBeInTheDocument();
-    expect(screen.getByText(REFUSED)).toBeInTheDocument();
+    expect(await screen.findByText(NOT_RAISED)).toBeVisible();
     expect(screen.getByLabelText(REASON)).toHaveValue(TYPED);
+    expect(screen.getByLabelText(REASON)).toBeVisible();
     expect(screen.getByLabelText("orange")).toBeChecked();
+    // What was read is off the screen at once, and the refusal is on it.
+    expect(screen.getByDisplayValue("Saved alert")).not.toBeVisible();
+    const [refusal] = screen.getAllByText(REFUSED);
+    expect(refusal).toBeVisible();
 
-    // Closed, the saved alert leaves the screen as after any refusal.
-    expect(screen.getByDisplayValue("Saved alert")).toBeInTheDocument();
+    // Closed, the hidden desk is cleared.
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByDisplayValue("Saved alert")).not.toBeInTheDocument()
     );
     expect(screen.queryByLabelText(REASON)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Raise to warning" })
+    ).toBeVisible();
   }
 );
 
@@ -160,4 +170,30 @@ it("a refusal clears the desk at once when the question could not be shown", asy
   expect(await screen.findByText(REFUSED)).toBeInTheDocument();
   expect(actions.saveProductAction).toHaveBeenCalled();
   expect(screen.queryByDisplayValue("Saved alert")).not.toBeInTheDocument();
+});
+
+it("rights that end while the question is open do not close it", async () => {
+  actions.loadProductsAction.mockResolvedValue({ ok: true, products: [] });
+  const desk = () => (
+    <SessionUserProvider user={ANN}>
+      <ProductDesk description="Test." kinds={["marine"]} title="Bulletins" />
+    </SessionUserProvider>
+  );
+  const { rerender } = renderWithGmsCatalogue(desk());
+  const raise = await screen.findByRole("button", { name: "Raise to warning" });
+  await waitFor(() => expect(raise).toBeEnabled());
+  fireEvent.click(raise);
+  fireEvent.change(await screen.findByLabelText(REASON), {
+    target: { value: TYPED },
+  });
+  access.canRaise = false;
+  rerender(desk());
+  expect(screen.getByLabelText(REASON)).toHaveValue(TYPED);
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Raise to warning" })
+    ).not.toBeInTheDocument()
+  );
 });

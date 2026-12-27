@@ -29,7 +29,8 @@
 //
 // With --apply it writes to the `factory-landed` issue (#2663) what merged,
 // what the queue threw out, and why it stopped. It remembers what it queued in
-// ~/.config/grenmet-factory/land-ready.json.
+// ~/.config/grenmet-factory/land-ready.json, and pauses itself when it cannot
+// read that file.
 //
 // No model calls. Exit: 0 done (also when nothing was ready), 1 a PR could not
 // be read or queued, 2 usage or no list from GitHub, 3 paused.
@@ -75,6 +76,8 @@ const CONFIG = join(homedir(), ".config/grenmet-factory");
 const HOLD_FILE = join(CONFIG, "land-hold");
 const STATE_FILE = join(CONFIG, "land-ready.json");
 const EMPTY_STATE = { queued: {}, stopped: "" };
+const QUEUE_QUERY =
+  'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){mergeQueue(branch:"dev"){entries(first:100){totalCount nodes{pullRequest{number}}}}}}';
 const LIST_FIELDS =
   "number,title,isDraft,isCrossRepository,labels,body,headRefOid";
 
@@ -118,10 +121,27 @@ function listPulls(gh) {
   return JSON.parse(listed.stdout).sort((a, b) => a.number - b.number);
 }
 
+/** The numbers of the PRs that wait in dev's merge queue now. */
+function readQueue(gh) {
+  const [owner, name] = DEFAULT_REPO.split("/");
+  const fields = [`query=${QUEUE_QUERY}`, `owner=${owner}`, `name=${name}`];
+  const asked = gh(["api", "graphql", ...fields.flatMap((f) => ["-f", f])]);
+  const entries =
+    asked.status === 0
+      ? JSON.parse(asked.stdout)?.data?.repository?.mergeQueue?.entries
+      : null;
+  // Without the whole queue nobody knows what may still enter it.
+  if (!entries || entries.totalCount > entries.nodes.length)
+    throw new Error("the merge queue could not be read");
+  return new Set(entries.nodes.map((node) => node.pullRequest.number));
+}
+
 /** Why the list alone already rules a PR out, or "". */
 function setAside(pr, now) {
   if (pr.isDraft) return "draft";
   if (pr.isCrossRepository) return "from a fork";
+  if (pr.labels.some((label) => label.name === "risk:high"))
+    return "risk:high, the lead checks the opposing review and lands it";
   return reviewHold(pr, now)?.reason ?? "";
 }
 
@@ -138,10 +158,11 @@ export function needsLead(report, reviewers) {
 }
 
 /** Runs land.mjs on the listed head and returns what it printed. */
-function askLand(pr, flags, deps) {
+function askLand(pr, flags, deps, lastWord) {
   const lines = [];
   deps.land([String(pr.number), "--head", pr.headRefOid, ...flags], {
     gh: deps.gh,
+    lastWord,
     log: (text) => lines.push(text),
   });
   return lines.join("\n");
@@ -162,18 +183,14 @@ function readerProblem(pr, asked, data, deps) {
 const hasGenerated = (data) => filePaths(data.files).some(isGeneratedPath);
 
 /** Reads one PR: { state: "queued" | "ready" | "waits" | "failed", why }. */
-function look(pr, deps) {
+function look(pr, queue, deps) {
+  if (queue.has(pr.number))
+    return { state: "queued", why: "in the merge queue" };
   const aside = setAside(pr, deps.now());
   if (aside) return { state: "waits", why: aside };
   const asked = JSON.parse(askLand(pr, ["--gate", "--json"], deps));
-  // Merged, queued or armed already: land.mjs then prints that line alone.
+  // Merged, queued or armed meanwhile: land.mjs then prints that line alone.
   if (asked.merge) {
-    if (asked.merge.startsWith("QUEUED:"))
-      return {
-        generated: hasGenerated(deps.load(pr.number)),
-        state: "queued",
-        why: asked.merge,
-      };
     // Armed outside the queue, a later push would merge without a review.
     const armed = asked.merge.startsWith("ARMED");
     return { state: armed ? "failed" : "waits", why: asked.merge };
@@ -195,36 +212,68 @@ function look(pr, deps) {
   };
 }
 
+/** Why the queue as it is now has no room for this PR, or "". */
+function queueProblem(entry, max, deps) {
+  const queue = deps.queue(deps.gh);
+  if (queue.size >= max) return "ready, the queue is full";
+  if (!entry.generated) return "";
+  for (const number of queue)
+    if (hasGenerated(deps.load(number)))
+      return `ready, after #${number}: only one PR with migrations or generated files at a time`;
+  return "";
+}
+
 /** What changed since the PR was read: a run can take many minutes. */
-function lastLook(entry, deps) {
+function lastLook(entry, max, deps) {
   if (deps.hold() !== null) return "paused during this run";
   const pr = listPulls(deps.gh).find((item) => item.number === entry.pr.number);
   if (!pr) return "no longer open";
   return (
     setAside(pr, deps.now()) ||
-    readerProblem(entry.pr, entry.asked, deps.load(pr.number), deps)
+    readerProblem(entry.pr, entry.asked, deps.load(pr.number), deps) ||
+    queueProblem(entry, max, deps)
   );
 }
 
 /** Lets land.mjs check the PR once more and issue its pinned merge command. */
-function enqueue(entry, deps) {
-  const problem = lastLook(entry, deps);
-  if (problem) return { state: "waits", why: problem };
+function enqueue(entry, max, deps) {
   const { headRefOid: head, number } = entry.pr;
-  const before = deps.state.queued[number];
-  const entries = before?.head === head ? before.entries : 0;
-  if (entries >= MAX_ENTRIES)
+  const heads = deps.state.queued[number]?.heads ?? {};
+  const times = heads[head] ?? 0;
+  if (times >= MAX_ENTRIES)
     return {
       state: "waits",
-      why: `this head was queued ${entries} times already; a person looks first`,
+      why: `this head was queued ${times} times already; a person looks first`,
     };
-  // Written down first: a run that is cut off here must still count.
-  deps.state.queued[number] = { entries: entries + 1, head, told: false };
-  deps.save(deps.state);
-  const output = askLand(entry.pr, ["--merge", "--no-wait"], deps);
-  const last = output.split("\n").at(-1);
-  const entered = last.startsWith("QUEUED:") || last.startsWith("MERGED ");
-  return { state: entered ? "queued" : "failed", why: last };
+  const early = queueProblem(entry, max, deps);
+  if (early) return { state: "waits", why: early };
+
+  let stopped = "";
+  // land.mjs asks this directly before the merge command.
+  const lastWord = () => {
+    try {
+      stopped = lastLook(entry, max, deps);
+    } catch (error) {
+      stopped = error.message;
+    }
+    if (stopped) return stopped;
+    // Written down first: a run that is cut off now must still count.
+    deps.state.queued[number] = {
+      heads: { ...heads, [head]: times + 1 },
+      told: false,
+    };
+    deps.save(deps.state);
+    return "";
+  };
+  const flags = ["--merge", "--no-wait"];
+  const lines = askLand(entry.pr, flags, deps, lastWord).split("\n");
+  if (stopped) return { state: "waits", why: stopped };
+  const entered = lines.findLast(
+    (line) => line.startsWith("QUEUED:") || line.startsWith("MERGED ")
+  );
+  return entered
+    ? { state: "queued", why: entered }
+    : { state: "failed", why: lines.at(-1) };
 }
 
 // One unreadable PR must not keep the others waiting.
@@ -236,59 +285,36 @@ function guarded(step) {
   }
 }
 
-/** Queues what is ready and changes `found` to what became of it. */
-function enqueueReady(found, max, deps) {
-  let queued = found.filter((entry) => entry.state === "queued").length;
-  // Unknown files in the queue count as generated ones.
-  let generated = found.some(
-    (entry) => entry.state === "queued" && entry.generated !== false
-  );
-  for (const entry of found.filter((item) => item.state === "ready")) {
-    if (queued >= max) entry.why = "ready, the queue is full";
-    else if (entry.generated && generated)
-      entry.why =
-        "ready, after the PR with migrations or generated files that is in the queue";
-    else {
-      Object.assign(
-        entry,
-        guarded(() => enqueue(entry, deps))
-      );
-      if (entry.state === "queued") {
-        queued += 1;
-        generated ||= entry.generated;
-      }
-    }
-  }
-}
-
 /** One line for each PR this tool queued that has left the queue since. */
-function outcomes(state, found, gh) {
+function outcomes(state, found, queue, gh) {
   const lines = [];
-  for (const [number, kept] of Object.entries(state.queued)) {
-    const entry = found.find((item) => String(item.pr.number) === number);
-    if (entry) {
-      // Told once for each time it entered; the count stays with the head.
-      if (["queued", "ready"].includes(entry.state) || kept.told) continue;
+  for (const [key, kept] of Object.entries(state.queued)) {
+    const number = Number(key);
+    if (queue.has(number)) continue;
+    const entry = found.find((item) => item.pr.number === number);
+    // Told once for each time it entered. "ready": it may enter once more.
+    if (entry && (entry.state === "ready" || kept.told)) continue;
+    const asked = gh(["api", `repos/${DEFAULT_REPO}/pulls/${number}`]);
+    if (asked.status !== 0) continue;
+    const pull = JSON.parse(asked.stdout);
+    if (pull.state === "open") {
+      if (!entry) continue;
       lines.push(`#${number} is not in the queue any more: ${entry.why}`);
       kept.told = true;
       continue;
     }
-    const pull = gh(["api", `repos/${DEFAULT_REPO}/pulls/${number}`]);
-    if (pull.status !== 0) continue;
-    const { merged_at: merged, state: now } = JSON.parse(pull.stdout);
-    if (now === "open") continue;
     lines.push(
-      merged
-        ? `#${number} merged into dev at ${merged}`
+      pull.merged_at
+        ? `#${number} merged into dev at ${pull.merged_at}`
         : `#${number} was closed without merging`
     );
-    delete state.queued[number];
+    delete state.queued[key];
   }
   return lines.map((line) => clean(line, REASON_LIMIT));
 }
 
 /** Tells the owner's phone, and saves only what was really told. */
-function tell(lines, next, deps) {
+function tell(lines, save, deps) {
   if (lines.length > 0) {
     const body = lines.map((line) => `- ${line}`).join("\n");
     const path = `repos/${DEFAULT_REPO}/issues/${LANDED_ISSUE}/comments`;
@@ -298,7 +324,7 @@ function tell(lines, next, deps) {
       return false;
     }
   }
-  deps.save(next);
+  save();
   return true;
 }
 
@@ -307,7 +333,11 @@ function readState(path = STATE_FILE) {
     return { ...EMPTY_STATE, ...JSON.parse(readFileSync(path, "utf8")) };
   } catch (error) {
     if (error.code === "ENOENT") return structuredClone(EMPTY_STATE);
-    throw new Error(`${path} cannot be read (${error.message})`);
+    // Without its memory the tool could queue a broken head again and again.
+    return {
+      ...structuredClone(EMPTY_STATE),
+      broken: `${path}: ${error.message}`,
+    };
   }
 }
 
@@ -321,6 +351,12 @@ function readSmoke(gh) {
   const path = `repos/${DEFAULT_REPO}/actions/workflows/staging-smoke.yml/runs?per_page=30`;
   const listed = gh(["api", path]);
   return listed.status === 0 ? JSON.parse(listed.stdout).workflow_runs : null;
+}
+
+function readJobs(gh, id) {
+  const path = `repos/${DEFAULT_REPO}/actions/runs/${id}/jobs?per_page=100`;
+  const listed = gh(["api", path]);
+  return listed.status === 0 ? JSON.parse(listed.stdout).jobs : [];
 }
 
 function defaultUi(gh) {
@@ -343,19 +379,41 @@ function defaultUi(gh) {
 
 /** Why nothing at all may enter the queue now, or "". */
 function stopReason(deps) {
+  if (deps.state.broken)
+    return `its memory cannot be read, a person looks, then deletes it and the pause file (${deps.state.broken})`;
+  const jobsOf = (id) => deps.jobs(deps.gh, id);
   return (
-    deps.stale(deps.tools) || smokeProblem(deps.smoke(deps.gh), deps.now())
+    deps.stale(deps.tools) ||
+    smokeProblem(deps.smoke(deps.gh), deps.now(), jobsOf)
   );
+}
+
+/** Sends what the owner has to know from this run; false when that failed. */
+function report(stopped, found, deps) {
+  // A broken memory cannot hold "already told": the pause file does that.
+  if (deps.state.broken) {
+    const line = clean(`landing stopped: ${stopped}`, REASON_LIMIT);
+    return tell([line], () => deps.pause(line), deps);
+  }
+  const next = structuredClone(deps.state);
+  const lines = outcomes(next, found, deps.queue(deps.gh), deps.gh);
+  if (stopped && stopped !== next.stopped)
+    lines.push(clean(`landing stopped: ${stopped}`, REASON_LIMIT));
+  next.stopped = stopped;
+  return tell(lines, () => deps.save(next), deps);
 }
 
 export function run(argv, overrides = {}) {
   const gh = overrides.gh ?? defaultGh;
   const deps = {
     hold: readHold,
+    jobs: readJobs,
     land,
     load: (number) => loadPull(number, makeApi()),
     log: console.log,
     now: Date.now,
+    pause: (reason) => writeFileSync(HOLD_FILE, `${reason}\n`),
+    queue: readQueue,
     save: saveState,
     smoke: readSmoke,
     stale: staleProblem,
@@ -372,25 +430,23 @@ export function run(argv, overrides = {}) {
   }
   deps.state = (overrides.readState ?? readState)();
   const stopped = stopReason(deps);
+  const queue = deps.queue(gh);
   const found = listPulls(gh).map((pr) => ({
     pr,
-    ...guarded(() => look(pr, deps)),
+    ...guarded(() => look(pr, queue, deps)),
   }));
-  if (options.apply && !stopped) enqueueReady(found, options.max, deps);
+  if (options.apply && !stopped)
+    for (const entry of found.filter((item) => item.state === "ready"))
+      Object.assign(
+        entry,
+        guarded(() => enqueue(entry, options.max, deps))
+      );
   for (const { pr, state, why } of found)
     deps.log(
       `#${pr.number} ${state}: ${clean(why, REASON_LIMIT)} (${clean(pr.title, TITLE_LIMIT)})`
     );
   if (stopped) deps.log(`STOPPED: ${clean(stopped, REASON_LIMIT)}`);
-  let told = true;
-  if (options.apply) {
-    const next = structuredClone(deps.state);
-    const lines = outcomes(next, found, gh);
-    if (stopped && !next.stopped)
-      lines.push(clean(`landing stopped: ${stopped}`, REASON_LIMIT));
-    next.stopped = stopped;
-    told = tell(lines, next, deps);
-  }
+  const told = !options.apply || report(stopped, found, deps);
   if (stopped) return 3;
   return told && found.every((entry) => entry.state !== "failed") ? 0 : 1;
 }

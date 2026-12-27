@@ -10,11 +10,21 @@ import {
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
 const NOW = Date.parse("2026-12-27T12:00:00Z");
-const smoke = (conclusion, hour, status = "completed") => ({
+const smoke = (conclusion, hour, extra = {}) => ({
   conclusion,
-  status,
-  updated_at: `2026-12-27T${hour}:00:00Z`,
+  created_at: `2026-12-27T${hour}:00:00Z`,
+  id: hour,
+  run_attempt: 1,
+  status: "completed",
+  ...extra,
 });
+const jobs = (tests, report = "skipped") => [
+  { conclusion: tests, name: "Smoke test staging" },
+  { conclusion: tests, name: "Staging journeys" },
+  { conclusion: report, name: "Report failed staging deploy" },
+];
+const problem = (runs, jobsOf = () => jobs("success")) =>
+  smokeProblem(runs, NOW, jobsOf);
 const comment = (minute, body, extra = {}) => ({
   author_association: "MEMBER",
   body,
@@ -23,25 +33,28 @@ const comment = (minute, body, extra = {}) => ({
   user: { login: "lead", type: "User" },
   ...extra,
 });
-const record = (heading, verdict, head = HEAD) =>
-  `**${heading}**\nReviewer: codex\nHead: ${head}\nVerdict: ${verdict}`;
-const CLEAN = record("Fresh-context review", "clean");
+const record = (heading, verdict, head = HEAD, reviewer = "codex") =>
+  `**${heading}**\nReviewer: ${reviewer}\nHead: ${head}\nVerdict: ${verdict}`;
+const review = (role, verdict = "clean", head = HEAD) =>
+  record("Fresh-context review", verdict, head, role);
+const CODE = review("code-reviewer");
+const SECURITY = review("security-reviewer");
 const codex = (verdict, head = HEAD, how = "completed") =>
   `**Codex read-only review (fresh context)** at \`${head}\` (base \`${OLD}\`)\n\nReview: ${how}; verdict: ${verdict}.`;
+const BOTH = [comment("01", CODE), comment("01", SECURITY)];
 const remark = (issueComments, reviewComments = []) =>
   openRemark({ head: HEAD, issueComments, reviewComments, reviews: [] });
 
 test("smoke: green, or red for less than two hours, lets work through", () => {
-  assert.equal(smokeProblem([smoke("success", "08")], NOW), "");
-  const short = [smoke("failure", "11"), smoke("success", "08")];
-  assert.equal(smokeProblem(short, NOW), "");
-  // A run that goes on or was cancelled says nothing.
+  assert.equal(problem([smoke("success", "08")]), "");
+  assert.equal(problem([smoke("failure", "11"), smoke("success", "08")]), "");
+  // A first run that goes on or was cancelled says nothing.
   const going = [
-    smoke(null, "11", "in_progress"),
+    smoke(null, "11", { status: "in_progress" }),
     smoke("cancelled", "10"),
     smoke("success", "08"),
   ];
-  assert.equal(smokeProblem(going, NOW), "");
+  assert.equal(problem(going), "");
 });
 
 test("smoke: the first red run after the last green one counts", () => {
@@ -50,28 +63,60 @@ test("smoke: the first red run after the last green one counts", () => {
     smoke("failure", "09"),
     smoke("success", "08"),
   ];
-  assert.ok(smokeProblem(long, NOW).includes("T09:00"));
+  assert.ok(problem(long).includes("T09:00"));
   // No green run in the list, or no list at all.
-  assert.ok(smokeProblem([smoke("failure", "11")], NOW));
-  assert.ok(smokeProblem([], NOW));
-  assert.ok(smokeProblem(null, NOW));
+  for (const runs of [[smoke("failure", "11")], [], null])
+    assert.ok(problem(runs));
 });
 
-test("a plain comment after the last review waits for a person", () => {
-  assert.equal(remark([comment("01", CLEAN)]), "");
-  const words = comment("02", "Do not merge this, wait for me");
-  assert.ok(remark([comment("01", CLEAN), words]).includes("#02"));
-  assert.equal(remark([words, comment("03", CLEAN)]), "");
-  // A review of an older head has not read it.
-  const old = record("Fresh-context review", "clean", OLD);
-  assert.ok(remark([comment("01", CLEAN), words, comment("03", old)]));
+test("smoke: a run that ended well without testing is not green", () => {
+  const runs = [smoke("success", "09"), smoke("success", "08")];
+  const deployFailed = (id) =>
+    id === "09" ? jobs("skipped", "success") : jobs("success");
+  assert.ok(problem(runs, deployFailed).includes("T09:00"));
+  const skipped = (id) => jobs(id === "09" ? "skipped" : "success");
+  assert.equal(problem(runs, skipped), "");
+  assert.ok(
+    problem(runs, () => []),
+    "jobs that cannot be read"
+  );
+});
+
+test("smoke: starting a red run again does not make it green", () => {
+  const again = { run_attempt: 2, status: "in_progress" };
+  const runs = [smoke(null, "09", again), smoke("success", "08")];
+  assert.ok(problem(runs).includes("T09:00"));
+});
+
+test("a plain comment that one of the reviewers has not read waits", () => {
+  const both = [comment("01", CODE), comment("02", SECURITY)];
+  assert.equal(remark(both), "");
+  const words = (minute) => comment(minute, "Do not merge this, wait for me");
+  assert.ok(remark([...both, words("03")]).includes("#03"));
+  assert.equal(remark([words("00"), ...both]), "");
+  const between = [comment("01", CODE), words("02"), comment("03", SECURITY)];
+  assert.ok(remark(between).includes("#02"));
+  // Reviews of an older head have not read it.
+  const old = comment("04", review("code-reviewer", "clean", OLD));
+  assert.ok(remark([...both, words("03"), old]));
+});
+
+test("a review record that is not clean or not readable waits", () => {
+  const both = [comment("01", CODE), comment("02", SECURITY)];
+  const nameless = CODE.replace("Reviewer: code-reviewer\n", "");
+  const short = CODE.replace(HEAD, HEAD.slice(0, 9));
+  const blocking = review("api-reviewer", "1 blocking finding");
+  for (const body of [nameless, short, blocking])
+    assert.ok(remark([...both, comment("03", body)]), body);
+  const repaired = comment("04", review("api-reviewer"));
+  assert.equal(remark([...both, comment("03", blocking), repaired]), "");
 });
 
 test("strangers and bots do not hold a PR, an unfinished Codex run neither", () => {
   const stranger = { author_association: "NONE" };
   assert.equal(
     remark([
-      comment("01", CLEAN),
+      ...BOTH,
       comment("02", "stop", stranger),
       comment("03", codex("approve")),
       comment("04", codex("changes_requested", HEAD, "incomplete")),
@@ -83,26 +128,30 @@ test("strangers and bots do not hold a PR, an unfinished Codex run neither", () 
 
 test("Codex or a cross-family review that is not clean waits", () => {
   const refused = comment("02", codex("changes_requested"));
-  assert.ok(remark([comment("01", CLEAN), refused]).includes("Codex"));
+  assert.ok(remark([...BOTH, refused]).includes("Codex"));
   const cross = record("Cross-family review: codex", "blocking finding");
-  assert.ok(remark([comment("01", CLEAN), comment("02", cross)]));
+  assert.ok(remark([...BOTH, comment("02", cross)]));
   const repaired = record("Cross-family review: codex", "clean");
   assert.equal(
-    remark([
-      comment("01", CLEAN),
-      comment("02", cross),
-      comment("03", repaired),
-    ]),
+    remark([...BOTH, comment("02", cross), comment("03", repaired)]),
     ""
   );
 });
 
 test("an inline comment on this head needs an answer", () => {
   const inline = { commit_id: HEAD, id: 7 };
-  const reply = { commit_id: HEAD, id: 8, in_reply_to_id: 7 };
-  assert.ok(remark([comment("01", CLEAN)], [inline]).includes("inline"));
-  assert.equal(remark([comment("01", CLEAN)], [inline, reply]), "");
-  assert.equal(remark([comment("01", CLEAN)], [{ commit_id: OLD, id: 9 }]), "");
+  const reply = {
+    author_association: "MEMBER",
+    commit_id: HEAD,
+    id: 8,
+    in_reply_to_id: 7,
+    user: { login: "lead", type: "User" },
+  };
+  assert.ok(remark([...BOTH], [inline]).includes("inline"));
+  assert.equal(remark([...BOTH], [inline, reply]), "");
+  const stranger = { ...reply, author_association: "NONE" };
+  assert.ok(remark([...BOTH], [inline, stranger]));
+  assert.equal(remark([...BOTH], [{ commit_id: OLD, id: 9 }]), "");
 });
 
 test("the landing tools are found by their imports", () => {

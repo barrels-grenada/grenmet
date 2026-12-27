@@ -11,44 +11,70 @@ import {
   filePaths,
   memberRecords,
   parseRecord,
+  trusted,
 } from "./review-gate.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const RED_LIMIT_MS = 2 * 60 * 60 * 1000;
+const SMOKE_JOBS = ["Smoke test staging", "Staging journeys"];
+const FAILED_DEPLOY_JOB = "Report failed staging deploy";
+const REVIEWERS = ["code-reviewer", "security-reviewer"];
 const RELATIVE_IMPORT = /\bfrom\s+"(\.{1,2}\/[^"]+)"/gu;
 const CODEX_COMMENT =
   /^\*\*Codex read-only review \(fresh context\)\*\* at `([0-9a-f]{40})`/u;
 const CODEX_REFUSED = /^Review: completed; verdict: changes_requested/mu;
 export const PLAN_FILE = "scripts/ci/ui-smoke/plan.mjs";
-// Files the sweeper runs without importing them.
+// Files the sweeper runs or reads without importing them.
 const STARTED = [
+  "apps/api/fastapi/module-tiers.json",
   "scripts/agents/app-token.mjs",
   "scripts/agents/gh-as-app",
   PLAN_FILE,
 ];
 
 /**
- * docs/agents/workflow.md, "While Staging Smoke is red": after two hours only
- * three kinds of work may enter the queue, and a person picks those.
- * `runs` is newest first.
+ * What one Staging Smoke run says: "green", "red" or "" for nothing. A run for a
+ * failed deploy ends with success too, with the tests skipped, so its jobs
+ * decide. A red run that is started again stays red until it is green.
  */
-export function smokeProblem(runs, now) {
-  const done = (runs ?? []).filter(
-    (run) => run.status === "completed" && run.conclusion !== "cancelled"
+function smokeSays(run, jobsOf) {
+  if (run.status !== "completed") return run.run_attempt > 1 ? "red" : "";
+  if (run.conclusion === "cancelled") return "";
+  if (run.conclusion !== "success") return "red";
+  const ended = new Map(
+    jobsOf(run.id).map((job) => [job.name, job.conclusion])
   );
-  if (done.length === 0) return "the Staging Smoke runs could not be read";
-  const green = done.findIndex((run) => run.conclusion === "success");
-  if (green === 0) return "";
-  // No green run in the list: red for longer than the list goes back.
-  const first = done.at(green === -1 ? -1 : green - 1);
-  const since = Date.parse(first.updated_at ?? "");
-  if (green !== -1 && now - since <= RED_LIMIT_MS) return "";
-  return `Staging Smoke is red since ${first.updated_at}; only its repair, a repair of dev or a hotfix may land, and a person lands those`;
+  if (ended.get(FAILED_DEPLOY_JOB) === "success") return "red";
+  return SMOKE_JOBS.every((name) => ended.get(name) === "success")
+    ? "green"
+    : "";
 }
 
-/** Inline comments on this head that nobody has answered. */
+/**
+ * docs/agents/workflow.md, "While Staging Smoke is red": after two hours only
+ * three kinds of work may enter the queue, and a person picks those.
+ * `runs` is newest first; `jobsOf(id)` lists the jobs of one run.
+ */
+export function smokeProblem(runs, now, jobsOf) {
+  let since = null;
+  for (const run of runs ?? []) {
+    const said = smokeSays(run, jobsOf);
+    if (said === "red") since = run.created_at;
+    if (said !== "green") continue;
+    if (since === null || now - Date.parse(since) <= RED_LIMIT_MS) return "";
+    break;
+  }
+  // No green run in the list: red for longer than the list goes back.
+  return since === null
+    ? "no finished Staging Smoke run could be read"
+    : `Staging Smoke is red since ${since}; only its repair, a repair of dev or a hotfix may land, and a person lands those`;
+}
+
+/** Inline comments on this head that no member has answered. */
 function openInline(comments, head) {
-  const answered = new Set(comments.map((comment) => comment.in_reply_to_id));
+  const answered = new Set(
+    comments.filter(trusted).map((comment) => comment.in_reply_to_id)
+  );
   return comments.filter(
     (comment) =>
       !(comment.in_reply_to_id || answered.has(comment.id)) &&
@@ -60,18 +86,28 @@ function openInline(comments, head) {
 const codexRefused = (body, head) =>
   CODEX_COMMENT.exec(body)?.[1] === head && CODEX_REFUSED.test(body);
 
-/** The plain member comment that no later review of this head has read, or "". */
+/**
+ * A member's comment that both reviewers of this head have not read yet: plain
+ * words, or a review record without a readable reviewer or head. "" when none.
+ */
 function unreadComment(entries, head) {
-  const read = entries.findLastIndex(
-    ({ record }) => record?.kind === "fresh" && record.head === head
+  const read = Math.min(
+    ...REVIEWERS.map((role) =>
+      entries.findLastIndex(
+        ({ record }) =>
+          record?.kind === "fresh" &&
+          record.head === head &&
+          record.reviewer === role
+      )
+    )
   );
-  // An approval without words says nothing.
-  const plain = entries
-    .slice(read + 1)
-    .findLast(
-      ({ body, record }) => !(record || CODEX_COMMENT.test(body)) && body.trim()
-    );
-  return plain?.url ?? "";
+  const unread = entries.slice(read + 1).findLast(({ body, record }) =>
+    record
+      ? !(record.head && record.reviewer)
+      : // An approval without words says nothing.
+        body.trim() && !CODEX_COMMENT.test(body)
+  );
+  return unread?.url ?? "";
 }
 
 /** A remark about this head that a person still has to answer. */
@@ -88,14 +124,14 @@ export function openRemark(data) {
   const refused = entries.find(({ body }) => codexRefused(body, head));
   if (refused) return `Codex asked for changes: ${refused.url}`;
 
-  const cross = new Map(
+  const latest = new Map(
     entries
-      .filter(({ record }) => record?.kind === "cross" && record.head === head)
-      .map(({ record }) => [record.reviewer, record])
+      .filter(({ record }) => record?.reviewer && record.head === head)
+      .map(({ record }) => [`${record.kind} ${record.reviewer}`, record])
   );
-  for (const record of cross.values())
+  for (const record of latest.values())
     if (!cleanVerdict(record.verdict, record.head))
-      return `the cross-family review by ${record.reviewer} is not clean`;
+      return `the review by ${record.reviewer} is not clean`;
 
   const unread = unreadComment(entries, head);
   return unread ? `a comment after the last review: ${unread}` : "";

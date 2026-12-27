@@ -51,12 +51,22 @@ const report = (extra = {}) => ({
 function sweep(
   argv,
   pulls,
-  { reports = {}, merges = {}, state = {}, gone = {}, ...deps } = {}
+  {
+    reports = {},
+    merges = {},
+    state = {},
+    gone = {},
+    inQueue = [],
+    ...deps
+  } = {}
 ) {
   const lines = [];
   const asked = [];
+  // The merge commands that were really given.
+  const commands = [];
   const alerts = [];
   const saved = [];
+  const waiting = new Set(inQueue);
   const exitCode = run(argv, {
     gh: (args) => {
       if (args[0] === "pr")
@@ -65,10 +75,17 @@ function sweep(
       return { status: 0, stderr: "", stdout: JSON.stringify(gone) };
     },
     hold: () => null,
-    land: (args, { log }) => {
+    land: (args, { lastWord, log }) => {
       asked.push(args);
       const number = Number(args[0]);
       if (args.includes("--merge")) {
+        const stop = lastWord();
+        if (stop) {
+          log(`report\nREFUSED: ${stop}`);
+          return 2;
+        }
+        commands.push(args);
+        if (!merges[number]) waiting.add(number);
         log(
           `report\n${merges[number] ?? "QUEUED: the PR is in the merge queue"}`
         );
@@ -83,13 +100,18 @@ function sweep(
     load: () => loaded(),
     readState: () => ({ queued: {}, stopped: "", ...structuredClone(state) }),
     save: (next) => saved.push(structuredClone(next)),
-    smoke: () => [{ conclusion: "success", status: "completed" }],
+    jobs: () =>
+      ["Smoke test staging", "Staging journeys"].map((name) => ({
+        conclusion: "success",
+        name,
+      })),
+    queue: () => new Set(waiting),
+    smoke: () => [{ conclusion: "success", id: 1, status: "completed" }],
     stale: () => "",
     ui: () => ({ status: "none" }),
     ...deps,
   });
-  const merged = asked.filter((args) => args.includes("--merge"));
-  return { alerts, asked, exitCode, lines, merged, saved };
+  return { alerts, asked, exitCode, lines, merged: commands, saved };
 }
 
 test("a ready PR enters the queue on the head that was read, only with --apply", () => {
@@ -160,18 +182,19 @@ test("both reviewers and the UI smoke are needed", () => {
   assert.deepEqual(ui.merged, []);
 });
 
-test("PRs that already wait in the queue count, wherever they are in the list", () => {
-  const inQueue = { merge: "QUEUED: the PR is in the merge queue", number: 9 };
+test("PRs that already wait in the queue count, whatever the list says of them", () => {
+  const held = pull(9, { labels: [{ name: "hold" }] });
   const { merged, lines } = sweep(
     ["--apply", "--max", "2"],
-    [pull(9), pull(3), pull(2)],
-    { reports: { 9: inQueue } }
+    [held, pull(3), pull(2)],
+    { inQueue: [9] }
   );
   assert.deepEqual(
     merged.map(([number]) => number),
     ["2"]
   );
   assert.ok(lines[1].includes("the queue is full"));
+  assert.ok(lines[2].startsWith("#9 queued"));
 });
 
 test("a PR that fails is reported and the next one still goes in", () => {
@@ -219,8 +242,8 @@ test("arguments: only --apply and --max with a number", () => {
 
 test("a red Staging Smoke or old landing tools stop everything, and say so once", () => {
   const red = [
-    { conclusion: "failure", status: "completed", updated_at: AT },
-    { conclusion: "success", status: "completed" },
+    { conclusion: "failure", created_at: AT, id: 2, status: "completed" },
+    { conclusion: "success", created_at: AT, id: 1, status: "completed" },
   ];
   const later = () => Date.parse(AT) + 3 * 60 * 60 * 1000;
   for (const deps of [
@@ -277,6 +300,19 @@ test("only one PR with migrations or generated files waits in the queue", () => 
     ["1", "3"]
   );
   assert.ok(lines[1].includes("generated files"));
+
+  // Also when GitHub could not confirm the first one but has queued it.
+  let queue = [];
+  const unsure = sweep(["--apply"], [pull(1), pull(2)], {
+    load: () =>
+      loaded({ files: [{ filename: "apps/api/fastapi/openapi.json" }] }),
+    merges: { 1: "NOT CONFIRMED: HTTP 502" },
+    queue: () => new Set(queue),
+    save: () => {
+      queue = [1];
+    },
+  });
+  assert.equal(unsure.merged.length, 1);
 });
 
 test("a PR that changes the landing tools is left to the lead", () => {
@@ -289,19 +325,18 @@ test("a PR that changes the landing tools is left to the lead", () => {
 });
 
 test("one head enters the queue twice at most; a new head starts again", () => {
-  const kept = { entries: 2, head: HEAD, told: true };
+  const kept = { heads: { [HEAD]: 2 }, told: true };
   const twice = sweep(["--apply"], [pull(1)], {
     state: { queued: { 1: kept } },
   });
   assert.deepEqual(twice.merged, []);
-  const other = { ...kept, head: "b".repeat(40) };
+  const other = { heads: { ["b".repeat(40)]: 2 }, told: true };
   const fresh = sweep(["--apply"], [pull(1)], {
     state: { queued: { 1: other } },
   });
   assert.equal(fresh.merged.length, 1);
   assert.deepEqual(fresh.saved.at(-1).queued[1], {
-    entries: 1,
-    head: HEAD,
+    heads: { [HEAD]: 1, ["b".repeat(40)]: 2 },
     told: false,
   });
 });
@@ -314,7 +349,7 @@ test("a PR that is armed outside the queue is a failure, not a wait", () => {
 });
 
 test("what became of a queued PR is told once", () => {
-  const queued = { 1: { entries: 1, head: HEAD, told: false } };
+  const queued = { 1: { heads: { [HEAD]: 1 }, told: false } };
   const merged = sweep(["--apply"], [], {
     gone: { merged_at: AT, state: "closed" },
     state: { queued },
@@ -324,13 +359,60 @@ test("what became of a queued PR is told once", () => {
 
   const out = report({ verdict: "EJECTED: tests", verdictKind: "BLOCKED" });
   const thrown = sweep(["--apply"], [pull(1)], {
+    gone: { state: "open" },
     reports: { 1: out },
     state: { queued },
   });
   assert.ok(thrown.alerts[0].includes("#1 is not in the queue any more"));
   const again = sweep(["--apply"], [pull(1)], {
+    gone: { state: "open" },
     reports: { 1: out },
     state: thrown.saved.at(-1),
   });
   assert.deepEqual(again.alerts, []);
+  // Still in the queue, but with a hold label or unreadable: nothing to tell.
+  const inQueue = sweep(["--apply"], [pull(1, { isDraft: true })], {
+    inQueue: [1],
+    state: { queued },
+  });
+  assert.deepEqual(inQueue.alerts, []);
+});
+
+test("a label raised to high risk after the review keeps the PR out", () => {
+  const labels = [{ name: "risk:high" }];
+  const { asked } = sweep(["--apply"], [pull(1, { labels })]);
+  assert.deepEqual(asked, []);
+});
+
+test("a refusal does not use up one of the two entries", () => {
+  let lists = 0;
+  const { saved } = sweep(["--apply"], [pull(1)], {
+    gh: () => ({
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify([pull(1, { isDraft: ++lists > 1 })]),
+    }),
+  });
+  assert.deepEqual(saved.at(-1).queued, {});
+});
+
+test("a merged line followed by the worktree line is a success", () => {
+  const { exitCode, lines } = sweep(["--apply"], [pull(1)], {
+    merges: { 1: `MERGED ${AT}\nworktree cleanup: removed` },
+  });
+  assert.equal(exitCode, 0);
+  assert.ok(lines[0].startsWith("#1 queued: MERGED"));
+});
+
+test("an unreadable memory stops the tool, tells it and pauses", () => {
+  const pauses = [];
+  const { alerts, exitCode, merged, saved } = sweep(["--apply"], [pull(1)], {
+    pause: (reason) => pauses.push(reason),
+    state: { broken: "land-ready.json: Unexpected token" },
+  });
+  assert.equal(exitCode, 3);
+  assert.deepEqual(merged, []);
+  assert.deepEqual(saved, []);
+  assert.equal(alerts.length, 1);
+  assert.equal(pauses.length, 1);
 });

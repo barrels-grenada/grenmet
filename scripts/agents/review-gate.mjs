@@ -74,7 +74,7 @@ const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 
 const isBot = (user) =>
   user?.type === "Bot" || BOT_LOGIN.test(user?.login ?? "");
-const trusted = (record) =>
+export const trusted = (record) =>
   TRUSTED.has(record?.author_association) && !isBot(record?.user);
 const short = (sha) => (sha ?? "").slice(0, 9);
 /** Text without HTML comments, including one left open to the end. */

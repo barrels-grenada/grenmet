@@ -977,9 +977,15 @@ function settleChecks(report, gh, wait) {
 /**
  * Merges a READY PR pinned to its head, then confirms it from GitHub. Base
  * and head are read again immediately before the merge command; any change
- * since the report stops it.
+ * since the report stops it. `lastWord` is asked directly before the command
+ * and may give a reason to stop.
  */
-export function merge(report, gh = defaultGh, wait = pause, noWait = false) {
+export function merge(
+  report,
+  gh = defaultGh,
+  wait = pause,
+  { lastWord = () => "", noWait = false } = {}
+) {
   const target = [String(report.number), "--repo", report.repo];
   const settled = settleChecks(report, gh, wait);
   if (settled !== null) return settled;
@@ -1014,6 +1020,12 @@ export function merge(report, gh = defaultGh, wait = pause, noWait = false) {
     return {
       exitCode: EXIT.BLOCKED,
       line: `REFUSED: required checks have not passed on ${report.head}: ${clean(unfinished)}; nothing was changed`,
+    };
+  const stop = lastWord();
+  if (stop)
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: ${clean(stop)}; nothing was changed`,
     };
   const [, ...args] = mergeArgs(report.number, report.repo, report.head);
   const result = gh(args);
@@ -1188,7 +1200,7 @@ function confirmMerged(report, gh, wait, noWait) {
 }
 
 /** What --merge does: only a READY PR whose review gate passed is merged. */
-function mergeOutcome(report, gateResult, gh, wait, noWait) {
+function mergeOutcome(report, gateResult, gh, wait, how) {
   if (report.verdictKind !== "READY")
     return {
       exitCode: report.exitCode,
@@ -1199,7 +1211,7 @@ function mergeOutcome(report, gateResult, gh, wait, noWait) {
       exitCode: gateResult.exitCode,
       line: "REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed",
     };
-  return merge(report, gh, wait, noWait);
+  return merge(report, gh, wait, how);
 }
 
 /** MERGED or QUEUED for a PR that needs no merge command, else null. */
@@ -1292,6 +1304,7 @@ export function run(
     find = findBlockedPattern,
     gate = defaultGate,
     cleanup = cleanupAfterMerge,
+    lastWord,
   } = {}
 ) {
   const options = parseArgs(argv);
@@ -1318,7 +1331,10 @@ export function run(
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
   const outcome = options.merge
-    ? mergeOutcome(report, gateResult, gh, wait, options.noWait)
+    ? mergeOutcome(report, gateResult, gh, wait, {
+        lastWord,
+        noWait: options.noWait,
+      })
     : null;
   // Tidy the merged PR's local worktree; a failure here never changes the exit.
   let cleanupLine = null;

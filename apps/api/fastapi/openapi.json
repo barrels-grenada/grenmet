@@ -224980,6 +224980,17 @@
             ],
             "title": "Resolutionnote"
           },
+          "handledByMe": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledbyme"
+          },
           "buildingId": {
             "type": "integer",
             "title": "Buildingid"

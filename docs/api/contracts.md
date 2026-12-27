@@ -3678,6 +3678,10 @@ domain-level author/reviewer permissions remain separate acceptance gaps.
 
 ### Janitorial portal
 
+The supervisor problem list and responses to taking or sorting a report include
+`handledByMe`. It says whether the requesting account last took the report on.
+`handledBy` remains the display name in the supervisor and cleaner reads.
+
 `janitorial_0002` adds sites (GND, CRU), area codes, space types, APPA target
 levels, contractor staff, building grants, shifts and a `change_events` history
 to the separate janitorial database. It backs the gaa-admin `/janitor` portal and

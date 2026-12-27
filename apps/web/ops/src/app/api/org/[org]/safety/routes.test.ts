@@ -94,7 +94,8 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function request(path: string, body: Record<string, string>, json = false) {
+function request(path: string, own: Record<string, string>, json = false) {
+  const body = { writer: ME, ...own };
   return new Request(`${ORIGIN}/api/org/gaa/safety/${path}`, {
     body: json ? JSON.stringify(body) : new URLSearchParams(body),
     headers: {

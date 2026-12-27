@@ -61,3 +61,22 @@ it("sends every register write through the client that names the account", () =>
     files.filter(({ text }) => hooks.some((hook) => text.includes(hook)))
   ).toEqual([]);
 });
+
+it("names the account on a warning raised from an alert", () => {
+  const desk = readFileSync(
+    path.join(SOURCE, "components/wxproducts/product-desk.tsx"),
+    "utf8"
+  );
+  const calls = desk.split("capCreateEscalation(").slice(1);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.split("body:")[0]).toContain("client,");
+});
+
+it("takes the CSRF token of a write in one place, which compares the account", () => {
+  const users = readdirSync(SOURCE, { encoding: "utf8", recursive: true })
+    .filter((name) => SOURCE_FILE.test(name) && !TEST_FILE.test(name))
+    .filter((name) =>
+      readFileSync(path.join(SOURCE, name), "utf8").includes("csrfToken")
+    );
+  expect(users).toEqual([path.join("lib", "page-account-client.ts")]);
+});

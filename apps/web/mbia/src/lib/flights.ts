@@ -17,8 +17,8 @@ export const AIRPORTS = {
   CRU: {
     code: "CRU",
     icao: "TGPZ",
-    name: "Lauriston Airport",
-    shortName: "Lauriston",
+    name: "Herbert A. Blaize Airport",
+    shortName: "Carriacou",
   },
 } as const;
 
@@ -193,7 +193,7 @@ export const SAMPLE_FLIGHTS: Flight[] = [
     scheduled: "18:00",
     status: "scheduled",
   },
-  // Lauriston (Carriacou)
+  // Herbert A. Blaize Airport (Carriacou)
   {
     airline: "SVG Air",
     flightNumber: "SVD 211",

@@ -549,32 +549,26 @@ it.each([
   }
 );
 
-it("takes the sign of a temperature key by key, before or after its digits", async () => {
+it("shows fixed temperature prefixes without changing the entered digits", async () => {
   await openNewObservation();
-  const [air] = screen.getAllByLabelText("Ind. & Sign (1Sn)");
+  for (const [label, prefix] of [
+    ["1Sn", "10"],
+    ["2Sn", "20"],
+  ] as const) {
+    const signs = screen.getAllByLabelText(
+      `Ind. & Sign (${label}), calculated`
+    );
+    expect(signs).toHaveLength(2);
+    for (const sign of signs) {
+      expect(sign).toHaveValue(prefix);
+      expect(sign).toHaveAttribute("readonly");
+    }
+  }
   await userEvent.type(screen.getByLabelText("Air Temperature (TTT)"), "284");
-  await userEvent.type(air as HTMLInputElement, "10");
   await userEvent.click(
     screen.getByRole("button", { name: "Validate observation" })
   );
-  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("0284");
-});
-
-it("sends a sign with incomplete digits as such, never as a temperature", async () => {
-  await openNewObservation();
-  const [air] = screen.getAllByLabelText("Ind. & Sign (1Sn)");
-  const digits = screen.getByLabelText("Air Temperature (TTT)");
-  const validate = () =>
-    userEvent.click(
-      screen.getByRole("button", { name: "Validate observation" })
-    );
-  await userEvent.type(air as HTMLInputElement, "1");
-  await userEvent.type(digits, "05");
-  await validate();
-  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("1 05");
-  await userEvent.type(digits, "0");
-  await validate();
-  expect(mocks.validate.mock.calls[1]?.[0].body.workbook.air_temp).toBe("1050");
+  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("284");
 });
 
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {
@@ -3358,7 +3352,7 @@ describe("what was typed and not saved", () => {
     press("Save draft");
     await screen.findByText(DRAFT_SAVED);
     expect(mocks.create).toHaveBeenCalledTimes(1);
-    expect(localStorage).toHaveLength(0);
+    await waitFor(() => expect(localStorage).toHaveLength(0));
   });
 
   it("asks who typed it when the page had no answer who was signed in", async () => {
@@ -3633,7 +3627,7 @@ describe("what was typed and not saved", () => {
     expect(localStorage).toHaveLength(2);
     press("Save draft");
     await screen.findByText(DRAFT_SAVED);
-    expect(localStorage).toHaveLength(0);
+    await waitFor(() => expect(localStorage).toHaveLength(0));
   });
 
   it("does not take the word of somebody whose account it does not know", async () => {
@@ -4131,5 +4125,208 @@ describe("what was typed and not saved", () => {
     page.rerender(<ERegister keepsTyped={false} />);
     expect(localStorage).toHaveLength(1);
     expect(screen.queryByText(KEPT_HERE)).toBeNull();
+  });
+});
+
+const NOT_USED = /so it was not used/u;
+const NO_VISIBILITY = /Visibility missing/u;
+const CONTINUE = /^Continue \d\d:00 UTC$/u;
+const SIGN_OF_AIR = /^Ind\. & Sign \(1Sn\)/u;
+const ONE_DIGIT = /takes one digit, 0 to 4/u;
+
+describe("what was put into a box and not used", () => {
+  const AIR = "Air Temperature (TTT)";
+  const RAIN = "6-Group Indicator (iR)";
+  const box = (label: string) =>
+    screen.getByLabelText(label) as HTMLInputElement;
+  const key = (label: string, value: string) =>
+    fireEvent.change(box(label), { target: { value } });
+  /** The whole reading is selected; the pasted one does not fit. */
+  function pasteTooLong(text = "02841") {
+    box(AIR).setSelectionRange(0, box(AIR).value.length);
+    const clipboardData = { getData: () => text };
+    expect(fireEvent.paste(box(AIR), { clipboardData })).toBe(false);
+  }
+  const nothingWritten = () => {
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.correct).not.toHaveBeenCalled();
+    expect(mocks.accept).not.toHaveBeenCalled();
+  };
+
+  beforeEach(() => {
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  });
+
+  it("asks before it approves the reading that is still in the box", async () => {
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    approve();
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toMatch(ONE_NOTE);
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    nothingWritten();
+    clickButton("Approve anyway");
+    await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+    expect(mocks.create.mock.calls[0]?.[0].body.body.air_temp).toBe("284");
+  });
+
+  it("stays in the list after a check and a save, until the box is changed", async () => {
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    clickButton("Validate observation");
+    await screen.findByText(CHECKS_PASSED);
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    clickButton("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    key(RAIN, "3");
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    key(AIR, "285");
+    expect(screen.queryByText(NOT_USED)).toBeNull();
+    registerHoldsAsSaved(SAVED);
+    approve();
+    await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("stays beside the errors when the register refuses the values", async () => {
+    checked(
+      [
+        {
+          code: "required",
+          field: "visibility",
+          message: "Visibility missing",
+        },
+      ],
+      false
+    );
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    approve();
+    expect(await screen.findByText(NO_VISIBILITY)).toBeTruthy();
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    nothingWritten();
+  });
+
+  const SEND_QUESTION = { name: "Confirm send" };
+  const openQuestions = () => [
+    ...screen.queryAllByRole("alertdialog"),
+    ...screen.queryAllByRole("group", SEND_QUESTION),
+  ];
+  async function askToSend(button: string) {
+    await openEntryForm();
+    key(AIR, "284");
+    key(RAIN, "3");
+    approve();
+    await screen.findByText(APPROVED_TEXT);
+    clickButton(button);
+  }
+  // Every question of the form: a new one belongs in this list.
+  const QUESTIONS: Record<string, () => Promise<unknown>> = {
+    "approving with notes": async () => {
+      checked([
+        { code: "c", field: "wind_gust", message: "A", severity: "warning" },
+      ]);
+      await openEntryForm();
+      key(AIR, "284");
+      key(RAIN, "3");
+      approve();
+    },
+    email: () => askToSend("Email observation"),
+    "replacing an entry": async () => {
+      await openHeldHour(ACCEPTED);
+      key(AIR, "284");
+      key(RAIN, "3");
+      approve();
+    },
+    WIS2: () => askToSend("Send last obs"),
+  };
+  const REFUSED: Record<string, () => void> = {
+    "a digit": () => key(RAIN, "7"),
+    "a paste": () => pasteTooLong(),
+  };
+
+  it.each(
+    Object.keys(QUESTIONS).flatMap((question) =>
+      Object.keys(REFUSED).map((refused) => [question, refused])
+    )
+  )("closes the question about %s after %s", async (question, refused) => {
+    await QUESTIONS[question]?.();
+    await waitFor(() => expect(openQuestions()).toHaveLength(1));
+    const accepted = mocks.accept.mock.calls.length;
+    REFUSED[refused]?.();
+    expect(openQuestions()).toHaveLength(0);
+    expect(mocks.accept).toHaveBeenCalledTimes(accepted);
+    expect(mocks.email).not.toHaveBeenCalled();
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("stays when the sign beside the refused digits is typed, and asks", async () => {
+    const CHANGE = "24-hour Barometric Change (P24P24P24)";
+    await openEntryForm();
+    key(CHANGE, "012");
+    box(CHANGE).setSelectionRange(0, 3);
+    const clipboardData = { getData: () => "80345" };
+    expect(fireEvent.paste(box(CHANGE), { clipboardData })).toBe(false);
+    key("Ind. & Sign (5j1)", "8");
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    approve();
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toMatch(ONE_NOTE);
+    nothingWritten();
+  });
+
+  it("keeps the sign box of a recovered minus open while the archive is read", async () => {
+    await openEntryForm();
+    key(AIR, "284");
+    cleanup();
+    const [name = ""] = Object.keys(localStorage);
+    const kept = localStorage.getItem(name) ?? "";
+    expect(kept).toContain('"air_temp":"284"');
+    localStorage.setItem(
+      name,
+      kept.replace('"air_temp":"284"', '"air_temp":"1050"')
+    );
+    render(<ERegister keepsTyped />);
+    fireEvent.click(await screen.findByRole("button", { name: CONTINUE }));
+    const sign = () =>
+      screen.getAllByLabelText<HTMLInputElement>(SIGN_OF_AIR)[0];
+    await waitFor(() => expect(sign()?.value).toBe("1"));
+    fireEvent.change(sign() as HTMLInputElement, { target: { value: "" } });
+    clickButton("Observation archive");
+    fireEvent.click(screen.getByRole("button", { name: CONTINUE }));
+    expect(sign()?.readOnly).toBe(false);
+    fireEvent.change(sign() as HTMLInputElement, { target: { value: "1" } });
+    expect(box(AIR).value).toBe("050");
+    expect(sign()?.value).toBe("1");
+  });
+
+  it("says so for a digit that iR does not take, typed over another one", async () => {
+    await openEntryForm();
+    key(RAIN, "3");
+    key(RAIN, "7");
+    expect(box(RAIN).value).toBe("3");
+    approve();
+    await screen.findByRole("alertdialog");
+    expect(screen.getByText(ONE_DIGIT)).toBeTruthy();
+    nothingWritten();
+  });
+
+  it("goes with the form when an empty one is started", async () => {
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    clickButton("Observation archive");
+    fireEvent.click(screen.getByRole("button", { name: CONTINUE }));
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    clickButton("Observation archive");
+    clickButton("Remove it and start empty");
+    expect(screen.queryByText(NOT_USED)).toBeNull();
   });
 });

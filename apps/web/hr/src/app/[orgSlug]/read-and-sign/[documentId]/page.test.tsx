@@ -28,7 +28,7 @@ vi.mock("../actions", () => ({
 }));
 
 const ID = "44444444-4444-4444-8444-444444444444";
-const EVERYBODY = "Everybody has confirmed it.";
+const EVERYBODY = "Everybody you can see has confirmed it.";
 const VERSION_ONE = /^Version 1, put out/u;
 const VERSION_TWO = /^Version 2, put out/u;
 
@@ -68,11 +68,11 @@ function mockReaders(count: number, document: ReadSignDocumentPublic) {
   });
 }
 
-async function show(page?: string) {
+async function show(page?: string, waiting = "1") {
   render(
     await DocumentPage({
       params: Promise.resolve({ documentId: ID, orgSlug: "gaa" }),
-      searchParams: Promise.resolve({ page, waiting: "1" }),
+      searchParams: Promise.resolve({ page, waiting }),
     })
   );
 }
@@ -133,6 +133,32 @@ describe("One document to sign (/<orgSlug>/read-and-sign/<id>)", () => {
     await show();
     expect(screen.getByText(VERSION_TWO)).toBeInTheDocument();
     expect(screen.queryByText(VERSION_ONE)).not.toBeInTheDocument();
+  });
+
+  it("does not say that everybody confirmed a new version they may not see", async () => {
+    const document = mockDocument({ version_number: 1 });
+    mockReaders(0, {
+      ...document,
+      confirmed: null,
+      needed: null,
+      version_number: 2,
+    });
+    await show();
+    expect(screen.getByText(VERSION_TWO)).toBeInTheDocument();
+    expect(screen.queryByText(EVERYBODY)).not.toBeInTheDocument();
+    expect(screen.queryByText("Who has confirmed")).not.toBeInTheDocument();
+  });
+
+  it("speaks only of the people this viewer may see when nobody has to confirm", async () => {
+    const document = mockDocument({ confirmed: 0, needed: 0 });
+    mockReaders(0, document);
+    await show(undefined, "");
+    expect(
+      screen.getByText("Nobody you can see has to read it.")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Nobody you can see has to confirm it")
+    ).toBeInTheDocument();
   });
 
   it("keeps the document on the page when the readers do not load", async () => {

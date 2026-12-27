@@ -58,6 +58,10 @@ vi.mock("@/lib/handoff", () => ({
   }),
 }));
 const agreeDestinationForSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/account-links", () => ({
+  accountPageUrlFor: (account: string | null, path: string) =>
+    `${path}?for=${account}`,
+}));
 vi.mock("@/lib/terms-api", () => ({ agreeDestinationForSession }));
 vi.mock("./actions", () => ({
   continueAsAccount: vi.fn(),
@@ -340,6 +344,46 @@ describe("/continue", () => {
     expect(
       container.querySelector<HTMLInputElement>('input[name="account"]')?.value
     ).toBe(account);
+  });
+
+  it("leads to the security page of the account that needs a second step", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { email: "a", full_name: "", id: "ann" },
+    });
+    startHandoff.mockResolvedValue({ kind: "mfa-enrol" });
+    render(await page({ app: "gaa-admin", state: STATE }));
+    expect(
+      screen
+        .getByRole("link", { name: "Open account security" })
+        .getAttribute("href")
+    ).toBe("/security?for=ann");
+  });
+
+  it("keeps the account it has confirmed when a second look-up would fail", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken
+      .mockResolvedValueOnce({ user: { email: "a", full_name: "", id: "ann" } })
+      .mockRejectedValue(new Error("down"));
+    startHandoff.mockResolvedValue({ kind: "mfa-enrol" });
+    render(await page({ account: "ann", app: "gaa-admin", state: STATE }));
+    expect(
+      screen
+        .getByRole("link", { name: "Open account security" })
+        .getAttribute("href")
+    ).toBe("/security?for=ann");
+  });
+
+  it("goes through the sign-in also when the auth service can't say who it is", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue(new Error("down"));
+    startHandoff.mockResolvedValue({ kind: "mfa-enrol" });
+    render(await page({ app: "gaa-admin", state: STATE }));
+    expect(
+      screen
+        .getByRole("link", { name: "Open account security" })
+        .getAttribute("href")
+    ).toBe("/security?for=null");
   });
 
   it("explains a missing grant and a broken link", async () => {

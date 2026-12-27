@@ -161,6 +161,32 @@ def require_valid_synop(
     )
 
 
+def _other_station(body: Any, station_id: str) -> list[SynopValidationIssue]:
+    """An error when column 4 names another station than the record is kept for.
+
+    The report is encoded from the workbook and filed under the record's station, so
+    the two must agree. An empty column 4 is left to the other checks.
+    """
+    if not isinstance(body, dict):
+        return []
+    nested = body.get(value_types.WORKBOOK)
+    for values in (body, nested if isinstance(nested, dict) else {}):
+        named = values.get("station_id")
+        if isinstance(named, str) and named.strip() not in ("", station_id):
+            return [
+                SynopValidationIssue(
+                    field="station_id",
+                    code="other_station",
+                    message=(
+                        f"The station number is {named.strip()}, but this observation "
+                        f"is kept for station {station_id}. Correct the station number"
+                    ),
+                    severity="error",
+                )
+            ]
+    return []
+
+
 def refuse_errors(issues: list[SynopValidationIssue]) -> None:
     """422 with the issues when any is an error."""
     errors = [issue for issue in issues if issue.severity == "error"]
@@ -351,6 +377,7 @@ async def create(
                 data.observed_at, now=datetime.now(UTC), archive=state == "historical"
             ),
             *value_types.check(data.body),
+            *_other_station(data.body, data.station_id),
         ]
     )
     station, notes = await _saved_station(register, data.station_id)
@@ -468,6 +495,7 @@ async def correct(
                 advice=observation_date.ENTER_AGAIN,
             ),
             *value_types.check(data.body),
+            *_other_station(data.body, old["station_id"]),
         ]
     )
     station, notes = await _saved_station(register, old["station_id"])

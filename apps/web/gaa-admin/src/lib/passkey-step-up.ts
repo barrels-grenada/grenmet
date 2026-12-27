@@ -23,17 +23,22 @@ import {
 export const PASSKEY_REQUEST_COOKIE = "__Host-gaa_admin_passkey_step_up";
 export const PASSKEY_REQUEST_SECONDS = 5 * 60;
 
-/** The session's access token, or null when signed out or the session ended. */
-export async function sessionAccessToken(): Promise<string | null> {
+/** The access token and its person, or null when signed out or the session ended. */
+export async function sessionAccess() {
   const sessionToken = await readSessionCookie();
   if (!sessionToken) {
     return null;
   }
   try {
-    return (await exchangeSessionForAccessToken(sessionToken)).access_token;
+    return await exchangeSessionForAccessToken(sessionToken);
   } catch {
     return null;
   }
+}
+
+/** The session's access token, or null when signed out or the session ended. */
+export async function sessionAccessToken(): Promise<string | null> {
+  return (await sessionAccess())?.access_token ?? null;
 }
 
 /** Asks for a passkey step-up of this session (`POST /auth/passkeys/step-up/requests`). */

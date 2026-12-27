@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlightsPageBoard } from "@/components/flights-page-board";
 
-const LAURISTON_DEPARTURES_RE = /lauriston airport.*departures/iu;
+const CARRIACOU_DEPARTURES_RE = /herbert a\. blaize airport.*departures/iu;
 const GND_ARRIVALS_RE = /maurice bishop.*arrivals/iu;
 
 let search = "";
@@ -26,7 +26,7 @@ describe("FlightsPageBoard", () => {
     search = "board=departures&airport=CRU";
     render(<FlightsPageBoard />);
     expect(
-      screen.getByRole("region", { name: LAURISTON_DEPARTURES_RE })
+      screen.getByRole("region", { name: CARRIACOU_DEPARTURES_RE })
     ).toBeInTheDocument();
   });
 

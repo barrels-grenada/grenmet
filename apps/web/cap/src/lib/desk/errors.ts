@@ -1,4 +1,5 @@
 import { checkWords } from "@/lib/desk/check-words";
+import { ACCOUNT_CHANGED, PAGE_OUT_OF_DATE } from "@/lib/desk/page-account";
 
 /**
  * Turns a failed desk request into words a forecaster can act on. FastAPI
@@ -11,6 +12,7 @@ export interface DeskError {
   items: string[];
   /** What kind of problem, so the caller can offer the right next step. */
   kind:
+    | "account"
     | "changed"
     | "imported-confirm"
     | "not-allowed"
@@ -57,6 +59,32 @@ export const CHANGED: DeskError = {
 
 /** The API's code for an author approving their own warning while the policy forbids it. */
 export const SELF_APPROVAL_REFUSED = "CAP_SELF_APPROVAL_NOT_ALLOWED";
+
+/** The desk refused the page itself, so nothing was sent to the warning service. */
+function describeAccount(error: unknown): DeskError | null {
+  const code = readCode(error);
+  if (code === PAGE_OUT_OF_DATE) {
+    return {
+      items: ["Write down what you typed, reload the page, then try again."],
+      kind: "account",
+      status: readStatus(error),
+      title: "Not done: this page is older than the last update of the desk.",
+    };
+  }
+  if (code !== ACCOUNT_CHANGED) return null;
+  const { signed_in } = (error as { data: { signed_in?: unknown } }).data;
+  const name = typeof signed_in === "string" ? signed_in : "another person";
+  return {
+    items: [
+      "Somebody else opened this page. What was typed is still here.",
+      `Not ${name}? Keep this page open and tell ${name}. Open the desk in a new tab, choose Sign out in the menu, sign out of Barrels on the page that follows, and sign in as yourself. Then try again here.`,
+      `Are you ${name}? Reload this page before you go on.`,
+    ],
+    kind: "account",
+    status: readStatus(error),
+    title: `Not done: ${name} is signed in now.`,
+  };
+}
 
 function readDetail(error: unknown): unknown {
   if (!(error && typeof error === "object" && "data" in error)) return;
@@ -140,6 +168,8 @@ export function describeDeskError(error: unknown): DeskError {
   const status = readStatus(error);
   const detail = readDetail(error);
   const text = typeof detail === "string" ? detail : "";
+  const account = describeAccount(error);
+  if (account) return account;
 
   if (status === 401) {
     return {

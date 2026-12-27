@@ -13,6 +13,7 @@ import type { ReactElement } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
+import { PerAccount } from "../account-changed/per-account";
 import { ProductDesk } from "./product-desk";
 
 vi.mock("./eregister-access", () => ({
@@ -70,6 +71,10 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
     },
   }),
 }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 const picker = vi.hoisted(() => ({ expose: false }));
 // Renders nothing unless a test opts in, so existing tests are unaffected. When
 // exposed it behaves like the real picker: it reports an insert error instead of
@@ -116,23 +121,19 @@ vi.mock("@barrelsgd/gms/components/product-content", () => ({
   }) => <p>{content.values.summary}</p>,
 }));
 
-function render(ui: ReactElement) {
-  return baseRender(
-    <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
-      <SessionUserProvider
-        user={{
-          id: "u-1",
-          email: "forecaster@gms.gd",
-          full_name: "Signed In Forecaster",
-          is_active: true,
-          is_superuser: false,
-        }}
-      >
-        {ui}
-      </SessionUserProvider>
-    </GmsCatalogueProvider>
-  );
-}
+const FORECASTER = {
+  id: "u-1",
+  email: "forecaster@gms.gd",
+  full_name: "Signed In Forecaster",
+  is_active: true,
+  is_superuser: false,
+};
+const page = (ui: ReactElement, user = FORECASTER) => (
+  <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
+    <SessionUserProvider user={user}>{ui}</SessionUserProvider>
+  </GmsCatalogueProvider>
+);
+const render = (ui: ReactElement) => baseRender(page(ui));
 beforeEach(() => {
   picker.expose = false;
   vi.resetAllMocks();
@@ -358,6 +359,8 @@ it("keeps evening periods in subtabs without losing edits or rendering PDFs", as
   });
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   await waitFor(() => expect(actions.saveProductAction).toHaveBeenCalledOnce());
+  // Saved in the name of the account that the desk was opened for.
+  expect(actions.saveProductAction.mock.calls[0]?.[1]?.id).toBe("u-1");
   const saved = actions.saveProductAction.mock.calls[0]?.[0]?.values;
   expect(saved.summary).toBe("Tonight draft");
   expect(saved.day1Weather).toBe("Day one draft");
@@ -624,6 +627,35 @@ async function refuseTheNextPage() {
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   await screen.findByText("You may not see these products.");
 }
+
+it("a refusal closes the question about the chance of rain for good", async () => {
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-01-01T12:00:00Z" },
+  }));
+  await openSavedMorning();
+  fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+    target: { value: "Typed today" },
+  });
+  const preview = async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and preview" })
+    );
+    return await screen.findByRole("checkbox", {
+      name: PUBLICATION_CONFIRMATION,
+    });
+  };
+  const next = screen.getByRole("button", { name: "Next" });
+  fireEvent.click(await preview());
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+  await screen.findByRole("alertdialog");
+  // The list was asked for before the question opened and is refused after it.
+  fireEvent.click(next);
+  await screen.findByText("You may not see these products.");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await preview();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
 
 it("a changed product that stays open after a refusal loses its history and previews", async () => {
   const revision = {
@@ -935,6 +967,26 @@ it("gives marine bulletins structured wind while cyclones keep free text", async
   view.unmount();
 });
 
+it("stops at the question of the page when another person's page arrives", async () => {
+  const desk = (
+    <PerAccount>
+      <ProductDesk
+        description="Test desk."
+        kinds={["morning"]}
+        title="Forecasts"
+      />
+    </PerAccount>
+  );
+  const { rerender } = render(desk);
+  const button = await screen.findByRole("button", { name: "Save draft" });
+  await waitFor(() => expect(button).toBeEnabled());
+
+  rerender(page(desk, { ...FORECASTER, full_name: "Ben", id: "u-2" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Ben is signed in now");
+  expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+  expect(actions.saveProductAction).not.toHaveBeenCalled();
+});
+
 it("validates and publishes a bulletin after saving its draft", async () => {
   actions.saveProductAction.mockImplementation(async (input) => ({
     ok: true,
@@ -980,7 +1032,8 @@ it("validates and publishes a bulletin after saving its draft", async () => {
         action: "publish",
         expectedRevision: 1,
         reviewed: true,
-      })
+      }),
+      expect.objectContaining({ id: "u-1" })
     )
   );
 });
@@ -1083,6 +1136,7 @@ it("snapshots reviewed guidance and requires a fresh review after a system edit"
           ],
         }),
       }),
+      expect.objectContaining({ id: "u-1" }),
       expect.any(AbortSignal)
     )
   );
@@ -1107,6 +1161,7 @@ it("snapshots reviewed guidance and requires a fresh review after a system edit"
           systems: [expect.objectContaining({ narrative: "Manual override" })],
         }),
       }),
+      expect.objectContaining({ id: "u-1" }),
       expect.any(AbortSignal)
     )
   );

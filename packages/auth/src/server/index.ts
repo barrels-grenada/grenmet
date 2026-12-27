@@ -5,7 +5,11 @@ export {
   signOutOfAllAppsResponse,
   signOutResponse,
 } from "./account-routes";
-export { completeAppSignIn, startAppSignIn } from "./app-sign-in";
+export {
+  completeAppSignIn,
+  keepAppSession,
+  startAppSignIn,
+} from "./app-sign-in";
 export {
   authApiFetch,
   authApiFetchResponse,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { BrowserSession } from "@barrelsgd/api-client";
 import { createClient } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { useSessionUser } from "@barrelsgd/auth";
@@ -14,7 +15,8 @@ import {
 /** A refused write: who the page was opened for, and who is signed in now. */
 export interface AccountChange {
   page: { email: string; name: string };
-  signedIn: { email: string; name: string };
+  /** Null when only the id of that account is known. */
+  signedIn: { email: string; name: string } | null;
 }
 
 let change: AccountChange | null = null;
@@ -23,7 +25,12 @@ let waitingAt: string | null = null;
 /** How often a page began to wait: an answer to a write from before says nothing. */
 let waits = 0;
 /** Where and when each write went out; its answer can come on another page. */
-const writes = new WeakMap<object, { path: string; waits: number }>();
+interface SentWrite {
+  path: string;
+  waits: number;
+}
+/** The writes that wait for an answer. */
+const writes = new WeakMap<object, SentWrite>();
 const listeners = new Set<() => void>();
 
 function setChange(next: AccountChange | null) {
@@ -50,7 +57,35 @@ export function waitForAccount(away: boolean, path = window.location.pathname) {
   waitingAt = away ? path : null;
 }
 
+/** Take this before a write goes out, and give it back with the answer. */
+export const beforeWrite = (): SentWrite => ({
+  path: window.location.pathname,
+  waits,
+});
+
+/** The write went through: the page waits no longer, unless that began after it. */
+export function writeWentThrough(sent: SentWrite) {
+  if (sent.waits === waits) waitForAccount(false);
+}
+
 export const closeAccountChange = () => setChange(null);
+
+/** A write of the page at `path` was refused: that page waits for its account. */
+function waitAfterRefusal(path?: string) {
+  // A late answer to another page does not end the wait of the one that is open.
+  const late = path !== undefined && path !== window.location.pathname;
+  if (!(late && waitsForItsAccount())) waitForAccount(true, path);
+}
+
+/** Tells the person that a write of the page of `user` was refused, and why. */
+export function showAccountChange(
+  user: SessionUserPublic,
+  signedIn: AccountChange["signedIn"],
+  path?: string
+) {
+  waitAfterRefusal(path);
+  setChange({ page: pageOf(user), signedIn });
+}
 
 /** The last write refused for this reason, until the person closes the message. */
 export function useAccountChange(): AccountChange | null {
@@ -70,6 +105,54 @@ function isAccountChanged(body: unknown): body is AccountChangedBody {
   );
 }
 
+/** A write that this page did not send, because another account is signed in now. */
+export class AccountChangedError extends Error {
+  /** An expected answer, as a refusal by the server is: not for the error reports. */
+  readonly status = PAGE_ACCOUNT_STATUS;
+
+  constructor() {
+    super(
+      "Not done: another person is signed in now. What you typed is still here."
+    );
+  }
+}
+
+const pageOf = (user: SessionUserPublic) => ({
+  email: user.email,
+  name: user.full_name || user.email,
+});
+
+/**
+ * The headers of a JSON write through `/_backend/` in the name of `user`, the account
+ * of the page. `readSession` asks for the session just before the write. The API
+ * refuses the CSRF token on any other session, so nobody can sign in between this
+ * check and the write.
+ * Throws, and lets `AccountChanged` tell the person, when the session is another
+ * account's. A call that the page makes by itself, such as the preview after a
+ * publication, is `quiet`: "Not done" would then be read as the publication, so the
+ * caller says itself what was not made.
+ */
+export async function namedWriteHeaders(
+  user: SessionUserPublic,
+  readSession: () => Promise<BrowserSession>,
+  { quiet = false }: { quiet?: boolean } = {}
+) {
+  const sent = beforeWrite();
+  const session = await readSession();
+  if (session.userId === user.id) {
+    writeWentThrough(sent);
+  } else {
+    if (quiet) waitAfterRefusal(sent.path);
+    else showAccountChange(user, null, sent.path);
+    throw new AccountChangedError();
+  }
+  return {
+    "Content-Type": "application/json",
+    "X-CSRF-Token": session.csrfToken,
+    [PAGE_ACCOUNT_HEADER]: user.id,
+  };
+}
+
 /** A client whose calls name `user` as the account of the page. Same-origin `/api`. */
 export function accountClient(user: SessionUserPublic) {
   const client = createClient({
@@ -78,7 +161,7 @@ export function accountClient(user: SessionUserPublic) {
     throwOnError: false,
   });
   client.interceptors.request.use((request, call) => {
-    if (call) writes.set(call, { path: window.location.pathname, waits });
+    if (call) writes.set(call, beforeWrite());
     return {
       ...request,
       headers: { ...request.headers, [PAGE_ACCOUNT_HEADER]: user.id },
@@ -86,18 +169,12 @@ export function accountClient(user: SessionUserPublic) {
   });
   client.interceptors.response.use((answer, call) => {
     const sent = call && writes.get(call);
-    if (answer.response.ok && sent?.waits === waits) waitForAccount(false);
+    if (answer.response.ok && sent) writeWentThrough(sent);
     if (
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)
     ) {
-      // A late answer to another page does not end the wait of the one that is open.
-      const late = sent && sent.path !== window.location.pathname;
-      if (!(late && waitsForItsAccount())) waitForAccount(true, sent?.path);
-      setChange({
-        page: { email: user.email, name: user.full_name || user.email },
-        signedIn: answer.data.signed_in,
-      });
+      showAccountChange(user, answer.data.signed_in, sent?.path);
     }
     return answer;
   });

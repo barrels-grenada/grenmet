@@ -42,3 +42,16 @@ export function isCancelledCeremony(error: unknown): boolean {
     code === "ERROR_CEREMONY_ABORTED"
   );
 }
+
+/**
+ * An autofill offer that ends without a word: cancelled, or refused by a
+ * browser that said it offers passkeys in the autofill list (an embedded one,
+ * for example). Nobody asked for that offer, so a refusal is not a failed
+ * sign-in: the button and the email code stay.
+ */
+export function endsAutofillQuietly(error: unknown): boolean {
+  return (
+    isCancelledCeremony(error) ||
+    (error as { name?: unknown } | null)?.name === "NotSupportedError"
+  );
+}

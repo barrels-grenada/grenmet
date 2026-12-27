@@ -13,8 +13,6 @@ import {
 
 /** A refused write: who the page was opened for, and who is signed in now. */
 export interface AccountChange {
-  /** The page shows something else by the time of the answer, such as another day. */
-  moved: boolean;
   page: { email: string; name: string };
   signedIn: { email: string; name: string };
 }
@@ -25,13 +23,8 @@ let waitingAt: string | null = null;
 /** How often a page began to wait: an answer to a write from before says nothing. */
 let waits = 0;
 /** Where and when each write went out; its answer can come on another page. */
-const writes = new WeakMap<
-  object,
-  { address: string; path: string; waits: number }
->();
+const writes = new WeakMap<object, { path: string; waits: number }>();
 const listeners = new Set<() => void>();
-/** What a page shows can be in the query: the day of a review, for example. */
-const address = () => window.location.pathname + window.location.search;
 
 function setChange(next: AccountChange | null) {
   change = next;
@@ -85,10 +78,7 @@ export function accountClient(user: SessionUserPublic) {
     throwOnError: false,
   });
   client.interceptors.request.use((request, call) => {
-    if (call) {
-      const path = window.location.pathname;
-      writes.set(call, { address: address(), path, waits });
-    }
+    if (call) writes.set(call, { path: window.location.pathname, waits });
     return {
       ...request,
       headers: { ...request.headers, [PAGE_ACCOUNT_HEADER]: user.id },
@@ -101,9 +91,10 @@ export function accountClient(user: SessionUserPublic) {
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)
     ) {
-      waitForAccount(true, sent?.path);
+      // A late answer to another page does not end the wait of the one that is open.
+      const late = sent && sent.path !== window.location.pathname;
+      if (!(late && waitsForItsAccount())) waitForAccount(true, sent?.path);
       setChange({
-        moved: sent !== undefined && sent.address !== address(),
         page: { email: user.email, name: user.full_name || user.email },
         signedIn: answer.data.signed_in,
       });

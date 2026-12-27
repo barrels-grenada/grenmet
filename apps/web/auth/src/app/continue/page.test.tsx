@@ -594,6 +594,13 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
         exchangeSessionForAccessToken.mockRejectedValue({ status: 401 });
       },
     ],
+    [
+      "a cookie that is no session",
+      () => {
+        readSessionCookie.mockResolvedValue("short");
+        exchangeSessionForAccessToken.mockRejectedValue({ status: 422 });
+      },
+    ],
   ])(
     "keeps who was expected back on the way to sign-in: %s",
     async (_name, arrange) => {

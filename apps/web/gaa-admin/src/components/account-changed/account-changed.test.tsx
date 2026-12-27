@@ -80,7 +80,7 @@ it("says who opened the page and who is signed in now, until it is closed", asyn
     name: "Not done: Ben Baptiste is signed in now",
   });
   expect(dialog.textContent).toContain("Ann Joseph opened this page.");
-  expect(dialog.textContent).toContain("what you typed is still here");
+  expect(dialog.textContent).toContain("What you typed is still here");
   expect(dialog.textContent).toContain(
     "Ask Ben Baptiste first: the next step signs Ben Baptiste out everywhere"
   );
@@ -173,22 +173,43 @@ describe("a write that is still on its way", () => {
     expect(waitsForItsAccount()).toBe(true);
   });
 
-  it("does not tell anybody to press the button again on another day", async () => {
-    window.history.pushState(null, "", "/?day=14");
-    render(<AccountChanged />);
+  it("does not end the wait of the open page when it was refused on another", async () => {
+    window.history.pushState(null, "", "/month");
     const answer = send();
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
-    window.history.pushState(null, "", "/?day=15");
+    window.history.pushState(null, "", PLACE);
+    await save(Response.json(REFUSED, { status: 412 }));
+    expect(waitsForItsAccount()).toBe(true);
     await answer(Response.json(REFUSED, { status: 412 }));
-
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).toContain(
-      "before you moved on was not recorded"
-    );
-    expect(dialog.textContent).toContain("go back to where you took that step");
-    expect(dialog.textContent).not.toContain("still here");
-    expect(dialog.textContent).not.toContain("press the button again");
+    expect(waitsForItsAccount()).toBe(true);
   });
+
+  // The day of a review is in the query, and can change before or after the answer.
+  it.each(["never", "before the answer", "after the answer"])(
+    "asks to check the page before the step is done again (day changed: %s)",
+    async (when) => {
+      window.history.pushState(null, "", "/?day=14");
+      render(<AccountChanged />);
+      const answer = send();
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+      if (when === "before the answer") {
+        window.history.pushState(null, "", "/?day=15");
+      }
+      await answer(Response.json(REFUSED, { status: 412 }));
+      if (when === "after the answer") {
+        act(() => window.history.pushState(null, "", "/?day=15"));
+      }
+
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog.textContent).toContain(
+        "check first that the page shows what your step was for"
+      );
+      expect(dialog.textContent).toContain(
+        "still here if you have not gone to another day or page since"
+      );
+      expect(dialog.textContent).not.toContain("press the button again");
+    }
+  );
 
   it("does not end a wait that began after it went out", async () => {
     const answer = send();

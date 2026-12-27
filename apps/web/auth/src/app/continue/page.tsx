@@ -121,8 +121,9 @@ async function shownAccount(
     const { user } = await exchangeSessionForAccessToken(sessionToken);
     return { id: user.id, name: user.full_name.trim() || user.email };
   } catch (error) {
-    // Only a dead session means "sign in"; an outage must not look like one.
-    if (isAuthApiError(error) && error.status === 401) {
+    // Only a dead session, or a cookie that is no session (422), means "sign in"; an
+    // outage must not look like one.
+    if (isAuthApiError(error) && [401, 422].includes(error.status)) {
       redirect(signInPath(request, expected));
     }
     throw error;

@@ -61,9 +61,6 @@ export async function saveAndApprove(
   page: Page,
   press: (button: Locator) => Promise<void> = (button) => button.click()
 ): Promise<void> {
-  // The station's fixed pressure amounts load after the form, and the form drops
-  // a question that was opened before they arrive.
-  await expect(page.getByLabel("QFE amount (hPa)")).toHaveValue("0.3");
   await press(
     page.getByRole("button", { name: "Save and approve", exact: true })
   );

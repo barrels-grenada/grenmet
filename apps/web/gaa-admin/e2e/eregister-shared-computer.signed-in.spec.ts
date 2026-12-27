@@ -84,6 +84,9 @@ test("two people on one computer each save only under their own name", {
     await next.getByRole("button", { name: "Observation archive" }).click();
     await enterSynop(next);
     await box(next, AIR).fill(NEXT_AIR);
+    // The station's fixed pressure amounts load after the form, and the form
+    // drops a question that was opened before they arrive.
+    await expect(next.getByLabel("QFE amount (hPa)")).toHaveValue("0.3");
     await saveAndApprove(next);
     const nextEntry = {
       actor_id: nextId,

@@ -123,7 +123,8 @@ function fakeGh(
       });
     if (args[0] === "run" && args.includes("staging-smoke.yml"))
       return JSON.stringify(smokeRuns);
-    if (args[0] === "run") return `${running}\n`;
+    if (args[0] === "run")
+      return `${typeof running === "function" ? running() : running}\n`;
     if (args[0] === "workflow") {
       dispatches?.push(args.join(" "));
       return "";
@@ -578,6 +579,59 @@ test("a dev build already running for the commit is awaited, not duplicated", ()
   });
   assert.throws(run, DEV_MISSING);
   assert.equal(dispatches.length, 0);
+});
+
+/** Promotes while the dev build shows `states` in turn; images appear at `readyAt`. */
+function waitThrough(states, { readyAt = Number.POSITIVE_INFINITY } = {}) {
+  const tags = allTagged(`tree-${TREE}`);
+  const held = { ...tags };
+  for (const key of Object.keys(tags)) delete tags[key];
+  const dispatches = [];
+  let reads = 0;
+  let sleeps = 0;
+  const { run } = stage({
+    registry: fakeDocker(tags),
+    gh: fakeGh(
+      {},
+      {
+        dispatches,
+        running: () => {
+          const state = states[Math.min(reads++, states.length - 1)];
+          if (state === "error") throw new Error("HTTP 502");
+          return state;
+        },
+      }
+    ),
+    extra: {
+      now: () => sleeps * 30_000,
+      sleep: () => {
+        sleeps += 1;
+        if (sleeps === readyAt) Object.assign(tags, held);
+      },
+      waitSeconds: 2700,
+    },
+  });
+  return { dispatches, run, sleeps: () => sleeps };
+}
+
+test("a dev build that GitHub drops while staging waits for it is started again", async () => {
+  const wait = waitThrough(["1", "1", "0", "0", "1"], { readyAt: 8 });
+  assert.equal((await wait.run()).digests.length, repos.length);
+  assert.equal(wait.dispatches.length, 1);
+  assert.ok(wait.dispatches[0].includes(`sha=${DEV}`));
+});
+
+test("one look without a build, or one failed look, starts nothing", async () => {
+  const wait = waitThrough(["1", "0", "1", "error", "0", "1"], { readyAt: 8 });
+  assert.equal((await wait.run()).digests.length, repos.length);
+  assert.equal(wait.dispatches.length, 0);
+});
+
+test("a dev build that keeps failing ends the wait early, after three starts", async () => {
+  const wait = waitThrough(["0"]);
+  await assert.rejects(async () => wait.run(), DEV_MISSING);
+  assert.equal(wait.dispatches.length, 3);
+  assert.ok(wait.sleeps() < 10, `waited ${wait.sleeps()} times`);
 });
 
 test("a dev plan skips images that already exist for the tree", () => {

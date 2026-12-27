@@ -290,6 +290,8 @@ function refuseMovedStagingTags(digests, sha, docker) {
 const STAGING_HISTORY_DEPTH = "500";
 // gh pages internally up to this many runs, newest created first.
 const SMOKE_RUNS_LIMIT = "500";
+// Builds one promotion may start for its commit before it gives up early.
+const MAX_DEV_BUILDS = 3;
 // staging-smoke.yml names each run for the staging commit it tested. The run's
 // own headSha/headBranch are main's (it is a workflow_run run), so the title is
 // the only link; a run without the commit in its title never counts.
@@ -378,6 +380,76 @@ export function assertNewestSmokeGreen({ target, tree, git, gh }) {
     );
 }
 
+/** True while a Dev Images run for this commit is waiting or running. */
+function devBuildRunning(source, gh) {
+  const running = gh([
+    "run",
+    "list",
+    "--workflow",
+    "dev-images.yml",
+    "--json",
+    "headSha,status,displayTitle",
+    "--jq",
+    // A push run has the commit as headSha; a dispatched run carries it in
+    // its run-name (dev-images.yml), as its own headSha is the dev head.
+    `[.[] | select((.headSha == "${source}" or (.displayTitle | contains("${source}"))) and .status != "completed")] | length`,
+  ]).trim();
+  return running !== "0";
+}
+
+/** The same question while waiting: one failed read must not end the wait. */
+function stillBuilding(source, gh) {
+  try {
+    return devBuildRunning(source, gh);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Starts the dev build when none is running and waits for its images. GitHub
+ * keeps one waiting run per concurrency group, so a build that waits here can
+ * still be dropped by the next merge into dev: look again after every pause.
+ */
+function waitForDevImages(options) {
+  const { deadline, gh, now, resolve, sleep, source, tree } = options;
+  let state = options.missing;
+  let started = 0;
+  let idle = 0;
+  const startBuild = () => {
+    console.log(
+      `No dev image build is running for ${source}; dispatching one.`
+    );
+    gh([
+      "workflow",
+      "run",
+      "dev-images.yml",
+      "--ref",
+      "dev",
+      "-f",
+      `sha=${source}`,
+    ]);
+    started += 1;
+    idle = 0;
+  };
+  if (!devBuildRunning(source, gh)) startBuild();
+  while (state.absent.length && now() < deadline) {
+    console.log(
+      `Waiting for ${state.absent.length} dev image(s) of tree ${tree}...`
+    );
+    sleep();
+    state = resolve();
+    idle = stillBuilding(source, gh) ? 0 : idle + 1;
+    // Twice in a row, so a build that just finished, or was just dispatched
+    // and is not listed yet, does not get a second one.
+    if (state.absent.length && idle >= 2) {
+      if (started >= MAX_DEV_BUILDS) break;
+      startBuild();
+    }
+  }
+  return state;
+}
+
 /**
  * staging | production: verified digests for this commit's tree, retagged.
  * `write` gets each tag write, only after every check on every image passed.
@@ -431,40 +503,16 @@ export function promote({
     ));
   if (missing.length && target === "staging") {
     // The dev build for this commit never ran or was dropped: start it, wait.
-    const running = gh([
-      "run",
-      "list",
-      "--workflow",
-      "dev-images.yml",
-      "--json",
-      "headSha,status,displayTitle",
-      "--jq",
-      // A push run has the commit as headSha; a dispatched run carries it in
-      // its run-name (dev-images.yml), as its own headSha is the dev head.
-      `[.[] | select((.headSha == "${source}" or (.displayTitle | contains("${source}"))) and .status != "completed")] | length`,
-    ]).trim();
-    if (running === "0") {
-      console.log(
-        `No dev image build is running for ${source}; dispatching one.`
-      );
-      gh([
-        "workflow",
-        "run",
-        "dev-images.yml",
-        "--ref",
-        "dev",
-        "-f",
-        `sha=${source}`,
-      ]);
-    }
-    const deadline = now() + waitSeconds * 1000;
-    while (missing.length && now() < deadline) {
-      console.log(
-        `Waiting for ${missing.length} dev image(s) of tree ${tree}...`
-      );
-      sleep();
-      ({ found: digests, absent: missing } = resolve());
-    }
+    ({ found: digests, absent: missing } = waitForDevImages({
+      deadline: now() + waitSeconds * 1000,
+      gh,
+      missing: { found: digests, absent: missing },
+      now,
+      resolve,
+      sleep,
+      source,
+      tree,
+    }));
   }
   if (missing.length)
     throw new Error(

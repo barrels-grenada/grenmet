@@ -54,9 +54,22 @@ describe("FlightBoard", () => {
   it("switches to departures", async () => {
     const user = userEvent.setup();
     render(<FlightBoard flights={FLIGHTS} />);
-    await user.click(screen.getByRole("tab", { name: DEPARTURES_RE }));
+    await user.click(screen.getByRole("button", { name: DEPARTURES_RE }));
     expect(screen.getByText("B6 1862")).toBeInTheDocument();
     expect(screen.queryByText("AA 1509")).not.toBeInTheDocument();
+  });
+
+  it("says which board and which airport are chosen", async () => {
+    const user = userEvent.setup();
+    render(<FlightBoard flights={FLIGHTS} />);
+    const departures = screen.getByRole("button", { name: DEPARTURES_RE });
+    const carriacou = screen.getByRole("button", { name: CARRIACOU_RE });
+    expect(departures).toHaveAttribute("aria-pressed", "false");
+    expect(carriacou).toHaveAttribute("aria-pressed", "false");
+    await user.click(departures);
+    await user.click(carriacou);
+    expect(departures).toHaveAttribute("aria-pressed", "true");
+    expect(carriacou).toHaveAttribute("aria-pressed", "true");
   });
 
   it("switches airports to Carriacou", async () => {

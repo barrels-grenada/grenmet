@@ -54,6 +54,7 @@ export default async function SectionPage({
           {pages.map((page) => (
             <PageCard
               dek={page.dek}
+              heading="h2"
               href={`/${section}/${page.slug}`}
               key={page.slug}
               meta={

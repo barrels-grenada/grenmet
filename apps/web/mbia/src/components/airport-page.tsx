@@ -44,6 +44,7 @@ export function AirportPage({
           src={image}
         />
         <div className="from-gaa-navy-ink via-gaa-navy-ink/55 to-gaa-navy-ink/15 absolute inset-0 bg-linear-to-t" />
+        <div className="from-gaa-navy-ink/70 max-sm:to-gaa-navy-ink/50 absolute inset-0 bg-linear-to-r to-transparent" />
         <div className="relative mx-auto flex min-h-[52vh] max-w-7xl flex-col justify-end px-4 pt-28 pb-14 lg:px-8">
           <p className="text-gaa-gold text-xs font-semibold tracking-[0.25em] uppercase">
             {eyebrow}
@@ -71,7 +72,7 @@ export function AirportPage({
       </div>
 
       <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 lg:grid-cols-[1fr_300px] lg:px-8">
-        <div className="prose prose-slate prose-headings:font-display prose-a:text-gaa-sea prose-headings:text-gaa-navy max-w-none">
+        <div className="prose prose-slate prose-headings:font-display prose-a:text-gaa-sea prose-headings:text-gaa-navy max-w-[75ch] min-w-0">
           {children}
         </div>
         <aside aria-label="Airport quick links">
@@ -83,7 +84,7 @@ export function AirportPage({
               {links.map((link) => (
                 <Button
                   asChild
-                  className="text-gaa-navy hover:bg-gaa-rule justify-start bg-white"
+                  className="text-gaa-navy hover:bg-gaa-rule min-h-11 justify-start bg-white"
                   key={link.href}
                   variant="secondary"
                 >

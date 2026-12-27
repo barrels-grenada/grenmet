@@ -26,7 +26,7 @@ export default function FlightsPage() {
         >
           {HELP_LINKS.map((link) => (
             <Link
-              className="border-gaa-rule text-gaa-navy hover:border-gaa-sea/40 hover:bg-gaa-mist rounded-xl border px-4 py-3 text-center text-sm font-medium transition-colors"
+              className="border-gaa-rule text-gaa-navy hover:border-gaa-sea/40 hover:bg-gaa-mist flex min-h-11 items-center justify-center rounded-xl border px-4 py-3 text-center text-sm font-medium transition-colors"
               href={link.href as Route}
               key={link.href}
             >

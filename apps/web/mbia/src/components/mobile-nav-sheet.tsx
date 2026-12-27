@@ -33,7 +33,7 @@ export function MobileNavSheet({
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent
-        className="w-80 overflow-y-auto"
+        className="w-80 max-w-[85vw] overflow-y-auto [&>button]:size-11"
         finalFocus={returnFocusRef}
         side="right"
       >
@@ -53,7 +53,7 @@ export function MobileNavSheet({
           </Button>
           <Button
             asChild
-            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep"
+            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep min-h-11"
           >
             <Link href="/flights" onClick={close}>
               <PlaneTakeoff aria-hidden="true" className="size-4" />

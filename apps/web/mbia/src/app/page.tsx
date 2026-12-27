@@ -3,9 +3,9 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { websiteJsonLd } from "@barrelsgd/ui/lib/seo";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import {
-  Armchair,
   ArrowRight,
   CarFront,
+  CircleParking,
   PlaneLanding,
   PlaneTakeoff,
 } from "lucide-react";
@@ -18,7 +18,7 @@ import { formatDate } from "@/lib/content-utils";
 import { env } from "@/lib/env";
 import { QUICK_TASKS } from "@/lib/nav";
 
-const QUICK_TASK_ICONS = [PlaneLanding, PlaneTakeoff, CarFront, Armchair];
+const QUICK_TASK_ICONS = [PlaneLanding, PlaneTakeoff, CarFront, CircleParking];
 
 const AIRPORT_CARDS = [
   {
@@ -74,18 +74,19 @@ const EXPERIENCE_CARDS = [
   },
 ] as const;
 
+/** The same airlines and addresses as content/travel/airlines-serving.mdx. */
 const AIRLINES = [
-  ["American-Airlines", "American Airlines"],
-  ["JetBlue-Airways", "JetBlue"],
-  ["virgin-atlantic", "Virgin Atlantic"],
-  ["British-Airways", "British Airways"],
-  ["Air-Canada", "Air Canada"],
-  ["WestJet", "WestJet"],
-  ["Caribbean-Airlines", "Caribbean Airlines"],
-  ["InterCaribbean-Airways", "interCaribbean Airways"],
-  ["Sunrise-Airways", "Sunrise Airways"],
-  ["flysvg-Air", "SVG Air"],
-  ["Liat-Air", "LIAT"],
+  ["American Airlines", "https://www.aa.com"],
+  ["JetBlue", "https://www.jetblue.com"],
+  ["Virgin Atlantic", "https://www.virginatlantic.com"],
+  ["British Airways", "https://www.britishairways.com"],
+  ["Air Canada", "https://www.aircanada.com"],
+  ["WestJet", "https://www.westjet.com"],
+  ["Caribbean Airlines", "https://www.caribbean-airlines.com"],
+  ["interCaribbean Airways", "https://www.intercaribbean.com/"],
+  ["Sunrise Airways", "https://www.sunriseairways.net"],
+  ["SVG Air", "https://flysvgair.com/"],
+  ["LIAT Air", "https://www.flyliatair.com/"],
 ] as const;
 
 function Hero() {
@@ -108,6 +109,7 @@ function Hero() {
         src="/images/hero-mbia-aerial.jpg"
       />
       <div className="from-gaa-navy-ink via-gaa-navy-ink/60 to-gaa-navy-ink/20 absolute inset-0 bg-linear-to-t" />
+      <div className="from-gaa-navy-ink/70 max-sm:to-gaa-navy-ink/50 absolute inset-0 bg-linear-to-r to-transparent" />
       <div className="relative mx-auto flex min-h-[70vh] max-w-7xl flex-col justify-end px-4 pt-32 pb-40 lg:px-8">
         <p className="text-gaa-gold text-xs font-semibold tracking-[0.25em] uppercase sm:text-sm">
           Grenada Airports Authority
@@ -122,8 +124,8 @@ function Hero() {
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Button
             asChild
-            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep font-semibold"
-            size="lg"
+            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep gap-2 font-semibold"
+            size="touch"
           >
             <Link href="/flights">
               <PlaneTakeoff aria-hidden="true" className="size-4" />
@@ -133,7 +135,7 @@ function Hero() {
           <Button
             asChild
             className="border-white/40 bg-white/10 text-white backdrop-blur hover:bg-white/20"
-            size="lg"
+            size="touch"
             variant="outline"
           >
             <Link href="/travel">Plan Your Travel</Link>
@@ -205,7 +207,7 @@ function SectionHeading({
       {href && linkLabel ? (
         <Link
           className={cn(
-            "flex items-center gap-1.5 text-sm font-medium",
+            "flex min-h-11 items-center gap-1.5 text-sm font-medium",
             onMist
               ? "text-gaa-navy hover:underline"
               : "text-gaa-sea hover:text-gaa-navy"
@@ -304,22 +306,16 @@ function Experience() {
 function Airlines() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-20 lg:px-8">
-      <SectionHeading
-        eyebrow="Our Partners"
-        href="/travel/airlines-serving"
-        linkLabel="Routes and airlines"
-        title="Airlines serving Grenada"
-      />
-      <ul className="grid grid-cols-3 items-center gap-x-8 gap-y-10 sm:grid-cols-4 lg:grid-cols-6">
-        {AIRLINES.map(([file, name]) => (
-          <li className="flex justify-center" key={file}>
-            <Image
-              alt={name}
-              className="h-9 w-auto object-contain opacity-80 transition-opacity hover:opacity-100"
-              height={36}
-              src={`/images/airlines/${file}.png`}
-              width={120}
-            />
+      <SectionHeading eyebrow="Our Partners" title="Airlines serving Grenada" />
+      <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
+        {AIRLINES.map(([name, href]) => (
+          <li className="border-gaa-rule border-b" key={name}>
+            <a
+              className="font-display text-gaa-navy flex min-h-14 items-center font-semibold underline-offset-4 hover:underline"
+              href={href}
+            >
+              {name}
+            </a>
           </li>
         ))}
       </ul>
@@ -385,15 +381,15 @@ function BusinessBand() {
         <div className="flex flex-wrap gap-3">
           <Button
             asChild
-            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep font-semibold"
-            size="lg"
+            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep gap-2 font-semibold"
+            size="touch"
           >
             <Link href="/business">Business services</Link>
           </Button>
           <Button
             asChild
             className="border-white/40 bg-transparent text-white hover:bg-white/10"
-            size="lg"
+            size="touch"
             variant="outline"
           >
             <Link href="/contact">Contact us</Link>

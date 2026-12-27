@@ -214,6 +214,7 @@ expressive, unlike GMS.
 | Flight data | `.tabular` (tabular numerals), `text-sm` |
 
 - Two families, clearly distinct roles: Manrope never for body, Inter never for heroes.
+- Headings of MDX pages start at h2 and skip no level (`src/lib/heading-levels.ts`).
 - Measure ≤ 75ch (`max-w-2xl`/`max-w-3xl` for leads and prose).
 - Times in 24h local with zone where ambiguous; flight numbers never wrap (`whitespace-nowrap`).
 
@@ -249,6 +250,8 @@ rule, segmented controls and pills `rounded-full`. Photos inherit their card's r
 States: flight board empty ("No departures scheduled for the rest of today"), stale
 ("Updated 14:05"), and feed-down messages; long airline names wrap, flight numbers don't.
 
+- **Airlines** (home) · Names as links in columns with a rule under each · No logos until the airlines supply their files; the earlier pictures were tiny and could not be read.
+
 ## Do's and Don'ts
 
 **Do**
@@ -271,7 +274,7 @@ States: flight board empty ("No departures scheduled for the rest of today"), st
 ## Accessibility & interaction
 
 WCAG 2.2 AA. Photo heroes need a navy overlay sufficient for white text ≥4.5:1; the
-arrivals/departures toggle is a real radio group or tabs; tap targets ≥44px; honour
+arrivals/departures and airport buttons say which one is chosen (`aria-pressed`); tap targets ≥44px; honour
 `prefers-reduced-motion` for the hover lift and image zooms. The layout renders `SkipLink`. Form controls: `--input` is `--gaa-muted` (6.17:1 on white, 5.74:1 on mist), so input, textarea and select outlines meet 1.4.11's 3:1; `--gaa-rule` (1.22:1 on white) is decorative only and must not outline a control. Label inputs visibly.
 
 ## Agent prompt guide

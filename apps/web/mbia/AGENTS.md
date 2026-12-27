@@ -27,6 +27,8 @@ addresses: never remove a line. The file `public/images/lauriston.jpg` keeps its
   A converted page that is edited by hand later goes into `HAND_EDITED` there.
 - PDFs live in `public/documents/`; curated photos in `public/images/`
   (originals in `.source/`, keep additions small and compressed).
+- No pictograms and no cut-off `dek` in the MDX (`content-truth.test.ts`); phone
+  numbers are `tel:` links.
 - Collections: single `pages` collection (`content-collections.ts`), sections
   `travel | at-the-airport | business | corporate | development | news`.
   `news` requires `publishedAt`.

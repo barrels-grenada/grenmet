@@ -9,6 +9,8 @@ import { formatDate } from "@/lib/content-utils";
 import type { Section } from "@/lib/nav";
 import { SECTION_LABELS, SECTIONS } from "@/lib/nav";
 
+const RELATED_PAGES = 8;
+
 export function generateStaticParams() {
   return allPages
     .filter((page) => !page.draft)
@@ -56,7 +58,7 @@ export default async function ContentPage({
   }
   const related = getSectionPages(section)
     .filter((p) => p.slug !== slug)
-    .slice(0, 4);
+    .slice(0, RELATED_PAGES);
 
   return (
     <>
@@ -67,7 +69,7 @@ export default async function ContentPage({
         title={page.title}
       />
       <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 lg:grid-cols-[1fr_280px] lg:px-8">
-        <article className="prose prose-slate prose-headings:font-display prose-a:text-gaa-sea prose-headings:text-gaa-navy prose-strong:text-gaa-ink max-w-none">
+        <article className="prose prose-slate prose-headings:font-display prose-a:text-gaa-sea prose-headings:text-gaa-navy prose-strong:text-gaa-ink max-w-[75ch] min-w-0 [&_:is(h2,h3,h4)_strong]:text-inherit">
           <MdxContent code={page.body} />
         </article>
         {related.length > 0 && (
@@ -75,11 +77,11 @@ export default async function ContentPage({
             <p className="text-gaa-muted text-xs font-semibold tracking-[0.2em] uppercase">
               More in {SECTION_LABELS[section]}
             </p>
-            <ul className="border-gaa-rule mt-4 space-y-1 border-l">
+            <ul className="border-gaa-rule mt-4 border-l">
               {related.map((p) => (
                 <li key={p.slug}>
                   <Link
-                    className="text-gaa-muted hover:text-gaa-navy block px-4 py-2 text-sm transition-colors"
+                    className="text-gaa-muted hover:text-gaa-navy flex min-h-11 items-center px-4 py-2 text-sm transition-colors"
                     href={`/${section}/${p.slug}`}
                   >
                     {p.title}
@@ -87,6 +89,12 @@ export default async function ContentPage({
                 </li>
               ))}
             </ul>
+            <Link
+              className="text-gaa-navy mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+              href={`/${section}`}
+            >
+              All of {SECTION_LABELS[section]}
+            </Link>
           </aside>
         )}
       </div>

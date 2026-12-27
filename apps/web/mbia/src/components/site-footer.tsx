@@ -13,8 +13,8 @@ export function SiteFooter() {
   return (
     <footer className="bg-gaa-navy-ink text-white">
       <div className="bg-gaa-gold h-1" />
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-2 lg:grid-cols-6 lg:px-8">
-        <div className="lg:col-span-2">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-14 md:grid-cols-4 lg:grid-cols-6 lg:px-8">
+        <div className="col-span-2 md:col-span-4 lg:col-span-2">
           <Image
             alt="Grenada Airports Authority"
             className="h-14 w-auto"
@@ -26,14 +26,14 @@ export function SiteFooter() {
             Gateway to the Spice of the Caribbean — connecting you to Grenada,
             Carriacou &amp; Petite Martinique and beyond.
           </p>
-          <ul className="mt-6 space-y-2.5 text-sm text-white/80">
-            <li className="flex items-start gap-2.5">
+          <ul className="mt-6 text-sm text-white/80">
+            <li className="mb-2 flex items-start gap-2.5">
               <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               Maurice Bishop International Airport, St. George&rsquo;s, Grenada
             </li>
             <li>
               <a
-                className="flex items-center gap-2.5 transition-colors hover:text-white"
+                className="flex min-h-11 items-center gap-2.5 transition-colors hover:text-white"
                 href="tel:+14734444555"
               >
                 <Phone aria-hidden="true" className="size-4 shrink-0" />
@@ -42,7 +42,7 @@ export function SiteFooter() {
             </li>
             <li>
               <a
-                className="flex items-center gap-2.5 transition-colors hover:text-white"
+                className="flex min-h-11 items-center gap-2.5 transition-colors hover:text-white"
                 href="mailto:gaa@gaa.gd"
               >
                 <Mail aria-hidden="true" className="size-4 shrink-0" />
@@ -54,16 +54,16 @@ export function SiteFooter() {
         {FOOTER_GROUPS.map((group) => (
           <nav aria-label={group.label} key={group.label}>
             <Link
-              className="font-display hover:text-gaa-gold text-sm font-bold tracking-wider text-white uppercase"
+              className="font-display hover:text-gaa-gold flex min-h-11 items-center text-sm font-bold tracking-wider text-white uppercase"
               href={group.href as Route}
             >
               {group.label}
             </Link>
-            <ul className="mt-4 space-y-2.5">
-              {group.links.slice(0, 7).map((link) => (
+            <ul>
+              {group.links.map((link) => (
                 <li key={link.href}>
                   <Link
-                    className="text-sm text-white/70 transition-colors hover:text-white"
+                    className="flex min-h-11 items-center py-1.5 text-sm leading-snug text-white/70 transition-colors hover:text-white lg:min-h-9"
                     href={link.href as Route}
                   >
                     {link.label}
@@ -80,28 +80,28 @@ export function SiteFooter() {
             © {new Date().getFullYear()} Grenada Airports Authority. All rights
             reserved.
           </p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-x-5">
             <Link
-              className="transition-colors hover:text-white"
+              className="inline-flex min-h-11 items-center transition-colors hover:text-white"
               href="/flights"
             >
               Flight Information
             </Link>
             <Link
-              className="transition-colors hover:text-white"
+              className="inline-flex min-h-11 items-center transition-colors hover:text-white"
               href="/corporate/accessibility"
             >
               Accessibility
             </Link>
             <Link
-              className="transition-colors hover:text-white"
+              className="inline-flex min-h-11 items-center transition-colors hover:text-white"
               href="/privacy"
             >
               Privacy
             </Link>
-            <PrivacyChoicesButton className="cursor-pointer text-left transition-colors hover:text-white" />
+            <PrivacyChoicesButton className="inline-flex min-h-11 cursor-pointer items-center transition-colors hover:text-white" />
             <Link
-              className="transition-colors hover:text-white"
+              className="inline-flex min-h-11 items-center transition-colors hover:text-white"
               href="/contact"
             >
               Contact

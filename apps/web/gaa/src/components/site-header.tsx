@@ -39,7 +39,7 @@ export function SiteHeader() {
         </nav>
         <Button
           asChild
-          className="ml-2 hidden min-h-11 px-4 xl:inline-flex"
+          className="border-gaa-muted ml-2 hidden min-h-11 px-4 xl:inline-flex"
           variant="outline"
         >
           <a href={AIRPORT_SITE_URL}>Airport website</a>

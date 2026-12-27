@@ -44,7 +44,12 @@ export default function HomePage() {
             <Button asChild size="touch">
               <Link href="/about">About the Authority</Link>
             </Button>
-            <Button asChild size="touch" variant="outline">
+            <Button
+              asChild
+              className="border-gaa-muted"
+              size="touch"
+              variant="outline"
+            >
               <Link href="/projects">See our projects</Link>
             </Button>
           </div>

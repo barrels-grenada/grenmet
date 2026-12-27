@@ -30,7 +30,8 @@ function BoardToggle({
   onChange: (board: Board) => void;
 }) {
   return (
-    <div className="flex rounded-full bg-white/10 p-1" role="tablist">
+    <fieldset className="flex rounded-full bg-white/10 p-1">
+      <legend className="sr-only">Arrivals or departures</legend>
       {(
         [
           ["arrivals", "Arrivals", PlaneLanding],
@@ -38,7 +39,7 @@ function BoardToggle({
         ] as const
       ).map(([value, label, Icon]) => (
         <button
-          aria-selected={board === value}
+          aria-pressed={board === value}
           className={cn(
             "flex min-h-11 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
             board === value
@@ -47,14 +48,13 @@ function BoardToggle({
           )}
           key={value}
           onClick={() => onChange(value)}
-          role="tab"
           type="button"
         >
           <Icon aria-hidden="true" className="size-4" />
           {label}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -66,9 +66,11 @@ function AirportToggle({
   onChange: (airport: AirportCode) => void;
 }) {
   return (
-    <div className="flex gap-1.5">
+    <fieldset className="flex gap-1.5">
+      <legend className="sr-only">Airport</legend>
       {(Object.keys(AIRPORTS) as AirportCode[]).map((code) => (
         <button
+          aria-pressed={airport === code}
           className={cn(
             "inline-flex min-h-11 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
             airport === code
@@ -82,7 +84,7 @@ function AirportToggle({
           {AIRPORTS[code].shortName} · {code}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 

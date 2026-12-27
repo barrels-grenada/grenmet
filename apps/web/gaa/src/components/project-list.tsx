@@ -14,14 +14,14 @@ export function ProjectList({
     <ul className="divide-gaa-rule divide-y">
       {projects.map((project) => (
         <li
-          className="grid gap-x-8 gap-y-3 py-6 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]"
+          className="relative grid gap-x-8 gap-y-3 py-6 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]"
           key={project.slug}
         >
           <ProjectStatus status={project.status} year={project.year} />
           <div>
             <Heading className="font-display text-xl leading-snug font-bold">
               <Link
-                className="text-gaa-navy focus-visible:ring-ring rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+                className="text-gaa-navy focus-visible:after:ring-ring underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-sm hover:underline focus-visible:after:ring-2"
                 href={`/projects/${project.slug}` as Route}
               >
                 {project.title}

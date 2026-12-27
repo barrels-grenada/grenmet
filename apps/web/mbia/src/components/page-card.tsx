@@ -8,12 +8,15 @@ export function PageCard({
   title,
   dek,
   meta,
+  heading: Heading = "h3",
 }: {
   action?: string;
   href: string;
   title: string;
   dek: string;
   meta?: string;
+  /** h2 where the cards sit directly under the page title. */
+  heading?: "h2" | "h3";
 }) {
   return (
     <Link
@@ -25,9 +28,9 @@ export function PageCard({
           {meta}
         </p>
       ) : null}
-      <h3 className="font-display text-gaa-navy text-lg leading-snug font-semibold">
+      <Heading className="font-display text-gaa-navy text-lg leading-snug font-semibold">
         {title}
-      </h3>
+      </Heading>
       <p className="text-gaa-muted mt-2 line-clamp-3 flex-1 text-sm leading-relaxed">
         {dek}
       </p>

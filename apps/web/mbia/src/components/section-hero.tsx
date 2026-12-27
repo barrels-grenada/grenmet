@@ -21,7 +21,7 @@ export function SectionHero({
       <div className="mx-auto max-w-7xl px-4 py-14 lg:px-8 lg:py-20">
         {eyebrowHref ? (
           <Link
-            className="text-gaa-gold text-xs font-semibold tracking-[0.2em] uppercase hover:text-white"
+            className="text-gaa-gold -my-3.5 inline-flex min-h-11 items-center text-xs font-semibold tracking-[0.2em] uppercase hover:text-white"
             href={eyebrowHref as Route}
           >
             {eyebrow}

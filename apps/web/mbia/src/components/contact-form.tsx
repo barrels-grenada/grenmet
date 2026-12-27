@@ -20,6 +20,9 @@ import { submitContact } from "@/lib/contact-api";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 
+/** The size of the fields on the request forms: easy to tap, and no zoom on a phone. */
+const CONTROL = "h-11 md:text-base";
+
 export function ContactForm() {
   const [state, setState] = useState<FormState>({ status: "idle" });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -65,16 +68,33 @@ export function ContactForm() {
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="contact-name">Name</Label>
-          <Input id="contact-name" name="name" required />
+          <Input
+            autoComplete="name"
+            className={CONTROL}
+            id="contact-name"
+            name="name"
+            required
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="contact-email">Email</Label>
-          <Input id="contact-email" name="email" required type="email" />
+          <Input
+            autoComplete="email"
+            className={CONTROL}
+            id="contact-email"
+            name="email"
+            required
+            type="email"
+          />
         </div>
       </div>
       <div className="space-y-2">
         <Label htmlFor="contact-subject">Subject</Label>
-        <NativeSelect className="w-full" id="contact-subject" name="subject">
+        <NativeSelect
+          className="w-full [&_select]:h-11 [&_select]:text-base"
+          id="contact-subject"
+          name="subject"
+        >
           {CONTACT_SUBJECTS.map((subject) => (
             <NativeSelectOption key={subject} value={subject}>
               {subject}
@@ -84,7 +104,13 @@ export function ContactForm() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="contact-message">Message</Label>
-        <Textarea id="contact-message" name="message" required rows={6} />
+        <Textarea
+          className="min-h-36 md:text-base"
+          id="contact-message"
+          name="message"
+          required
+          rows={6}
+        />
       </div>
       <Turnstile
         onToken={setTurnstileToken}
@@ -92,7 +118,7 @@ export function ContactForm() {
         siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
       />
       <Button
-        className="bg-gaa-navy hover:bg-gaa-navy-deep text-white"
+        className="bg-gaa-navy hover:bg-gaa-navy-deep h-11 px-6 text-base text-white"
         disabled={state.status === "submitting"}
         type="submit"
       >

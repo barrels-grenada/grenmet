@@ -13,14 +13,14 @@ function UtilityBar() {
       <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-4 text-xs lg:px-8">
         <div className="flex items-center gap-5">
           <a
-            className="flex items-center gap-1.5 transition-colors hover:text-white"
+            className="flex h-9 items-center gap-1.5 transition-colors hover:text-white"
             href="tel:+14734444555"
           >
             <Phone aria-hidden="true" className="size-3" />
             +1 (473) 444-4555
           </a>
           <a
-            className="flex items-center gap-1.5 transition-colors hover:text-white"
+            className="flex h-9 items-center gap-1.5 transition-colors hover:text-white"
             href="mailto:gaa@gaa.gd"
           >
             <Mail aria-hidden="true" className="size-3" />
@@ -29,16 +29,22 @@ function UtilityBar() {
         </div>
         <div className="flex items-center gap-5">
           <Link
-            className="transition-colors hover:text-white"
+            className="inline-flex h-9 items-center transition-colors hover:text-white"
             data-analytics-event="navigation_category_selected"
             href="/corporate/careers-opportunities"
           >
             Careers
           </Link>
-          <Link className="transition-colors hover:text-white" href="/news">
+          <Link
+            className="inline-flex h-9 items-center transition-colors hover:text-white"
+            href="/news"
+          >
             News
           </Link>
-          <Link className="transition-colors hover:text-white" href="/contact">
+          <Link
+            className="inline-flex h-9 items-center transition-colors hover:text-white"
+            href="/contact"
+          >
             Contact Us
           </Link>
         </div>
@@ -100,7 +106,7 @@ export function SiteHeader() {
     <header className="border-gaa-rule sticky top-0 z-50 border-b bg-white/95 backdrop-blur">
       <UtilityBar />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 lg:px-8">
-        <Link className="flex shrink-0 items-center" href="/">
+        <Link className="flex min-h-11 shrink-0 items-center" href="/">
           <Image
             alt="Grenada Airports Authority"
             className="h-10 w-auto"
@@ -115,7 +121,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <Button
             asChild
-            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep hidden font-semibold sm:inline-flex"
+            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep hidden min-h-11 px-4 font-semibold sm:inline-flex"
           >
             <Link href="/flights">
               <PlaneTakeoff aria-hidden="true" className="size-4" />

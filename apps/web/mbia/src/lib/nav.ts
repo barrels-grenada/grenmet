@@ -167,16 +167,16 @@ export const QUICK_TASKS: (NavLink & { description: string })[] = [
   {
     label: "Departures",
     href: "/flights?board=departures",
-    description: "Departure times, gates and check-in",
+    description: "Sample departure board for MBIA and Carriacou",
   },
   {
-    label: "Getting Here",
+    label: "Car Rental",
     href: "/travel/ground-transportation",
-    description: "Taxis, buses, car rental and parking",
+    description: "Rental companies at MBIA and how to reach them",
   },
   {
-    label: "Lounges",
-    href: "/at-the-airport/airport-lounges",
-    description: "Executive, VIP diplomatic and jet-centre lounges",
+    label: "Parking",
+    href: "/travel/parking-at-mbia",
+    description: "Where to park at MBIA and what it costs",
   },
 ];

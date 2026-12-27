@@ -16,6 +16,8 @@ export interface FieldColumn {
   key: string;
   kind: "field";
   label: string;
+  /** Read-only reading below an entry in the upper cell. */
+  lowerReadingLabel?: string;
   /** Paper column number. */
   no?: number;
   /** One cell holding two stored fields: Date-Time "YYGG", Past Weather "W1W2". */
@@ -100,7 +102,7 @@ const signedPair = (
   field(key, "Ind. & Sign", signCode, {
     no: numbers[0],
     signed: { prefix, role: "sign", example },
-    ...(extra.computed ? { computed: true } : {}),
+    computed: prefix !== "5",
   }),
   field(key, label, code, {
     no: numbers[1],
@@ -177,12 +179,11 @@ export const SECTION_1: RegisterGroup = {
       no: 16,
       upperLabel: "V.P.",
     }),
-    // Barometer as read; the cell above shows the total corrections (a station
-    // setting). QFE and QNH over columns 19 and 21 are calculated from them.
+    // QFE and QNH over columns 19 and 21 use the barometer and station settings.
     field("barometer_reading", "Barometer as Read", "Bar.", {
+      lowerReadingLabel: "Total Corr.",
       no: 17,
       size: "md",
-      upperLabel: "Total Corr.",
     }),
     fixed("3", 18),
     field("station_pressure", "Station Pressure", "P0P0P0P0", {
@@ -254,11 +255,16 @@ export const SECTION_3: RegisterGroup = {
     ...layer(2, 51),
     ...layer(3, 55),
     ...layer(4, 59),
-    // Region IV 909Rtdc: time of beginning or end (Rt) and duration (dc) of the
-    // precipitation in 6RRRtR. Format checked only; Rt and dc are not decoded.
-    field("s3_group_909", "Precipitation Timing & Duration", "909Rtdc"),
     field("s3_special_phenomena", "Special Phenomena", "9SpSpspsp", {
       no: 63,
+      size: "md",
+      upperLabel: "Rain timing",
+      upper: {
+        key: "s3_group_909",
+        label: "Precipitation Timing & Duration",
+        code: "909Rtdc",
+        maxLength: 5,
+      },
     }),
     field("s3_remarks", "Remarks", "plain language, regional and national", {
       no: 64,

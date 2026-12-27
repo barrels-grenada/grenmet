@@ -37,8 +37,19 @@ const KM_90_99 = [
   "20",
   "≥50",
 ];
-// Direction of cloud drift (Code table 0 20 054 as used in group 56DLDMDH).
-const DRIFT = ["Still", "NE", "E", "SE", "S", "SW", "W", "NW", "N", "Var."];
+// FM 12 table 0700 for DL, DM and DH in regional group 0CsDLDMDH.
+const DRIFT = [
+  "Still/none",
+  "NE",
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "Unknown/hidden",
+];
 // 6-hr period tR: hours the precipitation amount covers.
 const PERIOD_HOURS = [null, 6, 12, 18, 24, 1, 2, 3, 9, 15];
 const TRACE_RRR = 990;
@@ -153,12 +164,33 @@ function visibility(values: Values): string | null {
   return KM_90_99[code - 90] ?? null;
 }
 
+const COMPASS = [
+  "N",
+  "NNE",
+  "NE",
+  "ENE",
+  "E",
+  "ESE",
+  "SE",
+  "SSE",
+  "S",
+  "SSW",
+  "SW",
+  "WSW",
+  "W",
+  "WNW",
+  "NW",
+  "NNW",
+];
 function windDirection(values: Values): string | null {
   const dd = digits(values.wind_dir, 2);
   if (dd === "" || dd === null) return dd;
   if (dd === 99) return "VRB";
   if (dd > 36) return null;
-  return String(dd * 10).padStart(3, "0");
+  if (dd === 0) return "Calm";
+  return (
+    COMPASS[Math.round((dd * COMPASS.length) / 36) % COMPASS.length] ?? null
+  );
 }
 
 // Vapour pressure (hPa): from the dry and wet bulb when both are keyed,
@@ -180,6 +212,8 @@ function hasObservation(values: Values): boolean {
 // Column 23: the word "Nil" where nothing is reported (owner decision,
 // 2026-10-23), once the row holds an observation.
 function rainfall(values: Values): string | null {
+  if (values.precip_indicator === "4" && !values.precip_amount?.trim())
+    return "Unavailable";
   const n = digits(values.precip_amount, 3);
   if (n === "") return hasObservation(values) ? "Nil" : "";
   if (n === null) return n;

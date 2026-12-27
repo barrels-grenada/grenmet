@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { humidityFromValues } from "./eregister-derived";
+import { psychrometerHumidity } from "./eregister-derived";
 import fixture from "./metpy-humidity.fixture.json";
 
 // Values from MetPy 1.7.1 (vapour pressure from psychrometric_vapor_pressure_wet
@@ -12,16 +12,19 @@ const DEW_POINT_TOLERANCE_C = 0.1;
 // Whole percent in the register: 0.6 points from the constants plus rounding.
 const RELATIVE_HUMIDITY_TOLERANCE = 1.1;
 
-describe("humidityFromValues against MetPy", () => {
+describe("psychrometerHumidity against MetPy", () => {
   it("matches every realistic fixture point within the stated tolerances", () => {
     expect(fixture.points.length).toBeGreaterThan(100);
     for (const point of fixture.points) {
       const label = `${point.airTemp}/${point.wetBulb} at ${point.stationPressure}`;
-      const result = humidityFromValues({
-        air_temp: point.airTemp,
-        station_pressure: point.stationPressure,
-        wet_bulb: point.wetBulb,
-      });
+      const result = psychrometerHumidity(
+        {
+          air_temp: point.airTemp,
+
+          wet_bulb: point.wetBulb,
+        },
+        1000 + Number(point.stationPressure) / 10
+      );
       if (result === null) throw new Error(`no humidity for ${label}`);
       expect(
         Math.abs(result.vapourPressure - point.vapourHpa),

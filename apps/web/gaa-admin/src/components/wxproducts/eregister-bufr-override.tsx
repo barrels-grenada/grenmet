@@ -15,6 +15,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { useEregisterCan } from "./eregister-access";
+import { RegisterReference } from "./eregister-reference";
 
 /** The API's reason limits, after the server's cleaning (the server has the last word). */
 export const OVERRIDE_REASON_MIN = 10;
@@ -224,6 +225,7 @@ export function BufrCheck({
           ? `BUFR check failed: ${problem}`
           : `BUFR check failed, so this observation cannot be sent: ${problem}`}
       </p>
+      <RegisterReference field="bufr" />
       {override ? (
         <p className="text-muted-foreground">
           A reviewer override allows sending it: recorded by{" "}

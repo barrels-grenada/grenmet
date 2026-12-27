@@ -49,12 +49,14 @@ it("leaves visibility blank while empty and refuses text that is not kilometres"
 
 const sources = {
   air_temp: "0280",
-  station_pressure: "0153",
   wet_bulb: "0240",
 };
 
-it("calculates humidity from dry bulb, wet bulb and station pressure", () => {
+it("calculates humidity from dry and wet bulb without pressure", () => {
   const humidity = humidityFromValues(sources);
+  expect(humidity).toEqual(
+    humidityFromValues({ ...sources, station_pressure: "0000" })
+  );
   expect(humidity?.dewPoint).toBeCloseTo(22.4, 1);
   expect(humidity?.vapourPressure).toBeCloseTo(27, 0);
   expect(humidity?.relativeHumidity).toBe(72);
@@ -152,7 +154,7 @@ it("keeps keyed groups 3 and 4 and works QFE and QNH from them", () => {
   expect(qnh(values, STATION_78958)).toEqual({ hpa: 1015.1, state: "value" });
 });
 
-it("works the station pressure out before the humidity", () => {
+it("calculates station pressure independently of humidity", () => {
   const derived = deriveCoded(
     { air_temp: "280", barometer_reading: "1015.3", wet_bulb: "240" },
     STATION_78958

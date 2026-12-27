@@ -206,10 +206,39 @@ def past_weather_hours(hour: int | None) -> int | None:
     return 3 if hour in THREE_HOURLY_REPORTS else 1
 
 
+def _check_rain_groups(c: _Checker) -> None:
+    """FM 12 sections 12.2.5 and 12.4.8, tables 1819, 3590 and 4019."""
+    indicator = c.raw("precip_indicator")
+    if indicator == "0" and c.present("precip_amount"):
+        c.add(
+            "precip_indicator",
+            "dual_rainfall_unverified",
+            "iR=0 requires 6RRRtR in both sections 1 and 3. This register "
+            "encodes only one amount and period. Verify both groups before issue.",
+            "warning",
+        )
+    if c.present("precip_period") and not c.present("precip_amount"):
+        c.add(
+            "precip_period",
+            "period_without_amount",
+            "The period tR has no RRR amount and will be omitted. Check columns 23 and 24.",
+            "warning",
+        )
+    if c.raw("precip_amount") == "000" and c.present("s3_group_909"):
+        c.add(
+            "s3_group_909",
+            "timing_with_zero_rain",
+            "909 gives precipitation timing but RRR is zero. Check the period "
+            "and whether trace (990) was observed.",
+            "warning",
+        )
+
+
 def _check_weather_links(
     c: _Checker, total: int | None, hour: int | None, precipitation: float | None
 ) -> None:
     """Links between ww, W1W2, cloud and rain that keying slips break (12.2.6.4, 12.2.6.6)."""
+    _check_rain_groups(c)
     ww = _to_int(c.raw("present_wx"))
     w1 = _to_int(c.raw("past_wx_1"))
     w2 = _to_int(c.raw("past_wx_2"))

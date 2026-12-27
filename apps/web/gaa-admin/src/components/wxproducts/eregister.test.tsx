@@ -458,32 +458,41 @@ it.each([
   }
 );
 
-it("takes the sign of a temperature key by key, before or after its digits", async () => {
+it("fills humidity as soon as both thermometers are keyed, before pressure", async () => {
   await openNewObservation();
-  const [air] = screen.getAllByLabelText("Ind. & Sign (1Sn)");
+  await userEvent.type(screen.getByLabelText("Air Temperature (TTT)"), "280");
+  const wet = screen.getByLabelText("Wet Bulb (T'dT'd)");
+  await userEvent.type(wet, "240");
+  const dew = screen.getByLabelText("Dew Point ((T'dT'd) TdTdTd), calculated");
+  const rh = screen.getByLabelText("R.H. ((e) UUU), calculated");
+  expect(dew).toHaveValue("224");
+  expect(rh).toHaveValue("72");
+  expect(screen.getByText("27.0")).toBeVisible();
+  await userEvent.clear(wet);
+  expect(dew).toHaveValue("");
+  expect(rh).toHaveValue("");
+});
+
+it("shows fixed temperature prefixes without changing the entered digits", async () => {
+  await openNewObservation();
+  for (const [label, prefix] of [
+    ["1Sn", "10"],
+    ["2Sn", "20"],
+  ] as const) {
+    const signs = screen.getAllByLabelText(
+      `Ind. & Sign (${label}), calculated`
+    );
+    expect(signs).toHaveLength(2);
+    for (const sign of signs) {
+      expect(sign).toHaveValue(prefix);
+      expect(sign).toHaveAttribute("readonly");
+    }
+  }
   await userEvent.type(screen.getByLabelText("Air Temperature (TTT)"), "284");
-  await userEvent.type(air as HTMLInputElement, "10");
   await userEvent.click(
     screen.getByRole("button", { name: "Validate observation" })
   );
-  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("0284");
-});
-
-it("sends a sign with incomplete digits as such, never as a temperature", async () => {
-  await openNewObservation();
-  const [air] = screen.getAllByLabelText("Ind. & Sign (1Sn)");
-  const digits = screen.getByLabelText("Air Temperature (TTT)");
-  const validate = () =>
-    userEvent.click(
-      screen.getByRole("button", { name: "Validate observation" })
-    );
-  await userEvent.type(air as HTMLInputElement, "1");
-  await userEvent.type(digits, "05");
-  await validate();
-  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("1 05");
-  await userEvent.type(digits, "0");
-  await validate();
-  expect(mocks.validate.mock.calls[1]?.[0].body.workbook.air_temp).toBe("1050");
+  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("284");
 });
 
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {

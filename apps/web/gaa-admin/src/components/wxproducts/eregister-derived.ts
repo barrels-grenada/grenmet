@@ -31,7 +31,7 @@ const PSYCHROMETER_A = 0.000_66;
 const PSYCHROMETER_TW_FACTOR = 0.001_15;
 const PRESSURE_THOUSANDS_BOUNDARY = 5000;
 const PRESSURE_MIN_HPA = 500;
-const PRESSURE_MAX_HPA = 1085.7;
+const PSYCHROMETER_REFERENCE_HPA = 1013.25;
 const PERCENT = 100;
 const GROUP_TTT = 3;
 const GROUP_SN_TTT = 4;
@@ -99,14 +99,6 @@ export function temperatureGroup(celsius: number): string {
   return `${sign}${String(rounded).padStart(GROUP_TTT, "0")}`;
 }
 
-function stationPressureHpa(group: string | undefined): number | null {
-  const value = (group ?? "").trim();
-  if (!FOUR_DIGITS.test(value)) return null;
-  const number = Number(value);
-  const hpa = number / 10 + (number >= PRESSURE_THOUSANDS_BOUNDARY ? 0 : 1000);
-  return hpa >= PRESSURE_MIN_HPA && hpa <= PRESSURE_MAX_HPA ? hpa : null;
-}
-
 export function saturationVapourPressure(celsius: number): number {
   return MAGNUS_A * Math.exp((MAGNUS_B * celsius) / (MAGNUS_C + celsius));
 }
@@ -119,10 +111,16 @@ export interface Humidity {
 
 /** Dew point, vapour pressure and relative humidity from dry and wet bulb. */
 export function humidityFromValues(values: Values): Humidity | null {
+  return psychrometerHumidity(values, PSYCHROMETER_REFERENCE_HPA);
+}
+
+export function psychrometerHumidity(
+  values: Values,
+  pressure: number
+): Humidity | null {
   const dry = tenths(values.air_temp);
   const wet = tenths(values.wet_bulb);
-  const pressure = stationPressureHpa(values.station_pressure);
-  if (dry === null || wet === null || pressure === null || wet > dry) {
+  if (dry === null || wet === null || wet > dry) {
     return null;
   }
   const coefficient = PSYCHROMETER_A * (1 + PSYCHROMETER_TW_FACTOR * wet);
@@ -230,12 +228,10 @@ export function deriveCoded(
   values: Values,
   settings?: StationSettings | null
 ): Values {
-  // Pressures first: the humidity calculation uses the station pressure.
   const derived: Values = pressureFields(values, settings);
-  const merged = { ...values, ...derived };
-  const code = visibilityCodeFromKm(merged.visibility_km);
+  const code = visibilityCodeFromKm(values.visibility_km);
   if (code) derived.visibility = code;
-  const humidity = humidityFromValues(merged);
+  const humidity = humidityFromValues(values);
   if (humidity) {
     derived.dew_point = temperatureGroup(humidity.dewPoint);
     derived.relative_humidity = String(humidity.relativeHumidity);

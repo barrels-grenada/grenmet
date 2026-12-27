@@ -282,10 +282,15 @@ def test_wet_bulb_is_checked_against_air_and_dew_point() -> None:
     assert decoded.wet_bulb_k == 296.45
     issues, _ = check(wet_bulb="0300")
     assert issues["warning:wet_bulb"] == "wet_above_air"
-    # With a station pressure the dew point is calculated from the wet bulb; the
-    # keyed dew point is only checked when it cannot be (no station pressure).
-    issues, _ = check(wet_bulb="0200", station_pressure="", msl_pressure="")
-    assert issues["warning:dew_point"] == "dew_above_wet"
+    # New entries derive the dew point even with both pressures blank.
+    issues, decoded = check(wet_bulb="0200", station_pressure="", msl_pressure="")
+    assert "dew_above_wet" not in issues.values()
+    assert decoded.dew_point_k is not None
+    assert decoded.dew_point_k < 293.15
+    # A stored report retains its actual values and is still cross-checked.
+    saved = SynopWorkbook.model_validate({**PAPER_ROW, "wet_bulb": "0200"})
+    checks, _ = rules.validate_synop(saved, recompute=False)
+    assert any(i.code == "dew_above_wet" and i.severity == "warning" for i in checks)
     issues, _ = check(wet_bulb="2x3")
     assert issues["error:wet_bulb"] == "invalid_format"
 
@@ -515,6 +520,29 @@ def test_24h_pressure_change_group_is_j1_and_three_digits() -> None:
 
 def tac(**changes: str) -> str:
     return encode.synop_tac(SynopWorkbook.model_validate({**PAPER_ROW, **changes}))
+
+
+@pytest.mark.parametrize(("indicator", "in_section_three"), [("1", False), ("2", True)])
+def test_tac_rainfall_group_follows_the_precipitation_indicator(
+    indicator: str, in_section_three: bool
+) -> None:
+    # WMO-No. 306 Vol. I.1 FM 12, Code table 1819. Group 7 is the separate
+    # 24-hour total and must remain in Section 3 regardless of iR.
+    report = tac(
+        precip_indicator=indicator,
+        precip_amount="005",
+        precip_period="1",
+        s3_rainfall_24h="0060",
+    )
+    section_one, section_three = report.removesuffix("=").split(" 333 ")
+    expected, other = (
+        (section_three, section_one)
+        if in_section_three
+        else (section_one, section_three)
+    )
+    assert "60051" in expected.split()
+    assert "60051" not in other.split()
+    assert section_three.endswith("70060")
 
 
 def test_pressure_change_24h_selects_group_58_or_59_and_decodes_the_sign() -> None:
@@ -837,3 +865,39 @@ def test_non_ascii_decimal_digit_is_a_validation_error(char: str) -> None:
     """#4406: Arabic-Indic, fullwidth and Thai digits are refused, not copied into the text."""
     issues, _ = check(wind_speed=char + char)
     assert "error:wind_speed" in issues
+
+
+@pytest.mark.parametrize(
+    ("fields", "code"),
+    [
+        (
+            {"precip_indicator": "0", "precip_amount": "005", "precip_period": "1"},
+            "dual_rainfall_unverified",
+        ),
+        ({"precip_indicator": "4", "precip_period": "1"}, "period_without_amount"),
+        (
+            {
+                "precip_indicator": "1",
+                "precip_amount": "000",
+                "precip_period": "1",
+                "s3_group_909": "90912",
+            },
+            "timing_with_zero_rain",
+        ),
+    ],
+)
+def test_rainfall_review(fields: dict[str, str], code: str) -> None:
+    issues, _ = rules.validate_synop(
+        SynopWorkbook.model_validate({**PAPER_ROW, **fields})
+    )
+    assert any(i.code == code and i.severity == "warning" for i in issues)
+
+
+def test_trace_can_have_timing() -> None:
+    issues, _ = check(
+        precip_indicator="1",
+        precip_amount="990",
+        precip_period="1",
+        s3_group_909="90912",
+    )
+    assert "timing_with_zero_rain" not in issues.values()

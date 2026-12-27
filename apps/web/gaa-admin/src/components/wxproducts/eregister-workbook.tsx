@@ -18,10 +18,26 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { RegisterReference } from "./eregister-reference";
+
+// FM 12 §12.2.6.6.1 and the hourly window in synop_weather.past_weather_hours.
+const UTC_HOUR = /^(?:[01]\d|2[0-3])$/u;
+const MAIN_INTERVAL = 6;
+const INTERMEDIATE_INTERVAL = 3;
+
+function pastWeatherHint(hour: string) {
+  if (!UTC_HOUR.test(hour)) return null;
+  if (Number(hour) % MAIN_INTERVAL === 0)
+    return "Main SYNOP · W1W2 over the past 6 hours";
+  if (Number(hour) % INTERMEDIATE_INTERVAL === 0)
+    return "Intermediate SYNOP · W1W2 over the past 3 hours";
+  return "Hourly SYNOP · W1W2 over the past hour";
+}
 
 const COPY_FEEDBACK_MS = 2000;
+const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
 
 interface Station {
   icao: string;
@@ -311,6 +327,8 @@ export function ERegisterWorkbook({
   onSaveStationSettings,
   stationSettings = null,
 }: Props) {
+  const weatherIndicatorInput = useRef<HTMLInputElement>(null);
+  const precipIndicatorHint = useId();
   const saving = saveStatus === "saving";
   const awaitingReplacement = replacement !== undefined;
   const errors = issues.filter(
@@ -373,12 +391,21 @@ export function ERegisterWorkbook({
               )}
               readOnly
               tabIndex={-1}
-              value={cellValue(column, shown)}
+              value={
+                cellValue(column, shown) ||
+                (column.signed?.role === "sign"
+                  ? `${column.signed.prefix}0`
+                  : "")
+              }
             />
           );
         }
+        const precipIndicator = column.key === "precip_indicator";
+        const weatherIndicator = column.key === "station_wx_indicator";
         let maxLength: number | undefined;
-        if (upper) maxLength = upper.maxLength ?? 4;
+        if (precipIndicator) maxLength = 1;
+        else if (column.key === "wind_dir") maxLength = 2;
+        else if (upper) maxLength = upper.maxLength ?? 4;
         else if (column.parts) maxLength = column.parts.length;
         else if (column.signed) {
           maxLength = column.signed.role === "sign" ? 2 : 3;
@@ -393,7 +420,11 @@ export function ERegisterWorkbook({
         else if (sign) value = signDigit(column, values);
         const entry = (
           <Input
-            aria-describedby={describedBy(severity)}
+            aria-describedby={
+              [precipIndicator && precipIndicatorHint, describedBy(severity)]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             aria-invalid={severity === "error" || undefined}
             aria-label={
               upper
@@ -407,9 +438,21 @@ export function ERegisterWorkbook({
                 "border-destructive bg-destructive/10 text-destructive",
               severity === "warning" && "border-warning bg-warning-soft/30"
             )}
+            inputMode={
+              precipIndicator || weatherIndicator || column.key === "wind_dir"
+                ? "numeric"
+                : undefined
+            }
             maxLength={maxLength}
             onChange={(event) => {
               const text = event.target.value;
+              if (
+                precipIndicator &&
+                text &&
+                !PRECIP_INDICATOR_DIGIT.test(text)
+              ) {
+                return;
+              }
               if (upper) {
                 onValueChange(upper.key, text);
               } else {
@@ -417,12 +460,26 @@ export function ERegisterWorkbook({
                   onValueChange(key, keyed);
                 }
               }
-              onValidationIssuesChange((current) =>
-                current.filter((issue) => !keys.includes(issue.field))
-              );
-              onValidationStateChange("idle");
+              changed(keys);
+              if (precipIndicator && !value && text) {
+                weatherIndicatorInput.current?.focus();
+              }
             }}
+            onPaste={
+              precipIndicator
+                ? (event) => {
+                    if (
+                      !PRECIP_INDICATOR_DIGIT.test(
+                        event.clipboardData.getData("text")
+                      )
+                    ) {
+                      event.preventDefault();
+                    }
+                  }
+                : undefined
+            }
             placeholder={placeholderFor(column, upper !== undefined, shown)}
+            ref={weatherIndicator ? weatherIndicatorInput : undefined}
             value={value}
           />
         );
@@ -462,8 +519,7 @@ export function ERegisterWorkbook({
           disabled={approval?.busy || saving}
         >
           <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-stretch gap-4">
-              {REGISTER_SECTIONS.slice(0, 1).map(renderTable)}
+            <div className="flex flex-col gap-4 md:flex-row-reverse md:flex-wrap md:justify-end">
               <SectionCard
                 action={<Badge variant="light-info">Draft · QC required</Badge>}
                 className="w-fit max-w-full"
@@ -482,9 +538,15 @@ export function ERegisterWorkbook({
                     <dd className="font-medium tabular-nums">
                       {observedAt.replace("T", " ")} UTC
                     </dd>
+                    <dd className="text-muted-foreground text-xs">
+                      {pastWeatherHint(
+                        values.time_utc ?? observedAt.slice(11, 13)
+                      )}
+                    </dd>
                   </div>
                 </dl>
               </SectionCard>
+              {REGISTER_SECTIONS.slice(0, 1).map(renderTable)}
             </div>
             {earlierHour ? (
               <div
@@ -506,6 +568,13 @@ export function ERegisterWorkbook({
                 </Button>
               </div>
             ) : null}
+            <p
+              className="text-muted-foreground text-xs"
+              id={precipIndicatorHint}
+            >
+              Enter one digit (0–4) in an empty group 5 (iR) to move to group 6
+              (ix).
+            </p>
             {REGISTER_SECTIONS.slice(1).map(renderTable)}
             <div className="flex flex-wrap items-start gap-4">
               <TimeMarks
@@ -528,6 +597,55 @@ export function ERegisterWorkbook({
               )}
             </div>
           </div>
+          <details className="text-muted-foreground text-xs">
+            <summary className="cursor-pointer">
+              Observation coding references
+            </summary>
+            <p>
+              Column 11 · Enter the 10-minute mean below. The gust above is
+              currently included in the SYNOP when supplied.
+            </p>
+            <p className="mt-2">
+              Columns 5 and 22–24 · Use iR 1 for Section 1 or 2 for Section 3.
+              With 3 the amount is zero, with 4 it is unavailable. Both omit the
+              group.
+              <RegisterReference field="precip_indicator" />
+            </p>
+            <p>
+              Column 23 · 000 means zero, 990 means trace and 991–999 mean
+              0.1–0.9 mm.
+              <RegisterReference field="precip_amount" />
+            </p>
+            <p>
+              Column 24 · tR codes 1–9 cover 6, 12, 18, 24, 1, 2, 3, 9 and 15
+              hours respectively.
+              <RegisterReference field="precip_period" />
+            </p>
+            <p>
+              Column 27 · Check W1 and W2 over the preceding 6 hours at 00, 06,
+              12 and 18 UTC, 3 hours at 03, 09, 15 and 21 UTC, and 1 hour at
+              other hourly observations.
+              <RegisterReference field="past_wx_1" />
+            </p>
+            <p>
+              Columns 36–38 · Record where the clouds move from. Use 0 for
+              stationary or absent clouds and 9 for unknown motion or invisible
+              clouds.
+              <RegisterReference field="s3_cloud_dir_low" />
+            </p>
+            <p className="mt-2">
+              SYNOP groups and regional practice{" "}
+              <RegisterReference field="synop" />{" "}
+              <RegisterReference field="regional" />
+            </p>
+            <p>
+              METAR and SPECI <RegisterReference field="metar_text" />
+            </p>
+            <p>
+              Exchange formats <RegisterReference field="bufr" />{" "}
+              <RegisterReference field="iwxxm" />
+            </p>
+          </details>
           {errors.length > 0 && (
             <div
               className="border-destructive/30 border-l-destructive bg-destructive/5 text-destructive space-y-1 rounded-md border border-l-4 px-3 py-2 text-xs"
@@ -542,6 +660,7 @@ export function ERegisterWorkbook({
                 <p key={`${issue.field}-${issue.message}`}>
                   <strong>{FIELD_LABELS[issue.field] ?? issue.field}</strong>:{" "}
                   {issue.message}
+                  <RegisterReference code={issue.code} field={issue.field} />
                 </p>
               ))}
             </div>
@@ -560,6 +679,7 @@ export function ERegisterWorkbook({
                 <p key={`${issue.field}-${issue.message}`}>
                   <strong>{FIELD_LABELS[issue.field] ?? issue.field}</strong>:{" "}
                   {issue.message}
+                  <RegisterReference code={issue.code} field={issue.field} />
                 </p>
               ))}
             </div>

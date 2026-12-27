@@ -65,6 +65,7 @@ def _realistic_grid() -> Iterator[tuple[float, float, str, float]]:
                 ("0000", 1000.0),
                 ("0050", 1005.0),
                 ("0100", 1010.0),
+                ("", 1013.25),
                 ("0150", 1015.0),
                 ("0200", 1020.0),
             ):
@@ -73,7 +74,7 @@ def _realistic_grid() -> Iterator[tuple[float, float, str, float]]:
                     "wet_bulb": _tenths(wet),
                     "station_pressure": group,
                 }
-                if derive.humidity_from_workbook(values) is None:
+                if derive.psychrometer_humidity(values, pressure) is None:
                     continue
                 yield dry, wet, group, pressure
 
@@ -107,7 +108,7 @@ def test_vapour_pressure_is_the_metpy_psychrometer_equation() -> None:
             "wet_bulb": _tenths(wet),
             "station_pressure": group,
         }
-        result = derive.humidity_from_workbook(values)
+        result = derive.psychrometer_humidity(values, pressure)
         assert result is not None
         worst = max(worst, abs(result[1] - expected))
     assert worst <= VAPOUR_TOLERANCE_HPA
@@ -120,7 +121,7 @@ def test_dew_point_from_wet_bulb_matches_metpy() -> None:
             "wet_bulb": _tenths(wet),
             "station_pressure": group,
         }
-        result = derive.humidity_from_workbook(values)
+        result = derive.psychrometer_humidity(values, pressure)
         assert result is not None
         vapour = _metpy_wet_bulb(dry, wet, pressure, wmo_coefficient(wet))
         expected = float(dewpoint(vapour * units.hPa).to("degC").m)
@@ -134,7 +135,7 @@ def test_relative_humidity_from_wet_bulb_matches_metpy_to_whole_percent() -> Non
             "wet_bulb": _tenths(wet),
             "station_pressure": group,
         }
-        result = derive.humidity_from_workbook(values)
+        result = derive.psychrometer_humidity(values, pressure)
         assert result is not None
         vapour = _metpy_wet_bulb(dry, wet, pressure, wmo_coefficient(wet))
         expected = 100 * vapour / _metpy_saturation(dry)
@@ -153,7 +154,7 @@ def test_the_register_keeps_the_wmo_coefficient_not_the_metpy_default() -> None:
             "wet_bulb": _tenths(wet),
             "station_pressure": group,
         }
-        result = derive.humidity_from_workbook(values)
+        result = derive.psychrometer_humidity(values, pressure)
         assert result is not None
         default = _metpy_wet_bulb(dry, wet, pressure, None)
         expected = 100 * default / _metpy_saturation(dry)

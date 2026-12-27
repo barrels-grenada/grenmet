@@ -113,13 +113,19 @@ async def test_a_superuser_with_mfa_creates_an_event(
 async def test_an_event_cannot_close_in_the_past(
     async_client: httpx.AsyncClient, admin_headers: dict[str, str]
 ) -> None:
-    past = (utc_now() - timedelta(hours=1)).isoformat() + "Z"
+    now = utc_now()
+    # Yesterday's event, so the order of the two dates is right and only the time is not.
+    body = event_body(
+        event_date=(now - timedelta(days=1)).date().isoformat(),
+        closes_at=(now - timedelta(hours=1)).isoformat() + "Z",
+    )
 
     response = await async_client.post(
-        f"{ADMIN}/events", headers=admin_headers, json=event_body(closes_at=past)
+        f"{ADMIN}/events", headers=admin_headers, json=body
     )
 
     assert response.status_code == 422
+    assert response.json()["detail"] == "closes_at must be in the future"
 
 
 async def test_close_event_is_idempotent(

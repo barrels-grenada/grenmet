@@ -4298,6 +4298,13 @@ Saving an access level names in `replaces` the level that was read (see the
 [reference](passes-reference.md); required since 2027-01-15, null for a new one, 409 when
 it is different now).
 
+## Security shifts (ADR-0067)
+
+[Posts, patrol rounds, handovers and security reports](guarding-reference.md) use
+`/api/v1/guarding/org/`, an account session, the organisation header and the `guarding`
+entitlement. Every key of the work needs an explicit role grant. An officer reads only
+their own reports (404 for another person's).
+
 ## Operations log (ADR-0067, issue #1874)
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.

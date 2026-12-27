@@ -1,0 +1,395 @@
+import uuid
+from typing import Annotated, Self
+
+from pydantic import AfterValidator, Field, StringConstraints, model_validator
+
+from src.models import BaseModel, UtcDateTime
+from src.pagination import PaginatedResponse
+from src.utils.text import refuse_nul
+
+from .models import GuardPointResult, GuardReportKind
+
+NoNul = AfterValidator(refuse_nul)
+
+
+def _text(longest: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=longest)
+
+
+Airport = Annotated[
+    str,
+    StringConstraints(pattern=r"^[A-Z]{4}$"),
+    Field(description="ICAO location indicator, e.g. TGPY."),
+]
+Name = Annotated[str, _text(80), NoNul]
+Place = Annotated[str, _text(120), NoNul]
+Reason = Annotated[str, _text(500), NoNul]
+DutyNote = Annotated[str, _text(1000), NoNul]
+ShiftNote = Annotated[str, _text(2000), NoNul]
+LongText = Annotated[str, _text(5000), NoNul]
+Points = Annotated[list[Name], Field(min_length=1, max_length=60)]
+PerShift = Annotated[int, Field(ge=1, le=50)]
+
+
+class GuardingMe(BaseModel):
+    user_id: uuid.UUID
+    can: list[str]
+
+
+class GuardPerson(BaseModel):
+    """An account and the name to show; null when the account has none."""
+
+    user_id: uuid.UUID
+    name: str | None
+
+
+class GuardPeople(BaseModel):
+    data: list[GuardPerson]
+
+
+# --- posts and patrols --------------------------------------------------------------
+
+
+class GuardPostCreate(BaseModel):
+    airport: Airport
+    name: Name
+
+
+class GuardPostUpdate(BaseModel):
+    revision: int = Field(description="The one the page showed; 409 when it moved on.")
+    name: Name
+    archived: bool = False
+
+
+class GuardPostPublic(BaseModel):
+    id: uuid.UUID
+    airport: str
+    name: str
+    archived_at: UtcDateTime | None
+    revision: int
+
+
+class GuardPatrolCreate(BaseModel):
+    airport: Airport
+    name: Name
+    points: Points
+    per_shift: PerShift | None = None
+
+
+class GuardPatrolUpdate(BaseModel):
+    revision: int = Field(description="The one the page showed; 409 when it moved on.")
+    name: Name
+    points: Points
+    per_shift: PerShift | None = None
+    archived: bool = False
+
+
+class GuardPatrolPublic(BaseModel):
+    id: uuid.UUID
+    airport: str
+    name: str
+    points: list[str]
+    per_shift: int | None
+    archived_at: UtcDateTime | None
+    revision: int
+
+
+class GuardingSetup(BaseModel):
+    posts: list[GuardPostPublic]
+    patrols: list[GuardPatrolPublic]
+
+
+# --- shifts -------------------------------------------------------------------------
+
+
+class StoredPost(BaseModel):
+    post_id: uuid.UUID
+    name: str
+    officer_ids: list[uuid.UUID]
+    #: What the last person who left this post wrote, if it was during the shift.
+    note: str | None
+
+
+class StoredPatrol(BaseModel):
+    patrol_id: uuid.UUID
+    name: str
+    per_shift: int | None
+    complete: int
+    stopped: int
+    walking: int
+
+
+class StoredSummary(BaseModel):
+    posts: list[StoredPost]
+    patrols: list[StoredPatrol]
+    reports_written: int
+    reports_open: int
+
+
+class GuardSummaryPost(BaseModel):
+    post_id: uuid.UUID
+    name: str
+    officers: list[GuardPerson]
+    note: str | None
+
+
+class GuardSummaryPatrol(StoredPatrol):
+    pass
+
+
+class GuardShiftSummary(BaseModel):
+    """How things stood when the shift was handed over. Counts only for reports: who may
+    read them finds them in the list."""
+
+    posts: list[GuardSummaryPost]
+    patrols: list[GuardSummaryPatrol]
+    reports_written: int
+    reports_open: int
+
+
+class GuardShiftStart(BaseModel):
+    airport: Airport
+
+
+class GuardShiftHandover(BaseModel):
+    note: ShiftNote | None = None
+
+
+class AloneReason(BaseModel):
+    alone_reason: Reason | None = Field(
+        default=None,
+        description="Needed only from the person who did the step before: why nobody else could do this one. It stays on the record.",
+    )
+
+
+class GuardShiftAccept(AloneReason):
+    pass
+
+
+class GuardShiftPublic(BaseModel):
+    id: uuid.UUID
+    airport: str
+    started_by: GuardPerson
+    started_at: UtcDateTime
+    handed_over_by: GuardPerson | None
+    handed_over_at: UtcDateTime | None
+    note: str | None
+    accepted_by: GuardPerson | None
+    accepted_at: UtcDateTime | None
+    accepted_alone: str | None
+
+
+class GuardShiftDetail(GuardShiftPublic):
+    summary: GuardShiftSummary | None
+
+
+class GuardShiftPage(PaginatedResponse[GuardShiftPublic]):
+    pass
+
+
+# --- duties -------------------------------------------------------------------------
+
+
+class GuardDutyTake(BaseModel):
+    post_id: uuid.UUID
+    relieves: uuid.UUID | None = Field(
+        default=None,
+        description="The duty of the person at the post who leaves now; it ends at the same moment.",
+    )
+    note: DutyNote | None = Field(
+        default=None, description="What that person passed on. Only with `relieves`."
+    )
+
+    @model_validator(mode="after")
+    def _note_needs_relief(self) -> Self:
+        if self.note and self.relieves is None:
+            raise ValueError("A note is passed on by the person who leaves")
+        return self
+
+
+class GuardDutyAssign(GuardDutyTake):
+    officer_id: uuid.UUID
+
+
+class GuardDutyLeave(BaseModel):
+    note: DutyNote | None = None
+
+
+class GuardDutyPublic(BaseModel):
+    id: uuid.UUID
+    post_id: uuid.UUID
+    officer: GuardPerson
+    started_at: UtcDateTime
+    ended_at: UtcDateTime | None
+    note: str | None
+
+
+# --- rounds -------------------------------------------------------------------------
+
+
+class GuardRoundStart(BaseModel):
+    patrol_id: uuid.UUID
+
+
+class GuardPointCheck(BaseModel):
+    result: GuardPointResult
+    text: LongText | None = Field(
+        default=None,
+        description="What is wrong. Required for `problem`; it becomes a security report.",
+    )
+
+    @model_validator(mode="after")
+    def _problem_says_what(self) -> Self:
+        if (self.result == GuardPointResult.PROBLEM) != (self.text is not None):
+            raise ValueError("Say what is wrong, only for a problem")
+        return self
+
+
+class GuardRoundFinish(BaseModel):
+    reason: Reason | None = Field(
+        default=None, description="Required when points are not checked."
+    )
+
+
+class GuardRoundPointPublic(BaseModel):
+    id: uuid.UUID
+    position: int
+    name: str
+    result: GuardPointResult | None
+    checked_at: UtcDateTime | None
+
+
+class GuardRoundPublic(BaseModel):
+    id: uuid.UUID
+    airport: str
+    patrol_id: uuid.UUID
+    patrol_name: str
+    officer: GuardPerson
+    started_at: UtcDateTime
+    finished_at: UtcDateTime | None
+    stopped_reason: str | None
+    points_total: int
+    points_checked: int
+    problems: int
+
+
+class GuardRoundDetail(GuardRoundPublic):
+    points: list[GuardRoundPointPublic]
+
+
+class GuardRoundPage(PaginatedResponse[GuardRoundPublic]):
+    pass
+
+
+# --- reports ------------------------------------------------------------------------
+
+
+class GuardReportCreate(BaseModel):
+    airport: Airport
+    kind: GuardReportKind
+    happened_at: UtcDateTime = Field(description="UTC when it names no zone.")
+    place: Place
+    text: LongText
+    action_taken: LongText | None = None
+
+
+class GuardReportNoteCreate(BaseModel):
+    text: LongText
+
+
+class GuardReportClose(AloneReason):
+    outcome: LongText
+
+
+class GuardReportIncident(BaseModel):
+    incident_id: Annotated[str, StringConstraints(pattern=r"^inc_[0-9a-f]{16}$")]
+
+
+class GuardReportNotePublic(BaseModel):
+    id: uuid.UUID
+    author: GuardPerson
+    text: str
+    created_at: UtcDateTime
+
+
+class GuardReportPublic(BaseModel):
+    id: uuid.UUID
+    airport: str
+    reference: str
+    kind: GuardReportKind
+    happened_at: UtcDateTime
+    place: str
+    reported_by: GuardPerson
+    created_at: UtcDateTime
+    closed_at: UtcDateTime | None
+
+
+class GuardReportDetail(GuardReportPublic):
+    text: str
+    action_taken: str | None
+    closed_by: GuardPerson | None
+    outcome: str | None
+    closed_alone: str | None
+    notes: list[GuardReportNotePublic]
+    incident_id: str | None = Field(
+        description="The linked airport incident, for people who may read it."
+    )
+    incident_title: str | None
+
+
+class GuardReportPage(PaginatedResponse[GuardReportPublic]):
+    pass
+
+
+# --- the board ----------------------------------------------------------------------
+
+
+class GuardBoardOfficer(GuardPerson):
+    duty_id: uuid.UUID
+    since: UtcDateTime
+    is_me: bool
+
+
+class GuardBoardNote(BaseModel):
+    text: str
+    written_at: UtcDateTime
+
+
+class GuardBoardPost(BaseModel):
+    id: uuid.UUID
+    name: str
+    officers: list[GuardBoardOfficer]
+    note: GuardBoardNote | None = Field(
+        description="What the last person who left the post wrote, in the last 24 hours."
+    )
+
+
+class GuardBoardPatrol(BaseModel):
+    id: uuid.UUID
+    name: str
+    points: int
+    per_shift: int | None
+    complete: int
+    stopped: int
+    walking: int
+    last_finished_at: UtcDateTime | None
+
+
+class GuardingBoard(BaseModel):
+    airports: list[str] = Field(description="Every airport with a post or a patrol.")
+    airport: str | None = Field(
+        description="The one shown; null when nothing is set up."
+    )
+    shift: GuardShiftPublic | None = Field(description="The shift that runs now.")
+    handover: GuardShiftPublic | None = Field(
+        description="The newest handover, until the shift after it is handed over too."
+    )
+    counted_from: UtcDateTime = Field(
+        description="Rounds are counted from here: the start of the shift, or 12 hours ago when none runs."
+    )
+    posts: list[GuardBoardPost]
+    patrols: list[GuardBoardPatrol]
+    my_round_id: uuid.UUID | None
+    reports_open: int | None = Field(
+        description="Null for a person who may not read all reports."
+    )

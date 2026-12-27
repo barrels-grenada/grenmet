@@ -1,0 +1,92 @@
+# Security shifts
+
+**Status:** Active API reference (ADR-0067)  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-27
+
+Posts, patrol rounds, handovers and security reports of an airport's guards. Use an
+account session and `X-Barrels-Organisation` under `/api/v1/guarding/org`. The
+organisation must have `guarding` enabled; nobody has it by default. There are no API key
+scopes.
+
+What guards do and report is confidential, so all keys of the work are grant-only:
+owners and administrators do not hold them. An owner with two-step sign-in gives the roles
+through the [team routes](organisations-reference.md) without holding them. The product
+ships without posts or patrols.
+
+A role holds for the whole organisation. `airport` narrows what is shown and protects
+nothing: a guard of one airport can read the board of another. Leave an airport out until
+that is acceptable to its security manager.
+
+## Roles, routes and keys
+
+Each role holds the one before it. Keys start with `guarding.`. `GET /me` gives the
+caller's keys, and an empty list to a member without a role.
+
+| Role | Method and path | Key suffix |
+| --- | --- | --- |
+| `guarding-officer` | GET /board, /rounds, /rounds/{round_id}, /shifts, /shifts/{shift_id} | board.read |
+| Officer | POST /duties, /duties/{duty_id}/leave | duties.write |
+| Officer | POST /rounds, /rounds/{round_id}/points/{point_id}, /rounds/{round_id}/finish | rounds.write |
+| Officer | POST /reports, /reports/{report_id}/notes; GET /reports and /reports/{report_id} for their own | reports.write |
+| `guarding-supervisor` | GET /people | people.read |
+| Supervisor | POST /duties/assign; leave for another person | duties.assign |
+| Supervisor | GET /reports and /reports/{report_id}, all of them | reports.read |
+| Supervisor | PUT /reports/{report_id}/incident | reports.link |
+| Supervisor | POST /reports/{report_id}/close | reports.close |
+| Supervisor | POST /shifts/start | shifts.start |
+| Supervisor | POST /shifts/{shift_id}/handover | shifts.handover |
+| Supervisor | POST /shifts/{shift_id}/accept | shifts.accept |
+| `guarding-manager` | GET /setup | setup.read |
+| Manager | POST /posts, /patrols; PATCH /posts/{post_id}, /patrols/{patrol_id} | setup.manage |
+| Manager | GET /api/v1/audit/guarding/{organisation_id} | history.read |
+
+## Rules
+
+- **Posts.** A person is at one post at a time: taking another ends the first at the same
+  moment. A post can hold several people. `relieves` ends the duty of the person who
+  leaves and carries their `note`, which stands on the board for 24 hours. Leaving twice
+  with another note is 409, so no note is lost in silence.
+- **Rounds.** A round copies the points of its patrol when it starts. One round at a time
+  for each person, and only they write in it. A point is `ok` or `problem`; a problem needs
+  a text, makes a security report of kind `patrol` in the same step and cannot be taken
+  back. Finishing with points not checked needs a reason and counts as stopped. The
+  server's clock counts; a round needs a connection.
+- **Shifts.** One runs at an airport at a time. Duties, rounds and reports do not need one.
+  The handover keeps who stood where, the rounds and the number of reports at that moment,
+  and never changes. Another person accepts it. A missing acceptance does not stop the
+  next shift.
+- **Reports.** The reference is `SEC-<year>-<number>`, by organisation and Grenada year.
+  The first text never changes; notes are added, also after closing. Closing needs an
+  outcome. A report can name one airport incident that the caller may read; readers of
+  incidents do not see the report. Nothing is deleted automatically.
+- **Two people.** Closing your own report and accepting your own handover is 409 without
+  `alone_reason`. The reason stays on the record as `closed_alone` or `accepted_alone`.
+- **Sending twice.** `POST /reports` and `/notes` take an `Idempotency-Key`. Every other
+  step gives the same answer when it is repeated.
+- **Setup.** `PATCH` names the `revision` that was read (409 when it moved on).
+
+## Records and people
+
+The change history leaves out every name of a place, text, reason and kind of report. A
+deleted account ends its open post and round; the records keep its id, which then names
+nobody. The personal data download says that these records belong to the organisation.
+
+S.R.O. 9 of 2026 (Civil Aviation Security Regulations), regulation 44, asks an aerodrome
+operator to keep a record of security incidents for at least 90 days. The report kinds
+follow its list where they can. The security manager decides how long reports stay and
+what may be written in them; this API does neither.
+
+## Screens
+
+`apps/web/ops`, under `/<org>/security`: the board (`?airport=`), `/setup`, `/shifts`,
+`/shifts/<id>`, `/rounds/<id>`, `/reports`, `/reports/new` and `/reports/<id>`. What each shows is
+in [the Ops design](../design/ops.md), part 18.
+
+- Reads are in `src/lib/guarding/data.ts`, forms in `inputs.ts`, form pages and notice codes in
+  `pages.ts`, writes in `steps.ts`. The routes are `[part]/[id]/[step]/route.ts` and
+  `register/[step]/route.ts` under `src/app/api/org/[org]/security`.
+- The airport in the address is a view, not a protection.
+- A name, a post or the text of a report never goes into an address or a log line.
+- When the airport incidents cannot be read, the report page says so. It does not look like
+  "nothing to link".

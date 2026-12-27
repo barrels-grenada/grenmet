@@ -8594,6 +8594,454 @@ export { groupDetailSchema } from "./groupDetailSchema.js";
 export { groupMemberPublicPropertiesRoleEnumSchema } from "./groupMemberPublicPropertiesRoleEnumSchema.js";
 export { groupMemberPublicSchema } from "./groupMemberPublicSchema.js";
 export { groupSummarySchema } from "./groupSummarySchema.js";
+export { guardBoardNoteSchema } from "./guardBoardNoteSchema.js";
+export { guardBoardOfficerSchema } from "./guardBoardOfficerSchema.js";
+export { guardBoardPatrolSchema } from "./guardBoardPatrolSchema.js";
+export { guardBoardPostSchema } from "./guardBoardPostSchema.js";
+export { guardDutyAssignSchema } from "./guardDutyAssignSchema.js";
+export { guardDutyLeaveSchema } from "./guardDutyLeaveSchema.js";
+export { guardDutyPublicSchema } from "./guardDutyPublicSchema.js";
+export { guardDutyTakeSchema } from "./guardDutyTakeSchema.js";
+export {
+  guardingAcceptShiftBodySchema,
+  guardingAcceptShiftErrorSchema,
+  guardingAcceptShiftHeadersSchema,
+  guardingAcceptShiftHeaderXBarrelsOrganisationSchema,
+  guardingAcceptShiftPathSchema,
+  guardingAcceptShiftPathShiftIdSchema,
+  guardingAcceptShiftResponseSchema,
+  guardingAcceptShiftStatus200Schema,
+  guardingAcceptShiftStatus400Schema,
+  guardingAcceptShiftStatus401Schema,
+  guardingAcceptShiftStatus403Schema,
+  guardingAcceptShiftStatus404Schema,
+  guardingAcceptShiftStatus409Schema,
+  guardingAcceptShiftStatus422Schema,
+} from "./guardingAcceptShiftSchema.js";
+export {
+  guardingAddReportNoteBodySchema,
+  guardingAddReportNoteErrorSchema,
+  guardingAddReportNoteHeaderIdempotencyKeySchema,
+  guardingAddReportNoteHeadersSchema,
+  guardingAddReportNoteHeaderXBarrelsOrganisationSchema,
+  guardingAddReportNotePathReportIdSchema,
+  guardingAddReportNotePathSchema,
+  guardingAddReportNoteResponseSchema,
+  guardingAddReportNoteStatus201Schema,
+  guardingAddReportNoteStatus400Schema,
+  guardingAddReportNoteStatus401Schema,
+  guardingAddReportNoteStatus403Schema,
+  guardingAddReportNoteStatus404Schema,
+  guardingAddReportNoteStatus409Schema,
+  guardingAddReportNoteStatus422Schema,
+} from "./guardingAddReportNoteSchema.js";
+export {
+  guardingAssignPostBodySchema,
+  guardingAssignPostErrorSchema,
+  guardingAssignPostHeadersSchema,
+  guardingAssignPostHeaderXBarrelsOrganisationSchema,
+  guardingAssignPostResponseSchema,
+  guardingAssignPostStatus201Schema,
+  guardingAssignPostStatus400Schema,
+  guardingAssignPostStatus401Schema,
+  guardingAssignPostStatus403Schema,
+  guardingAssignPostStatus404Schema,
+  guardingAssignPostStatus409Schema,
+  guardingAssignPostStatus422Schema,
+} from "./guardingAssignPostSchema.js";
+export { guardingBoardSchema } from "./guardingBoardSchema.js";
+export {
+  guardingCheckPointBodySchema,
+  guardingCheckPointErrorSchema,
+  guardingCheckPointHeadersSchema,
+  guardingCheckPointHeaderXBarrelsOrganisationSchema,
+  guardingCheckPointPathPointIdSchema,
+  guardingCheckPointPathRoundIdSchema,
+  guardingCheckPointPathSchema,
+  guardingCheckPointResponseSchema,
+  guardingCheckPointStatus200Schema,
+  guardingCheckPointStatus400Schema,
+  guardingCheckPointStatus401Schema,
+  guardingCheckPointStatus403Schema,
+  guardingCheckPointStatus404Schema,
+  guardingCheckPointStatus409Schema,
+  guardingCheckPointStatus422Schema,
+} from "./guardingCheckPointSchema.js";
+export {
+  guardingCloseReportBodySchema,
+  guardingCloseReportErrorSchema,
+  guardingCloseReportHeadersSchema,
+  guardingCloseReportHeaderXBarrelsOrganisationSchema,
+  guardingCloseReportPathReportIdSchema,
+  guardingCloseReportPathSchema,
+  guardingCloseReportResponseSchema,
+  guardingCloseReportStatus200Schema,
+  guardingCloseReportStatus400Schema,
+  guardingCloseReportStatus401Schema,
+  guardingCloseReportStatus403Schema,
+  guardingCloseReportStatus404Schema,
+  guardingCloseReportStatus409Schema,
+  guardingCloseReportStatus422Schema,
+} from "./guardingCloseReportSchema.js";
+export {
+  guardingCreatePatrolBodySchema,
+  guardingCreatePatrolErrorSchema,
+  guardingCreatePatrolHeadersSchema,
+  guardingCreatePatrolHeaderXBarrelsOrganisationSchema,
+  guardingCreatePatrolResponseSchema,
+  guardingCreatePatrolStatus201Schema,
+  guardingCreatePatrolStatus400Schema,
+  guardingCreatePatrolStatus401Schema,
+  guardingCreatePatrolStatus403Schema,
+  guardingCreatePatrolStatus404Schema,
+  guardingCreatePatrolStatus409Schema,
+  guardingCreatePatrolStatus422Schema,
+} from "./guardingCreatePatrolSchema.js";
+export {
+  guardingCreatePostBodySchema,
+  guardingCreatePostErrorSchema,
+  guardingCreatePostHeadersSchema,
+  guardingCreatePostHeaderXBarrelsOrganisationSchema,
+  guardingCreatePostResponseSchema,
+  guardingCreatePostStatus201Schema,
+  guardingCreatePostStatus400Schema,
+  guardingCreatePostStatus401Schema,
+  guardingCreatePostStatus403Schema,
+  guardingCreatePostStatus404Schema,
+  guardingCreatePostStatus409Schema,
+  guardingCreatePostStatus422Schema,
+} from "./guardingCreatePostSchema.js";
+export {
+  guardingCreateReportBodySchema,
+  guardingCreateReportErrorSchema,
+  guardingCreateReportHeaderIdempotencyKeySchema,
+  guardingCreateReportHeadersSchema,
+  guardingCreateReportHeaderXBarrelsOrganisationSchema,
+  guardingCreateReportResponseSchema,
+  guardingCreateReportStatus201Schema,
+  guardingCreateReportStatus400Schema,
+  guardingCreateReportStatus401Schema,
+  guardingCreateReportStatus403Schema,
+  guardingCreateReportStatus404Schema,
+  guardingCreateReportStatus409Schema,
+  guardingCreateReportStatus422Schema,
+} from "./guardingCreateReportSchema.js";
+export {
+  guardingFinishRoundBodySchema,
+  guardingFinishRoundErrorSchema,
+  guardingFinishRoundHeadersSchema,
+  guardingFinishRoundHeaderXBarrelsOrganisationSchema,
+  guardingFinishRoundPathRoundIdSchema,
+  guardingFinishRoundPathSchema,
+  guardingFinishRoundResponseSchema,
+  guardingFinishRoundStatus200Schema,
+  guardingFinishRoundStatus400Schema,
+  guardingFinishRoundStatus401Schema,
+  guardingFinishRoundStatus403Schema,
+  guardingFinishRoundStatus404Schema,
+  guardingFinishRoundStatus409Schema,
+  guardingFinishRoundStatus422Schema,
+} from "./guardingFinishRoundSchema.js";
+export {
+  guardingGetBoardErrorSchema,
+  guardingGetBoardHeadersSchema,
+  guardingGetBoardHeaderXBarrelsOrganisationSchema,
+  guardingGetBoardQueryAirportSchema,
+  guardingGetBoardQuerySchema,
+  guardingGetBoardResponseSchema,
+  guardingGetBoardStatus200Schema,
+  guardingGetBoardStatus400Schema,
+  guardingGetBoardStatus401Schema,
+  guardingGetBoardStatus403Schema,
+  guardingGetBoardStatus404Schema,
+  guardingGetBoardStatus422Schema,
+} from "./guardingGetBoardSchema.js";
+export {
+  guardingGetMeErrorSchema,
+  guardingGetMeHeadersSchema,
+  guardingGetMeHeaderXBarrelsOrganisationSchema,
+  guardingGetMeResponseSchema,
+  guardingGetMeStatus200Schema,
+  guardingGetMeStatus400Schema,
+  guardingGetMeStatus401Schema,
+  guardingGetMeStatus403Schema,
+  guardingGetMeStatus404Schema,
+  guardingGetMeStatus422Schema,
+} from "./guardingGetMeSchema.js";
+export {
+  guardingGetReportErrorSchema,
+  guardingGetReportHeadersSchema,
+  guardingGetReportHeaderXBarrelsOrganisationSchema,
+  guardingGetReportPathReportIdSchema,
+  guardingGetReportPathSchema,
+  guardingGetReportResponseSchema,
+  guardingGetReportStatus200Schema,
+  guardingGetReportStatus400Schema,
+  guardingGetReportStatus401Schema,
+  guardingGetReportStatus403Schema,
+  guardingGetReportStatus404Schema,
+  guardingGetReportStatus422Schema,
+} from "./guardingGetReportSchema.js";
+export {
+  guardingGetRoundErrorSchema,
+  guardingGetRoundHeadersSchema,
+  guardingGetRoundHeaderXBarrelsOrganisationSchema,
+  guardingGetRoundPathRoundIdSchema,
+  guardingGetRoundPathSchema,
+  guardingGetRoundResponseSchema,
+  guardingGetRoundStatus200Schema,
+  guardingGetRoundStatus400Schema,
+  guardingGetRoundStatus401Schema,
+  guardingGetRoundStatus403Schema,
+  guardingGetRoundStatus404Schema,
+  guardingGetRoundStatus422Schema,
+} from "./guardingGetRoundSchema.js";
+export {
+  guardingGetSetupErrorSchema,
+  guardingGetSetupHeadersSchema,
+  guardingGetSetupHeaderXBarrelsOrganisationSchema,
+  guardingGetSetupResponseSchema,
+  guardingGetSetupStatus200Schema,
+  guardingGetSetupStatus400Schema,
+  guardingGetSetupStatus401Schema,
+  guardingGetSetupStatus403Schema,
+  guardingGetSetupStatus404Schema,
+  guardingGetSetupStatus422Schema,
+} from "./guardingGetSetupSchema.js";
+export {
+  guardingGetShiftErrorSchema,
+  guardingGetShiftHeadersSchema,
+  guardingGetShiftHeaderXBarrelsOrganisationSchema,
+  guardingGetShiftPathSchema,
+  guardingGetShiftPathShiftIdSchema,
+  guardingGetShiftResponseSchema,
+  guardingGetShiftStatus200Schema,
+  guardingGetShiftStatus400Schema,
+  guardingGetShiftStatus401Schema,
+  guardingGetShiftStatus403Schema,
+  guardingGetShiftStatus404Schema,
+  guardingGetShiftStatus422Schema,
+} from "./guardingGetShiftSchema.js";
+export {
+  guardingHandOverShiftBodySchema,
+  guardingHandOverShiftErrorSchema,
+  guardingHandOverShiftHeadersSchema,
+  guardingHandOverShiftHeaderXBarrelsOrganisationSchema,
+  guardingHandOverShiftPathSchema,
+  guardingHandOverShiftPathShiftIdSchema,
+  guardingHandOverShiftResponseSchema,
+  guardingHandOverShiftStatus200Schema,
+  guardingHandOverShiftStatus400Schema,
+  guardingHandOverShiftStatus401Schema,
+  guardingHandOverShiftStatus403Schema,
+  guardingHandOverShiftStatus404Schema,
+  guardingHandOverShiftStatus409Schema,
+  guardingHandOverShiftStatus422Schema,
+} from "./guardingHandOverShiftSchema.js";
+export {
+  guardingLeavePostBodySchema,
+  guardingLeavePostErrorSchema,
+  guardingLeavePostHeadersSchema,
+  guardingLeavePostHeaderXBarrelsOrganisationSchema,
+  guardingLeavePostPathDutyIdSchema,
+  guardingLeavePostPathSchema,
+  guardingLeavePostResponseSchema,
+  guardingLeavePostStatus200Schema,
+  guardingLeavePostStatus400Schema,
+  guardingLeavePostStatus401Schema,
+  guardingLeavePostStatus403Schema,
+  guardingLeavePostStatus404Schema,
+  guardingLeavePostStatus409Schema,
+  guardingLeavePostStatus422Schema,
+} from "./guardingLeavePostSchema.js";
+export {
+  guardingLinkReportBodySchema,
+  guardingLinkReportErrorSchema,
+  guardingLinkReportHeadersSchema,
+  guardingLinkReportHeaderXBarrelsOrganisationSchema,
+  guardingLinkReportPathReportIdSchema,
+  guardingLinkReportPathSchema,
+  guardingLinkReportResponseSchema,
+  guardingLinkReportStatus200Schema,
+  guardingLinkReportStatus400Schema,
+  guardingLinkReportStatus401Schema,
+  guardingLinkReportStatus403Schema,
+  guardingLinkReportStatus404Schema,
+  guardingLinkReportStatus409Schema,
+  guardingLinkReportStatus422Schema,
+} from "./guardingLinkReportSchema.js";
+export {
+  guardingListPeopleErrorSchema,
+  guardingListPeopleHeadersSchema,
+  guardingListPeopleHeaderXBarrelsOrganisationSchema,
+  guardingListPeopleResponseSchema,
+  guardingListPeopleStatus200Schema,
+  guardingListPeopleStatus400Schema,
+  guardingListPeopleStatus401Schema,
+  guardingListPeopleStatus403Schema,
+  guardingListPeopleStatus404Schema,
+  guardingListPeopleStatus422Schema,
+} from "./guardingListPeopleSchema.js";
+export {
+  guardingListReportsErrorSchema,
+  guardingListReportsHeadersSchema,
+  guardingListReportsHeaderXBarrelsOrganisationSchema,
+  guardingListReportsQueryAirportSchema,
+  guardingListReportsQueryIsOpenSchema,
+  guardingListReportsQueryKindSchema,
+  guardingListReportsQueryPageSchema,
+  guardingListReportsQuerySchema,
+  guardingListReportsQuerySizeSchema,
+  guardingListReportsResponseSchema,
+  guardingListReportsStatus200Schema,
+  guardingListReportsStatus400Schema,
+  guardingListReportsStatus401Schema,
+  guardingListReportsStatus403Schema,
+  guardingListReportsStatus404Schema,
+  guardingListReportsStatus422Schema,
+} from "./guardingListReportsSchema.js";
+export {
+  guardingListRoundsErrorSchema,
+  guardingListRoundsHeadersSchema,
+  guardingListRoundsHeaderXBarrelsOrganisationSchema,
+  guardingListRoundsQueryAirportSchema,
+  guardingListRoundsQueryPageSchema,
+  guardingListRoundsQuerySchema,
+  guardingListRoundsQuerySizeSchema,
+  guardingListRoundsResponseSchema,
+  guardingListRoundsStatus200Schema,
+  guardingListRoundsStatus400Schema,
+  guardingListRoundsStatus401Schema,
+  guardingListRoundsStatus403Schema,
+  guardingListRoundsStatus404Schema,
+  guardingListRoundsStatus422Schema,
+} from "./guardingListRoundsSchema.js";
+export {
+  guardingListShiftsErrorSchema,
+  guardingListShiftsHeadersSchema,
+  guardingListShiftsHeaderXBarrelsOrganisationSchema,
+  guardingListShiftsQueryAirportSchema,
+  guardingListShiftsQueryPageSchema,
+  guardingListShiftsQuerySchema,
+  guardingListShiftsQuerySizeSchema,
+  guardingListShiftsResponseSchema,
+  guardingListShiftsStatus200Schema,
+  guardingListShiftsStatus400Schema,
+  guardingListShiftsStatus401Schema,
+  guardingListShiftsStatus403Schema,
+  guardingListShiftsStatus404Schema,
+  guardingListShiftsStatus422Schema,
+} from "./guardingListShiftsSchema.js";
+export { guardingMeSchema } from "./guardingMeSchema.js";
+export { guardingSetupSchema } from "./guardingSetupSchema.js";
+export {
+  guardingStartRoundBodySchema,
+  guardingStartRoundErrorSchema,
+  guardingStartRoundHeadersSchema,
+  guardingStartRoundHeaderXBarrelsOrganisationSchema,
+  guardingStartRoundResponseSchema,
+  guardingStartRoundStatus201Schema,
+  guardingStartRoundStatus400Schema,
+  guardingStartRoundStatus401Schema,
+  guardingStartRoundStatus403Schema,
+  guardingStartRoundStatus404Schema,
+  guardingStartRoundStatus409Schema,
+  guardingStartRoundStatus422Schema,
+} from "./guardingStartRoundSchema.js";
+export {
+  guardingStartShiftBodySchema,
+  guardingStartShiftErrorSchema,
+  guardingStartShiftHeadersSchema,
+  guardingStartShiftHeaderXBarrelsOrganisationSchema,
+  guardingStartShiftResponseSchema,
+  guardingStartShiftStatus201Schema,
+  guardingStartShiftStatus400Schema,
+  guardingStartShiftStatus401Schema,
+  guardingStartShiftStatus403Schema,
+  guardingStartShiftStatus404Schema,
+  guardingStartShiftStatus409Schema,
+  guardingStartShiftStatus422Schema,
+} from "./guardingStartShiftSchema.js";
+export {
+  guardingTakePostBodySchema,
+  guardingTakePostErrorSchema,
+  guardingTakePostHeadersSchema,
+  guardingTakePostHeaderXBarrelsOrganisationSchema,
+  guardingTakePostResponseSchema,
+  guardingTakePostStatus201Schema,
+  guardingTakePostStatus400Schema,
+  guardingTakePostStatus401Schema,
+  guardingTakePostStatus403Schema,
+  guardingTakePostStatus404Schema,
+  guardingTakePostStatus409Schema,
+  guardingTakePostStatus422Schema,
+} from "./guardingTakePostSchema.js";
+export {
+  guardingUpdatePatrolBodySchema,
+  guardingUpdatePatrolErrorSchema,
+  guardingUpdatePatrolHeadersSchema,
+  guardingUpdatePatrolHeaderXBarrelsOrganisationSchema,
+  guardingUpdatePatrolPathPatrolIdSchema,
+  guardingUpdatePatrolPathSchema,
+  guardingUpdatePatrolResponseSchema,
+  guardingUpdatePatrolStatus200Schema,
+  guardingUpdatePatrolStatus400Schema,
+  guardingUpdatePatrolStatus401Schema,
+  guardingUpdatePatrolStatus403Schema,
+  guardingUpdatePatrolStatus404Schema,
+  guardingUpdatePatrolStatus409Schema,
+  guardingUpdatePatrolStatus422Schema,
+} from "./guardingUpdatePatrolSchema.js";
+export {
+  guardingUpdatePostBodySchema,
+  guardingUpdatePostErrorSchema,
+  guardingUpdatePostHeadersSchema,
+  guardingUpdatePostHeaderXBarrelsOrganisationSchema,
+  guardingUpdatePostPathPostIdSchema,
+  guardingUpdatePostPathSchema,
+  guardingUpdatePostResponseSchema,
+  guardingUpdatePostStatus200Schema,
+  guardingUpdatePostStatus400Schema,
+  guardingUpdatePostStatus401Schema,
+  guardingUpdatePostStatus403Schema,
+  guardingUpdatePostStatus404Schema,
+  guardingUpdatePostStatus409Schema,
+  guardingUpdatePostStatus422Schema,
+} from "./guardingUpdatePostSchema.js";
+export { guardPatrolCreateSchema } from "./guardPatrolCreateSchema.js";
+export { guardPatrolPublicSchema } from "./guardPatrolPublicSchema.js";
+export { guardPatrolUpdateSchema } from "./guardPatrolUpdateSchema.js";
+export { guardPeopleSchema } from "./guardPeopleSchema.js";
+export { guardPersonSchema } from "./guardPersonSchema.js";
+export { guardPointCheckSchema } from "./guardPointCheckSchema.js";
+export { guardPointResultSchema } from "./guardPointResultSchema.js";
+export { guardPostCreateSchema } from "./guardPostCreateSchema.js";
+export { guardPostPublicSchema } from "./guardPostPublicSchema.js";
+export { guardPostUpdateSchema } from "./guardPostUpdateSchema.js";
+export { guardReportCloseSchema } from "./guardReportCloseSchema.js";
+export { guardReportCreateSchema } from "./guardReportCreateSchema.js";
+export { guardReportDetailSchema } from "./guardReportDetailSchema.js";
+export { guardReportIncidentSchema } from "./guardReportIncidentSchema.js";
+export { guardReportKindSchema } from "./guardReportKindSchema.js";
+export { guardReportNoteCreateSchema } from "./guardReportNoteCreateSchema.js";
+export { guardReportNotePublicSchema } from "./guardReportNotePublicSchema.js";
+export { guardReportPageSchema } from "./guardReportPageSchema.js";
+export { guardReportPublicSchema } from "./guardReportPublicSchema.js";
+export { guardRoundDetailSchema } from "./guardRoundDetailSchema.js";
+export { guardRoundFinishSchema } from "./guardRoundFinishSchema.js";
+export { guardRoundPageSchema } from "./guardRoundPageSchema.js";
+export { guardRoundPointPublicSchema } from "./guardRoundPointPublicSchema.js";
+export { guardRoundPublicSchema } from "./guardRoundPublicSchema.js";
+export { guardRoundStartSchema } from "./guardRoundStartSchema.js";
+export { guardShiftAcceptSchema } from "./guardShiftAcceptSchema.js";
+export { guardShiftDetailSchema } from "./guardShiftDetailSchema.js";
+export { guardShiftHandoverSchema } from "./guardShiftHandoverSchema.js";
+export { guardShiftPageSchema } from "./guardShiftPageSchema.js";
+export { guardShiftPublicSchema } from "./guardShiftPublicSchema.js";
+export { guardShiftStartSchema } from "./guardShiftStartSchema.js";
+export { guardShiftSummarySchema } from "./guardShiftSummarySchema.js";
+export { guardSummaryPatrolSchema } from "./guardSummaryPatrolSchema.js";
+export { guardSummaryPostSchema } from "./guardSummaryPostSchema.js";
 export { guidanceCatalogueSchema } from "./guidanceCatalogueSchema.js";
 export { guidanceDecisionSchema } from "./guidanceDecisionSchema.js";
 export { guidanceFactPropertiesKeyEnumSchema } from "./guidanceFactPropertiesKeyEnumSchema.js";

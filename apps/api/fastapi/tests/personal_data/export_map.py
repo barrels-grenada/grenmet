@@ -106,6 +106,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
         "inspections",
         "fleet",
         "tenancies",
+        "guarding",
     ),
     "its sales routes": ("commerce.salesbus_route_stop",),
     "its own list of its staff": ("bookings.provider",),

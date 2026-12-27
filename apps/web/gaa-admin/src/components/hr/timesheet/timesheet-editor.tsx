@@ -45,7 +45,7 @@ import {
   useEditorPrefill,
   useProfileReference,
 } from "@/components/hr/use-editor-prefill";
-import { failureText } from "@/lib/page-account";
+import { failureText, pageAccountReason } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { ruleWarningsFrom } from "../roster/rule-codes";
 import { RuleOverrideDialog } from "../roster/rule-override-dialog";
@@ -202,7 +202,9 @@ export function TimesheetEditor() {
       );
     } catch (error) {
       reportError(error, "hr-timesheet-roster-prefill");
-      toast.error("Could not load your roster. Try again.");
+      toast.error(
+        pageAccountReason(error) ?? "Could not load your roster. Try again."
+      );
     } finally {
       setRosterBusy(false);
     }

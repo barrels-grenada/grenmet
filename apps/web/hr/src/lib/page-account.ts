@@ -28,5 +28,5 @@ export function isPageRefusal(state: {
   message: string;
   status: string;
 }): boolean {
-  return state.status === "error" && state.message.startsWith(NOT_DONE);
+  return state.status !== "done" && state.message.startsWith(NOT_DONE);
 }

@@ -80,6 +80,17 @@ async function namesFor(
   );
 }
 
+/** A refusal because of the account of the page. A reason that was asked for stays asked. */
+function refusedState(
+  previous: RosterEditState,
+  message: string,
+  values?: RosterFormValues
+): RosterEditState {
+  return previous.status === "needs-reason"
+    ? { ...previous, message, values }
+    : { status: "error", message, values };
+}
+
 async function stateFrom(
   outcome: RosterChangeOutcome,
   done: string,
@@ -112,7 +123,7 @@ async function stateFrom(
 /** Put one shift on the chosen people for the chosen days (`roster.manage`, checked by FastAPI). */
 export async function saveAssignmentsAction(
   scope: { departmentId: string; orgSlug: string; periodId: string },
-  _previous: RosterEditState,
+  previous: RosterEditState,
   data: FormData
 ): Promise<RosterEditState> {
   const { departmentId, orgSlug, periodId } = scope;
@@ -133,7 +144,7 @@ export async function saveAssignmentsAction(
     to: text(data, "to"),
   };
   if (refusal) {
-    return { status: "error", message: refusal, values };
+    return refusedState(previous, refusal, values);
   }
   const found = await findPeriod(
     session.accessToken,
@@ -192,7 +203,7 @@ export async function movePeriodAction(
     orgSlug: string;
     periodId: string;
   },
-  _previous: RosterEditState,
+  previous: RosterEditState,
   data: FormData
 ): Promise<RosterEditState> {
   const { departmentId, move, orgSlug, periodId } = scope;
@@ -201,7 +212,7 @@ export async function movePeriodAction(
     data
   );
   if (refusal) {
-    return { status: "error", message: refusal };
+    return refusedState(previous, refusal);
   }
   const found = await findPeriod(
     session.accessToken,

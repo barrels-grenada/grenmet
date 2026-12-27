@@ -198,6 +198,7 @@ describe("ShiftExchangeEditor (wired)", () => {
         HttpResponse.json({
           data: [
             {
+              user_id: "u-1",
               category: "WORK",
               shift_code: "N",
               is_draft: false,
@@ -213,6 +214,30 @@ describe("ShiftExchangeEditor (wired)", () => {
         "N"
       )
     );
+  });
+
+  it("does not suggest a shift of another person", async () => {
+    let answered = false;
+    server.use(
+      http.get(`${BASE}/api/v1/hr/rosters/assignments`, () => {
+        answered = true;
+        return HttpResponse.json({
+          data: [
+            {
+              user_id: "u-2",
+              category: "WORK",
+              shift_code: "N",
+              is_draft: false,
+            },
+          ],
+          count: 1,
+        });
+      })
+    );
+    renderEditor();
+    await waitFor(() => expect(answered).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText("Shift Requested for Change")).toHaveValue("");
   });
 
   it("submits a shift swap with the selected counterpart, dates, and shift codes", async () => {

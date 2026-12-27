@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageAccountRefusal } from "@/lib/page-account";
 
 const OTHER_RE = /Ben Example is signed in now/u;
+const RELOAD_RE = /reload the page/u;
 const FORM_RE = /<form\b(?:=>|[^>])*>/gu;
 
 interface State {
@@ -33,6 +34,7 @@ function Note({ answer }: { answer: (data: FormData) => State }) {
   return (
     <kit.AccountForm action={action} aria-label="Note" state={state}>
       <input aria-label="Text" name="text" />
+      <input aria-label="Code" autoComplete="one-time-code" name="code" />
       <button type="submit">Send</button>
       <p>{state.message}</p>
     </kit.AccountForm>
@@ -61,18 +63,36 @@ describe("AccountForm", () => {
     );
   });
 
-  it("keeps naming the account that opened the tab when the layout is read again", async () => {
+  it("names nobody while the layout shows another person than the one who opened the tab", async () => {
     const answer = vi.fn((_data: FormData) => IDLE);
     const { rerender, unmount } = render(page("ana", answer));
     rerender(page("ben", answer));
     await send("one");
     unmount();
-    render(page("ben", answer));
+    render(page("ben", answer)).rerender(page("ana", answer));
     await send("two");
     expect(answer.mock.calls.map(([data]) => data.get("page_account"))).toEqual(
-      ["ana", "ana"]
+      ["", "ana"]
     );
   });
+
+  it.each([
+    ["the second person", BEN],
+    ["the first person again", { ...BEN, name: "Ana", userId: "ana" }],
+  ])(
+    "asks for a reload and keeps the words then, for %s",
+    async (_who, signedIn) => {
+      const answer = (data: FormData): State => ({
+        message: pageAccountRefusal(data, signedIn) ?? "",
+        status: "error",
+      });
+      const { rerender } = render(page("ana", answer));
+      rerender(page("ben", answer));
+      await send("my words");
+      expect(screen.getByText(RELOAD_RE)).toBeVisible();
+      expect(screen.getByLabelText("Text")).toHaveValue("my words");
+    }
+  );
 
   it("keeps what was typed when another person is signed in", async () => {
     render(
@@ -81,9 +101,13 @@ describe("AccountForm", () => {
         status: "error",
       }))
     );
+    fireEvent.change(screen.getByLabelText("Code"), {
+      target: { value: "123456" },
+    });
     await send("my words");
     expect(screen.getByText(OTHER_RE)).toBeVisible();
     expect(screen.getByLabelText("Text")).toHaveValue("my words");
+    expect(screen.getByLabelText("Code")).toHaveValue("");
   });
 
   it("empties the form after it was sent", async () => {

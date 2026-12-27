@@ -6,8 +6,12 @@ import {
   saveRosterAssignments,
 } from "@/lib/hr-roster-edit";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { isPageRefusal } from "@/lib/page-account";
 import { movePeriodAction, saveAssignmentsAction } from "./actions";
 
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "next-action": "a1" }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
@@ -230,6 +234,24 @@ describe("saveAssignmentsAction", () => {
       status: "error",
       values: { people: ["user-a", "user-b"], shift: "D" },
     });
+  });
+
+  it("still asks for the reason after a refusal because of the account", async () => {
+    const asked = {
+      status: "needs-reason" as const,
+      message: "1 roster rule warning",
+      warnings: [],
+    };
+    const data = form({ people: "user-a", from: "2026-12-02", shift: "D" });
+    data.set("page_account", "somebody-else");
+    const state = await saveAssignmentsAction(SCOPE, asked, data);
+    expect(state).toMatchObject({
+      status: "needs-reason",
+      message: expect.stringContaining("Not done: "),
+      values: { people: ["user-a"] },
+    });
+    expect(isPageRefusal(state)).toBe(true);
+    expect(saveRosterAssignments).not.toHaveBeenCalled();
   });
 
   it("says unavailable on a server failure", async () => {

@@ -1,4 +1,7 @@
-import { eregisterValidateSynopObservationMutationKey } from "@barrelsgd/api-client";
+import {
+  eregisterValidateSynopObservationMutationKey,
+  hrGetTimesheetPrefillQueryKey,
+} from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import type { AccountChangedBody } from "./page-account";
@@ -29,6 +32,11 @@ const NAMED_WRITE_PATHS = ["/api/v1/eregister/", "/api/v1/hr/"] as const;
 const [{ url: REGISTER_CHECK_PATH }] =
   eregisterValidateSynopObservationMutationKey();
 
+/** The read that puts a person's own shifts into the sheet on the page. */
+const [{ url: OWN_SHIFTS_PATH }] = hrGetTimesheetPrefillQueryKey({
+  query: { period: "" },
+});
+
 /** Whether `OLD_REGISTER_PAGE` answers this request, in place of a refusal. */
 export function isOldRegisterCheck(
   request: { headers: Headers; method: string },
@@ -45,15 +53,22 @@ export function isOldRegisterCheck(
  * The refusal of a write from a page that was opened for another account, or null
  * when the write may go on. `pathname` is the validated upstream path. Under
  * `NAMED_WRITE_PATHS` a write must name its account: a page that does not is older
- * than this check.
+ * than this check. Of the reads only `OWN_SHIFTS_PATH` is compared.
  */
 export function pageAccountRefusal(
   request: { headers: Headers; method: string },
   pathname: string,
   signedIn: SessionUserPublic
 ): AccountChangedBody | { detail: string } | null {
-  if (!isWriteMethod(request.method)) return null;
   const account = request.headers.get(PAGE_ACCOUNT_HEADER);
+  if (
+    !(
+      isWriteMethod(request.method) ||
+      (account && pathname === OWN_SHIFTS_PATH)
+    )
+  ) {
+    return null;
+  }
   if (!account) {
     if (!NAMED_WRITE_PATHS.some((prefix) => pathname.startsWith(prefix))) {
       return null;

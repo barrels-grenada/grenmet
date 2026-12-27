@@ -604,6 +604,21 @@ describe("API proxy route: the account a page was opened for", () => {
     expect(sent.get("x-page-account")).toBeNull();
   });
 
+  it("compares the account when a page asks for its person's own shifts", async () => {
+    const fetcher = benSignedIn();
+    const read = (account?: string) =>
+      GET(
+        request("/api/v1/hr/timesheets/prefill?period=2026-07", {
+          headers: account ? { "x-page-account": account } : {},
+        })
+      );
+
+    expect((await read(ANN)).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await read(BEN)).status).toBe(200);
+    expect((await read()).status).toBe(200);
+  });
+
   it("lets reads and other calls go on", async () => {
     const fetcher = benSignedIn();
 

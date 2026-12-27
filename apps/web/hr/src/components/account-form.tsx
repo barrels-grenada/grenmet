@@ -9,7 +9,11 @@ let openedFor: string | null = null;
 
 const PageAccount = createContext<string | null>(null);
 
-/** Around every page that has forms: `account` is the person the layout was read for. */
+/**
+ * Around every page that has forms: `account` is the person the layout was read for.
+ * When that is no longer the person who opened the tab, its forms name nobody, so every
+ * action refuses until the page is loaded again.
+ */
 export function PageAccountProvider({
   account,
   children,
@@ -25,14 +29,18 @@ export function PageAccountProvider({
     openedFor ??= account;
     return openedFor;
   });
-  return <PageAccount value={first}>{children}</PageAccount>;
+  return (
+    <PageAccount value={first === account ? first : null}>
+      {children}
+    </PageAccount>
+  );
 }
 
 /**
  * A form with a server action that changes something. It names the account that the
  * page was opened for, also with scripts off, and keeps what was typed when the
  * action refuses because another person is signed in (React empties a form after
- * every action).
+ * every action). A one-time code is not kept.
  */
 export function AccountForm({
   children,
@@ -46,6 +54,11 @@ export function AccountForm({
       onReset={(event) => {
         if (isPageRefusal(state)) {
           event.preventDefault();
+          for (const code of event.currentTarget.querySelectorAll<HTMLInputElement>(
+            'input[autocomplete="one-time-code"]'
+          )) {
+            code.value = "";
+          }
         }
       }}
     >

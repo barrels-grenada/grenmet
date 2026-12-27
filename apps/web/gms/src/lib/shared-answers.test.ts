@@ -3,7 +3,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/alerts/version/route";
-import { fetchActiveAlerts, fetchPublicAlert } from "@/lib/cap";
+import {
+  fetchActiveAlerts,
+  fetchPastAlertsResult,
+  fetchPublicAlert,
+} from "@/lib/cap";
+import { fetchPublishedProducts, fetchSectorOutlook } from "@/lib/products";
 
 const SOURCE = /(?<!\.test)\.tsx?$/u;
 const KNOWS_THE_VISITOR =
@@ -35,22 +40,6 @@ function warnings(identifiers: string[]) {
   };
 }
 
-function oneWarning(lifecycle_state: string) {
-  return {
-    created_at: "2027-02-02T10:00:00Z",
-    id: "7d517fe0-a25b-4f12-a2b4-eaaed8116010",
-    identifier: "a",
-    info: [],
-    lifecycle_state,
-    msg_type: "Alert",
-    scope: "Public",
-    sender: "gms@example.test",
-    sent: "2027-02-02T11:00:00Z",
-    status: "Actual",
-    updated_at: "2027-02-02T11:00:00Z",
-  };
-}
-
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -63,7 +52,6 @@ describe("answers that visitors share", () => {
         text.includes("sharedRead(") && !file.endsWith("shared-read.ts")
     );
     expect(sharing.map(({ file }) => file).sort()).toEqual([
-      "lib/cap.ts",
       "lib/cms.ts",
       "lib/products.ts",
       "lib/satellite.ts",
@@ -82,54 +70,30 @@ describe("answers that visitors share", () => {
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toBeUndefined();
   });
 
-  it("show a new, changed or cancelled warning within the shared seconds", async () => {
-    vi.useFakeTimers({ now: Date.parse("2027-02-02T12:00:00Z") });
-    let present = ["a"];
-    const fetchMock = vi.fn(async () => Response.json(warnings(present)));
+  it("never hold a warning or an alert that is over", async () => {
+    let body: unknown = warnings(["a"]);
+    const fetchMock = vi.fn(() => Promise.resolve(Response.json(body)));
     vi.stubGlobal("fetch", fetchMock);
-    const shown = async () => {
-      const result = await fetchActiveAlerts();
-      return result.status === "ok"
-        ? result.groups[0]?.alerts.map(({ identifier }) => identifier)
-        : result.status;
-    };
-    expect(await shown()).toEqual(["a"]);
-    for (const next of [["a", "b"], ["a", "b-update"], []]) {
-      present = next;
-      vi.advanceTimersByTime(8000);
-      expect(await shown()).toEqual(next);
-    }
-  });
-
-  it("never hold a cancelled warning beside a summary without it", async () => {
-    vi.useFakeTimers({ now: Date.parse("2027-02-02T12:00:00Z") });
-    let present = ["a"];
-    vi.stubGlobal("fetch", (url: string) => {
-      const state = present.length > 0 ? "PUBLISHED" : "CANCELLED";
-      const body = url.endsWith("/warnings")
-        ? warnings(present)
-        : oneWarning(state);
-      return Promise.resolve(Response.json(body));
-    });
     const count = async () => {
       const result = await fetchActiveAlerts();
       return result.status === "ok" ? result.activeCount : result.status;
     };
-    const state = async () => {
-      const result = await fetchPublicAlert("a");
-      return result.status === "ok"
-        ? result.alert.lifecycle_state
-        : result.status;
-    };
-    // The summary is read first, the warning itself six seconds later.
     expect(await count()).toBe(1);
-    vi.advanceTimersByTime(6000);
-    expect(await state()).toBe("PUBLISHED");
-    present = [];
-    // The summary's time is over, a copy of the warning made then would not be.
-    vi.advanceTimersByTime(2000);
+    body = warnings([]);
     expect(await count()).toBe(0);
-    expect(await state()).toBe("CANCELLED");
+
+    // Each visitor's page asks again, also in the same moment.
+    for (const read of [
+      () => fetchPublicAlert("a"),
+      fetchPastAlertsResult,
+      fetchPublishedProducts,
+      fetchSectorOutlook,
+    ]) {
+      fetchMock.mockClear();
+      await read();
+      await read();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    }
   });
 });
 

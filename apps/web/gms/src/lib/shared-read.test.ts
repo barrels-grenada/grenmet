@@ -36,10 +36,6 @@ describe("sharedRead", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it("stays within 15 seconds together with the API's own 5 seconds", () => {
-    expect(SHARED_FOR_MS + 5000).toBeLessThanOrEqual(15_000);
-  });
-
   it("counts the time from the start of a slow read", async () => {
     const slow = vi.fn(
       () => new Promise((resolve) => setTimeout(resolve, 4000, "old"))
@@ -74,16 +70,6 @@ describe("sharedRead", () => {
     expect(await sharedRead("k", read, good)).toBe("ok");
   });
 
-  it("stops sharing at the moment the answer stops being true", async () => {
-    const read = counter();
-    const options = { ...good, changesAt: () => START + 3000 };
-    await sharedRead("k", read, options);
-    vi.setSystemTime(START + 2999);
-    expect(await sharedRead("k", read, options)).toBe(1);
-    vi.setSystemTime(START + 3000);
-    expect(await sharedRead("k", read, options)).toBe(2);
-  });
-
   it("keeps different questions apart and the store small", async () => {
     const read = counter();
     await sharedRead("first", read, good);
@@ -95,11 +81,11 @@ describe("sharedRead", () => {
 
   it("gives up answers that were not good before a good one", async () => {
     const read = counter();
-    await sharedRead("cap:warnings", read, good);
+    await sharedRead("forecast", read, good);
     const missing = { isGood: () => false };
     for (let index = 0; index < 300; index += 1)
       await sharedRead(`made-up-${index}`, async () => 0, missing);
-    expect(await sharedRead("cap:warnings", read, good)).toBe(1);
+    expect(await sharedRead("forecast", read, good)).toBe(1);
   });
 
   it("shares nothing between requests of a Cloudflare Worker", async () => {

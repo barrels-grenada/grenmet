@@ -16,27 +16,57 @@ This resolves decision 2 of the [Cloudflare proxy runbook](cloudflare-proxy.md).
 ## How old a warning may be
 
 The most time after a warning is published (new), replaced by an update (changed) or
-cancelled. The three are the same everywhere, unless the table says otherwise. A warning
-that starts or ends by its own time follows within the same seconds.
+cancelled, and after it starts or ends by its own time, in all or in one of its areas. The
+time that the page or feed needs to load comes on top.
 
-| Where | Normal use | Outage (the API, or the whole server, does not answer) |
-| --- | --- | --- |
-| Weather site, a page that is opened or reloaded | 15 s | API down: "can't be retrieved", never an old warning. Server down: no page |
-| Weather site, a page that is open and visible | 35 s. A warning that came and went between two questions is in the open list of past warnings within 165 s | It keeps what it shows. After 45 to 70 s it says that it stopped updating, since when, and whether a warning on it has started or ended since |
-| Weather site, a page in the background | asks nothing; it asks as soon as it is visible again | the same notice, once it is visible |
-| Alert site (`apps/web/cap`), a page that is opened or reloaded | 15 s | API down: the last good answer, six hours old at most, marked as not live and with its time; parts that are over are left out. It can hold a cancelled warning or lack a newer one. Server down: no page |
-| Alert site, a page that is open | It does not read itself again. After 5 minutes it says that it may be out of date | the same |
-| All feeds: RSS, GeoJSON, map, CAP XML, `latest-active`, `alerts`, `past`, one alert; on every host | 15 s | an error, no old copy |
+**The rule: no page and no feed shows an old warning for longer than v1.31.0 does.** That
+release is the "before" column.
+
+### Normal use
+
+| Where | New, changed or cancelled | Starts or ends by its own time | Before |
+| --- | --- | --- | --- |
+| Weather site, a page that is opened or reloaded | at once | 5 s | at once; 30 s |
+| Weather site, open and visible: the home page, `/weather`, the pages of a place | 30 s | 35 s | 30 s; 60 s |
+| Weather site, open and visible: everything under `/alerts`, and a page that shows one warning by a link | 30 s | 35 s | never, it did not read itself again |
+| Weather site, any other open page: the warnings in its masthead | 15 s | 20 s | never |
+| Weather site, any other open page: a bulletin or an outlook in its text | 2 minutes | 2 minutes | never |
+| Weather site, a page in the background | asks nothing; it asks as soon as it is visible | the same | the same |
+| Alert site (`apps/web/cap`), a page that is opened or reloaded | at once | 5 s | at once; 30 s |
+| Alert site, a page that is open | it does not read itself again; after 5 minutes it says that it may be out of date | the same | the same |
+| Feeds: RSS, GeoJSON, map, `latest-active`, on every host | 15 s | 15 s | 60 s; 90 s |
+| Feeds: `alerts`, `past`, one alert | 15 s | 15 s | 60 s |
+| CAP XML | 15 s | does not change | 60 s |
+
+"At once" depends on the API dropping its copies when a warning is published or cancelled.
+If Redis fails in that moment, the copies live on for the 5 seconds that they have.
+
+### Outage
+
+| Where | The API does not answer | The whole server, or the reader's connection, does not answer | Before |
+| --- | --- | --- | --- |
+| Weather site, a page that is opened | "can't be retrieved", never an old warning | no page | the same |
+| Weather site, an open page | the same words within 30 s on the pages that show warnings, 15 s in the masthead of any other | it keeps what it shows. After 30 seconds without an answer it says that it stopped updating, since when, and whether a warning on it has started or ended since | API: the same within 30 s. Server: the browser's error page within 30 s |
+| Alert site, a page that is opened | the last good answer, six hours old at most, marked as not live and with its time; parts that are over are left out. It can hold a cancelled warning or lack a newer one | no page | the same |
+| Alert site, an open page | after 5 minutes it says that it may be out of date | the same | the same |
+| All feeds | an error, no old copy | an error, no old copy | the same: the outage copy that was meant never worked (below) |
+
+The open page of the weather site in an outage of the server is the one place where a
+warning stays longer than before: it stays under a notice, where the reader had an error page.
 
 Tests: `apps/web/gms/src/components/warning-age.test.tsx` plays the rows of the weather
-site through with the real reads and copies, also for warnings that are cancelled seconds
-after publication. `apps/api/fastapi/tests/cap/test_public_cache_headers.py` publishes,
+site in normal use through with the real reads and the real open page: every second, for
+pages opened at many moments, with the longest and the shortest random waits, also for
+warnings that are cancelled seconds after publication and for a warning of which one area
+ends first. `keep-current.test.tsx` has the outage rows.
+`apps/api/fastapi/tests/cap/test_public_cache_headers.py` publishes,
 updates and cancels a warning, and reads every feed and its header. What Cloudflare does
 with the headers is not tested.
 
 ## Rules for a kept copy
 
-1. Copies of an answer about warnings live 15 seconds at most, all of them together.
+1. Copies of an answer about warnings live 15 seconds at most, all of them together. Pages
+   use only the API's copy, which is dropped when a warning is published or cancelled.
 2. No such copy is served during an outage. Each Cloudflare location keeps its own, so an
    old one could hold a cancelled warning or lack a newer one, and a program that reads
    it does not look at its date.
@@ -46,11 +76,16 @@ with the headers is not tested.
 | --- | --- | --- |
 | API (Redis) | 5 s; publishing and cancelling drop it at once | `PUBLIC_FEED_TTL_SECONDS`, `src/cap/cache.py` |
 | Cloudflare, feeds | 8 s, less after a slow read | `src/cap/edge_cache.py` |
-| Weather site, for all its visitors | 8 s, good answers only | `apps/web/gms/src/lib/shared-read.ts` |
+| Weather site, for all its visitors | nothing about warnings. Forecast, readings, month summary, satellite list and homepage content: 8 s | `apps/web/gms/src/lib/shared-read.ts` |
 
-Each time counts from the start of the read. The two last ones are never behind each other,
-so 5 + 8 seconds is the longest, with two left for the way. Tests fail when a sum passes 15. A warning that ends by time alone can stay for the same few
-seconds. The first two rows are in `apps/api/fastapi`.
+Each time counts from the start of the read, and ends at a fixed moment. 5 + 8 seconds is the
+longest for a feed, with two left for the way. Tests fail when a sum passes 15. The first two rows are in
+`apps/api/fastapi`.
+
+**What this saves in a storm:** the API builds each list of warnings once in five seconds,
+however many people read, and the forecast, readings and homepage content are read once in
+eight seconds for all visitors. It does not save page views: an open weather page is drawn
+again every half minute, as before.
 
 ## What the origin sends
 
@@ -147,15 +182,18 @@ the rest of the server runs.
 ## An open page
 
 `KeepCurrent` (`apps/web/gms/src/components/keep-current.tsx`) asks
-`/api/alerts/version` every 15 to 18 seconds while the page is visible. It reads the page
+`/api/alerts/version` every 12 to 15 seconds while the page is visible. It reads the page
 again
 
-- when the warnings changed;
-- once more, 14 seconds or more after the page was opened, another page was chosen or its
-  warnings changed. The parts of a page can have copies of different ages. Without this, a
-  warning cancelled seconds after its publication could stay: the version is then the same
-  as before it;
-- every two to two and a half minutes in any case.
+- when the warnings in the masthead changed, or can't be read any more;
+- within 30 seconds in any case, on a page with `ReadOften`: the weather pages, everything
+  under `/alerts` and a page that shows one warning by a link. These show more of a warning
+  than the version tells, such as another area that ends first. **Put `ReadOften` on any new
+  page or part that shows a warning;**
+- every two minutes on any other page.
+
+It never reads the page again without an answer, because Next.js would then replace it with
+the browser's error page.
 
 ## Static last-known-good snapshot (no origin needed)
 

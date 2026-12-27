@@ -2,7 +2,7 @@
 
 **Status:** Prepared, never run  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-24  
+**Last updated:** 2026-12-27  
 
 The question: how many page views a second does the weather site carry before pages or
 the staff side get slow? `scripts/ops/staging-load.mjs` opens the pages that storm visitors
@@ -46,7 +46,9 @@ or after 13 minutes.
 
 It prints one line per step and writes a JSON file. The highest step with `"carried": true` is
 what the site carries. Run it once on the release without shared answers
-(`apps/web/gms/src/lib/shared-read.ts`) and once with them: the difference is what they give.
+(`apps/web/gms/src/lib/shared-read.ts`) and once with them: the difference is what they give. A release from before that has no
+`/api/alerts/version`; the test then leaves it out and says so (`paths` in the file), and
+the pages get a larger share.
 It does not measure browsers, pictures or Cloudflare, and the views come from one place.
 
 | Date | Release | Highest step carried | Stopped by |

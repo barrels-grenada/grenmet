@@ -8,9 +8,7 @@ import {
 import { captureException } from "@sentry/nextjs";
 import { cache } from "react";
 import type { AlertsResult } from "@/lib/cap-alerts";
-import { nextWarningChange } from "@/lib/cap-alerts";
 import { env } from "@/lib/env";
-import { sharedRead } from "@/lib/shared-read";
 
 // The pure helpers moved to cap-alerts.ts so Client Components can use them
 // without bundling this server-only fetching module.
@@ -30,8 +28,6 @@ export {
 
 const WARNING_FETCH_TIMEOUT_MS = 5000;
 
-const isRead = ({ status }: { status: string }) => status === "ok";
-
 /**
  * The public message is deliberately unchanged, but the failure is reported:
  * a warning feed that goes down must raise an alert, not merely inform whoever
@@ -49,22 +45,17 @@ function reportUnavailable(error: unknown): AlertsResult {
  * reached: on a public warning site an outage must not be presented as an
  * all-clear.
  *
- * Visitors of the same few seconds share one answer (`sharedRead`): a good one only,
- * and no longer than until the next warning starts or ends. React `cache` gives one
- * render the same answer everywhere.
+ * Nothing in this file is shared between visitors (`sharedRead`): a warning that was
+ * cancelled would stay for the shared seconds, and two answers on one page could
+ * disagree. The API keeps each answer for five seconds and drops it when a warning is
+ * published or cancelled. React `cache` gives one render the same answer everywhere.
  */
-export const fetchActiveAlerts = cache(
-  (): Promise<AlertsResult> =>
-    sharedRead("cap:warnings", readActiveAlerts, {
-      changesAt: nextWarningChange,
-      isGood: isRead,
-    })
-);
+export const fetchActiveAlerts = cache(readActiveAlerts);
 
 async function readActiveAlerts(): Promise<AlertsResult> {
   try {
-    // Never in Next's own cache: it would keep an answer longer than `sharedRead`, and
-    // the page could be stored at build time. The API judges validity by its clock.
+    // Never in Next's own cache: it would show warnings that are over, and the page could
+    // be stored at build time. The API judges validity by its clock.
     const response = await fetch(`${env.CAP_API_URL}/api/cap/warnings`, {
       cache: "no-store",
       // A hung service is worse than a refused connection: without a deadline
@@ -97,10 +88,6 @@ export type PublicAlertResult =
  * One published public warning by CAP identifier, including what to expect,
  * what to do, onset and certainty — the fields the `/warnings` summary omits.
  * A 404 is "not found", not an outage.
- *
- * Visitors do NOT share this answer: a copy with its own clock could show a cancelled
- * warning as in effect beside a summary that no longer names it. The API keeps it for
- * a few seconds and drops it at the same moment as the summary.
  */
 export const fetchPublicAlert = cache(readPublicAlert);
 
@@ -138,10 +125,7 @@ export type PastAlertsResult =
  * Expired and cancelled public warnings, with whether the feed could be read.
  * The Past alerts page uses this so an unread feed is never shown as "none".
  */
-export const fetchPastAlertsResult = cache(
-  (): Promise<PastAlertsResult> =>
-    sharedRead("cap:past", readPastAlerts, { isGood: isRead })
-);
+export const fetchPastAlertsResult = cache(readPastAlerts);
 
 async function readPastAlerts(): Promise<PastAlertsResult> {
   try {

@@ -66,7 +66,7 @@ async def cached_text(
     client = _get_client()
     if client is None:
         return await producer()
-    started = time.monotonic()
+    ends_at = time.time() + ttl
     kept_as: str | None = None
     try:
         generation = await client.get(_generation_key(key)) or "0"
@@ -77,11 +77,11 @@ async def cached_text(
     except Exception:
         logger.warning("cache get failed", extra={"key": key}, exc_info=True)
     value = await producer()
-    left = int((ttl - (time.monotonic() - started)) * 1000)
-    if kept_as is None or left <= 0:
+    if kept_as is None or time.time() >= ends_at:
         return value
     try:
-        await client.set(kept_as, value, px=left)
+        # A fixed moment, so a write that arrives late doesn't get the full time again.
+        await client.set(kept_as, value, pxat=int(ends_at * 1000))
     except Exception:
         logger.warning("cache set failed", extra={"key": key}, exc_info=True)
     return value

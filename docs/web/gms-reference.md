@@ -352,17 +352,19 @@ src/app/
 - **Storm mode:** the CAP feed proxies pass on how long the API says a feed may be kept;
   the satellite proxy sends the header in `lib/storm-cache.ts`; alert pages and errors are
   `no-store`. Setup: `docs/operations/cloudflare-storm-cache.md`.
-- **Shared answers:** visitors of the same 8 seconds share one read of the warnings, the
-  forecast, the outlook, readings, products, satellite list and homepage content
-  (`lib/shared-read.ts`). A failure is shared for two seconds. Only what is the same for everyone: a
-  module that uses it may not touch cookies, headers or tokens (`shared-answers.test.ts`).
-  A longer time breaks the 15-second rule for warnings in the storm cache runbook. One warning
-  (`fetchPublicAlert`) is never shared: its copy could outlive the summary that dropped it.
+- **Shared answers:** visitors of the same 8 seconds share one read of the forecast,
+  readings, month summary, satellite list and homepage content (`lib/shared-read.ts`). A failure
+  is shared for two seconds. Only what is the same for everyone: a module that uses it may
+  not touch cookies, headers or tokens (`shared-answers.test.ts`). Nothing that names a
+  warning is shared: not the reads in `lib/cap.ts`, the products or the outlook, or a
+  cancelled warning would stay.
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
-  minute and calls `router.refresh()` when the warnings changed, once more when all copies behind the page are settled, or every
-  two minutes or so. `warning-age.test.tsx` plays the promised times through.
-  It never refreshes without an answer, because Next.js would then replace the page with the
-  browser's error page; after 45 to 70 seconds of silence it says that the page stopped updating.
+  minute and calls `router.refresh()` when the warnings changed, and every two minutes. A page
+  with `ReadOften` (the weather and alert layouts, `LinkedAlert`) refreshes within 30 seconds
+  in any case, because it shows more of a warning than the version tells.
+  `warning-age.test.tsx` plays the promised times through. It never refreshes without an
+  answer, because Next.js would then replace the page with the browser's error page; after 30
+  seconds of silence it says that the page stopped updating.
 
 ## Forms
 

@@ -21,7 +21,8 @@ const STAFF_PROBE = "https://api.staging.barrels.gd/api/v1/utils/ready/";
 const LIVE_PROBE = "https://weather.barrels.gd/api/health";
 
 /** What a storm visitor opens; the last one is what an open page asks by itself. */
-export const PATHS = ["/", "/alerts", "/", "/weather", "/api/alerts/version"];
+const VERSION = "/api/alerts/version";
+export const PATHS = ["/", "/alerts", "/", "/weather", VERSION];
 export const STEPS = [2, 5, 10, 20].map((perSecond) => ({
   perSecond,
   seconds: 180,
@@ -101,6 +102,22 @@ async function timed(url, { fetcher, headers = {}, signal }) {
   }
 }
 
+/** Asks each address once: which ones this release has, or why not to start. */
+async function opening({ fetcher, headers, log, signal }) {
+  let paths = PATHS;
+  for (const path of new Set(PATHS)) {
+    const first = await timed(`${SITE}${path}`, { fetcher, headers, signal });
+    if (signal?.aborted) return { stopped: "stopped by hand" };
+    if (path === VERSION && first.status === 404) {
+      // A release from before open pages asked for it: test the pages alone.
+      paths = PATHS.filter((known) => known !== VERSION);
+      log(`${VERSION} is not in this release, so it is left out`);
+    } else if (!first.ok)
+      return { stopped: `${path} answered ${first.status}` };
+  }
+  return { paths };
+}
+
 export async function run({
   fetcher = fetch,
   headers = {},
@@ -109,17 +126,13 @@ export async function run({
   steps = STEPS,
   probeEverySeconds = 10,
 } = {}) {
-  for (const path of new Set(PATHS)) {
-    const first = await timed(`${SITE}${path}`, { fetcher, headers, signal });
-    if (signal?.aborted)
-      return { started: false, stopped: "stopped by hand", steps: [] };
-    if (!first.ok)
-      return {
-        started: false,
-        stopped: `${path} answered ${first.status}`,
-        steps: [],
-      };
-  }
+  const { paths, stopped: closed } = await opening({
+    fetcher,
+    headers,
+    log,
+    signal,
+  });
+  if (closed) return { started: false, stopped: closed, steps: [] };
 
   // Ends what is still under way: by Ctrl+C or when a limit is reached.
   const end = new AbortController();
@@ -184,7 +197,7 @@ export async function run({
         track(probe());
         nextProbe += probeEverySeconds;
       }
-      track(view(PATHS[sent % PATHS.length]));
+      track(view(paths[sent % paths.length]));
       sent += 1;
       const due = stepBegun + ((index + 1) / perSecond) * 1000;
       await sleep(Math.max(0, due - performance.now()));
@@ -206,7 +219,7 @@ export async function run({
     log(JSON.stringify(step));
     if (stopped) break;
   }
-  return { started: true, stopped, sent, steps: done };
+  return { started: true, stopped, sent, paths, steps: done };
 }
 
 async function main() {

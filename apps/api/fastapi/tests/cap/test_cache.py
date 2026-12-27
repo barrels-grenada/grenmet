@@ -1,5 +1,7 @@
 """CAP response cache (src/cap/cache.py) — no-op without Redis, hit/miss/invalidate."""
 
+import time
+
 import pytest
 from fakeredis import FakeAsyncRedis
 
@@ -79,8 +81,8 @@ async def test_the_time_counts_from_the_start_of_the_read(
 ) -> None:
     fake = FakeAsyncRedis(decode_responses=True)
     monkeypatch.setattr(cache, "_get_client", lambda: fake)
-    clock = 100.0
-    monkeypatch.setattr(cache.time, "monotonic", lambda: clock)
+    clock = began = time.time()
+    monkeypatch.setattr(cache.time, "time", lambda: clock)
 
     async def slow() -> str:
         nonlocal clock
@@ -88,7 +90,9 @@ async def test_the_time_counts_from_the_start_of_the_read(
         return "x"
 
     await cache.cached_text("slow", 5, slow)
-    assert 0 < await fake.pttl(cache._kept_key("slow", "0")) <= 2000
+    # A moment, not a duration: a write that arrives late ends at the same one.
+    ends_at = await fake.pexpiretime(cache._kept_key("slow", "0"))
+    assert abs(ends_at - (began + 5) * 1000) <= 1
     await cache.cached_text("slower", 2, slow)
     assert not await fake.exists(cache._kept_key("slower", "0"))
 

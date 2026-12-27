@@ -42,12 +42,8 @@ const requestOptions = () => ({
 
 const isRead = (value: unknown) => value !== null;
 
-export const fetchPublishedProducts = cache(
-  (kind?: ProductKind): Promise<ProductsResult> =>
-    sharedRead(`products:${kind ?? ""}`, () => readPublishedProducts(kind), {
-      isGood: ({ status }) => status === "ok",
-    })
-);
+/** Not shared between visitors: a bulletin that was withdrawn must go at once. */
+export const fetchPublishedProducts = cache(readPublishedProducts);
 
 async function readPublishedProducts(
   kind?: ProductKind
@@ -130,11 +126,9 @@ export const SECTOR_OUTLOOK_DAYS = 7;
 /**
  * Alerts and warnings for the coming week, tagged by sector. Null on any
  * failure: callers must say the outlook is unavailable, never show an all-clear.
+ * Not shared between visitors: the masthead takes the alerts in effect from it.
  */
-export const fetchSectorOutlook = cache(
-  (): Promise<SectorOutlook | null> =>
-    sharedRead("sector-outlook", readSectorOutlook, { isGood: isRead })
-);
+export const fetchSectorOutlook = cache(readSectorOutlook);
 
 async function readSectorOutlook(): Promise<SectorOutlook | null> {
   try {

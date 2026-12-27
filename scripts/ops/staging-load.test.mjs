@@ -68,6 +68,23 @@ test("the pass goes to staging only, and only pages are read", async () => {
   }
 });
 
+test("an older release is tested without the address it lacks", async () => {
+  const seen = [];
+  const result = await run({
+    fetcher: (url) => {
+      seen.push(url);
+      const status = url.endsWith("/version") ? 404 : 200;
+      return Promise.resolve(new Response("", { status }));
+    },
+    log: silent,
+    steps: STEP,
+  });
+  assert.equal(result.stopped, null);
+  assert.equal(result.steps[0].failures, 0);
+  assert.deepEqual(result.paths, ["/", "/alerts", "/", "/weather"]);
+  assert.equal(seen.filter((url) => url.endsWith("/version")).length, 1);
+});
+
 test("it stops soon after the site starts to fail", async () => {
   let calls = 0;
   const result = await run({

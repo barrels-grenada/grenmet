@@ -1,6 +1,7 @@
 import { warningLevelHeading } from "@barrelsgd/gms/warning-levels";
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
+import { ReadOften } from "@/components/keep-current";
 import { fetchPublicAlert } from "@/lib/cap";
 import { cn } from "@/lib/utils";
 import { toWarningDetail, warningHref } from "@/lib/warning-detail";
@@ -51,6 +52,7 @@ export async function LinkedAlert({
       aria-label={`Official ${what}: ${detail.event}`}
       className={cn(FRAME, className)}
     >
+      <ReadOften />
       <p className="ui-kicker text-gm-heading flex flex-wrap items-center gap-2">
         <ShieldAlertIcon aria-hidden="true" className="size-4" />
         Official {what}

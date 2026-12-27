@@ -1,3 +1,5 @@
+import { ReadOften } from "@/components/keep-current";
+
 /**
  * The dated weather surface — `/`, `/weather`, `/weather/YYYY/MM/DD` and the
  * per-location `/<place>` routes. Each page renders `WeatherSurface` for its
@@ -9,5 +11,10 @@ export default function WeatherLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <>
+      <ReadOften />
+      {children}
+    </>
+  );
 }

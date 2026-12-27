@@ -22,13 +22,32 @@ const describeViolation = (violation: Violation) =>
   `${violation.id} (${violation.impact}): ${violation.help}, ${violation.nodes.length} element(s), e.g. ${violation.nodes[0]?.target.join(" ")}`;
 
 /**
- * Runs axe on the page as it is now and returns the serious and critical
+ * Waits until no colour or fade is still changing. A button that has just become
+ * usable passes through half-transparent colours for a moment, and axe would
+ * measure those. An animation without an end (a spinner) is not waited for.
+ */
+async function atRest(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== "running" ||
+          animation.effect?.getComputedTiming().endTime ===
+            Number.POSITIVE_INFINITY
+      )
+  );
+}
+
+/**
+ * Runs axe on the page once it is at rest and returns the serious and critical
  * findings (empty means pass). Lesser findings go on `testInfo` as `axe-minor`.
  */
 export async function blockingAxeViolations(
   page: Page,
   testInfo: TestInfo
 ): Promise<string[]> {
+  await atRest(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   for (const violation of results.violations) {
     if (!BLOCKING_IMPACTS.has(violation.impact ?? "")) {

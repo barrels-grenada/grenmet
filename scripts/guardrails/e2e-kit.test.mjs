@@ -377,6 +377,8 @@ const SIGN_IN_API = "http://127.0.0.1:8000/api/v1";
 const SCALAR = "http://127.0.0.1:8000/scalar";
 const ACCOUNT = { email: "tester@example.com", password: "not-a-real-secret" };
 const REFUSED = /Refusing to sign in/u;
+const STILL_LIMITED = /failed with status 429/u;
+const WRONG_PASSWORD = /failed with status 400/u;
 
 function fakeApi({ title, unreachable = false }) {
   const calls = [];
@@ -431,6 +433,65 @@ test("signInViaApi signs in on the journey stack after the marker check", async 
   );
   assert.equal(calls[0].url, SCALAR);
   assert.equal(calls[1].url, `${SIGN_IN_API}/auth/sessions`);
+});
+
+/** The marker page, then sign-in answers with these statuses in turn (the last repeats). */
+function limitedApi(statuses) {
+  let posts = 0;
+  const waits = [];
+  const fetchImpl = (url) => {
+    if (String(url) === SCALAR) {
+      return Promise.resolve(new Response(`<html>${JOURNEY_TITLE}</html>`));
+    }
+    const status = statuses[Math.min(posts, statuses.length - 1)];
+    posts += 1;
+    return Promise.resolve(
+      Response.json(
+        {
+          session_token: "session-token",
+          session_expires_at: "2027-01-01T00:00:00Z",
+        },
+        { status }
+      )
+    );
+  };
+  const wait = (ms) => {
+    waits.push(ms);
+    return Promise.resolve();
+  };
+  return { fetchImpl, posts: () => posts, wait, waits };
+}
+
+test("signInViaApi waits for its turn when the sign-ins of this minute are used up", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([429, 429, 200]);
+  const session = await signInViaApi(
+    SIGN_IN_API,
+    ACCOUNT,
+    api.fetchImpl,
+    api.wait
+  );
+  assert.equal(session.sessionToken, "session-token");
+  assert.equal(api.posts(), 3);
+  assert.equal(api.waits.length, 2);
+});
+
+test("signInViaApi gives up on a limit that outlasts the minute, and never repeats a refusal", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const limited = limitedApi([429]);
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, limited.fetchImpl, limited.wait),
+    STILL_LIMITED
+  );
+  const waited = limited.waits.reduce((sum, ms) => sum + ms, 0);
+  assert.ok(waited > 60_000 && waited < 90_000);
+  const refused = limitedApi([400]);
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, refused.fetchImpl, refused.wait),
+    WRONG_PASSWORD
+  );
+  assert.equal(refused.posts(), 1);
+  assert.deepEqual(refused.waits, []);
 });
 
 // isJourneyStack decides every journey skip (#4342): off the stack a journey skips

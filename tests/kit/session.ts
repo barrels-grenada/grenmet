@@ -4,6 +4,7 @@ import type { E2eAccount } from "./accounts";
 import { requireJourneyStack } from "./journey-guard";
 import type { StorageStateFile } from "./storage-state";
 import { claimTotp } from "./totp";
+import { waitOutTheLimit } from "./wait-out-limit";
 
 const TRAILING_SLASH = /\/$/u;
 
@@ -23,23 +24,25 @@ export interface ApiSession {
 /**
  * Signs in through the API (POST /auth/sessions), not the page. It refuses unless
  * the API is the journey stack (requireJourneyStack). A two-step account sends a
- * claimed authenticator code (never one a sign-in already used).
+ * claimed authenticator code (never one a sign-in already used). When the suites
+ * before it used up the API's sign-ins for this minute, it waits for the next.
  * Only the status is reported on failure; no credential is printed.
  */
 export async function signInViaApi(
   apiUrl: string,
   account: E2eAccount,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  wait?: (ms: number) => Promise<void>
 ): Promise<ApiSession> {
   // Every credential POST in the kit and the app setups comes through here, so the
   // journey-stack check guards them all. It runs before any TOTP step is claimed.
   await requireJourneyStack(apiUrl, fetchImpl);
-  const totpCode = account.totpSecret
-    ? await claimTotp(account.totpSecret)
-    : null;
-  const response = await fetchImpl(
-    `${apiUrl.replace(TRAILING_SLASH, "")}/auth/sessions`,
-    {
+  const response = await waitOutTheLimit(async () => {
+    // A new code each time: one claimed before a wait is too old after it.
+    const totpCode = account.totpSecret
+      ? await claimTotp(account.totpSecret)
+      : null;
+    return fetchImpl(`${apiUrl.replace(TRAILING_SLASH, "")}/auth/sessions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -48,8 +51,8 @@ export async function signInViaApi(
         totp_code: totpCode,
         client_type: "web",
       }),
-    }
-  );
+    });
+  }, wait);
   if (!response.ok) {
     throw new Error(
       `API sign-in for the e2e account failed with status ${response.status}.`

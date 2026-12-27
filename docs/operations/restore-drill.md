@@ -459,9 +459,11 @@ up: a migration that needs more fails here first. The main database is restored 
 server's administrator, because the `prestart` service of a deploy does that too (`POSTGRES_USER`).
 The image gets the settings of `prestart` and no others, with throwaway secrets.
 
-Before anything is restored, the drill reads from each domain dump who owns what. A table,
-sequence, view or type that does not belong to the owner of its database stops the drill and is
-named: the restore would give it to the right login, and then hide that the deploy fails on it.
+Before anything is restored, the drill reads from each domain dump who owns what. A schema, table,
+sequence, view, type, function or any other object that does not belong to the owner of its database
+stops the drill and is named: the restore would give it to the right login, and then hide that the
+deploy fails on it. The schema `public` may belong to `pg_database_owner`, PostgreSQL's own role for
+whoever owns the database.
 
 After the restore and its checks pass, the drill:
 
@@ -480,7 +482,9 @@ is no failure: read the list, and compare it with what the release is meant to r
 
 **What it does not show:** waiting for a lock behind live traffic, because the copy has none
 ([Migration lock timeouts](release-runbook.md#migration-lock-timeouts)); the CMS database, which has
-migrations of its own; and production's speed, because the times are those of the machine it runs on.
+migrations of its own; production's speed, because the times are those of the machine it runs on;
+and a history that `prestart.sh` leaves out, because the drill has run every history before it
+(`apps/api/fastapi/tests/operations/test_schema_release.py` fails on that before a release).
 
 Keep only the date and PASSED in the repository or the release notes. Row counts stay private.
 

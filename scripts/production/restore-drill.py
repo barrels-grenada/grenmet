@@ -50,10 +50,28 @@ TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
 # Lines of ``pg_restore --list --create``, such as "9; 1262 5 DATABASE - app app_user" and
 # "8; 1259 7 TABLE public staff app_user": the owner is last.
 LISTED_DATABASE = re.compile(r"\d+; 1262 \d+ DATABASE - \S+ (\S+)")
-LISTED_OBJECT = re.compile(
-    r"\d+; (?:1247|1259) \d+ (?:TABLE|FOREIGN TABLE|SEQUENCE|VIEW|MATERIALIZED VIEW"
-    r"|TYPE|DOMAIN) (\S+) (.+) (\S+)"
-)
+LISTED_OBJECT = re.compile(r"\d+; [1-9]\d* \d+ ([A-Z][A-Z ]*) (\S+) (.+) (\S+)")
+# These have no owner of their own: the list gives the owner of their table or
+# publication, or the login whose later objects a default privilege is about.
+LISTED_PARTS = {
+    "CHECK CONSTRAINT",
+    "CONSTRAINT",
+    "DEFAULT",
+    "DEFAULT ACL",
+    "FK CONSTRAINT",
+    "INDEX",
+    "INDEX ATTACH",
+    "POLICY",
+    "PUBLICATION TABLE",
+    "PUBLICATION TABLES IN SCHEMA",
+    "RULE",
+    "TABLE ATTACH",
+    "TRIGGER",
+}
+# The owner of the schema "public" since PostgreSQL 15. Whoever owns the database is a
+# member of it, and so may change what it owns.
+DATABASE_OWNER_ROLE = "pg_database_owner"
+PLAIN_NAME = re.compile(r"[0-9A-Za-z_]+")
 # What the log may repeat of an API container that stopped: a kind of error from this
 # list, and a setting that the deploy file, which is public, names as well.
 ERROR_KINDS = {
@@ -1125,6 +1143,18 @@ class Source:
         )
 
 
+def listed_name(kind, schema, name):
+    """How the log names an object of a dump list. The names come from the backup, so
+    only plain ones are repeated, and a function without its arguments."""
+    if kind in ("FUNCTION", "PROCEDURE", "AGGREGATE"):
+        name = name.partition("(")[0]
+    # Schemas and a few others are in no schema: the list has "-" there.
+    parts = [name] if schema == "-" else [schema, name]
+    if not all(PLAIN_NAME.fullmatch(part) for part in parts):
+        return f"{kind.lower()} (not a plain name)"
+    return f"{kind.lower()} {'.'.join(parts)}"
+
+
 class ThrowawayPostgres:
     def __init__(self, image, tmpfs_size, memory):
         self.name = f"restore-drill-{secrets.token_hex(4)}"
@@ -1344,10 +1374,11 @@ class ThrowawayPostgres:
         return owner
 
     def check_owners(self, database, dump):
-        """Refuse a dump in which a table, or a sequence, view or type, has another owner
-        than the database. A restore gives everything to one login, so a migration would
-        pass here and be refused on live. A deploy demands that the login that migrates a
-        domain database owns it (infra/postgres/init-databases.sh)."""
+        """Refuse a dump in which anything with an owner, such as a schema, table, type or
+        function, has another owner than the database. A restore gives everything to one
+        login, so a migration would pass here and be refused on live. A deploy demands that
+        the login that migrates a domain database owns it
+        (infra/postgres/init-databases.sh)."""
         with Path(dump).open("rb") as source:
             listed = run(
                 [
@@ -1372,13 +1403,14 @@ class ThrowawayPostgres:
         if len(owners) != 1:
             raise ValueError(f"{database}: the dump does not name one database owner")
         others = [
-            f"{m[1]}.{m[2]}"
+            (m[1], m[2], m[3])
             for line in lines
-            if (m := LISTED_OBJECT.fullmatch(line)) and m[3] != owners[0]
+            if (m := LISTED_OBJECT.fullmatch(line))
+            and m[1] not in LISTED_PARTS
+            and m[4] not in (owners[0], DATABASE_OWNER_ROLE)
         ]
         if others:
-            # This goes into the log, and the names come from the backup.
-            names = [n if TABLE.fullmatch(n) else "(not a plain name)" for n in others]
+            names = [listed_name(*other) for other in others]
             more = f" and {len(names) - 10} more" if len(names) > 10 else ""
             raise ValueError(
                 f"{database}: not owned by the login that migrates it: "
@@ -1939,7 +1971,9 @@ def check_run(result, pending):
     # A callback does not prove a commit. The transaction may have rolled back.
     if len(applied) == len(pending):
         return applied, f"finishing after {pending[-1]} failed: {kind}"
-    return applied, f"{pending[len(applied)]} failed: {kind}"
+    # The first one may not have begun: the connection and the settings come before it.
+    where = "" if applied else "before or in "
+    return applied, f"{where}{pending[len(applied)]} failed: {kind}"
 
 
 def compare_tables(report, name, before, after):

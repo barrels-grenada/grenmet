@@ -2842,6 +2842,17 @@ test("a failing migration names the revision and the kind of error, not its word
   assert.ok(!run.stdout.includes("| main | h2 |"));
 });
 
+test("an error before any migration is not said to be of the first one", () => {
+  const run = rehearse({
+    FAKE_APPLY: JSON.stringify({
+      ...JSON.parse(FAILED_MIGRATION),
+      applied: [],
+    }),
+  });
+  assert.equal(run.code, 1);
+  assert.ok(run.stdout.includes("main: before or in h2 failed"), run.stdout);
+});
+
 test("a step that is killed is named with the likely reason", () => {
   const run = rehearse({ FAKE_KILLED: "src/wxwatch/alembic.ini" });
   assert.equal(run.code, 1);
@@ -3036,7 +3047,7 @@ test("a rehearsal restores and migrates each domain database as its ordinary own
   }
 });
 
-test("a rehearsal stops before restoring when live has a table of another owner", () => {
+test("a rehearsal stops before restoring when live has an object of another owner", () => {
   const lists = (run) => run.argv.filter((a) => a.includes("--list"));
   const good = rehearse();
   assert.equal(lists(good).length, DOMAINS.length);
@@ -3046,11 +3057,24 @@ test("a rehearsal stops before restoring when live has a table of another owner"
   );
   const reason = "not owned by the login that migrates it";
   for (const [line, name] of [
-    ["7; 1259 9 TABLE public by_hand other", "public.by_hand"],
-    ["7; 1259 9 SEQUENCE public by_hand_seq other", "public.by_hand_seq"],
-    ["7; 1259 9 MATERIALIZED VIEW s totals other", "s.totals"],
-    ["7; 1247 9 TYPE public kind other", "public.kind"],
-    ["7; 1259 9 TABLE public hunter2 table other", "(not a plain name)"],
+    ["7; 1259 9 TABLE public by_hand other", "table public.by_hand"],
+    ["7; 1259 9 SEQUENCE public by_seq other", "sequence public.by_seq"],
+    [
+      "7; 1259 9 MATERIALIZED VIEW s totals other",
+      "materialized view s.totals",
+    ],
+    ["7; 1247 9 TYPE public kind other", "type public.kind"],
+    ["7; 1255 9 FUNCTION public f(integer, text) other", "function public.f"],
+    ["7; 1255 9 PROCEDURE public tidy() other", "procedure public.tidy"],
+    [
+      "7; 1255 9 AGGREGATE public total(integer) other",
+      "aggregate public.total",
+    ],
+    ["7; 2615 9 SCHEMA - extra other", "schema extra"],
+    ["7; 2615 2200 SCHEMA - public other", "schema public"],
+    ["7; 3381 9 STATISTICS public st other", "statistics public.st"],
+    ["7; 2617 9 OPERATOR public === other", "operator (not a plain name)"],
+    ["7; 1259 9 TABLE public hunter2 table other", "table (not a plain name)"],
   ]) {
     const run = rehearse({ FAKE_OWNERS: line });
     assert.equal(run.code, 1);
@@ -3058,10 +3082,15 @@ test("a rehearsal stops before restoring when live has a table of another owner"
     assert.ok(!run.argv.some((a) => a.includes("createdb")));
     assert.ok(removedDatabase(run) && removedNetwork(run));
   }
-  // Lines that name no object with an owner of its own.
+  // What the login may change all the same, and lines without an owner of their own.
   const other = rehearse({
     FAKE_OWNERS: [
+      "5; 2615 2200 SCHEMA - public pg_database_owner",
+      "7; 0 0 ACL - SCHEMA public pg_database_owner",
+      "7; 1255 9 FUNCTION public f(integer, text) live_login",
       "2; 3079 9 EXTENSION - citext ",
+      "7; 2605 9 CAST - CAST (integer AS public.e) ",
+      "7; 826 9 DEFAULT ACL public DEFAULT PRIVILEGES FOR TABLES postgres",
       "7; 0 9 TABLE DATA public staff other",
       "7; 0 0 SEQUENCE SET public staff_seq other",
     ].join("\n"),

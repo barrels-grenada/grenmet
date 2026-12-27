@@ -12,6 +12,13 @@ import { basename, join, sep } from "node:path";
 const RUN_NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z-[a-f0-9-]{36}$/u;
 const OUTPUT =
   /^(?:owned-run\.json|observations\.json|source-risks\.json|checkout-retained\.txt|[a-zA-Z0-9_.-]+\.log(?:\.\d+)?|(?:sentry|eregister-sends|wis2-sends|worker-jobs|notification-sweeps|secrets|backups)\.json)$/u;
+/**
+ * What the collector (`write_private_json` in audit-operations.py) leaves when
+ * the machine stops while it writes a receipt: the receipt's name with a dot in
+ * front and eight random characters behind it.
+ */
+const UNFINISHED =
+  /^\.(?:sentry|eregister-sends|wis2-sends|worker-jobs|notification-sweeps|secrets|backups)\.json\.[a-z0-9_]{8}$/u;
 /** Proves that a run is ours: without it, retention never touches the folder. */
 const MARKER = "owned-run.json";
 /** What the daily check installs inside its own run folder. */
@@ -48,13 +55,28 @@ const isRealFolder = (path) => {
 };
 
 /**
+ * Remove the run's own folder once its marker is gone. A file that arrived in
+ * between makes this fail; the marker then goes back, because a folder without
+ * it would never be judged again.
+ */
+function removeEmptied(path, marker) {
+  try {
+    rmdirSync(path);
+  } catch (error) {
+    // Exclusive: never write over, or through a link at, whatever arrived.
+    writeFileSync(join(path, MARKER), marker, { mode: 0o600, flag: "wx" });
+    throw error;
+  }
+}
+
+/**
  * Remove one expired run: the installed folders first, because only they are
  * likely to get stuck, then the evidence, and the marker last. Only the checked
  * `files` go: when anything else appeared meanwhile, or the removal stops
  * halfway, the marker stays and the next audit judges the run again. A stuck run
  * must not stop this audit or later ones.
  */
-function removeRun({ path, files }, remove) {
+function removeRun({ path, files, marker }, remove) {
   try {
     for (const name of INSTALLED)
       if (files.includes(name)) remove(join(path, name), { recursive: true });
@@ -64,7 +86,7 @@ function removeRun({ path, files }, remove) {
     if (readdirSync(path).some((name) => name !== MARKER))
       throw new Error("holds a file that was not checked");
     remove(join(path, MARKER));
-    rmdirSync(path);
+    removeEmptied(path, marker);
     return true;
   } catch (error) {
     console.error(
@@ -78,7 +100,9 @@ function removeRun({ path, files }, remove) {
 function isOwnOutput(path, file) {
   const full = join(path, file);
   if (INSTALLED.includes(file)) return isRealFolder(full);
-  return OUTPUT.test(file) && lstatSync(full).isFile();
+  return (
+    (OUTPUT.test(file) || UNFINISHED.test(file)) && lstatSync(full).isFile()
+  );
 }
 
 /** False when another audit has just removed the run. Outside `root` it throws. */
@@ -102,7 +126,8 @@ export function pruneEvidence(directory, now = Date.now(), remove = rmSync) {
     const path = join(root, name);
     try {
       if (!isRealFolder(path)) continue;
-      const marker = JSON.parse(readFileSync(join(path, MARKER), "utf8"));
+      const text = readFileSync(join(path, MARKER), "utf8");
+      const marker = JSON.parse(text);
       if (
         marker.owner !== "grenmet-advisory-audit" ||
         marker.version !== 1 ||
@@ -111,7 +136,12 @@ export function pruneEvidence(directory, now = Date.now(), remove = rmSync) {
         continue;
       const files = readdirSync(path);
       if (!files.every((file) => isOwnOutput(path, file))) continue;
-      runs.push({ path, files, time: Date.parse(marker.createdAt) });
+      runs.push({
+        path,
+        files,
+        marker: text,
+        time: Date.parse(marker.createdAt),
+      });
     } catch {
       /* Preserve unrecognized or incomplete directories, and skip one that
          another audit has just removed. */

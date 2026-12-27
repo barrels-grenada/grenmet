@@ -62,7 +62,10 @@ A block always means "keep the worktree".
 Three things pass although a name or place would block them. A compiled file
 (`.js`, `.d.ts` or its `.map`) in a `dist` folder that its package declares passes when its source
 is still in the package's `src`, so the API client's `tokenSchema.js` does not
-keep a finished worktree. `.husky/_`, the tool caches (`.mypy_cache`,
+keep a finished worktree. The sweep does not compare the two: a change made by
+hand in `dist` is not protected. It moves to quarantine with the worktree, can be
+restored until the quarantine is purged, and is then gone, so make the change in the
+source. `.husky/_`, the tool caches (`.mypy_cache`,
 `.pytest_cache`, `.ruff_cache`, `.hypothesis`, `.content-collections`) and the
 files `tsconfig.tsbuildinfo`, `next-env.d.ts` and `kubb-lock.json` pass when git
 ignores them, but every secret-like name above still blocks inside a cache or hook

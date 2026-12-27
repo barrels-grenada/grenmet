@@ -53,6 +53,21 @@ describe("inline profile editing", () => {
     expect(input).toHaveFocus();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+  it("says who is signed in when the page belongs to somebody else", async () => {
+    const save = vi.fn().mockRejectedValue({
+      data: { detail: "Not done: Ben is signed in now." },
+      status: 412,
+    });
+    render(
+      <UserAddressCard isSaving={false} onSave={save} profile={profile} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: EDIT_BUTTON }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Not done: Ben is signed in now."
+    );
+  });
+
   it("keeps failed address edits available for retry", async () => {
     const save = vi
       .fn()

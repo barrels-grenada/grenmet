@@ -1,14 +1,34 @@
 /** Names the account that a page was opened for, on every write from that page. */
 export const PAGE_ACCOUNT_HEADER = "x-page-account";
-/** The status and code of a write refused because of it. No API route answers 412. */
+/** The status and code of a call refused because of it. No API route answers 412. */
 export const PAGE_ACCOUNT_STATUS = 412;
 export const ACCOUNT_CHANGED = "account_changed";
 
-/** The body of a refused write when the page belongs to another account. */
+/** The body of a refused call when the page belongs to another account. */
 export interface AccountChangedBody {
   code: typeof ACCOUNT_CHANGED;
   detail: string;
   signed_in: { email: string; name: string };
+}
+
+/** The reason of a call refused because of the account of its page, or null. */
+export function pageAccountReason(error: unknown): string | null {
+  const { data, status } = (error ?? {}) as {
+    data?: unknown;
+    status?: unknown;
+  };
+  if (status !== PAGE_ACCOUNT_STATUS) return null;
+  const { detail } = (data ?? {}) as { detail?: unknown };
+  return typeof detail === "string" ? detail : null;
+}
+
+/** What to tell the person about a failed write: the reason above, or the error's own words. */
+export function failureText(
+  error: unknown,
+  fallback = "Something went wrong"
+): string {
+  const own = error instanceof Error ? error.message : fallback;
+  return pageAccountReason(error) ?? own;
 }
 
 /**

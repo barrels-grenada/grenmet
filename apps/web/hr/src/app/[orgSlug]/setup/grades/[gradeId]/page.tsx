@@ -46,7 +46,7 @@ export default async function SetupGradePage({ params }: GradeProps) {
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

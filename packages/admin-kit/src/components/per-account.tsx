@@ -27,6 +27,9 @@ function handsOf(id: string): "back" | "no" | "yes" {
   return changedHands ? "back" : "no";
 }
 
+/** Whether `id` is another person than the one who opened the tab. */
+const isAnother = (id: string) => openedFor !== null && openedFor !== id;
+
 /** The page the tab shows; null until the first one is up. */
 let shownPath: string | null = null;
 
@@ -126,6 +129,22 @@ export function PerAccount({
     <div className="contents" inert={reading}>
       {children}
     </div>
+  );
+}
+
+/**
+ * Around what a page read on the server for `account`. A link keeps the layout, so such
+ * a page can be of another person than the tab: then it is not shown at all.
+ */
+export function PageOfAccount({
+  account,
+  children,
+  notYou,
+}: Omit<PerAccountProps, "anotherIsSignedIn">) {
+  return isAnother(account.id) ? (
+    <AskWho name={account.name} notYou={notYou} />
+  ) : (
+    children
   );
 }
 

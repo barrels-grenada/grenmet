@@ -18,6 +18,7 @@ import {
   ReturnedReason,
 } from "@/components/hr/request-status";
 import { formatSubmissionDate } from "@/components/hr/submission-date";
+import { failureText } from "@/lib/page-account";
 
 export function AbsenteeSubmissions() {
   const query = useHrGetAbsenteeReports({});
@@ -36,8 +37,7 @@ export function AbsenteeSubmissions() {
       });
       toast.success("Draft deleted");
     } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Delete failed: ${detail}`);
     } finally {
       setPendingId(null);

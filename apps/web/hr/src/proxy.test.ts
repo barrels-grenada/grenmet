@@ -29,6 +29,18 @@ describe("proxy", () => {
     expect(location.searchParams.get("returnTo")).toBe("/acme?tab=roster");
   });
 
+  it("sends a signed-out form post to sign-in as a visit", () => {
+    const post = (headers: Record<string, string> = {}) =>
+      proxy(
+        new NextRequest("http://localhost:3016/acme/me", {
+          headers,
+          method: "POST",
+        })
+      ).status;
+    expect(post()).toBe(303);
+    expect(post({ "next-action": "abc" })).toBe(307);
+  });
+
   it("lets a request with the HR session cookie through", () => {
     expect(proxy(request("/", "hr_session=abc")).status).toBe(200);
   });

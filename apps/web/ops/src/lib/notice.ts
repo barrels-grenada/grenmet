@@ -40,6 +40,8 @@ const WORDS: Record<string, string> = {
   forbidden: "Your role does not allow this. Ask an administrator for access.",
   "other-person":
     "Somebody else signed in on this browser after the page was opened, so nothing was saved.",
+  "out-of-date":
+    "The page was out of date, so nothing was saved. It is up to date now: please do it again.",
   "no-log": "There is no ops log to write to yet. Ask an administrator.",
   "not-found": "Organisation not found.",
   conflict:
@@ -112,6 +114,7 @@ const REFUSED: ReadonlySet<string> = new Set([
   "conflict",
   "failed",
   "other-person",
+  "out-of-date",
   "unsure",
 ]);
 const NOT_KEPT = " The text you typed was not kept.";

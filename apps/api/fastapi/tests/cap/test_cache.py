@@ -133,6 +133,19 @@ async def test_no_identifier_reads_the_answer_of_another(
         await cache.invalidate(cache.public_xml_key("ABC"))
 
 
+async def test_unreadable_content_is_read_again_from_the_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(cache, "_get_client", lambda: fake)
+    await fake.set(cache._kept_key("broken", "0"), '{"half": ')
+
+    async def produce() -> dict[str, bool]:
+        return {"whole": True}
+
+    assert await cache.cached_json("broken", 5, produce) == {"whole": True}
+
+
 async def test_cached_text_hit(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = FakeAsyncRedis(decode_responses=True)
     monkeypatch.setattr(cache, "_get_client", lambda: fake)

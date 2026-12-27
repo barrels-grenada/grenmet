@@ -2358,11 +2358,10 @@ these anonymous endpoints:
 Worker results use the attachment route. Previously stored job URLs are unchanged.
 
 Every successful answer above except `warnings` and the attachment redirect (both
-`no-store`) sends `Cache-Control: public, max-age=8` with a `stale-if-error` of its own,
-so Cloudflare may keep it for eight seconds. While the origin fails it may serve the RSS and
-GeoJSON feeds until the first part of a warning in them starts or ends, an hour at most, never a
-feed without a warning
-(`docs/operations/cloudflare-storm-cache.md`). Both feeds say when they were written: RSS in
+`no-store`) sends `Cache-Control: public, max-age=8, stale-if-error=0`, so Cloudflare may keep
+it for eight seconds and never serves an older one while the origin fails: a reader gets an
+error and must try again
+(`docs/operations/cloudflare-storm-cache.md`). RSS and GeoJSON say when they were written: RSS in
 `description` and `lastBuildDate`, GeoJSON in `generated_at` (UTC). RSS has 100 entries at most;
 cancellations only take the places that the warnings leave. Errors carry no
 cacheable header.

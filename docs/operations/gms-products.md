@@ -86,7 +86,7 @@ newest visible evening outlook (day 1 of last night's, or day 2–4 of an older
 one), titled “From the <date> evening forecast” (owner decision, 28 October
 2026). Only when no evening outlook is still in date does today say “Awaiting
 today’s morning forecast”. Future date tabs use the latest visible evening
-outlook, showing full weather details and each period’s coverage. An open page refreshes every 30 seconds.
+outlook, showing full weather details and each period’s coverage. An open page refreshes about every two minutes.
 Forecasters do not write impact-based content: it is authored only in GMS alerts
 and CAP warnings (owner decision, 23 October 2026). Forecast warnings and impacts
 are legacy fields kept so older issues still open, and excluded from forecast

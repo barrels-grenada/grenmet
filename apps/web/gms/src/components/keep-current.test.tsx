@@ -8,8 +8,14 @@ import {
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { warningVersion } from "@/lib/cap-alerts";
 
-const refresh = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const { refresh, page } = vi.hoisted(() => ({
+  page: { path: "/" },
+  refresh: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  usePathname: () => page.path,
+  useRouter: () => ({ refresh }),
+}));
 
 const START = Date.parse("2027-02-02T12:00:00Z");
 
@@ -46,6 +52,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: START });
   vi.spyOn(Math, "random").mockReturnValue(0);
   refresh.mockReset();
+  page.path = "/";
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -58,10 +65,10 @@ describe("KeepCurrent", () => {
     const fetchMock = answers(shown("a"));
     vi.stubGlobal("fetch", fetchMock);
     render(<KeepCurrent alerts={shown("a")} />);
-    await pass(CHECK_EVERY_MS);
+    await pass(2 * CHECK_EVERY_MS);
     // Without the cookie the gate before staging answers in place of the site.
     expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe("same-origin");
-    expect(refresh).not.toHaveBeenCalled();
+    refresh.mockReset();
     vi.stubGlobal(
       "fetch",
       answers({ activeCount: 0, groups: [], status: "ok" })
@@ -86,9 +93,28 @@ describe("KeepCurrent", () => {
   it("reads everything again every two minutes without a change", async () => {
     vi.stubGlobal("fetch", answers(shown("a")));
     render(<KeepCurrent alerts={shown("a")} />);
+    // Once when all its parts are settled, then every two minutes.
+    await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
     await pass(REFRESH_EVERY_MS - 1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads another page once more too, when its parts are settled", async () => {
+    vi.stubGlobal("fetch", answers(shown("a")));
+    const { rerender } = render(<KeepCurrent alerts={shown("a")} />);
+    await pass(2 * CHECK_EVERY_MS - 1000);
+    refresh.mockReset();
+    page.path = "/alerts/a";
+    rerender(<KeepCurrent alerts={shown("a")} />);
+    // One second later is too soon: a part can still be as old as before.
+    await pass(1000);
     expect(refresh).not.toHaveBeenCalled();
     await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await pass(4 * CHECK_EVERY_MS);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 

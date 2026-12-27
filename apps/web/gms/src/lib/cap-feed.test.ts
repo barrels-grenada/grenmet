@@ -18,7 +18,7 @@ describe("proxyCapFeed", () => {
             status: 200,
             headers: {
               age: "4",
-              "cache-control": "public, max-age=8, stale-if-error=3590",
+              "cache-control": "public, max-age=7, stale-if-error=0",
               "content-type": "application/rss+xml",
             },
           })
@@ -30,7 +30,7 @@ describe("proxyCapFeed", () => {
     expect(await response.text()).toBe("<rss/>");
     // The API knows when the first warning in the feed ends.
     expect(response.headers.get("cache-control")).toBe(
-      "public, max-age=8, stale-if-error=3590"
+      "public, max-age=7, stale-if-error=0"
     );
     expect(response.headers.get("age")).toBe("4");
   });

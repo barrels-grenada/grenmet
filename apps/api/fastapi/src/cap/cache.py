@@ -41,7 +41,13 @@ async def cached_json(
     key: str, ttl: int, producer: Callable[[], Awaitable[Any]]
 ) -> Any:
     """Get-or-set a JSON-serialisable value. Falls back to producer if no Redis."""
-    return json.loads(await cached_text(key, ttl, partial(_as_json, producer)))
+    read = partial(_as_json, producer)
+    text = await cached_text(key, ttl, read)
+    try:
+        return json.loads(text)
+    except ValueError:
+        logger.warning("cache holds no JSON", extra={"key": key}, exc_info=True)
+        return json.loads(await read())
 
 
 async def _as_json(producer: Callable[[], Awaitable[Any]]) -> str:
@@ -122,8 +128,7 @@ GENERATION_SECONDS = 86_400
 # (src/cap/edge_cache.py).
 PUBLIC_FEED_TTL_SECONDS = 5
 
-# Stable keys for the public feeds. A feed is kept with the moment it stops being true
-# (`_KeptFeed` in the router).
+# Stable keys for the public feeds.
 PUBLIC_LATEST_ACTIVE = "cap:public:latest-active"
 PUBLIC_GEOJSON = "cap:public:geojson"
 PUBLIC_RSS = "cap:public:rss"

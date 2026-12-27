@@ -359,7 +359,8 @@ src/app/
   A longer time breaks the 15-second rule for warnings in the storm cache runbook. One warning
   (`fetchPublicAlert`) is never shared: its copy could outlive the summary that dropped it.
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
-  minute and calls `router.refresh()` when the warnings changed (and once more at the next question), or every two minutes or so.
+  minute and calls `router.refresh()` when the warnings changed, once more when all copies behind the page are settled, or every
+  two minutes or so. `warning-age.test.tsx` plays the promised times through.
   It never refreshes without an answer, because Next.js would then replace the page with the
   browser's error page; after 45 to 70 seconds of silence it says that the page stopped updating.
 

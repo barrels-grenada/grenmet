@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, date, datetime
 from email.utils import format_datetime
 from functools import partial
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any
 from xml.etree import ElementTree as ET
 
 from fastapi import APIRouter, Query, Request, Response, status
@@ -1198,7 +1198,7 @@ async def read_public_latest_active(*, session: SessionDep, response: Response) 
     result = await cache.cached_json(
         cache.PUBLIC_LATEST_ACTIVE, cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
-    response.headers["Cache-Control"] = edge_cache.undated(
+    response.headers["Cache-Control"] = edge_cache.warnings(
         started=started, now=utc_now()
     )
     return result
@@ -1219,7 +1219,7 @@ async def read_public_alerts(*, session: SessionDep, response: Response) -> Any:
     result = await cache.cached_json(
         cache.PUBLIC_ALERTS, cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
-    response.headers["Cache-Control"] = edge_cache.undated(
+    response.headers["Cache-Control"] = edge_cache.warnings(
         started=started, now=utc_now()
     )
     return result
@@ -1240,7 +1240,7 @@ async def read_public_past_alerts(*, session: SessionDep, response: Response) ->
     result = await cache.cached_json(
         cache.PUBLIC_PAST, cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
-    response.headers["Cache-Control"] = edge_cache.undated(
+    response.headers["Cache-Control"] = edge_cache.warnings(
         started=started, now=utc_now()
     )
     return result
@@ -1267,7 +1267,7 @@ async def read_public_alert(
     result = await cache.cached_json(
         cache.public_alert_key(identifier), cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
-    response.headers["Cache-Control"] = edge_cache.undated(
+    response.headers["Cache-Control"] = edge_cache.warnings(
         started=started, now=utc_now()
     )
     return result
@@ -1291,59 +1291,26 @@ async def download_public_attachment(
     return RedirectResponse(url, headers={"Cache-Control": "no-store"})
 
 
-class _KeptFeed(TypedDict):
-    """A feed as Redis holds it, with what its cache header needs."""
-
-    body: Any
-    warns: bool
-    ends: str | None
-
-
-def _kept_feed(body: Any, alerts: list[CapAlertPublic], now: datetime) -> _KeptFeed:
-    """``alerts``: the warnings that ``body`` shows, no others."""
-    ends = edge_cache.first_change(alerts, now)
-    return _KeptFeed(
-        body=body,
-        warns=edge_cache.has_warning(alerts, now),
-        ends=ends.isoformat() if ends else None,
-    )
-
-
-def _dated_feed_header(feed: _KeptFeed, started: datetime) -> str:
-    return edge_cache.dated_feed(
-        warns=feed["warns"],
-        ends=datetime.fromisoformat(feed["ends"]) if feed["ends"] else None,
-        started=started,
-        now=utc_now(),
-    )
-
-
-async def _active_areas(session: AsyncSession) -> _KeptFeed:
+async def _active_areas(session: AsyncSession) -> dict[str, Any]:
     now = utc_now()
     alerts = await service.public_latest_active(session=session)
     actual = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
     areas = alerts_to_feature_collection(actual, now=now)
-    feed = _kept_feed(
-        # A kept copy must tell its age; GeoJSON allows members of our own.
-        {**areas, "generated_at": f"{now.isoformat(timespec='seconds')}Z"},
-        actual,
-        now,
-    )
-    # A warning that starts later colours nothing yet, so the map would look clear.
-    feed["warns"] = feed["warns"] and bool(areas["features"])
-    return feed
+    # Tells a reader how old it is; GeoJSON allows members of our own.
+    return {**areas, "generated_at": f"{now.isoformat(timespec='seconds')}Z"}
 
 
 async def _areas_feed(session: AsyncSession, response: Response) -> dict[str, Any]:
     started = utc_now()
-    feed: _KeptFeed = await cache.cached_json(
+    areas: dict[str, Any] = await cache.cached_json(
         cache.PUBLIC_GEOJSON,
         cache.PUBLIC_FEED_TTL_SECONDS,
         partial(_active_areas, session),
     )
-    response.headers["Cache-Control"] = _dated_feed_header(feed, started)
-    body: dict[str, Any] = feed["body"]
-    return body
+    response.headers["Cache-Control"] = edge_cache.warnings(
+        started=started, now=utc_now()
+    )
+    return areas
 
 
 @public_router.get(
@@ -1370,8 +1337,8 @@ RSS_ENTRIES = 100
 
 def _rss_entries(
     active: list[CapAlertPublic], cancels: list[CapAlertPublic]
-) -> tuple[list[CapAlertPublic], list[CapAlertPublic]]:
-    """The warnings the feed shows, and all its entries, the newest first.
+) -> list[CapAlertPublic]:
+    """The entries of the feed, the newest first.
 
     Cancellations only get the places that the warnings leave: a warning in effect must
     not drop out because many others were cancelled after it.
@@ -1381,7 +1348,7 @@ def _rss_entries(
         return sorted(alerts, key=lambda alert: alert.sent, reverse=True)
 
     shown = newest(active)[:RSS_ENTRIES]
-    return shown, newest([*shown, *newest(cancels)[: RSS_ENTRIES - len(shown)]])
+    return newest([*shown, *newest(cancels)[: RSS_ENTRIES - len(shown)]])
 
 
 @public_router.get(
@@ -1394,22 +1361,21 @@ def _rss_entries(
     description="Returns active Actual public CAP alerts and Actual Cancel messages published in the last 24 hours as RSS 2.0.",
 )
 async def read_rss(*, session: SessionDep) -> Response:
-    async def _produce() -> _KeptFeed:
+    async def _produce() -> str:
         now = utc_now()
         alerts = await service.public_latest_active(session=session)
         cancels = await service.public_recent_cancels(session=session)
         active = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
-        shown, entries = _rss_entries(active, cancels)
-        return _kept_feed(_rss_xml(entries, written=now), shown, now)
+        return _rss_xml(_rss_entries(active, cancels), written=now)
 
     started = utc_now()
-    feed: _KeptFeed = await cache.cached_json(
+    body = await cache.cached_text(
         cache.PUBLIC_RSS, cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
     return Response(
-        content=feed["body"],
+        content=body,
         media_type="application/rss+xml; charset=utf-8",
-        headers={"Cache-Control": _dated_feed_header(feed, started)},
+        headers={"Cache-Control": edge_cache.warnings(started=started, now=utc_now())},
     )
 
 
@@ -1437,7 +1403,7 @@ async def read_cap_xml(*, session: SessionDep, identifier: str) -> Response:
     return Response(
         content=body,
         media_type="application/xml; charset=utf-8",
-        headers={"Cache-Control": edge_cache.undated(started=started, now=utc_now())},
+        headers={"Cache-Control": edge_cache.warnings(started=started, now=utc_now())},
     )
 
 

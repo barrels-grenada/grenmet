@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { FreshnessNotice } from "@/components/freshness-notice";
 import type { AlertsSource } from "@/components/with-alerts";
 import { WithAlerts } from "@/components/with-alerts";
@@ -15,6 +15,13 @@ export const CHECK_EVERY_MS = 15_000;
 export const REFRESH_EVERY_MS = 120_000;
 /** Without an answer for this long, the page says that it has stopped updating. */
 export const SILENT_AFTER_MS = 45_000;
+/**
+ * The parts of a page can have copies of different ages. This long after it was read
+ * they are all newer than what it showed (API 5 s, `sharedRead` 8 s), so the page reads
+ * itself once more. Without that, a warning that is cancelled seconds after it was
+ * published could stay: the version is then the same as before it.
+ */
+export const SETTLED_AFTER_MS = 14_000;
 const CHECK_TIMEOUT_MS = 8000;
 
 /** Spreads the pages that a storm brings in at the same moment. */
@@ -52,36 +59,45 @@ function silenceNotice(lastAnswer: number, alerts: AlertsResult): string {
 function Watch({ alerts }: { alerts: AlertsResult }) {
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(null);
+  const pathname = usePathname();
   const [startedAt] = useState(() => Date.now());
+  /** When the last answer came, and when to read the page again without a change. */
+  const times = useRef({
+    answer: startedAt,
+    reading: "",
+    refresh: Number.POSITIVE_INFINITY,
+  });
+  const shown = warningVersion(alerts);
 
-  const check = useEffectEvent(
-    async (seen: { answer: number; refresh: number }) => {
-      const version = await presentVersion();
-      const now = Date.now();
-      if (version === null) {
-        // Never refresh now: Next.js would swap the page for the browser's error page.
-        if (now - seen.answer >= SILENT_AFTER_MS)
-          setNotice(silenceNotice(seen.answer, alerts));
-        return;
-      }
-      const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
-      const changed = version !== warningVersion(alerts);
-      seen.answer = now;
-      setNotice(null);
-      if (wasSilent || changed || now >= seen.refresh) {
-        // After a change once more at the next check: other answers on the page, such as
-        // the list of past warnings, have copies that can be some seconds behind.
-        seen.refresh = changed ? now : now + spread(REFRESH_EVERY_MS);
-        router.refresh();
-      }
+  const reading = `${pathname} ${shown}`;
+  useEffect(() => {
+    // Opened, another page, or other warnings on it: once more when it is settled.
+    const seen = times.current;
+    if (seen.reading === reading) return;
+    seen.reading = reading;
+    seen.refresh = Math.min(seen.refresh, Date.now() + SETTLED_AFTER_MS);
+  }, [reading]);
+
+  const check = useEffectEvent(async () => {
+    const seen = times.current;
+    const version = await presentVersion();
+    const now = Date.now();
+    if (version === null) {
+      // Never refresh now: Next.js would swap the page for the browser's error page.
+      if (now - seen.answer >= SILENT_AFTER_MS)
+        setNotice(silenceNotice(seen.answer, alerts));
+      return;
     }
-  );
+    const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
+    seen.answer = now;
+    setNotice(null);
+    if (wasSilent || version !== shown || now >= seen.refresh) {
+      seen.refresh = now + spread(REFRESH_EVERY_MS);
+      router.refresh();
+    }
+  });
 
   useEffect(() => {
-    const seen = {
-      answer: startedAt,
-      refresh: startedAt + spread(REFRESH_EVERY_MS),
-    };
     let timer: number | undefined;
     let running = false;
     let stopped = false;
@@ -93,7 +109,7 @@ function Watch({ alerts }: { alerts: AlertsResult }) {
       if (running) return;
       if (document.visibilityState === "visible") {
         running = true;
-        await check(seen);
+        await check();
         running = false;
       }
       next();
@@ -106,7 +122,7 @@ function Watch({ alerts }: { alerts: AlertsResult }) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", run);
     };
-  }, [startedAt]);
+  }, []);
 
   return notice ? (
     <div className="ui-column pb-2">
@@ -116,9 +132,9 @@ function Watch({ alerts }: { alerts: AlertsResult }) {
 }
 
 /**
- * Keeps an open page true: a new, changed or cancelled warning is read within
- * seconds, everything else every two minutes, and a page that gets no answer says
- * so instead of showing old warnings as if they were current.
+ * Keeps an open page true: a new, changed or cancelled warning is read within about half
+ * a minute, everything else every two minutes, and a page that gets no answer says so
+ * instead of showing old warnings as if they were current.
  */
 export function KeepCurrent({ alerts }: { alerts: AlertsSource }) {
   return (

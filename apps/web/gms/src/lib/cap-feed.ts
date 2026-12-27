@@ -3,9 +3,8 @@ import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 
 /**
- * The API decides how long a feed may be kept: it knows when the first warning in it
- * ends (src/cap/edge_cache.py). `Age` goes along, so a copy that is already old is not
- * taken for a new one. An error is never kept.
+ * The API decides how long a feed may be kept (src/cap/edge_cache.py). `Age` goes along,
+ * so a copy that is already old is not taken for a new one. An error is never kept.
  */
 function keptAsTheApiSays(upstream: Response): Record<string, string> {
   const rule = upstream.headers.get("cache-control");

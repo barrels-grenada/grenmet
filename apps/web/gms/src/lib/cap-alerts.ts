@@ -68,7 +68,8 @@ export function nextWarningChange(result: AlertsResult): number | undefined {
 /**
  * What a page shows of the warnings, as one text to compare: an open page asks
  * `/api/alerts/version` for the present one and reads itself again when they differ.
- * An Update or Cancel is a new CAP message, so the identifiers tell a change.
+ * An Update or Cancel is a new CAP message, so the identifiers tell a change; the words
+ * tell when a warning goes on to its next part.
  */
 export function warningVersion(result: AlertsResult): string {
   if (result.status !== "ok") return result.status;
@@ -79,7 +80,11 @@ export function warningVersion(result: AlertsResult): string {
   return JSON.stringify(
     shown.map((alert) => [
       alert.identifier,
+      alert.status,
       alert.severity,
+      alert.event,
+      alert.headline,
+      alert.areas,
       alert.expires,
       "starts" in alert ? alert.starts : null,
     ])

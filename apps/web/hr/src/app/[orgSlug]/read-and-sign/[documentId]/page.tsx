@@ -272,7 +272,7 @@ function Readers({
     return count > 0 ? null : (
       <p className="text-muted-foreground">
         {waiting
-          ? "Everybody has confirmed it."
+          ? "Everybody you can see has confirmed it."
           : "Nobody employed now has to read it."}
       </p>
     );

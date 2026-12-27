@@ -28,7 +28,7 @@ vi.mock("../actions", () => ({
 }));
 
 const ID = "44444444-4444-4444-8444-444444444444";
-const EVERYBODY = "Everybody has confirmed it.";
+const EVERYBODY = "Everybody you can see has confirmed it.";
 const VERSION_ONE = /^Version 1, put out/u;
 const VERSION_TWO = /^Version 2, put out/u;
 

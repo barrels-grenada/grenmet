@@ -6,6 +6,8 @@ approver comments and restricted document titles stay behind the login.
 
 import logging
 import uuid
+from collections import defaultdict
+from collections.abc import Collection
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -766,15 +768,10 @@ async def roster_changed(
 
 
 async def _supervisors_of(
-    session: AsyncSession,
-    user_ids: set[uuid.UUID],
-    organisation_id: str | None,
-    *,
-    from_first_day: bool = False,
+    session: AsyncSession, user_ids: set[uuid.UUID], organisation_id: str | None
 ) -> set[uuid.UUID]:
     """The supervisors of ``user_ids`` who work in the organisation today: the name
-    stays on the employment record after the supervisor has left. ``from_first_day``
-    also leaves out a supervisor who has not started yet."""
+    stays on the employment record after the supervisor has left."""
     if not user_ids or organisation_id is None:
         return set()
     named = select(EmploymentRecord.supervisor_id).where(
@@ -785,9 +782,7 @@ async def _supervisors_of(
         select(EmploymentRecord.user_id).where(
             EmploymentRecord.user_id.in_(named),
             EmploymentRecord.organisation_id == organisation_id,
-            works_here_now(local_today())
-            if from_first_day
-            else live_employment_clause(local_today()),
+            live_employment_clause(local_today()),
         )
     )
     return set(working.all())
@@ -911,13 +906,15 @@ async def _notify_owner_and_officers(
     event_key: str,
     department_id: str | None = None,
     also: set[uuid.UUID] | None = None,
+    leave_out: Collection[uuid.UUID] = (),
     **kwargs: Any,
 ) -> int:
     """Tell the record's owner and the event's role holders (HR officers) with the
     people in ``also`` (the owner's supervisor, who gets the officers' link), each
     with the link that suits them. The owner's own HR app page is wrong for an
     officer, and an officer's page may be refused to the owner, so the two get
-    separate notifications. Equal links need only one."""
+    separate notifications. Equal links need only one. ``leave_out`` is told nothing,
+    whichever way they would have been reached."""
     if owner_link == officer_link:
         return await notification_service.notify(
             session,
@@ -926,6 +923,7 @@ async def _notify_owner_and_officers(
             department_id=department_id,
             recipients={owner_id, *(also or ())},
             link_path=owner_link,
+            exclude=leave_out,
             **kwargs,
         )
     setting = await notification_service.effective_setting(
@@ -954,7 +952,7 @@ async def _notify_owner_and_officers(
         department_id=department_id,
         recipients=also or (),
         link_path=officer_link,
-        exclude=(owner_id,),
+        exclude={owner_id, *leave_out},
         **kwargs,
     )
 
@@ -1021,7 +1019,8 @@ async def training_reminder_days(
 async def sweep_training_expiry(session: AsyncSession) -> int:
     """Remind the person, their supervisor and HR before training ends (#1890).
 
-    Only people who work here today are reminded. The end is the one the training matrix
+    Only people who work here today are reminded, and nobody hears of it before their
+    own first day. The end is the one the training matrix
     shows: the certificate's own date or the organisation's period for that course,
     whichever comes first, on the record that counts longest. The dedupe key holds
     the record, its end and the lead, so each reminder goes out once however often
@@ -1053,6 +1052,15 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
         select(TrainingRequirement).where(TrainingRequirement.ended_at.is_(None))
     ):
         required.setdefault(requirement.organisation_id, []).append(requirement)
+    # Supervisors and role holders too; one without an employment record here stays.
+    not_started: defaultdict[str, set[uuid.UUID]] = defaultdict(set)
+    ahead = await session.execute(
+        select(EmploymentRecord.organisation_id, EmploymentRecord.user_id).where(
+            EmploymentRecord.start_date > start
+        )
+    )
+    for organisation_id, person_id in ahead.tuples():
+        not_started[organisation_id].add(person_id)
     leads: dict[str, list[int]] = {}
     notified = 0
     for (user_id, course), records in courses.items():
@@ -1079,9 +1087,8 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
             event_key="training.expiring",
             organisation_id=organisation_id,
             owner_id=user_id,
-            also=await _supervisors_of(
-                session, {user_id}, organisation_id, from_first_day=True
-            ),
+            also=await _supervisors_of(session, {user_id}, organisation_id),
+            leave_out=not_started[organisation_id],
             context={
                 "course_name": held.record.course_name,
                 "employee_name": await _name(session, user_id),

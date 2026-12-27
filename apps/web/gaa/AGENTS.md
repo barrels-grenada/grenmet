@@ -26,8 +26,7 @@ services stay there, and this site links to it.
 - A project's `status` is `completed`, `planned` (both with a `year`) or
   `long-term`.
 - The first text was taken from `apps/web/mbia/content/`. Both copies exist until
-  GAA names who approves the content; then the mbia pages become redirects. What
-  belongs on which site, and the redirects: `docs/design/gaa.md`.
+  this site is live; then the mbia pages become redirects. What belongs on which site, and the redirects: `docs/design/gaa.md`.
 - A position in `pages/careers.mdx` needs `closes`; it goes away after that day.
 - A tender or notice: `content/notices/<slug>.mdx` with `title`, `summary`,
   `kind` (`tender` or `notice`), `opens`, `closes`, optional `closesTime`

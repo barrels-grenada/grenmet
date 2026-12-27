@@ -55,8 +55,8 @@ could appear here. It does not do that yet.
 
 ### Old pages of the airport website
 
-These become permanent redirects in one change to `apps/web/mbia`, after the
-Authority has approved the text here and this site is live. Until then both
+These become permanent redirects in one change to `apps/web/mbia`, once this
+site is live. Until then both
 copies exist, and only the mbia copy is public.
 
 | mbia.barrels.gd | This site |
@@ -69,7 +69,7 @@ copies exist, and only the mbia copy is public.
 | `/corporate/careers-opportunities` | `/careers`, only with `GAA_SHOW_CAREERS` |
 | `/development` | `/projects` |
 | `/development/recently-completed-projects` | `/projects/runway-and-road-upgrade` |
-| `/development/ongoing-upcoming-projects`, `/development/lauriston-airport-development` | `/projects/herbert-a-blaize-airport-development` |
+| `/development/ongoing-upcoming-projects`, `/development/herbert-a-blaize-airport-development` | `/projects/herbert-a-blaize-airport-development` |
 | `/development/future-plans` | `/projects/30-year-master-plan` |
 | `/news` | `/news`, only with `GAA_SHOW_NEWS` |
 

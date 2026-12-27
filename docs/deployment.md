@@ -817,20 +817,19 @@ What changed from the container build, all accepted for Pages:
 
 `apps/web/gaa`, built and not deployed. A Pages project also answers on
 `<project>.pages.dev`, outside the staging pass and the host list, so whoever knows
-that address reads the site with the Authority's logo. Nothing is published before the
-Authority names who approves the text ([GAA plan](exec-plans/gaa-next-wave.md)). In this
-order:
+that address reads the site with the Authority's logo. The site is published only with
+the owner's release approval. In this order:
 
 1. **Staging project.** Create it with production branch `staging` and no preview
    branches. Put a Cloudflare Access application on its `pages.dev` address and its
    branch addresses (`*.<project>.pages.dev`) before its first build is finished; cancel
    that build when the pass is not ready. Then attach `gaa.staging.barrels.gd`, with its
    own Access application.
-2. **Host list.** Add `gaa` to the staging list in `cloudflare-hosts.json` in the same
-   change, and add that one host to the live redirect rule by hand. Do not use `--apply`
-   for it: see [Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts).
-3. **Production project.** Only after the Authority's written approval. Production branch
-   `main`, no preview branches, then `gaa.barrels.gd` on the host list in the same way.
+2. **Live redirect rule.** `gaa` is on both lists in `cloudflare-hosts.json`, which opens
+   nothing by itself. Add only `gaa.staging.barrels.gd` to the live rule by hand. Do not
+   use `--apply` for it: see [Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts).
+3. **Production project.** Only after the owner's release approval. Production branch
+   `main`, no preview branches, then `gaa.barrels.gd` in the live rule in the same way.
    `GAA_LAUNCHED` comes last.
 
 | Setting | Value |
@@ -1212,14 +1211,15 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 61 hosts (27 Dec 2026).** The live rule admits 59 of them:
-  `hr.barrels.gd` and `ops.barrels.gd` are left out until their go-live. Production (30): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 63 hosts (27 Dec 2026).** The live rule admits 59 of them:
+  `hr.barrels.gd`, `ops.barrels.gd`, `gaa.barrels.gd` and `gaa.staging.barrels.gd` are left out
+  until their go-live. Production (31): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (32, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `surface`, `wis2box`,
   `barrels`, `commit`, `elections`, `hr`, `ops`. `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
@@ -1235,8 +1235,9 @@ those files (the test pins the list). Re-run the script only under the condition
   `games`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
   Tunnel. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py` and reads the plan. **Use `--apply`
-  only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers:** it admits
-  both, and before that their visitors get an error instead of the homepage. Until then add a
+  only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers and both `gaa`
+  hosts to their Pages projects:** it admits all of them, and before that their visitors get
+  an error instead of the homepage. Until then add a
   single host to the live rule by hand.
 - **Games (27 Dec 2026).** `games.barrels.gd` is on the production list. Its Pages project
   `barrels-games` builds `main` and has the domain attached; the staging project is

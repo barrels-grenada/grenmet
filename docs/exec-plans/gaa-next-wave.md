@@ -63,8 +63,7 @@ of ADR-0036 are on `dev`.
 
 **What exists:** the first version, `apps/web/gaa` (23 Dec 2026), not deployed.
 Its text comes from `apps/web/mbia/content/{corporate,development,news}/`, which
-stays on mbia until GAA names who approves the content (question 1); the
-redirects follow in that change. GAA owns its marks (ADR-0033).
+stays on mbia until this site is live; the redirects follow in a later change. GAA owns its marks (ADR-0033).
 
 **First slice:** a static Next.js export with MDX via Content Collections,
 the same pattern as `apps/web/commit`.
@@ -77,8 +76,8 @@ the same pattern as `apps/web/commit`.
 these would move it to the droplets).
 
 **Open questions**
-1. Who is GAA's content owner and approver? *Default:* nothing publishes until
-   named.
+1. Who is GAA's content owner? *Default:* publication follows the owner's release
+   approval.
 2. Does GAA point `gaa.gd` at us? *Default:* `gaa.barrels.gd` only, until GAA
    asks in writing (client custom domains are deferred by ADR-0043).
 3. Should corporate content leave mbia entirely? *Default:* yes, with 301

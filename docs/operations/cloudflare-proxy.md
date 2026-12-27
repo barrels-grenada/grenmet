@@ -650,8 +650,9 @@ order below.
   dashboard-made rules of the same description (or a babydoll redirect) in place,
   keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
   is generated: the Traefik routers in `cloudflare_rulesets.py` plus
-  `scripts/production/cloudflare-hosts.json` (61 hosts on 27 Dec 2026, janitor, games, hr and ops on
-  both; the live rule leaves out `hr` and `ops` on production until their go-live). Add a
+  `scripts/production/cloudflare-hosts.json` (63 hosts on 27 Dec 2026, janitor, games, gaa, hr and ops on
+  both; the live rule leaves out `hr` and `ops` on production, and `gaa` on both, until their
+  go-live). Add a
   launching host to one of those two places. Until `--apply` may run (Owner run, step 1), also
   add it to the live rule by hand.
 - **Plan without a token:** `--live-file zone.json` (a saved copy of the zone's
@@ -693,12 +694,12 @@ Rule 8 is gone. No cache re-run is needed.
 | Live item | Managed by | State |
 | --- | --- | --- |
 | Cache rules `grenmet-<env>-*` | `cloudflare-cache-rules.py` | Match the scripts (15 Dec 2026), `account` pinned by a test. |
-| Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | In the repo, not yet applied: `--apply` waits for the HR and Ops production domains (Owner run, step 1). Allowlist hosts are in `cloudflare-hosts.json` (janitor production: #3301). |
+| Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | In the repo, not yet applied: `--apply` waits for the HR and Ops production domains and both `gaa` domains (Owner run, step 1). Allowlist hosts are in `cloudflare-hosts.json` (janitor production: #3301). |
 | Pages build watch paths (`barrels`, `elections`, `babydoll`, `commit`) | Nothing: Pages project settings | Dashboard only. Include path per project: its own app folder plus `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` (`docs`, `signal` and `mbia` have their own list in [pages-cutover.md](pages-cutover.md#pages-projects)); live value was `*` on 7 Dec. |
 | Pages preview links (`*.pages.dev`) | Nothing: Pages project settings | Open decision: restrict with Cloudflare Access, or set preview branches to None. Production unaffected. |
 
 Owner run (token: Redirect Rules edit on `barrels.gd`, deleted after use), after #4056 is on dev:
 
-1. `python3 scripts/production/cloudflare-redirect-rules.py` (zone-wide, no environment flag): read the plan. Use `--apply` only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers: it admits both, and before that their visitors get an error instead of the homepage. Until then add a single host to the live rule by hand.
+1. `python3 scripts/production/cloudflare-redirect-rules.py` (zone-wide, no environment flag): read the plan. Use `--apply` only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers, and `gaa.barrels.gd` and `gaa.staging.barrels.gd` to their Pages projects: it admits them all, and before that their visitors get an error instead of the homepage. Until then add a single host to the live rule by hand.
 2. Check the redirect order: babydoll, www, unknown hosts.
 3. Pages settings above are set by hand in each project.

@@ -2,6 +2,7 @@ export {
   type AccountStatus,
   accountStatusResponse,
   noticeCookieName,
+  signOutOfAllAppsResponse,
   signOutResponse,
 } from "./account-routes";
 export { completeAppSignIn, startAppSignIn } from "./app-sign-in";
@@ -33,5 +34,7 @@ export {
   refreshSession,
   requestPasswordRecovery,
   resetPassword,
+  sessionAccountId,
 } from "./session";
+export { switchedOn } from "./switched-on";
 export { addressHeaders } from "./visitor-forward";

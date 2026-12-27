@@ -42,6 +42,7 @@ export default async function SessionsPage() {
             </p>
           </div>
           <form action="/auth/logout-all" method="post">
+            <input name="account" type="hidden" value={session.user.id} />
             <button
               className="border-destructive/30 text-destructive hover:bg-destructive/10 rounded-lg border px-3 py-1.5 text-sm font-medium transition"
               type="submit"

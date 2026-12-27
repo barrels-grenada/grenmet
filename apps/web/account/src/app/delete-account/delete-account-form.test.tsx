@@ -48,7 +48,7 @@ function sentForm(): FormData {
 
 describe("DeleteAccountForm", () => {
   it("keeps the button off until DELETE is typed exactly", () => {
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     expect(button()).toBeDisabled();
     type("delete");
     expect(button()).toBeDisabled();
@@ -58,18 +58,28 @@ describe("DeleteAccountForm", () => {
 
   it("sends the typed word and the opt-in erase", async () => {
     deleteMyAccountAction.mockResolvedValue({ status: "idle" });
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     fireEvent.click(screen.getByLabelText(ERASE_LABEL));
     type("DELETE");
     fireEvent.click(button());
     await waitFor(() => expect(deleteMyAccountAction).toHaveBeenCalled());
     expect(sentForm().get("confirmation")).toBe("DELETE");
+    expect(sentForm().get("account")).toBe("ann-id");
     expect(sentForm().get("erase_business_contacts")).toBe("on");
+  });
+
+  it("says whose account it deletes", () => {
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
+    expect(
+      screen.getByLabelText("Type DELETE to confirm")
+    ).toHaveAccessibleDescription(
+      "This deletes the account of ann@example.com. It cannot be undone."
+    );
   });
 
   it("leaves the erase out unless ticked", async () => {
     deleteMyAccountAction.mockResolvedValue({ status: "idle" });
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     type("DELETE");
     fireEvent.click(button());
     await waitFor(() => expect(deleteMyAccountAction).toHaveBeenCalled());
@@ -82,7 +92,7 @@ describe("DeleteAccountForm", () => {
       message:
         "You are still employed. Contact HR before deleting your account.",
     });
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     type("DELETE");
     fireEvent.click(button());
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -101,7 +111,7 @@ describe("DeleteAccountForm", () => {
       })
       .mockResolvedValue({ status: "idle" });
     confirmItsYouAction.mockResolvedValue({ ok: true });
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     type("DELETE");
     fireEvent.click(button());
     expect(
@@ -144,7 +154,7 @@ describe("DeleteAccountForm", () => {
       ok: false,
       message: "That did not match. Check it and try again.",
     });
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     type("DELETE");
     fireEvent.click(button());
     await screen.findByRole("heading", { name: "Confirm it's you" });
@@ -177,7 +187,7 @@ describe("DeleteAccountForm", () => {
       })
       .mockResolvedValue({ status: "idle" });
     confirmItsYouAction.mockResolvedValue({ ok: true });
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     fireEvent.click(screen.getByLabelText(ERASE_LABEL));
     type("DELETE");
     fireEvent.click(button());
@@ -202,7 +212,7 @@ describe("DeleteAccountForm", () => {
       twoStep: false,
     });
     confirmItsYouAction.mockRejectedValueOnce(new Error("network down"));
-    render(<DeleteAccountForm />);
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     type("DELETE");
     fireEvent.click(button());
     await screen.findByRole("heading", { name: "Confirm it's you" });

@@ -2057,6 +2057,13 @@ refuses `RETURNED`; returning goes through the workflow action so a reason is
 always recorded. Deleting a returned form stays blocked because approval history
 is retained.
 
+Named co-approvers on a leave request (`co_approver_user_ids` on
+`POST /hr/leave-requests` and `POST /hr/leave-requests/{id}/submit`, so also on
+`preview-pdf`, which accepts `LeaveRequestCreate`) are limited to 10 (`maxItems`,
+422 above it). Submitting with the requester among them is refused with 400,
+whatever the department policy's `allow_self_approval` says. Repeated ids, in any
+letter case, become one co-approver step for every HR form (#2273).
+
 ### Department calendar
 
 The calendar is the department's own record — meetings, training, inspections, visits,

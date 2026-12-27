@@ -1,0 +1,309 @@
+{
+  "_comment": "Every service in packages/ui/src/lib/service-catalogue.json needs a document and an owner here, and every address in the Cloudflare host lists needs a service there. scripts/integrations/host-coverage.test.mjs checks it; `node scripts/integrations/host-coverage.mjs` prints what is still open. Owners are roles, never names of people: this file is public. \"placeholder\" means nobody has accepted the product yet; the Barrels Grenada product owner stands in. An exception needs a reason, and an end date unless it is permanent (null).",
+  "services": {
+    "barrels": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "elections": {
+      "owner": "placeholder",
+      "document": "docs/operations/elections-runbook.md"
+    },
+    "personal": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "api": {
+      "owner": "placeholder",
+      "document": "docs/api/development.md"
+    },
+    "auth": {
+      "owner": "placeholder",
+      "document": "docs/operations/auth-runbook.md"
+    },
+    "gaa-admin": {
+      "owner": "placeholder",
+      "document": "docs/web/gaa-admin-reference.md"
+    },
+    "gms": {
+      "owner": "placeholder",
+      "document": "docs/web/gms-reference.md"
+    },
+    "cap": {
+      "owner": "placeholder",
+      "document": "docs/operations/cap-desk-acceptance.md"
+    },
+    "gmsdash": {
+      "owner": "placeholder",
+      "document": "docs/operations/gmsdash-runbook.md"
+    },
+    "docs": {
+      "owner": "placeholder",
+      "document": "docs/operations/pages-cutover.md"
+    },
+    "mbia": {
+      "owner": "placeholder",
+      "document": "docs/operations/mbia-runbook.md"
+    },
+    "signal": {
+      "owner": "placeholder",
+      "document": "docs/operations/signal-runbook.md"
+    },
+    "events": {
+      "owner": "placeholder",
+      "document": "docs/web/events-reference.md"
+    },
+    "cms": {
+      "owner": "placeholder",
+      "document": "docs/web/cms-reference.md"
+    },
+    "admin": {
+      "owner": "placeholder",
+      "document": "docs/operations/admin-runbook.md"
+    },
+    "babydoll": {
+      "owner": "placeholder",
+      "document": "docs/operations/babydoll-cutover.md"
+    },
+    "nisa": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "account": {
+      "owner": "placeholder",
+      "document": "docs/operations/account-runbook.md"
+    },
+    "worker": {
+      "owner": "placeholder",
+      "document": "docs/api/worker-reference.md"
+    },
+    "bookings": {
+      "owner": "placeholder",
+      "document": "docs/web/bookings-reference.md"
+    },
+    "commit": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "printix": {
+      "owner": "placeholder",
+      "document": "docs/products/events-scanner-app.md"
+    },
+    "shopkeeper": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "salesbus": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "janitor": {
+      "owner": "placeholder",
+      "document": "docs/api/janitorial-reference.md"
+    },
+    "bus": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "games": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "hr": {
+      "owner": "placeholder",
+      "document": "docs/web/hr-reference.md"
+    },
+    "ops": {
+      "owner": "placeholder",
+      "document": "docs/operations/ops-runbook.md"
+    },
+    "learn": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "gaa": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "park": {
+      "owner": "placeholder",
+      "document": null
+    },
+    "bishop": {
+      "owner": "placeholder",
+      "document": null
+    }
+  },
+  "exceptions": [
+    {
+      "service": "barrels",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "commit",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "shopkeeper",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "salesbus",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "bus",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "games",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "learn",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "gaa",
+      "missing": "document",
+      "reason": "No runbook yet; only the app's AGENTS.md and the launch steps in docs/deployment.md.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "park",
+      "missing": "document",
+      "reason": "docs/api/carpark-reference.md arrives with the app (#5099); name it here then.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "bishop",
+      "missing": "document",
+      "reason": "Built in another repository; name a page here when the address opens.",
+      "until": "2027-01-31"
+    },
+    {
+      "service": "personal",
+      "missing": "document",
+      "reason": "A personal site, not a Barrels product.",
+      "until": null
+    },
+    {
+      "service": "nisa",
+      "missing": "document",
+      "reason": "An outside site with no address on record.",
+      "until": null
+    }
+  ],
+  "hosts": [
+    {
+      "environment": "production",
+      "host": "gmsdash",
+      "reason": "Old GMS Pro address; it redirects to gmspro.",
+      "until": null
+    },
+    {
+      "environment": "production",
+      "host": "adminer",
+      "reason": "A database tool on the staging profile only; never deployed to production.",
+      "until": null
+    },
+    {
+      "environment": "production",
+      "host": "shop",
+      "reason": "Reserved name with no app; it redirects to the homepage.",
+      "until": null
+    },
+    {
+      "environment": "production",
+      "host": "mail",
+      "reason": "Reserved name with no app; it redirects to the homepage.",
+      "until": null
+    },
+    {
+      "environment": "staging",
+      "host": "gmsdash",
+      "reason": "Old GMS Pro address; it redirects to gmspro.",
+      "until": null
+    },
+    {
+      "environment": "staging",
+      "host": "adminer",
+      "reason": "A database tool on the staging profile only; never deployed to production.",
+      "until": null
+    },
+    {
+      "environment": "staging",
+      "host": "shop",
+      "reason": "Reserved name with no app; it redirects to the homepage.",
+      "until": null
+    },
+    {
+      "environment": "staging",
+      "host": "mail",
+      "reason": "Reserved name with no app; it redirects to the homepage.",
+      "until": null
+    },
+    {
+      "environment": "production",
+      "host": "www",
+      "reason": "Another name for the homepage.",
+      "until": null
+    },
+    {
+      "environment": "production",
+      "host": "babydoll",
+      "reason": "Another address of Babydoll, which is checked at its own domain.",
+      "until": null
+    },
+    {
+      "environment": "staging",
+      "host": "surface",
+      "reason": "Weather systems checked by scripts/monitoring/weather_health.py on their own machine.",
+      "until": null
+    },
+    {
+      "environment": "staging",
+      "host": "wis2box",
+      "reason": "Weather systems checked by scripts/monitoring/weather_health.py on their own machine.",
+      "until": null
+    },
+    {
+      "environment": "staging",
+      "host": "barrels",
+      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
+      "until": "2027-01-31"
+    },
+    {
+      "environment": "staging",
+      "host": "commit",
+      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
+      "until": "2027-01-31"
+    },
+    {
+      "environment": "staging",
+      "host": "elections",
+      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
+      "until": "2027-01-31"
+    },
+    {
+      "environment": "staging",
+      "host": "scan",
+      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
+      "until": "2027-01-31"
+    }
+  ]
+}

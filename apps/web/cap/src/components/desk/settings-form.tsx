@@ -104,7 +104,12 @@ export function SettingsForm({ initial }: { initial: CapSettingsPublic }) {
         These details appear on every warning issued from now on. Review them
         before saving; you will be asked to confirm.
       </p>
-      <fieldset className="grid gap-4 sm:grid-cols-2" disabled={pending}>
+      {/* New fields for new values, so the line below about the save stays. */}
+      <fieldset
+        className="grid gap-4 sm:grid-cols-2"
+        disabled={pending}
+        key={initial.updated_at}
+      >
         {TEXT_FIELDS.map((field) => (
           <div className="space-y-2" key={field.name}>
             <Label htmlFor={`${idPrefix}-${field.name}`}>{field.label}</Label>

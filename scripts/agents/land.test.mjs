@@ -421,6 +421,7 @@ function land(argv, scenario = {}) {
       return `worktree cleanup: kept, test ${number}`;
     },
     gh,
+    lastWord: scenario.lastWord,
     log: (text) => out.push(text),
     wait: () => waits.push(1),
   });
@@ -722,6 +723,26 @@ test("--merge refuses while a required check has not passed on the head, and mer
   const missing = land(["7", "--merge"], { headChecks: others });
   assert.equal(missing.exitCode, EXIT.BLOCKED);
   assert.match(missing.text, RE_NOT_STARTED);
+});
+
+test("--merge refuses when a check starts again during the last word", () => {
+  const names = requiredCheckNames();
+  let again = false;
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    headChecks: () =>
+      names.map((name, id) =>
+        again && id === 0
+          ? { ...passRun(name, 99), conclusion: null, status: "in_progress" }
+          : passRun(name, id + 1)
+      ),
+    lastWord: () => {
+      again = true;
+      return "";
+    },
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, RE_CHECKS_NOT_PASSED);
+  assert.deepEqual(merges, []);
 });
 
 test("--merge cleans the merged worktree only after MERGED, and a throw keeps the exit", () => {

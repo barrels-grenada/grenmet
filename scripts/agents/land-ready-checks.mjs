@@ -33,17 +33,19 @@ const STARTED = [
 ];
 
 /**
- * What one Staging Smoke run says: "green", "red" or "" for nothing. A run for a
- * failed deploy ends with success too, with the tests skipped, so its jobs
- * decide. A red run that is started again stays red until it is green.
+ * What one Staging Smoke run says: "green", "red", "unknown" when its jobs cannot
+ * be read, or "" for nothing. A run for a failed deploy ends with success too,
+ * with the tests skipped, so its jobs decide. A red run that is started again
+ * stays red until it is green.
  */
 function smokeSays(run, jobsOf) {
   if (run.status !== "completed") return run.run_attempt > 1 ? "red" : "";
   if (run.conclusion === "cancelled") return "";
   if (run.conclusion !== "success") return "red";
   const ended = new Map(
-    jobsOf(run.id).map((job) => [job.name, job.conclusion])
+    (jobsOf(run.id) ?? []).map((job) => [job.name, job.conclusion])
   );
+  if (!SMOKE_JOBS.every((name) => ended.has(name))) return "unknown";
   if (ended.get(FAILED_DEPLOY_JOB) === "success") return "red";
   return SMOKE_JOBS.every((name) => ended.get(name) === "success")
     ? "green"
@@ -59,6 +61,8 @@ export function smokeProblem(runs, now, jobsOf) {
   let since = null;
   for (const run of runs ?? []) {
     const said = smokeSays(run, jobsOf);
+    if (said === "unknown")
+      return "the jobs of a Staging Smoke run could not be read";
     if (said === "red") since = run.created_at;
     if (said !== "green") continue;
     if (since === null || now - Date.parse(since) <= RED_LIMIT_MS) return "";
@@ -68,18 +72,6 @@ export function smokeProblem(runs, now, jobsOf) {
   return since === null
     ? "no finished Staging Smoke run could be read"
     : `Staging Smoke is red since ${since}; only its repair, a repair of dev or a hotfix may land, and a person lands those`;
-}
-
-/** Inline comments on this head that no member has answered. */
-function openInline(comments, head) {
-  const answered = new Set(
-    comments.filter(trusted).map((comment) => comment.in_reply_to_id)
-  );
-  return comments.filter(
-    (comment) =>
-      !(comment.in_reply_to_id || answered.has(comment.id)) &&
-      comment.commit_id?.toLowerCase() === head
-  ).length;
 }
 
 /** True for Codex's finished comment on this head that asks for changes. */
@@ -110,11 +102,35 @@ function unreadComment(entries, head) {
   return unread?.url ?? "";
 }
 
-/** A remark about this head that a person still has to answer. */
+/** True for a record that says "clean" for the head that it names. */
+const isClean = (record) =>
+  record !== null && cleanVerdict(record.verdict, record.head);
+
+/**
+ * The PR's data without the clean records of people who may not write to the
+ * repository (`mayWrite(login)`): membership alone does not make a reviewer.
+ * Their objections stay.
+ */
+export function onlyWritersApprove(data, mayWrite) {
+  const counts = (entry) =>
+    !(trusted(entry) && isClean(parseRecord(entry.body ?? ""))) ||
+    mayWrite(entry.user.login);
+  return {
+    ...data,
+    issueComments: data.issueComments.filter(counts),
+    reviews: data.reviews.filter(counts),
+  };
+}
+
+/**
+ * A remark about this head that a person still has to answer. `data.openThreads`
+ * is the number of inline conversations that nobody has resolved: a reply alone
+ * can also say "still broken".
+ */
 export function openRemark(data) {
   const head = data.head.toLowerCase();
-  const inline = openInline(data.reviewComments, head);
-  if (inline > 0) return `${inline} inline comment(s) without an answer`;
+  if (data.openThreads !== 0)
+    return `${data.openThreads} inline conversation(s) not resolved`;
 
   const entries = memberRecords(data).map(({ body, html_url: url }) => ({
     body: body ?? "",
@@ -130,7 +146,7 @@ export function openRemark(data) {
       .map(({ record }) => [`${record.kind} ${record.reviewer}`, record])
   );
   for (const record of latest.values())
-    if (!cleanVerdict(record.verdict, record.head))
+    if (!isClean(record))
       return `the review by ${record.reviewer} is not clean`;
 
   const unread = unreadComment(entries, head);

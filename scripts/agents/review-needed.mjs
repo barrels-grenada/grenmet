@@ -29,6 +29,7 @@ import {
 import { reviewHold } from "./review-worker.mjs";
 
 const REVIEWERS = ["code-reviewer", "security-reviewer"];
+const FACTORY_LOGIN = "barrels-factory[bot]";
 const HOUR_MS = 3_600_000;
 const TITLE_LIMIT = 60;
 
@@ -61,7 +62,8 @@ export function reviewRequest(data, now) {
 function isCandidate(pull, now) {
   return (
     pull.head?.repo?.full_name === REPO &&
-    pull.user?.type !== "Bot" &&
+    // The factory's own App opens pull requests too; other bots update packages.
+    (pull.user?.type !== "Bot" || pull.user.login === FACTORY_LOGIN) &&
     reviewHold(pull, now) === null
   );
 }

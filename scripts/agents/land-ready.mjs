@@ -48,6 +48,7 @@ import { fileURLToPath } from "node:url";
 import { clean, DEFAULT_REPO, defaultGh, run as land } from "./land.mjs";
 import { loadDevPlan, uiCheck } from "./land-flow.mjs";
 import {
+  onlyWritersApprove,
   openRemark,
   ownToolProblem,
   PLAN_FILE,
@@ -76,6 +77,8 @@ const CONFIG = join(homedir(), ".config/grenmet-factory");
 const HOLD_FILE = join(CONFIG, "land-hold");
 const STATE_FILE = join(CONFIG, "land-ready.json");
 const EMPTY_STATE = { queued: {}, stopped: "" };
+const THREADS_QUERY =
+  "query($owner:String!,$name:String!,$number:Int!,$endCursor:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$endCursor){totalCount pageInfo{hasNextPage endCursor} nodes{isResolved}}}}}";
 const QUEUE_QUERY =
   'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){mergeQueue(branch:"dev"){entries(first:100){totalCount nodes{pullRequest{number}}}}}}';
 const LIST_FIELDS =
@@ -119,6 +122,41 @@ function listPulls(gh) {
   if (listed.status !== 0)
     throw new Error(`gh pr list failed: ${clean(listed.stderr)}`);
   return JSON.parse(listed.stdout).sort((a, b) => a.number - b.number);
+}
+
+/** How many inline conversations of the PR are open; outdated ones count too. */
+export function readThreads(gh, number) {
+  const [owner, name] = DEFAULT_REPO.split("/");
+  const fields = [`query=${THREADS_QUERY}`, `owner=${owner}`, `name=${name}`];
+  const args = fields.flatMap((field) => ["-f", field]);
+  const pages = ["--paginate", "--slurp", "-F", `number=${number}`];
+  const asked = gh(["api", "graphql", ...pages, ...args]);
+  const parts =
+    asked.status === 0
+      ? JSON.parse(asked.stdout).map(
+          (page) => page?.data?.repository?.pullRequest?.reviewThreads
+        )
+      : [];
+  const threads = parts.flatMap((part) => part?.nodes ?? []);
+  if (!parts[0] || parts[0].totalCount > threads.length)
+    throw new Error("the inline conversations could not be read");
+  return threads.filter((thread) => !thread.isResolved).length;
+}
+
+/** Asks once per person whether they may write to the repository. */
+function writers(gh) {
+  const known = new Map();
+  return (login) => {
+    if (!known.has(login)) {
+      const path = `repos/${DEFAULT_REPO}/collaborators/${encodeURIComponent(login)}/permission`;
+      const asked = gh(["api", path]);
+      if (asked.status !== 0)
+        throw new Error("a reviewer's access could not be read");
+      const { permission } = JSON.parse(asked.stdout);
+      known.set(login, permission === "admin" || permission === "write");
+    }
+    return known.get(login);
+  };
 }
 
 /** The numbers of the PRs that wait in dev's merge queue now. */
@@ -169,7 +207,8 @@ function askLand(pr, flags, deps, lastWord) {
 }
 
 /** Why the reviews, remarks and files of this head need a person, or "". */
-function readerProblem(pr, asked, data, deps) {
+function readerProblem(pr, asked, loaded, deps) {
+  const data = onlyWritersApprove(loaded, deps.mayWrite);
   // A push between the two reads: the records of the new head say nothing here.
   if (data.head.toLowerCase() !== pr.headRefOid.toLowerCase())
     return "the head moved while it was read";
@@ -182,19 +221,32 @@ function readerProblem(pr, asked, data, deps) {
 
 const hasGenerated = (data) => filePaths(data.files).some(isGeneratedPath);
 
+/** Lets land.mjs turn auto-merge off; it may not merge if that changed. */
+function disarm(pr, deps) {
+  const never = () => "only auto-merge was to be turned off";
+  const lines = askLand(pr, ["--merge", "--no-wait"], deps, never);
+  return lines.split("\n").at(-1);
+}
+
 /** Reads one PR: { state: "queued" | "ready" | "waits" | "failed", why }. */
 function look(pr, queue, deps) {
   if (queue.has(pr.number))
     return { state: "queued", why: "in the merge queue" };
   const aside = setAside(pr, deps.now());
-  if (aside) return { state: "waits", why: aside };
+  // A PR that this tool queued before may still be armed, whatever holds it now.
+  const mine = deps.apply && deps.state.queued[pr.number];
+  if (aside && !mine) return { state: "waits", why: aside };
   const asked = JSON.parse(askLand(pr, ["--gate", "--json"], deps));
   // Merged, queued or armed meanwhile: land.mjs then prints that line alone.
   if (asked.merge) {
     // Armed outside the queue, a later push would merge without a review.
-    const armed = asked.merge.startsWith("ARMED");
-    return { state: armed ? "failed" : "waits", why: asked.merge };
+    if (!asked.merge.startsWith("ARMED"))
+      return { state: "waits", why: asked.merge };
+    // An earlier run of this tool was cut off after its command: take it back,
+    // also when a push has replaced that head since.
+    return { state: "failed", why: mine ? disarm(pr, deps) : asked.merge };
   }
+  if (aside) return { state: "waits", why: aside };
   if (asked.verdictKind !== "READY")
     return { state: "waits", why: asked.verdict };
   if (!asked.gate.pass)
@@ -238,7 +290,8 @@ function lastLook(entry, max, deps) {
 /** Lets land.mjs check the PR once more and issue its pinned merge command. */
 function enqueue(entry, max, deps) {
   const { headRefOid: head, number } = entry.pr;
-  const heads = deps.state.queued[number]?.heads ?? {};
+  const before = deps.state.queued[number];
+  const heads = before?.heads ?? {};
   const times = heads[head] ?? 0;
   if (times >= MAX_ENTRIES)
     return {
@@ -271,9 +324,25 @@ function enqueue(entry, max, deps) {
   const entered = lines.findLast(
     (line) => line.startsWith("QUEUED:") || line.startsWith("MERGED ")
   );
-  return entered
-    ? { state: "queued", why: entered }
-    : { state: "failed", why: lines.at(-1) };
+  if (entered) return { state: "queued", why: entered };
+  if (!lines.at(-1).startsWith("REFUSED:"))
+    return { state: "failed", why: lines.at(-1) };
+  // Refused before the command: this was not one of the two entries.
+  if (before) deps.state.queued[number] = before;
+  else delete deps.state.queued[number];
+  deps.save(deps.state);
+  return { state: "waits", why: lines.at(-1) };
+}
+
+/** A pause queues nothing, but auto-merge that this tool left armed goes off. */
+function takeBack(deps) {
+  const mine = listPulls(deps.gh).filter((pr) => deps.state.queued[pr.number]);
+  if (mine.length === 0) return;
+  const queue = deps.queue(deps.gh);
+  for (const pr of mine) {
+    const { state, why } = guarded(() => look(pr, queue, deps));
+    if (state === "failed") deps.log(`#${pr.number} ${state}: ${clean(why)}`);
+  }
 }
 
 // One unreadable PR must not keep the others waiting.
@@ -356,7 +425,7 @@ function readSmoke(gh) {
 function readJobs(gh, id) {
   const path = `repos/${DEFAULT_REPO}/actions/runs/${id}/jobs?per_page=100`;
   const listed = gh(["api", path]);
-  return listed.status === 0 ? JSON.parse(listed.stdout).jobs : [];
+  return listed.status === 0 ? JSON.parse(listed.stdout).jobs : null;
 }
 
 function defaultUi(gh) {
@@ -409,8 +478,12 @@ export function run(argv, overrides = {}) {
     hold: readHold,
     jobs: readJobs,
     land,
-    load: (number) => loadPull(number, makeApi()),
+    load: (number) => ({
+      ...loadPull(number, makeApi()),
+      openThreads: readThreads(gh, number),
+    }),
     log: console.log,
+    mayWrite: writers(gh),
     now: Date.now,
     pause: (reason) => writeFileSync(HOLD_FILE, `${reason}\n`),
     queue: readQueue,
@@ -423,12 +496,14 @@ export function run(argv, overrides = {}) {
     gh,
   };
   const options = parseArgs(argv);
+  deps.apply = options.apply;
+  deps.state = (overrides.readState ?? readState)();
   const hold = deps.hold();
   if (hold !== null) {
     deps.log(`PAUSED: ${clean(hold) || "no reason given"}`);
+    if (options.apply) takeBack(deps);
     return 3;
   }
-  deps.state = (overrides.readState ?? readState)();
   const stopped = stopReason(deps);
   const queue = deps.queue(gh);
   const found = listPulls(gh).map((pr) => ({

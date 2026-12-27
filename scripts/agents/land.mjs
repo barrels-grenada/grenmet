@@ -1027,6 +1027,14 @@ export function merge(
       exitCode: EXIT.BLOCKED,
       line: `REFUSED: ${clean(stop)}; nothing was changed`,
     };
+  // Its reads take time: a check that started again meanwhile would make GitHub
+  // arm auto-merge instead of queueing.
+  const { problem: restarted } = readRequired(gh, target, report.head);
+  if (restarted !== undefined)
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: required checks have not passed on ${report.head}: ${clean(restarted)}; nothing was changed`,
+    };
   const [, ...args] = mergeArgs(report.number, report.repo, report.head);
   const result = gh(args);
   if (result.status !== 0)

@@ -102,7 +102,7 @@ const pull = (number, extra = {}) => ({
   ...extra,
 });
 
-test("drafts are listed; forks, bots and held PRs are not; the longest wait is first", () => {
+test("drafts and the factory's own PRs are listed; forks, other bots and held PRs are not; the longest wait is first", () => {
   const later = CHECKS.map((name) => passed(name, "2026-12-27T11:00:00Z"));
   const { exitCode, text } = list(
     [
@@ -112,13 +112,14 @@ test("drafts are listed; forks, bots and held PRs are not; the longest wait is f
       pull(4, { head: { repo: null } }),
       pull(5, { user: { type: "Bot" } }),
       pull(6, { labels: [{ name: "hold" }] }),
+      pull(7, { user: { login: "barrels-factory[bot]", type: "Bot" } }),
     ],
     { loads: { 1: data({ checkRuns: later, number: 1 }) } }
   );
   assert.equal(exitCode, 0);
   assert.deepEqual(
     text.split("\n").map((line) => line.split(" ")[0]),
-    ["#2", "#1"]
+    ["#2", "#7", "#1"]
   );
 });
 

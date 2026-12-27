@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { needsLead, parseArgs, run } from "./land-ready.mjs";
+import { needsLead, parseArgs, readThreads, run } from "./land-ready.mjs";
 
 const HEAD = "a".repeat(40);
 const BOTH = ["code-reviewer", "security-reviewer"];
@@ -23,7 +23,7 @@ const loaded = (extra = {}) => ({
   files: [{ filename: "docs/testing.md" }],
   head: HEAD,
   issueComments: BOTH.map((role) => record(role)),
-  reviewComments: [],
+  openThreads: 0,
   reviews: [],
   ...extra,
 });
@@ -98,6 +98,7 @@ function sweep(
     },
     log: (line) => lines.push(line),
     load: () => loaded(),
+    ...(deps.gh ? {} : { mayWrite: () => true }),
     readState: () => ({ queued: {}, stopped: "", ...structuredClone(state) }),
     save: (next) => saved.push(structuredClone(next)),
     jobs: () =>
@@ -341,6 +342,74 @@ test("one head enters the queue twice at most; a new head starts again", () => {
   });
 });
 
+test("only people with write access approve; anyone's objection counts", () => {
+  const mayWrite = (login) => login === "lead";
+  const member = { user: { login: "member", type: "User" } };
+  const load = () =>
+    loaded({ issueComments: BOTH.map((role) => record(role, member)) });
+  const approved = sweep(["--apply"], [pull(1)], { load, mayWrite });
+  assert.deepEqual(approved.merged, []);
+  assert.ok(approved.lines[0].includes("no clean record"));
+
+  const refusal = by(
+    `**Fresh-context review**\nReviewer: code-reviewer\nHead: ${HEAD}\nVerdict: blocking`,
+    member
+  );
+  const refused = sweep(["--apply"], [pull(1)], {
+    load: () => loaded({ issueComments: [...loaded().issueComments, refusal] }),
+    mayWrite,
+  });
+  assert.deepEqual(refused.merged, []);
+});
+
+test("write access is read from GitHub, and an unreadable answer stops the PR", () => {
+  for (const [status, permission, count] of [
+    [0, "write", 1],
+    [0, "admin", 1],
+    [0, "read", 0],
+    [1, "write", 0],
+  ]) {
+    const { merged } = sweep(["--apply"], [pull(1)], {
+      gh: (args) => ({
+        status: args[1].endsWith("/permission") ? status : 0,
+        stderr: "",
+        stdout: JSON.stringify(args[0] === "pr" ? [pull(1)] : { permission }),
+      }),
+    });
+    assert.equal(merged.length, count, `${status} ${permission}`);
+  }
+});
+
+test("auto-merge that an earlier run left behind is taken back", () => {
+  const armed = { 1: { merge: "ARMED: the PR is armed for auto-merge" } };
+  // Also when another head has been pushed since.
+  const kept = { heads: { ["b".repeat(40)]: 1 }, told: false };
+  const mine = { reports: armed, state: { queued: { 1: kept } } };
+  const flags = ["1", "--head", HEAD, "--merge", "--no-wait"];
+  const taken = sweep(["--apply"], [pull(1)], mine);
+  assert.deepEqual(taken.asked.at(-1), flags);
+  // Only its reason to stop is given: no merge command.
+  assert.deepEqual(taken.merged, []);
+  // Whatever holds the PR now, and during a pause.
+  const labels = [{ name: "risk:high" }];
+  for (const [held, deps] of [
+    [pull(1, { labels }), {}],
+    [pull(1, { isDraft: true }), {}],
+    [pull(1), { hold: () => "release day" }],
+  ])
+    assert.deepEqual(
+      sweep(["--apply"], [held], { ...mine, ...deps }).asked.at(-1),
+      flags
+    );
+  for (const [argv, deps] of [
+    [[], mine],
+    [["--apply"], { reports: armed }],
+  ]) {
+    const { asked } = sweep(argv, [pull(1)], deps);
+    assert.ok(asked.every((args) => !args.includes("--merge")));
+  }
+});
+
 test("a PR that is armed outside the queue is a failure, not a wait", () => {
   const { exitCode } = sweep(["--apply"], [pull(1)], {
     reports: { 1: { merge: "ARMED: the PR is armed for auto-merge" } },
@@ -394,6 +463,31 @@ test("a refusal does not use up one of the two entries", () => {
     }),
   });
   assert.deepEqual(saved.at(-1).queued, {});
+});
+
+test("a check that restarts at the last moment does not use up an entry", () => {
+  const { lines, saved } = sweep(["--apply"], [pull(1)], {
+    merges: { 1: "REFUSED: required checks have not passed" },
+  });
+  assert.ok(lines[0].startsWith("#1 waits: REFUSED"));
+  assert.deepEqual(saved.at(-1).queued, {});
+});
+
+test("inline conversations are counted over all pages, or not at all", () => {
+  const page = (nodes, totalCount) => ({
+    data: {
+      repository: { pullRequest: { reviewThreads: { nodes, totalCount } } },
+    },
+  });
+  const open = { isResolved: false };
+  const done = { isResolved: true };
+  const count = (pages, status = 0) =>
+    readThreads(() => ({ status, stdout: JSON.stringify(pages) }), 7);
+  assert.equal(count([page([], 0)]), 0);
+  assert.equal(count([page([done, open], 3), page([open], 3)]), 2);
+  assert.throws(() => count([page([done], 2)]));
+  assert.throws(() => count([{ data: null }]));
+  assert.throws(() => count([page([], 0)], 1));
 });
 
 test("a merged line followed by the worktree line is a success", () => {

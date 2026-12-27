@@ -42,8 +42,8 @@ const SECURITY = review("security-reviewer");
 const codex = (verdict, head = HEAD, how = "completed") =>
   `**Codex read-only review (fresh context)** at \`${head}\` (base \`${OLD}\`)\n\nReview: ${how}; verdict: ${verdict}.`;
 const BOTH = [comment("01", CODE), comment("01", SECURITY)];
-const remark = (issueComments, reviewComments = []) =>
-  openRemark({ head: HEAD, issueComments, reviewComments, reviews: [] });
+const remark = (issueComments, openThreads = 0) =>
+  openRemark({ head: HEAD, issueComments, openThreads, reviews: [] });
 
 test("smoke: green, or red for less than two hours, lets work through", () => {
   assert.equal(problem([smoke("success", "08")]), "");
@@ -76,10 +76,13 @@ test("smoke: a run that ended well without testing is not green", () => {
   assert.ok(problem(runs, deployFailed).includes("T09:00"));
   const skipped = (id) => jobs(id === "09" ? "skipped" : "success");
   assert.equal(problem(runs, skipped), "");
-  assert.ok(
-    problem(runs, () => []),
-    "jobs that cannot be read"
-  );
+  // The newest run cannot be read: the older green one does not decide.
+  for (const unread of [null, []])
+    assert.ok(
+      problem(runs, (id) => (id === "09" ? unread : jobs("success"))).includes(
+        "could not be read"
+      )
+    );
 });
 
 test("smoke: starting a red run again does not make it green", () => {
@@ -138,20 +141,16 @@ test("Codex or a cross-family review that is not clean waits", () => {
   );
 });
 
-test("an inline comment on this head needs an answer", () => {
-  const inline = { commit_id: HEAD, id: 7 };
-  const reply = {
-    author_association: "MEMBER",
-    commit_id: HEAD,
-    id: 8,
-    in_reply_to_id: 7,
-    user: { login: "lead", type: "User" },
-  };
-  assert.ok(remark([...BOTH], [inline]).includes("inline"));
-  assert.equal(remark([...BOTH], [inline, reply]), "");
-  const stranger = { ...reply, author_association: "NONE" };
-  assert.ok(remark([...BOTH], [inline, stranger]));
-  assert.equal(remark([...BOTH], [{ commit_id: OLD, id: 9 }]), "");
+test("an inline conversation waits until somebody resolves it", () => {
+  assert.ok(remark(BOTH, 1).includes("1 inline"));
+  assert.equal(remark(BOTH, 0), "");
+  assert.ok(remark(BOTH, null), "a number that could not be read");
+});
+
+test("a quoted review with an objection below it waits", () => {
+  const quoted = CODE.replaceAll(/^/gmu, "> ");
+  const body = `${quoted}\n\nThis is still broken`;
+  assert.ok(remark([...BOTH, comment("03", body)]).includes("#03"));
 });
 
 test("the landing tools are found by their imports", () => {

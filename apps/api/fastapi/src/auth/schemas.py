@@ -739,6 +739,9 @@ class PasswordResetSignIn(NewPassword):
 class PasswordResetResponse(Message):
     # For the sign-in form that follows. The link went to this address.
     email: str
+    # False for an account still waiting to set a password: password sign-in refuses
+    # it, so the person signs in with an emailed code.
+    password_ready: bool
 
 
 class PasswordResetSignInResponse(BaseModel):

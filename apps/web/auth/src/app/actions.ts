@@ -260,9 +260,9 @@ export async function resetPasswordAction(
     return { error: "New password is required." };
   }
 
-  let email: string;
+  let saved: Awaited<ReturnType<typeof resetPassword>>;
   try {
-    ({ email } = await resetPassword({ token, newPassword }));
+    saved = await resetPassword({ token, newPassword });
   } catch (error) {
     reportError(error, "auth-reset-password");
     return {
@@ -271,5 +271,12 @@ export async function resetPasswordAction(
         : "Unable to reach the auth service.",
     };
   }
-  return { done: { email, returnTo: await takeResetReturn() }, error: null };
+  return {
+    done: {
+      email: saved.email ?? "",
+      passwordReady: saved.password_ready ?? true,
+      returnTo: await takeResetReturn(),
+    },
+    error: null,
+  };
 }

@@ -105,7 +105,11 @@ export const signOutAllFailure = http.post(LOGOUT_ALL, () =>
 );
 
 export const resetSuccess = http.post(`${BASE}/auth/password/reset`, () =>
-  HttpResponse.json({ email: "jane@example.com", message: "Password updated" })
+  HttpResponse.json({
+    email: "jane@example.com",
+    message: "Password updated",
+    password_ready: true,
+  })
 );
 
 export const resetBadLink = http.post(`${BASE}/auth/password/reset`, () =>

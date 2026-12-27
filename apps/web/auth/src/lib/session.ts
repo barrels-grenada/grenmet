@@ -1,4 +1,3 @@
-export type { PasswordResetResponse } from "@barrelsgd/api-client";
 export type {
   MessageResponse,
   SessionAccessTokenResponse,
@@ -8,7 +7,6 @@ export type {
 } from "@barrelsgd/auth";
 export { AuthApiError, isAuthApiError } from "@barrelsgd/auth";
 
-import type { PasswordResetResponse } from "@barrelsgd/api-client";
 import { passwordResetResponseSchema } from "@barrelsgd/api-client";
 import type {
   MessageResponse,
@@ -106,15 +104,21 @@ export function requestPasswordRecovery(
   return _requestPasswordRecovery(getAuthConfig(), email);
 }
 
+/** An API from before the update answers the message only (auth goes live first). */
+const resetResponseSchema = passwordResetResponseSchema.partial({
+  email: true,
+  password_ready: true,
+});
+
 /** Set a new password with the emailed link. It signs nobody in. */
 export async function resetPassword(input: {
   token: string;
   newPassword: string;
-}): Promise<PasswordResetResponse> {
+}) {
   return await authApiFetch(
     getAuthConfig(),
     "/auth/password/reset",
-    passwordResetResponseSchema,
+    resetResponseSchema,
     {
       body: { new_password: input.newPassword, token: input.token },
       method: "POST",

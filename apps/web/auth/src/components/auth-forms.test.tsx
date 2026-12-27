@@ -536,7 +536,11 @@ describe("ResetPasswordForm", () => {
 
   it("goes on to the sign-in form, with the address filled in", () => {
     setState({
-      done: { email: "jane@example.com", returnTo: "/continue?app=hr" },
+      done: {
+        email: "jane@example.com",
+        passwordReady: true,
+        returnTo: "/continue?app=hr",
+      },
     });
     render(<ResetPasswordForm token="t" />);
     expect(screen.getByRole("status")).toHaveTextContent("Password changed");
@@ -548,6 +552,18 @@ describe("ResetPasswordForm", () => {
       "/continue?app=hr"
     );
   });
+});
+
+it("sends an account that cannot use a password yet to the emailed code", () => {
+  setState({
+    done: { email: "jane@example.com", passwordReady: false, returnTo: null },
+  });
+  render(<ResetPasswordForm token="t" />);
+  expect(screen.queryByLabelText("Password")).toBeNull();
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/?ask=1"
+  );
 });
 
 describe("password reset requests keep the way back (#3085)", () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@barrelsgd/ui/lib/utils";
+import Link from "next/link";
 import { useActionState } from "react";
 import { resetPasswordAction } from "@/app/actions";
 import { initialResetPasswordState } from "@/app/actions-types";
@@ -19,7 +21,8 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   );
 
   if (state.done) {
-    const { email, returnTo } = state.done;
+    const { email, passwordReady, returnTo } = state.done;
+    const codeHref = signInPath("/", { ask: true, returnTo });
     return (
       <div className="space-y-5">
         <div
@@ -28,16 +31,24 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         >
           <p className="text-foreground font-medium">Password changed</p>
           <p className="text-muted-foreground mt-1">
-            Sign in with your new password to go on.
+            {passwordReady
+              ? "Sign in with your new password to go on."
+              : "Sign in with a code sent to your email to go on."}
           </p>
         </div>
-        <SignInForm
-          appName={null}
-          askWhenSignedIn
-          codeHref={signInPath("/", { ask: true, returnTo })}
-          email={email}
-          returnTo={returnTo}
-        />
+        {passwordReady ? (
+          <SignInForm
+            appName={null}
+            askWhenSignedIn
+            codeHref={codeHref}
+            email={email}
+            returnTo={returnTo}
+          />
+        ) : (
+          <Link className={cn(primaryButtonClass, "block")} href={codeHref}>
+            Sign in
+          </Link>
+        )}
       </div>
     );
   }

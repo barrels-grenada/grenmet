@@ -65,7 +65,7 @@ describe("resetPasswordAction (#3085)", () => {
         kept && name === RETURN_COOKIE ? { value: kept } : undefined
       );
       expect(await reset()).toEqual({
-        done: { email: "jane@example.com", returnTo },
+        done: { email: "jane@example.com", passwordReady: true, returnTo },
         error: null,
       });
       expect(cookiesSetWith(SESSION_COOKIE)).toHaveLength(0);
@@ -74,6 +74,18 @@ describe("resetPasswordAction (#3085)", () => {
       if (kept) expect(cookiesSetWith(RETURN_COOKIE).at(-1)?.[1]).toBe("");
     }
   );
+
+  it("goes on when the API answers the message only", async () => {
+    server.use(
+      http.post("http://localhost:8000/api/v1/auth/password/reset", () =>
+        HttpResponse.json({ message: "Password updated" })
+      )
+    );
+    expect(await reset()).toEqual({
+      done: { email: "", passwordReady: true, returnTo: null },
+      error: null,
+    });
+  });
 
   it("shows the refusal of a spent link", async () => {
     server.use(resetBadLink);

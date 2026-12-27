@@ -17,4 +17,8 @@ export const passwordResetResponseSchema = z.object({
    * Email
    */
   email: z.string(),
+  /**
+   * Password Ready
+   */
+  password_ready: z.boolean(),
 });

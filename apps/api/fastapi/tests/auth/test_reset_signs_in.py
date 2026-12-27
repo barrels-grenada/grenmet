@@ -242,8 +242,11 @@ async def test_the_plain_reset_opens_no_session_and_names_the_address(
     )
 
     assert response.status_code == 200
-    assert set(response.json()) == {"message", "email"}
-    assert response.json()["email"] == user.email
+    assert response.json() == {
+        "message": "Password updated successfully",
+        "email": user.email,
+        "password_ready": True,
+    }
     rows = await db_async.scalars(
         select(AuthSession)
         .where(AuthSession.user_id == user.id)

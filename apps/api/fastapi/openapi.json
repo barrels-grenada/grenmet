@@ -200403,12 +200403,17 @@
           "email": {
             "type": "string",
             "title": "Email"
+          },
+          "password_ready": {
+            "type": "boolean",
+            "title": "Password Ready"
           }
         },
         "type": "object",
         "required": [
           "message",
-          "email"
+          "email",
+          "password_ready"
         ],
         "title": "PasswordResetResponse"
       },

@@ -724,7 +724,6 @@ async def reset_password(
     """Reset the password with the emailed link. Every session ends and none opens:
     the person signs in with the new password, and with a second step where one is set
     (OWASP, Forgot Password)."""
-    _ = request
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await modern_service.peek(session, body.token, "password-reset")
     await breached_passwords.refuse_if_breached(body.new_password, session=session)
@@ -738,7 +737,14 @@ async def reset_password(
         new_password=body.new_password,
         audit_action=PASSWORD_RESET,
     )
-    return PasswordResetResponse(message=SUCCESS_PASSWORD_UPDATED, email=user.email)
+    # The mailbox is proven and the guesses were at the old password: the sign-in that
+    # follows must not meet their lock. The authenticator's own lock stays.
+    await reset_sign_in(user.email, sign_in_address(request))
+    return PasswordResetResponse(
+        message=SUCCESS_PASSWORD_UPDATED,
+        email=user.email,
+        password_ready=not user.password_setup_pending,
+    )
 
 
 @router.post(
@@ -792,7 +798,10 @@ async def reset_password_and_sign_in(
     await modern_service.consume(session, body.token, "password-reset")
     # Ends every session, the other devices included. The new one is opened after.
     await service.set_password(
-        session=session, user=user, new_password=body.new_password
+        session=session,
+        user=user,
+        new_password=body.new_password,
+        audit_action=PASSWORD_RESET,
     )
     if user.password_setup_pending:
         return PasswordResetSignInResponse(message=SUCCESS_PASSWORD_UPDATED)

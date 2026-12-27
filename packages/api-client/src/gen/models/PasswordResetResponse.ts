@@ -6,4 +6,5 @@
 export type PasswordResetResponse = {
   message: string;
   email: string;
+  password_ready: boolean;
 };

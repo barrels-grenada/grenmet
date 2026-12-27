@@ -25,7 +25,7 @@ export const initialForgotPasswordState: ForgotPasswordState = {
 
 export interface ResetPasswordState {
   /** The password was saved: who signs in now, and where to go after it. */
-  done?: { email: string; returnTo: string | null };
+  done?: { email: string; passwordReady: boolean; returnTo: string | null };
   error: string | null;
 }
 

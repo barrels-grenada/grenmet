@@ -94,7 +94,8 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function request(path: string, body: Record<string, string>, json = false) {
+function request(path: string, own: Record<string, string>, json = false) {
+  const body = { writer: ME, ...own };
   return new Request(`${ORIGIN}/api/org/gaa/safety/${path}`, {
     body: json ? JSON.stringify(body) : new URLSearchParams(body),
     headers: {
@@ -164,6 +165,18 @@ describe("the guards", () => {
     getSession.mockResolvedValue({ accessToken: "tok", userId: ME });
     expect((await send("stage", mine, true)).status).toBe(201);
     expect(writes).toHaveLength(1);
+  });
+
+  it("leaves another person's text out of a plain refusal", async () => {
+    const note = "Only the first account should see this note";
+    getSession.mockResolvedValue({ accessToken: "theirs", userId: OTHER });
+    const response = await send("action-progress", { note, writer: ME });
+    expect(response.status).toBe(403);
+    const html = await response.text();
+    expect(html).toContain("What was typed is not shown here.");
+    expect(html).not.toContain(note);
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(writes).toEqual([]);
   });
 
   it("knows no other change and no other programme", async () => {

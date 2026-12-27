@@ -152,7 +152,7 @@ components:
 
 Agent-readable spec for `apps/web/mbia`, the public site of the Grenada Airports
 Authority (a client organisation) covering Maurice Bishop International (GND) and
-Lauriston, Carriacou (CRU). [DESIGN.md format](https://github.com/google-labs-code/design.md);
+Herbert A. Blaize, Carriacou (CRU). [DESIGN.md format](https://github.com/google-labs-code/design.md);
 restates `apps/web/mbia/src/app/globals.css` and adds **no** tokens. GAA is a separate
 brand from GMS — never mix `gm-*` and `gaa-*`.
 
@@ -282,4 +282,4 @@ flight data `.tabular`.
 
 1. "Build a 'Parking & transport' interior page per `docs/design/mbia.md`: `SectionHero` with gold eyebrow and runway rule, then a 3-column `PageCard` grid."
 2. "Add an arrivals widget on home reusing `FlightBoard`: tabular times, status words, sample-data notice, empty state."
-3. "Create a photo hero for Lauriston airport: full-bleed image, navy overlay meeting 4.5:1 for white text, Manrope h1, one gold CTA."
+3. "Create a photo hero for Herbert A. Blaize Airport: full-bleed image, navy overlay meeting 4.5:1 for white text, Manrope h1, one gold CTA."

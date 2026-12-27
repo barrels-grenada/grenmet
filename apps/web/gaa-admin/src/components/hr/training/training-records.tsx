@@ -13,6 +13,7 @@ import { useId, useState } from "react";
 import { RecordHistoryButton } from "@/components/audit/record-history";
 import { ExpiryBadge, grenadaToday } from "@/components/hr/expiry";
 import { Pager } from "@/components/hr/pager";
+import { pageAccountReason } from "@/lib/page-account";
 
 export function TrainingRecords({
   userId,
@@ -129,9 +130,10 @@ export function TrainingRecords({
               }).unwrap();
               setPage(1);
               await refresh();
-            } catch {
+            } catch (caught) {
               setError(
-                "Unable to save training. Check the details and your access, then retry."
+                pageAccountReason(caught) ??
+                  "Unable to save training. Check the details and your access, then retry."
               );
             } finally {
               setBusy(false);
@@ -295,9 +297,10 @@ export function TrainingRecords({
               }).unwrap();
               if (page > 1 && query.data?.data.length === 1) setPage(page - 1);
               await refresh();
-            } catch {
+            } catch (caught) {
               setError(
-                "Unable to archive this training record. Check your access and retry."
+                pageAccountReason(caught) ??
+                  "Unable to archive this training record. Check your access and retry."
               );
             } finally {
               setBusy(false);

@@ -79,6 +79,7 @@ describe("emailCodeAction", () => {
 
     authApiFetch.mockResolvedValueOnce({
       session_token: "account-session",
+      user: { id: "ann" },
       session_expires_at: "2030-01-01T00:00:00Z",
     });
     const result = await outcome(
@@ -91,7 +92,7 @@ describe("emailCodeAction", () => {
         })
       )
     );
-    expect(result).toBe("redirect:/continue?app=events&state=s");
+    expect(result).toBe("redirect:/continue?app=events&state=s&account=ann");
     expect(writeSessionCookie).toHaveBeenCalledWith(
       "account-session",
       "2030-01-01T00:00:00Z"
@@ -229,6 +230,7 @@ describe("emailCodeAction and the one-time passkey prompt", () => {
     authApiFetch.mockResolvedValueOnce({
       access_token: "access",
       session_token: "account-session",
+      user: { id: "ann" },
       session_expires_at: "2030-01-01T00:00:00Z",
     });
     passkeyUpgradeDestination.mockResolvedValueOnce(
@@ -246,7 +248,7 @@ describe("emailCodeAction and the one-time passkey prompt", () => {
     );
     expect(passkeyUpgradeDestination).toHaveBeenCalledWith(
       "access",
-      "/continue?app=events"
+      "/continue?app=events&account=ann"
     );
     expect(result).toBe("redirect:/passkeys/new?returnTo=%2Fcontinue");
   });
@@ -300,6 +302,7 @@ describe("emailCodeAction newsletter and the Continue link", () => {
       access_token: "a",
       session_expires_at: "2031-01-01T00:00:00Z",
       session_token: "s",
+      user: { id: "ann" },
     });
     await outcome(
       emailCodeAction(

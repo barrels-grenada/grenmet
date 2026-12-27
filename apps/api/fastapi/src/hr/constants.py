@@ -94,6 +94,9 @@ ERROR_LEAVE_REQUEST_DECISION = (
 ERROR_LEAVE_REQUEST_IN_WORKFLOW = (
     "This leave request was sent for approval; decide it in the approvals inbox"
 )
+ERROR_LEAVE_REQUEST_SELF_CO_APPROVER = (
+    "You cannot name yourself as a co-approver of your own leave request"
+)
 ERROR_SHIFT_SWAP_NOT_FOUND = "Shift swap request not found"
 ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED = "Not allowed to action this shift swap"
 ERROR_SHIFT_SWAP_NOT_DRAFT = "Only a draft shift swap request can be submitted"

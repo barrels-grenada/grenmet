@@ -23,6 +23,7 @@ direct them need beyond the root `AGENTS.md`.
 | [skill-standard.md](skill-standard.md) | Write or change a skill to the repository standard. |
 | [worktree-cleanup.md](worktree-cleanup.md) | Remove finished worktrees safely, and see which cleanup is automatic. |
 | [factory-health.md](factory-health.md) | Daily disk cleanup and free-space alert on the factory machines. |
+| [landing-switched-off.md](landing-switched-off.md) | Land each part of a feature when it is ready, switched off until the whole works. |
 | [where-to-look.md](where-to-look.md) | Find the doc for anything not listed here. |
 | [run-records.md](run-records.md) | Record and measure every agent run. |
 | [benchmarks/](benchmarks/README.md) | Compare agents on twenty-five fixed tasks, including whether they follow AGENTS.md, and replay merged issues before and after a harness change. |

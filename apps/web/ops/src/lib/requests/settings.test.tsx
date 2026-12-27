@@ -23,6 +23,7 @@ vi.mock("@/components/shell", () => ({
 }));
 vi.mock("@/lib/safety/load", () => ({ hasSafety: vi.fn() }));
 vi.mock("@/lib/session", () => ({
+  getSession: () => Promise.resolve({ accessToken: "tok", userId: OFFICER }),
   requireSession: () =>
     Promise.resolve({
       accessToken: "tok",
@@ -32,6 +33,7 @@ vi.mock("@/lib/session", () => ({
 }));
 
 import SettingsPage from "@/app/[org]/requests/settings/page";
+import { POST } from "@/app/api/org/[org]/requests/settings/route";
 import { ReportFrame } from "@/components/report-frame";
 import { OpsApiError } from "@/lib/api";
 import { OFFICER } from "@/test/request-fixtures";
@@ -69,6 +71,29 @@ describe("the settings of the requests", () => {
     await show(NOW);
     const { can_change: _can, ...rest } = NOW;
     expect(saveSettingsSchema.parse(posted()).body).toEqual(rest);
+  });
+
+  it("refuses a settings post without its writer before calling the API", async () => {
+    await show(NOW);
+    const { writer, ...fields } = posted();
+    expect(writer).toBe(OFFICER);
+    orgRequest.mockClear();
+    const origin = "https://ops.barrels.gd";
+    const response = await POST(
+      new Request(`${origin}/api/org/gaa/requests/settings`, {
+        body: JSON.stringify(fields),
+        headers: {
+          "content-type": "application/json",
+          host: "ops.barrels.gd",
+          origin,
+        },
+        method: "POST",
+      }),
+      { params: Promise.resolve({ org: "gaa" }) }
+    );
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ kind: "out-of-date" });
+    expect(orgRequest).not.toHaveBeenCalled();
   });
 
   it("opens a form only when somebody reads its requests", async () => {

@@ -7,7 +7,7 @@ import type { LeaveDecision } from "@/lib/hr-leave-approvals";
 import { decideLeave, loadLeaveApprovals } from "@/lib/hr-leave-approvals";
 import { canDecline } from "@/lib/leave-approval-shared";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot decide leave in this organisation.";
@@ -30,7 +30,13 @@ export async function decideLeaveAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const session = await requireSession(`/${orgSlug}/leave/approvals`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/leave/approvals`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return error(NO_ACCESS);

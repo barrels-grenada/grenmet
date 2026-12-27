@@ -42,6 +42,8 @@ vi.mock("next/headers", () => ({
   headers: async () => requestHeaders.current,
 }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ refresh: vi.fn() }),
   redirect: vi.fn(() => {
     throw new Error("redirect");
   }),

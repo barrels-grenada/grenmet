@@ -1,6 +1,7 @@
 "use client";
 
 import { downloadBlob, PdfPreview } from "@/components/document/pdf-preview";
+import { accountHeaders } from "@/lib/api";
 import { pdfFilename } from "@/lib/pdf-filename";
 import { hrApiErrorMessage } from "./api-error";
 
@@ -37,9 +38,10 @@ export async function fetchHrPdf({
     {
       method: signedDocumentId ? "GET" : "POST",
       body: signedDocumentId ? undefined : payload,
-      headers: signedDocumentId
-        ? undefined
-        : { "Content-Type": "application/json" },
+      headers: {
+        ...(signedDocumentId ? {} : { "Content-Type": "application/json" }),
+        ...accountHeaders(),
+      },
       credentials: "same-origin",
       cache: "no-store",
       signal,

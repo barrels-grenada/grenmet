@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { nameAccountOfTab } from "@/lib/api";
 import { hrApiErrorMessage } from "./api-error";
-import { downloadHrPdf, HrPdfPreview } from "./hr-pdf-preview";
+import { downloadHrPdf, fetchHrPdf, HrPdfPreview } from "./hr-pdf-preview";
 
 const report = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError: report }));
@@ -249,4 +250,20 @@ it("loads the immutable signed PDF after submission without a click", async () =
     "/api/v1/hr/signed-documents/signed-1/pdf"
   );
   expect(request.mock.calls[0]?.[1]?.method).toBe("GET");
+});
+
+it.each([
+  ["a preview", null],
+  ["a signed document", "signed-1"],
+])("names the account of the tab when it asks for %s", async (_what, id) => {
+  request.mockImplementation(() => Promise.resolve(pdfResponse()));
+  nameAccountOfTab("account-ann");
+  await fetchHrPdf({
+    payload: "{}",
+    previewPath: "/api/v1/hr/absentee-reports/preview-pdf",
+    signedDocumentId: id,
+  });
+  expect(request.mock.lastCall?.[1]?.headers).toMatchObject({
+    "x-page-account": "account-ann",
+  });
 });

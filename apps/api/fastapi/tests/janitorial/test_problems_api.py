@@ -408,6 +408,7 @@ async def test_a_report_says_who_has_it_since_when_and_how_it_ended(
     assert listed[0]["handledBy"] == "Sam Supervisor"
     assert waiting["status"] == "open"
     assert waiting["handledBy"] == "Sam Supervisor"
+    assert "handledByMe" not in waiting
     assert waiting["handledSince"] == taken.json()["handledSince"]
     assert done.status_code == 200, done.text
     assert late.status_code == 409
@@ -415,6 +416,42 @@ async def test_a_report_says_who_has_it_since_when_and_how_it_ended(
     assert sorted_["handledBy"] == "Sam Supervisor"
     assert sorted_["resolvedBy"] == "Sam Supervisor"
     assert waiting["resolvedBy"] is None
+
+
+async def test_supervisors_with_the_same_name_see_their_own_handling_state(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    _, tower = await _two_reports(api, ids)
+    first_email = "supervisor-one@example.com"
+    second_email = "supervisor-two@example.com"
+    first = accounts.add(first_email, "Sam", "Supervisor")
+    second = accounts.add(second_email, "Sam", "Supervisor")
+    async with api(*MANAGER) as client:
+        for email in (first_email, second_email):
+            grant = await client.post(
+                f"{BASE}/grants", json={"email": email, "buildingIds": [2]}
+            )
+            assert grant.status_code < 300, grant.text
+
+    async with api(*SUPERVISOR, user_id=first.id) as client:
+        taken = await client.post(f"{BASE}/problems/{tower}/acknowledge")
+        assert taken.status_code == 200, taken.text
+        assert taken.json()["handledBy"] == "Sam Supervisor"
+        assert taken.json()["handledByMe"] is True
+
+    async with api(*SUPERVISOR, user_id=second.id) as client:
+        other = (await client.get(f"{BASE}/problems")).json()[0]
+        assert other["handledBy"] == "Sam Supervisor"
+        assert other["handledByMe"] is False
+        takeover = await client.post(f"{BASE}/problems/{tower}/acknowledge")
+        assert takeover.status_code == 200, takeover.text
+        assert takeover.json()["handledByMe"] is True
+
+    async with api(*SUPERVISOR, user_id=first.id) as client:
+        former = (await client.get(f"{BASE}/problems")).json()[0]
+        assert former["handledBy"] == "Sam Supervisor"
+        assert former["handledByMe"] is False
 
 
 async def test_a_report_sent_late_needs_the_cleaners_own_shift(

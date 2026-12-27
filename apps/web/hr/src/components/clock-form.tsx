@@ -6,6 +6,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import type { ClockState } from "@/app/[orgSlug]/me/clock/actions";
 import { clockAction } from "@/app/[orgSlug]/me/clock/actions";
+import { AccountForm } from "@/components/account-form";
 
 const IDLE: ClockState = { status: "idle", message: "" };
 
@@ -107,7 +108,7 @@ export function ClockForm({
     IDLE
   );
   return (
-    <form action={action} className="max-w-md space-y-4">
+    <AccountForm action={action} className="max-w-md space-y-4" state={state}>
       <input
         name="idempotency_key"
         type="hidden"
@@ -148,6 +149,6 @@ export function ClockForm({
       {state.status === "done" && state.result ? (
         <Outcome result={state.result} />
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

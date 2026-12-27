@@ -13,11 +13,14 @@ import type {
 import {
   capInsertTargets,
   emptyProduct,
+  emptyRainChances,
+  forecastSchedule,
   grenadaDate,
   isBulletin,
   isComposedForecastField,
   isForecastKind,
   isMarineKind,
+  isRainChanceNotGiven,
   localDateTime,
   MARINE_FORECAST_AREA,
   PRODUCT_KINDS,
@@ -46,7 +49,7 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { format, isValid, parseISO } from "date-fns";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   loadProductHistoryAction,
   loadProductsAction,
@@ -58,6 +61,9 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
+import { RainChanceDialog } from "@/components/wxproducts/rain-chance-dialog";
+import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
+import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import {
   ABOVE_GREEN_MESSAGE,
@@ -306,6 +312,55 @@ export function formatComputedValue(value: string, type?: string) {
   if (!(value && isValid(parsed))) return value;
   return format(parsed, type === "date" ? "d MMM yyyy" : "d MMM yyyy, HH:mm");
 }
+/** The hours a tab of the evening forecast covers, or null without a usable issue date. */
+function periodHours(issueDate: string, prefix: string) {
+  const covered = forecastSchedule("evening", issueDate)?.periods.find(
+    (item) => item.prefix === prefix
+  );
+  if (!covered) return null;
+  const hour = (value: string) => format(parseISO(value), "h a");
+  return {
+    // Tonight starts on the issue date, which the form shows already.
+    day: prefix ? format(parseISO(covered.date), "EEE d MMM") : "",
+    hours: `${hour(covered.validFrom)} to ${hour(covered.validTo)}`,
+  };
+}
+/** The IDs of the date and the hours that a tab shows, so it names none that is absent. */
+function periodDescription(id: string, issueDate: string, prefix: string) {
+  const covered = periodHours(issueDate, prefix);
+  if (!covered) return;
+  return covered.day ? `${id}-day ${id}-hours` : `${id}-hours`;
+}
+function PeriodTabLabel({
+  id,
+  issueDate,
+  label,
+  prefix,
+}: {
+  id: string;
+  issueDate: string;
+  label: string;
+  prefix: string;
+}) {
+  const covered = periodHours(issueDate, prefix);
+  return (
+    <span className="flex flex-col items-start text-left">
+      <span>
+        <span id={`${id}-name`}>{label}</span>
+        {covered?.day ? (
+          <span className="font-normal">
+            , <span id={`${id}-day`}>{covered.day}</span>
+          </span>
+        ) : null}
+      </span>
+      {covered ? (
+        <span className="text-xs font-normal" id={`${id}-hours`}>
+          {covered.hours}
+        </span>
+      ) : null}
+    </span>
+  );
+}
 function ForecastPeriodFields({
   evening,
   period,
@@ -318,7 +373,7 @@ function ForecastPeriodFields({
   if (!evening) return <div className="space-y-4">{children}</div>;
   return (
     <div
-      aria-labelledby={`evening-${period || "tonight"}-tab`}
+      aria-labelledby={`evening-${period || "tonight"}-tab-name`}
       className="space-y-4"
       id="evening-period-panel"
       role="tabpanel"
@@ -342,6 +397,8 @@ function ProductEditor({
   existingSystems,
   issuedProducts,
   lastIssued,
+  onRaising,
+  covered,
   refusals,
 }: {
   /** The newest products, for proposing the next bulletin number; null until loaded. */
@@ -357,6 +414,10 @@ function ProductEditor({
   onSaved: (product: StoredProduct) => void;
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
+  /** Whether the question about raising a warning is shown. Keep it the same function. */
+  onRaising: (shown: boolean) => void;
+  /** Hides all but the question about raising a warning, which is drawn elsewhere. */
+  covered: boolean;
   disabled: boolean;
   /** How often the desk was refused its products since it was opened. */
   refusals: number;
@@ -367,6 +428,7 @@ function ProductEditor({
     initial?.publishedRevision ?? null
   );
   const sessionUser = useSessionUser();
+  const client = useAccountClient();
   const [start] = useState(() =>
     withIssuer(
       kind,
@@ -384,6 +446,7 @@ function ProductEditor({
   const [baseline, setBaseline] = useState(start);
   const can = useEregisterCan();
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [rainChanceOpen, setRainChanceOpen] = useState(false);
   const [raiseOpen, setRaiseOpen] = useState(false);
   const canRaise = useCanRaiseToWarning();
   const [raisedKey, setRaisedKey] = useState("");
@@ -446,6 +509,7 @@ function ProductEditor({
     setPdfRequest(null);
     setPdfExpanded(false);
     setReviewed(false);
+    setRainChanceOpen(false);
   }, [refusals]);
   const [defaultValues, setDefaultValues] = useState(start);
   const [tideRows, setTideRows] = useState<Record<string, number>>(() =>
@@ -529,6 +593,7 @@ function ProductEditor({
       },
       expectedRevision,
       requestId: (previous?.requestId ?? 0) + 1,
+      user: sessionUser,
     }));
     if (open) setPdfExpanded(true);
   }
@@ -677,7 +742,10 @@ function ProductEditor({
         .flatMap((key) => {
           const from = sourceKey(key, fresh, last.values);
           const value = from === null ? undefined : last.values[from];
-          return value === undefined ? [] : [[key, value]];
+          // The gap belongs to that issue: this one asks again.
+          return value === undefined || isRainChanceNotGiven(key, value)
+            ? []
+            : [[key, value]];
         })
     );
     replaceValues({ ...fresh, ...carried });
@@ -741,20 +809,23 @@ function ProductEditor({
     action: "draft" | "publish" | "withdraw"
   ) {
     held.current += 1;
-    const result = await saveProductAction({
-      id,
-      expectedRevision: revision,
-      kind,
-      values,
-      guidance,
-      action,
-      changeSummary,
-      reviewed,
-    });
+    const result = await saveProductAction(
+      {
+        id,
+        expectedRevision: revision,
+        kind,
+        values,
+        guidance,
+        action,
+        changeSummary,
+        reviewed,
+      },
+      sessionUser
+    );
     if (!result.ok) {
       // FastAPI joins every problem of one refusal into a line each.
       failWithMessages(result.error.split("\n"));
-      return null;
+      return result;
     }
     setProblems([]);
     setRevision(result.product.revision);
@@ -782,7 +853,7 @@ function ProductEditor({
       withdraw: "Withdrawn from the public website.",
     } as const;
     setMessage(messageByAction[action]);
-    return result.product;
+    return result;
   }
   /** Save the alert as a green draft, then ask FastAPI for the CAP warning draft. */
   async function raiseToWarning(
@@ -793,13 +864,17 @@ function ProductEditor({
     { alertId: string } | { error: string; existingAlertId?: string }
   > {
     const saved = await save({ ...values, level: "Green" }, "draft");
-    if (!saved)
-      return { error: "Save the alert first: fix the problem shown." };
+    // Said in the question too: the desk behind it can be hidden.
+    if (!saved.ok)
+      return {
+        error: `The alert was not saved, so no warning was raised: ${saved.error.replaceAll("\n", " ")}`,
+      };
     try {
       const raised = await capCreateEscalation({
+        client,
         body: {
           product_id: id,
-          revision: saved.revision,
+          revision: saved.product.revision,
           awareness_level: level,
           override_reason: overrideReason ?? null,
         },
@@ -838,6 +913,7 @@ function ProductEditor({
   }
   function review(values: ProductValues) {
     held.current += 1;
+    setRainChanceOpen(false);
     setPreview(null);
     setReviewed(false);
     onBusy(true);
@@ -845,14 +921,17 @@ function ProductEditor({
     const asked = refused.current;
     startTransition(async () => {
       try {
-        const result = await previewProductAction({
-          id,
-          kind,
-          values,
-          guidance,
-          expectedRevision: revision,
-          changeSummary,
-        });
+        const result = await previewProductAction(
+          {
+            id,
+            kind,
+            values,
+            guidance,
+            expectedRevision: revision,
+            changeSummary,
+          },
+          sessionUser
+        );
         if (
           asked !== refused.current ||
           JSON.stringify(form.state.values) !== submitted
@@ -947,7 +1026,8 @@ function ProductEditor({
                       numberTyped.current = next !== "";
                     input.handleChange(next);
                   }}
-                  value={input.state.value}
+                  // An older record can lack the key; a control needs a value from the start.
+                  value={input.state.value ?? ""}
                 />
               )}
             </form.Field>
@@ -1014,7 +1094,11 @@ function ProductEditor({
         }
         return (
           // Editor, preview and archive side by side: always full width.
-          <div className="@container" data-content-width="wide">
+          <div
+            className="@container"
+            data-content-width="wide"
+            hidden={covered}
+          >
             <DeskLayout
               archive={archive}
               editor={
@@ -1037,17 +1121,28 @@ function ProductEditor({
                     >
                       <TabsList
                         aria-label="Evening forecast period"
-                        className="w-full max-w-full justify-start overflow-x-auto"
+                        className="h-auto! w-full flex-wrap justify-start"
                       >
                         {PERIOD_PREFIXES.map((prefix, index) => (
                           <TabsTrigger
                             aria-controls="evening-period-panel"
+                            aria-describedby={periodDescription(
+                              `evening-${prefix || "tonight"}-tab`,
+                              (values.issuedAt ?? "").slice(0, 10),
+                              prefix
+                            )}
+                            aria-labelledby={`evening-${prefix || "tonight"}-tab-name`}
                             disabled={pending || disabled}
                             id={`evening-${prefix || "tonight"}-tab`}
                             key={prefix}
                             value={prefix}
                           >
-                            {index ? `Day ${index}` : "Tonight"}
+                            <PeriodTabLabel
+                              id={`evening-${prefix || "tonight"}-tab`}
+                              issueDate={(values.issuedAt ?? "").slice(0, 10)}
+                              label={index ? `Day ${index}` : "Tonight"}
+                              prefix={prefix}
+                            />
                           </TabsTrigger>
                         ))}
                       </TabsList>
@@ -1058,6 +1153,30 @@ function ProductEditor({
                     dirty={dirty || changeSummary.trim() !== ""}
                     onDirty={onDirty}
                   />
+                  {preview ? (
+                    <RainChanceDialog
+                      empty={emptyRainChances(kind, preview).map(
+                        ({ date, key, label }) => ({
+                          key,
+                          label: date
+                            ? `${label}, ${format(parseISO(date), "EEE d MMM")}`
+                            : label,
+                        })
+                      )}
+                      onConfirm={(answers) => {
+                        // The form holds the answers too, so a failed publish keeps them.
+                        const complete = { ...preview, ...answers };
+                        setRainChanceOpen(false);
+                        replaceValues(complete);
+                        setPreview(complete);
+                        submit(complete, "publish");
+                      }}
+                      onOpenChange={setRainChanceOpen}
+                      // A value that arrives meanwhile needs a new preview first.
+                      open={rainChanceOpen && previewCurrent}
+                      pending={pending}
+                    />
+                  ) : null}
                   <ProductWithdrawDialog
                     onConfirm={() => {
                       setWithdrawOpen(false);
@@ -1502,10 +1621,12 @@ function ProductEditor({
                         </p>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        {isBulletin(kind) && canRaise ? (
+                        {isBulletin(kind) && (canRaise || raiseOpen) ? (
                           <>
                             <Button
-                              disabled={!can("wxproducts.products.draft")}
+                              disabled={
+                                !(canRaise && can("wxproducts.products.draft"))
+                              }
                               onClick={() => setRaiseOpen(true)}
                               type="button"
                               variant="outline"
@@ -1514,6 +1635,9 @@ function ProductEditor({
                             </Button>
                             {raiseOpen ? (
                               <RaiseToWarningDialog
+                                allowed={
+                                  canRaise && can("wxproducts.products.draft")
+                                }
                                 impact={values.impact}
                                 kind={kind}
                                 likelihood={values.likelihood}
@@ -1521,6 +1645,7 @@ function ProductEditor({
                                 onRaise={(level, overrideReason) =>
                                   raiseToWarning(values, level, overrideReason)
                                 }
+                                onShown={onRaising}
                                 open
                               />
                             ) : null}
@@ -1641,7 +1766,10 @@ function ProductEditor({
                         !can("wxproducts.products.publish")
                       }
                       onClick={() => {
-                        if (preview) submit(preview, "publish");
+                        if (!preview) return;
+                        if (emptyRainChances(kind, preview).length)
+                          setRainChanceOpen(true);
+                        else submit(preview, "publish");
                       }}
                       type="button"
                     >
@@ -1694,6 +1822,7 @@ function DirtyState({
 function matrixRefusal(error: unknown): string | null {
   if (typeof error !== "object" || error === null) return null;
   const { status, data } = error as { status?: number; data?: unknown };
+  if (status === PAGE_ACCOUNT_STATUS) return "another person is signed in now.";
   if (status !== 422 || typeof data !== "object" || data === null) return null;
   const { detail } = data as { detail?: unknown };
   return typeof detail === "string" ? detail : null;
@@ -1727,6 +1856,16 @@ export function ProductDesk({
   useEffect(() => {
     unsaved.current = dirty;
   }, [dirty]);
+  // The question about raising a warning saves the alert first, and the colour and the
+  // reason typed in it are in no record. When the products are refused while it is
+  // open, the desk behind it is hidden at once and cleared when the question closes.
+  const raising = useRef(false);
+  const coveredNow = useRef(false);
+  const [covered, setCovered] = useState(false);
+  const cover = useCallback((next: boolean) => {
+    coveredNow.current = next;
+    setCovered(next);
+  }, []);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1735,6 +1874,20 @@ export function ProductDesk({
   const [archivePage, setArchivePage] = useState(0);
   const deskKinds = kinds.includes(kind) ? kinds : [...kinds, kind];
   const hasAlertTabs = deskKinds.some((value) => !isForecastKind(value));
+  const clearEditor = useCallback(() => {
+    if (unsaved.current) return;
+    setSelected(null);
+    setEditorKey((key) => key + 1);
+  }, []);
+  const onRaising = useCallback(
+    (shown: boolean) => {
+      raising.current = shown;
+      if (shown || !coveredNow.current) return;
+      cover(false);
+      clearEditor();
+    },
+    [clearEditor, cover]
+  );
   useEffect(() => {
     if (reload < 0) return;
     let active = true;
@@ -1744,6 +1897,7 @@ export function ProductDesk({
       .then((result) => {
         if (!active) return;
         if (result.ok) {
+          cover(false);
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
         } else if (result.refused) {
@@ -1753,10 +1907,8 @@ export function ProductDesk({
           setProducts([]);
           setNewest(null);
           setRefusals((count) => count + 1);
-          if (!unsaved.current) {
-            setSelected(null);
-            setEditorKey((key) => key + 1);
-          }
+          if (raising.current && !unsaved.current) cover(true);
+          else clearEditor();
           setLoadError(result.error);
         } else {
           // Any other failure keeps what was read, with the warning.
@@ -1773,7 +1925,7 @@ export function ProductDesk({
     return () => {
       active = false;
     };
-  }, [archivePage, reload]);
+  }, [archivePage, clearEditor, cover, reload]);
   function leave(action: () => void) {
     if (saving) return;
     if (dirty) setDiscard(() => action);
@@ -1792,6 +1944,7 @@ export function ProductDesk({
         }}
         open={discard !== null}
       />
+      {covered ? <p className="text-destructive text-sm">{loadError}</p> : null}
       <ProductEditor
         archive={
           <ProductList
@@ -1860,6 +2013,7 @@ export function ProductDesk({
             </Tabs>
           ) : null
         }
+        covered={covered}
         disabled={loading}
         existingSystems={[
           ...new Map(
@@ -1876,6 +2030,7 @@ export function ProductDesk({
         lastIssued={lastIssuedForecast(newest ?? [], kind)}
         onBusy={setSaving}
         onDirty={setDirty}
+        onRaising={onRaising}
         onSaved={() => {
           // Out of date until the reload answers, and unknown if it fails.
           setNewest(null);

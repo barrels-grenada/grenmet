@@ -78,6 +78,13 @@ export const FRONT_DOOR_APPS = {
     label: "Bus",
     listed: false,
   },
+  carpark: {
+    colour: "bg-info text-info-foreground",
+    continueAs: true,
+    icon: Sparkles,
+    label: "Barrels Parking",
+    listed: false,
+  },
   ticketing: {
     colour: "bg-success text-success-foreground",
     continueAs: false,
@@ -98,6 +105,20 @@ export function frontDoorKey(requested: string | null): FrontDoorKey | null {
   if (!needle) return null;
   const key = RETIRED_KEYS[needle] ?? needle;
   return Object.hasOwn(FRONT_DOOR_APPS, key) ? (key as FrontDoorKey) : null;
+}
+
+/**
+ * An everyday phone app asks "Continue as <name>" before it opens, so a shared
+ * phone never opens it as the last account by accident (#3755).
+ */
+export function asksContinueAs(request: {
+  app: string;
+  codeChallenge?: string;
+}): boolean {
+  const key = frontDoorKey(request.app);
+  return Boolean(
+    key && FRONT_DOOR_APPS[key].continueAs && request.codeChallenge
+  );
 }
 
 function Tile({

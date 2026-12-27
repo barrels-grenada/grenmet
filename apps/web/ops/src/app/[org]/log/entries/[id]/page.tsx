@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
+import { WriterField, WriterProvider } from "@/components/writer";
 import { loadLogEntry } from "@/lib/actions";
 import { HANDOVER_CONFLICTS } from "@/lib/handover";
 import { menuFor } from "@/lib/menu";
@@ -92,75 +93,79 @@ export default async function LogEntryPage({
           {entry.edited_at ? `, edited ${when(entry.edited_at)}` : ""}
         </p>
       </section>
-      <form
-        action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/follow-up`}
-        className="bg-card flex flex-wrap items-center gap-3 rounded-md border p-4"
-        method="post"
-      >
-        <p className="text-sm">
-          {isOpenItem
-            ? "Open item: it is on every shift handover until it is closed."
-            : "Not an open item."}
-          {entry.follow_up_closed_at
-            ? ` Closed ${when(entry.follow_up_closed_at)}.`
-            : ""}
-        </p>
-        <input
-          name="change"
-          type="hidden"
-          value={isOpenItem ? "close" : "open"}
-        />
-        <input name="version" type="hidden" value={entry.updated_at} />
-        <button
-          className="hover:bg-muted min-h-11 rounded-md border px-3 text-sm font-medium"
-          type="submit"
+      <WriterProvider id={session.userId}>
+        <form
+          action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/follow-up`}
+          className="bg-card flex flex-wrap items-center gap-3 rounded-md border p-4"
+          method="post"
         >
-          {isOpenItem ? "Close open item" : "Mark as open item"}
-        </button>
-      </form>
-      <section aria-label="Updates" className="bg-card rounded-md border p-4">
-        <h2 className="mb-2 font-semibold">Updates</h2>
-        {entry.comments.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No updates yet.</p>
-        ) : (
-          <ol className="space-y-1 text-sm">
-            {entry.comments.map((c) => (
-              <li className="flex gap-3" key={c.id}>
-                <span className="text-muted-foreground tabular-nums">
-                  {when(c.created_at)}
-                </span>
-                <span className="whitespace-pre-wrap">
-                  {c.text}
-                  {c.author_name ? ` (${c.author_name})` : ""}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-      <form
-        action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/comment`}
-        className="bg-card space-y-2 rounded-md border p-4"
-        method="post"
-      >
-        <h2 className="font-semibold">Add an update</h2>
-        <label className="block text-sm">
-          Update
-          <textarea
-            className="bg-background w-full rounded-md border px-2 py-1.5 text-sm"
-            maxLength={5000}
-            name="text"
-            required
-            rows={3}
+          <WriterField />
+          <p className="text-sm">
+            {isOpenItem
+              ? "Open item: it is on every shift handover until it is closed."
+              : "Not an open item."}
+            {entry.follow_up_closed_at
+              ? ` Closed ${when(entry.follow_up_closed_at)}.`
+              : ""}
+          </p>
+          <input
+            name="change"
+            type="hidden"
+            value={isOpenItem ? "close" : "open"}
           />
-        </label>
-        <button
-          className="bg-primary text-primary-foreground min-h-11 rounded-md px-3 text-sm font-medium"
-          type="submit"
+          <input name="version" type="hidden" value={entry.updated_at} />
+          <button
+            className="hover:bg-muted min-h-11 rounded-md border px-3 text-sm font-medium"
+            type="submit"
+          >
+            {isOpenItem ? "Close open item" : "Mark as open item"}
+          </button>
+        </form>
+        <section aria-label="Updates" className="bg-card rounded-md border p-4">
+          <h2 className="mb-2 font-semibold">Updates</h2>
+          {entry.comments.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No updates yet.</p>
+          ) : (
+            <ol className="space-y-1 text-sm">
+              {entry.comments.map((c) => (
+                <li className="flex gap-3" key={c.id}>
+                  <span className="text-muted-foreground tabular-nums">
+                    {when(c.created_at)}
+                  </span>
+                  <span className="whitespace-pre-wrap">
+                    {c.text}
+                    {c.author_name ? ` (${c.author_name})` : ""}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+        <form
+          action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/comment`}
+          className="bg-card space-y-2 rounded-md border p-4"
+          method="post"
         >
-          Add update
-        </button>
-      </form>
+          <WriterField />
+          <h2 className="font-semibold">Add an update</h2>
+          <label className="block text-sm">
+            Update
+            <textarea
+              className="bg-background w-full rounded-md border px-2 py-1.5 text-sm"
+              maxLength={5000}
+              name="text"
+              required
+              rows={3}
+            />
+          </label>
+          <button
+            className="bg-primary text-primary-foreground min-h-11 rounded-md px-3 text-sm font-medium"
+            type="submit"
+          >
+            Add update
+          </button>
+        </form>
+      </WriterProvider>
     </Shell>
   );
 }

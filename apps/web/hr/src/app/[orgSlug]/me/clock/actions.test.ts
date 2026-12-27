@@ -4,9 +4,15 @@ import { clockAtSite } from "@/lib/hr-clock";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { clockAction } from "./actions";
 
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => new Headers({ "next-action": "abc" })),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -19,6 +25,7 @@ const KEY = "clock-11111111-1111-4111-8111-111111111111";
 
 function form(values: Record<string, string>) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   for (const [key, value] of Object.entries(values)) {
     data.set(key, value);
   }
@@ -208,5 +215,26 @@ describe("clockAction", () => {
     expect(sent).not.toBe(KEY);
     expect(late.nextKey).toBe(sent);
     expect(late.keyHeldAt).toBeGreaterThan(Date.now() - 5000);
+  });
+});
+
+describe("clockAction for another account's page", () => {
+  it("clocks nobody and hands the same key back", async () => {
+    const data = new FormData();
+    data.set("page_account", "somebody-else");
+    data.set("code", "clock-code-1");
+    data.set("idempotency_key", "clock-aaaaaaaa");
+    data.set("key_held_at", "1700000000000");
+    const state = await clockAction(
+      "gaa",
+      { message: "", status: "idle" },
+      data
+    );
+    expect(state).toMatchObject({
+      keyHeldAt: 1_700_000_000_000,
+      nextKey: "clock-aaaaaaaa",
+      status: "error",
+    });
+    expect(clockAtSite).not.toHaveBeenCalled();
   });
 });

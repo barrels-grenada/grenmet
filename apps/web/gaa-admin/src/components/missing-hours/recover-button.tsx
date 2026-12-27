@@ -6,6 +6,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useEregisterCan } from "@/components/wxproducts/eregister-access";
+import { useAccountClient } from "@/lib/page-account-client";
 
 interface Notice {
   kind: "ok" | "info" | "error";
@@ -39,6 +40,7 @@ export function failureText(status: number | undefined): string {
 export function RecoverButton({ hour }: { hour: string }) {
   const can = useEregisterCan();
   const router = useRouter();
+  const client = useAccountClient();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -50,6 +52,7 @@ export function RecoverButton({ hour }: { hour: string }) {
     try {
       const result = await eregisterRecoverMissingHour({
         body: { hour, station_id: "78958" },
+        client,
         throwOnError: false,
       });
       if (result.data) {

@@ -1,5 +1,6 @@
 "use server";
 
+import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import { sessionLoginResponseSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
@@ -7,6 +8,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { clearCodeBrowser, readCodeBrowser } from "@/lib/code-link-cookies";
 import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
+import { returnForAccount } from "@/lib/return-for-account";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
 
@@ -47,9 +49,9 @@ export async function linkSignInAction(formData: FormData): Promise<never> {
   if (!token) redirect("/code/link?error=invalid");
   const { nonce, returnTo } = await readCodeBrowser();
 
-  let accessToken: string | null = null;
+  let session: SessionLoginResponse;
   try {
-    const session = await authApiFetch(
+    session = await authApiFetch(
       getAuthConfig(),
       "/auth/email-code/link",
       sessionLoginResponseSchema,
@@ -64,13 +66,16 @@ export async function linkSignInAction(formData: FormData): Promise<never> {
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
     await clearCodeBrowser();
-    accessToken = session.access_token;
   } catch (error) {
     back(token, failureCode(error, totpCode !== ""));
   }
-  const destination = getSafeReturnTo(returnTo);
-  const upgrade = accessToken
-    ? await passkeyUpgradeDestination(accessToken, destination)
-    : null;
+  const destination = returnForAccount(
+    getSafeReturnTo(returnTo),
+    session.user.id
+  );
+  const upgrade = await passkeyUpgradeDestination(
+    session.access_token,
+    destination
+  );
   redirect(upgrade ?? destination ?? "/");
 }

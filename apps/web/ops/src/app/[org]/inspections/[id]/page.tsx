@@ -193,7 +193,8 @@ export default async function InspectionPage({
             {isWithheld(inspection, userId, may.persons) ? (
               <p>
                 This inspection is about the work of one person. Your role does
-                not show its place, notes and photos.
+                not show its place, notes and photos, except in faults that you
+                reported.
               </p>
             ) : null}
             {status === "finished" ? <Outcome inspection={inspection} /> : null}

@@ -79,10 +79,10 @@ function Finding({ finding }: { finding: FindingPublic }) {
           ? `. Work order ${finding.work_order_number}`
           : ""}
       </p>
-      {finding.repairer_unknown ? (
+      {finding.repairer_unknown && !finding.closed_by_repairer ? (
         <p>
-          It was marked as solved before the work was reported done, so nobody
-          knows who did the repair.
+          Work orders does not show this repair as done, so nobody knows who did
+          it.
         </p>
       ) : null}
       {finding.closed_by_repairer ? (

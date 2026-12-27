@@ -46,7 +46,7 @@ const ANYWAY = /^Start anyway/u;
 const GO_ON = /^Go on/u;
 const LATE = /^Late/u;
 const CLOSED_BY = /^Closed .* by Example Supervisor/u;
-const UNKNOWN = /nobody knows who did the repair/u;
+const UNKNOWN = /so nobody knows who did it/u;
 const SAME = /^The same person did the repair/u;
 const NO_PLACE = /Your role does not show its place/u;
 const NOT_SHOWN = /you sign without seeing them/u;
@@ -284,7 +284,8 @@ describe("a finished inspection", () => {
     await open({ repairer_unknown: true });
     expect(screen.getByText(UNKNOWN)).toBeVisible();
     cleanup();
-    await open({ closed_by_repairer: true });
+    await open({ closed_by_repairer: true, repairer_unknown: true });
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
     expect(screen.getByText(SAME)).toBeVisible();
   });
 

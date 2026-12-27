@@ -1,8 +1,9 @@
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     ConfigDict,
     EmailStr,
     Field,
@@ -698,12 +699,25 @@ class PasswordResetSignInResponse(BaseModel):
     session: SessionLoginResponse | None = None
 
 
+def _naive_utc(value: datetime) -> datetime:
+    """The naive UTC time of the column; a time without an offset is UTC already."""
+    if value.tzinfo is None:
+        return value
+    try:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    except OverflowError as exc:
+        raise ValueError("The date is out of range") from exc
+
+
+RoleEnd = Annotated[UtcDateTime, AfterValidator(_naive_utc)]
+
+
 class UserRoleAssignmentBase(BaseModel):
     user_id: uuid.UUID
     role_id: uuid.UUID
     scope: RoleAssignmentScope = RoleAssignmentScope.SELF
     department_id: str | None = None
-    effective_to: UtcDateTime | None = None
+    effective_to: RoleEnd | None = None
 
 
 class UserRoleAssignmentCreate(UserRoleAssignmentBase):
@@ -713,7 +727,7 @@ class UserRoleAssignmentCreate(UserRoleAssignmentBase):
 class UserRoleAssignmentUpdate(BaseModel):
     scope: RoleAssignmentScope | None = None
     department_id: str | None = None
-    effective_to: UtcDateTime | None = None
+    effective_to: RoleEnd | None = None
 
 
 class UserRoleAssignmentPublic(UserRoleAssignmentBase):

@@ -139,6 +139,62 @@ describe("SignInForm (password)", () => {
   });
 });
 
+describe("what the sign-in forms send about asking who is signing in", () => {
+  beforeEach(() => {
+    setState({});
+    formAction.mockClear();
+  });
+
+  async function sent(container: HTMLElement) {
+    const form = container.querySelector("form") as HTMLFormElement;
+    await act(async () => fireEvent.submit(form));
+    expect(formAction).toHaveBeenCalledTimes(1);
+    return formAction.mock.calls[0]?.[0] as FormData;
+  }
+
+  it.each([
+    [true, undefined],
+    [true, "mfa"],
+    [false, undefined],
+  ])("the password form, asking %s, at step %s", async (ask, next) => {
+    setState({ email: "ann@example.com", ...(next ? { next } : {}) });
+    const { container } = render(
+      <SignInForm
+        appName={null}
+        askWhenSignedIn={ask}
+        codeHref={null}
+        returnTo={null}
+      />
+    );
+    const data = await sent(container);
+    expect(data.get("ask_when_signed_in")).toBe(ask ? "1" : "");
+    expect(data.get("email")).toBe("ann@example.com");
+  });
+
+  it.each([
+    [true, "email"],
+    [true, "code"],
+    [true, "mfa"],
+    [false, "email"],
+  ])("the email code form, asking %s, at step %s", async (ask, step) => {
+    setState({ email: "ann@example.com", step });
+    const { container } = render(
+      <EmailCodeForm askWhenSignedIn={ask} returnTo={null} />
+    );
+    const data = await sent(container);
+    expect(data.get("ask_when_signed_in")).toBe(ask ? "1" : "");
+    expect(data.get("email")).toBe("ann@example.com");
+  });
+
+  it("a request for a new code", () => {
+    setState({ email: "ann@example.com", step: "code" });
+    render(<EmailCodeForm askWhenSignedIn returnTo={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    const data = formAction.mock.calls[0]?.[0] as FormData;
+    expect(data.get("ask_when_signed_in")).toBe("1");
+  });
+});
+
 describe("ForgotPasswordForm", () => {
   it("says to check your email once the reset link is sent", () => {
     setState({ email: "jane@example.com", error: null, success: true });

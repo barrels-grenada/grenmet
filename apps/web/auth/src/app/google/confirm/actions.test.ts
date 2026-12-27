@@ -16,6 +16,7 @@ vi.mock("@/lib/modern-auth", () => ({
     access_token: "access-token",
     session_expires_at: "2030-01-01T00:00:00Z",
     session_token: "session-token",
+    user: { id: "ann" },
   }),
 }));
 vi.mock("@/lib/session", () => ({
@@ -64,12 +65,12 @@ describe("completeGoogle (the code step after Google)", () => {
     expect(await outcome()).toBe("redirect:/passkeys/new?x=1");
     expect(passkeyUpgradeDestination).toHaveBeenCalledWith(
       "access-token",
-      "/continue?app=docs"
+      "/continue?app=docs&account=ann"
     );
   });
 
   it("goes straight to the return address when no offer is due", async () => {
-    expect(await outcome()).toBe("redirect:/continue?app=docs");
+    expect(await outcome()).toBe("redirect:/continue?app=docs&account=ann");
   });
 
   it("ignores a bare google_challenge planted by a sibling subdomain (#3133)", async () => {

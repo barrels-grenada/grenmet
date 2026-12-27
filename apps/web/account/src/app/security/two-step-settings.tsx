@@ -16,6 +16,7 @@ import {
   labelClass,
   primaryButtonClass,
 } from "@/components/form-styles";
+import { usePageAccount } from "@/components/page-account";
 import { SettingsRow, StatusBadge } from "@/components/settings-rows";
 import { reportError } from "@/lib/report-error";
 import type { GuardedResult } from "@/lib/security-types";
@@ -76,6 +77,7 @@ function SetupDialog({
   setStep: (step: SetupStep) => void;
   step: SetupStep | null;
 }) {
+  const account = usePageAccount();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -105,6 +107,7 @@ function SetupDialog({
         {step?.kind === "scan" && (
           <form
             className="space-y-5"
+            method="post"
             onSubmit={(event) => {
               event.preventDefault();
               const code = readForm(event.currentTarget, "code");
@@ -113,9 +116,14 @@ function SetupDialog({
                 : undefined;
               // run catches activation errors and shows the message below.
               void run(async () => {
-                const result = await activateMfa(code, emailCode);
-                onEnabled(result.recovery_codes.length);
-                setStep({ kind: "done", codes: result.recovery_codes });
+                const result = await activateMfa(code, emailCode, account);
+                if (result.status !== "ok") {
+                  setError(result.message);
+                  return;
+                }
+                const codes = result.value.recovery_codes;
+                onEnabled(codes.length);
+                setStep({ kind: "done", codes });
               }, "That code was not accepted. Try the current code from your app. After five wrong codes, set up two-step verification again.");
             }}
           >
@@ -248,6 +256,7 @@ function ConfirmDialog({
             {gate}
             <form
               className="space-y-5"
+              method="post"
               onSubmit={async (event) => {
                 event.preventDefault();
                 await onConfirm();
@@ -296,13 +305,14 @@ function LostAuthenticatorForm({
   onBusy: (busy: boolean) => void;
   onDone: () => void;
 }) {
+  const account = usePageAccount();
   const [error, setError] = useState("");
   const [codeSent, setCodeSent] = useState(false);
 
   async function sendCode() {
     setError("");
     try {
-      const result = await sendDisableCodeAction();
+      const result = await sendDisableCodeAction(account);
       setCodeSent(result.codeSent);
       if (result.error) setError(result.error);
     } catch (error) {
@@ -314,17 +324,21 @@ function LostAuthenticatorForm({
   return (
     <form
       className="space-y-5"
+      method="post"
       onSubmit={async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
         onBusy(true);
         setError("");
         try {
-          const result = await disableMfaWithRecoveryCode({
-            password: hasPassword ? readForm(form, "password") : undefined,
-            emailCode: hasPassword ? undefined : readForm(form, "email_code"),
-            recoveryCode: readForm(form, "recovery_code"),
-          });
+          const result = await disableMfaWithRecoveryCode(
+            {
+              password: hasPassword ? readForm(form, "password") : undefined,
+              emailCode: hasPassword ? undefined : readForm(form, "email_code"),
+              recoveryCode: readForm(form, "recovery_code"),
+            },
+            account
+          );
           if (result.status === "ok") onDone();
           else setError(result.message);
         } catch (error) {
@@ -430,6 +444,7 @@ export function TwoStepSettings({
   storageReady?: boolean;
   privileged?: boolean;
 }) {
+  const account = usePageAccount();
   const [enabled, setEnabled] = useState(initiallyEnabled);
   const [remaining, setRemaining] = useState(recoveryCodesRemaining);
   const [setup, setSetup] = useState<SetupStep | null>(null);
@@ -490,6 +505,8 @@ export function TwoStepSettings({
       task,
       (result, late) => {
         if (result.status === "ok") onOk(result.value, late);
+        // Refused before the API was asked: there is no doubt about the codes.
+        else if (result.unchanged) setChangeError(result.message);
         else fail(result.message);
       },
       (error) => {
@@ -536,7 +553,7 @@ export function TwoStepSettings({
               onClick={async () => {
                 setStartError(null);
                 await run(
-                  beginMfa,
+                  () => beginMfa(account),
                   (result) => {
                     if (result.status === "ok") {
                       setSetup({
@@ -695,7 +712,7 @@ export function TwoStepSettings({
         locked={locked}
         onConfirm={() =>
           change(
-            replaceRecoveryCodes,
+            () => replaceRecoveryCodes(account),
             (result, late) => {
               // Closed meanwhile: never open by itself, the page offers the codes.
               setNewCodes(late ? [] : result.codes);
@@ -746,7 +763,11 @@ export function TwoStepSettings({
         locked={locked}
         onConfirm={() =>
           // Any failure can be a lost answer: only a success clears this.
-          change(disableMfa, turnedOff, () => setOffUnsure(true))
+          change(
+            () => disableMfa(account),
+            turnedOff,
+            () => setOffUnsure(true)
+          )
         }
         onOpenChange={(open) => showDialog(open ? "disable" : null)}
         open={dialog === "disable"}

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const RE_UNABLE_TO_REACH = /unable to reach/iu;
 const RE_REQUIRED = /required/iu;
@@ -34,6 +34,8 @@ import {
   signOutThisDeviceAction,
 } from "@/app/actions";
 import {
+  sessionUnknown,
+  signedInAs,
   signInAwaitingApproval,
   signInBadCredentials,
   signInMalformedResponse,
@@ -41,10 +43,17 @@ import {
   signInServiceDown,
   signInSuccess,
   signOutAllFailure,
-  signOutAllSuccess,
-  signOutSuccess,
+  signOutDown,
+  watchSignOut,
 } from "./handlers";
 import { server } from "./msw-server";
+
+const TO_HOME = /^redirect:\/$/u;
+const TO_THE_QUESTION = /^redirect:\/\?ask=1$/u;
+const TO_PLAIN_SIGNED_OUT = /^redirect:\/signed-out$/u;
+
+const JANE = "00000000-0000-4000-8000-000000000002";
+const OTHER = "00000000-0000-4000-8000-000000000009";
 
 function makeFormData(fields: Record<string, string>): FormData {
   const fd = new FormData();
@@ -66,6 +75,21 @@ describe("signInAction", () => {
     );
     expect(mockCookiesSet).toHaveBeenCalledOnce();
     expect(mockRedirect).toHaveBeenCalledWith("/");
+  });
+
+  it("returns to a hand-off with the id of the account that signed in", async () => {
+    server.use(signInSuccess);
+    await signInAction(
+      { email: "", error: null, next: null },
+      makeFormData({
+        email: "jane@example.com",
+        password: "secret",
+        returnTo: "/continue?app=salesbus",
+      })
+    );
+    expect(mockRedirect).toHaveBeenCalledWith(
+      "/continue?app=salesbus&account=00000000-0000-4000-8000-000000000002"
+    );
   });
 
   it("redirects to returnTo when provided", async () => {
@@ -171,53 +195,165 @@ describe("signInAction", () => {
   });
 });
 
+function expectCookieCleared() {
+  expect(mockCookiesSet).toHaveBeenCalledOnce();
+  expect(mockCookiesSet).toHaveBeenCalledWith(
+    expect.any(String),
+    "",
+    expect.objectContaining({ maxAge: 0 })
+  );
+}
+
 describe("signOutAction", () => {
   beforeEach(() => {
-    mockRedirect.mockClear();
+    mockRedirect.mockReset();
+    mockRedirect.mockImplementation((url: string) => {
+      throw new Error(`redirect:${url}`);
+    });
     mockCookiesSet.mockClear();
+    mockCookiesGet.mockReturnValue({ value: "tok_test" });
+  });
+  afterEach(() => {
+    mockRedirect.mockReset();
+    mockCookiesGet.mockReset();
   });
 
-  it("clears the cookie and redirects", async () => {
-    server.use(signOutSuccess);
-    mockCookiesGet.mockReturnValueOnce({ value: "tok_test" });
-    await signOutAction(new FormData());
-    expect(mockCookiesSet).toHaveBeenCalledOnce();
-    expect(mockRedirect).toHaveBeenCalledWith("/");
+  it("ends every session of the account the form was drawn for", async () => {
+    const ended = watchSignOut();
+    server.use(signedInAs(JANE));
+    await expect(
+      signOutAction(makeFormData({ account: JANE }))
+    ).rejects.toThrow(TO_HOME);
+    expect(ended).toEqual(["all"]);
+    expectCookieCleared();
   });
 
   it("lands on the everywhere page when the form asks for it", async () => {
-    server.use(signOutAllSuccess);
-    mockCookiesGet.mockReturnValueOnce({ value: "tok_test" });
-    await signOutAction(makeFormData({ returnTo: "/signed-out?all=1" }));
-    expect(mockRedirect).toHaveBeenCalledWith("/signed-out?all=1");
+    const ended = watchSignOut();
+    server.use(signedInAs(JANE));
+    await expect(
+      signOutAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow("redirect:/signed-out?all=1");
+    expect(ended).toEqual(["all"]);
+  });
+
+  it("ends nothing when another account is signed in now", async () => {
+    const ended = watchSignOut();
+    server.use(signedInAs(OTHER));
+    await expect(
+      signOutAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow(TO_THE_QUESTION);
+    expect(ended).toEqual([]);
+    expect(mockCookiesSet).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["no account", {}],
+    ["an empty account", { account: "" }],
+  ])(
+    "ends this browser's session only for a form with %s",
+    async (_, field) => {
+      const ended = watchSignOut();
+      server.use(signedInAs(JANE));
+      await expect(
+        signOutAction(makeFormData({ ...field, returnTo: "/signed-out?all=1" }))
+      ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
+      expect(ended).toEqual(["one"]);
+      expectCookieCleared();
+    }
+  );
+
+  it("ends only this browser's session when the auth service can't say who is signed in", async () => {
+    const ended = watchSignOut();
+    server.use(sessionUnknown(503));
+    await expect(
+      signOutAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
+    expect(ended).toEqual(["one"]);
+    expectCookieCleared();
+  });
+
+  it("still clears the cookie of a session that has ended", async () => {
+    const ended = watchSignOut();
+    server.use(sessionUnknown(401));
+    await expect(
+      signOutAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
+    expect(ended).toEqual([]);
+    expectCookieCleared();
   });
 
   it("does not claim every session ended when the API call fails", async () => {
-    server.use(signOutAllFailure);
-    mockCookiesGet.mockReturnValueOnce({ value: "tok_test" });
-    await signOutAction(makeFormData({ returnTo: "/signed-out?all=1" }));
-    expect(mockCookiesSet).toHaveBeenCalledOnce();
-    expect(mockRedirect).toHaveBeenCalledWith("/signed-out");
+    server.use(signedInAs(JANE), signOutAllFailure);
+    await expect(
+      signOutAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
+    expectCookieCleared();
   });
 
   it("does not claim every session ended when there is no session cookie", async () => {
-    mockCookiesGet.mockReturnValueOnce(undefined);
-    await signOutAction(makeFormData({ returnTo: "/signed-out?all=1" }));
-    expect(mockRedirect).toHaveBeenCalledWith("/signed-out");
+    const ended = watchSignOut();
+    mockCookiesGet.mockReturnValue(undefined);
+    await expect(
+      signOutAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
+    expect(ended).toEqual([]);
   });
 });
 
 describe("signOutThisDeviceAction", () => {
   beforeEach(() => {
-    mockRedirect.mockClear();
+    mockRedirect.mockReset();
+    mockRedirect.mockImplementation((url: string) => {
+      throw new Error(`redirect:${url}`);
+    });
     mockCookiesSet.mockClear();
+    mockCookiesGet.mockReturnValue({ value: "tok_test" });
+  });
+  afterEach(() => {
+    mockRedirect.mockReset();
+    mockCookiesGet.mockReset();
   });
 
   it("lands on its own page, never the everywhere one", async () => {
-    server.use(signOutSuccess);
-    mockCookiesGet.mockReturnValueOnce({ value: "tok_test" });
-    await signOutThisDeviceAction();
-    expect(mockCookiesSet).toHaveBeenCalledOnce();
-    expect(mockRedirect).toHaveBeenCalledWith("/signed-out?done=phone");
+    const ended = watchSignOut();
+    server.use(signedInAs(JANE));
+    await expect(
+      signOutThisDeviceAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow("redirect:/signed-out?done=phone");
+    expect(ended).toEqual(["one"]);
+    expectCookieCleared();
+  });
+
+  it("ends nothing when another account is signed in now", async () => {
+    const ended = watchSignOut();
+    server.use(signedInAs(OTHER));
+    await expect(
+      signOutThisDeviceAction(makeFormData({ account: JANE }))
+    ).rejects.toThrow(TO_THE_QUESTION);
+    expect(ended).toEqual([]);
+    expect(mockCookiesSet).not.toHaveBeenCalled();
+  });
+
+  it("is not blocked when the auth service is down", async () => {
+    server.use(sessionUnknown(503), signOutDown);
+    await expect(
+      signOutThisDeviceAction(makeFormData({ account: JANE }))
+    ).rejects.toThrow("redirect:/signed-out?done=phone");
+    expectCookieCleared();
   });
 });

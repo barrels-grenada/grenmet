@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmItsYouAction } from "@/app/delete-account/actions";
+import { ANN, onAnnsPage } from "@/test/on-page";
 import { changeAccountPassword } from "../actions";
 import { ChangePasswordForm } from "./change-password-form";
 
@@ -27,12 +28,18 @@ describe("ChangePasswordForm", () => {
       status: "ok",
       value: {},
     } as never);
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+    expect(
+      screen.getByLabelText("New password").closest("form")
+    ).toHaveAttribute("method", "post");
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() =>
-      expect(changeAccountPassword).toHaveBeenCalledWith("new-password-4567")
+      expect(changeAccountPassword).toHaveBeenCalledWith(
+        "new-password-4567",
+        ANN
+      )
     );
     expect(await screen.findByRole("status")).toHaveTextContent(
       "You're still signed in here"
@@ -47,7 +54,7 @@ describe("ChangePasswordForm", () => {
       .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
       .mockResolvedValueOnce({ status: "ok", value: {} } as never);
     vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 
@@ -58,7 +65,10 @@ describe("ChangePasswordForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
 
     await waitFor(() => expect(changeAccountPassword).toHaveBeenCalledTimes(2));
-    expect(changeAccountPassword).toHaveBeenLastCalledWith("new-password-4567");
+    expect(changeAccountPassword).toHaveBeenLastCalledWith(
+      "new-password-4567",
+      ANN
+    );
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Password changed"
     );
@@ -69,7 +79,7 @@ describe("ChangePasswordForm", () => {
       .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
       .mockRejectedValueOnce(new Error("offline"));
     vi.mocked(confirmItsYouAction).mockResolvedValueOnce({ ok: true });
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 
@@ -94,7 +104,7 @@ describe("ChangePasswordForm", () => {
       .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
       .mockResolvedValueOnce({ status: "ok", value: {} } as never);
     vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await screen.findByRole("region", { name: "Confirm it's you" });
@@ -106,7 +116,8 @@ describe("ChangePasswordForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
     expect(await screen.findByText("Password changed")).toBeVisible();
     expect(changeAccountPassword).toHaveBeenLastCalledWith(
-      "another-password-89"
+      "another-password-89",
+      ANN
     );
   });
 
@@ -120,7 +131,7 @@ describe("ChangePasswordForm", () => {
         accept = resolve;
       })
     );
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await screen.findByRole("region", { name: "Confirm it's you" });
@@ -133,7 +144,10 @@ describe("ChangePasswordForm", () => {
     fill("New password", "half");
     accept({ ok: true });
     expect(await screen.findByText("Password changed")).toBeVisible();
-    expect(changeAccountPassword).toHaveBeenLastCalledWith("new-password-4567");
+    expect(changeAccountPassword).toHaveBeenLastCalledWith(
+      "new-password-4567",
+      ANN
+    );
   });
 
   it("unlocks the field when the confirmation is refused", async () => {
@@ -148,7 +162,7 @@ describe("ChangePasswordForm", () => {
         refuse = resolve;
       })
     );
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await screen.findByRole("region", { name: "Confirm it's you" });
@@ -170,7 +184,7 @@ describe("ChangePasswordForm", () => {
       status: "confirm",
       message: "Confirm first.",
     });
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await screen.findByRole("region", { name: "Confirm it's you" });
@@ -190,7 +204,7 @@ describe("ChangePasswordForm", () => {
       status: "error",
       message: "That did not work. Try again in a moment.",
     });
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -201,7 +215,7 @@ describe("ChangePasswordForm", () => {
 
   it("falls back to one sentence when the action itself fails", async () => {
     vi.mocked(changeAccountPassword).mockRejectedValue(new Error("down"));
-    render(<ChangePasswordForm twoStep={false} />);
+    render(<ChangePasswordForm twoStep={false} />, onAnnsPage);
     fill("New password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(

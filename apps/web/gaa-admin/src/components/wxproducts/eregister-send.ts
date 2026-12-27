@@ -6,6 +6,8 @@ import {
   eregisterPublishRegisterObservation,
 } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
+import { useAccountClient } from "@/lib/page-account-client";
 
 export type SendTarget = "email" | "wis2";
 
@@ -85,6 +87,9 @@ export function failedReason(sends: ObservationSend[]): string | null {
 }
 
 function errorDetail(error: unknown, status: number | undefined): string {
+  if (status === PAGE_ACCOUNT_STATUS) {
+    return "Not sent: another person is signed in now. The observation was saved. Sign in again in a new tab, then press again.";
+  }
   if (error && typeof error === "object" && "detail" in error) {
     const { detail } = error as { detail: unknown };
     if (typeof detail === "string") return detail;
@@ -107,6 +112,7 @@ export function useObservationSends(
   reset: () => void;
   track: (id: string) => Promise<ObservationSend[] | null>;
 } {
+  const client = useAccountClient();
   const [observationId, setObservationId] = useState<string | null>(null);
   // The sends found, with the observation they belong to: an answer that comes late
   // never shows under another observation.
@@ -199,6 +205,7 @@ export function useObservationSends(
             : eregisterPublishRegisterObservation;
         const result = await send({
           body: { resend: repeat },
+          client,
           path: { observation_id: id },
           throwOnError: false,
         });

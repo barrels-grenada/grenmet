@@ -11,7 +11,9 @@ import {
   noticeBoxClass,
   primaryButtonClass,
 } from "@/components/form-styles";
+import { PageAccountField, usePageAccount } from "@/components/page-account";
 import { SettingsRow } from "@/components/settings-rows";
+import { ACCOUNT_FIELD } from "@/lib/page-account";
 import { initialEmailChangeState } from "@/lib/security-types";
 import { useHydrated } from "@/lib/use-hydrated";
 import { changeEmailAction } from "./actions";
@@ -46,6 +48,7 @@ export function EmailChangeSettings({
   hasPassword,
   twoStep,
 }: EmailChangeSettingsProps) {
+  const account = usePageAccount();
   const [open, setOpen] = useState(false);
   const [changeState, changeAction, changing] = useActionState(
     changeEmailAction,
@@ -58,6 +61,7 @@ export function EmailChangeSettings({
 
   function sendAnotherCode() {
     const data = new FormData();
+    data.set(ACCOUNT_FIELD, account);
     data.set("email", formRef.current?.email.value ?? "");
     startTransition(() => {
       changeAction(data);
@@ -103,7 +107,13 @@ export function EmailChangeSettings({
               twoStep={twoStep}
             />
           ) : null}
-          <form className="space-y-5" onSubmit={submit} ref={formRef}>
+          <form
+            className="space-y-5"
+            method="post"
+            onSubmit={submit}
+            ref={formRef}
+          >
+            <PageAccountField />
             <p className="text-muted-foreground text-sm">
               We will email {currentEmail} to tell it the address has changed.
               Your other devices will be signed out; you stay signed in here. We

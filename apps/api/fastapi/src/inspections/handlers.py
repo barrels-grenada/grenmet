@@ -53,8 +53,18 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
         raise outbox.TerminalFailure("work order news names no finding here")
     if payload.request_id != finding.work_order_request_id:
         # Late news of an earlier request says who did that repair, until the present
-        # order is heard of, and that the request came to an end.
-        if payload.repaired_by is not None and finding.work_order_version is None:
+        # order is heard of, and that the request came to an end. A finding closed
+        # without knowing who repaired it learns that only from the request it was
+        # closed on: the unheard one when there is no present one.
+        closed_on_it = (
+            finding.work_order_request_id is None
+            and payload.request_id == finding.work_order_unheard_id
+        )
+        if (
+            payload.repaired_by is not None
+            and finding.work_order_version is None
+            and (closed_on_it or not finding.repairer_unknown)
+        ):
             _repaired(finding, payload.repaired_by)
         if (
             payload.request_id == finding.work_order_unheard_id

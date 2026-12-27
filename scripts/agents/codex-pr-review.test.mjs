@@ -285,7 +285,9 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     writeFileSync(join(dir, name), `\n${text(name)}\n`);
   }
   writeFileSync(join(dir, "tiny.txt"), "24\n");
-  const opened = (...events) => openedFiles(events.join("\n"), dir);
+  writeFileSync(join(dir, "short.py"), "x = 1\ny = 2\n");
+  const work = join(parent, "work");
+  const opened = (...events) => openedFiles(events.join("\n"), { dir, work });
 
   const cases = [
     ["bash -lc \"sed -n '1,9p' ./src/a.py\"", text("src/a.py"), ["src/a.py"]],
@@ -294,7 +296,10 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     ["cat app/\\(admin\\)/my\\ page.tsx", text(page), [page]],
     ["rg -n text", `b.py:2:${text("b.py")}`, ["b.py"]],
     ["cat tiny.txt", "24\n", ["tiny.txt"]],
-    // The name alone, another file, or no output.
+    ["cat short.py", "x = 1\ny = 2\n", ["short.py"]],
+    // The diff, the name alone, another file, or no output.
+    [`rg -n -A 8 'b.py' ${work}/pr-7.diff`, `+${text("b.py")}`, []],
+    ["rg -n -A 8 b.py ../work", `+${text("b.py")}`, []],
     ["ls -l b.py", "-rw-r--r-- 1 u u 24 b.py", []],
     ["wc -l tiny.txt", "1 tiny.txt", []],
     ["cat ../a.py", text("a.py"), []],
@@ -312,7 +317,7 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     ),
     []
   );
-  assert.deepEqual(openedFiles(undefined, dir), []);
+  assert.deepEqual(openedFiles(undefined, { dir, work }), []);
 });
 
 test("visibleToolchain finds a known node folder and refuses an unknown one in the home folder", (t) => {

@@ -13,7 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { scrubbedEnv } from "./benchmark.mjs";
@@ -111,6 +111,77 @@ test("the Codex session uses the strict read-only profile and takes stdin", () =
   assert.ok(!args.includes("--ignore-user-config"));
   assert.ok(!args.some((arg) => arg.includes("dangerously")));
   assert.ok(!args.includes("--full-auto"));
+});
+
+/** A runtime folder where this machine can start a review unit, else nothing. */
+function unitRuntime() {
+  try {
+    const ready = spawnSync(
+      "/usr/bin/systemd-run",
+      ["--user", "--wait", "--quiet", "--collect", "/usr/bin/true"],
+      { timeout: 15_000 }
+    );
+    return ready.status === 0 ? reviewRuntimeRoot() : undefined;
+  } catch {
+    // No systemd user manager here, as on most CI runners.
+  }
+}
+
+test("inside the real unit the copy is readable, not writable, and the host is hidden", (t) => {
+  const parent = unitRuntime();
+  if (!parent) {
+    t.skip("no systemd user manager can start a unit here");
+    return;
+  }
+  const runtime = mkdtempSync(join(parent, "codex-review-unit-test-"));
+  const shared = mkdtempSync("/dev/shm/codex-review-unit-test-");
+  t.after(() => {
+    rmSync(runtime, { force: true, recursive: true });
+    rmSync(shared, { force: true, recursive: true });
+  });
+  const [workspace, pin, home] = ["work", "tree", "home"].map((name) => {
+    const path = join(runtime, name);
+    mkdirSync(path);
+    return path;
+  });
+  writeFileSync(join(pin, "a.py"), "source text\n");
+  writeFileSync(join(workspace, "pr.diff"), "diff text\n");
+  writeFileSync(join(runtime, "host.log"), "host text\n");
+  const args = buildIsolatedCodexArgs({
+    capabilityProperties: probeCapabilityProperties({ warn: () => undefined }),
+    codexArgs: ["exec"],
+    codexHome: home,
+    pinnedRoot: pin,
+    runtimeRoot: runtime,
+    timeoutMs: 30_000,
+    workspaceRoot: workspace,
+  });
+  const script = [
+    `cat ${pin}/a.py ${workspace}/pr.diff`,
+    `(echo x > ${pin}/a.py) 2>/dev/null || echo tree is read-only`,
+    `test -e ${runtime}/host.log || echo saved output is hidden`,
+    `test -e ${shared} || echo shared memory is hidden`,
+    `test -e ${homedir()}/.codex || echo home is hidden`,
+  ].join("\n");
+  const command = [
+    ...args.slice(0, args.lastIndexOf("codex")),
+    "/bin/sh",
+    "-c",
+    script,
+  ];
+  const result = spawnSync("/usr/bin/systemd-run", command, {
+    encoding: "utf8",
+    timeout: 45_000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split("\n"), [
+    "source text",
+    "diff text",
+    "tree is read-only",
+    "saved output is hidden",
+    "shared memory is hidden",
+    "home is hidden",
+  ]);
 });
 
 test("the model process gets a private systemd filesystem namespace", () => {

@@ -283,6 +283,7 @@ const HERE = /(?<![\w.])\.\//gu;
 const PATH_CHARACTER = /[\w./-]/u;
 // `rg -n` and `grep -n` begin a line with the path and the line number.
 const SEARCH_HIT = /^(?:\.\/)?([^:\n]+):\d+:/gmu;
+const READS_DIFF = /pr-\d+\.diff|\.\.\/work\b/u;
 const MIN_LINE_LENGTH = 8;
 
 /** Whether the text holds this path itself, not a longer one around it. */
@@ -298,23 +299,29 @@ function namesPath(text, path) {
   return false;
 }
 
-/** Whether a line of the file is in the output: a listing shows only its name. */
+/** Whether text of the file is in the output: a listing shows only its name. */
 function showsContent(output, file) {
   const content = readFileSync(file, "utf8").trim();
+  if (content === "") return false;
   if (content.length < MIN_LINE_LENGTH) {
-    return content !== "" && output.split("\n").includes(content);
+    return output.split("\n").includes(content);
   }
-  return content
-    .split("\n")
-    .map((line) => line.trim())
-    .some((line) => line.length >= MIN_LINE_LENGTH && output.includes(line));
+  return (
+    output.includes(content) ||
+    content
+      .split("\n")
+      .map((line) => line.trim())
+      .some((line) => line.length >= MIN_LINE_LENGTH && output.includes(line))
+  );
 }
 
 /**
  * The files of the copy that a working command named and whose text is in its
  * output. It shows that codex read from them, not that it read them to the end.
+ * A command that also names the folder of the diff does not count: the text of
+ * a changed file is in the diff too.
  */
-export function openedFiles(events, dir) {
+export function openedFiles(events, { dir, work }) {
   const files = readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
@@ -331,7 +338,9 @@ export function openedFiles(events, dir) {
       type !== "item.completed" ||
       item?.type !== "command_execution" ||
       item.exit_code !== 0 ||
-      !item.aggregated_output
+      !item.aggregated_output ||
+      READS_DIFF.test(item.command) ||
+      String(item.command).includes(work)
     ) {
       continue;
     }
@@ -875,7 +884,7 @@ function reviewWithLogin(
   }
   return {
     commands: countCommands(result.stdout),
-    files: openedFiles(result.stdout, dir),
+    files: openedFiles(result.stdout, { dir, work }),
     message: message.text.trim(),
   };
 }

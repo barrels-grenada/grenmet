@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
-import { accountPageUrlFor } from "@/lib/account-links";
 import { SuperuserInviteForm } from "./invite-form";
 
 // The token arrives in the link's fragment (#token=...), which browsers never send to
@@ -17,9 +16,7 @@ export default function SuperuserInvitePage() {
       <AuthHeading title="Accept your administrator invitation">
         Confirm this address, then set up two-step sign-in.
       </AuthHeading>
-      <SuperuserInviteForm
-        securityHref={accountPageUrlFor(null, "/security") ?? "/"}
-      />
+      <SuperuserInviteForm />
     </AuthShell>
   );
 }

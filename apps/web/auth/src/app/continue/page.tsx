@@ -320,15 +320,17 @@ async function handoffResultScreen(
         | "join"
         | "mfa-sign-in";
     }
-  >
+  >,
+  /** Who was already confirmed for this request; null looks it up. */
+  confirmed: { id: string } | null
 ) {
   switch (result.kind) {
     case "mfa-enrol": {
-      const person = await signedInPerson().catch(() => null);
+      const person = confirmed ?? (await signedInPerson().catch(() => null));
       return <MfaEnrolScreen account={person?.id ?? null} />;
     }
     case "unavailable": {
-      const person = await signedInPerson().catch(() => null);
+      const person = confirmed ?? (await signedInPerson().catch(() => null));
       return <UnavailableScreen account={person?.id ?? ""} request={request} />;
     }
     case "pending":
@@ -459,7 +461,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       names
     );
     if (destination) redirect(destination);
-    return await handoffResultScreen(request, { kind: "unavailable" });
+    return await handoffResultScreen(request, { kind: "unavailable" }, person);
   }
   if (result.kind === "join" || result.kind === "mfa-sign-in") {
     const { id, name } = await shownAccount(sessionToken, request, expected);
@@ -474,5 +476,5 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       <MfaSignInScreen account={id} request={request} />
     );
   }
-  return await handoffResultScreen(request, result);
+  return await handoffResultScreen(request, result, person);
 }

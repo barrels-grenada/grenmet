@@ -1,6 +1,6 @@
 import type { RequestKind, RequestSettingsPublic } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { STALE_FORM } from "@/lib/once";
+import { STALE_FORM, writer } from "@/lib/once";
 import { KINDS } from "@/lib/requests/words";
 
 /** The settings of the requests (#1892). The limits are those of FastAPI. */
@@ -53,6 +53,7 @@ const DAYS = `Give a number of days from ${MIN_DAYS} to ${MAX_DAYS}`;
 
 export const saveSettingsSchema = z
   .object({
+    writer,
     airports: names("airports"),
     teams: names("teams"),
     retention_days: z.coerce

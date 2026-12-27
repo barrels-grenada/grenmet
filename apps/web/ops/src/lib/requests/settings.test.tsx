@@ -1,4 +1,5 @@
 import type { RequestSettingsPublic } from "@barrelsgd/api-client";
+import { createFetch } from "@barrelsgd/api-client";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,13 +27,15 @@ vi.mock("@/lib/session", () => ({
     Promise.resolve({
       accessToken: "tok",
       email: "a@example.com",
-      userId: "u",
+      userId: OFFICER,
     }),
 }));
 
 import SettingsPage from "@/app/[org]/requests/settings/page";
 import { ReportFrame } from "@/components/report-frame";
-import { saveSettings } from "./settings";
+import { OpsApiError } from "@/lib/api";
+import { OFFICER } from "@/test/request-fixtures";
+import { SETTINGS_CONFLICT, saveSettings } from "./settings";
 import { saveSettingsSchema } from "./settings-inputs";
 
 const NOW: RequestSettingsPublic = {
@@ -98,8 +101,51 @@ describe("the settings of the requests", () => {
     expect(orgRequest).toHaveBeenCalledTimes(1);
   });
 
+  it("says so when a colleague saved in the same second", async () => {
+    await show(NOW);
+    const form = posted();
+    orgRequest.mockResolvedValueOnce(NOW);
+    orgRequest.mockRejectedValueOnce(
+      new OpsApiError(409, "The settings changed after they were read")
+    );
+    expect(await save(form)).toEqual({
+      kind: "conflict",
+      message: SETTINGS_CONFLICT,
+    });
+  });
+
+  it("sends FastAPI what was shown, and not without who opened the page", async () => {
+    await show(NOW);
+    const form = posted();
+    const { can_change: _can, ...shown } = NOW;
+    const sent = vi.fn(() => Promise.resolve(Response.json(NOW)));
+    orgRequest.mockResolvedValueOnce(NOW);
+    orgRequest.mockImplementationOnce((_t, _o, _s, run) =>
+      run(
+        createFetch({
+          baseURL: "https://api.test",
+          transport: sent as never,
+        })
+      )
+    );
+    await save({ ...form, teams: "Ramp" });
+    const [[{ body }]] = sent.mock.calls as unknown as [[{ body: string }]];
+    expect(JSON.parse(body)).toEqual({
+      ...shown,
+      teams: ["Ramp"],
+      seen: shown,
+    });
+    const { writer: _writer, ...nameless } = form;
+    expect(saveSettingsSchema.safeParse(nameless).success).toBe(false);
+  });
+
   it("reads one name on each line and says what is wrong", () => {
-    const form = { airports: "", retention_days: "180", seen: "x" };
+    const form = {
+      airports: "",
+      retention_days: "180",
+      seen: "x",
+      writer: OFFICER,
+    };
     const parse = (teams: string, days = "180") =>
       saveSettingsSchema.safeParse({ ...form, retention_days: days, teams });
     expect(parse(" Ramp \r\n\r\nGate").data?.body.teams).toEqual([

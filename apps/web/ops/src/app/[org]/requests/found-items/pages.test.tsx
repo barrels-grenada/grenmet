@@ -35,6 +35,7 @@ import FoundItemsPage from "./page";
 const REQUEST = "req_00000000000000a1";
 const BACKPACK = /Bag or luggage, FND-/u;
 const NO_AIRPORTS = /The list of airports could not be read/u;
+const MATCHED = /One item is matched to this request/u;
 const FROM_THERE = /open the lost property request/u;
 
 /** `ReportFrame` is async, which the test renderer cannot wait for. */
@@ -99,6 +100,17 @@ describe("found items", () => {
     );
   });
 
+  it("are no link for a reader who may not open them", () => {
+    const matched = detail({ found_item_ids: [foundItem().id] });
+    render(<FoundItems base="/gaa/requests" request={matched} />);
+    expect(screen.getByRole("link")).toBeVisible();
+    cleanup();
+    const request = { ...matched, can_open_found_items: false };
+    render(<FoundItems base="/gaa/requests" request={request} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(MATCHED)).toBeVisible();
+  });
+
   it("fill in the only airport, and never the kind of item", async () => {
     await list({}, true, ["North"]);
     expect(screen.getByLabelText("Airport")).toHaveValue("North");
@@ -155,7 +167,10 @@ describe("one found item", () => {
     await one(
       foundItem({ request_id: REQUEST, state: "matched", steps: ["hand_over"] })
     );
-    expect(screen.getByLabelText("Who collected it")).toHaveValue("");
+    const name = screen.getByLabelText("Who collected it");
+    expect(name).toHaveValue("");
+    // The browser offers no earlier collector.
+    expect(name).toHaveAttribute("autocomplete", "off");
     expect(screen.getByRole("checkbox", { hidden: true })).not.toBeChecked();
     expect(button("Record it")).toBeNull();
   });

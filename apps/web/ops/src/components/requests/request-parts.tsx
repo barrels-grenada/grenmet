@@ -110,7 +110,8 @@ export function FoundItems({
   base: string;
   request: SenderRequestDetail;
 }) {
-  const { details, found_item_ids: matched, id, steps } = request;
+  const { can_open_found_items: opens, details, id, steps } = request;
+  const matched = request.found_item_ids;
   const lost = details?.kind === "lost_property" ? details : null;
   const looks = steps.includes("match") && lost !== null;
   if (matched.length === 0 && !looks) return null;
@@ -123,7 +124,15 @@ export function FoundItems({
       <h2 className="text-lg font-semibold" id="found">
         Found items
       </h2>
-      {matched.map((item, index) => (
+      {matched.length > 0 && !opens ? (
+        <p>
+          {matched.length === 1
+            ? "One item is matched to this request."
+            : `${matched.length} items are matched to this request.`}{" "}
+          Your role cannot open found items.
+        </p>
+      ) : null}
+      {(opens ? matched : []).map((item, index) => (
         <a
           className={LINK}
           href={`${base}/found-items/${encodeURIComponent(item)}`}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requestId, STALE_FORM } from "@/lib/once";
+import { requestId, STALE_FORM, writer } from "@/lib/once";
 import { CATEGORIES } from "@/lib/requests/words";
 
 /** The forms of the found items (#1892). The lengths are those of FastAPI. */
@@ -20,6 +20,7 @@ const CATEGORY = Object.keys(CATEGORIES) as [
 
 export const newItemSchema = z.object({
   request: requestId.unwrap(),
+  writer,
   category: z.enum(CATEGORY, "Choose what kind of item it is"),
   description,
   found_on: z.iso.date("Give the day it was found"),
@@ -46,10 +47,12 @@ const shownMatch = z.union(
   STALE_FORM
 );
 
-/** Only what differs from what the form showed is sent, so two people can edit. */
+/** Only what differs from what the form showed is sent, with what it showed: two people
+ * can edit two fields, and neither overwrites the other's place on the shelf. */
 const edit = z
   .object({
     change: z.literal("edit"),
+    writer,
     description,
     place_found: placeFound,
     storage_place: storagePlace,
@@ -57,36 +60,43 @@ const edit = z
     was_place_found: was,
     was_storage_place: was,
   })
-  .transform((form) => ({
-    change: form.change,
-    body: {
-      ...(form.description === form.was_description
-        ? {}
-        : { description: form.description }),
-      ...(form.place_found === form.was_place_found
-        ? {}
-        : { place_found: form.place_found }),
-      ...(form.storage_place === form.was_storage_place
-        ? {}
-        : { storage_place: form.storage_place }),
-    },
-  }));
+  .transform((form) => {
+    const changed = (
+      ["description", "place_found", "storage_place"] as const
+    ).filter((field) => form[field] !== form[`was_${field}`]);
+    const pick = (value: (field: (typeof changed)[number]) => string) =>
+      Object.fromEntries(changed.map((field) => [field, value(field)]));
+    return {
+      change: form.change,
+      body: {
+        ...pick((field) => form[field]),
+        seen: pick((field) => form[`was_${field}`]),
+      },
+    };
+  });
 
 export const changeItemSchema = z.discriminatedUnion("change", [
   edit,
   z.object({
     change: z.literal("match"),
+    writer,
     request_id: REQUEST_ID,
   }),
-  z.object({ change: z.literal("unmatch"), matched_request_id: REQUEST_ID }),
+  z.object({
+    change: z.literal("unmatch"),
+    writer,
+    matched_request_id: REQUEST_ID,
+  }),
   z.object({
     change: z.literal("hand_over"),
+    writer,
     matched_request_id: shownMatch,
     handed_over_to: text(2, 120, "Write who collected it"),
     identity_checked: z.literal("1", "Check the person's photo ID first"),
   }),
   z.object({
     change: z.literal("dispose"),
+    writer,
     note: text(3, 500, "Say what was done with it"),
   }),
 ]);

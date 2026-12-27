@@ -29,12 +29,17 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
-import { detail, OFFICER } from "@/test/request-fixtures";
+import { detail, line, OFFICER } from "@/test/request-fixtures";
 import { changeRequest, REQUEST_CONFLICT } from "./change";
 import { changeRequestSchema } from "./inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const SEEN = { collected_item_ids: [], found_item_ids: [], history: 1 };
+const AFTER = {
+  collected_item_ids: [],
+  found_item_ids: ["fnd_a1"],
+  history: 2,
+};
 const ID = "req_00000000000000a1";
 const BASE = `/requests/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
@@ -103,7 +108,13 @@ describe("one step on a request", () => {
   it("takes a request, keeps its team and starts the work in one press", async () => {
     api
       .mockResolvedValueOnce(detail({ team: "Terminal desk" }))
-      .mockResolvedValueOnce(detail({ steps: ["start", "wait"] }))
+      .mockResolvedValueOnce(
+        detail({
+          found_item_ids: ["fnd_a1"],
+          history: [line(), line({ action: "assigned" })],
+          steps: ["start", "wait"],
+        })
+      )
       .mockResolvedValueOnce(detail({ state: "in_progress" }));
     expect(await change({ change: "take" })).toMatchObject({ kind: "ok" });
     expect(calls().slice(1)).toEqual([
@@ -116,7 +127,7 @@ describe("one step on a request", () => {
           team: "Terminal desk",
         },
       },
-      { method: "POST", path: `${BASE}/start` },
+      { method: "POST", path: `${BASE}/start`, body: { seen: AFTER } },
     ]);
   });
 
@@ -154,6 +165,10 @@ describe("what a form may send", () => {
     [{ change: "wait", answer: "why" }, "Write the question"],
     [{ change: "reopen", reason: "" }, "Say why it is opened again"],
     [{ change: "take", seen: "" }, "Reload the page and try again."],
+    [
+      { change: "note", text: "They phoned", writer: undefined },
+      "Reload the page and try again.",
+    ],
     [{ change: "take", writer: "x" }, "Reload the page and try again."],
   ])("refuses %o", (fields, message) => {
     const parsed = changeRequestSchema.safeParse({

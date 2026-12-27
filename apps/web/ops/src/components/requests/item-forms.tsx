@@ -87,6 +87,8 @@ function HandOverForm({ api, item }: FormProps) {
         <label className="block">
           Who collected it
           <input
+            // The browser would offer the names of earlier collectors.
+            autoComplete="off"
             className={FIELD}
             maxLength={120}
             name="handed_over_to"

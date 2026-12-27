@@ -194,11 +194,13 @@ it waits for text that is not saved yet.
 - A refused form answers 422 and only a fault answers 502, because monitoring counts
   every 502. A new refusal of kind `failed` needs `refused: true` (`actions.ts`).
 - A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
-- A form that decides or mails carries `seen` (the length of the history) and `writer`.
+- Every form carries `writer` and is refused without it. One that decides or mails also
+  carries `seen` (the length of the history).
   When somebody else did something since, nothing is sent and the text stays. One's own
   steps do not count. `items` does the same for its found items, and the forms of an item
   carry the match that was shown. FastAPI compares them under its lock, so two people
-  who press in the same second cannot both go through. The settings carry a print of what was shown.
+  who press in the same second cannot both go through. The settings
+  and the edit of an item are compared there with what was shown as well.
 - FastAPI leaves passenger assistance out for a person who may not read it. Never say
   here how many are left out.
 - No name or text of a request in an address, browser title, cookie or log.

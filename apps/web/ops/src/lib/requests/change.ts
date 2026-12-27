@@ -115,11 +115,18 @@ export async function changeRequest(
       changed.steps.includes("start")
     ) {
       try {
-        // Without `seen`: taking it just now changed the history.
         await orgRequest(token, orgId, senderRequestDetailSchema, (client) =>
           requestsStartRequest({
             client,
             path: { request_id: safeId(id) },
+            // As it was right after taking it: a colleague can be quicker.
+            body: {
+              seen: {
+                collected_item_ids: changed.collected_item_ids,
+                found_item_ids: changed.found_item_ids,
+                history: changed.history.length,
+              },
+            },
           }).unwrap()
         );
       } catch {

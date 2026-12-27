@@ -1,6 +1,6 @@
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { STALE_FORM } from "@/lib/once";
+import { STALE_FORM, writer } from "@/lib/once";
 
 /** The forms on one request (#1892). The lengths are those of FastAPI. */
 
@@ -18,8 +18,6 @@ const optionalText = words
 const orNobody = <S extends z.ZodType>(schema: S) =>
   z.union([z.literal("").transform(() => null), schema]);
 
-/** Who opened the page (`WriterField`); `handleAction` checks that it is still them. */
-const writer = z.uuid(STALE_FORM);
 /** How many steps the history had when the page was opened. */
 const seen = z
   .string(STALE_FORM)
@@ -65,6 +63,7 @@ export const changeRequestSchema = z.discriminatedUnion("change", [
   }),
   z.object({
     change: z.literal("note"),
+    writer,
     text: text(2, "Write the note"),
   }),
   z.object({

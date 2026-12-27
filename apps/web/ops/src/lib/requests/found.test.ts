@@ -31,7 +31,7 @@ vi.mock("@/lib/actions", async () => {
 
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
-import { foundItem } from "@/test/request-fixtures";
+import { foundItem, OFFICER } from "@/test/request-fixtures";
 import { addItem, changeItem, ITEM_CONFLICT } from "./found";
 import { changeItemSchema, newItemSchema } from "./found-inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
@@ -42,7 +42,12 @@ const REQUEST = "req_00000000000000a1";
 const BASE = `/found-items/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
 const change = (fields: Record<string, string>) =>
-  changeItem("tok", "gaa", ID, changeItemSchema.parse(fields));
+  changeItem(
+    "tok",
+    "gaa",
+    ID,
+    changeItemSchema.parse({ writer: OFFICER, ...fields })
+  );
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -64,7 +69,7 @@ describe("a found item", () => {
     const result = await addItem(
       "tok",
       "gaa",
-      newItemSchema.parse({ ...body, request: ONCE })
+      newItemSchema.parse({ ...body, request: ONCE, writer: OFFICER })
     );
     expect(result).toMatchObject({
       kind: "ok",
@@ -80,7 +85,7 @@ describe("a found item", () => {
     ]);
   });
 
-  it("sends only the fields that were changed", async () => {
+  it("sends only the fields that were changed, with what was shown", async () => {
     await change({
       change: "edit",
       description: "Blue backpack\r\nred tag",
@@ -91,7 +96,11 @@ describe("a found item", () => {
       was_storage_place: "Shelf 4",
     });
     expect(calls()).toEqual([
-      { method: "PATCH", path: BASE, body: { storage_place: "Safe" } },
+      {
+        method: "PATCH",
+        path: BASE,
+        body: { storage_place: "Safe", seen: { storage_place: "Shelf 4" } },
+      },
     ]);
   });
 
@@ -139,10 +148,11 @@ describe("a found item", () => {
     ]);
   });
 
-  it("says a refused move in words, not in codes", async () => {
-    api.mockRejectedValue(
-      new OpsApiError(409, "An item that is matched cannot move to disposed")
-    );
+  it.each([
+    "An item that is matched cannot move to disposed",
+    "The item changed after it was read",
+  ])("says a refusal in words, not in codes: %s", async (sentence) => {
+    api.mockRejectedValue(new OpsApiError(409, sentence));
     expect(await change({ change: "dispose", note: "Charity" })).toEqual({
       kind: "conflict",
       message: ITEM_CONFLICT,
@@ -159,6 +169,7 @@ describe("the forms", () => {
       change: "hand_over",
       handed_over_to: "Jane",
       matched_request_id: "",
+      writer: OFFICER,
     };
     expect(problem(changeItemSchema.safeParse(form))).toBe(
       "Check the person's photo ID first"
@@ -170,15 +181,36 @@ describe("the forms", () => {
       change: "hand_over",
       handed_over_to: "Jane",
       identity_checked: "1",
+      writer: OFFICER,
     };
     expect(problem(changeItemSchema.safeParse(form))).toBe(
       "Reload the page and try again."
     );
   });
 
+  it("never takes a hand-over or a disposal that does not say who opened it", () => {
+    const handOver = {
+      change: "hand_over",
+      handed_over_to: "Jane",
+      identity_checked: "1",
+      matched_request_id: "",
+    };
+    for (const form of [handOver, { change: "dispose", note: "Charity" }]) {
+      expect(problem(changeItemSchema.safeParse(form))).toBe(
+        "Reload the page and try again."
+      );
+    }
+  });
+
   it("asks for the kind of item instead of guessing one", () => {
     expect(
-      problem(newItemSchema.safeParse({ category: "", request: ONCE }))
+      problem(
+        newItemSchema.safeParse({
+          category: "",
+          request: ONCE,
+          writer: OFFICER,
+        })
+      )
     ).toBe("Choose what kind of item it is");
   });
 

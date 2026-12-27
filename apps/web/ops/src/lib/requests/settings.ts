@@ -5,6 +5,7 @@ import {
   requestsGetRequestSettings,
   requestsSaveRequestSettings,
 } from "@barrelsgd/api-client";
+import type { ActionResult } from "@/lib/actions";
 import { orgRequest } from "@/lib/api";
 import { load, write } from "@/lib/reports";
 import type { SaveSettings } from "@/lib/requests/settings-inputs";
@@ -25,24 +26,32 @@ export function loadSettings(token: string, slug: string) {
   return load(token, slug, (orgId) => read(token, orgId));
 }
 
-export function saveSettings(
+export async function saveSettings(
   token: string,
   slug: string,
-  { body, seen, staffed }: SaveSettings
-) {
-  return write(token, slug, SETTINGS_CONFLICT, async (orgId) => {
+  { body, seen: shown, staffed }: SaveSettings
+): Promise<ActionResult> {
+  const result = await write(token, slug, SETTINGS_CONFLICT, async (orgId) => {
     const now = await read(token, orgId);
-    if (settingsPrint(now) !== seen) {
+    if (settingsPrint(now) !== shown) {
       return { kind: "conflict", message: SETTINGS_CONFLICT };
     }
+    const { can_change: _can, ...seen } = now;
     const opens = body.open_kinds.some(
       (kind) => !now.open_kinds.includes(kind)
     );
     if (opens && !staffed)
       return { kind: "failed", message: NOT_STAFFED, refused: true };
     await orgRequest(token, orgId, requestSettingsPublicSchema, (client) =>
-      requestsSaveRequestSettings({ client, body }).unwrap()
+      requestsSaveRequestSettings({
+        client,
+        // FastAPI compares it again: two people can save in the same second.
+        body: { ...body, seen },
+      }).unwrap()
     );
     return { kind: "ok", message: "The settings are saved." };
   });
+  return result.kind === "conflict"
+    ? { kind: "conflict", message: SETTINGS_CONFLICT }
+    : result;
 }

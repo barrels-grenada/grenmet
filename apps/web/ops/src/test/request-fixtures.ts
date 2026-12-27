@@ -63,6 +63,7 @@ export function detail(
     steps: [],
     found_item_ids: [],
     collected_item_ids: [],
+    can_open_found_items: true,
     ...overrides,
   };
 }

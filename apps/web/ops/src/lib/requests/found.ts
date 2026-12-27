@@ -24,8 +24,9 @@ import type { ChangeItem, NewItem } from "@/lib/requests/found-inputs";
 export const ITEMS_ON_PAGE = 25;
 export const ITEM_CONFLICT =
   "This item cannot do that now: a colleague may have changed it. Look at it again first.";
-/** FastAPI names states in codes there (`transitions.py`). */
-const IN_CODES = "An item that is ";
+/** Sentences of FastAPI for a program: a state in codes (`transitions.py`), or that `seen`
+ * no longer fits. */
+const IN_CODES = /^(?:An item that is |The item changed after it was read)/u;
 
 export interface ItemFilters {
   category?: PropertyCategory;
@@ -82,7 +83,7 @@ function pageOf(slug: string, id: string): string {
 export function addItem(
   token: string,
   slug: string,
-  { request, ...body }: NewItem
+  { request, writer: _writer, ...body }: NewItem
 ) {
   return write(token, slug, ITEM_CONFLICT, async (orgId) => {
     const made = await orgRequest(
@@ -156,7 +157,7 @@ export async function changeItem(
     const to = `/${encodeURIComponent(slug)}/requests/${encodeURIComponent(input.request_id)}`;
     return { kind: "ok", message, to };
   });
-  return result.kind === "conflict" && result.message.startsWith(IN_CODES)
+  return result.kind === "conflict" && IN_CODES.test(result.message)
     ? { kind: "conflict", message: ITEM_CONFLICT }
     : result;
 }

@@ -1,7 +1,7 @@
 """Bind push agents to a purpose and record cancellation and backlog (#1314, #4652).
 
 Revision ID: orgpushpurpose20261223
-Revises: opslogfollow20270113
+Revises: carparkschema20270115
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "orgpushpurpose20261223"
-down_revision = "opslogfollow20270113"
+down_revision = "carparkschema20270115"
 branch_labels = None
 depends_on = None
 

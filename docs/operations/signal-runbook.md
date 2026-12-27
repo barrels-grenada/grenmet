@@ -2,7 +2,7 @@
 
 **Status:** Active guide  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-27  
 
 For `apps/web/signal`, Grenada Signal, the free news and entertainment publication.
 Code context: `apps/web/signal/AGENTS.md`.
@@ -44,7 +44,8 @@ behind the `rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.m
 
 Pages serves this site. For a bad page, open the `barrels-signal` project in Cloudflare, Deployments,
 "Rollback to this deployment". If Pages itself is the problem and the `rollback` profile is on,
-delete the `signal` `CNAME`: the container answers again ([pages-cutover.md](pages-cutover.md#rollback)).
+follow the [way back to the container](pages-cutover.md#rollback): delete the `signal` `CNAME`, then
+remove the custom domain from the project.
 A redeploy of the previous release's images through the **Deploy** workflow
 ([release runbook](release-runbook.md#rollback--redeploy)) changes the API and the container, not
 the site on Pages. It never undoes database migrations (see the same section). Tell the owner before and after:

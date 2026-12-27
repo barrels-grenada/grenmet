@@ -147,8 +147,8 @@ went first.
    `https://api.barrels.gd` (Signal and MBIA only; the Docs export must not ship it), and
    `curl -sI` shows every header of the site's `public/_headers`, `cross-origin-opener-policy`
    included. Forms work from the custom domain only (`*.pages.dev` is not on the API CORS list).
-2. Write down the DNS record that serves the host now, or that there is none and the
-   `*.barrels.gd` wildcard serves it. Keep that note private, because it shows the origin address.
+2. Write down the DNS record that serves the host now (type, target, proxy status), or that there
+   is none and the proxied `*.barrels.gd` wildcard serves it. Keep that note private, because it shows the origin address.
    Copy the exact `pages.dev` address from the project: the names are shared by all Cloudflare
    customers, so it can differ from the project name. Then, in this order: add the custom domain to the Pages
    project, and point the host at Pages with a proxied `CNAME` to that address. The
@@ -185,17 +185,22 @@ went first.
 
 ## Rollback
 
-1. **Check that the container runs** and is healthy (`docker ps` on the host). It runs while
-   `rollback` is in `COMPOSE_PROFILES`, with the content of the last deploy. If it was stopped,
-   start it on the host and wait until it reads `healthy`:
-   `docker compose --env-file <env>.env --env-file runtime/.env.local -f docker-compose.deploy.yml -p <project> --profile rollback up -d web-<app>`
-   (the invocation at the top of the Compose file). Adding `rollback` back to the env file keeps it
-   on after the next deploy, but needs a repository change and a release.
-2. **Put the DNS record back** as step 2 of the cutover wrote it down: delete the `CNAME` when the
-   wildcard served the host before, otherwise restore the old record. The host is back on the
-   droplet as soon as the record changes.
-3. **Remove the custom domain** from the Pages project. Never delete a project while a record
-   still points at it.
+1. **Check that the container runs** and is healthy. It runs while `rollback` is in
+   `COMPOSE_PROFILES`, with the content of the last deploy. On the host:
+   `docker ps -a --filter label=com.docker.compose.service=web-<app>`.
+   If it is stopped, run `docker start <container id>` and wait until `docker ps` reads `healthy`.
+   If no container is listed, only a Deploy run with `rollback` in `COMPOSE_PROFILES` brings it
+   back. Do not run `docker compose up` by hand: it needs the secrets file that each deploy deletes.
+2. **Put the DNS record back** as step 2 of the cutover wrote it down. When the wildcard served the
+   host before (Signal, MBIA and Docs), delete the `CNAME` and leave the wildcard alone. Otherwise
+   restore the old record as **Proxied**: a DNS-only record shows the origin address, and the
+   origin firewall drops the visitors.
+3. **Remove the custom domain** from the Pages project straight after. This is
+   [Cloudflare's order](https://developers.cloudflare.com/pages/configuration/custom-domains/#delete-a-custom-domain):
+   record first, then domain. Never delete a project while a record still points at it.
+4. **Check the host:** `x-frame-options: SAMEORIGIN` means the container answers. This way back has
+   not been tried on a live host yet. Moving to Pages again later gives errors until the domain
+   reads "Active".
 
 Traefik cannot renew the certificate of a host whose DNS points at Pages, so do not count on this
 way back for more than one release: after the certificate expires the host answers 526 until

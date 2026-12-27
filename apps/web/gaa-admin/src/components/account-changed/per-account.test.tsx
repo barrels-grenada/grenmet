@@ -1,11 +1,18 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ANN = { email: "ann@example.test", full_name: "Ann", id: "account-ann" };
 const BEN = { email: "ben@example.test", full_name: "Ben", id: "account-ben" };
-const mocks = vi.hoisted(() => ({ refresh: vi.fn(), user: {} as object }));
+const mocks = vi.hoisted(() => ({
+  path: "/",
+  refresh: vi.fn(),
+  staffMe: vi.fn(),
+  user: {} as object,
+}));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => mocks.user }));
+vi.mock("@barrelsgd/api-client", () => ({ authGetStaffMe: mocks.staffMe }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => mocks.path,
   useRouter: () => ({ refresh: mocks.refresh }),
 }));
 
@@ -23,9 +30,17 @@ async function openTab() {
   );
 }
 
+/** Who is signed in by now, whatever the layout was read for. */
+function serverKnows(user: typeof ANN) {
+  mocks.staffMe.mockResolvedValue({ data: user, response: { status: 200 } });
+}
+
 beforeEach(() => {
   mocks.user = ANN;
+  mocks.path = "/";
   mocks.refresh.mockClear();
+  mocks.staffMe.mockReset();
+  serverKnows(ANN);
 });
 
 it("keeps the page and what was typed while the same person reads it again", async () => {
@@ -71,4 +86,69 @@ it("asks nothing of the person who loads the page", async () => {
   mocks.user = BEN;
   render((await openTab())());
   expect(notes()).toBeTruthy();
+});
+
+describe("a link inside the app, which keeps the layout", () => {
+  /** Ann's tab, on another page after a link. */
+  async function followLink() {
+    const page = await openTab();
+    const { rerender } = render(page());
+    expect(mocks.staffMe).not.toHaveBeenCalled();
+    mocks.path = "/hr";
+    rerender(page());
+    await waitFor(() => expect(mocks.staffMe).toHaveBeenCalledOnce());
+    return { again: () => rerender(page()) };
+  }
+
+  it("reads the layout again when another person is signed in by then, and asks", async () => {
+    serverKnows(BEN);
+    const { again } = await followLink();
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+    // What the refresh brings: the layout of the person who is signed in.
+    mocks.user = BEN;
+    again();
+    expect(notes()).toBeNull();
+    expect(screen.getByRole("button", { name: GO_ON })).toBeTruthy();
+    expect(mocks.staffMe).toHaveBeenCalledOnce();
+  });
+
+  it.each([401, 403])("reads the layout again after a %i", async (status) => {
+    mocks.staffMe.mockResolvedValue({
+      data: undefined,
+      response: { status },
+    });
+    await followLink();
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+  });
+
+  it("leaves the page alone for the same person", async () => {
+    await followLink();
+    await Promise.resolve();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(notes()).toBeTruthy();
+  });
+
+  it("leaves the page alone when the server does not answer or fails", async () => {
+    mocks.staffMe.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const { again } = await followLink();
+    mocks.staffMe.mockResolvedValue({
+      data: undefined,
+      response: { status: 503 },
+    });
+    mocks.path = "/profile";
+    again();
+    await waitFor(() => expect(mocks.staffMe).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(notes()).toBeTruthy();
+  });
+
+  it("asks also when the link leads to another layout", async () => {
+    const page = await openTab();
+    render(page()).unmount();
+    mocks.path = "/docs";
+    serverKnows(BEN);
+    render(page());
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+  });
 });

@@ -1,13 +1,52 @@
 "use client";
 
+import { authGetStaffMe } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 /** The account that opened this tab; a reload starts again. */
 let openedFor: string | null = null;
+
+/** The page the tab shows; null until the first one is up. */
+let shownPath: string | null = null;
+
+const NOT_ADMITTED = new Set([401, 403]);
+
+/** Whether the server now knows this browser as somebody else, or as nobody. */
+async function anotherIsSignedIn(id: string): Promise<boolean> {
+  const { data, response } = await authGetStaffMe({ throwOnError: false });
+  return data ? data.id !== id : NOT_ADMITTED.has(response.status);
+}
+
+/**
+ * A link inside the app brings a new page and keeps the layout, with the person it was
+ * read for. So each new page asks who is signed in, and has the layout read again when
+ * that is another person. Nothing is typed on a page that just opened.
+ */
+function useAskAfterLink() {
+  const { id } = useSessionUser();
+  const path = usePathname();
+  const { refresh } = useRouter();
+  useEffect(() => {
+    const before = shownPath;
+    shownPath = path;
+    if (before === null || before === path) return;
+    let left = false;
+    anotherIsSignedIn(id).then(
+      (changed) => {
+        if (changed && !left) refresh();
+      },
+      // No answer: a save is still compared by the server.
+      () => undefined
+    );
+    return () => {
+      left = true;
+    };
+  }, [id, path, refresh]);
+}
 
 /** Whether a refresh brought another person's page into this tab. */
 function useChangedHands(): boolean {
@@ -27,6 +66,7 @@ function useChangedHands(): boolean {
  * was read before is still in memory.
  */
 export function PerAccount({ children }: { children: ReactNode }) {
+  useAskAfterLink();
   return useChangedHands() ? <AskWho /> : children;
 }
 

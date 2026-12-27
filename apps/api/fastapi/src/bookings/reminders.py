@@ -122,7 +122,7 @@ async def _enqueue_due_reminders(
     Returns how many reminders were newly queued. ``organisation_id`` limits the run
     to one organisation (tests, backfills)."""
     moment = now or utc_now()
-    await _set_moved_aside(session, organisation_id)
+    await _set_moved_aside(session, organisation_id, moment)
     lead = func.make_interval(0, 0, 0, 0, BookingProfile.reminder_lead_hours)
     # Already queued (once per booking, whatever the lead time was then): left out
     # in SQL, so a lead-time change never reminds a booking twice and sent
@@ -195,7 +195,9 @@ async def _enqueue_due_reminders(
     return queued
 
 
-async def _set_moved_aside(session: AsyncSession, organisation_id: str | None) -> None:
+async def _set_moved_aside(
+    session: AsyncSession, organisation_id: str | None, moment: datetime
+) -> None:
     """Free the key of a reminder that was not sent before its booking moved. Its next try
     can be hours away, or it was given up, and the new time needs a reminder now. The
     longer key makes ``_reminder_not_to_send`` drop it. One being sent is left alone."""
@@ -204,6 +206,7 @@ async def _set_moved_aside(session: AsyncSession, organisation_id: str | None) -
         select(Outbox.id)
         .join(Booking, Outbox.dedupe_key == booking_key)
         .where(
+            Booking.starts_at > moment,
             Outbox.topic == outbox_handlers.EMAIL_SEND,
             Outbox.status.in_((OutboxStatus.PENDING.value, OutboxStatus.DEAD.value)),
             cast(Outbox.payload["written_for"].astext, DateTime) != Booking.starts_at,
@@ -215,7 +218,11 @@ async def _set_moved_aside(session: AsyncSession, organisation_id: str | None) -
     await session.execute(
         update(Outbox)
         .where(Outbox.id.in_(moved))
-        .values(dedupe_key=Outbox.dedupe_key + ":" + cast(Outbox.id, String))
+        .values(
+            dedupe_key=Outbox.dedupe_key + ":" + cast(Outbox.id, String),
+            # Kept: a mail lost long ago must not count as lost now.
+            updated_at=Outbox.updated_at,
+        )
         .execution_options(synchronize_session=False)
     )
 

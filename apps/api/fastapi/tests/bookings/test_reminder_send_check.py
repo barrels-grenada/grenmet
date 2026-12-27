@@ -164,7 +164,9 @@ async def test_the_new_time_does_not_wait_for_the_next_try_of_the_old_mail(
     studio, receipt, slots = await _waiting_reminder(db_async, async_client)
     once = {"organisation_id": studio.org_id}
     [old] = await _reminders(db_async, studio)
+    old_id, lost_at = old.id, utc_now() - timedelta(days=20)
     old.status, old.next_attempt_at = status, utc_now() + timedelta(hours=3)
+    old.updated_at = lost_at
     await db_async.commit()
 
     for target in (slots[-1], slots[0]):
@@ -173,6 +175,8 @@ async def test_the_new_time_does_not_wait_for_the_next_try_of_the_old_mail(
         assert await reminders.enqueue_due_reminders(db_async, now=due, **once) == 1
         assert await reminders.enqueue_due_reminders(db_async, now=due, **once) == 0
         await db_async.commit()
+    kept = select(outbox.Outbox.updated_at).where(outbox.Outbox.id == old_id)
+    assert await db_async.scalar(kept) == lost_at
 
     await _send(db_async)
     await _send(db_async, now=utc_now() + timedelta(hours=4))

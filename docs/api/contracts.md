@@ -3699,9 +3699,11 @@ transaction. Records are deactivated, never deleted. Staff and grant holders are
 Barrels Login users referenced by id; names come from the auth service.
 
 **Recent code:** a superuser who gives or takes away a building, links a
-contractor's organisation, or sets a site's client or contractors needs a fresh
-step-up (403 `step_up_required`, ADR-0070 section 3). A `janitorial.scope.manage`
-holder does not.
+contractor's organisation, adds a staff member, switches a contractor or staff member
+on or off, moves a staff member to another contractor, or sets a site's client or
+contractors needs a fresh step-up (403 `step_up_required`, ADR-0070 section 3). A
+`janitorial.scope.manage` or `janitorial.staff.manage` holder does not. A new name, role
+or badge number needs none.
 
 **Scope:** role permissions say what a user may do; active building grants say
 where. Superusers and `janitorial.scope.manage` holders act on every building;

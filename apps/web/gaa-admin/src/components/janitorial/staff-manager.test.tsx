@@ -594,6 +594,14 @@ const press = (name: string) =>
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
+function openStaffMember() {
+  renderManager();
+  const [edit] = screen
+    .getAllByRole("button", { name: EDIT })
+    .filter((button) => button.closest("table"));
+  fireEvent.click(edit as HTMLElement);
+}
+
 /** Every save and removal on this screen: its request, and the words it ends with. */
 const SAVES: {
   /** Asks a superuser for a code. */
@@ -655,6 +663,14 @@ const SAVES: {
     success: "Contractor saved",
   },
   {
+    what: "“Edit contractor” was saved",
+    guarded: true,
+    method: "patch",
+    path: "contractors/:id",
+    start: () => editContractor({ active: false }),
+    success: "Contractor saved",
+  },
+  {
     what: "“Add contractor” was saved",
     guarded: false,
     method: "post",
@@ -669,7 +685,7 @@ const SAVES: {
   },
   {
     what: "“Add staff member” was saved",
-    guarded: false,
+    guarded: true,
     method: "post",
     path: "staff",
     start: () => {
@@ -686,11 +702,19 @@ const SAVES: {
     method: "patch",
     path: "staff/:id",
     start: () => {
-      renderManager();
-      const [edit] = screen
-        .getAllByRole("button", { name: EDIT })
-        .filter((button) => button.closest("table"));
-      fireEvent.click(edit as HTMLElement);
+      openStaffMember();
+      press("Save");
+    },
+    success: "Staff member saved",
+  },
+  {
+    what: "“Edit staff member” was saved",
+    guarded: true,
+    method: "patch",
+    path: "staff/:id",
+    start: () => {
+      openStaffMember();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Active" }));
       press("Save");
     },
     success: "Staff member saved",

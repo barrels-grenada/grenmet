@@ -449,6 +449,11 @@ ROUTES = [
         {"organisationSlug": "c", "expectedRevision": 1},
     ),
     (
+        "POST",
+        "/api/v1/janitorial/staff",
+        {"email": "a@b.co", "contractorId": str(ID)},
+    ),
+    (
         "PUT",
         "/api/v1/janitorial/sites/1/client",
         {"organisationSlug": "c", "expectedRevision": 1},
@@ -917,7 +922,10 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/janitorial/grants"),
     ("POST", "/api/v1/janitorial/grants/{}/revoke"),
     ("POST", "/api/v1/janitorial/contractors"),
+    ("PATCH", "/api/v1/janitorial/contractors/{}"),
     ("PUT", "/api/v1/janitorial/contractors/{}/organisation"),
+    ("POST", "/api/v1/janitorial/staff"),
+    ("PATCH", "/api/v1/janitorial/staff/{}"),
     ("PUT", "/api/v1/janitorial/sites/{}/client"),
     ("PUT", "/api/v1/janitorial/sites/{}/contractors/{}"),
     ("POST", "/api/v1/models/access-requests/{}/decision"),
@@ -926,7 +934,12 @@ ADR_SECTION_3_REQUIRED = [
 
 #: Routes whose handler delegates the step-up call to a service function the source
 #: scan cannot see. The tests at the end of this file exercise each one for real.
-GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
+#: The janitorial ones ask only when access changes: tests/janitorial/test_access_recent_code.py.
+GATED_IN_SERVICE = {
+    ("POST", "/api/v1/auth/access-reviews/{}"),
+    ("PATCH", "/api/v1/janitorial/contractors/{}"),
+    ("PATCH", "/api/v1/janitorial/staff/{}"),
+}
 
 
 def _gated_routes() -> set[tuple[str, str]]:

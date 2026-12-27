@@ -1,8 +1,9 @@
 """Changes to who sees janitorial records ask a superuser for a recent code (ADR-0070).
 
 A building grant decides whose buildings a person sees and manages, and a contractor's
-organisation whose members read its photos. A site's client and contractors are to do
-the same for its records (#2926). All follow the rule of the other access writes: a superuser needs a
+organisation whose members read its photos. A cleaner uses the cleaner screens only while
+their staff record and its contractor are on. A site's client and contractors are to
+decide who reads its records (#2926). All follow the rule of the other access writes: a superuser needs a
 recent code on the console or GMS portal session. A janitorial manager who is not a
 superuser is never asked (section 6), so daily work does not change.
 """
@@ -37,22 +38,45 @@ Write = tuple[str, str, dict[str, Any] | None]
 WRITES: dict[str, dict[str, Any]] = {
     "give a building": {"buildings": [1, 2]},
     "take a building away": {"buildings": []},
-    "link a contractor": {"organisations": {"CleanCo": "cleanco"}},
+    "link a contractor": {"organisations": {"CleanCo": "cleanco", "Spare": None}},
     "add a linked contractor": {
-        "organisations": {"CleanCo": None, "Linked": "cleanco"}
+        "organisations": {"CleanCo": None, "Linked": "cleanco", "Spare": None}
     },
     "set a site's client": {"client": "cleanco"},
     "link a contractor to a site": {"serving": ["CleanCo"]},
+    "add a cleaner": {
+        "cleaners": {
+            "A": ("CleanCo", True),
+            "B": ("CleanCo", True),
+            "C": ("CleanCo", True),
+        }
+    },
+    "switch a cleaner off": {
+        "cleaners": {"A": ("CleanCo", False), "B": ("CleanCo", True)}
+    },
+    "move a cleaner": {"cleaners": {"A": ("CleanCo", True), "B": ("Spare", True)}},
+    "switch a contractor off": {"off": ["Spare"]},
 }
 
 
 class Portal:
-    """The routes with real accounts and sessions: one grant, contractor and site."""
+    """The routes with real accounts and sessions: one grant and site, two contractors,
+    and cleaners A and B with badges of those names."""
 
-    def __init__(self, client: httpx.AsyncClient, manager: Headers, email: str) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        manager: Headers,
+        email: str,
+        cleaners: dict[str, str],
+    ) -> None:
         self.client = client
         self.manager = manager
         self.email = email
+        self.cleaners = cleaners
+        self.contractor = ""
+        self.spare = ""
+        self.staff: dict[str, str] = {}
         self.writes: dict[str, Write] = {}
 
     async def _made(self, path: str, body: dict[str, Any]) -> Any:
@@ -69,6 +93,11 @@ class Portal:
     async def prepare(self) -> None:
         grant = (await self._made("grants", self._buildings(1)))[0]["id"]
         contractor = (await self._made("contractors", {"name": "CleanCo"}))["id"]
+        self.contractor = contractor
+        self.spare = (await self._made("contractors", {"name": "Spare"}))["id"]
+        for badge in ("A", "B"):
+            made = await self._made("staff", self._new_cleaner(badge))
+            self.staff[badge] = made["id"]
         site = await self._read("sites/1/links")
         link = {"organisationSlug": "cleanco"}
         self.writes = {
@@ -94,13 +123,39 @@ class Portal:
                 f"sites/1/contractors/{contractor}",
                 {"startsOn": "2026-12-01"},
             ),
+            "add a cleaner": ("POST", "staff", self._new_cleaner("C")),
+            "switch a cleaner off": self.edit_cleaner("A", active=False),
+            "move a cleaner": self.edit_cleaner("B", contractorId=self.spare),
+            "switch a contractor off": self.edit_spare(active=False),
         }
+
+    def _new_cleaner(self, badge: str) -> dict[str, Any]:
+        email = self.cleaners[badge]
+        return {"email": email, "contractorId": self.contractor, "badgeNo": badge}
+
+    def edit_cleaner(self, badge: str, **changes: Any) -> Write:
+        body = {
+            "contractorId": self.contractor,
+            "role": "cleaner",
+            "badgeNo": badge,
+            "active": True,
+            "expectedRevision": 1,
+            **changes,
+        }
+        return "PATCH", f"staff/{self.staff[badge]}", body
+
+    def edit_spare(self, **changes: Any) -> Write:
+        body = {"name": "Spare", "active": True, "expectedRevision": 1, **changes}
+        return "PATCH", f"contractors/{self.spare}", body
 
     def _buildings(self, *ids: int) -> dict[str, Any]:
         return {"email": self.email, "buildingIds": list(ids)}
 
     async def write(self, name: str, headers: Headers) -> httpx.Response:
-        method, path, body = self.writes[name]
+        return await self.send(self.writes[name], headers)
+
+    async def send(self, write: Write, headers: Headers) -> httpx.Response:
+        method, path, body = write
         return await self.client.request(
             method, f"{BASE}/{path}", json=body, headers=headers
         )
@@ -108,10 +163,16 @@ class Portal:
     async def state(self) -> dict[str, Any]:
         people = await self._read("staff")
         links = await self._read("sites/1/links")
+        names = {row["id"]: row["name"] for row in people["contractors"]}
         return {
             "buildings": sorted(g["buildingId"] for g in await self._read("grants")),
             "organisations": {
                 row["name"]: row["organisationSlug"] for row in people["contractors"]
+            },
+            "off": [row["name"] for row in people["contractors"] if not row["active"]],
+            "cleaners": {
+                row["badgeNo"]: (names[row["contractorId"]], row["active"])
+                for row in people["staff"]
             },
             "client": links["clientOrganisationSlug"],
             "serving": [row["contractorName"] for row in links["contractors"]],
@@ -125,8 +186,9 @@ async def portal(
     assert orgs["cleanco"]  # migrates both databases and opens the main one
     manager = await user_with_role(db_async, "janitorial-manager")
     supervisor = await make_user(db_async)
+    cleaners = {badge: (await make_user(db_async)).email for badge in "ABC"}
     await db_async.commit()
-    made = Portal(async_client, headers_for(manager), supervisor.email)
+    made = Portal(async_client, headers_for(manager), supervisor.email, cleaners)
     await made.prepare()
     return made
 
@@ -166,7 +228,17 @@ async def test_a_janitorial_manager_is_not_asked(portal: Portal) -> None:
         assert response.is_success, f"{name}: {response.text}"
     assert await portal.state() == {
         "buildings": [2],
-        "organisations": {"CleanCo": "cleanco", "Linked": "other-cleaners"},
+        "organisations": {
+            "CleanCo": "cleanco",
+            "Linked": "other-cleaners",
+            "Spare": None,
+        },
+        "off": ["Spare"],
+        "cleaners": {
+            "A": ("CleanCo", False),
+            "B": ("Spare", True),
+            "C": ("CleanCo", True),
+        },
         "client": "cleanco",
         "serving": ["CleanCo"],
     }
@@ -241,11 +313,72 @@ async def test_a_contractor_with_no_organisation_needs_no_code(
     assert response.status_code == 201, response.text
 
 
+async def test_an_edit_that_changes_no_access_needs_no_code(
+    portal: Portal, db_async: AsyncSession
+) -> None:
+    """Also for what is off already: the stored record decides, not the field."""
+    for name in ("switch a cleaner off", "switch a contractor off"):
+        assert (await portal.write(name, portal.manager)).is_success
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    for write in (
+        portal.edit_cleaner("B", badgeNo="B2", role="contractor_supervisor"),
+        portal.edit_cleaner("A", badgeNo="A2", active=False, expectedRevision=2),
+        portal.edit_spare(name="Spare Ltd", active=False, expectedRevision=2),
+    ):
+        response = await portal.send(write, admin.headers)
+        assert response.is_success, f"{write}: {response.text}"
+    state = await portal.state()
+    assert state["cleaners"] == {"A2": ("CleanCo", False), "B2": ("CleanCo", True)}
+    assert state["off"] == ["Spare Ltd"]
+
+
+async def test_switching_on_again_needs_the_code_and_saves_nothing_without(
+    portal: Portal, db_async: AsyncSession
+) -> None:
+    for name in ("switch a cleaner off", "switch a contractor off"):
+        assert (await portal.write(name, portal.manager)).is_success
+    before = await portal.state()
+    writes = (
+        portal.edit_cleaner("A", badgeNo="A2", expectedRevision=2),
+        portal.edit_spare(name="Spare Ltd", expectedRevision=2),
+    )
+    without = await make_admin(db_async, app_name="gaa-admin")
+    for write in writes:
+        response = await portal.send(write, without.headers)
+        assert _needs_step_up(response), f"{write}: {response.text}"
+    # Nor the name or badge number that came with it.
+    assert await portal.state() == before
+    given = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    for write in writes:
+        response = await portal.send(write, given.headers)
+        assert response.is_success, f"{write}: {response.text}"
+    after = await portal.state()
+    assert after["cleaners"]["A2"] == ("CleanCo", True)
+    assert after["off"] == []
+
+
+@pytest.mark.parametrize("edit", ["cleaner", "contractor"])
+async def test_an_old_revision_is_refused_before_a_code_is_asked(
+    portal: Portal, db_async: AsyncSession, edit: str
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    old = {"active": False, "expectedRevision": 9}
+    write = (
+        portal.edit_cleaner("A", **old)
+        if edit == "cleaner"
+        else portal.edit_spare(**old)
+    )
+    assert (await portal.send(write, admin.headers)).status_code == 409
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [
         ("post", f"{BASE}/contractors"),
+        ("patch", f"{BASE}/contractors/{{contractor_id}}"),
         ("put", f"{BASE}/contractors/{{contractor_id}}/organisation"),
+        ("post", f"{BASE}/staff"),
+        ("patch", f"{BASE}/staff/{{staff_id}}"),
         ("post", f"{BASE}/grants"),
         ("post", f"{BASE}/grants/{{grant_id}}/revoke"),
         ("put", f"{BASE}/sites/{{site_id}}/client"),

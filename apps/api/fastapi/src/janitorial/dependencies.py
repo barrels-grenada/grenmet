@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -68,6 +68,25 @@ async def require_contractor_step_up(
     gives nobody access until it is linked, so it needs no code."""
     if payload.organisationSlug is not None:
         await require_access_step_up(user, main, bearer)
+
+
+#: Raises (403) when the change needs a recent code and there is none.
+AccessCheck = Callable[[], Awaitable[None]]
+
+
+async def access_check(
+    user: BrowserUser, main: SessionDep, bearer: BearerCredential
+) -> AccessCheck:
+    """The same for an edit that changes access only when some fields change. The service
+    calls it, because it compares what was sent with the row it has locked."""
+
+    async def check() -> None:
+        await require_access_step_up(user, main, bearer)
+
+    return check
+
+
+AccessCheckDep = Annotated[AccessCheck, Depends(access_check)]
 
 
 JANITOR_APP = "janitor"

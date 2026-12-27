@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, status
 from src.auth.browser import BrowserUser
 from src.dependencies import SessionDep
 from src.janitorial.dependencies import (
+    AccessCheckDep,
     JanitorialSession,
     require_access_step_up,
     require_contractor_step_up,
 )
-from src.janitorial.responses import ACCESS_WRITE, FORBIDDEN, UNAVAILABLE, WRITE
+from src.janitorial.responses import ACCESS_WRITE, FORBIDDEN, UNAVAILABLE
 
 from . import schemas, service
 
@@ -53,8 +54,8 @@ async def create_contractor(
     "/contractors/{contractor_id}",
     response_model=schemas.JanitorialContractor,
     summary="Update a cleaning contractor",
-    description="Renames or (de)activates a contractor. Send the revision you last read.",
-    responses=WRITE,
+    description="Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
+    responses=ACCESS_WRITE,
 )
 async def update_contractor(
     *,
@@ -63,8 +64,11 @@ async def update_contractor(
     main: SessionDep,
     contractor_id: UUID,
     payload: schemas.ContractorUpdate,
+    access_check: AccessCheckDep,
 ) -> Any:
-    return await service.update_contractor(session, main, user, contractor_id, payload)
+    return await service.update_contractor(
+        session, main, user, contractor_id, payload, access_check=access_check
+    )
 
 
 @router.put(
@@ -93,8 +97,9 @@ async def set_contractor_organisation(
     response_model=schemas.JanitorialStaffMember,
     status_code=status.HTTP_201_CREATED,
     summary="Add a staff member",
-    description="Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately.",
-    responses=WRITE,
+    description="Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    responses=ACCESS_WRITE,
+    dependencies=[Depends(require_access_step_up)],
 )
 async def create_staff(
     *,
@@ -110,8 +115,8 @@ async def create_staff(
     "/staff/{staff_id}",
     response_model=schemas.JanitorialStaffMember,
     summary="Update a staff member",
-    description="Changes a staff member's contractor, role, badge number or active state. Send the revision you last read.",
-    responses=WRITE,
+    description="Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
+    responses=ACCESS_WRITE,
 )
 async def update_staff(
     *,
@@ -120,8 +125,11 @@ async def update_staff(
     main: SessionDep,
     staff_id: UUID,
     payload: schemas.StaffUpdate,
+    access_check: AccessCheckDep,
 ) -> Any:
-    return await service.update_staff(session, main, user, staff_id, payload)
+    return await service.update_staff(
+        session, main, user, staff_id, payload, access_check=access_check
+    )
 
 
 @router.get(

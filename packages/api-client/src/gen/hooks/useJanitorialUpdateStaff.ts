@@ -14,6 +14,7 @@ import { janitorialUpdateStaff } from "../clients/janitorialUpdateStaff.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialStaffMember } from "../models/JanitorialStaffMember.js";
 import type { StaffUpdate } from "../models/StaffUpdate.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialUpdateStaffOptions = {
   body: StaffUpdate;
@@ -39,7 +40,7 @@ export function janitorialUpdateStaffMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext
@@ -58,7 +59,7 @@ export function janitorialUpdateStaffMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/janitorial/staff/{staff_id}`
- * @description Changes a staff member's contractor, role, badge number or active state. Send the revision you last read.
+ * @description Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.
  * @summary Update a staff member
  */
 export function useJanitorialUpdateStaff<TContext>(
@@ -66,7 +67,7 @@ export function useJanitorialUpdateStaff<TContext>(
     mutation?: UseMutationOptions<
       JanitorialStaffMember,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialUpdateStaffOptions,
       TContext
@@ -95,7 +96,7 @@ export function useJanitorialUpdateStaff<TContext>(
   ) as UseMutationOptions<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext
@@ -104,7 +105,7 @@ export function useJanitorialUpdateStaff<TContext>(
   return useMutation<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext
@@ -118,7 +119,7 @@ export function useJanitorialUpdateStaff<TContext>(
   ) as UseMutationResult<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext

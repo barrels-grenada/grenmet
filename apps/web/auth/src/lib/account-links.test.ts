@@ -13,6 +13,7 @@ vi.mock("@/lib/env", () => ({ env: envValues }));
 import {
   accountPageHref,
   accountPageUrl,
+  accountPageUrlFor,
   accountSsoEnabled,
 } from "./account-links";
 
@@ -88,5 +89,18 @@ describe("when account sign-in is not configured (#2307)", () => {
     expect(accountSsoEnabled()).toBe(true);
     envValues.ACCOUNT_SSO_ENABLED = "false";
     expect(accountSsoEnabled()).toBe(false);
+  });
+});
+
+describe("accountPageUrlFor", () => {
+  it("opens the page through the account app's sign-in, for one account", () => {
+    envValues.ACCOUNT_APP_URL = "https://account.barrels.gd";
+    expect(accountPageUrlFor("ann", "/security")).toBe(
+      "https://account.barrels.gd/auth/start?returnTo=%2Fsecurity&account=ann"
+    );
+  });
+
+  it("gives nothing without a known account host", () => {
+    expect(accountPageUrlFor("ann", "/")).toBeNull();
   });
 });

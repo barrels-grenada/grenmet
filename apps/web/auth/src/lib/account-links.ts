@@ -71,6 +71,22 @@ export function accountPageUrl(
   return base ? new URL(path, base).toString() : null;
 }
 
+/**
+ * The same page for the account that is signed in here. It goes through the account
+ * app's own sign-in: that app keeps its own session, which can be of another person.
+ */
+export function accountPageUrlFor(
+  account: string,
+  path: AccountPagePath
+): string | null {
+  const page = accountPageUrl(path);
+  if (!page) return null;
+  const start = new URL("/auth/start", page);
+  start.searchParams.set("returnTo", path);
+  start.searchParams.set("account", account);
+  return start.toString();
+}
+
 /** A link to a moved page. Without a known host it points at auth's home, which only links back. */
 export function accountPageHref(path: AccountPagePath): string {
   return accountPageUrl(path) ?? "/";

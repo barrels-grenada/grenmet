@@ -10,7 +10,7 @@ import {
   FRONT_DOOR_APPS,
   frontDoorKey,
 } from "@/components/front-door-apps";
-import { accountPageHref } from "@/lib/account-links";
+import { accountPageHref, accountPageUrlFor } from "@/lib/account-links";
 import type { HandoffRequest, HandoffResult } from "@/lib/handoff";
 import {
   continuePath,
@@ -186,14 +186,17 @@ function ContinueAsScreen({
   );
 }
 
-function MfaEnrolScreen() {
+function MfaEnrolScreen({ account }: { account: string | null }) {
+  const securityHref =
+    (account && accountPageUrlFor(account, "/security")) ||
+    accountPageHref("/security");
   return (
     <AuthShell>
       <AuthHeading title="Set up two-step verification">
         Barrels staff tools need an authenticator. Set it up, save recovery
         codes, then sign in again with your code.
       </AuthHeading>
-      <a className="text-sm underline" href={accountPageHref("/security")}>
+      <a className="text-sm underline" href={securityHref}>
         Open account security
       </a>
     </AuthShell>
@@ -322,8 +325,10 @@ async function handoffResultScreen(
   >
 ) {
   switch (result.kind) {
-    case "mfa-enrol":
-      return <MfaEnrolScreen />;
+    case "mfa-enrol": {
+      const person = await signedInPerson().catch(() => null);
+      return <MfaEnrolScreen account={person?.id ?? null} />;
+    }
     case "unavailable": {
       const person = await signedInPerson().catch(() => null);
       return <UnavailableScreen account={person?.id ?? ""} request={request} />;

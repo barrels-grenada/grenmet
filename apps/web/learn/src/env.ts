@@ -8,7 +8,10 @@ export const APP_NAME = "learn";
 function originOf(value: string | undefined, fallback: string): string {
   const raw = value?.trim() || fallback;
   try {
-    return new URL(raw).origin;
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.origin
+      : fallback;
   } catch {
     return fallback;
   }

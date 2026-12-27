@@ -555,7 +555,9 @@ shopkeeper, salesbus and janitor), all built from `${BASE_DOMAIN}`. A leading-do
 entry such as `.${BASE_DOMAIN}` is ignored by the code and reaches no app.
 `EXTRA_RETURN_HOSTS`, if set, is appended as it is and must start with a comma.
 `scripts/production/auth-return-origins.test.mjs` fails when an app in the API
-registry is neither honoured nor named. Babydoll does not sign in through the auth
+registry is neither honoured nor named. `learn` is named as well: it is a static site
+with a sign-in link and no API registry entry, so that test lists it as its one
+exception. In development `return-to.ts` also accepts Learn's port, 3046. Babydoll does not sign in through the auth
 app, so it is not listed. Current production configuration does not add `.weather.gd`. Production CORS origins are the
 frontend hosts listed in `infra/docker/production.env` (`BACKEND_CORS_ORIGINS`);
 staging lists the staging equivalents of the apps it serves.

@@ -54,19 +54,20 @@ export function isComplete(progress: Progress, key: string): boolean {
   return progress[key] === FULL;
 }
 
+/** One change to one lesson: a new result, or null to take it away. */
+type Change = number | null;
+
 const listeners = new Set<() => void>();
-let lastRaw: string | null = null;
-let lastProgress = EMPTY_PROGRESS;
 /**
- * Set while the browser refuses to save (storage blocked or full). It is newer
- * than anything stored, so it is read first; it lasts until reload.
+ * Changes the browser refused to save (storage blocked or full). They are
+ * laid over whatever is stored, so another tab's newer result is never lost,
+ * and tried again with the next save. They last until reload.
  */
-let fallbackRaw: string | null = null;
+const unsaved = new Map<string, Change>();
+let lastRaw: string | null = null;
+let lastProgress: Progress | null = EMPTY_PROGRESS;
 
 function readRaw(): string | null {
-  if (fallbackRaw !== null) {
-    return fallbackRaw;
-  }
   try {
     return window.localStorage.getItem(STORAGE_KEY);
   } catch {
@@ -74,27 +75,52 @@ function readRaw(): string | null {
   }
 }
 
-/** The same object until the saved text changes, as useSyncExternalStore needs. */
+function withUnsaved(stored: Progress): Progress {
+  let progress = stored;
+  for (const [key, change] of unsaved) {
+    progress =
+      change === null
+        ? withoutResult(progress, key)
+        : withResult(progress, key, change);
+  }
+  return progress;
+}
+
+/** The same object until something changes, as useSyncExternalStore needs. */
 export function readProgress(): Progress {
   const raw = readRaw();
-  if (raw !== lastRaw) {
+  if (lastProgress === null || raw !== lastRaw) {
     lastRaw = raw;
-    lastProgress = parseProgress(raw);
+    lastProgress = withUnsaved(parseProgress(raw));
   }
   return lastProgress;
 }
 
-export function saveProgress(progress: Progress): void {
-  const raw = JSON.stringify(progress);
+/** Applies one change to what is stored now, not to what this tab last saw. */
+function save(key: string, change: Change): void {
+  unsaved.set(key, change);
   try {
-    window.localStorage.setItem(STORAGE_KEY, raw);
-    fallbackRaw = null;
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(withUnsaved(parseProgress(readRaw())))
+    );
+    unsaved.clear();
   } catch {
-    fallbackRaw = raw;
+    // Kept in `unsaved`.
   }
+  lastProgress = null;
   for (const listener of listeners) {
     listener();
   }
+}
+
+/** Keeps the better of this result and any earlier one. */
+export function saveResult(key: string, percent: number): void {
+  save(key, Math.max(unsaved.get(key) ?? 0, percent));
+}
+
+export function removeResult(key: string): void {
+  save(key, null);
 }
 
 export function subscribeProgress(listener: () => void): () => void {

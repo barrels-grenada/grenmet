@@ -1,11 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EMPTY_PROGRESS,
   isComplete,
   parseProgress,
   percentOf,
-  readProgress,
-  saveProgress,
   withoutResult,
   withResult,
 } from "@/lib/progress";
@@ -43,43 +41,102 @@ describe("saved progress", () => {
   });
 });
 
-describe("when the browser refuses storage", () => {
-  afterEach(() => vi.unstubAllGlobals());
+describe("saving in the browser", () => {
+  /** Shared by every tab, as localStorage is. */
+  let stored: string | null;
+  let refuses: "nothing" | "saving" | "everything";
+  const saved = () => JSON.parse(stored ?? "{}");
 
-  it("keeps progress until the page is reloaded", () => {
-    const refuse = () => {
-      throw new Error("blocked");
-    };
-    vi.stubGlobal("window", {
-      localStorage: { getItem: refuse, setItem: refuse },
-    });
-    saveProgress({ "math-lab/sets": 100 });
-    expect(readProgress()).toEqual({ "math-lab/sets": 100 });
-    expect(readProgress()).toBe(readProgress());
-  });
+  /** A fresh copy of the module is a new tab, or this one after a reload. */
+  const openTab = () => {
+    vi.resetModules();
+    return import("@/lib/progress");
+  };
 
-  it("shows a new result over the older saved one when only saving fails", () => {
-    let full = true;
-    let saved = '{"math-lab/sets":67}';
+  beforeEach(() => {
+    stored = null;
+    refuses = "nothing";
     vi.stubGlobal("window", {
       localStorage: {
-        getItem: () => saved,
+        getItem: () => {
+          if (refuses === "everything") {
+            throw new Error("blocked");
+          }
+          return stored;
+        },
         setItem: (_key: string, raw: string) => {
-          if (full) {
+          if (refuses !== "nothing") {
             throw new Error("quota");
           }
-          saved = raw;
+          stored = raw;
         },
       },
     });
-    saveProgress({ "math-lab/sets": 100 });
-    expect(readProgress()).toEqual({ "math-lab/sets": 100 });
-    full = false;
-    saveProgress({ "math-lab/sets": 100, "myrote/a": 100 });
-    expect(JSON.parse(saved)).toEqual({
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("saves results and gives the same object until one changes", async () => {
+    const tab = await openTab();
+    tab.saveResult("math-lab/sets", 67);
+    tab.saveResult("math-lab/sets", 33);
+    tab.saveResult("myrote/a", 100);
+    expect(saved()).toEqual({ "math-lab/sets": 67, "myrote/a": 100 });
+    expect(tab.readProgress()).toEqual(saved());
+    expect(tab.readProgress()).toBe(tab.readProgress());
+    tab.removeResult("myrote/a");
+    expect(tab.readProgress()).toEqual({ "math-lab/sets": 67 });
+  });
+
+  it("keeps results until reload when storage is blocked", async () => {
+    refuses = "everything";
+    const tab = await openTab();
+    tab.saveResult("math-lab/sets", 100);
+    expect(tab.readProgress()).toEqual({ "math-lab/sets": 100 });
+    expect(tab.readProgress()).toBe(tab.readProgress());
+    const reloaded = await openTab();
+    expect(reloaded.readProgress()).toEqual({});
+  });
+
+  it("shows an unsaved result over the older saved one, then saves it", async () => {
+    stored = '{"math-lab/sets":67}';
+    refuses = "saving";
+    const tab = await openTab();
+    tab.saveResult("math-lab/sets", 100);
+    expect(tab.readProgress()).toEqual({ "math-lab/sets": 100 });
+    refuses = "nothing";
+    tab.saveResult("myrote/a", 100);
+    expect(saved()).toEqual({ "math-lab/sets": 100, "myrote/a": 100 });
+  });
+
+  it("never writes an unsaved result over a better one from another tab", async () => {
+    refuses = "saving";
+    const first = await openTab();
+    first.saveResult("math-lab/sets", 67);
+    refuses = "nothing";
+    const second = await openTab();
+    second.saveResult("math-lab/sets", 100);
+    second.saveResult("it-lab/files", 100);
+    expect(first.readProgress()["math-lab/sets"]).toBe(100);
+    first.saveResult("myrote/a", 100);
+    expect(saved()).toEqual({
+      "it-lab/files": 100,
       "math-lab/sets": 100,
       "myrote/a": 100,
     });
-    expect(readProgress()).toEqual(JSON.parse(saved));
+  });
+
+  it("keeps a lesson taken away while saving failed, and its later return", async () => {
+    stored = '{"myrote/a":100,"myrote/b":100}';
+    refuses = "saving";
+    const tab = await openTab();
+    tab.removeResult("myrote/a");
+    expect(tab.readProgress()).toEqual({ "myrote/b": 100 });
+    refuses = "nothing";
+    tab.removeResult("myrote/b");
+    expect(saved()).toEqual({});
+    refuses = "saving";
+    tab.removeResult("myrote/a");
+    tab.saveResult("myrote/a", 100);
+    expect(tab.readProgress()).toEqual({ "myrote/a": 100 });
   });
 });

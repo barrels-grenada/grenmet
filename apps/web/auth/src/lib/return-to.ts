@@ -20,7 +20,11 @@ function firstValue(value: string | string[] | undefined): string | null {
 //      production, which also allows http;
 //   3. in development only, the local ports in docs/ports.md.
 const BARE_HOST = /^[a-z0-9.-]+(?::\d{1,5})?$/u;
-const DEV_PORTS = Array.from({ length: 17 }, (_, index) => 3000 + index);
+const LEARN_DEV_PORT = 3046;
+const DEV_PORTS = [
+  ...Array.from({ length: 17 }, (_, index) => 3000 + index),
+  LEARN_DEV_PORT,
+];
 
 function isLocalHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1";

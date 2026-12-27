@@ -1088,7 +1088,7 @@ export const itLabLessons: readonly Lesson[] = [
           },
           {
             id: "d",
-            label: "The system should use computers",
+            label: "The system should be easy",
           },
         ],
         correctOptionId: "c",

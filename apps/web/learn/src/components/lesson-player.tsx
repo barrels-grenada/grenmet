@@ -14,12 +14,7 @@ import { useEffect, useReducer, useRef } from "react";
 import type { Course, Lesson, Question } from "@/content/types";
 import type { LessonAction, LessonRun } from "@/lib/lesson-run";
 import { FIRST_STEP, lessonRun } from "@/lib/lesson-run";
-import {
-  percentOf,
-  readProgress,
-  saveProgress,
-  withResult,
-} from "@/lib/progress";
+import { percentOf, saveResult } from "@/lib/progress";
 
 interface LessonPlayerProps {
   readonly coursePath: Route;
@@ -180,7 +175,7 @@ export function LessonPlayer({
   useEffect(() => {
     if (run.step === "result") {
       const percent = percentOf(run.correct, lesson.questions.length);
-      saveProgress(withResult(readProgress(), progressKey, percent));
+      saveResult(progressKey, percent);
     }
   }, [run.step, run.correct, lesson.questions.length, progressKey]);
 

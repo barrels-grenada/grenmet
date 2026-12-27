@@ -148,7 +148,10 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      diff <(hosts < zone.json) <(python3 scripts/production/cloudflare-redirect-rules.py --print | hosts)
      ```
 
-     It must print only `> hr.barrels.gd` and `> ops.barrels.gd`. A line that starts with `<` is a
+     A line that starts with `>` is a host that `--apply` would add: `> hr.barrels.gd`,
+     `> ops.barrels.gd` and any other host listed since, such as `> learn.staging.barrels.gd`.
+     Each one needs its Cloudflare project, domain and, on staging, its Access application first.
+     If one of them does not have these yet, do not apply. A line that starts with `<` is a
      live host that the tag does not have, and `--apply` would send its visitors to the homepage.
      `v1.29.0` and older tags do not have `games.barrels.gd`, which was added by hand on
      27 Dec 2026: use a later tag that has it, and any other host added by hand since.

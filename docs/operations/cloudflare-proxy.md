@@ -653,7 +653,8 @@ order below.
   `scripts/production/cloudflare-hosts.json` (62 hosts on 27 Dec 2026, janitor, games, hr and ops on
   both; the live rule leaves out `hr` and `ops` on production until their go-live). Add a
   launching host to one of those two places. Until `--apply` may run (Owner run, step 1), also
-  add it to the live rule by hand.
+  add it to the live rule by hand. A listed host may not exist yet: before `--apply`, every host it
+  would add needs its Cloudflare project and domain.
 - **Plan without a token:** `--live-file zone.json` (a saved copy of the zone's
   rules) prints what would change and can never write; without it the plan reads the
   zone with GET only. Writing needs `--apply` and is the owner's re-run.

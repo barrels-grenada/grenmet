@@ -1,0 +1,24 @@
+# Response headers for Cloudflare Pages (copied to out/ by next build).
+# connect-src names the production API origin and nothing else. The build
+# rewrites that one origin in out/_headers from NEXT_PUBLIC_API_URL
+# (pwa-kit-pages-headers), so a staging build calls the staging API and this
+# file keeps allowing production only. The same step adds the SHA-256 hash of
+# every inline script in the export to script-src, so no 'unsafe-inline' is
+# needed for scripts.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.barrels.gd; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+# Next.js names every file under /_next/static/ by its content, so a browser may
+# keep it for good; a new build asks for new names.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The install manifest is checked on every visit, so a changed name or icon
+# reaches phones. (Pages already revalidates the page itself on every visit.)
+/manifest.webmanifest
+  Cache-Control: no-cache

@@ -3,6 +3,9 @@
 ``worker_ids`` keeps who marked an action done and who owned it at that moment;
 ``owner_corrections`` keeps each statement. Additive. Until now nobody recorded who only
 passed an action on, so everybody named so far counts as having worked on it.
+
+If an image from before this revision served the database meanwhile, run the UPDATE of
+``upgrade`` again for the actions it changed: that image does not fill ``worker_ids``.
 """
 
 import sqlalchemy as sa

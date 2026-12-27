@@ -26,7 +26,6 @@ from .exceptions import (
 )
 from .messages import (
     DONE_STATUSES,
-    ENDED_STATUSES,
     FINDING_ACCEPTED_EVENT,
     FINDING_CHANGED_EVENT,
     FINDING_KIND,
@@ -131,16 +130,6 @@ async def keep_photos(
     return [str(file_id) for file_id in photo_ids]
 
 
-def _repairer_unknown(finding: Finding) -> bool:
-    """Whether an order was asked for that was not reported done, refused, cancelled or
-    checked before. News that comes later settles it."""
-    if finding.work_order_unheard_id is not None:
-        return True
-    return finding.work_order_request_id is not None and (
-        finding.work_order_status not in ENDED_STATUSES
-    )
-
-
 def public(finding: Finding) -> FindingPublic:
     until = finding.closed_at or utc_now()
     computed = (
@@ -152,7 +141,6 @@ def public(finding: Finding) -> FindingPublic:
         "work_order_repaired_by_name",
         "work_order_assigned_to_name",
         "work_order_taken",
-        "repairer_unknown",
         "closed_by_repairer",
     )
     solved = finding.status == FindingStatus.SOLVED.value
@@ -169,7 +157,6 @@ def public(finding: Finding) -> FindingPublic:
             and finding.work_order_status in DONE_STATUSES,
             "work_order_taken": finding.work_order_assigned_to is not None
             or finding.work_order_team is not None,
-            "repairer_unknown": solved and _repairer_unknown(finding),
             "closed_by_repairer": solved
             and finding.closed_by is not None
             and finding.closed_by == finding.work_order_repaired_by,
@@ -552,7 +539,7 @@ async def _wait_for_the_work(
     """Before the work is reported done nobody knows who did it, so the person who
     repairs could check their own repair in that gap. While work orders is off no news
     can come, so nothing waits for it; then whoever has the order counts as the one who
-    repairs, and ``public`` says when nobody knows who did."""
+    repairs, and the finding says that nobody knows who did."""
     not_done = (
         finding.status == FindingStatus.WORK_ORDERED.value
         and finding.work_order_status not in DONE_STATUSES
@@ -564,6 +551,7 @@ async def _wait_for_the_work(
     ):
         if not_done and user_id == finding.work_order_assigned_to:
             raise InspectionRepairerError()
+        finding.repairer_unknown = True
         return
     if not_done:
         raise InspectionConflictError(

@@ -37,8 +37,6 @@ DONE_STATUSES = frozenset({"done", "closed"})
 REFUSED_STATUS = "refused"
 #: The order was dropped: the finding is open again.
 CANCELLED_STATUS = "cancelled"
-#: After these nobody repairs any more, or who did is known.
-ENDED_STATUSES = DONE_STATUSES | {CANCELLED_STATUS, REFUSED_STATUS}
 #: Finding severity to work order priority.
 PRIORITIES = {"low": "low", "medium": "normal", "high": "high", "critical": "urgent"}
 

@@ -170,35 +170,36 @@ export function renamePart(
 }
 
 /**
- * One place up or down from where the page showed it. Sent again after a lost
- * answer it is there already, and must not move a second time.
+ * One place up or down, past the neighbour that the page showed. Sent again
+ * after a lost answer it is past it already, and must not move a second time.
  */
 function moved<T extends { key: string }>(
   list: T[],
-  { at, key, to }: { at: number; key: string; to: "down" | "up" }
+  { key, past, to }: { key: string; past: string; to: "down" | "up" }
 ): T[] | "changed" {
-  const next = to === "up" ? at - 1 : at + 1;
-  const now = list.findIndex((item) => item.key === key);
-  if (now === next) return list;
-  const [one, other] = [list[at], list[next]];
-  if (now !== at || !(one && other)) return "changed";
-  return list.with(at, other).with(next, one);
+  const from = list.findIndex((item) => item.key === key);
+  const over = list.findIndex((item) => item.key === past);
+  const [one, other] = [list[from], list[over]];
+  if (!(one && other) || one === other) return "changed";
+  if (to === "up" ? from < over : from > over) return list;
+  if (Math.abs(from - over) > 1) return "changed";
+  return list.with(from, other).with(over, one);
 }
 
 /** A point moves inside its part; a part moves whole. */
 export function move(
   sections: Section[],
   {
-    at,
     key,
+    past,
     to,
     what,
-  }: { at: number; key: string; to: "down" | "up"; what: "part" | "point" }
+  }: { key: string; past: string; to: "down" | "up"; what: "part" | "point" }
 ): Changed {
-  if (what === "part") return moved(sections, { at, key, to });
+  if (what === "part") return moved(sections, { key, past, to });
   const part = findPoint(sections, key)?.section;
   if (!part) return "changed";
-  const criteria = moved(part.criteria, { at, key, to });
+  const criteria = moved(part.criteria, { key, past, to });
   if (criteria === "changed") return criteria;
   return criteria === part.criteria
     ? sections

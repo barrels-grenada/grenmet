@@ -140,9 +140,9 @@ export const CHECKLIST_STEPS = {
     seen,
   }),
   move: z.object({
-    /** Its place as the page showed it, from 0. */
-    at: z.coerce.number(STALE_FORM).int().min(0).max(1000),
     key,
+    /** The neighbour that it goes past. */
+    past: key,
     request,
     to: z.enum(["down", "up"], STALE_FORM),
     what: z.enum(["part", "point"], STALE_FORM),

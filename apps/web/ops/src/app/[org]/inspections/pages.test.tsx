@@ -45,7 +45,7 @@ const START = /^Start Runway round/u;
 const ANYWAY = /^Start anyway/u;
 const GO_ON = /^Go on/u;
 const LATE = /^Late/u;
-const NOT_SHOWN = /Your role does not show its notes/u;
+const NOT_SHOWN = /you sign without seeing them/u;
 const NO_ACCESS = /or Inspections is not/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -204,23 +204,41 @@ describe("one inspection", () => {
 });
 
 describe("finishing an inspection of a person's work", () => {
-  const open = async (persons: boolean) => {
+  const answered = {
+    client_key: "k1",
+    criterion_key: "lights",
+    result: "fail",
+  };
+  const open = async (persons: boolean, answers: object[] = [answered]) => {
     const subject = { kind: "person_work", name: null, reference: null };
+    const noted = { ...criterion, require_note: "on_fail" };
     loads.loadInspection.mockResolvedValue(
       ok({
-        inspection: { ...inspection, started_by: "u-other", subject },
+        inspection: {
+          ...inspection,
+          answers,
+          sections: [{ criteria: [noted], key: "lighting", title: "Lighting" }],
+          started_by: "u-other",
+          subject,
+        },
         may: { ...ALL, persons },
       })
     );
     await show(FinishPage({ params }));
   };
+  const sign = () => screen.queryByRole("button", { name: "Sign and finish" });
 
-  it("is not for somebody who cannot read its notes", async () => {
+  it("leaves withheld notes to FastAPI, and says that they are not shown", async () => {
     await open(false);
     expect(screen.getByText(NOT_SHOWN)).toBeVisible();
+    expect(sign()).toBeVisible();
+    cleanup();
+    await open(false, []);
+    expect(sign()).toBeNull();
     cleanup();
     await open(true);
     expect(screen.queryByText(NOT_SHOWN)).toBeNull();
+    expect(sign()).toBeNull();
   });
 });
 

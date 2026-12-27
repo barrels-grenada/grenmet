@@ -136,35 +136,39 @@ describe("a point of a draft", () => {
   });
 
   it("moves one place, and only once when it is sent again", () => {
-    const up = { at: 1, key: "b", to: "up", what: "point" } as const;
+    const up = { key: "b", past: "a", to: "up", what: "point" } as const;
     const once = move(LIST, up);
     expect(shape(once)).toEqual(["one b a", "two c"]);
     expect(move(once as Section[], up)).toBe(once);
 
     const three = [
-      { criteria: ["a", "b", "c"].map((key) => point(key)), key: "one" },
-    ] as Section[];
-    const down = { at: 0, key: "a", to: "down", what: "point" } as const;
+      {
+        criteria: ["a", "b", "c"].map((key) => point(key)),
+        key: "one",
+        title: "One",
+      },
+    ];
+    const down = { key: "a", past: "b", to: "down", what: "point" } as const;
     const lower = move(three, down);
-    expect(shape(lower)[0]).toContain("b a c");
+    expect(shape(lower)).toEqual(["one b a c"]);
     expect(move(lower as Section[], down)).toBe(lower);
 
-    const part = { at: 0, key: "one", to: "down", what: "part" } as const;
+    const part = { key: "one", past: "two", to: "down", what: "part" } as const;
     const parts = move(LIST, part);
     expect(shape(parts)).toEqual(["two c", "one a b"]);
     expect(move(parts as Section[], part)).toBe(parts);
   });
 
-  it("does not move from a place it no longer has, nor over the end", () => {
-    expect(move(LIST, { at: 1, key: "a", to: "down", what: "point" })).toBe(
-      "changed"
-    );
-    expect(move(LIST, { at: 1, key: "b", to: "down", what: "point" })).toBe(
-      "changed"
-    );
-    expect(move(LIST, { at: 0, key: "gone", to: "up", what: "point" })).toBe(
-      "changed"
-    );
+  it("moves from an old page only past the neighbour shown there", () => {
+    const keys = (...all: string[]) => [
+      { criteria: all.map((key) => point(key)), key: "one", title: "One" },
+    ];
+    const up = { key: "c", past: "b", to: "up", what: "point" } as const;
+    // Another one went away: it still has to go past "b".
+    expect(shape(move(keys("b", "c"), up))).toEqual(["one c b"]);
+    expect(move(keys("b", "new", "c"), up)).toBe("changed");
+    expect(move(keys("a", "c"), up)).toBe("changed");
+    expect(move(keys("a", "b"), up)).toBe("changed");
   });
 
   it("is saved already when the same change is sent again", () => {

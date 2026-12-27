@@ -57,13 +57,13 @@ import { load, write } from "@/lib/org-calls";
 const ALL = { page: 1, size: 1000 };
 
 export const CHECKLIST_CONFLICT =
-  "Somebody changed this checklist since you opened it, so nothing was saved. Look at it as it is now.";
+  "Somebody changed this checklist since you opened it, so nothing was saved now. Look at it as it is now.";
 export const LAST_POINT =
   "A checklist needs at least one point. Add another one first.";
 export const NAME_TAKEN =
   "There is one with this name already. Look at the list, or choose another name.";
 export const PLAN_CONFLICT =
-  "Somebody changed this plan since you opened it, so nothing was saved. Look at it as it is now.";
+  "Somebody changed this plan since you opened it, so nothing was saved now. Look at it as it is now.";
 
 async function setupKeys(token: string, orgId: string) {
   const { can, user_id } = await orgRequest(

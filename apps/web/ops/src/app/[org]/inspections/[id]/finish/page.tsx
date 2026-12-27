@@ -147,12 +147,15 @@ function Review({
   action,
   here,
   inspection,
+  isWithheld,
   may,
   name,
 }: {
   action: string;
   here: string;
   inspection: InspectionDetail;
+  /** The notes and photos are not for this person, so the page can't judge them. */
+  isWithheld: boolean;
   may: boolean;
   name: string;
 }) {
@@ -164,10 +167,19 @@ function Review({
   }));
   const of = (result: AnswerPublic["result"] | undefined) =>
     points.filter(({ answer }) => answer?.result === result);
-  const needed = stillNeeded(criteria, inspection.answers);
+  const needed = stillNeeded(criteria, inspection.answers).filter(
+    ({ needs }) => needs === "answer" || !isWithheld
+  );
   const missing = new Set(needed.map(({ criterion }) => criterion.key));
   return (
     <>
+      {isWithheld ? (
+        <p>
+          This inspection is about the work of one person. Your role does not
+          show its notes and photos, so you sign without seeing them. If one is
+          still missing, ask whoever started the inspection to add it.
+        </p>
+      ) : null}
       {inspection.status === "paused" ? (
         <p>
           This inspection is paused.{" "}
@@ -233,7 +245,7 @@ export default async function FinishInspectionPage({
       words={{ "inspection-finish": { conflict: FINISH_CONFLICT } }}
     >
       {({ inspection, may }) => {
-        // FastAPI leaves the notes out then, so they would seem to be missing.
+        // FastAPI leaves the notes out then, and checks them itself.
         const isWithheld =
           inspection.subject?.kind === "person_work" &&
           !may.persons &&
@@ -251,19 +263,12 @@ export default async function FinishInspectionPage({
             </header>
             {inspection.status === "finished" ? (
               <p>This inspection is finished already.</p>
-            ) : null}
-            {inspection.status !== "finished" && isWithheld ? (
-              <p>
-                This inspection is about the work of one person. Your role does
-                not show its notes, so you cannot look it over. Whoever started
-                it, or somebody who may read them, finishes it.
-              </p>
-            ) : null}
-            {inspection.status === "finished" || isWithheld ? null : (
+            ) : (
               <Review
                 action={`/api/org/${one}/finish`}
                 here={here}
                 inspection={inspection}
+                isWithheld={isWithheld}
                 may={may.finish}
                 name={name}
               />

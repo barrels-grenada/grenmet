@@ -15,21 +15,13 @@ export const SHARED_FOR_MS = 8000;
 /** A failure is shared too, briefly: a service that is down gets no request per visitor. */
 const FAILURE_FOR_MS = 2000;
 
-/** Keys can hold an identifier from the address, so the store must stay small. */
+/** Keys can hold a month from the address, so the store must stay small. */
 const MAX_ENTRIES = 200;
 
-/** Answers about one warning go first: made-up identifiers never push out the rest. */
-export const ONE_WARNING = "cap:alert:";
-
-/** What the store gives up first: no real answer, one warning, anything; the oldest of each. */
+/** What the store gives up first: no real answer, then anything; the oldest of each. */
 function leastNeeded(): string | undefined {
   const keys = [...sharedAnswers.keys()];
-  const warnings = keys.filter((key) => key.startsWith(ONE_WARNING));
-  return (
-    warnings.find((key) => sharedAnswers.get(key)?.failed) ??
-    warnings[0] ??
-    keys[0]
-  );
+  return keys.find((key) => sharedAnswers.get(key)?.failed) ?? keys[0];
 }
 
 interface SharedOptions<T> {
@@ -43,6 +35,7 @@ interface SharedOptions<T> {
  * One read of a public, same-for-everyone answer for all visitors of the next
  * seconds, so a storm day costs the API one lookup instead of one per page view.
  *
+ * - Never for one warning: its copy would have another clock than the summary's.
  * - Never for anything that depends on who asks: `read` may use no cookie, header
  *   or token, and `key` must name everything that changes the answer.
  * - The time counts from the start of the read, so a slow answer is not kept longer.

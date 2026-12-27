@@ -787,7 +787,8 @@ async def test_sql_filter_matches_python_selection(
 
 async def _served_from(fake: FakeAsyncRedis, key: str) -> str:
     """Where the next reader looks: publish and cancel start a new generation."""
-    return f"{key}:{await fake.get(f'{key}:generation') or 0}"
+    generation = await fake.get(cache._generation_key(key)) or "0"
+    return cache._kept_key(key, generation)
 
 
 async def _kept(fake: FakeAsyncRedis, key: str) -> str | None:

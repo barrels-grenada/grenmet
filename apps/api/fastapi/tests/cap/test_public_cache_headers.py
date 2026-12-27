@@ -16,8 +16,10 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import cache, edge_cache, service
-from src.cap.models import CapInfo
+from src.cap.models import CapCertainty, CapInfo, CapUrgency
+from src.cap.router import RSS_ENTRIES, _rss_entries
 from src.cap.schemas import CapAlertPublic
+from src.hazard_library.cap_codes import CapSeverity
 from src.utils.datetime import utc_now
 from tests.cap.test_public_view import _published
 
@@ -97,14 +99,13 @@ async def test_the_first_part_to_end_decides(db_async: AsyncSession) -> None:
     ]
     several = alert.model_copy(update={"info": parts})
     ends = NOW + timedelta(hours=3)
-    assert edge_cache.first_change([several], NOW, starts=False) == ends
+    assert edge_cache.first_change([several], NOW) == ends
 
-    # The map leaves out a part that has not begun, so its copy ends there.
+    # A copy can't add the part that begins, so it ends there.
     begins = NOW + timedelta(minutes=20)
     later = parts[1].model_copy(update={"effective": begins})
     with_later = alert.model_copy(update={"info": [*parts, later]})
-    assert edge_cache.first_change([with_later], NOW, starts=True) == begins
-    assert edge_cache.first_change([with_later], NOW, starts=False) == ends
+    assert edge_cache.first_change([with_later], NOW) == begins
     assert edge_cache.has_warning([several], NOW)
     assert not edge_cache.has_warning([several], NOW + timedelta(hours=6))
 
@@ -140,7 +141,7 @@ async def test_dated_feeds_tell_their_age_and_end_with_the_warning(
 
 
 @pytest.mark.usefixtures("db_async")
-async def test_the_map_copy_ends_when_the_next_warning_begins(
+async def test_an_outage_copy_ends_when_the_next_warning_begins(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     await _published(db_async)
@@ -158,16 +159,77 @@ async def test_the_map_copy_ends_when_the_next_warning_begins(
     )
     await db_async.commit()
 
-    for path, limit in (
-        ("/api/cap/alerts.geojson", 1200),
-        ("/api/cap/active-map", 1200),
-        # Lists the later warning already.
-        ("/api/cap/rss.xml", 3608),
-    ):
+    for path in DATED_FEEDS:
         response = await async_client.get(path)
         kept = _directives(response.headers["cache-control"])
         total = int(kept["max-age"]) + int(kept["stale-if-error"])
-        assert limit - 100 < total <= limit, path
+        assert 1100 < total <= 1200, path
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_an_all_clear_is_not_kept_past_the_start_of_the_next_part(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    alert = await service.public_alert_by_identifier(
+        session=db_async, identifier=await _published(db_async)
+    )
+    now = utc_now()
+    await db_async.execute(
+        update(CapInfo).values(
+            effective=now,
+            expires=now + timedelta(hours=3),
+            headline="All clear",
+            response_types=["AllClear"],
+        )
+    )
+    db_async.add(
+        CapInfo(
+            alert_id=alert.id,
+            sequence=1,
+            event="Hurricane",
+            headline="Hurricane warning",
+            description="A made-up hurricane.",
+            urgency=CapUrgency.EXPECTED,
+            severity=CapSeverity.EXTREME,
+            certainty=CapCertainty.LIKELY,
+            effective=now + timedelta(minutes=10),
+            expires=now + timedelta(hours=6),
+        )
+    )
+    await db_async.commit()
+
+    response = await async_client.get("/api/cap/rss.xml")
+    assert "<title>All clear</title>" in response.text
+    kept = _directives(response.headers["cache-control"])
+    assert 500 < int(kept["max-age"]) + int(kept["stale-if-error"]) <= 600
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_cancellations_never_push_a_warning_out_of_the_rss_feed(
+    db_async: AsyncSession,
+) -> None:
+    warning = await service.public_alert_by_identifier(
+        session=db_async, identifier=await _published(db_async)
+    )
+    cancels = [
+        warning.model_copy(
+            update={
+                "identifier": f"cancel-{minute}",
+                "sent": warning.sent + timedelta(minutes=minute),
+            }
+        )
+        for minute in range(1, 151)
+    ]
+    shown, entries = _rss_entries([warning], cancels)
+    assert shown == [warning]
+    assert len(entries) == RSS_ENTRIES
+    assert entries[0].identifier == "cancel-150"
+    assert entries[-1] == warning
+
+    # With more warnings than places, the header judges only those that are shown.
+    many, entries = _rss_entries(cancels, [warning])
+    assert many == entries
+    assert len(entries) == RSS_ENTRIES
 
 
 @pytest.mark.usefixtures("db_async")
@@ -219,8 +281,8 @@ async def test_a_feed_from_redis_keeps_its_time_and_its_end(
         kept = _directives(second.headers["cache-control"])
         assert int(kept["max-age"]) + int(kept["stale-if-error"]) <= 3600
     for key in (cache.PUBLIC_GEOJSON, cache.PUBLIC_RSS):
-        generation = await fake.get(f"{key}:generation")
-        left = await fake.pttl(f"{key}:{generation}")
+        generation = await fake.get(cache._generation_key(key))
+        left = await fake.pttl(cache._kept_key(key, generation))
         assert 0 < left <= cache.PUBLIC_FEED_TTL_SECONDS * 1000
 
 

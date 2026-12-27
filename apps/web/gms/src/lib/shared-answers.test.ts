@@ -35,6 +35,22 @@ function warnings(identifiers: string[]) {
   };
 }
 
+function oneWarning(lifecycle_state: string) {
+  return {
+    created_at: "2027-02-02T10:00:00Z",
+    id: "7d517fe0-a25b-4f12-a2b4-eaaed8116010",
+    identifier: "a",
+    info: [],
+    lifecycle_state,
+    msg_type: "Alert",
+    scope: "Public",
+    sender: "gms@example.test",
+    sent: "2027-02-02T11:00:00Z",
+    status: "Actual",
+    updated_at: "2027-02-02T11:00:00Z",
+  };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -85,14 +101,35 @@ describe("answers that visitors share", () => {
     }
   });
 
-  it("remember that a warning is missing for two seconds at most", async () => {
+  it("never hold a cancelled warning beside a summary without it", async () => {
     vi.useFakeTimers({ now: Date.parse("2027-02-02T12:00:00Z") });
-    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
-    vi.stubGlobal("fetch", fetchMock);
-    expect(await fetchPublicAlert("new")).toEqual({ status: "not-found" });
+    let present = ["a"];
+    vi.stubGlobal("fetch", (url: string) => {
+      const state = present.length > 0 ? "PUBLISHED" : "CANCELLED";
+      const body = url.endsWith("/warnings")
+        ? warnings(present)
+        : oneWarning(state);
+      return Promise.resolve(Response.json(body));
+    });
+    const count = async () => {
+      const result = await fetchActiveAlerts();
+      return result.status === "ok" ? result.activeCount : result.status;
+    };
+    const state = async () => {
+      const result = await fetchPublicAlert("a");
+      return result.status === "ok"
+        ? result.alert.lifecycle_state
+        : result.status;
+    };
+    // The summary is read first, the warning itself six seconds later.
+    expect(await count()).toBe(1);
+    vi.advanceTimersByTime(6000);
+    expect(await state()).toBe("PUBLISHED");
+    present = [];
+    // The summary's time is over, a copy of the warning made then would not be.
     vi.advanceTimersByTime(2000);
-    await fetchPublicAlert("new");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await count()).toBe(0);
+    expect(await state()).toBe("CANCELLED");
   });
 });
 

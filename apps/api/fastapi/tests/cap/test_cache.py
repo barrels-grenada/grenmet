@@ -88,9 +88,49 @@ async def test_the_time_counts_from_the_start_of_the_read(
         return "x"
 
     await cache.cached_text("slow", 5, slow)
-    assert 0 < await fake.pttl("slow:0") <= 2000
+    assert 0 < await fake.pttl(cache._kept_key("slow", "0")) <= 2000
     await cache.cached_text("slower", 2, slow)
-    assert not await fake.exists("slower:0")
+    assert not await fake.exists(cache._kept_key("slower", "0"))
+
+
+@pytest.mark.parametrize("name", ["ABC", "ABC:0", "ABC:generation", "0:ABC"])
+async def test_a_release_never_reads_the_answers_of_the_one_before_or_after(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    fake = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(cache, "_get_client", lambda: fake)
+    names = {"ABC", "ABC:0", "ABC:generation", "0:ABC", "generation:ABC"}
+    # The release before kept each answer under its bare key; so does a way back.
+    before = {cache.public_xml_key(other) for other in names}
+    for key in before:
+        await fake.set(key, "of the release before")
+
+    async def produce() -> str:
+        return name
+
+    for _ in range(2):
+        assert await cache.cached_text(cache.public_xml_key(name), 5, produce) == name
+        await cache.invalidate(cache.public_xml_key(name))
+    for key in before:
+        assert await fake.get(key) == "of the release before"
+
+
+async def test_no_identifier_reads_the_answer_of_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(cache, "_get_client", lambda: fake)
+    names = ("ABC", "ABC:0", "ABC:0:0", "ABC:generation", "0:ABC", "generation:ABC")
+
+    async def read(name: str) -> str:
+        async def produce() -> str:
+            return name
+
+        return await cache.cached_text(cache.public_xml_key(name), 5, produce)
+
+    for _ in range(2):
+        assert [await read(name) for name in names] == list(names)
+        await cache.invalidate(cache.public_xml_key("ABC"))
 
 
 async def test_cached_text_hit(monkeypatch: pytest.MonkeyPatch) -> None:

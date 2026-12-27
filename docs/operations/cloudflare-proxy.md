@@ -473,8 +473,8 @@ The only API paths that may show `HIT` are the public storm feeds (decision 2),
 and never with a cookie or `Authorization` header (production only):
 
 ```bash
-curl -sI "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT within 8 s; max-age=8
-curl -sI -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | grep -i cf-cache-status   # BYPASS or DYNAMIC
+curl -s -o /dev/null -D - "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT within 8 s; max-age=8
+curl -s -o /dev/null -D - -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | grep -i cf-cache-status   # BYPASS or DYNAMIC
 curl -sI "https://api.$DOMAIN/api/v1/cap/alerts" | grep -i cf-cache-status   # DYNAMIC or BYPASS (staff route)
 ```
 

@@ -1299,10 +1299,9 @@ class _KeptFeed(TypedDict):
     ends: str | None
 
 
-def _kept_feed(
-    body: Any, alerts: list[CapAlertPublic], now: datetime, *, starts: bool
-) -> _KeptFeed:
-    ends = edge_cache.first_change(alerts, now, starts=starts)
+def _kept_feed(body: Any, alerts: list[CapAlertPublic], now: datetime) -> _KeptFeed:
+    """``alerts``: the warnings that ``body`` shows, no others."""
+    ends = edge_cache.first_change(alerts, now)
     return _KeptFeed(
         body=body,
         warns=edge_cache.has_warning(alerts, now),
@@ -1329,7 +1328,6 @@ async def _active_areas(session: AsyncSession) -> _KeptFeed:
         {**areas, "generated_at": f"{now.isoformat(timespec='seconds')}Z"},
         actual,
         now,
-        starts=True,
     )
     # A warning that starts later colours nothing yet, so the map would look clear.
     feed["warns"] = feed["warns"] and bool(areas["features"])
@@ -1367,6 +1365,25 @@ async def read_active_map(*, session: SessionDep, response: Response) -> dict[st
     return await _areas_feed(session, response)
 
 
+RSS_ENTRIES = 100
+
+
+def _rss_entries(
+    active: list[CapAlertPublic], cancels: list[CapAlertPublic]
+) -> tuple[list[CapAlertPublic], list[CapAlertPublic]]:
+    """The warnings the feed shows, and all its entries, the newest first.
+
+    Cancellations only get the places that the warnings leave: a warning in effect must
+    not drop out because many others were cancelled after it.
+    """
+
+    def newest(alerts: list[CapAlertPublic]) -> list[CapAlertPublic]:
+        return sorted(alerts, key=lambda alert: alert.sent, reverse=True)
+
+    shown = newest(active)[:RSS_ENTRIES]
+    return shown, newest([*shown, *newest(cancels)[: RSS_ENTRIES - len(shown)]])
+
+
 @public_router.get(
     "/rss.xml",
     response_class=Response,
@@ -1382,12 +1399,8 @@ async def read_rss(*, session: SessionDep) -> Response:
         alerts = await service.public_latest_active(session=session)
         cancels = await service.public_recent_cancels(session=session)
         active = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
-        entries = [*active, *cancels]
-        entries.sort(key=lambda alert: alert.sent, reverse=True)
-        # Lists warnings that start later too, so a start changes nothing.
-        return _kept_feed(
-            _rss_xml(entries[:100], written=now), active, now, starts=False
-        )
+        shown, entries = _rss_entries(active, cancels)
+        return _kept_feed(_rss_xml(entries, written=now), shown, now)
 
     started = utc_now()
     feed: _KeptFeed = await cache.cached_json(

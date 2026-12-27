@@ -64,7 +64,7 @@ async def cached_text(
     kept_as: str | None = None
     try:
         generation = await client.get(_generation_key(key)) or "0"
-        kept_as = f"{key}:{generation}"
+        kept_as = _kept_key(key, generation)
         hit = await client.get(kept_as)
         if hit is not None:
             return str(hit)
@@ -99,8 +99,19 @@ async def invalidate(*keys: str) -> None:
         logger.warning("cache invalidate failed", exc_info=True)
 
 
+# Names no release before this one used, so during a deploy or a way back neither reads
+# the other's answers. The number stands before the key: an identifier can hold a colon,
+# so behind the key it could read as part of another warning's name. Count the version
+# up when a kept answer changes its form.
+_KEYS = "cap:v2"
+
+
+def _kept_key(key: str, generation: str) -> str:
+    return f"{_KEYS}:{generation}:{key}"
+
+
 def _generation_key(key: str) -> str:
-    return f"{key}:generation"
+    return f"{_KEYS}:generation:{key}"
 
 
 # Far longer than any answer is read and kept, so no old generation comes back.
@@ -111,11 +122,11 @@ GENERATION_SECONDS = 86_400
 # (src/cap/edge_cache.py).
 PUBLIC_FEED_TTL_SECONDS = 5
 
-# Stable keys for the public feeds. A feed is kept with the end of its first warning
-# (`_KeptFeed` in the router), hence the names that differ from the plain bodies of old.
+# Stable keys for the public feeds. A feed is kept with the moment it stops being true
+# (`_KeptFeed` in the router).
 PUBLIC_LATEST_ACTIVE = "cap:public:latest-active"
-PUBLIC_GEOJSON = "cap:public:geojson:dated"
-PUBLIC_RSS = "cap:public:rss:dated"
+PUBLIC_GEOJSON = "cap:public:geojson"
+PUBLIC_RSS = "cap:public:rss"
 # The public warnings page (GET /api/cap/warnings).
 PUBLIC_WARNINGS = "cap:public:warnings"
 PUBLIC_ALERTS = "cap:public:alerts"

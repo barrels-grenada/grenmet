@@ -14,10 +14,11 @@ This resolves decision 2 of the [Cloudflare proxy runbook](cloudflare-proxy.md).
 
 ## Rules for a kept copy
 
-1. A new, changed or cancelled warning is readable within **15 seconds**.
+1. A new, changed or cancelled warning is readable within **15 seconds** on a page that is
+   opened or reloaded, and within about 35 on one that is open already.
 2. A copy served during an outage says when it was written, and never holds a warning
-   whose time is over. It can hold one that was cancelled, for up to an hour (see "What is
-   left" below).
+   whose time is over. It can hold one that was cancelled, or lack a newer
+   one, for up to an hour (see "What is left" below).
 3. A copy without a warning is not served during an outage: it would read as an all-clear.
 4. Nothing a signed-in person sees is kept or shared.
 
@@ -45,7 +46,7 @@ In the API rows the 8 is the most: the seconds that the read took are taken off,
 
 | Host | Path (GET) | Cache-Control |
 | --- | --- | --- |
-| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map` | with a warning: `public, max-age=8, stale-if-error=<seconds until the first warning in it ends, or for the maps begins, an hour at most>`; without one, or with only an All Clear: `public, max-age=8, stale-if-error=0`. The body says when it was written (RSS `description` and `lastBuildDate`, GeoJSON `generated_at`) |
+| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map` | with a warning: `public, max-age=8, stale-if-error=<seconds until the first part of a warning in it starts or ends, an hour at most>`; without one, or with only an All Clear: `public, max-age=8, stale-if-error=0`. The body says when it was written (RSS `description` and `lastBuildDate`, GeoJSON `generated_at`) |
 | api | `/api/cap/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}`, `/{identifier}.xml` | `public, max-age=8, stale-if-error=0`: they don't say when they were written, so no outage copy |
 | api | `/api/cap/event-icons` | `public, max-age=8, stale-if-error=86400` |
 | api | `/api/cap/warnings`, `/api/cap/alerts/{identifier}/attachments/{kind}` (60-second signed redirect) | `no-store` |
@@ -63,8 +64,9 @@ The flight board (`/api/v1/flights/board`) still sends `s-maxage` with
 part of the storm set.
 
 **What is left.** Each Cloudflare location keeps its own copy. If nobody asked one for a feed
-since a warning was cancelled, and the origin then fails, that location serves the old feed,
-with its time in it, for up to an hour after it was written. Only clearing Cloudflare's copy at
+since a warning was issued or cancelled, and the origin then fails, that location serves the
+old feed, with its time in it, for up to an hour after it was written: without the new
+warning, or with the cancelled one. Only clearing Cloudflare's copy at
 each publication would close this; it needs a key with that right and is not built.
 
 ## Cloudflare settings
@@ -133,9 +135,10 @@ the rest of the server runs.
 
 `KeepCurrent` (`apps/web/gms/src/components/keep-current.tsx`) asks
 `/api/alerts/version` every 15 to 18 seconds while the page is visible, and reads the page
-again when the warnings changed, or every two to two and a half minutes. So a warning
+again when the warnings changed (and once more at the next question, because other answers
+on it can be some seconds behind), or every two to two and a half minutes. So a warning
 reaches a page that is already open within about half a minute; a page opened or reloaded
-shows it within 15 seconds. Without an answer for 45 seconds the page says that it has
+shows it within 15 seconds. After 45 to 70 seconds without an answer the page says that it has
 stopped updating, since when, and whether a warning on it has started or ended since.
 
 ## Static last-known-good snapshot (no origin needed)

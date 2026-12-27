@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ONE_WARNING, SHARED_FOR_MS, sharedRead } from "@/lib/shared-read";
+import { SHARED_FOR_MS, sharedRead } from "@/lib/shared-read";
 
 const worker = vi.hoisted(() => ({ value: false }));
 vi.mock("@/lib/runtime", () => ({ isCloudflareWorker: () => worker.value }));
@@ -93,25 +93,13 @@ describe("sharedRead", () => {
     expect(await sharedRead("first", read, good)).toBe(2);
   });
 
-  it("never lets made-up warnings push out the shared answers", async () => {
+  it("gives up answers that were not good before a good one", async () => {
     const read = counter();
     await sharedRead("cap:warnings", read, good);
-    for (let index = 0; index < 300; index += 1)
-      await sharedRead(`${ONE_WARNING}${index}`, async () => index, good);
-    expect(await sharedRead("cap:warnings", read, good)).toBe(1);
-  });
-
-  it("gives up made-up warnings before a real one", async () => {
-    const read = counter();
-    await sharedRead(`${ONE_WARNING}real`, read, good);
     const missing = { isGood: () => false };
     for (let index = 0; index < 300; index += 1)
-      await sharedRead(
-        `${ONE_WARNING}made-up-${index}`,
-        async () => 0,
-        missing
-      );
-    expect(await sharedRead(`${ONE_WARNING}real`, read, good)).toBe(1);
+      await sharedRead(`made-up-${index}`, async () => 0, missing);
+    expect(await sharedRead("cap:warnings", read, good)).toBe(1);
   });
 
   it("shares nothing between requests of a Cloudflare Worker", async () => {

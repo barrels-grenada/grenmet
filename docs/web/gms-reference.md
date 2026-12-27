@@ -356,11 +356,12 @@ src/app/
   forecast, the outlook, readings, products, satellite list and homepage content
   (`lib/shared-read.ts`). A failure is shared for two seconds. Only what is the same for everyone: a
   module that uses it may not touch cookies, headers or tokens (`shared-answers.test.ts`).
-  A longer time breaks the 15-second rule for warnings in the storm cache runbook.
+  A longer time breaks the 15-second rule for warnings in the storm cache runbook. One warning
+  (`fetchPublicAlert`) is never shared: its copy could outlive the summary that dropped it.
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
-  minute and calls `router.refresh()` when the warnings changed, or every two minutes or so.
+  minute and calls `router.refresh()` when the warnings changed (and once more at the next question), or every two minutes or so.
   It never refreshes without an answer, because Next.js would then replace the page with the
-  browser's error page; after 45 seconds of silence it says that the page stopped updating.
+  browser's error page; after 45 to 70 seconds of silence it says that the page stopped updating.
 
 ## Forms
 

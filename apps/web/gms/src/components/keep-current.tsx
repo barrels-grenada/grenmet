@@ -65,14 +65,13 @@ function Watch({ alerts }: { alerts: AlertsResult }) {
         return;
       }
       const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
+      const changed = version !== warningVersion(alerts);
       seen.answer = now;
       setNotice(null);
-      if (
-        wasSilent ||
-        version !== warningVersion(alerts) ||
-        now >= seen.refresh
-      ) {
-        seen.refresh = now + spread(REFRESH_EVERY_MS);
+      if (wasSilent || changed || now >= seen.refresh) {
+        // After a change once more at the next check: other answers on the page, such as
+        // the list of past warnings, have copies that can be some seconds behind.
+        seen.refresh = changed ? now : now + spread(REFRESH_EVERY_MS);
         router.refresh();
       }
     }

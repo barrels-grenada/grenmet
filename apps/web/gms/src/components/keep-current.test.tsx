@@ -71,6 +71,18 @@ describe("KeepCurrent", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("reads the page once more after a change, for copies that were behind", async () => {
+    vi.stubGlobal("fetch", answers(shown("b")));
+    const { rerender } = render(<KeepCurrent alerts={shown("a")} />);
+    await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    rerender(<KeepCurrent alerts={shown("b")} />);
+    await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    await pass(4 * CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
   it("reads everything again every two minutes without a change", async () => {
     vi.stubGlobal("fetch", answers(shown("a")));
     render(<KeepCurrent alerts={shown("a")} />);

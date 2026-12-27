@@ -8,11 +8,11 @@ read. Two seconds are left for the way.
 ``stale-if-error`` is the outage copy. It works only without ``s-maxage``,
 ``must-revalidate`` and ``proxy-revalidate``, which forbid any stale answer
 (docs/operations/cloudflare-storm-cache.md). Only an answer that says when it was
-written gets one, and it ends when the first warning in it does: a kept copy can't
-drop a warning that is over. An answer without a warning gets none, because during an
-outage it would read as an all-clear. It lasts an hour at most: each Cloudflare
-location keeps its own copy, and one that nobody asked for since can hold a warning
-that was cancelled before the outage.
+written gets one, and it ends when the first part in it starts or ends: a kept copy
+can't add a warning that has begun or drop one that is over. An answer without a
+warning gets none, because during an outage it would read as an all-clear. It lasts an
+hour at most: each Cloudflare location keeps its own copy, and one that nobody asked for
+since can hold a warning that was cancelled before the outage, or lack a newer one.
 """
 
 import math
@@ -52,20 +52,19 @@ def has_warning(alerts: Iterable[CapAlertPublic], now: datetime) -> bool:
     )
 
 
-def first_change(
-    alerts: Iterable[CapAlertPublic], now: datetime, *, starts: bool
-) -> datetime | None:
-    """When the first part ends or, with ``starts``, takes effect; None if never.
+def first_change(alerts: Iterable[CapAlertPublic], now: datetime) -> datetime | None:
+    """When the first part starts or ends; None if never.
 
-    ``starts`` is for a feed that shows only what is in effect: its copy would
-    leave out a warning that has begun since.
+    A start counts in every feed. The map would leave out a warning that has begun
+    since, and the RSS entry of an alert would still tell the part before it, which
+    can be an All Clear.
     """
     instant = _as_naive(now)
     moments = (
         _as_naive(moment)
         for alert in alerts
         for info in alert.info
-        for moment in (info.expires, info.effective if starts else None)
+        for moment in (info.effective, info.expires)
         if moment is not None
     )
     return min((moment for moment in moments if moment > instant), default=None)

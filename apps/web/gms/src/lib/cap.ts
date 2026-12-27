@@ -10,7 +10,7 @@ import { cache } from "react";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { nextWarningChange } from "@/lib/cap-alerts";
 import { env } from "@/lib/env";
-import { ONE_WARNING, sharedRead } from "@/lib/shared-read";
+import { sharedRead } from "@/lib/shared-read";
 
 // The pure helpers moved to cap-alerts.ts so Client Components can use them
 // without bundling this server-only fetching module.
@@ -96,19 +96,13 @@ export type PublicAlertResult =
 /**
  * One published public warning by CAP identifier, including what to expect,
  * what to do, onset and certainty — the fields the `/warnings` summary omits.
- * Shared for the same seconds as `fetchActiveAlerts`; "not found" for two, so a
- * new warning opens almost at once. A 404 is "not found", not an outage.
+ * A 404 is "not found", not an outage.
+ *
+ * Visitors do NOT share this answer: a copy with its own clock could show a cancelled
+ * warning as in effect beside a summary that no longer names it. The API keeps it for
+ * a few seconds and drops it at the same moment as the summary.
  */
-export const fetchPublicAlert = cache(
-  (identifier: string): Promise<PublicAlertResult> =>
-    sharedRead(
-      `${ONE_WARNING}${identifier}`,
-      () => readPublicAlert(identifier),
-      {
-        isGood: isRead,
-      }
-    )
-);
+export const fetchPublicAlert = cache(readPublicAlert);
 
 async function readPublicAlert(identifier: string): Promise<PublicAlertResult> {
   try {

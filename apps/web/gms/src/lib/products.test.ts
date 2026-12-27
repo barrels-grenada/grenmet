@@ -102,6 +102,7 @@ it("treats invalid forecast responses and outages as unavailable", async () => {
     vi.fn().mockResolvedValue(Response.json({ periods: [] }))
   );
   expect(await fetchPublicForecast()).toBeNull();
+  sharedAnswers.clear();
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(new Response(null, { status: 503 }))
@@ -178,11 +179,13 @@ describe("month summary feed", () => {
       vi.fn().mockResolvedValue(Response.json({ summary: null }))
     );
     expect(await fetchMonthSummary()).toBeNull();
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ error: "x" }, { status: 503 }))
     );
     expect(await fetchMonthSummary()).toBeNull();
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ summary: { month: 1 } }))

@@ -40,6 +40,8 @@ const NAMED = /trial/iu;
 const NO_PLACE = /found no place for/u;
 const LEFT_WORD = /still says "van"/u;
 const RESERVED_PORT = /^\| (30\d\d) \|.*\| Reserved \(/mu;
+const GENERATED_CHOICE =
+  /^export type BusinessChoice = TrialMyOrganisation;$/mu;
 const IMPORT = /(?:\bfrom|\bimport|\bimport\(|\bmock\()\s*"([^"]+)"/gu;
 const COPIES = /^ {2}apps\/pwa\/.*:$/gmu;
 const repo = fileURLToPath(new URL("../../", import.meta.url));
@@ -142,6 +144,12 @@ test("creates a product, and taking it out restores every file", (t) => {
       JSON.parse(readFileSync(join(root, path), "utf8"));
     }
   }
+
+  assert.match(
+    readFileSync(join(root, "apps/pwa/trial/src/lib/product-api.ts"), "utf8"),
+    GENERATED_CHOICE,
+    "the type of an answer comes from the API client"
+  );
 
   removeProduct(removal(root));
   assert.deepEqual(contents(root), before);

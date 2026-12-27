@@ -786,7 +786,7 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 
 ### Learn web (`apps/web/learn`, Cloudflare Pages)
 
-Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production; each value falls back to its default when unset or invalid.
+Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production; each value falls back to its default when unset or invalid. The staging Pages project must set both, or its pages point at production.
 
 | Variable | Purpose |
 |---|---|

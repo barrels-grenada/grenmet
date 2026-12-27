@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(env.LEARN_SITE_URL),
   title: { default: "Barrels Learn", template: "%s | Barrels Learn" },
   description:
-    "Free short lessons in CSEC Mathematics, CSEC Social Studies and Grenadian Creole.",
+    "Free short lessons in CSEC Mathematics, CSEC Social Studies, CSEC Information Technology and Grenadian Creole.",
   openGraph: { siteName: "Barrels Learn", type: "website" },
 };
 

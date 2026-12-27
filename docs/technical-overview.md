@@ -75,7 +75,7 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | `commit` | 3019 | Commit, the Barrels engineering blog: release notes every release, a post every week (Cloudflare Pages, static export) | Local MDX content; no API calls |
 | `ops` | 3044 | Operations Center: the operations picture, ops log and incidents of one organisation (deployed on Cloudflare Workers, no public address yet) | FastAPI `opspicture`, `opslog` and `incidents` APIs; staff-scope sign-in through the auth.barrels.gd handoff |
 | `games` | 3045 | Barrels Games: small browser games, Barrels Bingo first (static, Cloudflare Pages) | Local content; no API calls |
-| `learn` | 3046 | Barrels Learn: free short courses in maths, social studies and Grenadian Creole (static, Cloudflare Pages) | Local content; no API calls |
+| `learn` | 3046 | Barrels Learn: free short courses in maths, social studies, information technology and Grenadian Creole (static, Cloudflare Pages) | Local content; no API calls |
 | `barrels` | — | Barrels Grenada company homepage | Static HTML/CSS; separate build, no Next.js dev port |
 
 The phone apps in `apps/pwa` (Printix scanner 3064, Shop Keeper 3043, Salesbus 3030, Janitor 3061) are static, browser-only builds on Cloudflare Pages; [ports.md](./ports.md) has their hosts and status.

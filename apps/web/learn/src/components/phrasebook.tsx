@@ -59,7 +59,7 @@ export function Phrasebook() {
             className="border-border flex items-baseline justify-between gap-4 border-b py-3"
             key={phrase.creole}
           >
-            <dt className="font-bold" lang="gcf">
+            <dt className="font-bold" lang="acf">
               {phrase.creole}
             </dt>
             <dd className="text-muted-foreground text-right">

@@ -66,7 +66,7 @@ export default async function CreoleLessonPage({ params }: PageProps) {
           <h2 className={`${styles.heroText} text-sm font-semibold`}>
             Say this
           </h2>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight">
+          <p className="mt-2 text-3xl font-extrabold tracking-tight" lang="acf">
             {lesson.phrase.creole}
           </p>
           <p className="mt-1 text-lg">{lesson.phrase.english}</p>

@@ -27,7 +27,7 @@ export function PhrasePractice() {
           {`Phrase ${(index % phrases.length) + 1} of ${phrases.length}`}
         </p>
         <div aria-live="polite">
-          <p className="mt-2 text-3xl font-extrabold tracking-tight">
+          <p className="mt-2 text-3xl font-extrabold tracking-tight" lang="acf">
             {phrase.creole}
           </p>
           <p className="text-muted-foreground mt-2 min-h-7 text-lg">

@@ -57,14 +57,20 @@ export function isComplete(progress: Progress, key: string): boolean {
 const listeners = new Set<() => void>();
 let lastRaw: string | null = null;
 let lastProgress = EMPTY_PROGRESS;
-/** Used when the browser refuses storage: progress then lasts until reload. */
+/**
+ * Set while the browser refuses to save (storage blocked or full). It is newer
+ * than anything stored, so it is read first; it lasts until reload.
+ */
 let fallbackRaw: string | null = null;
 
 function readRaw(): string | null {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) ?? fallbackRaw;
-  } catch {
+  if (fallbackRaw !== null) {
     return fallbackRaw;
+  }
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
   }
 }
 

@@ -1023,7 +1023,7 @@ export const civicQuestLessons: readonly Lesson[] = [
     keyIdeas: [
       {
         title: "A good question is bounded",
-        body: "Name the issue, population and place. Keep the project small enough to investigate with no more than two variables.",
+        body: "Name the issue, population and place. Keep the project small enough to investigate: one or two variables are usually enough.",
       },
       {
         title: "Method must fit the question",

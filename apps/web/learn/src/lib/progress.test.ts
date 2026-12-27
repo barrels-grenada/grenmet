@@ -57,4 +57,29 @@ describe("when the browser refuses storage", () => {
     expect(readProgress()).toEqual({ "math-lab/sets": 100 });
     expect(readProgress()).toBe(readProgress());
   });
+
+  it("shows a new result over the older saved one when only saving fails", () => {
+    let full = true;
+    let saved = '{"math-lab/sets":67}';
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => saved,
+        setItem: (_key: string, raw: string) => {
+          if (full) {
+            throw new Error("quota");
+          }
+          saved = raw;
+        },
+      },
+    });
+    saveProgress({ "math-lab/sets": 100 });
+    expect(readProgress()).toEqual({ "math-lab/sets": 100 });
+    full = false;
+    saveProgress({ "math-lab/sets": 100, "myrote/a": 100 });
+    expect(JSON.parse(saved)).toEqual({
+      "math-lab/sets": 100,
+      "myrote/a": 100,
+    });
+    expect(readProgress()).toEqual(JSON.parse(saved));
+  });
 });

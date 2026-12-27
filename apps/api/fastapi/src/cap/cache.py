@@ -102,6 +102,8 @@ async def invalidate(*keys: str) -> None:
         async with client.pipeline(transaction=True) as pipe:
             for key in keys:
                 pipe.set(_generation_key(key), generation, ex=GENERATION_SECONDS)
+                # The name in the releases before: one may still run beside this one.
+                pipe.delete(key)
             await pipe.execute()
     except Exception:
         logger.warning("cache invalidate failed", exc_info=True)

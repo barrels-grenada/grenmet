@@ -102,21 +102,34 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   const [silence, setSilence] = useState<{
     lastAnswer: number;
     now: number;
+    /** The page that fell silent: a newly read one ends the notice, no answer does. */
+    page: number;
   } | null>(null);
-  /** When the last answer came, when the page was read, and whether a check failed since. */
-  const times = useRef({ answer: readAt, failed: false, read: readAt });
+  /**
+   * When the site last confirmed what the page shows, when the page was read, since when
+   * a new reading is under way (0 for none), and whether a check failed since.
+   */
+  const times = useRef({
+    answer: readAt,
+    asked: 0,
+    failed: false,
+    read: readAt,
+  });
   /** How far the site's clock is ahead of this device's, which can be wrong. */
   const ahead = useRef(0);
   const siteTime = () => Date.now() + ahead.current;
 
   useEffect(() => {
     ahead.current = readAt - Date.now();
+    times.current.answer = readAt;
+    times.current.asked = 0;
+    times.current.failed = false;
     // Read again, so the page no longer has to judge by itself what is over.
     setStoppedClock(null);
     return () => setStoppedClock(null);
   }, [readAt]);
 
-  const silent = silence !== null;
+  const silent = silence?.page === readAt;
   const tick = useEffectEvent(() => setStoppedClock(siteTime()));
   useEffect(() => {
     if (!silent) return;
@@ -125,23 +138,41 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     return () => window.clearInterval(timer);
   }, [silent]);
 
+  /**
+   * How long until the page must say that it has stopped updating. A reading under way
+   * gets as long as a check: back on a page that was hidden, the last answer is old.
+   */
+  const untilSilent = () => {
+    const { answer, asked } = times.current;
+    return (
+      Math.max(answer + SILENT_AFTER_MS, asked && asked + CHECK_TIMEOUT_MS) -
+      siteTime()
+    );
+  };
   const sayIfSilent = () => {
-    const { answer } = times.current;
-    const now = siteTime();
-    if (now - answer >= SILENT_AFTER_MS)
-      setSilence({ lastAnswer: answer, now });
+    if (untilSilent() <= 0)
+      setSilence({
+        lastAnswer: times.current.answer,
+        now: siteTime(),
+        page: readAt,
+      });
+  };
+
+  /** The next check, or the moment to say so when that comes first. */
+  const untilNext = () => {
+    const silentIn = untilSilent();
+    const wait = spread(CHECK_EVERY_MS);
+    return silentIn > 0 ? Math.min(silentIn, wait) : wait;
   };
 
   /** Asks, reads the page again when it must, and says how long to wait. */
   const check = useEffectEvent(async (): Promise<number> => {
     const seen = times.current;
-    if (seen.failed) sayIfSilent();
+    const unsure = seen.failed || seen.asked > 0;
+    if (unsure) sayIfSilent();
     // A check that hangs must not hold the notice back.
-    const speak = seen.failed
-      ? window.setTimeout(
-          sayIfSilent,
-          Math.max(0, seen.answer + SILENT_AFTER_MS - siteTime())
-        )
+    const speak = unsure
+      ? window.setTimeout(sayIfSilent, Math.max(0, untilSilent()))
       : undefined;
     const version = await presentVersion();
     window.clearTimeout(speak);
@@ -150,24 +181,24 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
       // Never refresh now: Next.js would swap the page for the browser's error page.
       seen.failed = true;
       sayIfSilent();
-      const silentIn = seen.answer + SILENT_AFTER_MS - now;
-      return silentIn > 0
-        ? Math.min(silentIn, spread(CHECK_EVERY_MS))
-        : spread(CHECK_EVERY_MS);
+      return untilNext();
     }
-    const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
-    seen.answer = now;
     seen.failed = false;
-    setSilence(null);
+    const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
+    const changed = version !== warningVersion(alerts);
+    // The check is light and can answer while the page itself hangs. So it confirms
+    // only a page that shows the same warnings and isn't being read again.
+    if (!(changed || wasSilent || seen.asked)) seen.answer = now;
     // By the time of the answer: a slow one must not put the next reading off.
     const readEvery = showingWarnings > 0 ? READ_OFTEN_MS : READ_EVERY_MS;
     const due = now >= seen.read + readEvery;
-    if (due || wasSilent || version !== warningVersion(alerts)) {
+    if (due || wasSilent || changed) {
       seen.read = now;
+      seen.asked ||= now;
       router.refresh();
     }
     return Math.min(
-      spread(CHECK_EVERY_MS),
+      seen.asked ? untilNext() : spread(CHECK_EVERY_MS),
       Math.max(0, seen.read + readEvery - now)
     );
   });
@@ -200,13 +231,20 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     };
   }, []);
 
-  return silence ? <Silence alerts={alerts} {...silence} /> : null;
+  return silence && silent ? (
+    <Silence
+      alerts={alerts}
+      lastAnswer={silence.lastAnswer}
+      now={silence.now}
+    />
+  ) : null;
 }
 
 /**
  * Keeps an open page true. It asks a few times a minute whether the warnings changed and
  * then reads itself again; a page that shows warnings does so every half minute in any
- * case, any other every two minutes. Without an answer it says so, and doesn't show old
+ * case, any other every two minutes. Without an answer, or while a reading of the page
+ * hangs, it says so until a newly read page has arrived, and doesn't show old
  * warnings as if they were current: one whose own end has passed is over (`in-force.tsx`).
  */
 export function KeepCurrent({

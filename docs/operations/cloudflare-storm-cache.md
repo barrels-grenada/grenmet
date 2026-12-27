@@ -198,7 +198,9 @@ It never reads the page again without an answer, because Next.js would then repl
 the browser's error page. The page then keeps its last warnings, on three conditions:
 
 1. The notice stands above every warning and stays in view while the reader scrolls; the
-   masthead makes way for it.
+   masthead makes way for it. Only a newly read page takes it away: the light
+   check can answer while the page itself still hangs. It also comes when such a reading
+   takes more than 30 seconds.
 2. It gives the time of the last update and says that warnings may have changed.
 3. A warning whose own end has passed is not shown as in force
    (`apps/web/gms/src/components/in-force.tsx`): its card says "Ended", and the page of one
@@ -206,7 +208,8 @@ the browser's error page. The page then keeps its last warnings, on three condit
    unavailable", never "No active alerts". The page counts by the site's clock, because a
    phone's own can be wrong. After the start of a planned warning nothing says "later" or
    "not yet": the status is "Alerts unavailable", unless a warning at least as severe is in
-   effect. Not covered: Green alerts and bulletins, which show their times.
+   effect. Not covered: Green alerts and bulletins, which show their times, and the cards of
+   the week on the homepage, which can still say "In effect" for a warning that ended.
 
 ## Static last-known-good snapshot (no origin needed)
 

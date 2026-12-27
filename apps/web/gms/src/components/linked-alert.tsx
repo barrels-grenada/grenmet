@@ -1,13 +1,13 @@
 import { warningLevelHeading } from "@barrelsgd/gms/warning-levels";
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { AsPartsEnd } from "@/components/in-force";
+import { AsPartsChange } from "@/components/in-force";
 import { ReadOften } from "@/components/keep-current";
 import { fetchPublicAlert } from "@/lib/cap";
 import { cn } from "@/lib/utils";
 import type { WarningDetail } from "@/lib/warning-detail";
 import {
-  detailsAfterEachEnd,
+  detailsAtEachChange,
   toWarningDetail,
   warningHref,
 } from "@/lib/warning-detail";
@@ -50,14 +50,14 @@ export async function LinkedAlert({
     />
   );
   return (
-    <AsPartsEnd
-      later={detailsAfterEachEnd(result.alert, now).map((next) => ({
+    <AsPartsChange
+      later={detailsAtEachChange(result.alert, now).map((next) => ({
         from: next.from,
         shown: box(next.detail),
       }))}
     >
       {box(detail)}
-    </AsPartsEnd>
+    </AsPartsChange>
   );
 }
 

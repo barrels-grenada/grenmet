@@ -201,8 +201,13 @@ export async function run({
         track(probe());
         nextProbe += probeEverySeconds;
       }
-      track(view(paths[sent % paths.length]));
-      sent += 1;
+      const path = PATHS[index % PATHS.length];
+      // An address that this release lacks leaves a gap, so the pages get as many
+      // requests as in a release that has it, and the two runs can be compared.
+      if (paths.includes(path)) {
+        track(view(path));
+        sent += 1;
+      }
       const due = stepBegun + ((index + 1) / perSecond) * 1000;
       await sleep(Math.max(0, due - performance.now()));
     }

@@ -8,7 +8,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AsPartsEnd } from "@/components/in-force";
+import { AsPartsChange } from "@/components/in-force";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { fetchPublicAlert } from "@/lib/cap";
@@ -16,7 +16,7 @@ import { fetchEventIcons } from "@/lib/event-icons";
 import { cn } from "@/lib/utils";
 import type { WarningDetail } from "@/lib/warning-detail";
 import {
-  detailsAfterEachEnd,
+  detailsAtEachChange,
   toWarningDetail,
   warningHref,
 } from "@/lib/warning-detail";
@@ -358,7 +358,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
     );
   }
 
-  // One time for the text and for what ends later: else an end in between is in neither.
+  // One time for the text and for what changes later: else an end in between is in neither.
   const now = new Date();
   const detail = toWarningDetail(result.alert, now);
   if (!detail) {
@@ -382,13 +382,13 @@ export default async function WarningPage({ params, searchParams }: Props) {
     <WarningText detail={shown} icons={icons} previous={previousDetail} />
   );
   return (
-    <AsPartsEnd
-      later={detailsAfterEachEnd(result.alert, now).map((next) => ({
+    <AsPartsChange
+      later={detailsAtEachChange(result.alert, now).map((next) => ({
         from: next.from,
         shown: text(next.detail),
       }))}
     >
       {text(detail)}
-    </AsPartsEnd>
+    </AsPartsChange>
   );
 }

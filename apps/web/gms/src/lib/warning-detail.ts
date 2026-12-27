@@ -221,19 +221,21 @@ export function toWarningDetail(
 }
 
 /**
- * What the page of a warning says after each of its parts has ended. An open page that
- * gets no answer goes on with these (`AsPartsEnd`), so it shows no part that is over.
+ * What the page of a warning says from each start and end of a part. An open page that
+ * gets no answer goes on with these (`AsPartsChange`), so it shows no part that is over
+ * and doesn't miss a worse one that begins.
  * `now` is the time that the page's own text was made for.
  */
-export function detailsAfterEachEnd(
+export function detailsAtEachChange(
   alert: CapAlertPublicView,
   now: Date
 ): { detail: WarningDetail; from: number }[] {
   if (alert.lifecycle_state !== "PUBLISHED") return [];
-  const ends = (alert.info ?? [])
-    .map(({ expires }) => Date.parse(expires ?? ""))
-    .filter((end) => end > now.getTime());
-  return [...new Set(ends)].flatMap((from) => {
+  const changes = (alert.info ?? [])
+    .flatMap(({ effective, expires }) => [effective, expires])
+    .map((time) => Date.parse(time ?? ""))
+    .filter((time) => time > now.getTime());
+  return [...new Set(changes)].flatMap((from) => {
     const detail = toWarningDetail(alert, new Date(from));
     return detail ? { detail, from } : [];
   });

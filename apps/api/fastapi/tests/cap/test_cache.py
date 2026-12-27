@@ -164,9 +164,13 @@ async def test_a_release_never_reads_the_answers_of_the_one_before_or_after(
 
     for _ in range(2):
         assert await cache.cached_text(cache.public_xml_key(name), 5, produce) == name
-        await cache.invalidate(cache.public_xml_key(name))
     for key in before:
         assert await fake.get(key) == "of the release before"
+    # A cancellation drops the answer of a release that still runs beside this one.
+    await cache.invalidate(cache.public_xml_key(name))
+    assert {key for key in before if not await fake.exists(key)} == {
+        cache.public_xml_key(name)
+    }
 
 
 async def test_no_identifier_reads_the_answer_of_another(

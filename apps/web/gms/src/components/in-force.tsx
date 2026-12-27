@@ -69,8 +69,8 @@ export function NamesUntil({
   return `${words}: ${[...names].join(", ")}. `;
 }
 
-/** `children` now, and what the server prepared for each moment at which a part ends. */
-export function AsPartsEnd({
+/** `children` now, and what the server prepared for each moment at which a part starts or ends. */
+export function AsPartsChange({
   children,
   later,
 }: {

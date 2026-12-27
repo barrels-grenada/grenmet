@@ -12,6 +12,7 @@ import { ExerciseBanner } from "@/components/pages/exercise-banner";
 import { WarningStatusBand } from "@/components/pages/warning-status-band";
 import { fetchPublicAlert } from "@/lib/cap";
 import type { AlertsResult } from "@/lib/cap-alerts";
+import { warningVersion } from "@/lib/cap-alerts";
 import { fetchEventIcons } from "@/lib/event-icons";
 
 /**
@@ -185,8 +186,11 @@ describe("an open page without an answer", () => {
   );
 
   it("judges nothing by itself while the site answers", async () => {
-    vi.stubGlobal("fetch", async () => Response.json({ version: "other" }));
-    openPage(read(warning("a", 60)));
+    const alerts = read(warning("a", 60));
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ version: warningVersion(alerts) })
+    );
+    openPage(alerts);
     await pass(90);
     expect(screen.queryByText("Ended")).toBeNull();
   });
@@ -251,6 +255,37 @@ describe("one warning on an open page without an answer", () => {
     await pass(60);
     expect(text()).toContain("Ended");
     expect(text()).not.toContain("What to do");
+  });
+
+  it("shows a worse part from its start", async () => {
+    const [first, second] = oneWarning.info ?? [];
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: {
+        ...oneWarning,
+        info: [
+          { ...first, expires: at(600), severity: "Minor" },
+          {
+            ...second,
+            effective: at(60),
+            expires: at(600),
+            severity: "Extreme",
+          },
+        ],
+      } as CapAlertPublicView,
+      status: "ok",
+    });
+    render(
+      <>
+        <KeepCurrent alerts={read(warning("a", 600))} readAt={START} />
+        {await LinkedAlert({ identifier: "a" })}
+      </>
+    );
+    const title = () =>
+      document.querySelector("aside .font-bold.text-gm-heading");
+    await pass(59);
+    expect(title()).toHaveTextContent("Strong wind in Grenada");
+    await pass(1);
+    expect(title()).toHaveTextContent("Strong wind in Carriacou");
   });
 
   it("drops a part that ended while the page was still being made", async () => {

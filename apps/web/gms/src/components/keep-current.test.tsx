@@ -88,12 +88,14 @@ describe("KeepCurrent", () => {
     async (random) => {
       vi.spyOn(Math, "random").mockReturnValue(random);
       vi.stubGlobal("fetch", answers(shown("a")));
-      const often = render(
+      const page = () => (
         <>
           <KeepCurrent alerts={shown("a")} readAt={Date.now()} />
           <ReadOften />
         </>
       );
+      const often = render(page());
+      refresh.mockImplementation(() => often.rerender(page()));
       for (let times = 1; times <= 4; times += 1) {
         await pass(READ_OFTEN_MS);
         expect(refresh).toHaveBeenCalledTimes(times);
@@ -161,6 +163,11 @@ describe("KeepCurrent", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+    // The new page gets a moment to come before the old one says that it stopped.
+    await pass(7999);
+    expect(screen.queryByRole("status")).toBeNull();
+    await pass(1);
+    expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
   });
 
   it.each([
@@ -175,7 +182,9 @@ describe("KeepCurrent", () => {
     "says that it stopped updating after %s, and keeps the page",
     async (_, answer) => {
       vi.stubGlobal("fetch", answer);
-      render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+      const { rerender } = render(
+        <KeepCurrent alerts={shown("a")} readAt={START} />
+      );
       await pass(SILENT_AFTER_MS - 1);
       expect(screen.queryByRole("status")).toBeNull();
       await pass(1);
@@ -188,15 +197,45 @@ describe("KeepCurrent", () => {
 
       vi.stubGlobal("fetch", answers(shown("a")));
       await pass(CHECK_EVERY_MS);
-      expect(screen.queryByRole("status")).toBeNull();
       expect(refresh).toHaveBeenCalledTimes(1);
+      // The light check answers; the page itself may still hang.
+      await pass(4 * CHECK_EVERY_MS);
+      expect(notice).toHaveTextContent("Last update: Today at 8:00 a.m.");
+      rerender(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+      expect(screen.queryByRole("status")).toBeNull();
+      await pass(CHECK_EVERY_MS);
+      expect(screen.queryByRole("status")).toBeNull();
     }
   );
 
+  it("says so when checks answer but the page can't be read again", async () => {
+    vi.stubGlobal("fetch", answers(shown("a")));
+    render(
+      <>
+        <KeepCurrent alerts={shown("a")} readAt={START} />
+        <ReadOften />
+      </>
+    );
+    // Confirmed for the last time when its reading was asked for.
+    await pass(READ_OFTEN_MS + SILENT_AFTER_MS - 1);
+    expect(screen.queryByRole("status")).toBeNull();
+    await pass(1);
+    expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
+  });
+
+  it("says so half a minute after a change that it could not read", async () => {
+    vi.stubGlobal("fetch", answers(shown("b")));
+    render(<KeepCurrent alerts={shown("a")} readAt={START} />);
+    await pass(SILENT_AFTER_MS);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Last update: Today at 8:00 a.m."
+    );
+  });
+
   it("does not claim an earlier update when it was opened in an outage", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
-    render(
-      <KeepCurrent alerts={{ status: "unavailable" }} readAt={Date.now()} />
+    const { rerender } = render(
+      <KeepCurrent alerts={{ status: "unavailable" }} readAt={START} />
     );
     await pass(4 * CHECK_EVERY_MS);
     const notice = screen.getByRole("status");
@@ -205,8 +244,9 @@ describe("KeepCurrent", () => {
 
     vi.stubGlobal("fetch", answers(shown("a")));
     await pass(CHECK_EVERY_MS);
-    expect(screen.queryByRole("status")).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(1);
+    rerender(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says so in half a minute when the connection hangs, too", async () => {

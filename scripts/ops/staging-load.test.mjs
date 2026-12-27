@@ -81,6 +81,8 @@ test("an older release is tested without the address it lacks", async () => {
   });
   assert.equal(result.stopped, null);
   assert.equal(result.steps[0].failures, 0);
+  // The 40 pages of a release that has it, not 50.
+  assert.equal(result.steps[0].answers, 40);
   assert.deepEqual(result.paths, ["/", "/alerts", "/", "/weather"]);
   assert.equal(seen.filter((url) => url.endsWith("/version")).length, 1);
 });

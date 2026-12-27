@@ -1,10 +1,17 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   anotherIsSignedIn: vi.fn(),
   path: "/one",
   refresh: vi.fn(),
+  reload: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.path,
@@ -32,9 +39,13 @@ async function openTab() {
 
 beforeEach(() => {
   mocks.path = "/one";
-  mocks.refresh.mockClear();
+  mocks.refresh.mockReset();
+  mocks.reload.mockClear();
+  vi.stubGlobal("location", { reload: mocks.reload });
   mocks.anotherIsSignedIn.mockReset().mockResolvedValue(false);
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 it("keeps what was typed while the same person reads the page again", async () => {
   const page = await openTab();
@@ -59,7 +70,9 @@ it("asks who goes on when another person's page arrives, also after leaving the 
   fireEvent.focus(window);
   expect(mocks.refresh).toHaveBeenCalledOnce();
   rerender(page(ANN));
-  expect(notes()).toBeTruthy();
+  // What was read for Ben is still in the memory of the tab.
+  expect(notes()).toBeNull();
+  expect(mocks.reload).toHaveBeenCalledOnce();
 });
 
 it("asks nothing of the person who loads the page", async () => {
@@ -90,6 +103,35 @@ describe("a link inside the app, which keeps the layout", () => {
     expect(notes()).toBeNull();
     expect(screen.getByRole("button", { name: "Go on as Ben" })).toBeTruthy();
     expect(mocks.anotherIsSignedIn).toHaveBeenCalledOnce();
+  });
+
+  it("keeps what was typed before a slow answer", async () => {
+    let answer: (changed: boolean) => void = () => undefined;
+    mocks.anotherIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await followLink();
+    fireEvent.input(notes() as HTMLInputElement, { target: { value: "Haze" } });
+    await act(async () => answer(true));
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(notes()?.value).toBe("Haze");
+  });
+
+  it("takes no typing while the layout is read again", async () => {
+    let arrived: () => void = () => undefined;
+    mocks.refresh.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          arrived = resolve;
+        })
+    );
+    mocks.anotherIsSignedIn.mockResolvedValue(true);
+    await followLink();
+    await waitFor(() => expect(notes()?.closest("[inert]")).toBeTruthy());
+    await act(async () => arrived());
+    expect(notes()?.closest("[inert]")).toBeNull();
   });
 
   it("leaves the page alone for the same person", async () => {

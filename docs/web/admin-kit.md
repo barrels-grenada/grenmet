@@ -86,8 +86,11 @@ blocks. It never redefines the shell. Decision: ADR-0068.
 `PerAccount` goes around `AdminShell` in an app that people use on a shared
 computer. It shows the pages to the person who opened the tab. When the layout is
 read again for another account, a notice asks that person to go on, which loads the
-page again. The app passes `account` (id and name) and `notYou`: how somebody else
-signs in as themselves.
+page again. The first person gets the page back only with a full load too. The app
+passes `account` (id and name) and `notYou`: how somebody else signs in as
+themselves. With `anotherIsSignedIn` each new path asks who is signed in; an answer
+that comes after something was typed changes nothing. A link that changes only the
+query does not ask: use a plain `<a>` where the next page acts for a person.
 
 ## Preferences
 

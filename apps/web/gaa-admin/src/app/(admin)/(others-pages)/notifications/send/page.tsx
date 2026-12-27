@@ -4,7 +4,6 @@ import {
   notificationsListNotificationNoticeOptions,
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { noticeFailure, noticeSession, SIGN_IN } from "./notice-api";
 import { NoticeForm, NoticeHeader } from "./notice-form";
 
@@ -68,15 +67,15 @@ export default async function SendNoticePage({
               ? "Choose an organisation."
               : "No organisation found. Ask an administrator for access."}
           </p>
+          {/* A full load: only a new path asks who is signed in now, `?org=` does not. */}
           {result.organisations.map((item) => (
-            <Link
+            <a
               className="text-info block w-fit wrap-anywhere underline"
               href={`/notifications/send?org=${encodeURIComponent(item.id)}`}
               key={item.id}
-              prefetch={false}
             >
               {item.name}
-            </Link>
+            </a>
           ))}
         </div>
       ) : null}

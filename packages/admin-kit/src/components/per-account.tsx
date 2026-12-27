@@ -3,7 +3,7 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 /** The account that opened this tab; a reload starts again. */
 let openedFor: string | null = null;
@@ -24,39 +24,56 @@ function cameFromAnotherPage(path: string): boolean {
 /**
  * A link inside the app brings a new page and keeps the layout, with the person it was
  * read for. So each new page asks who is signed in, and has the layout read again when
- * that is another person. On a page that just opened, little is typed that could be lost.
+ * that is another person. An answer that comes after something was typed is left alone,
+ * so that a slow line costs nobody their words: a save is still compared by the server,
+ * and the next link asks again. Returns whether the layout is being read again.
  */
 function useAskAfterLink(
   id: string,
   anotherIsSignedIn: PerAccountProps["anotherIsSignedIn"]
-) {
+): boolean {
   const path = usePathname();
   const { refresh } = useRouter();
+  const [reading, startReading] = useTransition();
   useEffect(() => {
     if (!(cameFromAnotherPage(path) && anotherIsSignedIn)) return;
-    let left = false;
+    let tooLate = false;
+    const leaveAlone = () => {
+      tooLate = true;
+    };
+    document.addEventListener("input", leaveAlone, true);
     anotherIsSignedIn(id).then(
       (changed) => {
-        if (changed && !left) refresh();
+        if (changed && !tooLate) startReading(() => refresh());
       },
       // No answer: a save is still compared by the server.
       () => undefined
     );
     return () => {
-      left = true;
+      leaveAlone();
+      document.removeEventListener("input", leaveAlone, true);
     };
   }, [anotherIsSignedIn, id, path, refresh]);
+  return reading;
 }
 
-/** Whether a refresh brought another person's page into this tab. */
-function useChangedHands(id: string): boolean {
+/**
+ * `"no"` while the tab shows the person who opened it, `"yes"` when a refresh brought
+ * another person's page, and `"back"` when the first one is signed in again after that.
+ */
+function useChangedHands(id: string): "back" | "no" | "yes" {
   const [first] = useState(() => {
     // The server renders for everybody.
     if (typeof window === "undefined") return id;
     openedFor ??= id;
     return openedFor;
   });
-  return first !== id;
+  const [changed, setChanged] = useState(first !== id);
+  if (first !== id) {
+    if (!changed) setChanged(true);
+    return "yes";
+  }
+  return changed ? "back" : "no";
 }
 
 export interface PerAccountProps {
@@ -74,7 +91,8 @@ export interface PerAccountProps {
 /**
  * Shows the pages of the person who opened the tab. When the layout is read again for
  * another person, a notice takes the place of it all until that person goes on: what
- * was read before is still in memory.
+ * was read before is still in memory. For the same reason the first person gets the
+ * page back only with a full load.
  */
 export function PerAccount({
   account,
@@ -82,11 +100,26 @@ export function PerAccount({
   children,
   notYou,
 }: PerAccountProps) {
-  useAskAfterLink(account.id, anotherIsSignedIn);
-  return useChangedHands(account.id) ? (
-    <AskWho name={account.name} notYou={notYou} />
-  ) : (
-    children
+  const reading = useAskAfterLink(account.id, anotherIsSignedIn);
+  const hands = useChangedHands(account.id);
+  if (hands === "yes") return <AskWho name={account.name} notYou={notYou} />;
+  if (hands === "back") return <LoadAgain />;
+  // Nothing can be typed that the notice would take away a moment later.
+  return (
+    <div className="contents" inert={reading}>
+      {children}
+    </div>
+  );
+}
+
+function LoadAgain() {
+  useEffect(() => {
+    window.location.reload();
+  }, []);
+  return (
+    <p className="m-4 text-sm" role="status">
+      Loading the page again.
+    </p>
   );
 }
 

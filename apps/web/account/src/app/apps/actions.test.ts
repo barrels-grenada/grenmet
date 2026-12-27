@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const redirect = vi.hoisted(() =>
   vi.fn((url: string) => {
@@ -6,6 +6,7 @@ const redirect = vi.hoisted(() =>
   })
 );
 const readSessionCookie = vi.hoisted(() => vi.fn());
+const getSession = vi.hoisted(() => vi.fn());
 const joinAccountApp = vi.hoisted(() => vi.fn());
 const leaveAccountApp = vi.hoisted(() => vi.fn());
 class FakeAuthApiError extends Error {
@@ -25,10 +26,13 @@ vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/account-apps", () => ({ joinAccountApp, leaveAccountApp }));
 
+vi.mock("@/lib/session", () => ({ getSession }));
+
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";
 
-function form(app: string) {
+function form(app: string, account = "ann") {
   const data = new FormData();
+  data.set("account", account);
   data.set("app", app);
   return data;
 }
@@ -42,6 +46,7 @@ async function destination(run: Promise<unknown>) {
   return null;
 }
 
+beforeEach(() => getSession.mockResolvedValue({ userId: "ann" }));
 afterEach(() => vi.clearAllMocks());
 
 describe("apps actions", () => {
@@ -84,6 +89,29 @@ describe("apps actions", () => {
       "/apps"
     );
     expect(leaveAccountApp).not.toHaveBeenCalled();
+  });
+
+  it.each(["ben", ""])(
+    "joins and leaves nothing from a page of another account (%j)",
+    async (account) => {
+      readSessionCookie.mockResolvedValue("account-session");
+      for (const action of [joinAppFromAccount, leaveAppFromAccount]) {
+        expect(await destination(action(form("events", account)))).toBe(
+          "/apps?notice=other-account"
+        );
+      }
+      expect(joinAccountApp).not.toHaveBeenCalled();
+      expect(leaveAccountApp).not.toHaveBeenCalled();
+    }
+  );
+
+  it("asks to sign in again when the session ended between the two", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    getSession.mockResolvedValue(null);
+    expect(await destination(joinAppFromAccount(form("events")))).toBe(
+      "/signin?sign_in=expired&returnTo=%2Fapps"
+    );
+    expect(joinAccountApp).not.toHaveBeenCalled();
   });
 
   it("rejects an app key that is not a plain key", async () => {

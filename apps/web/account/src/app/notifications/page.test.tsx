@@ -37,7 +37,7 @@ vi.mock("@/components/account-page", () => ({
   ),
 }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "token" })),
+  requireSession: vi.fn(async () => ({ accessToken: "token", userId: "ann" })),
 }));
 vi.mock("@/lib/notification-preferences-api", () => ({
   getMyNotificationPreferences: mocks.load,
@@ -118,7 +118,10 @@ describe("NotificationPreferencesPage", () => {
     const form = button.closest("form");
     expect(form).toHaveAttribute("action", "/auth/reauth");
     expect(form).toHaveAttribute("method", "post");
-    expect(form).toHaveFormValues({ returnTo: "/notifications" });
+    expect(form).toHaveFormValues({
+      account: "ann",
+      returnTo: "/notifications",
+    });
     expect(mocks.report).not.toHaveBeenCalled();
   });
 

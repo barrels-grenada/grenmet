@@ -155,7 +155,36 @@ describe("/continue and a new Terms version (#3419)", () => {
     expect(startHandoff).not.toHaveBeenCalled();
     expect(agreeDestinationForSession).toHaveBeenCalledWith(
       "account-session",
-      `/continue?app=bookings&state=${STATE}`
+      `/continue?app=bookings&state=${STATE}`,
+      { namesAccount: true }
+    );
+  });
+
+  it.each<[string, Record<string, string>, string | null]>([
+    ["shows it", {}, "/agree?returnTo=x"],
+    ["says so when there is no such screen to show", {}, null],
+  ])("when only the hand-off finds it out: %s", async (_, params, answer) => {
+    readSessionCookie.mockResolvedValue("account-session");
+    startHandoff.mockResolvedValue({ kind: "agree" });
+    agreeDestinationForSession.mockResolvedValueOnce(null);
+    agreeDestinationForSession.mockResolvedValueOnce(answer);
+    const request = { app: "bookings", state: STATE, ...params };
+    if (answer) {
+      expect(await redirectedTo(request)).toBe(answer);
+    } else {
+      render(await page(request));
+      expect(
+        screen.getByRole("heading", {
+          name: "This app is not set up for Barrels sign-in yet",
+        })
+      ).toBeTruthy();
+    }
+    expect(agreeDestinationForSession.mock.calls).toEqual(
+      Array.from({ length: 2 }, () => [
+        "account-session",
+        `/continue?app=bookings&state=${STATE}`,
+        { namesAccount: true },
+      ])
     );
   });
 });
@@ -225,7 +254,7 @@ describe("/continue", () => {
     readSessionCookie.mockResolvedValue(null);
     expect(await redirectedTo({ app: "events", state: STATE })).toBe(
       `/?app=events&returnTo=${encodeURIComponent(
-        `/continue?app=events&state=${STATE}&continue=1`
+        `/continue?app=events&state=${STATE}`
       )}`
     );
     expect(startHandoff).not.toHaveBeenCalled();
@@ -249,12 +278,16 @@ describe("/continue", () => {
       label: "GMS Admin",
       request: true,
     });
-    render(await page({ app: "gaa-admin", state: STATE }));
-    expect(
-      screen.getByText(
-        "An administrator approves access to GMS Admin. Join to send your request."
-      )
-    ).toBeTruthy();
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+    });
+    const { container } = render(
+      await page({ app: "gaa-admin", state: STATE })
+    );
+    expect(container.querySelector('input[name="account"]')).toHaveValue("ann");
+    expect(container).toHaveTextContent(
+      "An administrator approves access to GMS Admin. Join to send your request. You are signed in as Ann."
+    );
     expect(screen.getByRole("button", { name: "Join GMS Admin" })).toBeTruthy();
   });
 
@@ -291,6 +324,24 @@ describe("/continue", () => {
     expect(screen.queryByText(ISNT_AVAILABLE)).toBeNull();
   });
 
+  it.each([
+    [
+      "the signed-in account",
+      { user: { full_name: "", email: "a", id: "ann" } },
+      "ann",
+    ],
+    ["no account when the auth service can't say", null, ""],
+  ])("its Sign out names %s", async (_, session, account) => {
+    readSessionCookie.mockResolvedValue("account-session");
+    startHandoff.mockResolvedValue({ kind: "unavailable" });
+    if (session) exchangeSessionForAccessToken.mockResolvedValue(session);
+    else exchangeSessionForAccessToken.mockRejectedValue(new Error("down"));
+    const { container } = render(await page({ app: "gmsdash", state: STATE }));
+    expect(
+      container.querySelector<HTMLInputElement>('input[name="account"]')?.value
+    ).toBe(account);
+  });
+
   it("explains a missing grant and a broken link", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     startHandoff.mockResolvedValue({
@@ -315,6 +366,9 @@ describe("/continue", () => {
 it("offers an explicit fresh challenge while preserving the handoff", async () => {
   readSessionCookie.mockResolvedValue("password-only-session");
   startHandoff.mockResolvedValue({ kind: "mfa-sign-in" });
+  exchangeSessionForAccessToken.mockResolvedValue({
+    user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+  });
   render(await page({ app: "gaa-admin", state: STATE }));
   const href = screen
     .getByRole("link", { name: "Sign in again" })
@@ -322,7 +376,7 @@ it("offers an explicit fresh challenge while preserving the handoff", async () =
   const target = new URL(href ?? "", "https://auth.example.com");
   expect(target.searchParams.get("reauth")).toBe("1");
   expect(target.searchParams.get("returnTo")).toBe(
-    `/continue?app=gaa-admin&state=${STATE}&continue=1`
+    `/continue?app=gaa-admin&state=${STATE}`
   );
 });
 
@@ -335,19 +389,23 @@ it("sends a staff tool or the scanner to a fresh sign-in, then back to the hando
   expect(target.searchParams.get("reauth")).toBe("1");
   expect(target.searchParams.get("app")).toBe("gaa-admin");
   expect(target.searchParams.get("returnTo")).toBe(
-    `/continue?app=gaa-admin&state=${STATE}&continue=1`
+    `/continue?app=gaa-admin&state=${STATE}`
   );
 });
 
 it("offers the passkey second step and returns to the same handoff", async () => {
   readSessionCookie.mockResolvedValue("code-only-session");
   startHandoff.mockResolvedValue({ kind: "mfa-sign-in" });
+  exchangeSessionForAccessToken.mockResolvedValue({
+    user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+  });
   render(await page({ app: "barrels-admin", state: STATE }));
   const href = screen
     .getByRole("link", { name: "Use your passkey or a recovery code" })
     .getAttribute("href");
   const target = new URL(href ?? "", "https://auth.example.com");
   expect(target.pathname).toBe("/second-step");
+  expect(target.searchParams.get("account")).toBe("ann");
   expect(target.searchParams.get("returnTo")).toBe(
     `/continue?app=barrels-admin&state=${STATE}`
   );
@@ -406,35 +464,99 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
     ).toBeTruthy();
   });
 
-  it("after the person confirms it runs the hand-off", async () => {
+  function signedInAs(id: string) {
     readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { full_name: id, email: `${id}@example.com`, id },
+    });
+  }
+
+  it("after the person confirms it runs the hand-off", async () => {
+    signedInAs("ann");
     startHandoff.mockResolvedValue({
       kind: "redirect",
       url: "https://salesbus.barrels.gd/?code=c&state=s",
     });
-    expect(await redirectedTo({ ...phone, continue: "1" })).toBe(
+    expect(await redirectedTo({ ...phone, account: "ann" })).toBe(
       "https://salesbus.barrels.gd/?code=c&state=s"
     );
   });
 
+  it.each<Record<string, string>>([{ account: "ann" }, { continue: "1" }])(
+    "asks when the answer names another account, or none (%j)",
+    async (answer) => {
+      signedInAs("ben");
+      render(await page({ ...phone, ...answer }));
+      expect(
+        screen.getByRole("button", { name: "Continue as ben" })
+      ).toBeTruthy();
+      expect(startHandoff).not.toHaveBeenCalled();
+    }
+  );
+
+  it("a staff app named for another account asks who is signing in", async () => {
+    signedInAs("ben");
+    const request = { app: "gaa-admin", state: STATE };
+    expect(await redirectedTo({ ...request, account: "ann" })).toBe(
+      `/?ask=1&returnTo=${encodeURIComponent(`/continue?app=gaa-admin&state=${STATE}`)}`
+    );
+    expect(agreeDestinationForSession).not.toHaveBeenCalled();
+    expect(startHandoff).not.toHaveBeenCalled();
+  });
+
+  it("a staff app named for this account opens", async () => {
+    signedInAs("ann");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://x.test/",
+    });
+    expect(
+      await redirectedTo({ app: "gaa-admin", state: STATE, account: "ann" })
+    ).toBe("https://x.test/");
+    // The code is asked for on the very session that was compared.
+    expect(exchangeSessionForAccessToken).toHaveBeenCalledWith(
+      "account-session"
+    );
+    expect(startHandoff.mock.calls[0]?.[1]).toBe("account-session");
+  });
+
   it("keeps the confirmation through the Agree screen", async () => {
-    readSessionCookie.mockResolvedValue("account-session");
+    signedInAs("ann");
     agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
-    await redirectedTo({ ...phone, continue: "1" });
+    await redirectedTo({ ...phone, account: "ann" });
     expect(agreeDestinationForSession).toHaveBeenCalledWith(
       "account-session",
-      `/continue?app=salesbus&state=${STATE}&continue=1`
+      `/continue?app=salesbus&state=${STATE}&account=ann`,
+      { namesAccount: false }
+    );
+  });
+
+  it("names nobody on the Agree screen while the question is still open", async () => {
+    signedInAs("ann");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    await redirectedTo(phone);
+    expect(agreeDestinationForSession).toHaveBeenCalledWith(
+      "account-session",
+      `/continue?app=salesbus&state=${STATE}`,
+      { namesAccount: false }
     );
   });
 
   it("never asks on prompt=login: that screen stays the only one", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    render(await page({ ...phone, prompt: "login" }));
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+    });
+    const { container } = render(await page({ ...phone, prompt: "login" }));
     expect(
       screen.getByRole("heading", { name: "Sign in again to continue" })
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: CONTINUE_BUTTON })).toBeNull();
-    expect(exchangeSessionForAccessToken).not.toHaveBeenCalled();
+    expect(startHandoff).not.toHaveBeenCalled();
+    // The button may end the session of this account only.
+    expect(
+      container.querySelector<HTMLInputElement>("input[name=account]")?.value
+    ).toBe("ann");
   });
 
   it("leaves the scanner and unlisted apps on their own rules", async () => {
@@ -462,6 +584,40 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
     await redirectedTo({ app: "salesbus", state: STATE });
     expect(exchangeSessionForAccessToken).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["no session", () => readSessionCookie.mockResolvedValue(null)],
+    [
+      "an ended session",
+      () => {
+        readSessionCookie.mockResolvedValue("ended");
+        exchangeSessionForAccessToken.mockRejectedValue({ status: 401 });
+      },
+    ],
+    [
+      "a cookie that is no session",
+      () => {
+        readSessionCookie.mockResolvedValue("short");
+        exchangeSessionForAccessToken.mockRejectedValue({ status: 422 });
+      },
+    ],
+  ])(
+    "keeps who was expected back on the way to sign-in: %s",
+    async (_name, arrange) => {
+      arrange();
+      const target = await redirectedTo({
+        account: "ann",
+        app: "account",
+        state: STATE,
+      });
+      const query = new URL(target ?? "", "https://auth.test").searchParams;
+      // The sign-in page asks who it is when anybody but this account is signed in.
+      expect(query.get("account")).toBe("ann");
+      expect(query.get("returnTo")).toBe(
+        `/continue?app=account&state=${STATE}`
+      );
+    }
+  );
 
   it("sends a dead session to sign-in", async () => {
     readSessionCookie.mockResolvedValue("account-session");

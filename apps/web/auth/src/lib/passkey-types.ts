@@ -14,7 +14,11 @@ export type PasskeyAttestation = RegistrationResponseJSON;
 export type PasskeyStartResult =
   | { readonly ok: true; readonly options: PasskeyOptions }
   // "unavailable": the passkeys flag is off for this environment (the API answers 404).
-  | { readonly ok: false; readonly reason: "unavailable" | "failed" };
+  // "other-account": the prompt was drawn for an account that is not signed in now.
+  | {
+      readonly ok: false;
+      readonly reason: "unavailable" | "failed" | "other-account";
+    };
 
 export interface PasskeySignInResult {
   readonly error: string;
@@ -28,7 +32,12 @@ export interface PasskeySignInResult {
 
 export type PasskeyRegisterResult =
   | { readonly ok: true; readonly recoveryCodes: readonly string[] }
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      /** The prompt was drawn for an account that is not signed in now. */
+      readonly otherAccount?: boolean;
+    };
 
 /** Plain-language copy. Nothing here says whether an email address has an account. */
 export const PASSKEY_SIGN_IN_FAILED =

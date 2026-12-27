@@ -16,6 +16,11 @@ vi.mock("@/lib/terms-api", () => ({
   AGREE_PATH: "/agree",
   agreeDestinationForSession,
 }));
+const signedInPerson = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/signed-in-person", () => ({
+  signedInPerson,
+  whoIsSigningInPath: (returnTo: string) => `/?ask=1&returnTo=${returnTo}`,
+}));
 const accountPageUrl = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/account-links", () => ({ accountPageUrl }));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
@@ -35,11 +40,23 @@ describe("/agree", () => {
   it("offers Agree, the two texts, deleting the account and signing out", async () => {
     readSessionCookie.mockResolvedValue("session");
     agreeDestinationForSession.mockResolvedValue("/agree");
+    signedInPerson.mockResolvedValue({ email: "ann@example.com", id: "ann" });
     accountPageUrl.mockImplementation(
       (path: string) => `https://account.barrels.gd${path}`
     );
-    render(await AgreePage({ searchParams: Promise.resolve({}) }));
+    const { container } = render(
+      await AgreePage({ searchParams: Promise.resolve({}) })
+    );
     expect(screen.getByRole("button", { name: "Agree" })).toBeInTheDocument();
+    // Agreeing and signing out both count for the account on the screen.
+    const forms = [...container.querySelectorAll("form")];
+    expect(forms).toHaveLength(2);
+    for (const form of forms) {
+      expect(form.querySelector('input[name="account"]')).toHaveValue("ann");
+    }
+    expect(
+      screen.getByText("You are signed in as ann@example.com.")
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "delete your account" })
     ).toHaveAttribute("href", "https://account.barrels.gd/delete-account");
@@ -52,6 +69,7 @@ describe("/agree", () => {
   it("shows no delete link when the account host is unknown, so it cannot loop back here", async () => {
     readSessionCookie.mockResolvedValue("session");
     agreeDestinationForSession.mockResolvedValue("/agree");
+    signedInPerson.mockResolvedValue({ email: "ann@example.com", id: "ann" });
     accountPageUrl.mockReturnValue(null);
     render(await AgreePage({ searchParams: Promise.resolve({}) }));
     expect(
@@ -76,5 +94,25 @@ describe("/agree", () => {
     await expect(
       AgreePage({ searchParams: Promise.resolve({}) })
     ).rejects.toThrow("redirect:/?returnTo=");
+  });
+
+  it("asks who is signing in when the app it leads to was for another account", async () => {
+    readSessionCookie.mockResolvedValue("session");
+    agreeDestinationForSession.mockResolvedValue("/agree");
+    signedInPerson.mockResolvedValue({ id: "ben" });
+    const returnTo = "/continue?app=a&account=ann";
+    await expect(
+      AgreePage({ searchParams: Promise.resolve({ returnTo }) })
+    ).rejects.toThrow(`redirect:/?ask=1&returnTo=${returnTo}`);
+  });
+
+  it("names no account when the auth service can't say", async () => {
+    readSessionCookie.mockResolvedValue("session");
+    agreeDestinationForSession.mockResolvedValue("/agree");
+    signedInPerson.mockRejectedValue(new Error("down"));
+    const { container } = render(
+      await AgreePage({ searchParams: Promise.resolve({}) })
+    );
+    expect(container.querySelector('input[name="account"]')).toHaveValue("");
   });
 });

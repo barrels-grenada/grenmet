@@ -5,6 +5,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportError } from "@/lib/report-error";
+import { ANN, onAnnsPage } from "@/test/on-page";
 import { addAccountPassword, sendAddPasswordCodeAction } from "../actions";
 import { AddPasswordForm } from "./add-password-form";
 
@@ -34,16 +35,20 @@ beforeEach(() => {
 describe("AddPasswordForm", () => {
   it("adds the password in one step right after a code sign-in, asking for no code", async () => {
     vi.mocked(addAccountPassword).mockResolvedValue({ status: "added" });
-    render(<AddPasswordForm email="me@example.test" proofFresh />);
+    render(<AddPasswordForm email="me@example.test" proofFresh />, onAnnsPage);
 
     expect(screen.queryByText(CODE_BUTTON)).not.toBeInTheDocument();
+    expect(
+      screen.getByLabelText("New password").closest("form")
+    ).toHaveAttribute("method", "post");
     fillPasswords();
     fireEvent.click(screen.getByRole("button", { name: "Add password" }));
 
     await waitFor(() =>
       expect(addAccountPassword).toHaveBeenCalledWith(
         "a-brand-new-passphrase-01",
-        undefined
+        undefined,
+        ANN
       )
     );
     expect(await screen.findByText("Password added")).toBeVisible();
@@ -54,7 +59,7 @@ describe("AddPasswordForm", () => {
   });
 
   it("asks for one password field and no confirmation", () => {
-    render(<AddPasswordForm email="me@example.test" proofFresh />);
+    render(<AddPasswordForm email="me@example.test" proofFresh />, onAnnsPage);
     expect(screen.getByLabelText("New password")).toBeVisible();
     expect(screen.queryByLabelText(CONFIRM_LABEL)).not.toBeInTheDocument();
   });
@@ -65,7 +70,10 @@ describe("AddPasswordForm", () => {
       codeSent: true,
     });
     vi.mocked(addAccountPassword).mockResolvedValue({ status: "added" });
-    render(<AddPasswordForm email="me@example.test" proofFresh={false} />);
+    render(
+      <AddPasswordForm email="me@example.test" proofFresh={false} />,
+      onAnnsPage
+    );
     fillPasswords();
 
     fireEvent.click(screen.getByRole("button", { name: "Add password" }));
@@ -84,9 +92,11 @@ describe("AddPasswordForm", () => {
     await waitFor(() =>
       expect(addAccountPassword).toHaveBeenCalledWith(
         "a-brand-new-passphrase-01",
-        "123456"
+        "123456",
+        ANN
       )
     );
+    expect(sendAddPasswordCodeAction).toHaveBeenCalledWith(ANN);
     expect(await screen.findByText("Password added")).toBeVisible();
   });
 
@@ -94,7 +104,10 @@ describe("AddPasswordForm", () => {
     vi.mocked(sendAddPasswordCodeAction).mockRejectedValueOnce(
       new Error("offline")
     );
-    render(<AddPasswordForm email="me@example.test" proofFresh={false} />);
+    render(
+      <AddPasswordForm email="me@example.test" proofFresh={false} />,
+      onAnnsPage
+    );
     fillPasswords();
     fireEvent.click(screen.getByRole("button", { name: CODE_BUTTON }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -134,7 +147,7 @@ describe("AddPasswordForm", () => {
 
   it("shows the code step when the proof ran out while the form was open", async () => {
     vi.mocked(addAccountPassword).mockResolvedValue({ status: "needs_code" });
-    render(<AddPasswordForm email="me@example.test" proofFresh />);
+    render(<AddPasswordForm email="me@example.test" proofFresh />, onAnnsPage);
     fillPasswords();
     fireEvent.click(screen.getByRole("button", { name: "Add password" }));
 
@@ -152,7 +165,7 @@ describe("AddPasswordForm", () => {
       status: "error",
       error: "That password has appeared in a data breach.",
     });
-    render(<AddPasswordForm email="me@example.test" proofFresh />);
+    render(<AddPasswordForm email="me@example.test" proofFresh />, onAnnsPage);
     fillPasswords();
     fireEvent.click(screen.getByRole("button", { name: "Add password" }));
 

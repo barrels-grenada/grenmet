@@ -1,0 +1,82 @@
+// Runs after `next build` and finishes out/:
+// 1. writes out/_headers from public/_headers, with any CSP report address
+//    removed (a static site has no report intake, and a browser must not report
+//    straight to the error service: ADR-0037, #2348) and noindex until launch;
+// 2. deletes the pages and documents of the sections that are switched off, and
+//    the sitemap before the launch;
+// 3. fails when a page still links to something deleted, or was built with
+//    another launch setting than the headers.
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { withCspReporting } from "../../../../scripts/ops/csp-report-headers.mjs";
+import { DEFAULT_SITE_URL, parseEnv } from "../src/env.ts";
+import { shownSections } from "../src/lib/sections.ts";
+import {
+  agreesOnIndexing,
+  hiddenFiles,
+  linksToHidden,
+  pageAddress,
+  withIndexing,
+} from "./export-rules.mjs";
+import { loadBuildEnv } from "./load-env.mjs";
+
+/** Finishes `<root>/out`. `settings` are the ones `next build` read. */
+export function finishExport(root, settings, articles) {
+  const out = path.join(root, "out");
+  const launched = settings.GAA_LAUNCHED;
+  const shown = shownSections(settings, articles);
+
+  writeFileSync(
+    path.join(out, "_headers"),
+    withIndexing(
+      withCspReporting(
+        readFileSync(path.join(root, "public/_headers"), "utf8")
+      ),
+      launched
+    )
+  );
+  for (const file of hiddenFiles(shown, launched)) {
+    rmSync(path.join(out, file), { force: true, recursive: true });
+  }
+
+  const origins = [settings.GAA_SITE_URL, DEFAULT_SITE_URL];
+  const problems = readdirSync(out, { recursive: true })
+    .filter((file) => file.endsWith(".html"))
+    .flatMap((file) => {
+      const html = readFileSync(path.join(out, file), "utf8");
+      return [
+        ...linksToHidden(html, pageAddress(file), origins, shown).map(
+          (address) => `${file} links to ${address}, which is switched off`
+        ),
+        ...(agreesOnIndexing(file, html, launched)
+          ? []
+          : [`${file} was built with another GAA_LAUNCHED`]),
+      ];
+    });
+  if (launched && !existsSync(path.join(out, "sitemap.xml"))) {
+    problems.push("sitemap.xml is missing");
+  }
+  if (problems.length > 0) {
+    throw new Error(problems.join("\n"));
+  }
+}
+
+if (import.meta.main) {
+  // Another folder than the app's own only in the tests.
+  const root = path.resolve(
+    process.argv[2] ?? fileURLToPath(new URL("..", import.meta.url))
+  );
+  loadBuildEnv(root);
+  const { allNews } = await import(
+    pathToFileURL(path.join(root, ".content-collections/generated/index.js"))
+      .href
+  );
+  finishExport(root, parseEnv(process.env), allNews.length);
+}

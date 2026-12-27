@@ -813,6 +813,33 @@ What changed from the container build, all accepted for Pages:
   fails the build if a page or header is missing, a sign-in, API or runtime-config route was
   produced, or a source map would ship.
 
+## GAA corporate static export (Cloudflare Pages)
+
+`apps/web/gaa`, built and not deployed. A Pages project also answers on
+`<project>.pages.dev`, outside the staging pass and the host list, so whoever knows
+that address reads the site with the Authority's logo. Nothing is published before the
+Authority names who approves the text ([GAA plan](exec-plans/gaa-next-wave.md)). In this
+order:
+
+1. **Staging project.** Create it with production branch `staging` and no preview
+   branches. Put a Cloudflare Access application on its `pages.dev` address and its
+   branch addresses (`*.<project>.pages.dev`) before its first build is finished; cancel
+   that build when the pass is not ready. Then attach `gaa.staging.barrels.gd`, with its
+   own Access application.
+2. **Host list.** Add `gaa` to the staging list in `cloudflare-hosts.json` in the same
+   change, and add that one host to the live redirect rule by hand. Do not use `--apply`
+   for it: see [Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts).
+3. **Production project.** Only after the Authority's written approval. Production branch
+   `main`, no preview branches, then `gaa.barrels.gd` on the host list in the same way.
+   `GAA_LAUNCHED` comes last.
+
+| Setting | Value |
+| --- | --- |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-gaa...' && pnpm --filter '@barrelsgd/web-gaa^...' run --if-present build && pnpm --filter @barrelsgd/web-gaa build` |
+| Output directory | `apps/web/gaa/out` |
+| Watch paths | `apps/web/gaa/**`, `packages/ui/**`, `packages/tsconfig/**`, `scripts/ops/csp-report-headers.mjs`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Variables | `NODE_VERSION=24`; the site's own settings: [env.md](env.md) |
+
 ## Shop Keeper and Salesbus (Cloudflare Pages)
 
 `apps/pwa/shopkeeper` and `apps/pwa/salesbus` are static exports (`output: "export"`):
@@ -1089,6 +1116,7 @@ the end of this section after a host change.
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean; staging on Cloudflare Pages (`barrels-docs-staging`) | Live: 200; staging behind Cloudflare Access |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | Cloudflare Pages (`barrels-mbia`, `barrels-mbia-staging`) | Live: 200; staging behind Cloudflare Access |
+| GAA corporate site (`apps/web/gaa`) | 3060 | https://gaa.barrels.gd (planned) | https://gaa.staging.barrels.gd (planned) | GAA (client) | Cloudflare Pages (projects not created yet) | Built, not deployed |
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |

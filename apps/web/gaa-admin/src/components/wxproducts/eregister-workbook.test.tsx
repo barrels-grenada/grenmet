@@ -536,7 +536,9 @@ it("refuses a paste that does not fit in any box, and never cuts it", () => {
 
 it("keeps what a box did not take listed until that same box is changed", () => {
   let issues: ValidationIssue[] = [];
+  const onCloseQuestions = vi.fn();
   renderWorkbook([], {
+    onCloseQuestions,
     onValidationIssuesChange: (update) => {
       issues = update(issues);
     },
@@ -551,6 +553,8 @@ it("keeps what a box did not take listed until that same box is changed", () => 
   for (const box of boxes) refuse(box);
   // One line for each box, a sign and its digits apart.
   expect(issues).toHaveLength(boxes.length);
+  // And every one of them closes the questions that are open.
+  expect(onCloseQuestions).toHaveBeenCalledTimes(boxes.length);
   for (const [done, box] of boxes.entries()) {
     const other = box.value === "3" ? "2" : "3";
     fireEvent.change(box, { target: { value: other } });
@@ -567,6 +571,18 @@ it("leaves room for a rain timing group with a digit too many", () => {
   ).toBe(true);
 });
 
+it("counts a line break inside free text, which becomes a space", () => {
+  renderWorkbook([]);
+  const box = screen
+    .getAllByRole<HTMLInputElement>("textbox")
+    .find((one) => one.ariaLabel?.startsWith("Time mark")) as HTMLInputElement;
+  const paste = (text: string) =>
+    fireEvent.paste(box, { clipboardData: { getData: () => text } });
+  expect(box.maxLength).toBe(16);
+  expect(paste(`${"5".repeat(8)}\n${"5".repeat(8)}`)).toBe(false);
+  expect(paste(`${"5".repeat(8)}\r\n${"5".repeat(7)}\n`)).toBe(true);
+});
+
 it("takes a paste over the text that it replaces", () => {
   renderWorkbook([], { values: { air_temp: "0271" } });
   const box = input("Air Temperature (TTT)") as HTMLInputElement;
@@ -577,13 +593,84 @@ it("takes a paste over the text that it replaces", () => {
   expect(fireEvent.paste(box, { clipboardData })).toBe(false);
 });
 
-it("refuses a pasted reading with a space inside it", () => {
+it("refuses a blank at either end of a paste beside other digits", () => {
+  renderWorkbook([], { values: { air_temp: "0284" } });
+  const air = input("Air Temperature (TTT)") as HTMLInputElement;
+  const put = (from: number, to: number, text: string) => {
+    air.setSelectionRange(from, to);
+    const data = { getData: () => text };
+    return fireEvent.paste(air, { clipboardData: data });
+  };
+  expect(air.value).toBe("284");
+  // It was stored as 205.
+  expect(put(1, 3, " 05")).toBe(false);
+  expect(put(0, 2, "28 ")).toBe(false);
+  expect(put(3, 3, " 5")).toBe(false);
+  expect(put(0, 3, "28 ")).toBe(true);
+  expect(put(0, 3, "285\n")).toBe(true);
+  expect(put(0, 3, "285\r\n")).toBe(true);
+  expect(put(1, 3, "05")).toBe(true);
+  cleanup();
+  renderWorkbook([], { values: { air_temp: "02" } });
+  const short = input("Air Temperature (TTT)");
+  for (const [text, taken] of [
+    [" 5", false],
+    ["5 ", false],
+    ["5", true],
+  ] as const) {
+    const dataTransfer = { getData: () => text };
+    expect(fireEvent.drop(short, { dataTransfer })).toBe(taken);
+  }
+});
+
+it("refuses a pasted group with a space inside it, but not words", () => {
   renderWorkbook([], { values: {} });
-  const box = input("Air Temperature (TTT)");
-  const paste = (text: string) =>
+  const paste = (name: string, text: string) =>
+    fireEvent.paste(input(name), { clipboardData: { getData: () => text } });
+  expect(paste("Air Temperature (TTT)", "1 05")).toBe(false);
+  expect(paste("Air Temperature (TTT)", "284 ")).toBe(true);
+  expect(paste("Wind Direction ((ddd) dd)", "1 2")).toBe(false);
+  expect(paste("Visibility (km) (km)", "1 0")).toBe(false);
+  expect(paste("Wind Direction ((ddd) dd)", "03\n5")).toBe(false);
+  expect(paste("Wind Direction ((ddd) dd)", "03\r\n")).toBe(true);
+  // A line break at the start takes a place, and the last digit would be cut.
+  expect(paste("Wind Direction ((ddd) dd)", "\n035")).toBe(false);
+  expect(paste("Air Temperature (TTT)", "\r\n0284")).toBe(false);
+  expect(paste("Air Temperature (TTT)", "\n284")).toBe(true);
+  expect(
+    paste("Remarks (plain language, regional and national)", "Haze W")
+  ).toBe(true);
+  expect(paste("Observer (Initial)", "A B")).toBe(true);
+});
+
+it("refuses a blank before a pasted digit in a box that holds two values", () => {
+  renderWorkbook([], { values: {} });
+  const past = input("Past Weather (W1W2)");
+  for (const [text, taken] of [
+    [" 5", false],
+    ["\n5", false],
+    ["\t52", false],
+    ["52", true],
+    ["5\n", true],
+  ] as const) {
+    const data = { getData: () => text };
+    expect(fireEvent.paste(past, { clipboardData: data })).toBe(taken);
+    expect(fireEvent.drop(past, { dataTransfer: data })).toBe(taken);
+  }
+});
+
+it("takes several groups in Special Phenomena, but one group 909 above it", () => {
+  renderWorkbook([], { values: {} });
+  const several = input("Special Phenomena (9SpSpspsp)");
+  const timing = input("Precipitation Timing & Duration (909Rtdc)");
+  const paste = (box: HTMLElement, text: string) =>
     fireEvent.paste(box, { clipboardData: { getData: () => text } });
-  expect(paste("1 05")).toBe(false);
-  expect(paste("284 ")).toBe(true);
+  const drop = (box: HTMLElement, text: string) =>
+    fireEvent.drop(box, { dataTransfer: { getData: () => text } });
+  for (const put of [paste, drop]) {
+    expect(put(several, "90403 93205")).toBe(true);
+    expect(put(timing, "909 12")).toBe(false);
+  }
 });
 
 it("leaves the full keyboard for the wind direction, which can be //", () => {

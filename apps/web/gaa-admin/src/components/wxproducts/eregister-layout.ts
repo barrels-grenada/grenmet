@@ -51,6 +51,8 @@ export interface FieldColumn {
   /** Header name of the upper layer when it differs (Wet Bulb over Dew Point). */
   upperLabel?: string;
   wide?: boolean;
+  /** Holds words or several groups, so spaces belong in its lower box. */
+  words?: boolean;
 }
 
 export interface FixedColumn {
@@ -266,6 +268,7 @@ export const SECTION_3: RegisterGroup = {
     field("s3_special_phenomena", "Special Phenomena", "9SpSpspsp", {
       no: 63,
       size: "md",
+      words: true,
       upperLabel: "Rain timing",
       upper: {
         key: "s3_group_909",
@@ -278,8 +281,12 @@ export const SECTION_3: RegisterGroup = {
     field("s3_remarks", "Remarks", "plain language, regional and national", {
       no: 64,
       wide: true,
+      words: true,
     }),
-    field("observer_initials", "Observer", "Initial", { no: 65 }),
+    field("observer_initials", "Observer", "Initial", {
+      no: 65,
+      words: true,
+    }),
   ],
 };
 
@@ -349,7 +356,8 @@ export function columnKeys(column: FieldColumn): readonly string[] {
   return column.parts ? column.parts.keys : [column.key];
 }
 
-const LINE_BREAK = /[\r\n]/gu;
+const LINE_BREAK = /\r?\n|\r/gu;
+const LAST_LINE_BREAKS = /[\r\n]+$/u;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
 const ANY_SPACE = /\s/gu;
@@ -480,6 +488,10 @@ export function fitsEntry(
   const replaced = dropped
     ? 0
     : (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
-  const added = text.replaceAll(LINE_BREAK, "").length;
+  // A browser drops the line breaks at the end and puts a space for every other one,
+  // also for one at the start: "\n0284" would leave " 028".
+  const added = text
+    .replace(LAST_LINE_BREAKS, "")
+    .replaceAll(LINE_BREAK, " ").length;
   return box.value.length - replaced + added <= box.maxLength;
 }

@@ -15,7 +15,7 @@ import {
 } from "@/components/front-door-apps";
 import { OrDivider } from "@/components/or-divider";
 import { PasskeySignIn } from "@/components/passkey-sign-in";
-import { SignInForm } from "@/components/SignInForm";
+import { PasswordSignIn } from "@/components/password-sign-in";
 import {
   GoogleSignInLink,
   MoreWaysToSignIn,
@@ -220,7 +220,7 @@ function PasswordScreen({
           </>
         }
       >
-        <SignInForm
+        <PasswordSignIn
           appName={requestedApp}
           askWhenSignedIn={askWhenSignedIn}
           codeHref={

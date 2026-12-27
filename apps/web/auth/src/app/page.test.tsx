@@ -16,8 +16,8 @@ const redirect = vi.hoisted(() =>
   })
 );
 vi.mock("next/navigation", () => ({ redirect }));
-vi.mock("@/components/SignInForm", () => ({
-  SignInForm: ({
+vi.mock("@/components/password-sign-in", () => ({
+  PasswordSignIn: ({
     appName,
     askWhenSignedIn,
     codeHref,

@@ -29,16 +29,13 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import type { TwoStepProblem } from "@/components/users/superuser-action-error";
+import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import {
-  isRefusal,
-  isStepUpRequired,
-  STEP_UP_AGAIN_MESSAGE,
-  twoStepProblem,
-} from "@/components/users/superuser-action-error";
-import { TwoStepNotice } from "@/components/users/two-step-notice";
+  TWO_STEP_NEEDED,
+  TwoStepNotice,
+} from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import {
-  errorMessage,
   grantBuildings,
   linkContractorOrganisation,
   revokeGrant,
@@ -46,12 +43,8 @@ import {
   saveStaff,
 } from "./api";
 import { InactiveBadge } from "./portal";
-import {
-  ActiveCheckbox,
-  DialogCheckbox,
-  SaveDialog,
-  SaveProblem,
-} from "./save-dialog";
+import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
+import { SaveProblem, saveFailure } from "./save-failure";
 
 type Role = JanitorialStaffMember["role"];
 
@@ -308,10 +301,17 @@ function GrantsPanel({
       toast.success(`${buildingName(grant.buildingId)} access removed`);
       router.refresh();
     } catch (caught) {
-      const missing = twoStepProblem(caught);
-      if (missing) setTwoStep(missing);
-      else if (!isStepUpRequired(caught)) {
-        toast.error(errorMessage(caught, "Could not remove access"));
+      const failure = saveFailure(caught, {
+        fallback: "Could not remove access",
+        what: `the removal of ${what} was saved`,
+      });
+      if (failure.kind === "two-step") {
+        // The page was left while it was sent: a toast is all that is still read.
+        if (stepUp.isGone()) toast.error(TWO_STEP_NEEDED[failure.problem]);
+        else setTwoStep(failure.problem);
+      } else if (failure.kind === "message") {
+        toast.error(failure.message);
+        if (failure.maybeSaved) router.refresh();
       } else if (afterCode) toast.error(STEP_UP_AGAIN_MESSAGE);
       else {
         setRemoving(what);
@@ -389,25 +389,6 @@ function GrantsPanel({
   );
 }
 
-/** Links the contractor. Without an answer the link can be stored all the same. */
-async function linkContractor(
-  contractor: JanitorialContractor,
-  organisationSlug: string
-) {
-  try {
-    return await linkContractorOrganisation(contractor.id, {
-      organisationSlug,
-      expectedRevision: contractor.revision,
-    });
-  } catch (caught) {
-    if (isRefusal(caught)) throw caught;
-    throw new SaveProblem(
-      "It is not known whether the organisation was saved. Close this and check it in the list before you try again.",
-      { maybeSaved: true }
-    );
-  }
-}
-
 /**
  * The organisation is a request of its own, so it is saved alone: after the first of two
  * requests the second can fail, and half of what was asked would be stored.
@@ -435,7 +416,10 @@ function saveChanges(
       "Nothing was saved. Save the organisation on its own, and the company name and Active before or after it."
     );
   }
-  return linkContractor(contractor, organisationSlug);
+  return linkContractorOrganisation(contractor.id, {
+    organisationSlug,
+    expectedRevision: contractor.revision,
+  });
 }
 
 function ContractorDialog({

@@ -157,14 +157,16 @@ async def test_an_access_change_goes_through_after_the_code(
 
 
 async def test_a_janitorial_manager_is_not_asked(portal: Portal) -> None:
+    # One contractor for each organisation, and CleanCo takes the first one.
+    method, path, body = portal.writes["add a linked contractor"]
+    second = {**(body or {}), "organisationSlug": "other-cleaners"}
+    portal.writes["add a linked contractor"] = (method, path, second)
     for name in WRITES:
-        if name == "add a linked contractor":  # one contractor for each organisation
-            continue
         response = await portal.write(name, portal.manager)
         assert response.is_success, f"{name}: {response.text}"
     assert await portal.state() == {
         "buildings": [2],
-        "organisations": {"CleanCo": "cleanco"},
+        "organisations": {"CleanCo": "cleanco", "Linked": "other-cleaners"},
         "client": "cleanco",
         "serving": ["CleanCo"],
     }

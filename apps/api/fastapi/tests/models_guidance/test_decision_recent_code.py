@@ -26,9 +26,12 @@ REQUESTS = "/api/v1/models/access-requests"
 class Asked:
     """An organisation waiting for an answer."""
 
-    def __init__(self, client: httpx.AsyncClient, url: str, headers: dict[str, str]):
+    def __init__(
+        self, client: httpx.AsyncClient, request_id: str, headers: dict[str, str]
+    ) -> None:
         self.client = client
-        self.url = url
+        self.request_id = request_id
+        self.url = f"{REQUESTS}/{request_id}/decision"
         self.headers = headers
 
     async def decide(self, decision: str, headers: dict[str, str]) -> httpx.Response:
@@ -48,8 +51,7 @@ async def asked(async_client: httpx.AsyncClient, db_async: AsyncSession) -> Aske
     headers = app_headers(owner, org.id)
     created = await async_client.post(REQUESTS, json={}, headers=headers)
     assert created.status_code == 201, created.text
-    url = f"{REQUESTS}/{created.json()['id']}/decision"
-    return Asked(async_client, url, headers)
+    return Asked(async_client, created.json()["id"], headers)
 
 
 @pytest.mark.parametrize("kind", STALE)
@@ -63,7 +65,8 @@ async def test_approval_needs_a_recent_code_and_changes_nothing_without(
     waiting = await asked.client.get(
         REQUESTS, params={"status": "pending"}, headers=headers
     )
-    assert len(waiting.json()) == 1
+    assert waiting.status_code == 200, waiting.text
+    assert [row["id"] for row in waiting.json()] == [asked.request_id]
 
 
 @pytest.mark.parametrize("kind", ["gaa-admin", "barrels-admin"])

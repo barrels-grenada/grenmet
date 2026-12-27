@@ -1,6 +1,12 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { toast } from "sonner";
@@ -8,6 +14,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -27,6 +34,7 @@ import { groupGrants, StaffManager } from "./staff-manager";
 
 const LOCK_NOTE = "Photos already exist";
 const PASSKEY = /passkey/iu;
+const EDIT = /^Edit /u;
 const BASE = "http://localhost";
 let received: unknown;
 let revoked: string | undefined;
@@ -506,20 +514,6 @@ describe("What one save of a contractor changes", () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it("asks to check the link when its answer is lost, and loads the page again", async () => {
-    server.use(
-      http.put(`${BASE}/api/v1/janitorial/contractors/:id/organisation`, () =>
-        HttpResponse.error()
-      )
-    );
-    editContractor({ organisation: "cleanco" });
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "It is not known whether the organisation was saved."
-    );
-    expect(renamed).toBeUndefined();
-    expect(router.refresh).toHaveBeenCalledOnce();
-  });
-
   it("leaves the next dialog open when an earlier save succeeds late", async () => {
     const success = vi.spyOn(toast, "success");
     const started = vi.fn();
@@ -593,6 +587,270 @@ describe("A contractor's organisation when a code is needed", () => {
     });
     expect(renamed).toBeUndefined();
   });
+});
+
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+/** Every save and removal on this screen: its request, and the words it ends with. */
+const SAVES: {
+  /** Asks a superuser for a code. */
+  guarded: boolean;
+  method: "patch" | "post" | "put";
+  path: string;
+  start: () => void;
+  success: string;
+  /** What the message calls it. */
+  what: string;
+}[] = [
+  {
+    what: "“Grant buildings” was saved",
+    guarded: true,
+    method: "post",
+    path: "grants",
+    start: grantControlTower,
+    success: "Access granted",
+  },
+  {
+    what: "the removal of Control Tower from Sam Supervisor was saved",
+    guarded: true,
+    method: "post",
+    path: "grants/:id/revoke",
+    start: () => {
+      renderManager();
+      press(REMOVE);
+    },
+    success: "Control Tower access removed",
+  },
+  {
+    what: "“Add contractor” was saved",
+    guarded: true,
+    method: "post",
+    path: "contractors",
+    start: () => {
+      renderManager();
+      press("Add contractor");
+      type("Company name", "Shine Ltd");
+      type("Organisation (slug)", "shine");
+      press("Save contractor");
+    },
+    success: "Contractor saved",
+  },
+  {
+    what: "“Edit contractor” was saved",
+    guarded: true,
+    method: "put",
+    path: "contractors/:id/organisation",
+    start: () => editContractor({ organisation: "cleanco" }),
+    success: "Contractor saved",
+  },
+  {
+    what: "“Edit contractor” was saved",
+    guarded: false,
+    method: "patch",
+    path: "contractors/:id",
+    start: () => editContractor({ name: "CleanCo Grenada" }),
+    success: "Contractor saved",
+  },
+  {
+    what: "“Add contractor” was saved",
+    guarded: false,
+    method: "post",
+    path: "contractors",
+    start: () => {
+      renderManager();
+      press("Add contractor");
+      type("Company name", "Shine Ltd");
+      press("Save contractor");
+    },
+    success: "Contractor saved",
+  },
+  {
+    what: "“Add staff member” was saved",
+    guarded: false,
+    method: "post",
+    path: "staff",
+    start: () => {
+      renderManager();
+      press("Add staff member");
+      type("Barrels Login email", "new@cleanco.example.com");
+      press("Save");
+    },
+    success: "Staff member saved",
+  },
+  {
+    what: "“Edit staff member” was saved",
+    guarded: false,
+    method: "patch",
+    path: "staff/:id",
+    start: () => {
+      renderManager();
+      const [edit] = screen
+        .getAllByRole("button", { name: EDIT })
+        .filter((button) => button.closest("table"));
+      fireEvent.click(edit as HTMLElement);
+      press("Save");
+    },
+    success: "Staff member saved",
+  },
+];
+const NAMED = SAVES.map(
+  (save) =>
+    [
+      `${save.method} ${save.path}${save.guarded ? " (asks for a code)" : ""}`,
+      save,
+    ] as const
+);
+const lost = () => HttpResponse.error();
+const saved = () => HttpResponse.json({}, { status: 200 });
+const failed = () =>
+  HttpResponse.json({ detail: "Internal Server Error" }, { status: 500 });
+const refused = () =>
+  HttpResponse.json({ detail: "Changed by somebody else" }, { status: 409 });
+const notKnown = (what: string) =>
+  `It is not known whether ${what}: something went wrong. Check the list before you try again.`;
+
+/** Gives each request the next answer, and the last one from then on. */
+function serve(
+  { method, path }: (typeof SAVES)[number],
+  ...answers: (() => Response | Promise<Response>)[]
+) {
+  const sent = vi.fn();
+  server.use(
+    http[method](`${BASE}/api/v1/janitorial/${path}`, () => {
+      sent();
+      const answer = answers[sent.mock.calls.length - 1] ?? answers.at(-1);
+      return (answer as () => Response)();
+    }),
+    goodCode
+  );
+  return sent;
+}
+
+describe("How each save and removal ends", () => {
+  function spies() {
+    return {
+      error: vi.spyOn(toast, "error"),
+      success: vi.spyOn(toast, "success"),
+    };
+  }
+  let toasts: ReturnType<typeof spies>;
+  beforeEach(() => {
+    toasts = spies();
+  });
+  afterEach(() => {
+    toasts.error.mockRestore();
+    toasts.success.mockRestore();
+  });
+
+  /** In the dialog, or in a toast for a removal: that has no dialog. */
+  async function isSaid(words: string) {
+    await waitFor(() => {
+      const shown = screen.queryByRole("alert")?.textContent;
+      expect([shown, ...toasts.error.mock.calls.flat()]).toContain(words);
+    });
+    expect(toasts.success).not.toHaveBeenCalled();
+  }
+
+  it.each(NAMED)("%s: says that it was saved", async (_, save) => {
+    const sent = serve(save, saved);
+    save.start();
+    await waitFor(() =>
+      expect(toasts.success).toHaveBeenCalledExactlyOnceWith(save.success)
+    );
+    expect(sent).toHaveBeenCalledOnce();
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(toasts.error).not.toHaveBeenCalled();
+  });
+
+  it.each(NAMED)("%s: keeps the words of a refusal", async (_, save) => {
+    serve(save, refused);
+    save.start();
+    await isSaid("Changed by somebody else");
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each(
+    NAMED.flatMap(([name, save]) => [
+      [name, "the answer is lost", save, lost] as const,
+      [name, "the server fails", save, failed] as const,
+    ])
+  )("%s: is not known when %s", async (_, __, save, answer) => {
+    const sent = serve(save, answer);
+    save.start();
+    await isSaid(notKnown(save.what));
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(sent).toHaveBeenCalledOnce();
+  });
+
+  it.each(
+    NAMED.filter(([, save]) => save.guarded).flatMap(([name, save]) => [
+      [name, "the answer is lost", save, lost] as const,
+      [name, "the server fails", save, failed] as const,
+    ])
+  )("%s: is not known when %s after the code", async (_, __, save, answer) => {
+    const sent = serve(save, needsCode, answer);
+    save.start();
+    await giveCode();
+    await isSaid(notKnown(save.what));
+    // Once by the code form when the code is good, and once after the answer.
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    expect(router.refresh.mock.invocationCallOrder[1]).toBeGreaterThan(
+      sent.mock.invocationCallOrder[1] as number
+    );
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(
+    NAMED.flatMap(([name, save]) => [
+      [name, "saved", save, saved, save.success, "success", 1] as const,
+      [
+        name,
+        "refused",
+        save,
+        refused,
+        "Changed by somebody else",
+        "error",
+        0,
+      ] as const,
+      [
+        name,
+        "refused for want of two-step sign-in",
+        save,
+        () =>
+          HttpResponse.json(
+            { detail: "Sign in again with your authenticator" },
+            { status: 403 }
+          ),
+        "This change was not made. It needs a sign-in with your authenticator code.",
+        "error",
+        0,
+      ] as const,
+      [name, "lost", save, lost, notKnown(save.what), "error", 1] as const,
+    ])
+  )(
+    "%s: is said on the page when it is %s after the screen was left",
+    async (_, __, save, answer, words, kind, refreshes) => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const sent = serve(save, async () => {
+        await held;
+        return answer();
+      });
+      save.start();
+      await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+      cleanup();
+      release();
+      await waitFor(() =>
+        expect(toasts[kind]).toHaveBeenCalledExactlyOnceWith(words)
+      );
+      expect(router.refresh).toHaveBeenCalledTimes(refreshes);
+    }
+  );
 });
 
 describe("A superuser without two-step sign-in", () => {

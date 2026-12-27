@@ -16,31 +16,13 @@ import type { ComponentProps, ReactNode } from "react";
 import { createContext, use, useState } from "react";
 import { toast } from "sonner";
 import type { TwoStepProblem } from "@/components/users/superuser-action-error";
-import {
-  isStepUpRequired,
-  STEP_UP_AGAIN_MESSAGE,
-  twoStepProblem,
-} from "@/components/users/superuser-action-error";
+import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import {
   TWO_STEP_NEEDED,
   TwoStepNotice,
 } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
-import { errorMessage } from "./api";
-
-/**
- * Said as it is. `maybeSaved`: nobody knows whether it was stored, so the page is loaded
- * again.
- */
-export class SaveProblem extends Error {
-  readonly maybeSaved: boolean;
-
-  constructor(message: string, { maybeSaved = false } = {}) {
-    super(message);
-    this.name = "SaveProblem";
-    this.maybeSaved = maybeSaved;
-  }
-}
+import { saveFailure } from "./save-failure";
 
 const LockedContext = createContext(false);
 
@@ -91,11 +73,6 @@ export function SaveDialog({
     else setError(message);
   }
 
-  function sayProblem({ maybeSaved, message }: SaveProblem) {
-    say(message);
-    if (maybeSaved) router.refresh();
-  }
-
   function sayTwoStep(problem: TwoStepProblem) {
     if (stepUp.isGone()) toast.error(TWO_STEP_NEEDED[problem]);
     else setTwoStep(problem);
@@ -111,11 +88,14 @@ export function SaveDialog({
       if (!stepUp.isGone()) onClose();
       router.refresh();
     } catch (caught) {
-      const missing = twoStepProblem(caught);
-      if (caught instanceof SaveProblem) sayProblem(caught);
-      else if (missing) sayTwoStep(missing);
-      else if (!isStepUpRequired(caught)) {
-        say(errorMessage(caught, "Could not save. Try again."));
+      const failure = saveFailure(caught, {
+        fallback: "Could not save. Try again.",
+        what: `“${title}” was saved`,
+      });
+      if (failure.kind === "two-step") sayTwoStep(failure.problem);
+      else if (failure.kind === "message") {
+        say(failure.message);
+        if (failure.maybeSaved) router.refresh();
       } else if (afterCode) say(STEP_UP_AGAIN_MESSAGE);
       else stepUp.ask(() => void submit(true));
     }

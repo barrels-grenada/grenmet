@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from src.fleet import messages, work_orders
-from src.fleet.models import Defect
+from src.fleet.models import Defect, Vehicle
 from src.integration_events import IntegrationEvent
 from src.organisations import entitlements, service
 from src.outbox import Outbox
@@ -26,17 +26,18 @@ async def reply(
     repaired_by: UUID | None = None,
     assigned_to: UUID | None = None,
     phone_late: timedelta = timedelta(),
+    lists_everybody: bool = True,
 ) -> None:
     now = utc_now()
     data = WorkOrderChanged(
         organisation_id=w.org,
         repaired_by=repaired_by,
         assigned_to=assigned_to,
-        repaired_at=now if repaired_by else None,
+        repaired_at=now if repaired_by and lists_everybody else None,
         completions=[
             WorkOrderCompletion(by=repaired_by, at=now - phone_late, recorded_at=now)
         ]
-        if repaired_by and status == "done"
+        if repaired_by and status == "done" and lists_everybody
         else [],
         source_kind=kind,
         source_id=row["id"],
@@ -195,13 +196,27 @@ async def test_everybody_who_repaired_is_kept_from_releasing(
     await w.call(path + "/release", await w.release(path))
 
 
+async def _switch(w: World, enabled: bool) -> None:
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=enabled
+    )
+    await w.db.commit()
+
+
+async def _a_moment_later(w: World, path: str) -> None:
+    """Messages carry whole seconds, so news after a release has to be a second later."""
+    vehicle = await w.db.get_one(
+        Vehicle, UUID(path.split("/")[-1]), populate_existing=True
+    )
+    assert vehicle.released_at is not None
+    vehicle.released_at -= timedelta(seconds=2)
+    await w.db.commit()
+
+
 async def _ordered(w: World, monkeypatch: pytest.MonkeyPatch) -> tuple[str, Any]:
     """A blocked vehicle with a fault that the workshop has an order for."""
     monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
-    await service.set_app_enabled(
-        w.db, organisation_id=w.org, app_key="workorders", enabled=True
-    )
-    await w.db.commit()
+    await _switch(w, True)
     path = await w.vehicle()
     await w.call(path + "/block", phone(reason="Hold"))
     defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
@@ -216,16 +231,55 @@ async def test_nothing_waits_for_an_order_while_work_orders_is_off(
     await w.call(f"/defects/{asked['id']}/repair", {"note": "Fixed"}, by=w.manager)
     await w.grant(w.driver, "manager")
     assert (await w.call(path, by=w.driver))["release_stop"] == "unfinished_order"
-    await service.set_app_enabled(
-        w.db, organisation_id=w.org, app_key="workorders", enabled=False
-    )
-    await w.db.commit()
+    await _switch(w, False)
     # Who has the order, and who recorded the repair, still leave it to somebody else.
     for person in (w.owner, w.manager):
         assert (await w.call(path, by=person))["release_stop"] == "own_repair"
         release = await w.release(path)
         await w.call(path + "/release", release, by=person, code=409)
     await w.call(path + "/release", await w.release(path), by=w.driver)
+    # The history says that this release did not wait for the order.
+    last = (await w.call(path + "/history"))["data"][0]
+    assert last["action"] == "released"
+    assert "did not wait for a work order" in last["reason"]
+    assert last["reason"].endswith("WO-2026-0001.")
+
+
+async def test_an_order_that_can_go_on_again_holds_the_next_release(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, asked = await _ordered(w, monkeypatch)
+    await reply(w, asked, 2, "in_progress", assigned_to=w.owner.id)
+    await w.call(f"/defects/{asked['id']}/repair", {"note": "Fixed"}, by=w.manager)
+    await w.grant(w.driver, "manager")
+    await _switch(w, False)
+    await w.call(path + "/release", await w.release(path), by=w.driver)
+    await w.call(path + "/block", phone(reason="Hold"))
+    # Off: that order belongs to the release before. On: work on it can go on.
+    assert (await w.call(path))["release_stop"] is None
+    await _switch(w, True)
+    for person in (w.owner, w.driver):
+        assert (await w.call(path, by=person))["release_stop"] == "unfinished_order"
+    await _a_moment_later(w, path)
+    await reply(w, asked, 3, "done", repaired_by=w.owner.id, assigned_to=w.owner.id)
+    assert (await w.call(path))["release_stop"] == "own_repair"
+    await w.call(path + "/release", await w.release(path), by=w.driver)
+    defect = await w.db.get_one(Defect, UUID(asked["id"]), populate_existing=True)
+    assert defect.work_order_assigned_to is None
+
+
+async def test_news_that_names_only_one_person_keeps_them_from_the_release(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A version that sends no list of completions says only who repaired it."""
+    path, asked = await _ordered(w, monkeypatch)
+    await w.grant(w.driver, "manager")
+    old = {"repaired_by": w.owner.id, "lists_everybody": False}
+    await reply(w, asked, 2, "done", **old)
+    await reply(w, asked, 3, "closed", **old)
+    await w.call(f"/defects/{asked['id']}/repair", {"note": "Fixed"}, by=w.manager)
+    assert (await w.call(path))["release_stop"] == "own_repair"
+    assert (await w.call(path, by=w.driver))["release_stop"] is None
 
 
 async def test_a_phone_whose_clock_is_behind_hides_no_repair(
@@ -234,6 +288,7 @@ async def test_a_phone_whose_clock_is_behind_hides_no_repair(
     path, asked = await _ordered(w, monkeypatch)
     await w.grant(w.driver, "manager")
     await w.call(path + "/release", await w.release(path), by=w.driver)
+    await _a_moment_later(w, path)
     await w.call(path + "/block", phone(reason="Hold"))
     day = timedelta(days=1)
     await reply(w, asked, 2, "done", repaired_by=w.owner.id, phone_late=day)

@@ -288,8 +288,9 @@ it waits for text that is not saved yet.
      unit, start date and notice from this one and says so; the end date starts empty.
    - *Checks:* one item under the other. The condition at the move-in stands beside the
      field, never in it. Who recorded the conditions gets no button to confirm them.
-     The fields and the confirmation never stand together: somebody who may do both opens
-     the saved conditions to read and confirm them, so nothing unsaved is left out. The
+     Somebody who may record and confirm sees the fields first, and opens the saved
+     conditions from there to read and confirm them. So nobody confirms while a change
+     is not saved. The
      officer's name comes from the account.
    - *Not here:* the export of what is held about one person.
 

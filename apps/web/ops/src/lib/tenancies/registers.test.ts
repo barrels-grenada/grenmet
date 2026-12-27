@@ -107,13 +107,17 @@ describe("a change of a record", () => {
     const input = {
       changes: { active: false },
       record: ID,
-      seen: { active: true },
+      seen: { activity: "Drinks" },
     };
     expect(await changeCompany("tok", "gaa", "register", input)).toMatchObject(
       page("/companies")
     );
     expect(sent(api.tenanciesUpdateTenant)).toMatchObject({
-      body: { ...company, active: false, seen: company },
+      body: {
+        ...company,
+        active: false,
+        seen: { ...company, activity: "Drinks" },
+      },
       path: { tenant_id: ID },
     });
   });

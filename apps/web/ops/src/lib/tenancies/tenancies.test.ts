@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   changeUnitSchema,
+  checkConfirmSchema,
   checkSaveSchema,
   contactsSchema,
   documentSchema,
@@ -163,6 +164,20 @@ describe("the forms", () => {
     expect(twice("Hall: Door\nHall : Door")).toBe(
       "Write each item once in its area. This one is there twice: Hall : Door"
     );
+  });
+
+  it("takes the names of two different people for a check", () => {
+    const names = { officer: "Fay Example", representative: "Pat One" };
+    const form = { ...names, check_id: ID, revision: "2" };
+    expect(checkConfirmSchema.safeParse(form).success).toBe(true);
+    expect(
+      said(
+        checkConfirmSchema.safeParse({
+          ...form,
+          representative: " fay example",
+        })
+      )
+    ).toBe("Give the names of two different people");
   });
 
   it("says what is missing before FastAPI is asked", () => {

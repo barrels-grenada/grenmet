@@ -1,5 +1,6 @@
 """A reply describes an order. Only a repair changes the defect."""
 
+from datetime import datetime
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -85,13 +86,24 @@ async def ask(
     await session.flush()
 
 
-def _remember_repairers(row: Defect, reply: messages.OrderChanged) -> None:
+def _remember_repairers(
+    row: Defect, reply: messages.OrderChanged, said_at: datetime
+) -> None:
     """Add who completed the order, and when: the later of the time that was given and
-    the time the server heard it. The same news again adds nothing."""
+    the time the server heard it. The same news again adds nothing. News from a version
+    that sends no list names one person at most; ``said_at`` is when that was said."""
     known = list(row.work_order_repairs)
-    for done in reply.completions:
-        at = max(done.at, done.recorded_at or done.at)
-        entry = {"by": str(done.by), "at": schemas.naive(at).isoformat()}
+    done_by = [
+        (done.by, schemas.naive(max(done.at, done.recorded_at or done.at)))
+        for done in reply.completions
+    ]
+    if not done_by and reply.repaired_by:
+        at = schemas.naive(said_at)
+        if reply.repaired_at:
+            at = max(at, schemas.naive(reply.repaired_at))
+        done_by = [(reply.repaired_by, at)]
+    for by, at in done_by:
+        entry = {"by": str(by), "at": at.isoformat()}
         if entry not in known:
             known.append(entry)
     if known != row.work_order_repairs:
@@ -140,7 +152,7 @@ async def receive(session: AsyncSession, event: IntegrationEvent) -> None:
         return
     # Also late news of an earlier step or request names who did that repair: that
     # person does not release the vehicle. It moves nothing else.
-    _remember_repairers(row, reply)
+    _remember_repairers(row, reply, event.occurred_at)
     if row.request_id != reply.request_id or (
         reply.version is not None
         and row.work_order_version is not None
@@ -160,7 +172,7 @@ async def receive(session: AsyncSession, event: IntegrationEvent) -> None:
     row.work_order_repaired_at = (
         schemas.naive(reply.repaired_at) if reply.repaired_at else None
     )
-    row.work_order_assigned_to = reply.assigned_to
+    row.work_order_assigned_to = None if reply.status in SETTLED else reply.assigned_to
     row.work_order_id = reply.order_id
     row.work_order_number = (
         str(reply.order_number) if reply.order_number is not None else None

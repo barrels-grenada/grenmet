@@ -225,15 +225,20 @@ export const checkSaveSchema = z
     };
   });
 
-export const checkConfirmSchema = z.object({
-  check_id: id,
-  officer: required("Give the name of the officer", NAME),
-  representative: required(
-    "Give the name of the person from the company",
-    NAME
-  ),
-  revision,
-});
+export const checkConfirmSchema = z
+  .object({
+    check_id: id,
+    officer: required("Give the name of the officer", NAME),
+    representative: required(
+      "Give the name of the person from the company",
+      NAME
+    ),
+    revision,
+  })
+  .refine(
+    (form) => form.officer.toLowerCase() !== form.representative.toLowerCase(),
+    { message: "Give the names of two different people" }
+  );
 
 /** One line for each item: the area, a colon, the item. */
 export const listSchema = z

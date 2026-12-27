@@ -28,6 +28,7 @@ def register() -> None:
         "work_order_reason",
         "work_order_status",
         "work_order_id",
+        "work_order_assigned_to",
     )
     for model in (
         m.Key,

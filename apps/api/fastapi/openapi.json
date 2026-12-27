@@ -175039,6 +175039,11 @@
             },
             "type": "array",
             "title": "Days"
+          },
+          "waiting_days": {
+            "type": "integer",
+            "title": "Waiting Days",
+            "default": 0
           }
         },
         "type": "object",

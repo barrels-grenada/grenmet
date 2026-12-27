@@ -3,8 +3,9 @@
 Registered with ``src.verification_sources`` from this module's manifest, so the
 verification module reads the register without importing eRegister.
 
-Only ``accepted`` SYNOP readings count: a draft, pending, rejected or
-superseded reading is not an approved record. The day is the Grenada calendar
+Only accepted SYNOP readings count, by the rule of the public site
+(``public.PUBLIC_ROW``): the accepted reading of an hour counts until a correction of it
+is accepted. A draft, pending or rejected reading is not an approved record. The day is the Grenada calendar
 day of the reading. The extremes are the recorded section 3 maximum and
 minimum (items 39-42). The maximum is read from 14:00 on: the groups of the earlier
 main hours repeat that of the day before. A day with no recorded extreme has none:
@@ -37,17 +38,16 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import text
-
 from src import verification_sources
 from src.verification_sources import ObservedDay
 from src.worker import cron_monitor
 
 from . import database as register_database
 from . import public
+from .cl1_import import IMPORT_NOTE_PREFIX
 from .synop_checker import SYNOP_NOON_HOUR
 
-_SQL = text(
+_SQL = public.public_query(
     """
     SELECT o.observed_at,
            CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
@@ -55,12 +55,9 @@ _SQL = text(
     FROM register_observations o
     WHERE o.kind = 'SYNOP'
       AND o.station_id = :station
-      AND o.state = 'accepted'
+      AND %PUBLIC_STATE% = 'accepted'
       AND o.observed_at >= :start AND o.observed_at < :stop
-      AND NOT EXISTS (
-        SELECT 1 FROM register_observations newer
-        WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-      )
+      AND %PUBLIC_ROW%
     ORDER BY o.observed_at
     """
 )
@@ -190,7 +187,13 @@ async def observed_days(station: str, first: date, last: date) -> list[ObservedD
     days: dict[date, _Day] = defaultdict(_Day)
     async with session:
         rows = await session.execute(
-            _SQL, {"station": station, "start": start, "stop": stop}
+            _SQL,
+            {
+                "station": station,
+                "start": start,
+                "stop": stop,
+                "import_mark": IMPORT_NOTE_PREFIX,
+            },
         )
         for row in rows.mappings():
             _add(days, row["observed_at"], _workbook(row["wb"]))

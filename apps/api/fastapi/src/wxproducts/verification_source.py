@@ -33,7 +33,7 @@ from src.verification_sources import ForecastDay
 from src.worker import cron_monitor
 
 from . import database as wx_database
-from .validation import GRENADA
+from .validation import GRENADA, possible_temperature
 
 EVENING_KIND = "evening"
 #: The words of the rain chance field and whether each calls for rain.
@@ -89,6 +89,11 @@ def _direction(value: object) -> int | None:
 def _knots(value: object) -> Decimal | None:
     number = _number(value)
     return number if number is not None and 0 <= number <= MAX_KT else None
+
+
+def _celsius(value: object) -> Decimal | None:
+    number = _number(value)
+    return number if number is not None and possible_temperature(number) else None
 
 
 def _wind(values: dict[str, Any]) -> dict[str, Any]:
@@ -168,10 +173,10 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
                 product_id=str(row["product_id"]),
                 revision=row["revision"],
                 published_at=row["created_at"],
-                max_c=_number(values.get("day1Max")),
-                min_c=_number(values.get("day1Min")),
+                max_c=_celsius(values.get("day1Max")),
+                min_c=_celsius(values.get("day1Min")),
                 rain_expected=rain_expected(values.get("day1RainChance")),
-                tonight_min_c=_number(values.get("minTemperature")),
+                tonight_min_c=_celsius(values.get("minTemperature")),
                 **_wind(values),
             )
         )

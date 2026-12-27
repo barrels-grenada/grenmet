@@ -190,6 +190,18 @@ async def test_blank_or_odd_values_are_none_not_zero(
     assert (day.max_c, day.min_c, day.rain_expected) == (None, None, None)
 
 
+@pytest.mark.parametrize("value", ["2600", "-60", "50.1"])
+async def test_a_temperature_outside_the_range_is_missing(
+    weather: async_sessionmaker[AsyncSession], value: str
+) -> None:
+    fields = {"day1Max": value, "day1Min": "24", "minTemperature": value}
+    await _revision(
+        weather, product=uuid4(), revision=1, created=at(9, 22), day1=fields
+    )
+    (day,) = await wx_source.forecast_days(DAY, DAY)
+    assert (day.max_c, day.min_c, day.tonight_min_c) == (None, Decimal("24"), None)
+
+
 @pytest.mark.parametrize(
     ("wind", "degrees", "speeds"),
     [
@@ -472,9 +484,27 @@ async def test_a_superseded_reading_is_replaced_by_its_correction(
     register: AsyncSession,
 ) -> None:
     first = await _reading(register, at(10, 18), s3_max_temp="400")
-    await _reading(register, at(10, 18, 5), supersedes=first, s3_max_temp="310")
-    (day,) = await register_source.observed_days("78958", DAY, DAY)
-    assert day.max_c == Decimal("31.0")
+
+    async def highest() -> Decimal | None:
+        (day,) = await register_source.observed_days("78958", DAY, DAY)
+        return day.max_c
+
+    async def move(row: UUID, **values: object) -> None:
+        names = ", ".join(f"{name} = :{name}" for name in values)
+        await register.execute(
+            text(f"UPDATE register_observations SET {names} WHERE id = :id"),  # noqa: S608
+            {"id": row, **values},
+        )
+        await register.commit()
+
+    await move(first, state="superseded", superseded_from="accepted")
+    correction = await _reading(
+        register, at(10, 18), state="draft", supersedes=first, s3_max_temp="310"
+    )
+    # The accepted reading counts until its correction is accepted.
+    assert await highest() == Decimal("40.0")
+    await move(correction, state="accepted", qc_at=at(11, 9))
+    assert await highest() == Decimal("31.0")
 
 
 async def test_a_day_without_a_recorded_value_has_none(

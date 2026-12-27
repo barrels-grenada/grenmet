@@ -508,10 +508,16 @@ async def verification(
     """The scored days ending ``end`` and their summary (aggregated in SQL)."""
     start = end - timedelta(days=days - 1)
     # A row of older rules is about another period: left out until it is scored again.
-    window = (
+    stored = (
         DailyScore.station_id == MBIA_STATION,
         DailyScore.day.between(start, end),
+    )
+    window = (
+        *stored,
         DailyScore.method == scoring.METHOD,
+    )
+    waiting = await session.scalar(
+        select(func.count()).where(*stored, DailyScore.method != scoring.METHOD)
     )
     rows = list(
         (
@@ -610,4 +616,5 @@ async def verification(
         basis=BASIS,
         summary=summary,
         days=listed,
+        waiting_days=waiting or 0,
     )

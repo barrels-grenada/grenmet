@@ -280,9 +280,22 @@ function DayRow({ day }: { day: VerificationDay }) {
   );
 }
 
-function Days({ days }: { days: VerificationDay[] }) {
+/** Days that wait for the nightly job after a change of the rules. */
+function Waiting({ days }: { days: number }) {
+  if (days === 0) {
+    return null;
+  }
+  return (
+    <p role="status">
+      {days === 1 ? "1 day is" : `${days} days are`} left out: the scores are
+      being worked out again and return after 2:20 AM.
+    </p>
+  );
+}
+
+function Days({ days, waiting }: { days: VerificationDay[]; waiting: number }) {
   if (days.length === 0) {
-    return <p>No forecast was matched in this window.</p>;
+    return waiting > 0 ? null : <p>No forecast was matched in this window.</p>;
   }
   return (
     <div className="overflow-x-auto rounded-md border">
@@ -356,11 +369,13 @@ function Report({
       </p>
     );
   }
+  const waiting = result.data.waiting_days ?? 0;
   return (
     <div className="space-y-5">
+      <Waiting days={waiting} />
       <Summary report={result.data} />
       <Measures report={result.data} />
-      <Days days={result.data.days} />
+      <Days days={result.data.days} waiting={waiting} />
     </div>
   );
 }

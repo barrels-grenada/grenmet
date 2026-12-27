@@ -12,6 +12,8 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { VerificationDesk } from "./verification-desk";
 
+const RE_WAITING = /12 days are left out/u;
+const RE_NO_MATCH = /No forecast was matched/u;
 const RE_DAILY = /^Daily forecast/u;
 const RE_MAXIMUM = /^Maximum/u;
 const RE_TONIGHT = /^Minimum, Tonight/u;
@@ -154,6 +156,7 @@ const report = {
 
 let orgs: unknown[] = [ORG];
 let status = 200;
+let body: object = report;
 let lastDays: string | null = null;
 let lastOrg: string | null = null;
 
@@ -163,7 +166,7 @@ const server = setupServer(
     lastDays = new URL(request.url).searchParams.get("days");
     lastOrg = request.headers.get("x-barrels-organisation");
     return status === 200
-      ? HttpResponse.json(report)
+      ? HttpResponse.json(body)
       : HttpResponse.json({ detail: "no" }, { status });
   })
 );
@@ -177,6 +180,7 @@ afterEach(() => {
   cleanup();
   orgs = [ORG];
   status = 200;
+  body = report;
   lastDays = null;
   lastOrg = null;
 });
@@ -244,6 +248,13 @@ describe("VerificationDesk", () => {
       "Rain result",
     ]);
     expect(screen.getByText("Days scored for rain")).toBeInTheDocument();
+  });
+
+  it("says how many days wait for the nightly job", async () => {
+    body = { ...report, days: [], waiting_days: 12 };
+    renderDesk();
+    expect(await screen.findByText(RE_WAITING)).toBeInTheDocument();
+    expect(screen.queryByText(RE_NO_MATCH)).not.toBeInTheDocument();
   });
 
   it("asks for the chosen window", async () => {

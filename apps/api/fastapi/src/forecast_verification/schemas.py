@@ -198,3 +198,5 @@ class ForecastVerification(BaseModel):
     basis: str
     summary: VerificationSummary
     days: list[VerificationDay]
+    #: Days whose stored score follows older rules: left out until the next nightly run.
+    waiting_days: int = 0

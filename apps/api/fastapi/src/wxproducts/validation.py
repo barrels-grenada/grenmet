@@ -4,7 +4,9 @@ import json
 import math
 import re
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
+from typing import Final
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -71,6 +73,15 @@ BULLETIN_KINDS = frozenset(
 # brackets (owner, 9 Nov 2026); land forecasts stay mph and feet.
 MARINE_KINDS = frozenset({"marine", "marine-forecast"})
 SUPERSEDED = "superseded by the next issue"
+
+
+#: The range of the station register (``eregister/value_limits.py``).
+TEMPERATURE_MIN_C: Final = -10
+TEMPERATURE_MAX_C: Final = 50
+
+
+def possible_temperature(degrees: float | Decimal) -> bool:
+    return TEMPERATURE_MIN_C <= degrees <= TEMPERATURE_MAX_C
 
 
 def timestamp(value: str) -> float:
@@ -406,6 +417,12 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
             errors.append(f"{rule.label}: enter a valid date and time")
         if value and rule.type == "number" and not math.isfinite(number(value)):
             errors.append(f"{rule.label}: enter a number")
+        if publish and value and rule.type == "number" and "(°C)" in rule.label:
+            degrees = number(value)
+            if math.isfinite(degrees) and not possible_temperature(degrees):
+                errors.append(
+                    f"{rule.label}: enter {TEMPERATURE_MIN_C} to {TEMPERATURE_MAX_C}"
+                )
         if value and rule.type == "time" and not TIME_OF_DAY.fullmatch(value):
             errors.append(f"{rule.label}: enter a time as HH:MM")
         if value and rule.type == "sectors" and unknown_sectors(value):

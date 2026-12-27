@@ -386,10 +386,11 @@ async def test_older_days_are_scored_again_once_when_the_rules_change(
     db_async.expire_all()
     before = await service.verification(db_async, end=old, days=1)
     assert (before.days, before.summary.days_with_forecast) == ([], 0)
+    assert before.waiting_days == 1
     assert await service.score_recent(db_async, today=TODAY) == 1
     assert (await _stored(db_async))[old].rain_outcome == "false_alarm"
     after = await service.verification(db_async, end=old, days=1)
-    assert after.summary.days_with_forecast == 1
+    assert (after.summary.days_with_forecast, after.waiting_days) == (1, 0)
     # After that only the days of the look-back are read.
     sources.asked.clear()
     assert await service.score_recent(db_async, today=TODAY) == 0

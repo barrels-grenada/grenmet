@@ -14,7 +14,7 @@ from src.organisations.dependencies import OrgContext
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
-from . import people
+from . import people, places
 from . import schemas as s
 from .exceptions import GuardingConflictError, GuardingNotFoundError
 from .models import Duty, Patrol, Post, Report, Round, Shift
@@ -54,10 +54,12 @@ async def present(
 
 
 async def _find(
-    session: AsyncSession, organisation_id: str, shift_id: uuid.UUID, *, lock: bool
+    session: AsyncSession, org: OrgContext, shift_id: uuid.UUID, *, lock: bool
 ) -> Shift:
     query = select(Shift).where(
-        Shift.organisation_id == organisation_id, Shift.id == shift_id
+        Shift.organisation_id == org.organisation_id,
+        Shift.id == shift_id,
+        (await places.mine(session, org)).only(Shift.airport),
     )
     if lock:
         query = query.with_for_update().execution_options(populate_existing=True)
@@ -68,9 +70,9 @@ async def _find(
 
 
 async def detail(
-    session: AsyncSession, organisation_id: str, shift_id: uuid.UUID
+    session: AsyncSession, org: OrgContext, shift_id: uuid.UUID
 ) -> s.GuardShiftDetail:
-    row = await _find(session, organisation_id, shift_id, lock=False)
+    row = await _find(session, org, shift_id, lock=False)
     [public] = await present(session, [row])
     summary = None
     if row.summary is not None:
@@ -96,9 +98,10 @@ async def detail(
 
 
 async def page(
-    session: AsyncSession, organisation_id: str, airport: str, paging: PaginationParams
+    session: AsyncSession, org: OrgContext, airport: str, paging: PaginationParams
 ) -> s.GuardShiftPage:
-    where = (Shift.organisation_id == organisation_id, Shift.airport == airport)
+    (await places.mine(session, org)).need(airport)
+    where = (Shift.organisation_id == org.organisation_id, Shift.airport == airport)
     count = await session.scalar(select(func.count(Shift.id)).where(*where))
     rows = await session.scalars(
         select(Shift)
@@ -116,6 +119,7 @@ async def page(
 
 
 async def start(session: AsyncSession, org: OrgContext, airport: str) -> uuid.UUID:
+    (await places.mine(session, org)).need(airport)
     row = Shift(
         organisation_id=org.organisation_id, airport=airport, started_by=org.user.id
     )
@@ -248,7 +252,7 @@ async def _open_reports(
 async def hand_over(
     session: AsyncSession, org: OrgContext, shift_id: uuid.UUID, note: str | None
 ) -> None:
-    row = await _find(session, org.organisation_id, shift_id, lock=True)
+    row = await _find(session, org, shift_id, lock=True)
     if row.handed_over_at is not None:
         if row.handed_over_by == org.user.id and row.note == note:
             return  # pressed twice
@@ -305,7 +309,7 @@ async def hand_over(
 async def accept(
     session: AsyncSession, org: OrgContext, shift_id: uuid.UUID, alone: str | None
 ) -> None:
-    row = await _find(session, org.organisation_id, shift_id, lock=True)
+    row = await _find(session, org, shift_id, lock=True)
     if row.handed_over_at is None:
         raise GuardingConflictError("This shift is not handed over yet.")
     if row.accepted_at is not None:
@@ -328,8 +332,12 @@ async def board(
 ) -> s.GuardingBoard:
     organisation_id = org.organisation_id
     now = utc_now()
+    may = await places.mine(session, org)
+    if airport is not None:
+        may.need(airport)
     airports = sorted(
-        await session.scalars(
+        code
+        for code in await session.scalars(
             select(Post.airport)
             .where(Post.organisation_id == organisation_id, Post.archived_at.is_(None))
             .union(
@@ -339,6 +347,7 @@ async def board(
                 )
             )
         )
+        if may.has(code)
     )
     if airport is None:
         # Where the person stands now, else the first airport.
@@ -349,6 +358,7 @@ async def board(
                 Duty.organisation_id == organisation_id,
                 Duty.officer_id == org.user.id,
                 Duty.ended_at.is_(None),
+                may.only(Post.airport),
             )
         ) or next(iter(airports), None)
     my_round = await session.scalar(
@@ -362,6 +372,7 @@ async def board(
         return s.GuardingBoard(
             airports=[],
             airport=None,
+            no_airport=not (may.everywhere or may.airports),
             shift=None,
             handover=None,
             counted_from=now - NO_SHIFT,
@@ -395,6 +406,7 @@ async def board(
     return s.GuardingBoard(
         airports=airports,
         airport=airport,
+        no_airport=False,
         shift=shifts[running.id] if running else None,
         handover=shifts[last.id] if last else None,
         counted_from=since,

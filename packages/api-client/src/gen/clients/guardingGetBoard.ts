@@ -25,7 +25,7 @@ type GuardingGetBoardResponses = {
 
 /**
  * `GET /api/v1/guarding/org/board`
- * @description The running shift, who is at each post, the rounds since the shift began and the newest handover. Without `airport`: where the caller stands now, else the first one. `airport` is a view, not a limit on what a role may read.
+ * @description The running shift, who is at each post, the rounds since the shift began and the newest handover. Without `airport`: where the caller stands now, else the first one. 404 for an airport the caller does not work at.
  * @summary How things stand at an airport
  */
 export function guardingGetBoard<ThrowOnError extends boolean = true>(

@@ -207,6 +207,7 @@ ORGANISATION = frozenset(
         "guarding.round",
         "guarding.round_point",
         "guarding.shift",
+        "guarding.workplace",
         "hr.absentee_report",
         "hr.approval_action_log",
         "hr.attendance_correction",

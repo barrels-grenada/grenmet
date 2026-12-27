@@ -3432,6 +3432,11 @@ export {
   useGuardingListShifts,
 } from "./useGuardingListShifts.js";
 export {
+  guardingSetAirportsMutationKey,
+  guardingSetAirportsMutationOptions,
+  useGuardingSetAirports,
+} from "./useGuardingSetAirports.js";
+export {
   guardingStartRoundMutationKey,
   guardingStartRoundMutationOptions,
   useGuardingStartRound,

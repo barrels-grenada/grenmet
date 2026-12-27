@@ -51,6 +51,27 @@ def _organisation() -> Mapped[str]:
     )
 
 
+class Workplace(Base):
+    """An airport that a person with a Security role works at. No row: they see none."""
+
+    __tablename__ = "workplace"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "organisation_id", "user_id", "airport", name="workplace_once"
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        sa.String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID]
+    airport: Mapped[str] = mapped_column(sa.String(4))
+    chosen_by: Mapped[uuid.UUID]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class Post(Base):
     """A place that a guard stands at."""
 

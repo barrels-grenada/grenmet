@@ -48,7 +48,7 @@ def register() -> None:
         "outcome",
         "closed_alone",
     )
-    for model in (m.Post, m.Patrol, m.Shift, m.Duty, m.Round, m.Report):
+    for model in (m.Workplace, m.Post, m.Patrol, m.Shift, m.Duty, m.Round, m.Report):
         registry.track(
             model,
             record_type=f"guarding_{model.__tablename__}",

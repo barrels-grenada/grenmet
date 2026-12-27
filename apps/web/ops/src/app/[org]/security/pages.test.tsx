@@ -43,6 +43,7 @@ const NO_ANSWER = /Your role does not include the Security board/u;
 const ALONE = /Why nobody else can/u;
 const STOP = /with 1 point not checked/u;
 const NOT_READ = /airport incidents could not be read/u;
+const NO_AIRPORT = /has not chosen your airport yet/u;
 const NOBODY = /Nobody has accepted it yet/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -77,6 +78,7 @@ const post = (officers: object[]) => ({
 const board = (extra: object = {}) => ({
   airport: "TGPY",
   airports: ["TGPY"],
+  no_airport: false,
   counted_from: AT,
   handover: null,
   my_round_id: null,
@@ -175,6 +177,19 @@ describe("the board", () => {
     await open();
     expect(screen.getByRole("alert").textContent).toMatch(NO_ANSWER);
   });
+});
+
+it("says who has no airport yet, and still offers a report", async () => {
+  loads.loadBoard.mockResolvedValue(
+    ok({
+      ...can("reports.write"),
+      board: { ...board(), airport: null, airports: [], no_airport: true },
+      people: [],
+    })
+  );
+  await show(SecurityPage({ params, searchParams: none }));
+  expect(screen.getByText(NO_AIRPORT)).toBeDefined();
+  expect(screen.getByRole("link", { name: "Write a report" })).toBeDefined();
 });
 
 describe("a round", () => {

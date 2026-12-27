@@ -4,8 +4,8 @@ Every route acts in the organisation named in ``X-Barrels-Organisation``, needs 
 ``guarding`` entitlement and one key, and has no superuser bypass. All keys of the work
 are grant-only, so owners and administrators do not read it through their role.
 
-``airport`` narrows what is shown. It is no protection: a role holds for the whole
-organisation, so a guard of one airport can read the board of another.
+A role says what a person may do. ``places`` says at which airports: another one answers
+404, and only the security manager sees them all.
 """
 
 import uuid
@@ -22,7 +22,7 @@ from src.organisations.dependencies import OrgContext
 from src.pagination import PaginationDep
 
 from . import dependencies as d
-from . import duties, people, reports, rounds, setup, shifts
+from . import duties, people, places, reports, rounds, setup, shifts
 from . import schemas as s
 from .models import GuardReportKind
 
@@ -86,7 +86,7 @@ async def get_me(*, session: SessionDep, org: d.Mine) -> Any:
     "/org/board",
     response_model=s.GuardingBoard,
     summary="How things stand at an airport",
-    description="The running shift, who is at each post, the rounds since the shift began and the newest handover. Without `airport`: where the caller stands now, else the first one. `airport` is a view, not a limit on what a role may read.",
+    description="The running shift, who is at each post, the rounds since the shift began and the newest handover. Without `airport`: where the caller stands now, else the first one. 404 for an airport the caller does not work at.",
     operation_id="guardingGetBoard",
     responses=READ_ERRORS,
 )
@@ -103,12 +103,17 @@ async def get_board(
     "/org/people",
     response_model=s.GuardPeople,
     summary="Who can stand at a post",
-    description="Active members who hold a Security role, by name.",
+    description="Active members who hold a Security role and work at this airport, by name.",
     operation_id="guardingListPeople",
     responses=READ_ERRORS,
 )
-async def list_people(*, session: SessionDep, org: d.PeopleReader) -> Any:
-    return s.GuardPeople(data=await people.guards(session, org.organisation_id))
+async def list_people(
+    *, session: SessionDep, org: d.PeopleReader, airport: AirportQuery
+) -> Any:
+    (await places.mine(session, org)).need(airport)
+    return s.GuardPeople(
+        data=await places.guards(session, org.organisation_id, airport)
+    )
 
 
 # --- duties ---
@@ -136,7 +141,7 @@ async def take_post(
     response_model=s.GuardDutyPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Place another person",
-    description="As taking a post, for a person who holds a Security role.",
+    description="As taking a post, for a person who holds a Security role and works at that airport.",
     operation_id="guardingAssignPost",
     responses=WRITE_ERRORS,
 )
@@ -188,7 +193,7 @@ async def list_rounds(
     paging: PaginationDep,
     airport: AirportQuery,
 ) -> Any:
-    return await rounds.page(session, org.organisation_id, airport, paging)
+    return await rounds.page(session, org, airport, paging)
 
 
 @router.post(
@@ -204,7 +209,7 @@ async def start_round(
     *, session: SessionDep, org: d.RoundWriter, payload: s.GuardRoundStart
 ) -> Any:
     round_id = await rounds.start(session, org, payload.patrol_id)
-    row = await rounds.detail(session, org.organisation_id, round_id)
+    row = await rounds.detail(session, org, round_id)
     await session.commit()
     return row
 
@@ -220,7 +225,7 @@ async def start_round(
 async def get_round(
     *, session: SessionDep, org: d.BoardReader, round_id: uuid.UUID
 ) -> Any:
-    return await rounds.detail(session, org.organisation_id, round_id)
+    return await rounds.detail(session, org, round_id)
 
 
 @router.post(
@@ -240,7 +245,7 @@ async def check_point(
     payload: s.GuardPointCheck,
 ) -> Any:
     await rounds.check(session, org, round_id, point_id, payload)
-    row = await rounds.detail(session, org.organisation_id, round_id)
+    row = await rounds.detail(session, org, round_id)
     await session.commit()
     return row
 
@@ -261,7 +266,7 @@ async def finish_round(
     payload: s.GuardRoundFinish,
 ) -> Any:
     await rounds.finish(session, org, round_id, payload.reason)
-    row = await rounds.detail(session, org.organisation_id, round_id)
+    row = await rounds.detail(session, org, round_id)
     await session.commit()
     return row
 
@@ -284,7 +289,7 @@ async def list_shifts(
     paging: PaginationDep,
     airport: AirportQuery,
 ) -> Any:
-    return await shifts.page(session, org.organisation_id, airport, paging)
+    return await shifts.page(session, org, airport, paging)
 
 
 @router.post(
@@ -300,7 +305,7 @@ async def start_shift(
     *, session: SessionDep, org: d.ShiftStarter, payload: s.GuardShiftStart
 ) -> Any:
     shift_id = await shifts.start(session, org, payload.airport)
-    row = await shifts.detail(session, org.organisation_id, shift_id)
+    row = await shifts.detail(session, org, shift_id)
     await session.commit()
     return row
 
@@ -316,7 +321,7 @@ async def start_shift(
 async def get_shift(
     *, session: SessionDep, org: d.BoardReader, shift_id: uuid.UUID
 ) -> Any:
-    return await shifts.detail(session, org.organisation_id, shift_id)
+    return await shifts.detail(session, org, shift_id)
 
 
 @router.post(
@@ -335,7 +340,7 @@ async def hand_over_shift(
     payload: s.GuardShiftHandover,
 ) -> Any:
     await shifts.hand_over(session, org, shift_id, payload.note)
-    row = await shifts.detail(session, org.organisation_id, shift_id)
+    row = await shifts.detail(session, org, shift_id)
     await session.commit()
     return row
 
@@ -356,7 +361,7 @@ async def accept_shift(
     payload: s.GuardShiftAccept,
 ) -> Any:
     await shifts.accept(session, org, shift_id, payload.alone_reason)
-    row = await shifts.detail(session, org.organisation_id, shift_id)
+    row = await shifts.detail(session, org, shift_id)
     await session.commit()
     return row
 
@@ -368,7 +373,7 @@ async def accept_shift(
     "/org/reports",
     response_model=s.GuardReportPage,
     summary="List security reports",
-    description="All with `guarding.reports.read`, otherwise the caller's own. Newest first, without the text.",
+    description="All of the caller's airports with `guarding.reports.read`, and always the caller's own. Newest first, without the text.",
     operation_id="guardingListReports",
     responses=READ_ERRORS,
 )
@@ -418,7 +423,7 @@ async def create_report(
     "/org/reports/{report_id}",
     response_model=s.GuardReportDetail,
     summary="Read a security report",
-    description="404 for another person's report without `guarding.reports.read`.",
+    description="404 for another person's report without `guarding.reports.read`, or of another airport.",
     operation_id="guardingGetReport",
     responses=READ_ERRORS,
 )
@@ -511,8 +516,8 @@ async def close_report(
 @router.get(
     "/org/setup",
     response_model=s.GuardingSetup,
-    summary="List posts and patrols",
-    description="Of every airport, also those out of use.",
+    summary="List posts, patrols and who works where",
+    description="Of every airport, also posts and patrols out of use.",
     operation_id="guardingGetSetup",
     responses=READ_ERRORS,
 )
@@ -590,5 +595,25 @@ async def update_patrol(
     payload: s.GuardPatrolUpdate,
 ) -> Any:
     row = await setup.change(session, org.organisation_id, patrol_id, payload)
+    await session.commit()
+    return row
+
+
+@router.put(
+    "/org/setup/staff/{user_id}",
+    response_model=s.GuardStaffAirports,
+    summary="Say where a person works",
+    description="The whole list of airports for one person who holds a Security role. They see nothing of any other airport, and leave a post at an airport that is taken away.",
+    operation_id="guardingSetAirports",
+    responses=WRITE_ERRORS,
+)
+async def set_airports(
+    *,
+    session: SessionDep,
+    org: d.SetupManager,
+    user_id: uuid.UUID,
+    payload: s.GuardAirportsUpdate,
+) -> Any:
+    row = await places.choose(session, org, user_id, payload)
     await session.commit()
     return row

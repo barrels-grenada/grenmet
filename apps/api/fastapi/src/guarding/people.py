@@ -1,7 +1,7 @@
 """Rights of the signed-in person, and names beside account ids."""
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,15 +35,11 @@ async def names(session: AsyncSession, ids: Iterable[uuid.UUID | None]) -> Names
     return Names(await shown_names.names_of(session, wanted))
 
 
-async def guards(session: AsyncSession, organisation_id: str) -> list[s.GuardPerson]:
-    """Active members who may stand at a post, by name."""
-    held = await grants.holders(
-        session,
-        organisation_id=organisation_id,
-        permission_keys=("guarding.duties.write",),
-    )
-    named = await names(session, held)
+async def sorted_by_name(
+    session: AsyncSession, ids: Collection[uuid.UUID]
+) -> list[s.GuardPerson]:
+    named = await names(session, ids)
     return sorted(
-        (named.of(user_id) for user_id in held),
+        (named.of(user_id) for user_id in ids),
         key=lambda p: (p.name is None, (p.name or "").casefold(), str(p.user_id)),
     )

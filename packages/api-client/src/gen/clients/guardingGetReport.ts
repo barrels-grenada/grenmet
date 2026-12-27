@@ -25,7 +25,7 @@ type GuardingGetReportResponses = {
 
 /**
  * `GET /api/v1/guarding/org/reports/{report_id}`
- * @description 404 for another person's report without `guarding.reports.read`.
+ * @description 404 for another person's report without `guarding.reports.read`, or of another airport.
  * @summary Read a security report
  */
 export function guardingGetReport<ThrowOnError extends boolean = true>(

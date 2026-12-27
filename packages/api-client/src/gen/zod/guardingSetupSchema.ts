@@ -6,11 +6,16 @@
 import * as z from "zod";
 import { guardPatrolPublicSchema } from "./guardPatrolPublicSchema.js";
 import { guardPostPublicSchema } from "./guardPostPublicSchema.js";
+import { guardStaffAirportsSchema } from "./guardStaffAirportsSchema.js";
 
 /**
  * GuardingSetup
  */
 export const guardingSetupSchema = z.object({
+  /**
+   * Staff
+   */
+  staff: z.array(guardStaffAirportsSchema),
   /**
    * Posts
    */

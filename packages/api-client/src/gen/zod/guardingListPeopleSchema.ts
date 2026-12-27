@@ -9,6 +9,14 @@ import { guardPeopleSchema } from "./guardPeopleSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Airport
+ * ICAO location indicator, e.g. TGPY.
+ */
+export const guardingListPeopleQueryAirportSchema = z
+  .string()
+  .regex(/^[A-Z]{4}$/);
+
+/**
  * X-Barrels-Organisation
  * Id of the organisation the request acts for. The caller must be an active member.
  */
@@ -61,6 +69,10 @@ export const guardingListPeopleErrorSchema = z.union([
   guardingListPeopleStatus404Schema,
   guardingListPeopleStatus422Schema,
 ]);
+
+export const guardingListPeopleQuerySchema = z.object({
+  airport: guardingListPeopleQueryAirportSchema,
+});
 
 export const guardingListPeopleHeadersSchema = z.object({
   "X-Barrels-Organisation": guardingListPeopleHeaderXBarrelsOrganisationSchema,

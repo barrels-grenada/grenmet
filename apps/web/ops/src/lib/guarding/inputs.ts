@@ -84,6 +84,21 @@ const postDetails = { name: required("Give the post a name", NAME) };
 export const newPostSchema = z.object({ airport, ...postDetails });
 export const editPostSchema = z.object({ ...postDetails, archived, revision });
 
+const AT = /^at_([A-Z]{4})$/u;
+/** One tick for each airport (`at_TGPY`), and the airports the page showed. */
+export const airportsSchema = z
+  .object({
+    shown: z
+      .string(STALE_FORM)
+      .regex(/^(?:[A-Z]{4}(?:,[A-Z]{4})*)?$/u, STALE_FORM)
+      .transform((codes) => codes.split(",").filter(Boolean)),
+  })
+  .catchall(z.unknown())
+  .transform(({ shown: before, ...ticks }) => ({
+    airports: Object.keys(ticks).flatMap((name) => AT.exec(name)?.[1] ?? []),
+    shown: before,
+  }));
+
 const patrolDetails = {
   name: required("Give the patrol a name", NAME),
   per_shift: z

@@ -101,6 +101,22 @@ it("gives a refused text back on the page, never in the address", async () => {
   );
 });
 
+it("sends the ticked airports with those the page showed", async () => {
+  const writes = stubFastApi(down);
+  await press("staff", "airports", { at_TGPZ: "on", shown: "TGPY,TGPZ" });
+  await press("staff", "airports", { shown: "" });
+  expect(writes).toEqual([
+    {
+      body: { airports: ["TGPZ"], shown: ["TGPY", "TGPZ"] },
+      call: `PUT /guarding/org/setup/staff/${ID}`,
+    },
+    {
+      body: { airports: [], shown: [] },
+      call: `PUT /guarding/org/setup/staff/${ID}`,
+    },
+  ]);
+});
+
 it("makes one point of each line that says something", async () => {
   const writes = stubFastApi(down);
   await make("patrol", {

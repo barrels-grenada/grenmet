@@ -315,6 +315,8 @@ it waits for text that is not saved yet.
 
 18. **Security (`/<org>/security`, `/setup`, `/shifts`, `/shifts/<id>`, `/rounds/<id>`, `/reports`,
    `/reports/new`, `/reports/<id>`):** in the menu for who may read the security board.
+   - *Airport:* a person sees only the airports the security manager chose for them. Without
+     one the page says so and offers a report. Security managers see every airport.
    - *Board:* the airport first, when there is more than one. Then where this person is now,
      the shift, the posts and the rounds. A post says who is there and since when, or "Nobody
      is here". A note for the next person stands at the post for 24 hours. Work goes on
@@ -328,7 +330,7 @@ it waits for text that is not saved yet.
      which stays on the record.
    - *Reports:* an officer sees only their own, a supervisor all. The text never changes
      after sending; people add notes. Closing asks how it ended and is final.
-   - *Setup:* the names are the organisation's own. Nothing is filled in, and the page asks
+   - *Setup:* who works where, then the posts and patrols. The names are the organisation's own. Nothing is filled in, and the page asks
      not to write how a place is guarded or where it is weak.
    - *Not here:* photos, equipment checks, officer certificates and work without a network.
 

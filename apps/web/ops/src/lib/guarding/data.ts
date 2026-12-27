@@ -58,10 +58,13 @@ export function loadBoard(token: string, slug: string, airport?: string) {
       meOf(token, orgId),
       boardOf(token, orgId, airport),
     ]);
+    const at = board.airport;
     const people =
-      me.can.has("guarding.duties.assign") && me.can.has("guarding.people.read")
+      at &&
+      me.can.has("guarding.duties.assign") &&
+      me.can.has("guarding.people.read")
         ? await orgRequest(token, orgId, guardPeopleSchema, (client) =>
-            guardingListPeople({ client }).unwrap()
+            guardingListPeople({ client, query: { airport: at } }).unwrap()
           )
         : null;
     return { ...me, board, people: people?.data ?? [] };
@@ -137,14 +140,14 @@ export function loadReports(
   });
 }
 
-/** Where a new report can be about, the place where the person stands first. */
+/** The airport of the person's board, chosen first in a new report. */
 export function loadNewReport(token: string, slug: string) {
   return load(token, slug, async (orgId) => {
     const [me, board] = await Promise.all([
       meOf(token, orgId),
       boardOf(token, orgId),
     ]);
-    return { ...me, airport: board.airport, airports: board.airports };
+    return { ...me, airport: board.airport };
   });
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   acceptSchema,
+  airportsSchema,
   closeSchema,
   editPatrolSchema,
   editPostSchema,
@@ -27,6 +28,7 @@ import {
   leavePost,
   linkIncident,
   placePerson,
+  setAirports,
   startRound,
   takePost,
 } from "@/lib/guarding/steps";
@@ -60,6 +62,7 @@ const PARTS = new Map(
       accept: post(acceptSchema, "guard-accept", acceptShift),
       handover: post(handoverSchema, "guard-handover", handOver),
     },
+    staff: { airports: post(airportsSchema, "guard-airports", setAirports) },
   }).map(([part, steps]) => [
     part,
     stepRoute(

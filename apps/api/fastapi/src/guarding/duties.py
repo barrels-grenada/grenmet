@@ -11,7 +11,7 @@ from src.exceptions import AppValidationError, AuthorizationError
 from src.organisations.dependencies import OrgContext
 from src.utils.datetime import utc_now
 
-from . import people, setup
+from . import people, places, setup
 from . import schemas as s
 from .exceptions import GuardingConflictError, GuardingNotFoundError
 from .models import Duty, Post
@@ -54,19 +54,19 @@ async def place(
 ) -> Duty:
     """Put a person at a post. The post they were at, and the person they relieve, end
     at the same moment, so no minute is counted twice or lost."""
-    if isinstance(payload, s.GuardDutyAssign):
-        officer = payload.officer_id
-        guards = await people.guards(session, org.organisation_id)
-        if officer not in {guard.user_id for guard in guards}:
-            raise AppValidationError(
-                "This person cannot stand at a post: they need a Security role here."
-            )
-    else:
-        officer = org.user.id
     # The lock keeps two people from relieving the same person at once.
     post = await setup.find(
         session, Post, org.organisation_id, payload.post_id, lock=True
     )
+    (await places.mine(session, org)).need(post.airport, "Post")
+    officer = org.user.id
+    if isinstance(payload, s.GuardDutyAssign):
+        officer = payload.officer_id
+        guards = await places.guards(session, org.organisation_id, post.airport)
+        if officer not in {guard.user_id for guard in guards}:
+            raise AppValidationError(
+                "This person cannot stand at this post: they need a Security role and this airport."
+            )
     if post.archived_at is not None:
         raise GuardingConflictError("This post is out of use. Choose another one.")
     now = utc_now()
@@ -118,10 +118,13 @@ async def leave(
     session: AsyncSession, org: OrgContext, duty_id: uuid.UUID, note: str | None
 ) -> Duty:
     duty = await _locked(session, org.organisation_id, duty_id)
-    if duty.officer_id != org.user.id and "guarding.duties.assign" not in (
-        await people.rights(session, org)
-    ):
-        raise AuthorizationError("Only a supervisor takes another person off a post.")
+    if duty.officer_id != org.user.id:
+        post = await setup.find(session, Post, org.organisation_id, duty.post_id)
+        (await places.mine(session, org)).need(post.airport, "Duty")
+        if "guarding.duties.assign" not in await people.rights(session, org):
+            raise AuthorizationError(
+                "Only a supervisor takes another person off a post."
+            )
     if duty.ended_at is None:
         _end(duty, org.user.id, utc_now(), note)
         await session.flush()

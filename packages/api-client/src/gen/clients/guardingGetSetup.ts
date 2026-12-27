@@ -25,8 +25,8 @@ type GuardingGetSetupResponses = {
 
 /**
  * `GET /api/v1/guarding/org/setup`
- * @description Of every airport, also those out of use.
- * @summary List posts and patrols
+ * @description Of every airport, also posts and patrols out of use.
+ * @summary List posts, patrols and who works where
  */
 export function guardingGetSetup<ThrowOnError extends boolean = true>(
   options: Options<

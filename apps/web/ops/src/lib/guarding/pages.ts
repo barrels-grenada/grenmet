@@ -32,6 +32,7 @@ const STEPS: Record<string, string | true> = {
   "rounds/point": true,
   "shifts/accept": true,
   "shifts/handover": true,
+  "staff/airports": "/setup",
 };
 const STEP_ROUTE = new RegExp(
   `^security/([a-z]{1,20})/(${ID})/([a-z]{1,20})$`,
@@ -53,6 +54,7 @@ export function securityFormPage(org: string, route: string): string | null {
 /** Form codes for the flash cookie, with what a success reads as. */
 export const SECURITY_SUBJECT = {
   "guard-accept": "The handover is accepted.",
+  "guard-airports": "Where this person works is saved.",
   "guard-close": "The report is closed.",
   "guard-finish": "The round has ended.",
   "guard-handover":

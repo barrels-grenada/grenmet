@@ -7,7 +7,7 @@ Read [the API reference](../../../../../docs/api/guarding-reference.md) before c
 - Duties, rounds and reports stand on their own. A shift is a window over them; never make one of them need a shift.
 - A report's first words never change. Later facts are notes, also after closing. No route deletes or rewrites a report.
 - One person never closes their own report or accepts their own handover without a stated reason on the record.
-- `airport` is a filter for the eye, not a protection. Don't describe it as one.
+- A role says what, `places.py` says at which airport. Every new route goes through `places.mine`: another airport answers 404, a person without an airport sees none, and what somebody wrote or walked themselves stays theirs. Only `guarding.setup.read` opens every airport.
 - Keep text, places, names and kinds of reports out of logs, audit values, notifications and stored answers.
 - "Security" in this code base mostly means the security of the software. This domain is `guarding`.
 - Run `tests/guarding/`, the cross-tenant matrix and the permission checks.

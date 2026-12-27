@@ -646,6 +646,7 @@ export { guardingListPeople } from "./clients/guardingListPeople.js";
 export { guardingListReports } from "./clients/guardingListReports.js";
 export { guardingListRounds } from "./clients/guardingListRounds.js";
 export { guardingListShifts } from "./clients/guardingListShifts.js";
+export { guardingSetAirports } from "./clients/guardingSetAirports.js";
 export { guardingStartRound } from "./clients/guardingStartRound.js";
 export { guardingStartShift } from "./clients/guardingStartShift.js";
 export { guardingTakePost } from "./clients/guardingTakePost.js";
@@ -4884,6 +4885,11 @@ export {
   guardingListShiftsQueryOptions,
   useGuardingListShifts,
 } from "./hooks/useGuardingListShifts.js";
+export {
+  guardingSetAirportsMutationKey,
+  guardingSetAirportsMutationOptions,
+  useGuardingSetAirports,
+} from "./hooks/useGuardingSetAirports.js";
 export {
   guardingStartRoundMutationKey,
   guardingStartRoundMutationOptions,
@@ -10167,6 +10173,7 @@ export type { GroupMemberPublic } from "./models/GroupMemberPublic.js";
 export type { GroupMemberPublicPropertiesRoleEnum } from "./models/GroupMemberPublicPropertiesRoleEnum.js";
 export { groupMemberPublicPropertiesRoleEnum } from "./models/GroupMemberPublicPropertiesRoleEnum.js";
 export type { GroupSummary } from "./models/GroupSummary.js";
+export type { GuardAirportsUpdate } from "./models/GuardAirportsUpdate.js";
 export type { GuardBoardNote } from "./models/GuardBoardNote.js";
 export type { GuardBoardOfficer } from "./models/GuardBoardOfficer.js";
 export type { GuardBoardPatrol } from "./models/GuardBoardPatrol.js";
@@ -10212,6 +10219,7 @@ export type { GuardShiftPage } from "./models/GuardShiftPage.js";
 export type { GuardShiftPublic } from "./models/GuardShiftPublic.js";
 export type { GuardShiftStart } from "./models/GuardShiftStart.js";
 export type { GuardShiftSummary } from "./models/GuardShiftSummary.js";
+export type { GuardStaffAirports } from "./models/GuardStaffAirports.js";
 export type { GuardSummaryPatrol } from "./models/GuardSummaryPatrol.js";
 export type { GuardSummaryPost } from "./models/GuardSummaryPost.js";
 export type { GuidanceCatalogue } from "./models/GuidanceCatalogue.js";
@@ -20551,6 +20559,7 @@ export { groupDetailSchema } from "./zod/groupDetailSchema.js";
 export { groupMemberPublicPropertiesRoleEnumSchema } from "./zod/groupMemberPublicPropertiesRoleEnumSchema.js";
 export { groupMemberPublicSchema } from "./zod/groupMemberPublicSchema.js";
 export { groupSummarySchema } from "./zod/groupSummarySchema.js";
+export { guardAirportsUpdateSchema } from "./zod/guardAirportsUpdateSchema.js";
 export { guardBoardNoteSchema } from "./zod/guardBoardNoteSchema.js";
 export { guardBoardOfficerSchema } from "./zod/guardBoardOfficerSchema.js";
 export { guardBoardPatrolSchema } from "./zod/guardBoardPatrolSchema.js";
@@ -20831,6 +20840,8 @@ export {
   guardingListPeopleErrorSchema,
   guardingListPeopleHeadersSchema,
   guardingListPeopleHeaderXBarrelsOrganisationSchema,
+  guardingListPeopleQueryAirportSchema,
+  guardingListPeopleQuerySchema,
   guardingListPeopleResponseSchema,
   guardingListPeopleStatus200Schema,
   guardingListPeopleStatus400Schema,
@@ -20890,6 +20901,22 @@ export {
   guardingListShiftsStatus422Schema,
 } from "./zod/guardingListShiftsSchema.js";
 export { guardingMeSchema } from "./zod/guardingMeSchema.js";
+export {
+  guardingSetAirportsBodySchema,
+  guardingSetAirportsErrorSchema,
+  guardingSetAirportsHeadersSchema,
+  guardingSetAirportsHeaderXBarrelsOrganisationSchema,
+  guardingSetAirportsPathSchema,
+  guardingSetAirportsPathUserIdSchema,
+  guardingSetAirportsResponseSchema,
+  guardingSetAirportsStatus200Schema,
+  guardingSetAirportsStatus400Schema,
+  guardingSetAirportsStatus401Schema,
+  guardingSetAirportsStatus403Schema,
+  guardingSetAirportsStatus404Schema,
+  guardingSetAirportsStatus409Schema,
+  guardingSetAirportsStatus422Schema,
+} from "./zod/guardingSetAirportsSchema.js";
 export { guardingSetupSchema } from "./zod/guardingSetupSchema.js";
 export {
   guardingStartRoundBodySchema,
@@ -20997,6 +21024,7 @@ export { guardShiftPageSchema } from "./zod/guardShiftPageSchema.js";
 export { guardShiftPublicSchema } from "./zod/guardShiftPublicSchema.js";
 export { guardShiftStartSchema } from "./zod/guardShiftStartSchema.js";
 export { guardShiftSummarySchema } from "./zod/guardShiftSummarySchema.js";
+export { guardStaffAirportsSchema } from "./zod/guardStaffAirportsSchema.js";
 export { guardSummaryPatrolSchema } from "./zod/guardSummaryPatrolSchema.js";
 export { guardSummaryPostSchema } from "./zod/guardSummaryPostSchema.js";
 export { guidanceCatalogueSchema } from "./zod/guidanceCatalogueSchema.js";

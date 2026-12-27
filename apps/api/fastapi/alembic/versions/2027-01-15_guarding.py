@@ -21,6 +21,26 @@ depends_on = None
 def upgrade() -> None:
     op.execute("CREATE SCHEMA IF NOT EXISTS guarding")
     op.create_table(
+        "workplace",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("organisation_id", sa.String(length=100), nullable=False),
+        sa.Column("user_id", sa.Uuid(), nullable=False),
+        sa.Column("airport", sa.String(length=4), nullable=False),
+        sa.Column("chosen_by", sa.Uuid(), nullable=False),
+        sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["organisation_id"],
+            ["org.organisation.id"],
+            name=op.f("workplace_organisation_id_fkey"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("workplace_pkey")),
+        sa.UniqueConstraint(
+            "organisation_id", "user_id", "airport", name="workplace_once"
+        ),
+        schema="guarding",
+    )
+    op.create_table(
         "patrol",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("organisation_id", sa.String(length=100), nullable=False),
@@ -382,4 +402,5 @@ def downgrade() -> None:
     op.drop_table("report_counter", schema="guarding")
     op.drop_table("post", schema="guarding")
     op.drop_table("patrol", schema="guarding")
+    op.drop_table("workplace", schema="guarding")
     op.execute("DROP SCHEMA guarding")

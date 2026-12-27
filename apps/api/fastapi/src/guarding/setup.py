@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.utils.datetime import utc_now
 
+from . import places
 from . import schemas as s
 from .exceptions import GuardingConflictError, GuardingNotFoundError
 from .models import Patrol, Post
@@ -30,6 +31,7 @@ async def read(session: AsyncSession, organisation_id: str) -> s.GuardingSetup:
         .order_by(Patrol.airport, Patrol.name, Patrol.id)
     )
     return s.GuardingSetup(
+        staff=await places.staff(session, organisation_id),
         posts=[
             s.GuardPostPublic.model_validate(p, from_attributes=True) for p in posts
         ],

@@ -14,9 +14,12 @@ owners and administrators do not hold them. An owner with two-step sign-in gives
 through the [team routes](organisations-reference.md) without holding them. The product
 ships without posts or patrols.
 
-A role holds for the whole organisation. `airport` narrows what is shown and protects
-nothing: a guard of one airport can read the board of another. Leave an airport out until
-that is acceptable to its security manager.
+A role says what a person may do, a list says at which airports. The security manager keeps
+it (`PUT /setup/staff/{user_id}`, with the airports the page showed; 409 when they moved
+on). Every record of another airport answers 404. Without an airport there is no board
+(`no_airport`), but a report can still be written, about any airport. A person always reads
+the reports and rounds that are their own. Whoever holds `setup.read` works with every
+airport. The list alone gives nothing: the role is checked on every request.
 
 ## Roles, routes and keys
 
@@ -29,16 +32,16 @@ caller's keys, and an empty list to a member without a role.
 | Officer | POST /duties, /duties/{duty_id}/leave | duties.write |
 | Officer | POST /rounds, /rounds/{round_id}/points/{point_id}, /rounds/{round_id}/finish | rounds.write |
 | Officer | POST /reports, /reports/{report_id}/notes; GET /reports and /reports/{report_id} for their own | reports.write |
-| `guarding-supervisor` | GET /people | people.read |
+| `guarding-supervisor` | GET /people?airport= | people.read |
 | Supervisor | POST /duties/assign; leave for another person | duties.assign |
-| Supervisor | GET /reports and /reports/{report_id}, all of them | reports.read |
+| Supervisor | GET /reports and /reports/{report_id}, all of their airports | reports.read |
 | Supervisor | PUT /reports/{report_id}/incident | reports.link |
 | Supervisor | POST /reports/{report_id}/close | reports.close |
 | Supervisor | POST /shifts/start | shifts.start |
 | Supervisor | POST /shifts/{shift_id}/handover | shifts.handover |
 | Supervisor | POST /shifts/{shift_id}/accept | shifts.accept |
 | `guarding-manager` | GET /setup | setup.read |
-| Manager | POST /posts, /patrols; PATCH /posts/{post_id}, /patrols/{patrol_id} | setup.manage |
+| Manager | POST /posts, /patrols; PATCH /posts/{post_id}, /patrols/{patrol_id}; PUT /setup/staff/{user_id} | setup.manage |
 | Manager | GET /api/v1/audit/guarding/{organisation_id} | history.read |
 
 ## Rules
@@ -69,7 +72,7 @@ caller's keys, and an empty list to a member without a role.
 ## Records and people
 
 The change history leaves out every name of a place, text, reason and kind of report. A
-deleted account ends its open post and round; the records keep its id, which then names
+deleted account ends its open post and round and leaves the list of airports; the records keep its id, which then names
 nobody. The personal data download says that these records belong to the organisation.
 
 S.R.O. 9 of 2026 (Civil Aviation Security Regulations), regulation 44, asks an aerodrome
@@ -86,7 +89,7 @@ in [the Ops design](../design/ops.md), part 18.
 - Reads are in `src/lib/guarding/data.ts`, forms in `inputs.ts`, form pages and notice codes in
   `pages.ts`, writes in `steps.ts`. The routes are `[part]/[id]/[step]/route.ts` and
   `register/[step]/route.ts` under `src/app/api/org/[org]/security`.
-- The airport in the address is a view, not a protection.
+- Which airports a page offers comes from FastAPI, never from the address.
 - A name, a post or the text of a report never goes into an address or a log line.
 - When the airport incidents cannot be read, the report page says so. It does not look like
   "nothing to link".

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.guarding.models import Workplace
 from src.organisations.models import (
     Membership,
     MembershipGrant,
@@ -118,6 +119,14 @@ async def grant(db: AsyncSession, org: str, user: User, role: str) -> None:
     await db.commit()
 
 
+async def works_at(db: AsyncSession, org: str, user: User, *airports: str) -> None:
+    db.add_all(
+        Workplace(organisation_id=org, user_id=user.id, airport=a, chosen_by=user.id)
+        for a in airports
+    )
+    await db.commit()
+
+
 async def make_world(db: AsyncSession, client: httpx.AsyncClient) -> World:
     users = [await make_user(db) for _ in range(7)]
     owner, *staff = users
@@ -134,4 +143,6 @@ async def make_world(db: AsyncSession, client: httpx.AsyncClient) -> World:
     roles = ("officer", "officer", "supervisor", "supervisor", "manager")
     for user, role in zip(staff, roles, strict=False):
         await grant(db, organisation.id, user, role)
+        if role != "manager":
+            await works_at(db, organisation.id, user, HERE, THERE)
     return World(db, client, organisation.id, *users)

@@ -9,13 +9,17 @@ import type { GuardShiftPublic } from "./GuardShiftPublic.js";
 
 export type GuardingBoard = {
   /**
-   * @description Every airport with a post or a patrol.
+   * @description The caller's airports that have a post or a patrol.
    */
   airports: string[];
   /**
    * @description The one shown; null when nothing is set up.
    */
   airport: string | null;
+  /**
+   * @description The caller has a role, but the security manager has not said where they work.
+   */
+  no_airport: boolean;
   /**
    * @description The shift that runs now.
    */

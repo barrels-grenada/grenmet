@@ -633,6 +633,7 @@ export { guardingListPeople } from "./guardingListPeople.js";
 export { guardingListReports } from "./guardingListReports.js";
 export { guardingListRounds } from "./guardingListRounds.js";
 export { guardingListShifts } from "./guardingListShifts.js";
+export { guardingSetAirports } from "./guardingSetAirports.js";
 export { guardingStartRound } from "./guardingStartRound.js";
 export { guardingStartShift } from "./guardingStartShift.js";
 export { guardingTakePost } from "./guardingTakePost.js";

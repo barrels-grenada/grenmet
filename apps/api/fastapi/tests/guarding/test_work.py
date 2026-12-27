@@ -56,7 +56,7 @@ async def test_a_supervisor_places_only_people_with_a_security_role(w: World) ->
     assert duty["officer"]["user_id"] == str(w.officer.id)
     body["officer_id"] = str(w.plain.id)
     await w.call("/duties/assign", body, by=w.supervisor, code=422)
-    people = (await w.call("/people", by=w.supervisor))["data"]
+    people = (await w.call(f"/people?airport={HERE}", by=w.supervisor))["data"]
     assert str(w.plain.id) not in {p["user_id"] for p in people}
 
 

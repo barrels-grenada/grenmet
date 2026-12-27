@@ -8594,6 +8594,7 @@ export { groupDetailSchema } from "./groupDetailSchema.js";
 export { groupMemberPublicPropertiesRoleEnumSchema } from "./groupMemberPublicPropertiesRoleEnumSchema.js";
 export { groupMemberPublicSchema } from "./groupMemberPublicSchema.js";
 export { groupSummarySchema } from "./groupSummarySchema.js";
+export { guardAirportsUpdateSchema } from "./guardAirportsUpdateSchema.js";
 export { guardBoardNoteSchema } from "./guardBoardNoteSchema.js";
 export { guardBoardOfficerSchema } from "./guardBoardOfficerSchema.js";
 export { guardBoardPatrolSchema } from "./guardBoardPatrolSchema.js";
@@ -8874,6 +8875,8 @@ export {
   guardingListPeopleErrorSchema,
   guardingListPeopleHeadersSchema,
   guardingListPeopleHeaderXBarrelsOrganisationSchema,
+  guardingListPeopleQueryAirportSchema,
+  guardingListPeopleQuerySchema,
   guardingListPeopleResponseSchema,
   guardingListPeopleStatus200Schema,
   guardingListPeopleStatus400Schema,
@@ -8933,6 +8936,22 @@ export {
   guardingListShiftsStatus422Schema,
 } from "./guardingListShiftsSchema.js";
 export { guardingMeSchema } from "./guardingMeSchema.js";
+export {
+  guardingSetAirportsBodySchema,
+  guardingSetAirportsErrorSchema,
+  guardingSetAirportsHeadersSchema,
+  guardingSetAirportsHeaderXBarrelsOrganisationSchema,
+  guardingSetAirportsPathSchema,
+  guardingSetAirportsPathUserIdSchema,
+  guardingSetAirportsResponseSchema,
+  guardingSetAirportsStatus200Schema,
+  guardingSetAirportsStatus400Schema,
+  guardingSetAirportsStatus401Schema,
+  guardingSetAirportsStatus403Schema,
+  guardingSetAirportsStatus404Schema,
+  guardingSetAirportsStatus409Schema,
+  guardingSetAirportsStatus422Schema,
+} from "./guardingSetAirportsSchema.js";
 export { guardingSetupSchema } from "./guardingSetupSchema.js";
 export {
   guardingStartRoundBodySchema,
@@ -9040,6 +9059,7 @@ export { guardShiftPageSchema } from "./guardShiftPageSchema.js";
 export { guardShiftPublicSchema } from "./guardShiftPublicSchema.js";
 export { guardShiftStartSchema } from "./guardShiftStartSchema.js";
 export { guardShiftSummarySchema } from "./guardShiftSummarySchema.js";
+export { guardStaffAirportsSchema } from "./guardStaffAirportsSchema.js";
 export { guardSummaryPatrolSchema } from "./guardSummaryPatrolSchema.js";
 export { guardSummaryPostSchema } from "./guardSummaryPostSchema.js";
 export { guidanceCatalogueSchema } from "./guidanceCatalogueSchema.js";

@@ -32,7 +32,7 @@ async def test_an_owner_and_a_plain_member_see_nothing(w: World) -> None:
             [],
             ["guarding.team.manage"],
         )
-        for path in ("/board", "/people", "/reports", "/setup"):
+        for path in ("/board", f"/people?airport={HERE}", "/reports", "/setup"):
             await w.call(path, by=person, code=403)
         await w.call("/reports", REPORT, by=person, code=403)
 
@@ -40,7 +40,7 @@ async def test_an_owner_and_a_plain_member_see_nothing(w: World) -> None:
 async def test_an_officer_cannot_do_a_supervisors_work(w: World) -> None:
     post = await w.post()
     await w.call("/shifts/start", {"airport": HERE}, by=w.officer, code=403)
-    await w.call("/people", by=w.officer, code=403)
+    await w.call(f"/people?airport={HERE}", by=w.officer, code=403)
     await w.call("/setup", by=w.officer, code=403)
     await w.call("/setup", by=w.supervisor, code=403)
     body = {"post_id": post, "officer_id": str(w.other.id)}

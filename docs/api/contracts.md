@@ -4305,6 +4305,10 @@ it is different now).
 entitlement. Every key of the work needs an explicit role grant. An officer reads only
 their own reports (404 for another person's).
 
+A role says what a person may do; the security manager sets at which airports, with
+`PUT /setup/staff/{user_id}`. Records of another airport answer 404, and `GET /people` needs
+`airport`. This product has not been released before, so no client breaks.
+
 ## Operations log (ADR-0067, issue #1874)
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.

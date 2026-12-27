@@ -5,8 +5,10 @@
 
 import type { GuardPatrolPublic } from "./GuardPatrolPublic.js";
 import type { GuardPostPublic } from "./GuardPostPublic.js";
+import type { GuardStaffAirports } from "./GuardStaffAirports.js";
 
 export type GuardingSetup = {
+  staff: GuardStaffAirports[];
   posts: GuardPostPublic[];
   patrols: GuardPatrolPublic[];
 };

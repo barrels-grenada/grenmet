@@ -8,14 +8,14 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.exceptions import AppValidationError
+from src.exceptions import AppValidationError, AuthorizationError
 from src.organisations import record_links
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, utc_to_local
 
-from . import people
+from . import people, places
 from . import schemas as s
 from .exceptions import GuardingConflictError, GuardingNotFoundError
 from .models import GuardReportKind, Report, ReportCounter, ReportNote
@@ -28,11 +28,13 @@ CLOCK_SKEW = timedelta(minutes=5)
 async def _visible(
     session: AsyncSession, org: OrgContext
 ) -> tuple[ColumnElement[bool], ...]:
-    """All reports for a reader, otherwise the person's own."""
-    mine = Report.organisation_id == org.organisation_id
+    """All reports of a reader's airports, and always the person's own."""
+    here = Report.organisation_id == org.organisation_id
+    own = Report.reported_by == org.user.id
     if "guarding.reports.read" in await people.rights(session, org):
-        return (mine,)
-    return (mine, Report.reported_by == org.user.id)
+        may = await places.mine(session, org)
+        return (here, may.only(Report.airport) | own)
+    return (here, own)
 
 
 async def _find(
@@ -44,6 +46,16 @@ async def _find(
     row = await session.scalar(query)
     if row is None:
         raise GuardingNotFoundError("Report")
+    return row
+
+
+async def _in_charge(
+    session: AsyncSession, org: OrgContext, report_id: uuid.UUID
+) -> Report:
+    """Closing and linking belong to the airport, also for the person's own report."""
+    row = await _find(session, org, report_id, lock=True)
+    if not (await places.mine(session, org)).has(row.airport):
+        raise AuthorizationError("Only a supervisor of that airport does this.")
     return row
 
 
@@ -212,7 +224,7 @@ async def add_note(
 async def link(
     session: AsyncSession, org: OrgContext, report_id: uuid.UUID, incident_id: str
 ) -> None:
-    row = await _find(session, org, report_id, lock=True)
+    row = await _in_charge(session, org, report_id)
     if await _incident_title(session, org, incident_id) is None:
         raise AppValidationError("Choose an incident that you may read.")
     if row.incident_id not in (None, incident_id):
@@ -227,7 +239,7 @@ async def close(
     report_id: uuid.UUID,
     payload: s.GuardReportClose,
 ) -> None:
-    row = await _find(session, org, report_id, lock=True)
+    row = await _in_charge(session, org, report_id)
     if row.closed_at is not None:
         if row.closed_by == org.user.id and row.outcome == payload.outcome:
             return  # pressed twice

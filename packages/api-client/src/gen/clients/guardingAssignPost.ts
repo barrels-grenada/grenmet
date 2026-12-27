@@ -27,7 +27,7 @@ type GuardingAssignPostResponses = {
 
 /**
  * `POST /api/v1/guarding/org/duties/assign`
- * @description As taking a post, for a person who holds a Security role.
+ * @description As taking a post, for a person who holds a Security role and works at that airport.
  * @summary Place another person
  */
 export function guardingAssignPost<ThrowOnError extends boolean = true>(

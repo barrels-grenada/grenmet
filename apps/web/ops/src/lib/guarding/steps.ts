@@ -14,6 +14,7 @@ import {
   guardingHandOverShift,
   guardingLeavePost,
   guardingLinkReport,
+  guardingSetAirports,
   guardingStartRound,
   guardingStartShift,
   guardingTakePost,
@@ -24,12 +25,14 @@ import {
   guardReportDetailSchema,
   guardRoundDetailSchema,
   guardShiftDetailSchema,
+  guardStaffAirportsSchema,
 } from "@barrelsgd/api-client";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest, safeId } from "@/lib/api";
 import type {
   acceptSchema,
+  airportsSchema,
   closeSchema,
   editPatrolSchema,
   editPostSchema,
@@ -358,6 +361,26 @@ export const editPost = (
         body,
         client,
         path: { post_id: safeId(id) },
+      }).unwrap(),
+    "/setup"
+  );
+
+export const setAirports = (
+  token: string,
+  slug: string,
+  id: string,
+  body: z.output<typeof airportsSchema>
+) =>
+  step(
+    token,
+    slug,
+    "guard-airports",
+    guardStaffAirportsSchema,
+    (client) =>
+      guardingSetAirports({
+        body,
+        client,
+        path: { user_id: safeId(id) },
       }).unwrap(),
     "/setup"
   );

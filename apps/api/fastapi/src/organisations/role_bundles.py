@@ -992,15 +992,15 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "guarding-officer": (
             "Security officer",
-            "Take a post, walk patrol rounds and write security reports.",
+            "Take a post, walk patrol rounds and write security reports. The Security manager also chooses the airport.",
         ),
         "guarding-supervisor": (
             "Security supervisor",
-            "Officer work, plus run and hand over shifts, place people and close reports.",
+            "Officer work, plus run and hand over shifts, place people and close reports. The Security manager also chooses the airport.",
         ),
         "guarding-manager": (
             "Security shift manager",
-            "Supervisor work, plus set up posts and patrols and read the change history.",
+            "Supervisor work at every airport, plus set up posts and patrols, choose who works where and read the change history.",
         ),
         "fleet-driver": (
             "Driver",

@@ -1,10 +1,14 @@
-import type { GuardPatrolPublic, GuardPostPublic } from "@barrelsgd/api-client";
+import type {
+  GuardPatrolPublic,
+  GuardPostPublic,
+  GuardStaffAirports,
+} from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { CARD, Fold } from "@/components/fold";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import { loadSetup } from "@/lib/guarding/data";
-import { count } from "@/lib/guarding/words";
+import { count, nameOf } from "@/lib/guarding/words";
 import { AIRPORT_CODES, airportName } from "@/lib/report-format";
 
 export const dynamic = "force-dynamic";
@@ -99,6 +103,61 @@ const Save = () => (
   </button>
 );
 
+/** One person and the airports whose board they see. */
+function Staff({
+  action,
+  codes,
+  manage,
+  person,
+}: Readonly<{
+  action: string;
+  codes: string[];
+  manage: boolean;
+  person: GuardStaffAirports;
+}>) {
+  const name = nameOf(person);
+  const places = person.airports.map(airportName).join(", ");
+  return (
+    <li className="space-y-2 py-4">
+      <p className="break-words">
+        <span className="font-semibold">{name}</span>,{" "}
+        {person.everywhere
+          ? "every airport (security manager)"
+          : places || "no airport chosen, sees no board"}
+      </p>
+      {manage && !person.everywhere ? (
+        <Fold title={`Choose the airport of ${name}`}>
+          <KeptForm action={action} className={CARD}>
+            <input
+              name="shown"
+              type="hidden"
+              value={person.airports.join(",")}
+            />
+            <fieldset>
+              <legend>Works at</legend>
+              {codes.map((code) => (
+                <label className="flex min-h-12 items-center gap-3" key={code}>
+                  <input
+                    className="size-5 shrink-0"
+                    defaultChecked={person.airports.includes(code)}
+                    name={`at_${code}`}
+                    type="checkbox"
+                  />
+                  {airportName(code)}
+                </label>
+              ))}
+            </fieldset>
+            <p className="text-muted-foreground">
+              They leave a post at an airport you take away.
+            </p>
+            <Save />
+          </KeptForm>
+        </Fold>
+      ) : null}
+    </li>
+  );
+}
+
 export default async function SetupPage({
   params,
 }: {
@@ -116,12 +175,13 @@ export default async function SetupPage({
       title="posts and patrols"
       what="The list of posts and patrols"
     >
-      {({ can, patrols, posts }) => {
+      {({ can, patrols, posts, staff }) => {
         const manage = can.has("guarding.setup.manage");
         const codes = [
           ...new Set([
             ...AIRPORT_CODES,
             ...[...posts, ...patrols].map(({ airport }) => airport),
+            ...staff.flatMap(({ airports }) => airports),
           ]),
         ];
         return (
@@ -136,10 +196,29 @@ export default async function SetupPage({
                 place is guarded, codes, or where it is weak.
               </p>
               <p>
-                Everybody with a Security role here can read the board of every
-                airport on this page.
+                Officers and supervisors see only the airports you choose for
+                them below. Security managers see every airport.
               </p>
             </div>
+            <section aria-labelledby="staff" className="space-y-3">
+              <h2 className="text-lg font-semibold" id="staff">
+                Who works where
+              </h2>
+              {staff.length === 0 ? (
+                <p>Nobody has a Security role yet.</p>
+              ) : null}
+              <ul className="divide-y">
+                {staff.map((person) => (
+                  <Staff
+                    action={`${api}/staff/${encodeURIComponent(person.user_id)}/airports`}
+                    codes={codes}
+                    key={person.user_id}
+                    manage={manage}
+                    person={person}
+                  />
+                ))}
+              </ul>
+            </section>
             <section aria-labelledby="posts" className="space-y-3">
               <h2 className="text-lg font-semibold" id="posts">
                 Posts

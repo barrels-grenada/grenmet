@@ -12,7 +12,7 @@ from src.organisations.dependencies import OrgContext
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
-from . import people, reports, setup
+from . import people, places, reports, setup
 from . import schemas as s
 from .exceptions import GuardingConflictError, GuardingNotFoundError
 from .models import GuardPointResult, GuardReportKind, Patrol, Report, Round, RoundPoint
@@ -67,11 +67,15 @@ async def _points(session: AsyncSession, round_id: uuid.UUID) -> list[RoundPoint
 
 
 async def detail(
-    session: AsyncSession, organisation_id: str, round_id: uuid.UUID
+    session: AsyncSession, org: OrgContext, round_id: uuid.UUID
 ) -> s.GuardRoundDetail:
+    """A round of the caller's airports, or one they walked."""
+    may = await places.mine(session, org)
     row = await session.scalar(
         select(Round).where(
-            Round.organisation_id == organisation_id, Round.id == round_id
+            Round.organisation_id == org.organisation_id,
+            Round.id == round_id,
+            may.only(Round.airport) | (Round.officer_id == org.user.id),
         )
     )
     if row is None:
@@ -87,9 +91,10 @@ async def detail(
 
 
 async def page(
-    session: AsyncSession, organisation_id: str, airport: str, paging: PaginationParams
+    session: AsyncSession, org: OrgContext, airport: str, paging: PaginationParams
 ) -> s.GuardRoundPage:
-    mine = (Round.organisation_id == organisation_id, Round.airport == airport)
+    (await places.mine(session, org)).need(airport)
+    mine = (Round.organisation_id == org.organisation_id, Round.airport == airport)
     count = await session.scalar(select(func.count(Round.id)).where(*mine))
     rows = await session.scalars(
         select(Round)
@@ -121,6 +126,7 @@ async def start(
     session: AsyncSession, org: OrgContext, patrol_id: uuid.UUID
 ) -> uuid.UUID:
     patrol = await setup.find(session, Patrol, org.organisation_id, patrol_id)
+    (await places.mine(session, org)).need(patrol.airport, "Patrol")
     running = await _running(session, org)
     if running is not None and running.patrol_id == patrol.id:
         return running.id  # pressed twice

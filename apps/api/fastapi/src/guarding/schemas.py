@@ -94,7 +94,22 @@ class GuardPatrolPublic(BaseModel):
     revision: int
 
 
+class GuardStaffAirports(GuardPerson):
+    airports: list[str]
+    everywhere: bool = Field(
+        description="A security manager: sees every airport without being listed."
+    )
+
+
+class GuardAirportsUpdate(BaseModel):
+    airports: Annotated[list[Airport], Field(max_length=20)]
+    shown: Annotated[list[Airport], Field(max_length=20)] = Field(
+        description="The airports the page showed; 409 when somebody changed them."
+    )
+
+
 class GuardingSetup(BaseModel):
+    staff: list[GuardStaffAirports]
     posts: list[GuardPostPublic]
     patrols: list[GuardPatrolPublic]
 
@@ -376,9 +391,14 @@ class GuardBoardPatrol(BaseModel):
 
 
 class GuardingBoard(BaseModel):
-    airports: list[str] = Field(description="Every airport with a post or a patrol.")
+    airports: list[str] = Field(
+        description="The caller's airports that have a post or a patrol."
+    )
     airport: str | None = Field(
         description="The one shown; null when nothing is set up."
+    )
+    no_airport: bool = Field(
+        description="The caller has a role, but the security manager has not said where they work."
     )
     shift: GuardShiftPublic | None = Field(description="The shift that runs now.")
     handover: GuardShiftPublic | None = Field(

@@ -161,6 +161,15 @@ function Airports({ base, board }: Pick<Part, "base" | "board">) {
   );
 }
 
+function noBoard(noAirport: boolean, manages: boolean) {
+  if (noAirport) {
+    return "The security manager has not chosen your airport yet, so there is no board to show. You can write a report.";
+  }
+  return manages
+    ? "No posts or patrols are set up yet. Add the first ones under “Posts and patrols”."
+    : "No posts or patrols are set up at your airport yet. The security manager adds them.";
+}
+
 export default async function SecurityPage({
   params,
   searchParams,
@@ -234,11 +243,8 @@ export default async function SecurityPage({
                 <Rounds {...part} />
               </>
             ) : (
-              <p>
-                No posts or patrols are set up yet.{" "}
-                {can.has("guarding.setup.manage")
-                  ? "Add the first ones under “Posts and patrols”."
-                  : "The security manager adds them."}
+              <p className="max-w-xl">
+                {noBoard(board.no_airport, can.has("guarding.setup.manage"))}
               </p>
             )}
           </>

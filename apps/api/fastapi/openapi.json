@@ -123009,7 +123009,7 @@
           "guarding"
         ],
         "summary": "How things stand at an airport",
-        "description": "The running shift, who is at each post, the rounds since the shift began and the newest handover. Without `airport`: where the caller stands now, else the first one. `airport` is a view, not a limit on what a role may read.",
+        "description": "The running shift, who is at each post, the rounds since the shift began and the newest handover. Without `airport`: where the caller stands now, else the first one. 404 for an airport the caller does not work at.",
         "operationId": "guardingGetBoard",
         "security": [
           {
@@ -123124,7 +123124,7 @@
           "guarding"
         ],
         "summary": "Who can stand at a post",
-        "description": "Active members who hold a Security role, by name.",
+        "description": "Active members who hold a Security role and work at this airport, by name.",
         "operationId": "guardingListPeople",
         "security": [
           {
@@ -123132,6 +123132,18 @@
           }
         ],
         "parameters": [
+          {
+            "name": "airport",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{4}$",
+              "description": "ICAO location indicator, e.g. TGPY.",
+              "title": "Airport"
+            },
+            "description": "ICAO location indicator, e.g. TGPY."
+          },
           {
             "name": "X-Barrels-Organisation",
             "in": "header",
@@ -123338,7 +123350,7 @@
           "guarding"
         ],
         "summary": "Place another person",
-        "description": "As taking a post, for a person who holds a Security role.",
+        "description": "As taking a post, for a person who holds a Security role and works at that airport.",
         "operationId": "guardingAssignPost",
         "security": [
           {
@@ -124820,7 +124832,7 @@
           "guarding"
         ],
         "summary": "List security reports",
-        "description": "All with `guarding.reports.read`, otherwise the caller's own. Newest first, without the text.",
+        "description": "All of the caller's airports with `guarding.reports.read`, and always the caller's own. Newest first, without the text.",
         "operationId": "guardingListReports",
         "security": [
           {
@@ -125129,7 +125141,7 @@
           "guarding"
         ],
         "summary": "Read a security report",
-        "description": "404 for another person's report without `guarding.reports.read`.",
+        "description": "404 for another person's report without `guarding.reports.read`, or of another airport.",
         "operationId": "guardingGetReport",
         "security": [
           {
@@ -125635,8 +125647,8 @@
         "tags": [
           "guarding"
         ],
-        "summary": "List posts and patrols",
-        "description": "Of every airport, also those out of use.",
+        "summary": "List posts, patrols and who works where",
+        "description": "Of every airport, also posts and patrols out of use.",
         "operationId": "guardingGetSetup",
         "security": [
           {
@@ -126148,6 +126160,133 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GuardPatrolPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/guarding/org/setup/staff/{user_id}": {
+      "put": {
+        "tags": [
+          "guarding"
+        ],
+        "summary": "Say where a person works",
+        "description": "The whole list of airports for one person who holds a Security role. They see nothing of any other airport, and leave a post at an airport that is taken away.",
+        "operationId": "guardingSetAirports",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardAirportsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardStaffAirports"
                 }
               }
             }
@@ -181607,6 +181746,37 @@
         ],
         "title": "GroupSummary"
       },
+      "GuardAirportsUpdate": {
+        "properties": {
+          "airports": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{4}$",
+              "description": "ICAO location indicator, e.g. TGPY."
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Airports"
+          },
+          "shown": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{4}$",
+              "description": "ICAO location indicator, e.g. TGPY."
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Shown",
+            "description": "The airports the page showed; 409 when somebody changed them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "airports",
+          "shown"
+        ],
+        "title": "GuardAirportsUpdate"
+      },
       "GuardBoardNote": {
         "properties": {
           "text": {
@@ -183288,6 +183458,46 @@
         "title": "GuardShiftSummary",
         "description": "How things stood when the shift was handed over. Counts only for reports: who may\nread them finds them in the list."
       },
+      "GuardStaffAirports": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "airports": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Airports"
+          },
+          "everywhere": {
+            "type": "boolean",
+            "title": "Everywhere",
+            "description": "A security manager: sees every airport without being listed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "airports",
+          "everywhere"
+        ],
+        "title": "GuardStaffAirports"
+      },
       "GuardSummaryPatrol": {
         "properties": {
           "patrol_id": {
@@ -183381,7 +183591,7 @@
             },
             "type": "array",
             "title": "Airports",
-            "description": "Every airport with a post or a patrol."
+            "description": "The caller's airports that have a post or a patrol."
           },
           "airport": {
             "anyOf": [
@@ -183394,6 +183604,11 @@
             ],
             "title": "Airport",
             "description": "The one shown; null when nothing is set up."
+          },
+          "no_airport": {
+            "type": "boolean",
+            "title": "No Airport",
+            "description": "The caller has a role, but the security manager has not said where they work."
           },
           "shift": {
             "anyOf": [
@@ -183466,6 +183681,7 @@
         "required": [
           "airports",
           "airport",
+          "no_airport",
           "shift",
           "handover",
           "counted_from",
@@ -183500,6 +183716,13 @@
       },
       "GuardingSetup": {
         "properties": {
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/GuardStaffAirports"
+            },
+            "type": "array",
+            "title": "Staff"
+          },
           "posts": {
             "items": {
               "$ref": "#/components/schemas/GuardPostPublic"
@@ -183517,6 +183740,7 @@
         },
         "type": "object",
         "required": [
+          "staff",
           "posts",
           "patrols"
         ],

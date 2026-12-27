@@ -1630,6 +1630,11 @@ async def _guards(w: World) -> None:
         tenant.owner = await _member_with(w, tenant, "guarding-manager")
 
 
+async def guard_person(w: World) -> Params:
+    await _guards(w)
+    return {"user_id": str(w.a.owner.id)}
+
+
 async def guard_post(w: World) -> Params:
     await _guards(w)
     row = await _made(w, f"{GUARDING}/posts", {"airport": "TGPY", "name": "Post"})
@@ -2710,6 +2715,12 @@ CASES: list[Case] = [
     Case("POST", "/passes/org/cards/{pass_id}/return", pass_issued),
     Case("POST", "/passes/org/visitors/{visitor_id}/return", visitor_out),
     # guarding
+    Case(
+        "PUT",
+        GUARDING + "/setup/staff/{user_id}",
+        guard_person,
+        {"airports": ["TGPY"], "shown": []},
+    ),
     Case(
         "PATCH", GUARDING + "/posts/{post_id}", guard_post, {"revision": 1, "name": "B"}
     ),

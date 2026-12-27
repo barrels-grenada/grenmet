@@ -26,7 +26,7 @@ type GuardingListReportsResponses = {
 
 /**
  * `GET /api/v1/guarding/org/reports`
- * @description All with `guarding.reports.read`, otherwise the caller's own. Newest first, without the text.
+ * @description All of the caller's airports with `guarding.reports.read`, and always the caller's own. Newest first, without the text.
  * @summary List security reports
  */
 export function guardingListReports<ThrowOnError extends boolean = true>(

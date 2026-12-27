@@ -25,7 +25,7 @@ type GuardingListPeopleResponses = {
 
 /**
  * `GET /api/v1/guarding/org/people`
- * @description Active members who hold a Security role, by name.
+ * @description Active members who hold a Security role and work at this airport, by name.
  * @summary Who can stand at a post
  */
 export function guardingListPeople<ThrowOnError extends boolean = true>(
@@ -33,13 +33,15 @@ export function guardingListPeople<ThrowOnError extends boolean = true>(
     {
       body?: never;
       path?: never;
-      query?: never;
+      query: {
+        airport: string;
+      };
       headers?: {
         "X-Barrels-Organisation"?: string | null;
       };
     },
     ThrowOnError
-  > = {}
+  >
 ): Unwrappable<RequestResult<GuardingListPeopleResponses, ThrowOnError>> {
   const { client: apiClient = client, ...config } = options;
 

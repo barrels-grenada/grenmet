@@ -20,24 +20,28 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 type GuardingListPeopleOptions = {
   body?: never;
   path?: never;
-  query?: never;
+  query: {
+    airport: string;
+  };
   headers?: {
     "X-Barrels-Organisation"?: string | null;
   };
 };
 
 export const guardingListPeopleQueryKey = ({
+  query,
   headers,
 }: Omit<GuardingListPeopleOptions, "headers"> & {
   headers?: GuardingListPeopleOptions["headers"];
-} = {}) => [{ url: "/api/v1/guarding/org/people" }] as const;
+}) =>
+  [{ url: "/api/v1/guarding/org/people" }, ...(query ? [query] : [])] as const;
 
 export type GuardingListPeopleQueryKey = ReturnType<
   typeof guardingListPeopleQueryKey
 >;
 
 export function guardingListPeopleQueryOptions(
-  { headers }: GuardingListPeopleOptions = {},
+  { query, headers }: GuardingListPeopleOptions,
   config: Partial<
     Omit<
       RequestConfig,
@@ -45,7 +49,7 @@ export function guardingListPeopleQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = guardingListPeopleQueryKey({ headers });
+  const queryKey = guardingListPeopleQueryKey({ query, headers });
   return queryOptions<
     GuardPeople,
     ResponseErrorConfig<
@@ -58,6 +62,7 @@ export function guardingListPeopleQueryOptions(
     queryFn: async ({ signal }) => {
       return guardingListPeople({
         ...config,
+        query,
         headers,
         signal: config.signal ?? signal,
         throwOnError: true,
@@ -68,7 +73,7 @@ export function guardingListPeopleQueryOptions(
 
 /**
  * `GET /api/v1/guarding/org/people`
- * @description Active members who hold a Security role, by name.
+ * @description Active members who hold a Security role and work at this airport, by name.
  * @summary Who can stand at a post
  */
 export function useGuardingListPeople<
@@ -77,12 +82,16 @@ export function useGuardingListPeople<
   TQueryKey extends QueryKey = GuardingListPeopleQueryKey,
 >(
   {
+    query,
     headers,
   }: {
+    query:
+      | GuardingListPeopleOptions["query"]
+      | (() => GuardingListPeopleOptions["query"]);
     headers?:
       | GuardingListPeopleOptions["headers"]
       | (() => GuardingListPeopleOptions["headers"]);
-  } = {},
+  },
   options: {
     query?: Partial<
       QueryObserverOptions<
@@ -112,6 +121,7 @@ export function useGuardingListPeople<
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
   const resolvedParams = {
+    query: typeof query === "function" ? query() : query,
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =

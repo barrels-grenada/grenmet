@@ -69,7 +69,7 @@ export const JOURNEYS: Record<
       {
         sign: "Passport",
         title: "Have two things ready",
-        text: "A valid passport, and a valid ticket back home or onward.",
+        text: "A passport that is valid for at least six months after you arrive, and a valid ticket back home or onward.",
         link: {
           href: "/travel/visa-immigration-guidelines",
           label: "Do I need a visa?",

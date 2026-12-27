@@ -34,7 +34,7 @@ const FACT =
 const FACT_TITLE =
   "text-[clamp(2rem,4vw,3.5rem)] leading-[1.02] font-extrabold tracking-[-0.03em]";
 
-/** The rates and the number of spaces are in content/travel/parking-at-mbia.mdx. */
+/** The rates with their limit and the number of spaces are in content/travel/parking-at-mbia.mdx. */
 function Facts() {
   return (
     <section aria-label="Good to know" className="grid md:grid-cols-12">
@@ -57,7 +57,8 @@ function Facts() {
           <strong className="mt-3 block text-[clamp(2.125rem,5vw,4.25rem)] leading-none font-black tracking-[-0.045em]">
             EC$28
           </strong>
-          a day, about 200 spaces
+          per calendar day, up to a maximum of eight hours per day
+          <span className="mt-3 block">About 200 spaces</span>
         </span>
       </Link>
       <div className={`${FACT} bg-gaa-yellow md:col-span-5`}>

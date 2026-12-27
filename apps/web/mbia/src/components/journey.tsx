@@ -8,8 +8,14 @@ import type { Journey } from "@/lib/journeys";
 import { JOURNEYS, journeyFromHash } from "@/lib/journeys";
 
 function watchHash(onChange: () => void) {
+  // A link of the router changes the address without a hashchange event.
+  const history = "navigation" in window ? window.navigation : undefined;
   window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
+  history?.addEventListener("currententrychange", onChange);
+  return () => {
+    window.removeEventListener("hashchange", onChange);
+    history?.removeEventListener("currententrychange", onChange);
+  };
 }
 
 /** The address says which journey is chosen, so a link and the Back button work. */

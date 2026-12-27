@@ -135,3 +135,10 @@ Text on a photo stands on a field or on the dusk colour.
 A Cloudflare Pages build of any branch but `main` shows one line above the header,
 "Draft of the new website, for review only" (`draft-notice.tsx`). The live site never
 shows it. It goes by `CF_PAGES_BRANCH`, so there is nothing to switch.
+
+## Photos
+
+Every photo comes from the Authority's old website and was already on the live
+airport site. `herbert-a-blaize.webp` is `lauriston.jpg` in a smaller format. No
+photographer or written permission is on record: ask the Authority before a photo
+of a person who can be recognised is used in a new way.

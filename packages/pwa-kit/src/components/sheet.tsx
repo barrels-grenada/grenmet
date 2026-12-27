@@ -16,9 +16,10 @@ interface SheetProps {
 /**
  * A bottom sheet that behaves like a phone's own: it slides up, follows the
  * finger, and a drag down, a tap outside or Escape closes it. Focus starts in
- * `initialFocus` (or the sheet), stays inside, and goes back to the button
- * that opened it, unless something else took it meanwhile. Vaul and Radix do neither by themselves here: Vaul leaves the
- * focus behind the sheet, and Radix gives it back only to its own trigger.
+ * `initialFocus` (or the sheet) and stays inside. On closing it goes back to the
+ * button that opened the sheet, unless something else took it meanwhile. The
+ * sheet does this itself: Vaul leaves the focus behind the sheet, and Radix
+ * gives it back only to its own trigger.
  *
  * The children are created afresh on every opening, even one that starts
  * while the sheet is still sliding away, so a half-typed value or an old error

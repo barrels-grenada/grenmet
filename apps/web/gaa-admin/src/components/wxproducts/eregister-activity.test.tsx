@@ -24,6 +24,7 @@ beforeEach(() => {
   asked.mockResolvedValue(answer());
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -66,6 +67,58 @@ it.each([
   await change(result.current, 1000);
   expect(counted()).toHaveLength(1);
   await change(result.current, 4 * MINUTE);
+  expect(counted()).toHaveLength(1);
+});
+
+/** An answer that comes when the test gives it, or when its time is up. */
+function openRequest() {
+  let give: () => void = () => undefined;
+  asked.mockImplementationOnce(
+    ((options: { signal: AbortSignal }) =>
+      new Promise((resolve, reject) => {
+        give = () => resolve(answer());
+        options.signal.addEventListener("abort", () =>
+          reject(new Error("late"))
+        );
+      })) as unknown as typeof authGetUserMe
+  );
+  return () => give();
+}
+
+/** `AbortSignal.timeout` on the timers of the test. */
+function timeouts() {
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), ms);
+    return stop.signal;
+  });
+}
+
+it("counts nothing when the answer comes after the browser had stopped the tab", async () => {
+  const give = openRequest();
+  const { result } = renderHook(() => useTypingCounts("me"));
+  await change(result.current);
+  // The clock goes on, the timers do not.
+  vi.setSystemTime(Date.now() + 29 * MINUTE);
+  await act(async () => {
+    give();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(uncounted()).toHaveLength(1);
+  expect(counted()).toHaveLength(0);
+  await change(result.current);
+  expect(counted()).toHaveLength(1);
+});
+
+it("tries again when a request gets no answer", async () => {
+  timeouts();
+  openRequest();
+  const { result } = renderHook(() => useTypingCounts("me"));
+  await change(result.current);
+  await change(result.current, 29_000);
+  expect(uncounted()).toHaveLength(1);
+  await change(result.current, 1000);
+  expect(uncounted()).toHaveLength(2);
   expect(counted()).toHaveLength(1);
 });
 

@@ -6,6 +6,8 @@ import { backgroundClient } from "./eregister-send";
 const TOLD_EVERY_MS = 5 * 60_000;
 /** Without an answer it is told again after this time. */
 const TRY_AGAIN_MS = 30_000;
+/** An answer that took longer no longer says who is signed in now. */
+const ANSWER_WITHIN_MS = 10_000;
 
 /**
  * Typing makes no request, so the idle timeout (#2915) ended the session of somebody
@@ -14,7 +16,8 @@ const TRY_AGAIN_MS = 30_000;
  * A form that nobody touches still ends on time, and the absolute limit is the same.
  *
  * It first asks, without being counted, who is signed in: typing in this page is no
- * activity of somebody else who signed in in another tab.
+ * activity of somebody else who signed in in another tab. A browser can stop a tab in
+ * the background, and its timers with it, so the clock is read as well.
  */
 export function useTypingCounts(userId: string): () => void {
   const next = useRef(0);
@@ -28,11 +31,16 @@ export function useTypingCounts(userId: string): () => void {
     const tell = async () => {
       const { data, error } = await authGetUserMe({
         client: backgroundClient,
+        signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
         throwOnError: false,
       });
       if (error || !data) return again();
       if (data.id !== userId) return;
-      const told = await authGetUserMe({ throwOnError: false });
+      if (Date.now() - now > ANSWER_WITHIN_MS) return again();
+      const told = await authGetUserMe({
+        signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+        throwOnError: false,
+      });
       if (told.error) again();
     };
     tell().catch(again);

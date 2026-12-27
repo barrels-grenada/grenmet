@@ -76,11 +76,9 @@ const SANDBOX_STOP_GRACE_MS = 30_000;
 const REVIEW_HOST_PATHS = [
   "/mnt",
   "/media",
-  "/run/docker.sock",
-  "/var/run/docker.sock",
-  "/run/containerd/containerd.sock",
-  "/run/dbus/system_bus_socket",
-  "/var/run/dbus/system_bus_socket",
+  // Every socket of a service on this host. The review's own directories and the
+  // resolver file are bound back in.
+  "/run",
 ];
 
 const PUSHED_LINE = /^Pushed: .*$/mu;
@@ -488,7 +486,8 @@ export function buildIsolatedCodexArgs({
   args.push(`--property=BindReadOnlyPaths=${pinnedRoot}`);
   if (toolchain) args.push(`--property=BindReadOnlyPaths=${toolchain}`);
   for (const path of hiddenPaths) {
-    if (resolverMount.hiddenPaths.includes(path)) {
+    // An empty folder, not a closed one, when something below it is bound back in.
+    if (resolverMount.hiddenPaths.includes(path) || isWithin(runtime, path)) {
       args.push(`--property=TemporaryFileSystem=${path}:ro`);
     } else {
       args.push(`--property=InaccessiblePaths=${path}`);

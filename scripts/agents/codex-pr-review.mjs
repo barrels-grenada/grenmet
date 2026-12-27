@@ -26,9 +26,10 @@
 //   environment is empty but for PATH. Codex builds its own sandbox for each
 //   command it runs, which it cannot do inside bubblewrap on every host: there
 //   it opened no file at all.
-// - ChatGPT apps (the GitHub connector) are off: a review reads the copy only.
-// - A verdict counts only when codex ran a command that worked: a review that
-//   read no source is no review.
+// - ChatGPT apps (the GitHub connector) and hooks are off.
+// - A verdict counts only when codex ran a command that worked: without one it
+//   opened no file. The count does not show that it read enough: the lead checks
+//   that in the reply.
 // - Model gpt-6.3-astra (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
 // - The temp directory is deleted at the end unless --keep is given.
 // - It prints a header naming the model and effort, the final message, and the
@@ -58,6 +59,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
@@ -247,6 +249,8 @@ export function buildCodexArgs({ dir, lastMessageFile, model }) {
     "--skip-git-repo-check",
     "--disable",
     "apps",
+    "--disable",
+    "hooks",
     "--json",
     "-c",
     `model_reasoning_effort=${REASONING_EFFORT}`,
@@ -688,6 +692,11 @@ function runCodex(ctx, { options, outDir, work, dir, prompt }) {
   const lastMessageFile = join(work, "last-message.md");
   const outputFile = join(outDir, "codex-output.log");
   const toolchainRoot = reviewToolchainRoot();
+  if (!toolchainRoot && isWithin(homedir(), process.execPath)) {
+    throw new Error(
+      `node runs from ${process.execPath}, which the review could not see; use a node from mise, nvm, n, volta or asdf, or one outside the home directory`
+    );
+  }
   const home = createReviewCodexHome({
     parentDir: outDir,
     pinnedRoot: dir,
@@ -724,8 +733,11 @@ function runCodex(ctx, { options, outDir, work, dir, prompt }) {
   if (result.error || result.status === null) {
     stopReviewUnit(unitName, ctx.spawn, work);
   }
+  const refreshed = readFileSync(join(home.dir, "auth.json"), "utf8");
+  // Also with --keep: the kept directory holds no login.
+  home.release();
   const secrets = [
-    ...loginSecrets(readFileSync(join(home.dir, "auth.json"), "utf8")),
+    ...loginSecrets(refreshed),
     ...loginSecrets(readFileSync(loginFile(ctx.env), "utf8")),
   ];
   const log = redactSecrets(

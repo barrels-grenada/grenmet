@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -191,6 +192,32 @@ test("the model process gets a private systemd filesystem namespace", () => {
           platform: "linux",
         }),
       (error) => error.message.includes("pinned checkout must stay inside")
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the folder of the runtime directory is emptied, not closed, so the review stays reachable", () => {
+  const root = mkdtempSync(join(tmpdir(), "codex-review-runtime-test-"));
+  try {
+    for (const name of ["w", "p", "h"])
+      mkdirSync(join(root, "user", name), { recursive: true });
+    const args = buildIsolatedCodexArgs({
+      codexArgs: ["exec"],
+      runtimeRoot: join(root, "user"),
+      workspaceRoot: join(root, "user", "w"),
+      pinnedRoot: join(root, "user", "p"),
+      codexHome: join(root, "user", "h"),
+      hiddenPaths: [realpathSync(root)],
+      resolverPath: join(root, "no-resolver"),
+      platform: "linux",
+    });
+    assert.ok(
+      args.includes(`--property=TemporaryFileSystem=${realpathSync(root)}:ro`)
+    );
+    assert.ok(
+      !args.some((arg) => arg.startsWith("--property=InaccessiblePaths="))
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

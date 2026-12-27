@@ -210,6 +210,8 @@ test("the codex command names the model, loads the strict profile, has no apps a
     "--skip-git-repo-check",
     "--disable",
     "apps",
+    "--disable",
+    "hooks",
     "--json",
     "-c",
     "model_reasoning_effort=high",
@@ -585,10 +587,13 @@ test("reviews the PR head in the systemd unit from a copy written from git objec
 });
 
 test("--keep keeps the private temp directory", (t) => {
-  const { deps, err, leftovers } = harness(t);
+  const { deps, err, leftovers, tempRoot } = harness(t);
   assert.equal(run(["7", "--keep"], deps), EXIT_CLEAN);
   assert.equal(leftovers().length, 1);
   assert.ok(err.some((line) => KEPT.test(line)));
+  const kept = readdirSync(join(tempRoot, leftovers()[0]), { recursive: true });
+  assert.ok(kept.includes("codex-output.log"));
+  assert.ok(!kept.some((name) => name.endsWith("auth.json")), "no login");
 });
 
 test("--merged reviews the merge commit against its first parent", (t) => {

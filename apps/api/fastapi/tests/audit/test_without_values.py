@@ -56,11 +56,13 @@ async def _party(db: AsyncSession) -> IncidentParty:
 
 async def _changes(db: AsyncSession, party_id: str, action: str) -> list[dict]:
     rows = await db.scalars(
-        select(AuditEntry).where(
+        select(AuditEntry)
+        .where(
             AuditEntry.record_type == "incident_party",
             AuditEntry.record_id == party_id,
             AuditEntry.action == action,
         )
+        .order_by(AuditEntry.created_at)
     )
     return [c for row in rows for c in row.changes]
 

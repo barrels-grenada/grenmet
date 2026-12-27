@@ -34,5 +34,19 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Without the statements everybody who had the action counts as an owner again.
+    op.execute(
+        """
+        UPDATE cases.action SET doer_ids = (
+            SELECT jsonb_agg(person ORDER BY person) FROM (
+                SELECT jsonb_array_elements_text(doer_ids) AS person
+                UNION
+                SELECT said ->> 'user_id'
+                FROM jsonb_array_elements(owner_corrections) AS said
+            ) AS people
+        )
+        WHERE owner_corrections <> '[]'
+        """
+    )
     for name in reversed(COLUMNS):
         op.drop_column("action", name, schema="cases")

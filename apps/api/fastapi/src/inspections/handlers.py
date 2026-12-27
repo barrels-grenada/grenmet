@@ -17,15 +17,13 @@ from . import findings
 from .messages import (
     CANCELLED_STATUS,
     DONE_STATUSES,
+    ENDED_STATUSES,
     FINDING_KIND,
     REFUSED_STATUS,
     WorkOrderChanged,
 )
 from .models import Finding, FindingStatus
 from .transitions import move_finding
-
-#: After these nobody repairs any more, or who did is known.
-_ENDED = DONE_STATUSES | {CANCELLED_STATUS, REFUSED_STATUS}
 
 
 async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> None:
@@ -56,7 +54,7 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
             finding.work_order_repaired_by = payload.repaired_by
         if (
             payload.request_id == finding.work_order_unheard_id
-            and payload.status in _ENDED
+            and payload.status in ENDED_STATUSES
         ):
             finding.work_order_unheard_id = None
         return

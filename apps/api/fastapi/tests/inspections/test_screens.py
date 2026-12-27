@@ -15,11 +15,11 @@ from src.auth.shown_names import name_of
 from src.inspections import execution, service
 from src.inspections.account_deletion import on_account_deleted
 from src.inspections.models import Finding
-from src.organisations.models import Membership, MembershipStatus, OrganisationApp
+from src.organisations.models import Membership, MembershipStatus
 from src.storage import service as storage
 from src.utils.datetime import utc_now
 from tests.factories import make_user
-from tests.inspections.support import grant
+from tests.inspections.support import grant, switch_work_orders
 from tests.inspections.test_inspections import DRAFT, Org, _asked, _hear, _local
 from tests.organisations.support import headers_for
 from tests.storage.test_uploads import FakeStore
@@ -176,18 +176,6 @@ async def test_findings_that_wait_for_a_check(org: Org) -> None:
     assert row["work_order_repaired_by_name"] == name_of(org.inspector)
 
 
-async def _work_orders(org: Org, enabled: bool) -> None:
-    await org.db.execute(
-        update(OrganisationApp)
-        .where(
-            OrganisationApp.organisation_id == org.id,
-            OrganisationApp.app_key == "workorders",
-        )
-        .values(enabled=enabled)
-    )
-    await org.db.commit()
-
-
 async def test_solving_does_not_wait_while_work_orders_is_off(org: Org) -> None:
     note = {"note": "Swept and checked"}
     # One is asked for, one was asked for and opened again without an answer.
@@ -199,10 +187,11 @@ async def test_solving_does_not_wait_while_work_orders_is_off(org: Org) -> None:
     await _hear(org, mended, "in_progress", 2)
     for path in (asked, unheard, repaired):
         await org.call("POST", f"{path}/solve", note, status=409)
-    await _work_orders(org, enabled=False)
+    await switch_work_orders(org, enabled=False)
     for path in (asked, unheard):
         solved = await org.call("POST", f"{path}/solve", note)
         assert solved["status"] == "solved"
+        assert solved["repairer_unknown"]
     # Who repaired it still cannot check it.
     await org.call("POST", f"{repaired}/solve", note, status=403)
 

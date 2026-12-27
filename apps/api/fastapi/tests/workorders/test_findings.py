@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
@@ -14,12 +14,13 @@ from src.auth.account_deletion import AccountDeletion
 from src.auth.models import User
 from src.auth.shown_names import name_of
 from src.notifications.models import Notification
-from src.organisations.models import MembershipRole
+from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from src.organisations.service import add_member
 from src.utils.datetime import utc_now
 from src.workorders.account_deletion import on_account_deleted
+from src.workorders.models import WorkOrder
 from tests.factories import make_user
-from tests.inspections.support import grant
+from tests.inspections.support import grant, switch_work_orders
 from tests.inspections.test_inspections import CRITERIA, Org
 from tests.organisations.support import headers_for
 
@@ -436,3 +437,104 @@ async def test_a_deleted_account_gives_its_order_up(org: Org, pair: Pair) -> Non
     read = await org.call("GET", f"/findings/{pair.finding}")
     assert _holder(read) == (False, None, None, None)
     assert (await pair.order())["assigned_to"] is None
+
+
+async def test_a_new_photo_or_level_from_the_round_reaches_the_order(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    fail = {"result": "fail", "raise_now": True}
+    await org.answer(inspection, "surface", **fail, photo_ids=[await org.photo()])
+    (finding,) = (await org.call("GET", "/findings"))["data"]
+    await org.call("POST", f"/findings/{finding['id']}/work-order")
+    pair = Pair(org, finding["id"])
+    await pair.drain()
+    order = await pair.order()
+    assert (order["priority"], len(order["lines"])) == ("normal", 1)
+    more = {"severity": "critical", "photo_ids": [await org.photo()]}
+    await org.answer(inspection, "surface", **fail, **more)
+    await pair.drain()
+    order = await pair.order()
+    assert (order["priority"], len(order["lines"])) == ("urgent", 2)
+    last = order["history"][-1]
+    assert (last["what"], last["by"]) == ("finding_changed", str(org.inspector.id))
+    # The signature adds nothing that the order has not heard.
+    await org.answer(inspection, "depth", number=1)
+    await org.finish(inspection)
+    await pair.drain()
+    assert (await pair.order())["version"] == order["version"]
+
+
+async def test_the_first_news_for_an_older_order_keeps_what_a_person_chose(
+    org: Org, pair: Pair
+) -> None:
+    await pair.drain()
+    own = (utc_now() + timedelta(days=40)).replace(microsecond=0).isoformat() + "Z"
+    await pair.press("/details", due_at=own, priority="low")
+    await org.db.execute(
+        update(WorkOrder)
+        .where(WorkOrder.organisation_id == org.id)
+        .values(source_change=None, source_priority=None, source_solve_before=None)
+    )
+    await org.db.commit()
+    await pair.change(severity="high")
+    await pair.drain()
+    order = await pair.order()
+    assert (order["priority"], order["due_at"]) == ("low", own)
+    # From then on its finding is known, so the next change is followed.
+    await pair.change(severity="critical")
+    await pair.drain()
+    order = await pair.order()
+    assert (order["priority"], order["due_at"]) == ("urgent", own)
+
+
+async def test_somebody_who_left_is_not_told_of_an_accepted_finding(
+    org: Org, pair: Pair
+) -> None:
+    await grant(org.db, org.id, org.viewer, "workorders-manager")
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.plain.id))
+    await org.db.execute(
+        update(Membership)
+        .where(Membership.organisation_id == org.id, Membership.user_id == org.plain.id)
+        .values(status=MembershipStatus.REMOVED.value)
+    )
+    await org.db.commit()
+    await _accept(org, pair)
+    await pair.drain()
+    assert await _told(org) == [org.viewer.id]
+
+
+async def test_who_has_the_order_cannot_solve_it_while_work_orders_is_off(
+    org: Org, pair: Pair
+) -> None:
+    note, path = {"note": "Swept"}, f"/findings/{pair.finding}"
+    await grant(org.db, org.id, org.plain, "inspections-supervisor")
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.plain.id))
+    await pair.drain()
+    await switch_work_orders(org, enabled=False)
+    refused = await org.call("POST", f"{path}/solve", note, by=org.plain, status=403)
+    assert refused["code"] == "repaired_by_you"
+    solved = await org.call("POST", f"{path}/solve", note)
+    assert (solved["repairer_unknown"], solved["closed_by_repairer"]) == (True, False)
+
+
+@pytest.mark.parametrize("same", [True, False])
+async def test_later_news_says_who_did_the_repair(
+    org: Org, pair: Pair, same: bool
+) -> None:
+    await grant(org.db, org.id, org.plain, "inspections-supervisor")
+    await grant(org.db, org.id, org.plain, "workorders-officer")
+    await pair.drain()
+    await pair.press("", team="Electrical")
+    await pair.drain()
+    await switch_work_orders(org, enabled=False)
+    path = f"/findings/{pair.finding}"
+    checker = org.owner if same else org.plain
+    solved = await org.call("POST", f"{path}/solve", {"note": "Swept"}, by=checker)
+    assert solved["repairer_unknown"]
+    await switch_work_orders(org, enabled=True)
+    await pair.press("/start")
+    await pair.press("/complete")
+    await pair.drain()
+    found = await org.call("GET", path)
+    assert (found["repairer_unknown"], found["closed_by_repairer"]) == (False, same)

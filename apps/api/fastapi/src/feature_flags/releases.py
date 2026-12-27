@@ -36,6 +36,8 @@ class ReleaseSwitch:
 
 
 #: The eRegister keeps what an observer typed in the browser until it is saved.
+#: Before it is on in production: two tabs may hold the same hour. Removing it in one
+#: must wait for what is typed in the other (`dropSame` in `eregister-typed.ts`).
 EREGISTER_KEEPS_TYPED = ReleaseSwitch(
     key="eregister-keeps-typed",
     issue=3041,

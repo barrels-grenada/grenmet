@@ -352,7 +352,8 @@ test("two reviews in one comment approve nothing", () => {
   for (const both of [
     `${blocked}\n\n${security}`,
     `${code}\n\n${security}`,
-    // A second review without its own Reviewer line.
+    // A second review without its own Reviewer line, or under a free heading.
+    `${blocked}\n\n**Security review**\nVerdict: no open findings`,
     `${blocked}\n\n**Review record**\nVerdict: clean`,
     `${blocked}\n\n${code}`,
     `${code}\n\n${record("Cross-family review: codex", "codex")}`,
@@ -429,13 +430,15 @@ test("a comment edited into an objection counts from the edit, an edited approva
   assert.equal(checkFreshReview(typo).status, "FAIL");
 });
 
-test("the last line-anchored Verdict wins; a clean verdict is required", () => {
+test("a body whose own verdicts disagree approves nothing; a clean verdict is required", () => {
   assert.equal(
     lastVerdict(
       "Verdict: blocking findings\n...\n**Verdict: no blocking findings**"
     ),
-    "no blocking findings"
+    null
   );
+  assert.equal(lastVerdict("Verdict: clean\nVerdict: blocking"), "blocking");
+  assert.equal(lastVerdict("Verdict: clean\nVerdict: approved"), "approved");
   assert.equal(lastVerdict("The verdict was fine. no Verdict: here"), null);
   for (const verdict of [
     "no blocking findings",

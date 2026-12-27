@@ -229160,6 +229160,18 @@
             "format": "uuid",
             "title": "Drafted By"
           },
+          "drafted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafted By Name",
+            "description": "First and last name from the staff account; null when there is none."
+          },
           "checked_by": {
             "anyOf": [
               {
@@ -229171,6 +229183,18 @@
               }
             ],
             "title": "Checked By"
+          },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "checked_at": {
             "anyOf": [
@@ -229195,6 +229219,18 @@
               }
             ],
             "title": "Issued By"
+          },
+          "issued_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "issued_at": {
             "anyOf": [
@@ -229263,9 +229299,12 @@
           "report_check",
           "place",
           "drafted_by",
+          "drafted_by_name",
           "checked_by",
+          "checked_by_name",
           "checked_at",
           "issued_by",
+          "issued_by_name",
           "issued_at",
           "lead_time_minutes",
           "created_at",
@@ -230019,6 +230058,18 @@
             "format": "uuid",
             "title": "Drafted By"
           },
+          "drafted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafted By Name",
+            "description": "First and last name from the staff account; null when there is none."
+          },
           "checked_by": {
             "anyOf": [
               {
@@ -230030,6 +230081,18 @@
               }
             ],
             "title": "Checked By"
+          },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "checked_at": {
             "anyOf": [
@@ -230054,6 +230117,18 @@
               }
             ],
             "title": "Issued By"
+          },
+          "issued_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "issued_at": {
             "anyOf": [
@@ -230104,9 +230179,12 @@
           "report_check",
           "place",
           "drafted_by",
+          "drafted_by_name",
           "checked_by",
+          "checked_by_name",
           "checked_at",
           "issued_by",
+          "issued_by_name",
           "issued_at",
           "lead_time_minutes",
           "created_at"
@@ -241973,6 +242051,18 @@
             "format": "uuid",
             "title": "Drafted By"
           },
+          "drafted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafted By Name",
+            "description": "First and last name from the staff account; null when there is none."
+          },
           "checked_by": {
             "anyOf": [
               {
@@ -241984,6 +242074,18 @@
               }
             ],
             "title": "Checked By"
+          },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "checked_at": {
             "anyOf": [
@@ -242009,6 +242111,18 @@
             ],
             "title": "Issued By"
           },
+          "issued_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By Name",
+            "description": "First and last name from the staff account; null when there is none."
+          },
           "issued_at": {
             "anyOf": [
               {
@@ -242032,6 +242146,18 @@
               }
             ],
             "title": "Cancelled By"
+          },
+          "cancelled_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "cancelled_at": {
             "anyOf": [
@@ -242091,11 +242217,15 @@
           "text",
           "cancel_text",
           "drafted_by",
+          "drafted_by_name",
           "checked_by",
+          "checked_by_name",
           "checked_at",
           "issued_by",
+          "issued_by_name",
           "issued_at",
           "cancelled_by",
+          "cancelled_by_name",
           "cancelled_at",
           "cancel_reason",
           "created_at",
@@ -242284,6 +242414,18 @@
             "format": "uuid",
             "title": "Drafted By"
           },
+          "drafted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafted By Name",
+            "description": "First and last name from the staff account; null when there is none."
+          },
           "checked_by": {
             "anyOf": [
               {
@@ -242295,6 +242437,18 @@
               }
             ],
             "title": "Checked By"
+          },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "checked_at": {
             "anyOf": [
@@ -242320,6 +242474,18 @@
             ],
             "title": "Issued By"
           },
+          "issued_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By Name",
+            "description": "First and last name from the staff account; null when there is none."
+          },
           "issued_at": {
             "anyOf": [
               {
@@ -242343,6 +242509,18 @@
               }
             ],
             "title": "Cancelled By"
+          },
+          "cancelled_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By Name",
+            "description": "First and last name from the staff account; null when there is none."
           },
           "cancelled_at": {
             "anyOf": [
@@ -242395,11 +242573,15 @@
           "text",
           "cancel_text",
           "drafted_by",
+          "drafted_by_name",
           "checked_by",
+          "checked_by_name",
           "checked_at",
           "issued_by",
+          "issued_by_name",
           "issued_at",
           "cancelled_by",
+          "cancelled_by_name",
           "cancelled_at",
           "cancel_reason",
           "created_at"

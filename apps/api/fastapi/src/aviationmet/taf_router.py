@@ -30,6 +30,7 @@ from .schemas_taf import (
     TafPublic,
     TafUpdate,
 )
+from .signers import names_of_signers
 from .taf_schedule import TafIssueTime
 
 router = APIRouter()
@@ -68,8 +69,11 @@ async def _public(
     checks = await service_taf_watch.checks(running) if watch else {}
     rules = await service_taf.code_rules_on(session)
     issue_time = await service.taf_issue_time(session, org.organisation_id)
+    names = await names_of_signers(
+        session, tafs, ("drafted_by", "checked_by", "issued_by")
+    )
     shown = []
-    for taf in tafs:
+    for taf, signers in zip(tafs, names, strict=True):
         text = service_taf.text_of(taf)
         findings = service_taf.findings_of(taf, text)
         worked_out = {
@@ -80,6 +84,7 @@ async def _public(
             "issue_from": service_taf.opens_at(taf, issue_time) if rules else None,
             "report_check": checks.get(taf.id),
             "place": places.get(taf.id),
+            **signers,
         }
         stored = {
             name: getattr(taf, name)

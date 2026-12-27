@@ -159,6 +159,10 @@ class TransmissionPublic(BaseModel):
     detail: str | None
 
 
+#: What the name beside the id of a person is.
+SIGNER = "First and last name from the staff account; null when there is none."
+
+
 class WarningPublic(BaseModel):
     id: str
     kind: WarningKind
@@ -182,11 +186,15 @@ class WarningPublic(BaseModel):
     text: str
     cancel_text: str | None
     drafted_by: uuid.UUID
+    drafted_by_name: str | None = Field(description=SIGNER)
     checked_by: uuid.UUID | None
+    checked_by_name: str | None = Field(description=SIGNER)
     checked_at: UtcDateTime | None
     issued_by: uuid.UUID | None
+    issued_by_name: str | None = Field(description=SIGNER)
     issued_at: UtcDateTime | None
     cancelled_by: uuid.UUID | None
+    cancelled_by_name: str | None = Field(description=SIGNER)
     cancelled_at: UtcDateTime | None
     cancel_reason: str | None
     created_at: UtcDateTime

@@ -16,7 +16,7 @@ from src.iwxxm.taf_watch import WatchElement
 from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
-from .schemas import aftn_text, zoned
+from .schemas import SIGNER, aftn_text, zoned
 from .taf_in_force import TafPlace
 
 #: A TAF is valid for 6 to 30 hours (Annex 3 Appendix 5, local agreement).
@@ -307,9 +307,12 @@ class TafPublic(BaseModel):
         "draft, a checked or ended TAF, a superseded one, a cancellation)."
     )
     drafted_by: uuid.UUID
+    drafted_by_name: str | None = Field(description=SIGNER)
     checked_by: uuid.UUID | None
+    checked_by_name: str | None = Field(description=SIGNER)
     checked_at: UtcDateTime | None
     issued_by: uuid.UUID | None
+    issued_by_name: str | None = Field(description=SIGNER)
     issued_at: UtcDateTime | None
     lead_time_minutes: int | None
     created_at: UtcDateTime

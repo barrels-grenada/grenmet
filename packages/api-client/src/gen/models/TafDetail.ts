@@ -55,9 +55,21 @@ export type TafDetail = {
    * Format: `uuid`
    */
   drafted_by: string;
+  /**
+   * @description First and last name from the staff account; null when there is none.
+   */
+  drafted_by_name: string | null;
   checked_by: string | null;
+  /**
+   * @description First and last name from the staff account; null when there is none.
+   */
+  checked_by_name: string | null;
   checked_at: string | null;
   issued_by: string | null;
+  /**
+   * @description First and last name from the staff account; null when there is none.
+   */
+  issued_by_name: string | null;
   issued_at: string | null;
   lead_time_minutes: number | null;
   /**

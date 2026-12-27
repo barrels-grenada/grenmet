@@ -93,19 +93,22 @@ export function timeline(
   me: string | null
 ): { at: string; text: string }[] {
   const rows = [
-    { at: taf.created_at, text: `Drafted by ${who(taf.drafted_by, me)}` },
+    {
+      at: taf.created_at,
+      text: `Drafted by ${who(taf.drafted_by, taf.drafted_by_name, me)}`,
+    },
   ];
   if (taf.checked_at) {
     rows.push({
       at: taf.checked_at,
-      text: `Checked by ${who(taf.checked_by, me)}`,
+      text: `Checked by ${who(taf.checked_by, taf.checked_by_name, me)}`,
     });
   }
   if (taf.issued_at) {
     const lead = issuedLeadText(taf);
     rows.push({
       at: taf.issued_at,
-      text: `Issued by ${who(taf.issued_by, me)}${lead ? `, ${lead}` : ""}`,
+      text: `Issued by ${who(taf.issued_by, taf.issued_by_name, me)}${lead ? `, ${lead}` : ""}`,
     });
   }
   return rows;

@@ -69,6 +69,8 @@ const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
 const RE_CHANGED = /changed since you read it/u;
+const RE_DRAFTED_BY = /Drafted by Jo Alder$/u;
+const RE_CHECKED_BY = /Checked by Sam Birch$/u;
 const RE_LATE = /Issuing now is late/u;
 const RE_VALID_START = /00, 06, 12 or 18Z exactly/u;
 const RE_ACCESS_FAILED = /could not check what you may do/u;
@@ -101,14 +103,17 @@ function taf(over: Record<string, unknown> = {}) {
     aerodrome: "TGPY",
     checked_at: null,
     checked_by: null,
+    checked_by_name: null,
     created_at: "2026-12-17T08:00:00Z",
     delta: null,
     drafted_by: "alice",
+    drafted_by_name: null,
     findings: [],
     forecast: null,
     id: "t1",
     issued_at: null,
     issued_by: null,
+    issued_by_name: null,
     lead_time_minutes: null,
     message_type: "TAF",
     place: null,
@@ -577,6 +582,23 @@ describe("TafDesk check and issue", () => {
     fireEvent.click(issue);
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.url).toBe("/api/v1/aviationmet/org/tafs/t1/issue");
+  });
+
+  it("names who drafted and checked the TAF", async () => {
+    me = "carol";
+    rows = [
+      taf({
+        checked_at: "2026-12-17T09:00:00Z",
+        checked_by: "bob",
+        checked_by_name: "Sam Birch",
+        drafted_by_name: "Jo Alder",
+        status: "checked",
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_DRAFTED_BY)).toBeTruthy();
+    expect(screen.getByText(RE_CHECKED_BY)).toBeTruthy();
   });
 
   it("warns that an issue after the validity start is late", async () => {

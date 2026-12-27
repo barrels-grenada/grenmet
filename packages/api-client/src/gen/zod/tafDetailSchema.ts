@@ -91,9 +91,19 @@ export const tafDetailSchema = z.object({
    */
   drafted_by: z.uuid(),
   /**
+   * Drafted By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  drafted_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
    * Checked By
    */
   checked_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Checked By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  checked_by_name: z.union([z.string(), z.null().nullable()]),
   /**
    * Checked At
    */
@@ -102,6 +112,11 @@ export const tafDetailSchema = z.object({
    * Issued By
    */
   issued_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Issued By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  issued_by_name: z.union([z.string(), z.null().nullable()]),
   /**
    * Issued At
    */

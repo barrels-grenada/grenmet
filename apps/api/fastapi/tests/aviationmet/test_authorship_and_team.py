@@ -11,7 +11,15 @@ from src.aviationmet.models import AviationWarning
 from src.organisations import role_bundles
 from src.organisations.models import Membership
 from src.organisations.role_bundles import ROLE_BUNDLES
-from tests.aviationmet.test_warning_routes import API, _body, _draft, _grant, _world
+from tests.aviationmet import test_taf
+from tests.aviationmet.test_warning_routes import (
+    API,
+    World,
+    _body,
+    _draft,
+    _grant,
+    _world,
+)
 from tests.organisations.support import headers_for
 
 pytestmark = pytest.mark.asyncio
@@ -163,3 +171,52 @@ def test_every_bundle_that_can_issue_can_amend() -> None:
     assert holders
     for key in holders:
         assert "aviationmet.warnings.amend" in ROLE_BUNDLES[key], key
+
+
+async def _named_world(db: AsyncSession) -> World:
+    world = await _world(db)
+    world.forecaster.first_name, world.forecaster.last_name = "Jo", "Alder"
+    world.checker.first_name, world.checker.last_name = "Sam", "Birch"
+    await db.commit()
+    return world
+
+
+async def test_a_warning_names_who_drafted_checked_issued_and_cancelled_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _named_world(db_async)
+    draft = await _draft(async_client, world)
+    assert draft["drafted_by_name"] == "Jo Alder"
+    assert draft["checked_by_name"] is None
+    url = f"{API}/warnings/{draft['id']}"
+    await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
+    await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    cancelled = await async_client.post(
+        f"{url}/cancel", headers=world.h(world.forecaster), json={"reason": "Over"}
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    listed = await async_client.get(
+        f"{API}/warnings", headers=world.h(world.forecaster)
+    )
+    for shown in (cancelled.json(), listed.json()["data"][0]):
+        assert [
+            shown[f"{column}_by_name"]
+            for column in ("drafted", "checked", "issued", "cancelled")
+        ] == ["Jo Alder", "Sam Birch", "Jo Alder", "Jo Alder"]
+
+
+async def test_a_taf_names_who_drafted_checked_and_issued_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _named_world(db_async)
+    taf_id = await test_taf._issued(async_client, world)
+    read = await async_client.get(
+        f"{test_taf.TAFS}/{taf_id}", headers=world.h(world.checker)
+    )
+    listed = await async_client.get(test_taf.TAFS, headers=world.h(world.checker))
+    for shown in (read.json(), listed.json()["data"][0]):
+        assert [
+            shown[f"{column}_by_name"] for column in ("drafted", "checked", "issued")
+        ] == ["Jo Alder", "Sam Birch", "Jo Alder"]

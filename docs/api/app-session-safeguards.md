@@ -186,9 +186,6 @@ shortens the absolute lifetime.
 - Polling: on the exchange and cookie routes (refresh always counts as activity), a request sent with `X-Background-Request: 1` (the gaa-admin proxy sets it for the
   notification bell's unread count, from a server-side list, and the TAF desk sends it with
   the reads it makes by the clock) is checked but does not move the idle clock. The header can only shorten a session, so it cannot be abused.
-- Typing in the eRegister observation form counts as activity: the page sends one request
-  without that header, at most every five minutes, only after somebody changed a box and only
-  while the account of the page is still the one signed in (`eregister-activity.ts`).
 - Bounds: absolute hours 1 to 24, idle minutes 1 to 240, days 1 to 90.
 - Refusal: `is_session_active` is false; exchange, refresh, cookie routes and bearer
   tokens answer 401 with `code` `session_expired` or `session_idle`, and the session is

@@ -563,18 +563,25 @@ and the two dates stay open: they are filled in only on the day that the GMS lea
 >   seconds, and look for the yellow note "Sending is switched off".
 > - Is it there? Great: fill in the hour and press "Save and approve". A draft doesn't count. Not
 >   there? Save a draft, please don't approve it, and call your GMS lead, at night too.
-> - Called away with the hour half filled in? Press "Save draft" and wait for "Draft saved". Does it
->   say that it could not be saved? Write the readings in the paper register before you go. After
->   about half an hour eRegister can sign you out, and what isn't saved is gone.
-> - Back again? Your draft stays in the list, but it doesn't open in the form again. Start on the
->   first screen: reload the page and look for the yellow note "Sending is switched off". Not there?
->   Please don't approve anything, and call your GMS lead. Is it there? Press "New observation" and
->   set the day and hour of your draft first, because the form starts with the hour of now. Type the
->   hour again from the draft or the paper register and press "Save and approve". When eRegister asks,
->   check the hour and the name in the question. Is it your own draft of this hour? Press "Replace it
->   with my values". Anything else? Press "Go back", and check the day and hour first.
-> - Did you save a draft because the yellow note was missing? Then please don't approve that hour,
->   also when the note is back, until you've called your GMS lead and heard that you may.
+> - Typing alone doesn't keep you signed in. About half an hour after you last opened or saved
+>   something, eRegister can sign you out, and what isn't saved is gone. So press "Save draft" now
+>   and then during a long entry, and always before you leave the form. Wait for "Draft saved". Does
+>   it say that it could not be saved? Write the readings in the paper register first.
+> - Back again? Did you save the draft because the yellow note was missing? Then please don't approve
+>   that hour, also when the note is back, until you've called your GMS lead and heard that you may.
+> - Was it only because you were called away? Your draft stays in the list, but it doesn't open in
+>   the form again. Start on the first screen: reload the page and look for the yellow note "Sending
+>   is switched off". Not there? Please don't approve anything, and call your GMS lead. Is it there?
+>   Press "New observation" and set the day and hour of your draft first, because the form starts
+>   with the hour of now. Type the hour again from the draft or the paper register and press "Save
+>   and approve".
+> - eRegister can ask two things then. "This observation has 1 note": read the notes above it, and
+>   press "Approve anyway" only when your values are right. "The entry for ... is a draft": check the
+>   hour and the name. Is it your own draft of this hour? Press "Replace it with my values". Another
+>   hour? Press "Go back" and correct the day and hour. A colleague's entry, or one that's already
+>   approved? Press "Go back" and call your GMS lead.
+> - Please don't press "Accept" beside a draft in the list that is half filled in or waiting for a
+>   call. It approves the draft as it is.
 > - eRegister sends nothing to WMO for now, but our public weather pages use your readings. So
 >   please enter only real values, and correct a mistake right away and approve the correction.
 > - Does eRegister show you a mistake after the report has gone out? A correction in eRegister

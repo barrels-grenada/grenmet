@@ -405,6 +405,7 @@ function land(argv, scenario = {}) {
   const cleanups = [];
   const mergeChecks = [];
   const exitCode = run(argv, {
+    ejection: scenario.ejected ? () => scenario.ejected : undefined,
     find: scenario.find,
     mergeCheck: (report, options) => {
       mergeChecks.push([report.head, options.number]);
@@ -1693,6 +1694,18 @@ test("EJECTED: the newest queue event is a removal; the failed run and jobs are 
   assert.match(result.text, RE_EJECTED_VERDICT);
   assert.equal(result.merges.length, 0);
   assert.equal(result.mergeChecks.length, 0);
+});
+
+test("RETRY: a head that only a network fault put out of the queue is merged again", () => {
+  const retry = land(["7", "--merge"], {
+    ejected: { at: "2026-12-18T09:05:00Z", jobs: [], retry: true, run: null },
+  });
+  assert.equal(retry.merges.length, 1);
+  assert.ok(retry.text.includes("RETRY: removed from the merge queue"));
+  const kept = land(["7", "--merge"], {
+    ejected: { at: "2026-12-18T09:05:00Z", jobs: [], retry: false, run: null },
+  });
+  assert.equal(kept.merges.length, 0);
 });
 
 test("a removal followed by a new queue entry or a new commit is not EJECTED", () => {

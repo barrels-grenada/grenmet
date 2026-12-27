@@ -6,9 +6,42 @@
 // `removed_from_merge_queue` and no commit was pushed after it (a new commit
 // means the author acted on it). The failed merge-group run is the newest
 // failed `merge_group` run on a `gh-readonly-queue/dev/pr-<n>-*` branch.
+//
+// `retry` is true when the queue itself removed the PR, it was the first time
+// for this head, and every job that broke the group was cut off by its time
+// limit or stopped in a step that only talks to another service. Then nothing
+// was found in the change, and the same reviewed head may enter the queue once
+// more: the queue runs every required check again.
 
 const TEXT_LIMIT = 120;
 const JOBS_SHOWN = 6;
+const QUEUE_LOGIN = "github-merge-queue[bot]";
+const PAGE = 100;
+// Steps that fetch or send files and run none of the change's own code. A step
+// that can fail because of the change (tests, builds, `Install dependencies`)
+// does not belong here.
+const SERVICE_STEPS = new Set([
+  "Checkout code",
+  "Download coverage data",
+  "Download shard ledgers",
+  "Fetch the pinned IWXXM schemas",
+  "Install uv",
+  "Log in to Docker Hub for base images",
+  "Log in to GitHub Container Registry (build cache is read-only here)",
+  "Set up Docker Buildx",
+  "Set up job",
+  "Set up Python",
+  "Upload Trivy results to GitHub Security tab",
+  "Upload Trivy scan results to GitHub Security tab",
+]);
+// Jobs that only report that another job failed.
+const GATE_STEPS = new Set([
+  "Check all jobs",
+  "Require every shard, the fuzz suite and the coverage floor",
+  "Verify checks and selected images",
+]);
+const GOOD = new Set(["success", "skipped", "neutral"]);
+const CUT_OFF = new Set(["cancelled", "timed_out"]);
 
 function clean(text, limit = TEXT_LIMIT) {
   // Control characters (and C1) become spaces so GitHub text cannot redraw a terminal.
@@ -63,7 +96,78 @@ export function latestEjection(events) {
     const at = timeOf(pushTime(e));
     return at !== null && at > last.at;
   });
-  return answered ? null : { at: last.e.created_at, atMs: last.at };
+  if (answered) return null;
+  const pushed = Math.max(
+    0,
+    ...events.map((e) => timeOf(pushTime(e)) ?? 0).filter((at) => at <= last.at)
+  );
+  const added = queue.findLast((x) => x.e.event === "added_to_merge_queue");
+  return {
+    addedMs: added?.at ?? null,
+    at: last.e.created_at,
+    atMs: last.at,
+    byQueue: last.e.actor?.login === QUEUE_LOGIN,
+    removals: queue.filter(
+      (x) => x.e.event === "removed_from_merge_queue" && x.at > pushed
+    ).length,
+  };
+}
+
+/** "gate" | "service" | "change": what a job that did not pass points to. */
+export function jobCause(job) {
+  if (CUT_OFF.has(job.conclusion)) return "service";
+  const broken = (job.steps ?? []).filter((step) => !GOOD.has(step.conclusion));
+  if (broken.length === 0) return "change";
+  if (broken.every((step) => GATE_STEPS.has(step.name))) return "gate";
+  return broken.every((step) => SERVICE_STEPS.has(step.name))
+    ? "service"
+    : "change";
+}
+
+/** The runs of the newest queue group that tested this PR, or [] when unsure. */
+function lastGroup(runs, number, { addedMs, atMs }) {
+  const mine = runs
+    .filter(
+      (run) =>
+        run?.event === "merge_group" &&
+        String(run.head_branch).startsWith(
+          `gh-readonly-queue/dev/pr-${number}-`
+        ) &&
+        timeOf(run.created_at) >= addedMs &&
+        timeOf(run.created_at) <= atMs
+    )
+    .sort((a, b) => timeOf(b.created_at) - timeOf(a.created_at));
+  return mine.filter((run) => run.head_sha === mine[0].head_sha);
+}
+
+/** True when only other services or time limits broke the group (see the top). */
+function brokenByServices(gh, repo, number, ejected) {
+  if (!(ejected.byQueue && ejected.removals === 1 && ejected.addedMs))
+    return false;
+  const iso = (ms) => `${new Date(ms).toISOString().slice(0, 19)}Z`;
+  const listed = readJson(gh, [
+    "api",
+    `repos/${repo}/actions/runs?event=merge_group&created=${iso(ejected.addedMs)}..${iso(ejected.atMs)}&per_page=${PAGE}`,
+  ]);
+  const runs = listed?.workflow_runs;
+  if (!Array.isArray(runs) || (listed.total_count ?? 0) > runs.length)
+    return false;
+  const group = lastGroup(runs, number, ejected);
+  // A run that still goes on, or was not listed, could hold a real failure.
+  if (group.length === 0 || group.some((run) => run.status !== "completed"))
+    return false;
+  const causes = [];
+  for (const run of group.filter((entry) => !GOOD.has(entry.conclusion))) {
+    const list = readJson(gh, [
+      "api",
+      `repos/${repo}/actions/runs/${run.id}/jobs?per_page=${PAGE}`,
+    ]);
+    if (!list?.jobs || (list.total_count ?? 0) > list.jobs.length) return false;
+    causes.push(
+      ...list.jobs.filter((job) => !GOOD.has(job.conclusion)).map(jobCause)
+    );
+  }
+  return causes.includes("service") && !causes.includes("change");
 }
 
 /** The newest failed merge-group run for this PR, with its failed job names. */
@@ -83,7 +187,7 @@ export function failedGroupRun(runs, number) {
 /**
  * null when the PR is not ejected (or GitHub could not be read: an unreadable
  * timeline never invents an ejection); else
- * {at, run: {id, url, name} | null, jobs: [names]}.
+ * {at, run: {id, url, name} | null, jobs: [names], retry: boolean}.
  */
 export function readEjection(gh, repo, number) {
   const timeline = readJson(gh, [
@@ -100,7 +204,8 @@ export function readEjection(gh, repo, number) {
     `repos/${repo}/actions/runs?event=merge_group&status=failure&per_page=100`,
   ]);
   const run = failedGroupRun(listed?.workflow_runs, number);
-  if (!run) return { at: ejected.at, run: null, jobs: [] };
+  const retry = brokenByServices(gh, repo, number, ejected);
+  if (!run) return { at: ejected.at, run: null, jobs: [], retry };
   const jobList = readJson(gh, [
     "api",
     `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`,
@@ -116,6 +221,7 @@ export function readEjection(gh, repo, number) {
       url: clean(run.html_url, 200),
     },
     jobs,
+    retry,
   };
 }
 

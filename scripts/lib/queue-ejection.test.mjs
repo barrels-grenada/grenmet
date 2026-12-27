@@ -108,3 +108,115 @@ test("an ejection with no listed run still says so; unreadable GitHub is not an 
   assert.ok(describeEjection(none).includes("no failed merge-group run found"));
   assert.equal(readEjection(gh({}), "o/r", 5), null);
 });
+
+const BY_QUEUE = { actor: { login: "github-merge-queue[bot]" } };
+const GROUP = {
+  ...RUN,
+  created_at: "2026-12-18T08:01:00Z",
+  head_sha: "a".repeat(40),
+  status: "completed",
+};
+const failed = (name, ...steps) => ({
+  conclusion: "failure",
+  name,
+  steps: [
+    { conclusion: "success", name: "Checkout code" },
+    ...steps.map((step) => ({ conclusion: "failure", name: step })),
+  ],
+});
+const CUT = { conclusion: "cancelled", name: "TypeScript Tests", steps: [] };
+const GATE = failed("Build Web Apps", "Verify checks and selected images");
+const SCHEMAS = failed("API Tests", "Fetch the pinned IWXXM schemas");
+const TESTS = failed("API Tests", "Run tests with coverage");
+
+function retryOf({
+  jobs = [SCHEMAS, GATE],
+  removed = { ...REMOVED, ...BY_QUEUE },
+  before = [],
+  runs = [GROUP],
+  total,
+} = {}) {
+  return readEjection(
+    gh({
+      "/timeline": [[...before, ADDED, removed]],
+      "/runs/42/jobs": { jobs },
+      "/actions/runs?": {
+        total_count: total ?? runs.length,
+        workflow_runs: runs,
+      },
+    }),
+    "o/r",
+    5
+  ).retry;
+}
+
+test("a head the queue dropped for a network fault or a time limit may go in once more", () => {
+  assert.equal(retryOf(), true);
+  assert.equal(retryOf({ jobs: [CUT, GATE] }), true);
+  // A cut-off job gives the run the conclusion "cancelled", not "failure".
+  assert.equal(
+    retryOf({ jobs: [CUT], runs: [{ ...GROUP, conclusion: "cancelled" }] }),
+    true
+  );
+});
+
+test("any sign of the change itself keeps the head out", () => {
+  assert.equal(retryOf({ jobs: [TESTS, GATE] }), false);
+  assert.equal(retryOf({ jobs: [SCHEMAS, TESTS] }), false);
+  assert.equal(
+    retryOf({
+      jobs: [failed("API", "Fetch the pinned IWXXM schemas", "Run tests")],
+    }),
+    false
+  );
+  assert.equal(
+    retryOf({ jobs: [failed("Install", "Install dependencies")] }),
+    false
+  );
+  assert.equal(
+    retryOf({ jobs: [{ conclusion: "failure", name: "x" }] }),
+    false
+  );
+  assert.equal(
+    retryOf({ jobs: [GATE] }),
+    false,
+    "a gate alone explains nothing"
+  );
+});
+
+test("only once per head, and never after a removal by hand", () => {
+  const first = ev("removed_from_merge_queue", "2026-12-18T07:30:00Z");
+  const push = {
+    committer: { date: "2026-12-18T07:40:00Z" },
+    event: "committed",
+  };
+  assert.equal(retryOf({ before: [first] }), false);
+  assert.equal(
+    retryOf({ before: [first, push] }),
+    true,
+    "a new head counts anew"
+  );
+  assert.equal(
+    retryOf({ removed: { ...REMOVED, actor: { login: "someone" } } }),
+    false
+  );
+});
+
+test("an unfinished, missing or cut list of runs is no permission", () => {
+  const running = { ...GROUP, conclusion: null, id: 43, status: "in_progress" };
+  assert.equal(retryOf({ runs: [GROUP, running] }), false);
+  assert.equal(retryOf({ runs: [] }), false);
+  assert.equal(retryOf({ total: 101 }), false);
+  const early = { ...GROUP, created_at: "2026-12-18T07:00:00Z" };
+  assert.equal(retryOf({ runs: [early] }), false, "an older queue visit");
+});
+
+test("only the newest group of the visit is judged", () => {
+  const older = {
+    ...GROUP,
+    created_at: "2026-12-18T08:00:30Z",
+    head_sha: "b".repeat(40),
+    status: "in_progress",
+  };
+  assert.equal(retryOf({ runs: [older, GROUP] }), true);
+});

@@ -24,7 +24,8 @@
 //
 // Before the merge command it also reads (a) the PR timeline: a PR whose newest
 // queue event is `removed_from_merge_queue` prints `EJECTED` with the failed
-// merge-group run and jobs and is BLOCKED, and (b) the merge result with dev
+// merge-group run and jobs and is BLOCKED (unless only a network fault or a
+// time limit broke that run: then the same head may be queued once more), and (b) the merge result with dev
 // (`git merge-tree --write-tree`, merge-result.mjs): more than one Alembic
 // head, or dev and the PR both changing generated files, is BLOCKED and names
 // merge-dev.mjs as the fix.
@@ -1259,7 +1260,9 @@ function queueChecks(report, options, gh, { ejection, mergeCheck }) {
   if (ejected) {
     const text = describeEjection(ejected);
     report.queue = `EJECTED: ${text}`;
-    if (report.verdictKind === "READY")
+    if (ejected.retry)
+      report.queue = `RETRY: ${text}; only another service or a time limit broke it, so this head may be queued once more`;
+    else if (report.verdictKind === "READY")
       blockReport(
         report,
         `EJECTED: ${text}; read the run, fix, push, run land again`

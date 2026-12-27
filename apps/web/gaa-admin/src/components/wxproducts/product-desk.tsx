@@ -767,7 +767,7 @@ function ProductEditor({
     if (!result.ok) {
       // FastAPI joins every problem of one refusal into a line each.
       failWithMessages(result.error.split("\n"));
-      return null;
+      return result;
     }
     setProblems([]);
     setRevision(result.product.revision);
@@ -795,7 +795,7 @@ function ProductEditor({
       withdraw: "Withdrawn from the public website.",
     } as const;
     setMessage(messageByAction[action]);
-    return result.product;
+    return result;
   }
   /** Save the alert as a green draft, then ask FastAPI for the CAP warning draft. */
   async function raiseToWarning(
@@ -806,14 +806,17 @@ function ProductEditor({
     { alertId: string } | { error: string; existingAlertId?: string }
   > {
     const saved = await save({ ...values, level: "Green" }, "draft");
-    if (!saved)
-      return { error: "Save the alert first: fix the problem shown." };
+    // Said in the question too: the desk behind it can be hidden.
+    if (!saved.ok)
+      return {
+        error: `The alert was not saved, so no warning was raised: ${saved.error.replaceAll("\n", " ")}`,
+      };
     try {
       const raised = await capCreateEscalation({
         client,
         body: {
           product_id: id,
-          revision: saved.revision,
+          revision: saved.product.revision,
           awareness_level: level,
           override_reason: overrideReason ?? null,
         },
@@ -1537,6 +1540,9 @@ function ProductEditor({
                             </Button>
                             {raiseOpen ? (
                               <RaiseToWarningDialog
+                                allowed={
+                                  canRaise && can("wxproducts.products.draft")
+                                }
                                 impact={values.impact}
                                 kind={kind}
                                 likelihood={values.likelihood}

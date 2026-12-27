@@ -120,10 +120,11 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
         start `hr ·` and `ops ·`. Do not read the `auth` or `account` rows: those are not
         made by these two Workers.
      4. Both must show your `ip=` address. **Any other address, or none, stops the go-live:**
-        report it on #4265. Cloudflare documents that a same-zone Worker call takes its address
-        from `x-real-ip`, but does not say whether that still holds with
-        `global_fetch_strictly_public`, which these Workers use. If it does not, you will see an
-        address that is not yours, such as `2a06:98c0:3600::103` or another Cloudflare address.
+        report it on #4265. The API records the visitor that the Worker names, and only when
+        the Worker's `TRUSTED_WEB_SECRET` equals the API's. A Cloudflare address such as
+        `2a06:98c0:3600::103` means that the secret is missing or different, or that the API is
+        older than this rule (27 Dec 2026). Then reload a page of each app and read both rows
+        again: every token exchange writes the address.
      5. Also, from a computer: sign in once more with a header-editing extension adding
         `X-Real-IP: 203.0.113.7` and `X-Forwarded-For: 203.0.113.7` (a documentation address).
         The new row must still show your own address.

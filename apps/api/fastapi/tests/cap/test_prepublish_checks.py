@@ -195,21 +195,29 @@ def test_cancellation_without_expiry_or_area_is_not_blocked() -> None:
 
 _STAGING_REFUSAL = (
     "This is the practice site: an Actual warning cannot be published here. "
-    "Set Status to Exercise"
 )
 
 
 @pytest.mark.parametrize(
-    "msg_type", [CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.ACK]
+    ("msg_type", "way_out"),
+    [
+        (CapMessageType.ALERT, "Set Status to Exercise"),
+        (CapMessageType.ACK, "Set Status to Exercise"),
+        # An Update must keep the status of the warning it changes.
+        (CapMessageType.UPDATE, "Cancel the earlier warning instead"),
+    ],
 )
 @pytest.mark.parametrize("scope", [CapScope.PUBLIC, CapScope.PRIVATE])
 def test_staging_refuses_an_actual_message(
-    monkeypatch: pytest.MonkeyPatch, msg_type: CapMessageType, scope: CapScope
+    monkeypatch: pytest.MonkeyPatch,
+    msg_type: CapMessageType,
+    way_out: str,
+    scope: CapScope,
 ) -> None:
     monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
     result = validate_cap_alert(_alert(msg_type=msg_type, scope=scope))
     assert not result.is_valid
-    assert _STAGING_REFUSAL in result.errors
+    assert _STAGING_REFUSAL + way_out in result.errors
 
 
 @pytest.mark.parametrize("status", [CapStatus.EXERCISE, CapStatus.TEST])
@@ -224,7 +232,7 @@ def test_staging_takes_practice_warnings(
 def test_staging_never_blocks_a_cancellation(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
     result = validate_cap_alert(_alert(msg_type=CapMessageType.CANCEL))
-    assert _STAGING_REFUSAL not in result.errors
+    assert not any(_STAGING_REFUSAL in error for error in result.errors)
 
 
 @pytest.mark.parametrize(

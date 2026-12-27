@@ -36,8 +36,9 @@ Finish Run 1 before starting Run 2.
 
 ## Who an Actual test alert reaches
 
-**On staging nobody: it refuses to publish one.** Set Status to Exercise there,
-also for the [Later](#later-not-part-of-the-goal-cycle) items. The list below is
+**Staging refuses to publish a new one.** Set Status to Exercise there, also for
+the [Later](#later-not-part-of-the-goal-cycle) items. An Actual test alert that
+staging published before this rule stays visible until it ends: cancel it. The list below is
 for Run 2 on a closed copy, and shows what a test environment holds back. Start
 Run 2 only when the owner has agreed.
 Check the expected reach of an `Actual`, `Public` test alert.

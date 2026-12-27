@@ -214,9 +214,15 @@ def validate_cap_alert(alert: CapAlertPublic) -> CapValidationResult:
         and alert.status == CapStatus.ACTUAL
         and alert.msg_type != CapMessageType.CANCEL
     ):
+        # An Update keeps the status of the warning it changes, so there the way
+        # out is to cancel that warning.
         errors.append(
             "This is the practice site: an Actual warning cannot be published here. "
-            "Set Status to Exercise"
+            + (
+                "Cancel the earlier warning instead"
+                if alert.msg_type == CapMessageType.UPDATE
+                else "Set Status to Exercise"
+            )
         )
     # A real warning (not a test, exercise or cancellation) needs an expiry and,
     # when public, an area. Cancellations stay exempt so a flawed warning can

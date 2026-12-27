@@ -49,22 +49,26 @@ const isRealFolder = (path) => {
 
 /**
  * Remove one expired run: the installed folders first, because only they are
- * likely to get stuck, then the evidence, and the marker last. A removal that
- * stops halfway keeps the marker, so the next audit finishes it. A stuck run
+ * likely to get stuck, then the evidence, and the marker last. Only the checked
+ * `files` go: when anything else appeared meanwhile, or the removal stops
+ * halfway, the marker stays and the next audit judges the run again. A stuck run
  * must not stop this audit or later ones.
  */
-function removeRun(path) {
+function removeRun({ path, files }, remove) {
   try {
     for (const name of INSTALLED)
-      rmSync(join(path, name), { recursive: true, force: true });
-    for (const name of readdirSync(path))
-      if (name !== MARKER) rmSync(join(path, name));
-    rmSync(join(path, MARKER));
+      if (files.includes(name)) remove(join(path, name), { recursive: true });
+    for (const name of files)
+      if (name !== MARKER && !INSTALLED.includes(name))
+        remove(join(path, name));
+    if (readdirSync(path).some((name) => name !== MARKER))
+      throw new Error("holds a file that was not checked");
+    remove(join(path, MARKER));
     rmdirSync(path);
     return true;
   } catch (error) {
     console.error(
-      `could not remove audit run ${basename(path)}: ${error.code ?? "unknown error"}`
+      `could not remove audit run ${basename(path)}: ${error.code ?? error.message}`
     );
     return false;
   }
@@ -77,7 +81,7 @@ function isOwnOutput(path, file) {
   return OUTPUT.test(file) && lstatSync(full).isFile();
 }
 
-export function pruneEvidence(directory, now = Date.now()) {
+export function pruneEvidence(directory, now = Date.now(), remove = rmSync) {
   const root = realpathSync(directory);
   const runs = [];
   for (const name of readdirSync(root)) {
@@ -94,7 +98,7 @@ export function pruneEvidence(directory, now = Date.now()) {
         continue;
       const files = readdirSync(path);
       if (!files.every((file) => isOwnOutput(path, file))) continue;
-      runs.push({ path, time: Date.parse(marker.createdAt) });
+      runs.push({ path, files, time: Date.parse(marker.createdAt) });
     } catch {
       /* Preserve unrecognized or incomplete directories. */
     }
@@ -105,7 +109,7 @@ export function pruneEvidence(directory, now = Date.now()) {
     if (index < 100 && now - run.time <= 14 * 86_400_000) continue;
     if (!realpathSync(run.path).startsWith(root + sep))
       throw new Error("Evidence path escaped its private directory");
-    if (removeRun(run.path)) removed.push(run.path);
+    if (removeRun(run, remove)) removed.push(run.path);
   }
   return removed.length;
 }

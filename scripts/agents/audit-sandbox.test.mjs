@@ -208,6 +208,43 @@ test("installed packages go after a run, and never keep an old run past retentio
   }
 });
 
+test("retention never removes a file that appeared during the removal", () => {
+  const root = mkdtempSync(join(tmpdir(), "audit-late-"));
+  const run = join(
+    root,
+    "2020-01-01T00-00-00.000Z-12345678-1234-1234-1234-123456789012"
+  );
+  const late = join(run, "late-notes.txt");
+  try {
+    mkdirSync(join(run, "home"), { recursive: true });
+    writeFileSync(join(run, "observations.json"), "{}");
+    writeFileSync(
+      join(run, "owned-run.json"),
+      JSON.stringify({
+        owner: "grenmet-advisory-audit",
+        version: 1,
+        createdAt: "2020-01-01T00:00:00Z",
+      })
+    );
+    const remove = (path, options) => {
+      if (basename(path) === "home") writeFileSync(late, "keep");
+      rmSync(path, options);
+    };
+    assert.equal(pruneEvidence(root, Date.now(), remove), 0);
+    assert.deepEqual(readdirSync(run).sort(), [
+      "late-notes.txt",
+      "owned-run.json",
+    ]);
+    assert.equal(readFileSync(late, "utf8"), "keep");
+    // Without the unknown file the next audit finishes the work.
+    rmSync(late);
+    assert.equal(pruneEvidence(root, Date.now()), 1);
+    assert.deepEqual(readdirSync(root), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a folder that cannot be removed fails neither the run nor the retention", (t) => {
   if (process.getuid?.() === 0) return t.skip("root ignores folder modes");
   const root = mkdtempSync(join(tmpdir(), "audit-stuck-"));

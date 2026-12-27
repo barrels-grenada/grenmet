@@ -71,9 +71,9 @@ const PRIVATE_IN_CACHE =
 // with a secret-like name is a cache file.
 const MYPY_CACHE = ".mypy_cache";
 const MYPY_FILE = /^\w+\.(meta|data)\.(json|ff)$/u;
-// A compiled file, and the extensions its source may have.
-const COMPILED = /(\.d\.ts|\.js|\.mjs|\.cjs)(\.map)?$/u;
-const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs"];
+// What our builds write for one source file, and the extensions it may have.
+const COMPILED = /(\.d\.ts|\.js)(\.map)?$/u;
+const SOURCE_EXTENSIONS = [".ts", ".tsx"];
 const OUT_DIR = /"outDir"\s*:\s*"([^"]+)"/u;
 const PACKAGE_ENTRY_FIELDS = ["main", "module", "types", "typings"];
 const TRAILING_SLASH = /\/$/u;
@@ -188,11 +188,19 @@ function blocksInCache(name, isFolder, cache) {
   return !(cache === MYPY_CACHE && (isFolder || MYPY_FILE.test(name)));
 }
 
-/** Private or secret-like names anywhere inside a tool cache or hook folder. */
-function scanCache(root, rel, list = readdirSync) {
+/**
+ * Private or secret-like names anywhere inside a tool cache or hook folder. One
+ * that is too large to inspect blocks, like a generated folder.
+ */
+export function scanCache(
+  root,
+  rel,
+  { list = readdirSync, cap = WALK_CAP } = {}
+) {
   const cache = cacheOf(rel.split("/")).name;
   const found = [];
   const stack = [rel];
+  let seen = 0;
   while (stack.length > 0) {
     const current = stack.pop();
     let entries;
@@ -202,6 +210,8 @@ function scanCache(root, rel, list = readdirSync) {
       found.push(`${current} (unreadable)`);
       continue;
     }
+    seen += entries.length;
+    if (seen > cap) return [...found, `${current} (too many files)`];
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
       if (blocksInCache(entry.name, entry.isDirectory(), cache))

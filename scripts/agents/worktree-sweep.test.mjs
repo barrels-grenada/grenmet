@@ -9,6 +9,7 @@ import {
   knownOutput,
   parseArgs,
   run,
+  scanCache,
   scanGenerated,
 } from "./worktree-sweep.mjs";
 
@@ -349,6 +350,11 @@ test("a folder of exactly the walk cap still passes", () => {
   assert.deepEqual(scanGenerated("/x", "dist", { list: files(60_000) }), []);
   const over = scanGenerated("/x", "dist", { list: files(60_001) });
   assert.match(over[0], TOO_MANY);
+  // The same limit holds for a tool cache.
+  const cache = (count) =>
+    scanCache("/x", ".ruff_cache", { list: files(count) });
+  assert.deepEqual(cache(60_000), []);
+  assert.match(cache(60_001)[0], TOO_MANY);
 });
 
 test("the idle check is repeated right before each removal", () => {
@@ -516,6 +522,17 @@ test("a compiled file with a secret-like name passes only beside its own source"
       blockingFiles("!! packages/api/dist/gen/secret.js", dir).length,
       1
     );
+    // Our builds write no such file, and only TypeScript is compiled.
+    writeFileSync(join(pkg, "src/gen/tokenList.js"), "");
+    const foreign = ["tokenSchema.cjs", "tokenSchema.mjs", "tokenList.js"];
+    for (const name of foreign) {
+      const path = join(pkg, "dist/gen", name);
+      writeFileSync(path, "");
+      const hit = `!! packages/api/dist/gen/${name}`;
+      assert.deepEqual(blockingFiles(line, dir), [hit]);
+      assert.deepEqual(blockingFiles(hit, dir), [hit]);
+      rmSync(path);
+    }
     for (const name of ["secret.js", "tokenSchema.json", ".env", "a.pem"])
       writeFileSync(join(pkg, "dist/gen", name), "");
     assert.deepEqual(blockingFiles(line, dir).sort(), [

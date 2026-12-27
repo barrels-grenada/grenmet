@@ -101,7 +101,9 @@ GMS Admin shows them at `/forecast-verification`. Nothing is public, and no resu
 names a forecaster. Provisional, pending GMS approval of the definitions above.
 
 The forecast is the evening outlook of the day before, the newest revision saved
-before midnight. A forecast day runs from 07:00 to 07:00.
+before midnight. A forecast day runs from 07:00 to 07:00. A forecast temperature outside
+-10 to 50 degrees counts as not given; publishing asks for one within it. The accepted
+reading of an hour counts until a correction of it is accepted.
 
 | Element | Forecast | Observation (`accepted` readings only) |
 | --- | --- | --- |

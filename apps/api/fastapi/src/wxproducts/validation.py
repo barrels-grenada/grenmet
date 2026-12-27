@@ -421,7 +421,8 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
             degrees = number(value)
             if math.isfinite(degrees) and not possible_temperature(degrees):
                 errors.append(
-                    f"{rule.label}: enter {TEMPERATURE_MIN_C} to {TEMPERATURE_MAX_C}"
+                    f"{rule.section}: {rule.label}: enter {TEMPERATURE_MIN_C} "
+                    f"to {TEMPERATURE_MAX_C}"
                 )
         if value and rule.type == "time" and not TIME_OF_DAY.fullmatch(value):
             errors.append(f"{rule.label}: enter a time as HH:MM")

@@ -83,8 +83,8 @@ def test_drafts_can_be_incomplete_but_not_invalid() -> None:
 def test_a_published_temperature_is_within_the_range(value: str, kept: bool) -> None:
     values = complete("evening") | {"day2Max": "", "day2Min": value}
     found = validation.validate(body("evening", values=values), now=NOW)
-    refused = "Minimum temperature (°C): enter -10 to 50"
-    assert any(refused in error for error in found) is not kept
+    refused = "Day 2: Minimum temperature (°C): enter -10 to 50"
+    assert (refused in found) is not kept
     draft = body("evening", action="draft", values={"day2Min": value})
     assert validation.validate(draft, now=NOW) == []
 

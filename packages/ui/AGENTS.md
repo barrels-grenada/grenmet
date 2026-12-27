@@ -47,6 +47,8 @@ Every catalogue entry also carries `audiences` (a non-empty set of `personal`, `
 
 ## Shared header (ADR-0087, #3970)
 
+`lib/staging-address` is the one rule for links from one Barrels site to another: a test copy (a Cloudflare Pages branch other than `main`, or an app on `staging.barrels.gd`) links to the staging copy of the other app (a client's own site included), never to the live one. Static sites apply it to the finished build, server apps with `sameEnvironment`. The homepage also treats a build with no branch name (a pull request preview, a local build) as a test copy. It has no imports, because build scripts load it in Node.
+
 `components/shared-header` (`SharedHeader`) is the one account-style header: logo and wordmark, `apps` (the `AppLauncher`), then `account` (the avatar menu) or a Sign in link from `signInHref`. `brand` follows the naming rule in `lib/shared-header` (`headerBrandText`): `barrels` and `account` say "Barrels", an `app` shows its own name with "from Barrels", never "Barrels X". Static sites (barrels.gd) cannot render React, so `renderSharedHeaderHtml` in the same import-free file draws the signed-out header as HTML with a native `<details>` grid; keep the two in step. Tokens only. Component tests run in `apps/web/account/src/components/shared-header.test.tsx`.
 
 ## Search and AI discoverability

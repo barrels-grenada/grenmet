@@ -5,7 +5,9 @@
 // 2. deletes the pages and documents of the sections that are switched off, and
 //    the sitemap before the launch;
 // 3. fails when a page still links to something deleted, or was built with
-//    another launch setting than the headers.
+//    another launch setting than the headers;
+// 4. on a test copy, moves links to other Barrels sites (the airport website and
+//    its forms) to their staging copies.
 import {
   existsSync,
   readdirSync,
@@ -15,6 +17,10 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  isTestCopy,
+  withStagingAddresses,
+} from "../../../../packages/ui/src/lib/staging-address.ts";
 import { withCspReporting } from "../../../../scripts/ops/csp-report-headers.mjs";
 import { DEFAULT_SITE_URL, parseEnv } from "../src/env.ts";
 import { shownSections } from "../src/lib/sections.ts";
@@ -32,6 +38,17 @@ if (typeof import.meta.main !== "boolean") {
   throw new Error(
     `Requires Node.js 24.2 or later; found ${process.version}. Pages builds set NODE_VERSION=24.`
   );
+}
+
+const LINKING_FILE = /\.(?:html|js|txt)$/u;
+
+/** Moves every link to a live Barrels site to its staging copy. */
+function linkToStaging(out) {
+  for (const file of readdirSync(out, { recursive: true })) {
+    if (!LINKING_FILE.test(file)) continue;
+    const target = path.join(out, file);
+    writeFileSync(target, withStagingAddresses(readFileSync(target, "utf8")));
+  }
 }
 
 /** Finishes `<root>/out`. `settings` are the ones `next build` read. */
@@ -86,4 +103,7 @@ if (import.meta.main) {
       .href
   );
   finishExport(root, parseEnv(process.env), allNews.length);
+  if (isTestCopy(process.env.CF_PAGES_BRANCH)) {
+    linkToStaging(path.join(root, "out"));
+  }
 }

@@ -679,7 +679,9 @@ async def test_organiser_event_dates_are_bounded(
         },
     )
     assert far.status_code == 422
+    assert "no more than a year ahead" in far.text
     assert late.status_code == 422
+    assert "no more than 7 days after the event date" in late.text
 
 
 async def test_a_foreign_and_a_missing_ticket_or_pairing_answer_the_same_404(

@@ -40,7 +40,7 @@ export default async function MyReadAndSignPage({
   const path = `/${organisation.slug}/me/read-and-sign`;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

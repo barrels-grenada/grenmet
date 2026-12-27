@@ -38,9 +38,10 @@ export async function fetchHrPdf({
     {
       method: signedDocumentId ? "GET" : "POST",
       body: signedDocumentId ? undefined : payload,
-      headers: signedDocumentId
-        ? undefined
-        : { "Content-Type": "application/json", ...accountHeaders() },
+      headers: {
+        ...(signedDocumentId ? {} : { "Content-Type": "application/json" }),
+        ...accountHeaders(),
+      },
       credentials: "same-origin",
       cache: "no-store",
       signal,

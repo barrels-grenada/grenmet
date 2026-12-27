@@ -18,6 +18,8 @@ export type MyScreenGate =
   | { ready: false; page: ReactNode }
   | {
       ready: true;
+      /** The person this page is read for, for `OrganisationPage`. */
+      account: string;
       accessToken: string;
       organisation: HrMeOrganisationPublic;
       organisations: HrMeOrganisationPublic[];
@@ -65,6 +67,7 @@ export async function openMyScreen(
   }
   return {
     ready: true,
+    account: session.userId,
     accessToken: session.accessToken,
     organisation: access.organisation,
     organisations: access.organisations,

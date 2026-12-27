@@ -5,6 +5,12 @@ import { loadOrganisationGrades } from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { saveGradeAction } from "./actions";
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
@@ -170,6 +176,22 @@ describe("saveGradeAction", () => {
       form({ ...FIELDS, rank: "0", department: "dep-1" })
     );
     expect(state.status).toBe("error");
+    expect(saveGrade).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "0b0f3c52-6c1a-4c43-9a55-1d1f5a3c9f10",
+      "/gaa/setup/grades/0b0f3c52-6c1a-4c43-9a55-1d1f5a3c9f10",
+    ],
+    ["../../staff", "/gaa/setup/grades"],
+    ["", "/gaa/setup/grades"],
+  ])("leads back from a refused post of %j to %s", async (id, back) => {
+    const data = form(FIELDS);
+    data.set("page_account", "somebody-else");
+    await expect(saveGradeAction("gaa", id, IDLE, data)).rejects.toThrow(
+      `redirect /auth/not-done?${new URLSearchParams({ back })}`
+    );
     expect(saveGrade).not.toHaveBeenCalled();
   });
 });

@@ -2,21 +2,36 @@ import { WideContent } from "@barrelsgd/admin-kit/components/wide-content";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PageAccountProvider } from "@/components/account-form";
 
 const PAGE_CLASS = "mx-auto flex w-full max-w-3xl flex-col gap-8";
+
+interface PageProps {
+  /** The person this page was read for. A page with forms must say it: they name them. */
+  account?: string;
+  children: ReactNode;
+}
 
 /**
  * The page body every organisation page shares. The `main` landmark (and its
  * padding and skip-link target) belongs to the frame in `[orgSlug]/layout.tsx`:
  * the admin shell, or the plain frame.
  */
-export function OrganisationPage({ children }: { children: ReactNode }) {
-  return <div className={PAGE_CLASS}>{children}</div>;
+export function OrganisationPage({ account, children }: PageProps) {
+  return (
+    <PageAccountProvider account={account}>
+      <div className={PAGE_CLASS}>{children}</div>
+    </PageAccountProvider>
+  );
 }
 
 /** The same body for a page that holds a wide table. */
-export function WideOrganisationPage({ children }: { children: ReactNode }) {
-  return <WideContent className="flex flex-col gap-8">{children}</WideContent>;
+export function WideOrganisationPage({ account, children }: PageProps) {
+  return (
+    <PageAccountProvider account={account}>
+      <WideContent className="flex flex-col gap-8">{children}</WideContent>
+    </PageAccountProvider>
+  );
 }
 
 /** Back to the organisation picker. Wording depends on how many organisations the person has. */

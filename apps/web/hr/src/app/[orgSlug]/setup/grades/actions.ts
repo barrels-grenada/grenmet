@@ -7,6 +7,7 @@ import { saveGrade } from "@/lib/hr-setup-grades";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { loadOrganisationGrades } from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { isUuid } from "@/lib/page-query";
 import { requirePageSession } from "@/lib/page-session";
 import { parseGradeForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
@@ -67,10 +68,10 @@ export async function saveGradeAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const { refusal, session } = await requirePageSession(
-    `/${orgSlug}/setup/grades`,
-    data
-  );
+  const list = `/${orgSlug}/setup/grades`;
+  // The id comes from the browser: only a checked one goes into the way back.
+  const back = isUuid(gradeId) ? `${list}/${gradeId}` : list;
+  const { refusal, session } = await requirePageSession(back, data);
   if (refusal) {
     return { status: "error", message: refusal };
   }

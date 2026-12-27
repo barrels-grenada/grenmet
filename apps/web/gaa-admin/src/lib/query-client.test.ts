@@ -56,6 +56,25 @@ it("stays on a page that waits for its person to sign in again", async () => {
   expect(signOut).not.toHaveBeenCalled();
 });
 
+it("says once why a read of another account's page was refused, and asks once", async () => {
+  const read = vi.fn(() =>
+    Promise.reject({ data: { detail: "Not loaded: Ben" }, status: 412 })
+  );
+  await expect(
+    queryClient.fetchQuery({
+      queryFn: read,
+      queryKey: ["profile"],
+      retry: queryClient.getDefaultOptions().queries?.retry,
+    })
+  ).rejects.toMatchObject({ status: 412 });
+  expect(read).toHaveBeenCalledOnce();
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+    "Not loaded: Ben",
+    expect.objectContaining({ id: "other-account" })
+  );
+  expect(signOut).not.toHaveBeenCalled();
+});
+
 describe("a press without signal", () => {
   function setSignal(online: boolean) {
     vi.stubGlobal("navigator", { onLine: online });

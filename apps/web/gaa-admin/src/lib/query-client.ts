@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
+import { pageAccountReason } from "@/lib/page-account";
 import { waitsForItsAccount } from "@/lib/page-account-client";
 
 function getErrorDetail(error: unknown): string | null {
@@ -58,9 +59,16 @@ function handleAuthFailure(): void {
   signOut();
 }
 
+const OTHER_ACCOUNT_TOAST = "other-account";
+
 const queryCache = new QueryCache({
   onError: (error) => {
     if (isAuthFailure(error)) handleAuthFailure();
+    // Said here for every page; one toast also for many reads.
+    const reason = pageAccountReason(error);
+    if (reason) {
+      toast.error(reason, { duration: 15_000, id: OTHER_ACCOUNT_TOAST });
+    }
   },
 });
 
@@ -89,7 +97,8 @@ export const queryClient = new QueryClient({
       staleTime: 60 * 1000,
       refetchOnWindowFocus: false,
       retry: (failureCount, error) => {
-        if (isAuthFailure(error)) return false;
+        // Neither changes by asking again.
+        if (isAuthFailure(error) || pageAccountReason(error)) return false;
         return failureCount < 1;
       },
     },

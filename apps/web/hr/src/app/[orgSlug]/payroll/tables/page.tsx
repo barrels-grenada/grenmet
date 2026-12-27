@@ -118,7 +118,7 @@ export default async function PayTablesPage({
   );
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

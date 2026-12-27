@@ -77,7 +77,7 @@ export default async function PayRatesPage({
   );
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

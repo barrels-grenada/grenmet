@@ -252,12 +252,16 @@ it("loads the immutable signed PDF after submission without a click", async () =
   expect(request.mock.calls[0]?.[1]?.method).toBe("GET");
 });
 
-it("names the account of the tab when it asks for a preview", async () => {
+it.each([
+  ["a preview", null],
+  ["a signed document", "signed-1"],
+])("names the account of the tab when it asks for %s", async (_what, id) => {
   request.mockImplementation(() => Promise.resolve(pdfResponse()));
   nameAccountOfTab("account-ann");
   await fetchHrPdf({
     payload: "{}",
     previewPath: "/api/v1/hr/absentee-reports/preview-pdf",
+    signedDocumentId: id,
   });
   expect(request.mock.lastCall?.[1]?.headers).toMatchObject({
     "x-page-account": "account-ann",

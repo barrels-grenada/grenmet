@@ -95,7 +95,7 @@ export default async function SetupSnoozesPage({ params }: SnoozesProps) {
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

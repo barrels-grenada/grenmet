@@ -604,32 +604,51 @@ describe("API proxy route: the account a page was opened for", () => {
     expect(sent.get("x-page-account")).toBeNull();
   });
 
-  it("compares the account when a page asks for its person's own shifts", async () => {
-    const fetcher = benSignedIn();
-    const read = (account?: string) =>
-      GET(
-        request("/api/v1/hr/timesheets/prefill?period=2026-07", {
-          headers: account ? { "x-page-account": account } : {},
-        })
-      );
+  const read = (path: string, account?: string) =>
+    GET(
+      request(path, { headers: account ? { "x-page-account": account } : {} })
+    );
 
-    expect((await read(ANN)).status).toBe(412);
+  it.each([
+    "/api/v1/hr/profile/me",
+    "/api/v1/hr/signature/me",
+    "/api/v1/hr/timesheets/prefill?period=2026-07",
+    "/api/v1/hr/timesheets",
+    "/api/v1/hr/leave-requests",
+    "/api/v1/hr/employment/u1",
+    "/api/v1/%68r/profile/me",
+    "/api/v1/notifications/preferences",
+  ])("compares the account of a page that reads %s", async (path) => {
+    const fetcher = benSignedIn();
+
+    const refused = await read(path, ANN);
+    expect(refused.status).toBe(412);
+    expect(refused.headers.get("cache-control")).toBe("no-store");
+    expect(await refused.json()).toMatchObject({
+      code: "account_changed",
+      detail: expect.stringContaining("Not loaded: Ben Baptiste"),
+    });
     expect(fetcher).not.toHaveBeenCalled();
-    expect((await read(BEN)).status).toBe(200);
-    expect((await read()).status).toBe(200);
+    expect((await read(path, BEN)).status).toBe(200);
+    expect((await read(path)).status).toBe(200);
   });
 
-  it("lets reads and other calls go on", async () => {
+  it.each([
+    "/api/v1/auth/staff/me",
+    "/api/v1/auth/users/me",
+    "/api/v1/auth/access/me",
+    "/api/v1/notifications",
+    "/api/v1/notifications/unread-count",
+    "/api/v1/cap/alerts",
+    "/api/v1/eregister/observations",
+  ])("lets a page of another account go on reading %s", async (path) => {
     const fetcher = benSignedIn();
+    expect((await read(path, ANN)).status).toBe(200);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
 
-    const read = await GET(
-      request("/api/v1/eregister/observations", {
-        headers: { "x-page-account": ANN },
-      })
-    );
-    const other = await POST(write("/api/v1/example/items"));
-
-    expect([read.status, other.status]).toEqual([200, 200]);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+  it("lets a write elsewhere go on that names no account", async () => {
+    benSignedIn();
+    expect((await POST(write("/api/v1/example/items"))).status).toBe(200);
   });
 });

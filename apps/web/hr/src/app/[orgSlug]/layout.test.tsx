@@ -17,6 +17,7 @@ vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-access", () => ({ loadMyPermissionKeys: vi.fn() }));
 
 import { AccountForm } from "@/components/account-form";
+import { OrganisationPage } from "@/components/organisation-page";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { HR_DEFAULTS } from "@/lib/hr-theme-defaults";
@@ -85,9 +86,11 @@ describe("organisation layout (admin shell)", () => {
     const { container } = render(
       await OrganisationLayout({
         children: (
-          <AccountForm state={{ message: "", status: "idle" }}>
-            Form
-          </AccountForm>
+          <OrganisationPage account="22222222-2222-4222-8222-222222222222">
+            <AccountForm state={{ message: "", status: "idle" }}>
+              Form
+            </AccountForm>
+          </OrganisationPage>
         ),
         params: params("gaa"),
       })
@@ -102,9 +105,11 @@ describe("organisation layout (admin shell)", () => {
     const { container } = render(
       await OrganisationLayout({
         children: (
-          <AccountForm state={{ message: "", status: "idle" }}>
-            Form
-          </AccountForm>
+          <OrganisationPage account="22222222-2222-4222-8222-222222222222">
+            <AccountForm state={{ message: "", status: "idle" }}>
+              Form
+            </AccountForm>
+          </OrganisationPage>
         ),
         params: params("gaa"),
       })

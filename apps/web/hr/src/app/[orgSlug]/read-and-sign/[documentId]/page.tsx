@@ -76,7 +76,7 @@ export default async function DocumentPage({
 
   if (!load.ok) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         <MyScreenHeader
           count={organisations.length}
           organisationName={organisation.name}
@@ -101,7 +101,7 @@ export default async function DocumentPage({
   // A new version can come out between the two reads: show the one the names are of.
   const document = readers?.ok ? readers.value.document : load.value;
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { useActionState } from "react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ import { pageAccountRefusal } from "@/lib/page-account";
 
 const OTHER_RE = /Ben Example is signed in now/u;
 const RELOAD_RE = /reload the page/u;
+const OWN_ACCOUNT_RE = / account=\{(?:gate\.account|session\.userId)\}/u;
 const FORM_RE = /<form\b(?:=>|[^>])*>/gu;
 
 interface State {
@@ -41,11 +43,26 @@ function Note({ answer }: { answer: (data: FormData) => State }) {
   );
 }
 
-function page(account: string, answer: (data: FormData) => State) {
+/** A page read for `account`, in a layout read for the same person or for `layout`. */
+function page(
+  account: string | undefined,
+  answer: (data: FormData) => State,
+  layout = account ?? "ana"
+) {
   return (
-    <kit.PageAccountProvider account={account}>
-      <Note answer={answer} />
-    </kit.PageAccountProvider>
+    <Frame layout={layout}>
+      <kit.PageAccountProvider account={account}>
+        <Note answer={answer} />
+      </kit.PageAccountProvider>
+    </Frame>
+  );
+}
+
+function Frame({ children, layout }: { children: ReactNode; layout: string }) {
+  return (
+    <kit.LayoutAccountProvider account={layout}>
+      {children}
+    </kit.LayoutAccountProvider>
   );
 }
 
@@ -63,17 +80,43 @@ describe("AccountForm", () => {
     );
   });
 
-  it("names nobody while the layout shows another person than the one who opened the tab", async () => {
+  const named = (answer: { mock: { calls: [FormData][] } }) =>
+    answer.mock.calls.map(([data]) => data.get("page_account"));
+
+  it.each([
+    ["the page", page.bind(null, "ben"), "ana"],
+    ["the layout", page.bind(null, "ana"), "ben"],
+    ["both", page.bind(null, "ben"), "ben"],
+  ])(
+    "names nobody once %s was read for another person, until a reload",
+    async (_what, other, layout) => {
+      const answer = vi.fn((_data: FormData) => IDLE);
+      const { rerender } = render(page("ana", answer));
+      await send("one");
+      rerender(other(answer, layout));
+      await send("two");
+      // The first person is back, on a page and in a layout of their own.
+      rerender(page("ana", answer));
+      await send("three");
+      expect(named(answer)).toEqual(["ana", "", ""]);
+    }
+  );
+
+  it("keeps to it on the next page that is opened", async () => {
     const answer = vi.fn((_data: FormData) => IDLE);
-    const { rerender, unmount } = render(page("ana", answer));
-    rerender(page("ben", answer));
-    await send("one");
+    const { unmount } = render(page("ana", answer));
     unmount();
-    render(page("ben", answer)).rerender(page("ana", answer));
-    await send("two");
-    expect(answer.mock.calls.map(([data]) => data.get("page_account"))).toEqual(
-      ["", "ana"]
-    );
+    render(page("ben", answer, "ana")).unmount();
+    render(page("ana", answer));
+    await send("one");
+    expect(named(answer)).toEqual([""]);
+  });
+
+  it("names nobody on a page that does not say whom it was read for", async () => {
+    const answer = vi.fn((_data: FormData) => IDLE);
+    render(page(undefined, answer));
+    await send("one");
+    expect(named(answer)).toEqual([""]);
   });
 
   it.each([
@@ -133,4 +176,55 @@ describe("forms with a server action", () => {
       .map((file) => path.basename(file));
     expect(plain.sort()).toEqual(SIGN_OUT);
   });
+});
+
+describe("pages with a form", () => {
+  const src = path.resolve(import.meta.dirname, "..");
+  const IMPORT_RE = /(?:from|import)\s*\(?\s*"([^"]+)"/gu;
+  const BODY_RE = /<(?:Wide)?OrganisationPage\b[^>]*>/gu;
+
+  function resolve(from: string, name: string): string | undefined {
+    if (!(name.startsWith("@/") || name.startsWith("."))) return;
+    const base = name.startsWith("@/")
+      ? path.join(src, name.slice(2))
+      : path.resolve(path.dirname(from), name);
+    return [`${base}.tsx`, `${base}.ts`, path.join(base, "index.tsx")].find(
+      (file) => existsSync(file)
+    );
+  }
+
+  /** Whether a file, or one that it imports, draws a form with a server action. */
+  function drawsForm(file: string, seen = new Set<string>()): boolean {
+    if (seen.has(file)) return false;
+    seen.add(file);
+    const code = readFileSync(file, "utf8");
+    if (code.includes("<AccountForm")) return true;
+    return [...code.matchAll(IMPORT_RE)].some(([, name = ""]) => {
+      const next = resolve(file, name);
+      return next !== undefined && drawsForm(next, seen);
+    });
+  }
+
+  const pages = readdirSync(path.join(src, "app"), {
+    recursive: true,
+    encoding: "utf8",
+  })
+    .filter((file) => path.basename(file) === "page.tsx")
+    .map((file) => path.join(src, "app", file))
+    .filter((file) => drawsForm(file));
+
+  it("are found", () => {
+    expect(pages.length).toBeGreaterThan(30);
+  });
+
+  it.each(pages.map((file) => path.relative(src, file)))(
+    "%s says whom it was read for",
+    (file) => {
+      const bodies = readFileSync(path.join(src, file), "utf8").match(BODY_RE);
+      expect(bodies).not.toBeNull();
+      for (const body of bodies ?? []) {
+        expect(body).toMatch(OWN_ACCOUNT_RE);
+      }
+    }
+  );
 });

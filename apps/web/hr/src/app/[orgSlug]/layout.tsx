@@ -7,7 +7,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { headers } from "next/headers";
-import { PageAccountProvider } from "@/components/account-form";
+import { LayoutAccountProvider } from "@/components/account-form";
 import { HrShell } from "@/components/hr-shell";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { hrNavigation } from "@/lib/hr-navigation";
@@ -72,18 +72,17 @@ export default async function OrganisationLayout({
         orgSlug={access.organisation.slug}
         user={{ email: session.email, name: session.name ?? session.email }}
       >
-        <PageAccountProvider account={session.userId}>
+        <LayoutAccountProvider account={session.userId}>
           {children}
-        </PageAccountProvider>
+        </LayoutAccountProvider>
       </HrShell>
     );
   } else {
-    // Next can keep this frame around a later page of the organisation: its forms
-    // name the person as well.
+    // Next can keep this frame around a later page of the organisation, with forms.
     const page = session ? (
-      <PageAccountProvider account={session.userId}>
+      <LayoutAccountProvider account={session.userId}>
         {children}
-      </PageAccountProvider>
+      </LayoutAccountProvider>
     ) : (
       children
     );

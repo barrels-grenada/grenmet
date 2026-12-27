@@ -60,8 +60,12 @@ ownership").
   that shows a fallback calls `reportError` from `src/lib/report-error.ts`.
 - No personal data in Sentry: pages never pass names or emails to it.
 - Every form whose Server Action changes something names the account that its page was opened
-  for (hidden field `page_account`, `components/account-form.tsx`, account from
-  `[orgSlug]/layout.tsx`; works with scripts off). The action starts with
+  for (hidden field `page_account`, `components/account-form.tsx`; works with scripts
+  off). `[orgSlug]/layout.tsx` and the page each say whom they were read for
+  (`OrganisationPage account={…}`, from the page's own session), because Next keeps the
+  layout after a link. The form names a person only when both are the one who opened the
+  tab; after anybody else was shown it names nobody until the page is loaded again. A test
+  finds every page with a form. The action starts with
   `requirePageSession` (`lib/page-session.ts`), which compares it with the
   session whose token the change would use. Another account, or none, is refused
   before any request: the message names who is signed in and what was typed stays

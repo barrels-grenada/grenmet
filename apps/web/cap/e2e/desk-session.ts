@@ -46,21 +46,15 @@ export function forecasterContext(
 
 /**
  * What the desk's own page sends with a change, for a change that a journey makes
- * itself: the origin and the account that the page was opened for.
+ * itself: the origin and the account that is signed in.
  */
 export async function deskWriteHeaders(
   context: BrowserContext
 ): Promise<Record<string, string>> {
-  const page = await context.newPage();
-  try {
-    await page.goto("/desk");
-    const account = await page
-      .locator("[data-account]")
-      .getAttribute("data-account");
-    return { origin: CAP_ORIGIN, "x-page-account": account ?? "" };
-  } finally {
-    await page.close();
-  }
+  const response = await context.request.get("/desk/api/account");
+  const { id } = (await response.json()) as { id: string | null };
+  if (!id) throw new Error("Nobody is signed in to the desk.");
+  return { origin: CAP_ORIGIN, "x-page-account": id };
 }
 
 async function contextFor(

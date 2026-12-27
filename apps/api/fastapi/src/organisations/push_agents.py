@@ -8,6 +8,8 @@ licence: ideas only, no code copied).
 - **Pairing code:** ``bpc_<random>``, made by a platform administrator for one
   organisation, shown once, stored as SHA-256. Short-lived (default one hour, at
   most 48 hours) and single-use. Exchange and cancellation lock the same row.
+  With a purpose the code starts with ``bpcs_``, so a release from before purposes
+  refuses it as unknown instead of spending it on a device without its binding.
   Only the issuer can set the device's purpose and binding.
 - **Device token:** ``bdt_<8 hex prefix>_<32 random bytes, urlsafe>``, returned once
   by the exchange, stored as SHA-256 (the ADR-0029 key shape). It expires after a
@@ -60,6 +62,7 @@ from .schemas import PushAgentHeartbeatRequest
 logger = logging.getLogger(__name__)
 
 CODE_PREFIX = "bpc_"
+PURPOSE_CODE_PREFIX = "bpcs_"
 TOKEN_PREFIX = "bdt_"
 TOKEN_PREFIX_LENGTH = 8
 MAX_SECRET_LENGTH = 128
@@ -78,10 +81,11 @@ def require_enabled() -> None:
 
 
 def looks_like_code(value: str) -> bool:
+    prefix, separator, secret = value.partition("_")
     return (
-        value.startswith(CODE_PREFIX)
+        prefix + separator in (CODE_PREFIX, PURPOSE_CODE_PREFIX)
         and len(value) <= MAX_SECRET_LENGTH
-        and len(value) > len(CODE_PREFIX)
+        and bool(secret)
     )
 
 
@@ -123,7 +127,8 @@ async def create_pairing_code(
     if organisation.status != OrganisationStatus.ACTIVE.value:
         raise OrganisationSuspendedError()
     audit_service.set_actor(session, actor.id)
-    code = f"{CODE_PREFIX}{secrets.token_urlsafe(24)}"
+    prefix = CODE_PREFIX if purpose is None else PURPOSE_CODE_PREFIX
+    code = f"{prefix}{secrets.token_urlsafe(24)}"
     row = PushAgentPairingCode(
         id=new_push_agent_pairing_code_id(),
         organisation_id=organisation_id,

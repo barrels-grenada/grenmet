@@ -26,6 +26,7 @@ from .transitions import RegisterState
 
 ObservationKind = Literal["SYNOP", "METAR", "SPECI"]
 MAX_STATION_READINGS = 500
+_ZONE_AT_END = re.compile(r"(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])\Z")
 
 
 class StationReading(BaseModel):
@@ -44,6 +45,9 @@ class StationReading(BaseModel):
             # Python drops what follows, so two readings would become one.
             if re.search(r"[.,]\d{7}", value):
                 raise ValueError("At most six decimals of a second")
+            # Python turns -03:60 into -04:00, and the wrong time would keep the key.
+            if _ZONE_AT_END.search(value) is None:
+                raise ValueError("Expected Z or an offset such as -04:00 at the end")
             value = datetime.fromisoformat(value)
         if not isinstance(value, datetime) or value.tzinfo is None:
             raise ValueError("Expected a timestamp with a time zone")

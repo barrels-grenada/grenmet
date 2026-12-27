@@ -177,7 +177,16 @@ async def test_an_expired_code_is_refused(
 
 
 @pytest.mark.parametrize(
-    "code", ["bpc_not-a-real-code", "nonsense", "bpc_", "bpc_" + "x" * 200]
+    "code",
+    [
+        "bpc_not-a-real-code",
+        "bpcs_not-a-real-code",
+        "nonsense",
+        "bpc_",
+        "bpcs_",
+        "bpcx_unknown-kind",
+        "bpc_" + "x" * 200,
+    ],
 )
 async def test_an_unknown_or_malformed_code_is_401(
     async_client: httpx.AsyncClient, db_async: AsyncSession, code: str
@@ -185,6 +194,27 @@ async def test_an_unknown_or_malformed_code_is_401(
     await _setup(db_async)
     response = await async_client.post(PAIR, json={"code": code[:128]})
     assert response.status_code == 401
+
+
+async def test_an_older_release_refuses_a_code_with_a_purpose_without_spending_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    def older_looks_like_code(value: str) -> bool:
+        return value.startswith("bpc_") and 4 < len(value) <= 128
+
+    headers, org = await _setup(db_async)
+    plain = (await _code(async_client, headers, org))["code"]
+    bound = (
+        await _code(
+            async_client, headers, org, purpose="station_readings", binding_id="AWS-1"
+        )
+    )["code"]
+    assert older_looks_like_code(plain)
+    assert not older_looks_like_code(bound)
+    # After the step forward again it still works, with its station.
+    paired = await _pair(async_client, bound)
+    assert paired.status_code == 201
+    assert paired.json()["binding_id"] == "AWS-1"
 
 
 async def test_code_lifetime_is_bounded(

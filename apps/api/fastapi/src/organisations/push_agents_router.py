@@ -15,9 +15,7 @@ from typing import Annotated, Any
 
 import asyncpg
 from fastapi import APIRouter, Depends, Path, Query, Request, Security, status
-from fastapi.concurrency import run_in_threadpool
 from fastapi.security import APIKeyHeader
-from limits import parse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,7 +35,7 @@ from src.openapi_responses import (
     ResponseMap,
 )
 from src.pagination import PaginationDep
-from src.rate_limit import limiter, visitor_address
+from src.rate_limit import hit_within, limiter, visitor_address
 from src.utils.query_types import SqlText
 
 from . import push_agents
@@ -68,11 +66,11 @@ PAIR_LIMIT = "10/minute"
 #: address bucket, counted before the token is looked up, so bad tokens are capped
 #: too; a heartbeat is due every five minutes per device, so this leaves room for
 #: many devices and their retries.
-ADDRESS_LIMIT = parse("120/minute")
+ADDRESS_LIMIT = "120/minute"
 #: Per device, counted after the token is accepted, keyed on the device id.
-DEVICE_LIMIT = parse("6/minute")
+DEVICE_LIMIT = "6/minute"
 # Six full batches and up to nineteen attempts to isolate one bad reading.
-UPLOAD_LIMIT = parse("30/minute")
+UPLOAD_LIMIT = "30/minute"
 
 PairingCodeIssuer = Annotated[
     User,
@@ -134,18 +132,11 @@ def _token_from_header(authorization: str | None) -> str | None:
 
 async def _within_limit(request: Request, device_id: str | None) -> bool:
     """One hit on the per-address bucket (``device_id`` None) or the device's."""
-    if not limiter.enabled:
-        return True
     if device_id is None:
-        return await run_in_threadpool(
-            limiter.limiter.hit,
-            ADDRESS_LIMIT,
-            "push-agent-address",
-            visitor_address(request),
+        return await hit_within(
+            ADDRESS_LIMIT, "push-agent-address", visitor_address(request)
         )
-    return await run_in_threadpool(
-        limiter.limiter.hit, DEVICE_LIMIT, "push-agent-device", device_id
-    )
+    return await hit_within(DEVICE_LIMIT, "push-agent-device", device_id)
 
 
 DeviceHeader = Annotated[str | None, Security(_device_header)]
@@ -195,9 +186,7 @@ async def _upload_device(
         await end_transaction(session)
     except SQLAlchemyError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError:
         raise PushAgentUnavailableError() from None
-    if limiter.enabled and not await run_in_threadpool(
-        limiter.limiter.hit, UPLOAD_LIMIT, "push-agent-upload", agent.id
-    ):
+    if not await hit_within(UPLOAD_LIMIT, "push-agent-upload", agent.id):
         raise PushAgentRateLimitedError()
     return agent
 

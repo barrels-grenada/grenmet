@@ -309,6 +309,7 @@ async def test_one_bad_reading_refuses_the_whole_batch_and_can_be_isolated(
         _reading(observed_at=(now + timedelta(minutes=11)).isoformat()),
         _reading(observed_at=int(now.timestamp())),
         _reading(observed_at=f"{now:%Y-%m-%dT%H:%M:%S}.1234567Z"),
+        _reading(observed_at=f"{now - timedelta(hours=4):%Y-%m-%dT%H:%M:%S}-03:60"),
         _reading(tag=""),
         _reading(tag="A" * 17),
         _reading(tag="a-b"),
@@ -410,6 +411,25 @@ async def test_device_can_split_a_backlog_before_rate_limit_with_retry_after(
     limited = await upload(row)
     assert limited.status_code == 429
     assert int(limited.headers["Retry-After"]) > 0
+
+
+async def test_uploads_and_heartbeats_go_on_when_the_counter_is_unreachable(
+    upload,
+    device,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    patch_limiter_hit: Callable[..., None],
+) -> None:
+    def unreachable(*_args: object, **_kwargs: object) -> bool:
+        raise ConnectionError("counter is down")
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    patch_limiter_hit(unreachable)
+    _receipt(await upload(_reading()), 1, 0, 0)
+    beat = await async_client.post(
+        agents.HEARTBEAT, headers=agents._bearer(device["device_token"]), json={}
+    )
+    assert beat.status_code == 200
 
 
 def test_schema_documents_the_device_and_batch_and_allows_write_fuzz() -> None:

@@ -1427,7 +1427,8 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   - `POST /organisations/admin/push-agents/pairing-codes` needs
     `organisations.push_agents.pair` and fresh step-up. It shows a single-use
     `bpc_…` code once (one hour by default, at most 48 hours). Include both
-    `purpose` (`station_readings`) and `binding_id` (station id) or neither.
+    `purpose` (`station_readings`) and `binding_id` (station id) or neither. A code
+    with a purpose starts with `bpcs_`: a release from before purposes refuses it.
     A station id is a letter or digit followed by up to 63 letters, digits, `.`,
     `_` or `-`; anything else gives 422.
   - `GET /organisations/admin/push-agents/pairing-codes` needs `.read`. It lists
@@ -2993,9 +2994,10 @@ readings are kept apart. Send 1 to 500 readings in at most 256 KiB of JSON.
 {"readings":[{"observed_at":"2026-12-23T09:00:00Z","tag":"TEMP_1","value":"007.50","status":["OK"],"raw":"TEMP_1 007.50"}]}
 ```
 
-All fields are required. Extra fields are refused. Use a timestamp with a zone
-from 90 days before receipt through 10 minutes ahead and at most six decimals of a
-second. Tags contain 1 to 16
+All fields are required. Extra fields are refused. Use a timestamp from 90 days
+before receipt through 10 minutes ahead, with at most six decimals of a second and
+`Z` or an offset such as `-04:00` at the end (hours to 23, minutes to 59). The
+generated client's own check accepts only `Z`. Tags contain 1 to 16
 uppercase ASCII letters, digits or underscores. Send value and raw line as
 text (up to 256 and 2048 characters respectively) and status as an ordered
 list of at most 32 strings of up to 64 characters, possibly empty. Text cannot

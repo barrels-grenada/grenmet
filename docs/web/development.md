@@ -58,6 +58,7 @@ The token and key are the owner's; never commit them or put them in an env file.
 | commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
 | ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; deployed on Cloudflare Workers, no public address yet |
 | games | `pnpm --filter @barrelsgd/web-games dev` (no root script) | 3045 | No | Static export; Barrels Bingo |
+| gaa | `pnpm dev:web:gaa` | 3060 | No | Static GAA corporate site |
 
 The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static
 `apps/web/barrels` homepage have their own commands; see each folder's `AGENTS.md`.
@@ -90,7 +91,7 @@ variables only through the app's typed `src/env.ts`. The full reference is
   fallback, never `!`. Tests that need the first item can use `nth()` from
   `apps/web/gaa-admin/src/test/nth.ts`. See `docs/adr/0019-workspace-toolchain-baseline.md`.
 - **Sentry** is wired through `instrumentation.ts` / `instrumentation-client.ts`
-  in every Next.js app except the static `babydoll` and `commit` sites. Do not remove these files.
+  in every Next.js app except the static `babydoll`, `commit` and `gaa` sites. Do not remove these files.
   In auth the browser SDK loads after the page is usable (#2718): browser code
   calls `captureClientException` from `src/lib/client-error-monitor.ts` (built
   on `@barrelsgd/ui/lib/deferred-error-monitor`), never `@sentry/nextjs`, and

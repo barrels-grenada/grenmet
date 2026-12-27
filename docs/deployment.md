@@ -838,8 +838,10 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
 
-Bus and Games (`barrels-games`) are in `packages/ui/src/lib/service-catalogue.json`, so the probe
-runner watches them. `scripts/pwa/hosts.test.mjs` does not cover Bus yet.
+Bus and Games (`barrels-games`) are in `packages/ui/src/lib/service-catalogue.json`. The probes
+watch them only after `scripts/monitoring/install.sh` has run with this catalogue (a deploy runs it
+only when `MONITORING_DEPLOY_ENABLED` is `true`). Until a result for both is seen, treat them as
+not watched. `scripts/pwa/hosts.test.mjs` does not cover Bus yet.
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`

@@ -150,7 +150,7 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
        "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/rulesets/phases/http_request_dynamic_redirect/entrypoint"
      python3 scripts/production/cloudflare-redirect-rules.py --live-file "$live"
      rule='select(.description == "Unbuilt and unknown hosts to the Barrels homepage") | .expression'
-     hosts() { grep -oE '[a-z0-9-]+(\.staging)?\.barrels\.gd' | sort -u; }
+     hosts() { grep -oE '"([a-z0-9-]+\.)*barrels\.gd"' | tr -d '"' | sort -u; }
      jq -er ".result.rules[] | $rule" "$live" | hosts > "$live.now"
      python3 scripts/production/cloudflare-redirect-rules.py --print | jq -er ".[] | $rule" | hosts > "$live.next"
      wc -l "$live.now" "$live.next"
@@ -161,10 +161,11 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      Both counts must be above zero; a zero means the rule was not found, so stop.
 
      The diff must print `> hr.barrels.gd` and `> ops.barrels.gd`. Any other line that starts with `>`
-     is a host that `--apply` would open too. Accept it only when that host is already set up: its
-     Cloudflare project or Worker exists, its domain is attached and active, and a staging host asks
-     for the Cloudflare Access sign-in when you are signed out. A production host also needs its own
-     approved go-live. If one is not set up, stop. A line that
+     is a host that `--apply` would open too. Accept it only when that host is already set up: the
+     Cloudflare project, Worker or droplet service behind it exists, its domain is attached and
+     active, and for a staging host a Cloudflare Access application covers its name. Read this in the
+     dashboard: until the rule lists the host, a browser only gets the redirect to the homepage. A
+     production host also needs its own approved go-live. If one is not set up, stop. A line that
      starts with `<` is a live host that the tag does not have, and `--apply` would send its
      visitors to the homepage.
      `v1.29.0` and older tags do not have `games.barrels.gd` or `bishop.staging.barrels.gd`, which

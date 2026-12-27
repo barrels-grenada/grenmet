@@ -1,10 +1,11 @@
 """Inspection change history, under the organisation's history subject.
 
-A person's reference and name and free text about a fault are masked for readers
-without ``audit.view_sensitive``: on an inspection of a person's work that text is
-about the person. The typed signature is left out: ``finished_by`` says who signed, and
-the name goes with a deleted account. Who has a work order is in the history of that
-order. Answers are not tracked: they are append-only.
+A person's reference and name, the place and position, and free text about a fault are
+masked for readers without ``audit.view_sensitive``: on an inspection of a person's work
+that text is about the person, and a desk or room can point to them. The typed signature
+is left out: ``finished_by`` says who signed, and the name goes with a deleted account.
+Who has a work order is in the history of that order. Answers are not tracked: they are
+append-only.
 """
 
 from src.audit import registry
@@ -12,6 +13,7 @@ from src.audit import registry
 from .models import Correction, Finding, Inspection, Plan, Template, TemplateVersion
 
 SUBJECT = "platform_organisation"
+_PLACE = ("location", "latitude", "longitude")
 _FAULT_TEXT = (
     "title",
     "description",
@@ -44,7 +46,7 @@ def register() -> None:
         entity_id_attr="organisation_id",
         label="Inspection finding",
         exclude=("work_order_assigned_to", "work_order_team"),
-        sensitive=_FAULT_TEXT,
+        sensitive=(*_FAULT_TEXT, *_PLACE),
     )
     registry.track(
         Inspection,
@@ -52,6 +54,6 @@ def register() -> None:
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
         exclude=("signature_name",),
-        sensitive=("subject_reference", "subject_name"),
+        sensitive=("subject_reference", "subject_name", *_PLACE),
         label="Inspection",
     )

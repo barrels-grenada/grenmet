@@ -10,7 +10,7 @@ export interface StandingData {
     people: { name?: string | null; user_id: string }[];
   }[];
   reportsOpen?: number | null;
-  reportsWritten?: number;
+  reportsWritten?: number | null;
 }
 
 /** Who stands where and which rounds were walked: at a handover, or just before it. */
@@ -53,9 +53,9 @@ export function Standing({ data }: Readonly<{ data: StandingData }>) {
       </div>
       {typeof reportsOpen === "number" ? (
         <p>
-          {reportsWritten === undefined
-            ? ""
-            : `${count(reportsWritten, "security report")} written in this shift. `}
+          {typeof reportsWritten === "number"
+            ? `${count(reportsWritten, "security report")} written in this shift. `
+            : ""}
           {count(reportsOpen, "security report")} open at this airport.
         </p>
       ) : null}

@@ -3,6 +3,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
+from src.audit import registry
 from src.audit.models import AuditEntry
 from src.auth.account_deletion import AccountDeletion
 from src.guarding.account_deletion import on_account_deleted
@@ -80,6 +81,9 @@ async def test_the_history_keeps_no_words_and_only_a_manager_reads_it(
     kept = " ".join(str(vars(row)) for row in rows)
     assert "rivate" not in kept
     assert "unattended_item" not in kept
+    masked = registry.sensitive_fields("guarding_duty")
+    assert {"officer_id", "post_id"} <= masked
+    assert "airport" in registry.sensitive_fields("guarding_report")
     assert await _may_read(w.db, w.manager, w.org)
     for person in (w.owner, w.supervisor, w.plain):
         assert not await _may_read(w.db, person, w.org)

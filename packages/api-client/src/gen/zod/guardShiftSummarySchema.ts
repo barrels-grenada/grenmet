@@ -23,10 +23,12 @@ export const guardShiftSummarySchema = z.object({
   patrols: z.array(guardSummaryPatrolSchema),
   /**
    * Reports Written
+   * Null for a person who may not read all reports.
    */
-  reports_written: z.int(),
+  reports_written: z.union([z.int(), z.null().nullable()]),
   /**
    * Reports Open
+   * Null for a person who may not read all reports.
    */
-  reports_open: z.int(),
+  reports_open: z.union([z.int(), z.null().nullable()]),
 });

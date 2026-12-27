@@ -13,6 +13,12 @@ import type { GuardSummaryPost } from "./GuardSummaryPost.js";
 export type GuardShiftSummary = {
   posts: GuardSummaryPost[];
   patrols: GuardSummaryPatrol[];
-  reports_written: number;
-  reports_open: number;
+  /**
+   * @description Null for a person who may not read all reports.
+   */
+  reports_written: number | null;
+  /**
+   * @description Null for a person who may not read all reports.
+   */
+  reports_open: number | null;
 };

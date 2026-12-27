@@ -183440,12 +183440,28 @@
             "title": "Patrols"
           },
           "reports_written": {
-            "type": "integer",
-            "title": "Reports Written"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reports Written",
+            "description": "Null for a person who may not read all reports."
           },
           "reports_open": {
-            "type": "integer",
-            "title": "Reports Open"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reports Open",
+            "description": "Null for a person who may not read all reports."
           }
         },
         "type": "object",

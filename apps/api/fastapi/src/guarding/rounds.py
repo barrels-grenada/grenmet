@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
@@ -125,6 +126,7 @@ async def _running(session: AsyncSession, org: OrgContext) -> Round | None:
 async def start(
     session: AsyncSession, org: OrgContext, patrol_id: uuid.UUID
 ) -> uuid.UUID:
+    await grants.refuse_deleted_account(session, org.user.id)
     patrol = await setup.find(session, Patrol, org.organisation_id, patrol_id)
     (await places.mine(session, org)).need(patrol.airport, "Patrol")
     running = await _running(session, org)

@@ -9,8 +9,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, select, true, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import ColumnElement, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -21,7 +20,7 @@ from src.utils.datetime import utc_now
 from . import people
 from . import schemas as s
 from .exceptions import GuardingConflictError, GuardingNotFoundError
-from .models import Duty, Post, Workplace
+from .models import Duty, Post, Round, Workplace
 
 #: Holds for every airport of the organisation: the security manager's key.
 EVERYWHERE = "guarding.setup.read"
@@ -116,13 +115,50 @@ async def staff(
     ]
 
 
+async def _end_work(
+    session: AsyncSession, org: OrgContext, user_id: uuid.UUID, gone: set[str]
+) -> None:
+    now = utc_now()
+    for duty in await session.scalars(
+        select(Duty)
+        .join(Post, Post.id == Duty.post_id)
+        .where(
+            Duty.organisation_id == org.organisation_id,
+            Duty.officer_id == user_id,
+            Duty.ended_at.is_(None),
+            Post.airport.in_(gone),
+        )
+        .with_for_update(of=Duty)
+        .execution_options(populate_existing=True)
+    ):
+        duty.ended_at = now
+        duty.ended_by = org.user.id
+    for walk in await session.scalars(
+        select(Round)
+        .where(
+            Round.organisation_id == org.organisation_id,
+            Round.officer_id == user_id,
+            Round.finished_at.is_(None),
+            Round.airport.in_(gone),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ):
+        walk.finished_at = now
+        walk.stopped_reason = "This person no longer works at this airport."
+    await session.flush()
+
+
 async def choose(
     session: AsyncSession,
     org: OrgContext,
     user_id: uuid.UUID,
     payload: s.GuardAirportsUpdate,
 ) -> s.GuardStaffAirports:
-    """Set where a person works. They leave a post at an airport that is taken away."""
+    """Set where a person works. A post or round at an airport that is
+    taken away ends."""
+    # One change of a person at a time, and none after their account is deleted.
+    await grants.refuse_deleted_account(session, user_id)
     if user_id not in await _holders(
         session, org.organisation_id, "guarding.board.read"
     ):
@@ -135,7 +171,6 @@ async def choose(
                 Workplace.organisation_id == org.organisation_id,
                 Workplace.user_id == user_id,
             )
-            .with_for_update()
             .execution_options(populate_existing=True)
         )
     }
@@ -157,25 +192,9 @@ async def choose(
             )
             for airport in sorted(wanted - set(rows))
         )
-        try:
-            async with session.begin_nested():
-                await session.flush()
-        except IntegrityError as error:
-            raise GuardingConflictError(
-                "Somebody changed this a moment ago. Read it again first."
-            ) from error
+        await session.flush()
         if gone:
-            await session.execute(
-                update(Duty)
-                .where(
-                    Duty.organisation_id == org.organisation_id,
-                    Duty.officer_id == user_id,
-                    Duty.ended_at.is_(None),
-                    Duty.post_id.in_(select(Post.id).where(Post.airport.in_(gone))),
-                )
-                .values(ended_at=utc_now(), ended_by=org.user.id)
-                .execution_options(synchronize_session=False)
-            )
+            await _end_work(session, org, user_id, gone)
     [person] = await people.sorted_by_name(session, [user_id])
     return s.GuardStaffAirports(
         **person.model_dump(),

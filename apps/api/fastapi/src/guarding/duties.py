@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError, AuthorizationError
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.utils.datetime import utc_now
 
@@ -54,14 +55,17 @@ async def place(
 ) -> Duty:
     """Put a person at a post. The post they were at, and the person they relieve, end
     at the same moment, so no minute is counted twice or lost."""
+    officer = org.user.id
+    if isinstance(payload, s.GuardDutyAssign):
+        officer = payload.officer_id
+    # An account that is being deleted takes no post afterwards.
+    await grants.refuse_deleted_account(session, officer)
     # The lock keeps two people from relieving the same person at once.
     post = await setup.find(
         session, Post, org.organisation_id, payload.post_id, lock=True
     )
     (await places.mine(session, org)).need(post.airport, "Post")
-    officer = org.user.id
     if isinstance(payload, s.GuardDutyAssign):
-        officer = payload.officer_id
         guards = await places.guards(session, org.organisation_id, post.airport)
         if officer not in {guard.user_id for guard in guards}:
             raise AppValidationError(

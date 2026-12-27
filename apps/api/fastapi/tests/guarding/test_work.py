@@ -163,6 +163,24 @@ async def test_a_report_is_not_about_the_future(w: World) -> None:
     await w.call("/reports", body, by=w.officer, code=422)
 
 
+async def test_signs_that_nobody_sees_are_no_reason(w: World) -> None:
+    report = await w.call("/reports", REPORT, by=w.supervisor, code=201)
+    body = {"outcome": "Ended", "alone_reason": "\u200b\u2060"}
+    await w.call(f"/reports/{report['id']}/close", body, by=w.supervisor, code=422)
+
+
+async def test_an_officer_reads_a_handover_without_the_number_of_reports(
+    w: World,
+) -> None:
+    await w.call("/reports", REPORT, by=w.other, code=201)
+    shift = await w.call("/shifts/start", {"airport": HERE}, by=w.supervisor, code=201)
+    path = f"/shifts/{shift['id']}"
+    await w.call(f"{path}/handover", {}, by=w.supervisor)
+    for person, known in ((w.officer, None), (w.supervisor, 1)):
+        summary = (await w.call(path, by=person))["summary"]
+        assert summary["reports_open"] == known
+
+
 async def test_the_writer_closes_only_with_a_reason(w: World) -> None:
     made = await w.call("/reports", REPORT, by=w.supervisor, code=201)
     path = f"/reports/{made['id']}"
@@ -222,7 +240,7 @@ async def test_a_handover_keeps_how_things_stood(w: World) -> None:
     # Later work does not change it, and the next shift starts without an acceptance.
     await w.take(empty, w.other)
     await w.call("/shifts/start", start, by=w.second, code=201)
-    assert (await w.call(path, by=w.officer))["summary"] == summary
+    assert (await w.call(path, by=w.supervisor))["summary"] == summary
     board = await w.board()
     assert board["handover"]["id"] == shift["id"]
     assert board["handover"]["accepted_at"] is None

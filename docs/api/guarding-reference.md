@@ -19,7 +19,14 @@ it (`PUT /setup/staff/{user_id}`, with the airports the page showed; 409 when th
 on). Every record of another airport answers 404. Without an airport there is no board
 (`no_airport`), but a report can still be written, about any airport. A person always reads
 the reports and rounds that are their own. Whoever holds `setup.read` works with every
-airport. The list alone gives nothing: the role is checked on every request.
+airport. The list alone gives nothing: the role is checked on every request. A person who
+gets a Security role back finds the airports that were chosen before.
+
+Known limits. A supervisor can place a person who also works at another airport, and that
+ends the post they had there: somebody stands at one post. Report numbers count for the whole
+organisation, so a gap shows that others wrote reports. A platform superuser can read the
+change history, as for every product: who changed what record, about whom and where, never
+what was written.
 
 ## Roles, routes and keys
 
@@ -71,7 +78,7 @@ caller's keys, and an empty list to a member without a role.
 
 ## Records and people
 
-The change history leaves out every name of a place, text, reason and kind of report. A
+Officers read a handover without the number of reports. The change history leaves out every name of a place, text, reason and kind of report. A
 deleted account ends its open post and round and leaves the list of airports; the records keep its id, which then names
 nobody. The personal data download says that these records belong to the organisation.
 

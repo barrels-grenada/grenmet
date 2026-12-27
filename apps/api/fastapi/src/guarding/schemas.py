@@ -5,11 +5,19 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from src.models import BaseModel, UtcDateTime
 from src.pagination import PaginatedResponse
-from src.utils.text import refuse_nul
+from src.utils.text import clean_reason
 
 from .models import GuardPointResult, GuardReportKind
 
-NoNul = AfterValidator(refuse_nul)
+
+def _say_something(value: str) -> str:
+    """Kept as typed, but signs that nobody sees are no text. NUL is refused."""
+    if not (clean_reason(value) or "").strip():
+        raise ValueError("Write something that can be read.")
+    return value
+
+
+Said = AfterValidator(_say_something)
 
 
 def _text(longest: int) -> StringConstraints:
@@ -21,12 +29,12 @@ Airport = Annotated[
     StringConstraints(pattern=r"^[A-Z]{4}$"),
     Field(description="ICAO location indicator, e.g. TGPY."),
 ]
-Name = Annotated[str, _text(80), NoNul]
-Place = Annotated[str, _text(120), NoNul]
-Reason = Annotated[str, _text(500), NoNul]
-DutyNote = Annotated[str, _text(1000), NoNul]
-ShiftNote = Annotated[str, _text(2000), NoNul]
-LongText = Annotated[str, _text(5000), NoNul]
+Name = Annotated[str, _text(80), Said]
+Place = Annotated[str, _text(120), Said]
+Reason = Annotated[str, _text(500), Said]
+DutyNote = Annotated[str, _text(1000), Said]
+ShiftNote = Annotated[str, _text(2000), Said]
+LongText = Annotated[str, _text(5000), Said]
 Points = Annotated[list[Name], Field(min_length=1, max_length=60)]
 PerShift = Annotated[int, Field(ge=1, le=50)]
 
@@ -158,8 +166,12 @@ class GuardShiftSummary(BaseModel):
 
     posts: list[GuardSummaryPost]
     patrols: list[GuardSummaryPatrol]
-    reports_written: int
-    reports_open: int
+    reports_written: int | None = Field(
+        description="Null for a person who may not read all reports."
+    )
+    reports_open: int | None = Field(
+        description="Null for a person who may not read all reports."
+    )
 
 
 class GuardShiftStart(BaseModel):

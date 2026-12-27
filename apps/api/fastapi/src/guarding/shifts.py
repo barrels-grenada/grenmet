@@ -77,6 +77,7 @@ async def detail(
     summary = None
     if row.summary is not None:
         stored = s.StoredSummary.model_validate(row.summary)
+        may_read = "guarding.reports.read" in await people.rights(session, org)
         named = await people.names(
             session, [i for post in stored.posts for i in post.officer_ids]
         )
@@ -91,8 +92,8 @@ async def detail(
                 for post in stored.posts
             ],
             patrols=[s.GuardSummaryPatrol(**p.model_dump()) for p in stored.patrols],
-            reports_written=stored.reports_written,
-            reports_open=stored.reports_open,
+            reports_written=stored.reports_written if may_read else None,
+            reports_open=stored.reports_open if may_read else None,
         )
     return s.GuardShiftDetail(**public.model_dump(), summary=summary)
 

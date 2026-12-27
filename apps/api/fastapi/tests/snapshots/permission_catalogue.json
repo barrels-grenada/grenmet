@@ -1902,7 +1902,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Security shifts: add and change posts and patrols"
+      "description": "Security shifts: change posts, patrols and who works where"
     },
     "guarding.setup.read": {
       "binding": "organisation",
@@ -1910,7 +1910,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Security shifts: see the list of posts and patrols"
+      "description": "Security shifts: see posts, patrols and records of every airport"
     },
     "guarding.shifts.accept": {
       "binding": "organisation",

@@ -1,5 +1,6 @@
 """A role says what, the list of airports says where."""
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -120,12 +121,17 @@ async def test_the_own_report_of_another_airport_is_read_and_not_closed(
 
 async def test_taking_an_airport_away_ends_the_post_there_only(w: World) -> None:
     await w.take(await w.post(), w.officer)
+    walk = {"patrol_id": await w.patrol()}
+    walk_id = (await w.call("/rounds", walk, by=w.officer, code=201))["id"]
     await w.take(await w.post("Post Z", THERE), w.other)
     for person in (w.officer, w.other):
         await put(w, person, [THERE], BOTH)
     [here] = (await w.board(by=w.manager))["posts"]
     [there] = (await w.board(by=w.manager, airport=THERE))["posts"]
     assert here["officers"] == []
+    ended = await w.call(f"/rounds/{walk_id}", by=w.officer)
+    assert ended["finished_at"]
+    assert ended["stopped_reason"]
     assert [o["user_id"] for o in there["officers"]] == [str(w.other.id)]
 
 
@@ -144,6 +150,21 @@ async def test_only_the_manager_says_where_and_never_over_a_newer_choice(
     assert staff[str(w.officer.id)]["airports"] == [HERE]
     assert staff[str(w.manager.id)]["everywhere"] is True
     assert str(w.plain.id) not in staff
+
+
+async def test_two_choices_at_once_leave_one_of_them(w: World) -> None:
+    await put(w, w.officer, [HERE], BOTH)
+    path = f"/setup/staff/{w.officer.id}"
+    answers = await asyncio.gather(
+        *(
+            w.send("PUT", path, {"airports": a, "shown": [HERE]}, by=w.manager)
+            for a in (BOTH, [])
+        )
+    )
+    assert sorted(a.status_code for a in answers) == [200, 409]
+    [won] = [a.json()["airports"] for a in answers if a.status_code == 200]
+    staff = {p["user_id"]: p for p in (await w.call("/setup", by=w.manager))["staff"]}
+    assert staff[str(w.officer.id)]["airports"] == won
 
 
 async def test_a_deleted_account_leaves_the_list(w: World) -> None:

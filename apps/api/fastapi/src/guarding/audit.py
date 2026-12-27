@@ -48,6 +48,18 @@ def register() -> None:
         "outcome",
         "closed_alone",
     )
+    # Who stood where is no secret of the security manager's, but it is one to the readers
+    # of the platform's whole log: they see that something changed, not whom or where.
+    masked = (
+        "airport",
+        "user_id",
+        "officer_id",
+        "post_id",
+        "patrol_id",
+        "placed_by",
+        "reported_by",
+        "incident_id",
+    )
     for model in (m.Workplace, m.Post, m.Patrol, m.Shift, m.Duty, m.Round, m.Report):
         registry.track(
             model,
@@ -55,4 +67,5 @@ def register() -> None:
             entity_type=SUBJECT,
             entity_id_attr="organisation_id",
             exclude=private,
+            sensitive=masked,
         )

@@ -48,8 +48,8 @@ function HandOver({ action }: Readonly<{ action: string }>) {
         <textarea className={FIELD} maxLength={2000} name="note" rows={5} />
         <span className="text-muted-foreground">
           The posts, rounds and numbers above are kept with it by themselves.
-          Everybody with a Security role can read this: write details of a case
-          in its report.
+          Everybody with a Security role at this airport can read this: write
+          details of a case in its report.
         </span>
       </label>
       <button className={BUTTON} type="submit">

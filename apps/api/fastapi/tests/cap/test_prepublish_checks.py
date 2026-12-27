@@ -7,6 +7,7 @@ Update.
 """
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -28,6 +29,7 @@ from src.cap.models import (
 )
 from src.cap.schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
 from src.cap.validation import validate_cap_alert
+from src.config import settings
 from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.utils.datetime import utc_now
 
@@ -189,6 +191,54 @@ def test_cancellation_without_expiry_or_area_is_not_blocked() -> None:
     assert not any("needs an area" in e for e in result.errors)
 
 
+# --- Staging publishes practice warnings only ---
+
+_STAGING_REFUSAL = (
+    "This is the practice site: an Actual warning cannot be published here. "
+    "Set Status to Exercise"
+)
+
+
+@pytest.mark.parametrize(
+    "msg_type", [CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.ACK]
+)
+@pytest.mark.parametrize("scope", [CapScope.PUBLIC, CapScope.PRIVATE])
+def test_staging_refuses_an_actual_message(
+    monkeypatch: pytest.MonkeyPatch, msg_type: CapMessageType, scope: CapScope
+) -> None:
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    result = validate_cap_alert(_alert(msg_type=msg_type, scope=scope))
+    assert not result.is_valid
+    assert _STAGING_REFUSAL in result.errors
+
+
+@pytest.mark.parametrize("status", [CapStatus.EXERCISE, CapStatus.TEST])
+def test_staging_takes_practice_warnings(
+    monkeypatch: pytest.MonkeyPatch, status: CapStatus
+) -> None:
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    result = validate_cap_alert(_alert(status=status))
+    assert result.is_valid, result.errors
+
+
+def test_staging_never_blocks_a_cancellation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    result = validate_cap_alert(_alert(msg_type=CapMessageType.CANCEL))
+    assert _STAGING_REFUSAL not in result.errors
+
+
+@pytest.mark.parametrize(
+    "environment", ["production", "local", "", "Staging", "unknown", None]
+)
+def test_only_the_exact_word_staging_blocks_an_actual_warning(
+    monkeypatch: pytest.MonkeyPatch, environment: str | None
+) -> None:
+    """A missing or misspelt setting must never stop a real warning on live."""
+    monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+    result = validate_cap_alert(_alert())
+    assert result.is_valid, result.errors
+
+
 # --- Repeat of a warning published in the last hour (API, needs the database) ---
 
 
@@ -325,3 +375,47 @@ async def test_emergency_publish_is_refused_without_an_expiry(
     )
     assert response.status_code == 422, response.text
     assert "expires is required for an Actual warning" in response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", ["staging", "production"])
+@pytest.mark.parametrize("emergency", [False, True])
+async def test_actual_publish_by_environment(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    emergency: bool,
+) -> None:
+    """Refused on staging on both ways out, published on live on both."""
+    db_async.add(ApprovalPolicy(key="cap", allow_self_approval=True))
+    await db_async.commit()
+    headers = superuser_token_headers_async
+    alert_id = await _create(async_client, headers)
+    path, body = "emergency-publish", {"reason": "Real hazard"}
+    if not emergency:
+        for step in ("submit", "approve"):
+            response = await async_client.post(
+                f"/api/v1/cap/alerts/{alert_id}/{step}",
+                headers=headers,
+                json={"note": step},
+            )
+            assert response.status_code == 200, response.text
+        path, body = "publish", {"note": "publish"}
+    # Only the rule's own reading of the setting changes, not the rest of the API.
+    monkeypatch.setattr(
+        "src.cap.validation.settings", SimpleNamespace(ENVIRONMENT=environment)
+    )
+    response = await async_client.post(
+        f"/api/v1/cap/alerts/{alert_id}/{path}", headers=headers, json=body
+    )
+    alert = await db_async.get(CapAlert, UUID(alert_id), populate_existing=True)
+    assert alert is not None
+    if environment == "staging":
+        assert response.status_code == 422, response.text
+        assert _STAGING_REFUSAL in response.text
+        assert alert.published_at is None
+    else:
+        assert response.status_code == 200, response.text
+        assert alert.lifecycle_state == CapLifecycleState.PUBLISHED

@@ -28,6 +28,7 @@ from src.cap.schemas import (
     CapValidationResult,
     cap_name_problem,
 )
+from src.config import settings
 from src.utils import safe_url
 from src.utils.datetime import utc_now
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
@@ -206,6 +207,17 @@ def validate_cap_alert(alert: CapAlertPublic) -> CapValidationResult:
         and not alert.info
     ):
         errors.append("at least one info block is required")
+    # Staging is for practice. The rule asks for that exact word, so a missing or
+    # unknown setting never stops a real warning on live. A Cancel stays free.
+    if (
+        settings.ENVIRONMENT == "staging"
+        and alert.status == CapStatus.ACTUAL
+        and alert.msg_type != CapMessageType.CANCEL
+    ):
+        errors.append(
+            "This is the practice site: an Actual warning cannot be published here. "
+            "Set Status to Exercise"
+        )
     # A real warning (not a test, exercise or cancellation) needs an expiry and,
     # when public, an area. Cancellations stay exempt so a flawed warning can
     # always be withdrawn.

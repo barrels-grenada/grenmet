@@ -2,7 +2,7 @@
 
 **Status:** Cycle run on staging, sheet not signed off. The owner ran the whole cycle once by hand on 22 December 2026 with an Exercise ([Run record](#run-record)). The rows below were not ticked, Run 2 (Actual) has not been recorded, and GMS has not signed off (#918). Written 2026-12-20 from the code on `dev`; the steps were last changed on 2026-12-22, after that run.  
 **Owner:** GMS (sign-off); maintained by Barrels Grenada engineering  
-**Last updated:** 2026-12-23  
+**Last updated:** 2026-12-27  
 **Applies to:** staging only (`https://cap.staging.barrels.gd`)
 
 **Sprint 4 goal this sheet proves:** on staging, a GMS forecaster runs a whole
@@ -23,7 +23,10 @@ You run the cycle **twice**:
   warning list `/api/cap/warnings` includes the alert, labelled as an Exercise,
   so anyone can read it through `api.staging.barrels.gd`, as well as on the
   staging weather site. **Run 1 alone proves the Sprint 4 goal.**
-- **Run 2, Actual.** Needed only to see the alert on the public feed and in the
+- **Run 2, Actual. On a closed copy, not on staging.** Staging refuses to publish
+  an Actual alert (`validate_cap_alert` in `src/cap/validation.py`). Engineering
+  starts a local copy with invented people, and you use its addresses where a
+  step names staging. Needed only to see the alert on the public feed and in the
   public CAP XML, because the public CAP feeds carry only `Actual` alerts with
   scope `Public` (`apps/api/fastapi/src/cap/public_queries.py`). Read the
   next section first and give the alert an obviously fake
@@ -33,9 +36,10 @@ Finish Run 1 before starting Run 2.
 
 ## Who an Actual test alert reaches
 
-**Do not start Run 2 until the owner has checked the list below and agreed.**
-The same applies to **every Actual publish anywhere on this sheet**, including
-the [Later](#later-not-part-of-the-goal-cycle) items: use Exercise there.
+**On staging nobody: it refuses to publish one.** Set Status to Exercise there,
+also for the [Later](#later-not-part-of-the-goal-cycle) items. The list below is
+for Run 2 on a closed copy, and shows what a test environment holds back. Start
+Run 2 only when the owner has agreed.
 Check the expected reach of an `Actual`, `Public` test alert.
 
 | Channel | Who receives it |
@@ -45,7 +49,7 @@ Check the expected reach of an `Actual`, `Public` test alert.
 | Newsletter | Only listed, confirmed and unsuppressed subscribers if the digest includes the warning. |
 | Duty staff and the author | A notification within an hour of the warning's expiry, if it is still published (`src/cap/gms_sweeps.py`). |
 | GMS staff | The bell in the portal rings for all GMS staff except the person who published. Check that the email reaches listed staff only. **Request review** also notifies approvers. |
-| Anyone with the address | `api.staging.barrels.gd` is open without the Cloudflare Access sign-in (`docs/deployment.md`), so the public CAP endpoints under `/api/cap/` can be read by anyone. |
+| Anyone with the address | Keep the copy on the local machine, so that nobody outside can read its public CAP endpoints under `/api/cap/`. |
 
 Check the same limits for cancellations and updates.
 
@@ -151,8 +155,8 @@ them after the goal cycle passes; each is short. Their old-desk comparison
 columns are dropped. The old steps 11, 13 to 16 and 18 to 24 are kept in this
 shorter form; the old steps 1 to 10 and 17 are now the cycle above.
 
-**Use Exercise for every item here.** Publishing an Actual alert, by any route,
-reaches the people in [Who an Actual test alert reaches](#who-an-actual-test-alert-reaches).
+**Use Exercise for every item here.** Staging refuses to publish an Actual alert,
+by any route.
 Check **Status** on the alert page before every publish. Run 1's alert is
 cancelled, so make a new Exercise alert where one is needed.
 
@@ -185,8 +189,8 @@ describe how things are. Checked against `dev` on 21 December 2026.
    "Not found", which is correct.
 2. **A new warning defaults to Actual and Public on production.** On staging it
    starts as Exercise (#4536; `defaultAlertStatus` in `apps/web/cap/src/lib/desk/alert-form.ts`,
-   driven by the deployment's `NEXT_PUBLIC_SENTRY_ENVIRONMENT`); Actual stays
-   selectable there. Scope is still Public everywhere.
+   driven by the deployment's `NEXT_PUBLIC_SENTRY_ENVIRONMENT`); Actual can be
+   chosen and saved there, but not published. Scope is still Public everywhere.
 3. **Self-approval follows the policy now.** The board no longer says a second
    forecaster signs, and `service.approve_alert` reads `ApprovalPolicy.allow_self_approval`
    for the `cap` key (default on for GMS): an author approving their own warning
@@ -252,6 +256,6 @@ That run proves the Sprint 4 goal. It does not complete this sheet:
   was used, so step 7b is open.
 - **No result per row.** The checks on the public feed, the Cancel message and
   caching were not recorded.
-- **Run 2 (Actual) is not recorded.** It needs the owner's agreement first
+- **Run 2 (Actual) is not recorded.** It runs on a closed copy, with the owner's agreement
   ([Who an Actual test alert reaches](#who-an-actual-test-alert-reaches)).
 - **No GMS sign-off.** #918 stays open until it is given.

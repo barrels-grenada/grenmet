@@ -863,6 +863,8 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
+| `barrels-park-staging` | `staging` | `apps/pwa/carpark/out` | `https://api.staging.barrels.gd` | https://park.staging.barrels.gd | Created 27 Dec 2026 behind Cloudflare Access; builds stay off until the app is on `staging` and the API allows its address (`BACKEND_CORS_ORIGINS` in `infra/docker/staging.env`) |
+| `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Not created yet; made with the release that opens the app, with its address in `BACKEND_CORS_ORIGINS` of `production.env` |
 
 Bus and Games (`barrels-games`) are in `packages/ui/src/lib/service-catalogue.json`. The probes
 watch them only after `scripts/monitoring/install.sh` has run with this catalogue (a deploy runs it
@@ -879,7 +881,7 @@ with the same settings and launch steps (`<app>` is `janitor`). The organisation
 on its one host (`janitor.barrels.gd/<org>`, the cleaning organisation's slug): the export's
 `404.html` opens the app for it, so the host needs no extra rule.
 
-Settings the projects share (`<app>` is `shopkeeper`, `salesbus`, `janitor` or `bus`):
+Settings the projects share (`<app>` is `shopkeeper`, `salesbus`, `janitor`, `bus` or `carpark`; Barrels Parking is `carpark` in the code and `park` in its address and project names):
 
 | Setting | Value |
 | --- | --- |
@@ -908,12 +910,12 @@ How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
   Unset, the app opens as "not connected" and calls nothing.
-- **Sign-in address (Salesbus, Shop Keeper, Janitor and Bus, ADR-0086).** All four sign in at auth.barrels.gd and
+- **Sign-in address (Salesbus, Shop Keeper, Janitor, Bus and Parking, ADR-0086).** All five sign in at auth.barrels.gd and
   return to their own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
   `https://auth.staging.barrels.gd` in `barrels-salesbus-staging`,
-  `barrels-shopkeeper-staging`, `barrels-janitor-staging` and `barrels-bus-staging` (unset, a build signs in at `https://auth.barrels.gd`). In the production projects (`barrels-<app>`) set it to
+  `barrels-shopkeeper-staging`, `barrels-janitor-staging`, `barrels-bus-staging` and `barrels-park-staging` (unset, a build signs in at `https://auth.barrels.gd`). In the production projects (`barrels-<app>`) set it to
   `https://auth.barrels.gd`, never the staging address. Then
-  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL`, `JANITOR_APP_URL` and `BUS_APP_URL` name the same
+  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL`, `JANITOR_APP_URL`, `BUS_APP_URL` and `CARPARK_APP_URL` name the same
   environment's app address (`https://shopkeeper.staging.barrels.gd` on staging): the
   API registers that address plus `/` as the only return address. Real-phone check on an
   iPhone and an Android home-screen install before production.
@@ -1132,6 +1134,7 @@ the end of this section after a host change.
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), both projects live ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging (11 Dec 2026) and production (15 Dec 2026; CSP names https://api.barrels.gd) |
+| Barrels Parking PWA (`apps/pwa/carpark`) | 3039 | https://park.barrels.gd (planned) | https://park.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-park-staging`, no build yet; `barrels-park`, not created yet; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | Production: 302 to barrels.gd (Cloudflare rule); staging not checked yet |
 | Barrels Games (`apps/web/games`) | 3045 | https://games.barrels.gd | https://games.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-games`, `barrels-games-staging`) | 200 on production (27 Dec 2026); staging behind Cloudflare Access |
 | Bishop, staging only, no app in this repository | — | None | https://bishop.staging.barrels.gd | Barrels | Cloudflare, behind Cloudflare Access | Signed out: the Cloudflare Access sign-in (27 Dec 2026) |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
@@ -1216,15 +1219,15 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 65 hosts (27 Dec 2026).** The live rule admits 60 of them:
+- **Allowlist in the repository, 66 hosts (27 Dec 2026).** The live rule admits 61 of them:
   `hr.barrels.gd`, `ops.barrels.gd`, `learn.staging.barrels.gd`, `gaa.barrels.gd` and
   `gaa.staging.barrels.gd` are left out until each is set up. Production (31): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (34, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (35, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `learn`, `gaa`, `surface`, `wis2box`,
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `park`, `games`, `learn`, `gaa`, `surface`, `wis2box`,
   `barrels`, `commit`, `elections`, `hr`, `ops`, `bishop` (27 Dec 2026, staging only; signed out, it answers with the Cloudflare Access sign-in). `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is

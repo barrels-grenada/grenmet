@@ -453,16 +453,6 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     useState<StationSettings | null>(null);
   const [sending, setSendingState] = useState<SendingState>("loading");
   const shownKey = JSON.stringify([formKey, stationSettings]);
-  // New amounts change what the checks say: an open confirmation is stale.
-  const settingsSeen = useRef(stationSettings);
-  useEffect(() => {
-    if (settingsSeen.current === stationSettings) return;
-    settingsSeen.current = stationSettings;
-    setReplacement(null);
-    setApprovalStatus((current) =>
-      current === "confirming" ? "idle" : current
-    );
-  }, [stationSettings]);
   const [liveAviation, setLiveAviation] = useState<
     Record<"METAR" | "SPECI", ReportList>
   >({
@@ -676,11 +666,22 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   // Every question of the form is about what it holds. One place closes them all: after
   // an edit, and after an entry that was not used. A new question belongs in here.
+  // An answer that comes after it opens none: what asks compares the count.
+  const closedCount = useRef(0);
   function closeQuestions() {
+    closedCount.current += 1;
     closeApprovalQuestion();
     setReplacement(null);
     sends.cancel();
   }
+
+  // New amounts change what the checks say, so an open question is stale.
+  const settingsSeen = useRef(stationSettings);
+  useEffect(() => {
+    if (settingsSeen.current === stationSettings) return;
+    settingsSeen.current = stationSettings;
+    closeQuestions();
+  });
 
   async function validateDraft() {
     closeApprovalQuestion();
@@ -990,7 +991,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // A call that throws (offline) must not leave the form on "saving".
   async function persistDraft(
     action: SaveAction,
-    confirmed?: RegisterObservationRead
+    confirmed?: RegisterObservationRead,
+    closed = closedCount.current
   ): Promise<SaveOutcome> {
     if (action === "draft") closeApprovalQuestion();
     if (noSignal()) return null;
@@ -1002,6 +1004,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         // are only here, and nothing of them can be sent.
         forgetKept();
         sends.cancel();
+        if (closed !== closedCount.current) {
+          // Not saved, and said so: the next press asks about what the form holds then.
+          setSaveState("error");
+          return null;
+        }
         setSaveState("idle");
         setApprovalStatus("idle");
         setReplacement({ action, holder: result.holder });
@@ -1117,7 +1124,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     return { kind: "unknown" };
   }
 
-  async function runApproval(confirmed?: RegisterObservationRead) {
+  async function runApproval(
+    confirmed?: RegisterObservationRead,
+    closed = closedCount.current
+  ) {
     const pending = pendingApproval();
     if (pending) {
       const settled = await settleApproval(pending);
@@ -1138,7 +1148,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       // Held and not approved: the approval below goes on with the values shown, and
       // asks first when the entry was changed.
     }
-    const result = await persistDraft("approve", confirmed);
+    const result = await persistDraft("approve", confirmed, closed);
     if (result?.kind === "rejected") {
       setApprovalStatus("error");
       setApprovalMessage("Not approved: the observation was not saved.");
@@ -1275,6 +1285,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   const startApproval = () =>
     guardedApproval(async () => {
+      const closed = closedCount.current;
       const checked = await checkObservation();
       if (!checked?.valid) {
         setApprovalStatus("error");
@@ -1288,12 +1299,19 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       const notes =
         checked.issues.filter((issue) => issue.severity === "warning").length +
         (earlierHour ? 1 : 0);
+      if (notes > 0 && closed !== closedCount.current) {
+        setApprovalStatus("error");
+        setApprovalMessage(
+          "Not approved: the form was changed or left during the check. Read the notes and press again."
+        );
+        return;
+      }
       if (notes > 0) {
         setApprovalNotes(notes);
         setApprovalStatus("confirming");
         return;
       }
-      await runApproval();
+      await runApproval(undefined, closed);
     });
 
   const approval: ApprovalController = {
@@ -1331,7 +1349,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   function resetForm(at: Date) {
     formRef.current += 1;
     savedRef.current = null;
-    setReplacement(null);
+    closeQuestions();
     setTypedAt(at);
     setStructuredValues(emptyForm(sessionUser.full_name, hourOf(at)));
     setKeptValues(null);
@@ -1467,7 +1485,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         metarPreview={metarPreview}
         observedAt={observedAt}
         onBack={() => {
-          setReplacement(null);
+          closeQuestions();
           setView("archive");
         }}
         onCloseQuestions={closeQuestions}

@@ -1091,8 +1091,8 @@ the end of this section after a host change.
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |
-| Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`; not attached until the owner steps in [the runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
-| Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`; not attached until the owner steps in [the runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached |
+| Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`, [owner go-live runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073) | The 22 Dec 2026 runbook records the staging domain attached and the production hostname redirecting to the homepage. The old 403 is [resolved](#hrbarrelsgd-403-resolved). |
+| Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`, [owner go-live runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073) | The 22 Dec 2026 runbook records the staging domain attached and the production hostname redirecting to the homepage. |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd | Barrels | Staging: Cloudflare Pages (`barrels-bus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)). Production: DigitalOcean, `unused-planned` router | 200 on staging behind Access (24 Dec 2026); production 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307) |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; `status.staging.barrels.gd` gets the edge 302 to barrels.gd (off the allowlist 11 Dec 2026, #3054) |
@@ -1103,13 +1103,13 @@ the end of this section after a host change.
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
-Planned hosts with no app yet: `shop`, `bus` and `mail` have Traefik's
+Reserved production hosts `shop`, `bus` and `mail` have Traefik's
 `unused-planned` router and their own certificates and send a temporary
 redirect to `https://barrels.gd/` from the origin (issue #1657). Observed on 11 Dec 2026 (`curl`, `server: cloudflare`): a **GET** to production `shop`,
 `bus` or `mail` gets a **302** to the homepage and a **HEAD** (`curl -I`) gets a **307**.
 These three are on the edge rule's allowlist, so both methods reach the origin, where
 Traefik's temporary redirect middleware answers 302 for GET and 307 for any other
-method (HEAD included). `hr` and `ops` are Workers hosts (no origin): they are on the allowlist, so once their Worker domain is attached the Worker answers, and before that Cloudflare finds no origin for them.
+method (HEAD included). The Bus staging domain uses Cloudflare Pages.
 Staging answers with the Cloudflare Access gate unless the request carries the service token. Probe with a GET
 (`curl -s -o /dev/null -w '%{http_code}'`), not `curl -I`. `status` left
 that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
@@ -1120,7 +1120,8 @@ allowlist on 11 Dec 2026, #3054).
 any other name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
 Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Before the rule they
-answered 403 (`hr`) or Cloudflare error 526 (the rest); `hr` and `ops` joined the allowlist on 20 Dec 2026.
+answered 403 (`hr`) or Cloudflare error 526 (the rest). The repository added
+`hr` and `ops` to the allowlist on 20 Dec 2026.
 Planned moves (owner decisions, 22 Nov 2026, issue #1656): the whole CAP module
 moves to `cap.barrels.gd`, salesbus to `salesbus.barrels.gd`, janitor to
 `janitor.barrels.gd` (a PWA) and bus to its own app or PWA. ADR-0079 (7 Dec 2026) settles both: Janitor and Bus PWAs, Barrels products with the organisation in the path. Domains held by
@@ -1198,15 +1199,16 @@ those files (the test pins the list), then re-run the script.
 - **Every site has a staging host (owner decision, 18 Dec 2026, #4360).** `barrels`,
   `commit` and `elections` staging are Pages projects `barrels-site-staging`,
   `commit-site-staging` and `elections-site-staging` (production branch `staging`,
-  branch previews off), each behind Cloudflare Access. `games` (Pages projects and DNS
-  exist) and `surface` and `wis2box` (home server, Cloudflare Tunnel) joined the staging
-  list. `games.barrels.gd` is not on the production list: the games app is not on `dev`
-  yet (PR #4338); add it when it lands. After a change here the owner runs
+  branch previews off), each behind Cloudflare Access. The staging list also includes
+  `games`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
+  Tunnel. The Games app is on `dev`. Verify its Pages projects and DNS before relying on
+  the staging address. Its production hostname remains reserved. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
-- **Hr and ops (20 Dec 2026, #2273, #1887).** Both are Cloudflare Workers hosts with no
-  Docker service, so they sit in `cloudflare-hosts.json` (not the Traefik router lists)
-  and need no origin header. They join the rule before their Workers domains are
-  attached, so the owner re-runs `cloudflare-redirect-rules.py --apply` first.
+- **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
+  `cloudflare-hosts.json`. Follow the full production go-live checklist in the
+  [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).
+  In steps 5–7, the owner attaches the production domains while the homepage redirect
+  is in place, applies the redirect rule from the release tag and verifies both hosts.
 - **Redirected:** everything else, for example
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
@@ -1227,24 +1229,10 @@ those files (the test pins the list), then re-run the script.
 
 ### hr.barrels.gd 403 (resolved)
 
-Until 30 Nov 2026 `hr.barrels.gd` and `hr.staging.barrels.gd` answered 403 from
-Traefik's origin gate: the HR app was then a scaffold that was not deployed, and `hr` is in
-neither host list of `scripts/production/cloudflare_rulesets.py`, so the
-origin-header rule never adds `X-Barrels-Origin` for it. The edge rule above now
-answers both names with a 302 to the homepage before they reach the origin, so
-the owner-merge change once planned here (adding `hr` to `PRIVATE_HOSTS` and the
-`unused-planned` router) is not needed. Only `/.well-known/` paths on `hr` still
-reach the origin and get the 403. When the HR app is deployed, it gets its own
-`web-hr` router and its class in `cloudflare_rulesets.py` in the same change,
-the origin header is re-applied for each environment, and `hr` and
-`hr.staging` join the redirect rule's allowlist before launch.
-
-Update 20 Dec 2026 (#2273): HR is served by a Worker, not Traefik, so it has no
-`web-hr` router and no class in `cloudflare_rulesets.py`; `hr` and `ops` are in
-`cloudflare-hosts.json` and on the allowlist instead.
-
-Update 22 Dec 2026: HR is deployed on Cloudflare Workers, with no public address
-yet.
+The 30 Nov 2026 edge redirect resolved the former HR origin-gate 403. HR runs on
+Cloudflare Workers. The 22 Dec runbook records `hr.staging.barrels.gd` attached
+behind Access and `hr.barrels.gd` still redirecting to the homepage. Follow the
+[HR runbook](operations/hr-on-workers.md) for the production launch sequence.
 
 ### DNS, certificates and rollout
 

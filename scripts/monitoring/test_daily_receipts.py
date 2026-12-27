@@ -584,7 +584,10 @@ class DailyReceiptTests(unittest.TestCase):
         )
 
     def test_a_failing_job_the_check_does_not_track_is_still_counted(self):
-        rows = JOBS + "expire_cap_alerts|completed\n280\nexpire_cap_alerts|failed\n7\n"
+        rows = (
+            JOBS
+            + "send_wis2_publications|completed\n280\nsend_wis2_publications|failed\n7\n"
+        )
         receipt, _runner, _fetch = self.collect(runner=FakeRunner(redis=rows))
         self.assertEqual(
             receipt["sources"]["worker-jobs"], {"complete": True, "failures": 2 + 7}

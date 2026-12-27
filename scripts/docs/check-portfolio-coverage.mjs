@@ -11,6 +11,7 @@ const workspaceRoot = resolve(
   ".."
 );
 
+const GIT_FILE_LIST_MAX_BYTES = 16 * 1024 * 1024;
 const portfolioDirectory = "docs/portfolio";
 const portfolioIndex = `${portfolioDirectory}/README.md`;
 const portfolioPlan = `${portfolioDirectory}/barrels-portfolio-implementation-plan.md`;
@@ -99,8 +100,14 @@ const repositoryFiles = (root) => {
       "--exclude-standard",
       "-z",
     ],
-    { encoding: "utf8" }
+    { encoding: "utf8", maxBuffer: GIT_FILE_LIST_MAX_BYTES }
   );
+  // A partial Git listing cannot safely fall back to including ignored output.
+  if (result.error?.code === "ENOBUFS") {
+    throw new Error(
+      "Git file list exceeded the portfolio check's output limit."
+    );
+  }
   if (result.status === 0) {
     return result.stdout.split("\0").filter(Boolean);
   }

@@ -291,25 +291,39 @@ async def take_runs_along(
         .with_for_update(of=Run)
     )
     found: dict[int, SameBuses] = {}
+    followed_to_previous: dict[tuple[int, int, date], dict[int, int]] = {}
     lost: list[LostRun] = []
     for run, trip in rows.tuples():
         due = departs_at(trip, run.service_date) <= moment
         if run.status == RunStatus.SCHEDULED and due:
             # It may be on the road with a phone without signal.
             continue
-        if trip.version_id != before(run.service_date):
-            # An earlier timetable left it behind already.
+        previous = before(run.service_date)
+        if previous is None:
             continue
-        if trip.version_id not in found:
-            found[trip.version_id] = await same_buses(
-                session, trip.version_id, version_id
-            )
-        same = found[trip.version_id]
-        if trip.id in same.pairs:
+        previous_trip_id = trip.id
+        if trip.version_id != previous:
+            if run.status != RunStatus.CANCELLED or run.started_at is None:
+                # Other old rows were already left behind.
+                continue
+            # A driven cancellation keeps its original trip even when the run
+            # stood in for a bus in the previous timetable.
+            key = (trip.version_id, previous, run.service_date)
+            if key not in followed_to_previous:
+                followed_to_previous[key] = await followed(session, *key)
+            matched_trip_id = followed_to_previous[key].get(trip.id)
+            if matched_trip_id is None:
+                # This run was already missing or unclear.
+                continue
+            previous_trip_id = matched_trip_id
+        if previous not in found:
+            found[previous] = await same_buses(session, previous, version_id)
+        same = found[previous]
+        if previous_trip_id in same.pairs:
             # Its marks belong to the stops it was driven on, so a run that was
             # cancelled on the road stands in for the new trip instead.
             if run.started_at is None:
-                run.trip_id = same.pairs[trip.id]
+                run.trip_id = same.pairs[previous_trip_id]
         elif run.status == RunStatus.CANCELLED:
             # Without such a bus there is nothing left to cancel.
             if slot(trip) in same.slots:

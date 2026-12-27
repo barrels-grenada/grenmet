@@ -22,6 +22,7 @@ from src.bookings.models import (
     BookingEvent,
     BookingProfile,
     BookingSource,
+    BookingStatus,
     Customer,
     Service,
     WaitlistEntry,
@@ -40,6 +41,18 @@ def _collector(b: Any) -> str | None:
     if b.deposit_to_business_minor:
         return "the business"
     return "Barrels, online" if b.deposit_minor else None
+
+
+def _online_deposit_due(b: Any) -> str | None:
+    if not b.deposit_minor or awaits_acceptance(b):
+        return None
+    if (
+        b.pay_after_acceptance
+        and b.status == BookingStatus.CANCELLED.value
+        and b.accepted_at is None
+    ):
+        return None
+    return money(b.deposit_minor, b.currency)
 
 
 def _clock(minutes: int) -> str:
@@ -61,6 +74,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
             Booking.ends_at,
             Booking.status,
             Booking.pay_after_acceptance,
+            Booking.accepted_at,
             Booking.price_minor,
             Booking.deposit_minor,
             Booking.deposit_to_business_minor,
@@ -157,9 +171,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                     "ends_at": utc_text(b.ends_at),
                     "status": b.status,
                     "price": money(b.price_minor, b.currency),
-                    "deposit_due_online": money(b.deposit_minor, b.currency)
-                    if b.deposit_minor and not awaits_acceptance(b)
-                    else None,
+                    "deposit_due_online": _online_deposit_due(b),
                     "deposit_due_once_accepted": money(b.deposit_minor, b.currency)
                     if awaits_acceptance(b)
                     else None,
@@ -180,7 +192,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                 }
                 for b in bookings
             ],
-            note="A deposit here is what was due or asked for, not a receipt. A request the business has not accepted yet owes nothing: its deposit is listed as due once accepted. Only bookings "
+            note="A deposit here is what was due or asked for, not a receipt. A pending request shows a deposit due only once accepted. A request cancelled before acceptance shows no online amount due. Only bookings "
             "made since the business's record was linked to your account, or that you claimed, are here. If we have no date for the link, none are here. The notes, "
             "names and reasons typed with a booking, the business's own notes about you and "
             "its staff's remarks are not in this file.",

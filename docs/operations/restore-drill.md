@@ -2,7 +2,7 @@
 
 **Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs twice a month, the 1st (newest set) and the 15th (oldest kept set) (see Schedule below); the scheduled runs of 1 and 15 December 2026 succeeded; the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-26
 
 Proves that the latest off-host backups rebuild every core database and match the
 code, and once a month that the oldest backup set still kept restores too, so the whole
@@ -58,7 +58,8 @@ January drill should find only encrypted sets. After that, `ENCRYPTED_SINCE` and
 plaintext branch in `restore-drill.py` can be removed. With `--source-dir` the file's
 modification time counts as the upload time; `aws s3 cp` keeps it.
 
-To restore for real, or to run the full drill (owner, on a machine that holds the key):
+To restore for real, or to run the full drill (owner, on a machine that holds the key),
+see [manual bucket drills](#manual-bucket-drills) before using the bucket command below.
 
 ```bash
 # Decrypt one object (never leave the plaintext on a shared disk)
@@ -268,7 +269,12 @@ production host (2 CPUs, 3.8 GB of memory, of which the services use about 2.2 G
 | Data | 768 MB (`--tmpfs-size`) | Fills up before the memory does, so an oversized restore stops with a message instead of a killed process |
 | CPU | 1 | Leaves the other one to production |
 | Processes | 100 | A drill used 23 at most |
+| Core files | 0 bytes (`--ulimit core=0:0`) | Sets the soft and hard core-file limits for container processes |
 | Disk | none, but a log of at most 10 MB | The container is read-only; `/tmp` and the socket folder are 16 MB in memory each |
+
+The optional API container uses the same [Docker core-file limit](https://docs.docker.com/reference/cli/docker/container/run/).
+A host configured to pipe core dumps to a collector can still receive them. See
+[Linux core(5)](https://man7.org/linux/man-pages/man5/core.5.html).
 
 How the memory was worked out, on 22 December 2026: made-up dumps with the tables and row
 counts of the drill of 16 December (412 tables, 14,128 rows), restored the same way with no
@@ -305,11 +311,19 @@ really grew, then:
 
 At a limit the drill stops, cleans up and says which limit it was. The time limits are
 `DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
+`SIGQUIT` also requests an orderly stop through the usual cleanup and failure report.
+The script, its commands (`aws`, `age`, `docker`) and its containers may not write core
+files, which could hold a key or restored data.
 
 It also cleans up when it is told to stop: by a cancelled job, Ctrl+C, SIGTERM or a closed
-terminal. A cancelled job gives it only a few seconds. So the step after it in the workflow,
+terminal. The summary and result file report a failure if a stop arrives during cleanup.
+A cancelled job gives it only a few seconds. So the step after it in the workflow,
 "Remove what a killed drill left", removes the containers and network that are left, and
 fails if one stays.
+
+At startup, a warning counts other restore work directories for the same user in the
+temporary parent. Check the earlier drill's result and whether another run is active
+before removing anything.
 
 A drill that you started by hand and that was killed outright (`kill -9`) cannot clean up:
 
@@ -425,7 +439,20 @@ empty to check against the latest published release, and set `pick` to `oldest` 
 restore the oldest kept set. Use the reviewed core PostgreSQL
 image for `postgres_image` so versions match production.
 
-Locally, against a directory laid out like the bucket:
+### Manual bucket drills
+
+Use a machine approved to hold the restored data and get the owner's approval for the
+drill. Have Docker, Python and the AWS CLI available. Generate `heads.json` using the
+command below from a checkout of the exact release under test. Pass that file to the
+reviewed drill script with `--heads`.
+
+For direct bucket access, supply `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and
+`AWS_DEFAULT_REGION` for the selected backup store. Use the approved read-only Spaces
+credential in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The drill needs permission
+to list the bucket and read the backup objects. For a full decrypt-and-restore, follow
+the offline identity procedure above.
+
+For an existing local directory laid out like the bucket, pass `--source-dir` instead.
 
 ```bash
 scripts/agents/api-env.sh bash scripts/production/restore-drill-heads.sh > heads.json

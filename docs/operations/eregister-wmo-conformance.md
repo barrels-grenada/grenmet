@@ -463,9 +463,10 @@ QC acceptance, so it answers 409 for a fresh draft. The sends are logged in
 
 **TAC (FM 12).** The workbook already holds the coded groups, so the message is
 those groups in section order: `AAXX YYGGiw IIiii iRixhVV Nddff [00fff] 1snTTT
-2snTdTdTd | 29UUU 3P0P0P0P0 4PPPP 5appp 6RRRtR 7wwW1W2 8NhCLCMCH`, then `333`
-with `0CsDLDMDH 1snTxTxTx 2snTnTnTn 5j1P24 7R24 8NsChshs 910ff [00fff]`, ending
-`=`. Absent groups are omitted, missing elements inside a kept group are `/`,
+2snTdTdTd | 29UUU 3P0P0P0P0 4PPPP 5appp [6RRRtR] 7wwW1W2 8NhCLCMCH`, then `333`
+with `0CsDLDMDH 1snTxTxTx 2snTnTnTn 5j1P24 [6RRRtR] 7R24 8NsChshs 910ff [00fff]`,
+ending `=`. The keyed `6RRRtR` goes in Section 1 for `iR=1` and in Section 3 for
+`iR=2`. Absent groups are omitted, missing elements inside a kept group are `/`,
 an identification-only report is `AAXX YYGGiw IIiii NIL=`. Assumptions to
 confirm with the observers: remarks are not encoded (the email shows the notes). Supplementary 9-groups and section 5 (`555 ...`) are appended as keyed.
 

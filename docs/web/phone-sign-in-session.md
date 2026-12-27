@@ -64,6 +64,7 @@ turns.
 
 | App | State |
 | --- | --- |
+| New products (`scripts/product`) | on the shared class, through the Salesbus files they copy |
 | Salesbus | on the shared class |
 | Shop Keeper | next, once Salesbus has run on staging: needs `userId()` and the key listing |
 | Janitor, staff bus | last: need the second behaviour as an option, `discard`, the full name and the stored id |

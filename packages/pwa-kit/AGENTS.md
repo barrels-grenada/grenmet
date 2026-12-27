@@ -3,32 +3,33 @@
 The shared base for every phone app in `apps/pwa/*` (owner decision, November
 2026: all mobile apps are installable React web apps, not native or React
 Native apps, and no app-store listing for now). Built on it today: the events
-scanner (`apps/pwa/printix`), Shop Keeper, Salesbus and Janitor; planned apps
-include GMS Weather, Bus, Parking, Taxi and Traveler.
+scanner (`apps/pwa/printix`), Shop Keeper, Salesbus, Janitor and Bus; planned:
+GMS Weather, Parking, Taxi, Traveler.
 
 ## What is here
 
 - `src/lib/`
   - `feedback.ts`: success and failure sounds (Web Audio, unlocked by a tap)
     and vibration where the phone allows it (not iPhone).
-  - `wake-lock.ts`: keeps the screen on while the app is in use.
+  - `wake-lock.ts`: keeps the screen on during use.
   - `install.ts`, `install-state.ts`, `install-prompt.ts`: which install
     advice a phone gets, when the hint may show, and Chrome's held prompt
-    (see "Install hint" below).
+    ("Install hint" below).
   - `barcode-reader.ts`, `zxing-library.ts`: the phone's own barcode reader
     where it reads every wanted format (Android), otherwise the bundled
     WebAssembly reader (iPhone).
   - `camera-problem.ts`, `scan-value.ts`: camera errors in plain words, and a
     read value with invisible characters removed.
-  - `report-error.ts`: a `pwa:error` window event with the area and the
-    error's class name only. Apps re-export it from their own
+  - `report-error.ts`: a `pwa:error` window event with the area and
+    error class name only. Apps re-export it from their own
     `src/lib/report-error.ts`.
+  - `phone-session.ts`: `docs/web/phone-sign-in-session.md`.
   - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
   - `install-hint.tsx`: the offer to install, shown only after the app has
-    been useful (see "Install hint" below).
-  - `sheet.tsx`: the draggable bottom sheet (Vaul). Contents are created
-    afresh on each opening.
+    been useful (see below).
+  - `sheet.tsx`: draggable bottom sheet (Vaul). Contents are new
+    on each opening.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
     loop. It reports cleaned reads and never decides what they mean. Words
     come from the app (`text`), with neutral defaults. `screen` makes it fill
@@ -136,14 +137,15 @@ colour here. An app's stylesheet imports, in order: `tailwindcss`,
 
 ## New apps
 
+With an API: CONTRIBUTING.md, "A whole product"
 `pnpm new:pwa <name> --port <port> --title "<App name>"` (options in
 `scripts/pwa/new-app.mjs`: `--short`, `--accent`, `--site`, `--scanner`,
-`--public`) creates `apps/pwa/<name>` on this kit and registers it in the root
-dev scripts, every web Dockerfile, the dev container volumes, `docs/ports.md`
+`--public`) creates `apps/pwa/<name>` and registers it in the root
+dev scripts, Dockerfiles, dev container volumes, `docs/ports.md`
 and the root `AGENTS.md` map (name only: that file is at the Codex byte
-budget, and it makes the pull request owner-merged). Pick a port by category in `docs/ports.md` (3030–3059 Barrels
+budget, and the PR is owner-merged). Pick a port by category in `docs/ports.md` (3030–3059 Barrels
 products, 3060–3089 client-dedicated apps); a Reserved row on that port is taken over. Then run
 `pnpm install` and `pnpm dev:pwa:<name>`.
 Before a PWA goes live on a `*.barrels.gd` host (Pages included), add the
 host and its staging host to the Cloudflare "Unbuilt and unknown hosts"
-redirect allowlist, or it redirects to the homepage (`docs/deployment.md`).
+redirect allowlist, or it goes to the homepage (`docs/deployment.md`).

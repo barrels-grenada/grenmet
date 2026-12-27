@@ -49,6 +49,9 @@ class CarparkUpdate(CarparkInput):
 
 class CarparkFullnessInput(BaseModel):
     level: CarparkFullness
+    revision: int = Field(
+        ge=1, description="The revision that was on the screen when it was tapped."
+    )
 
 
 class CarparkStaffView(BaseModel):

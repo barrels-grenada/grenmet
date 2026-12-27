@@ -177,7 +177,7 @@ async def update_car_park(
     summary="Record how full a car park is",
     description=(
         "Adds a record with the server's time; earlier ones stay. 409 when the car "
-        "park is not in use."
+        "park is not in use, or when `revision` is not the current one."
     ),
     operation_id="carparkRecordFullness",
     responses={**WRITE_ERRORS, **LIMITED},
@@ -193,7 +193,7 @@ async def record_fullness(
 ) -> Any:
     del request  # slowapi reads it from the signature to key the limit
     view = await service.record_fullness(
-        session, org.organisation_id, car_park_id, payload.level, org.user.id
+        session, org.organisation_id, car_park_id, payload, org.user.id
     )
     await session.commit()
     return view

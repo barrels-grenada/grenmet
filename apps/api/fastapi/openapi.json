@@ -143610,7 +143610,7 @@
           "carpark"
         ],
         "summary": "Record how full a car park is",
-        "description": "Adds a record with the server's time; earlier ones stay. 409 when the car park is not in use.",
+        "description": "Adds a record with the server's time; earlier ones stay. 409 when the car park is not in use, or when `revision` is not the current one.",
         "operationId": "carparkRecordFullness",
         "security": [
           {
@@ -164175,11 +164175,18 @@
         "properties": {
           "level": {
             "$ref": "#/components/schemas/CarparkFullness"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision",
+            "description": "The revision that was on the screen when it was tapped."
           }
         },
         "type": "object",
         "required": [
-          "level"
+          "level",
+          "revision"
         ],
         "title": "CarparkFullnessInput"
       },

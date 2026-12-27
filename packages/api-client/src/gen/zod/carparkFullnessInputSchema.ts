@@ -14,4 +14,9 @@ export const carparkFullnessInputSchema = z.object({
    * CarparkFullness
    */
   level: carparkFullnessSchema,
+  /**
+   * Revision
+   * The revision that was on the screen when it was tapped.
+   */
+  revision: z.int().min(1),
 });

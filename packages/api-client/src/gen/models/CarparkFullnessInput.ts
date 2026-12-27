@@ -7,4 +7,9 @@ import type { CarparkFullness } from "./CarparkFullness.js";
 
 export type CarparkFullnessInput = {
   level: CarparkFullness;
+  /**
+   * @description The revision that was on the screen when it was tapped.
+   * @minimum 1
+   */
+  revision: number;
 };

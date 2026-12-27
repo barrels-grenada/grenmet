@@ -29,7 +29,7 @@ type CarparkRecordFullnessResponses = {
 
 /**
  * `POST /api/v1/carpark/org/car-parks/{car_park_id}/fullness`
- * @description Adds a record with the server's time; earlier ones stay. 409 when the car park is not in use.
+ * @description Adds a record with the server's time; earlier ones stay. 409 when the car park is not in use, or when `revision` is not the current one.
  * @summary Record how full a car park is
  */
 export function carparkRecordFullness<ThrowOnError extends boolean = true>(

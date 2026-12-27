@@ -138,17 +138,18 @@ export function listCarParks(
   );
 }
 
+/** Records for the car park as it was on the screen: changed since, it is refused. */
 export function recordFullness(
   session: AppSession,
   businessId: string,
-  carParkId: string,
+  carPark: Pick<CarparkStaffView, "id" | "revision">,
   level: CarparkFullness
 ): Promise<Outcome<CarparkStaffView>> {
   return ask(session, "carpark-record", carparkStaffViewSchema, () =>
     carparkRecordFullness({
-      body: { level },
+      body: { level, revision: carPark.revision },
       headers: acting(businessId),
-      path: { car_park_id: carParkId },
+      path: { car_park_id: carPark.id },
       signal: signal(),
     })
   );

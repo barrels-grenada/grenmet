@@ -108,7 +108,7 @@ describe("the car parks", () => {
     expect(await screen.findByText("Recorded just now.")).toBeInTheDocument();
     expect(await level("Full")).toHaveAttribute("aria-pressed", "true");
     expect(await level("Spaces")).toHaveAttribute("aria-pressed", "false");
-    expect(sent).toEqual([{ level: "full" }]);
+    expect(sent).toEqual([{ level: "full", revision: 3 }]);
   });
 
   it("goes back to the last saved answer when a tap is not saved", async () => {
@@ -305,6 +305,46 @@ describe("when a tap or a signal is lost", () => {
     expect(asked).toBe(2);
   });
 
+  it("shows the new name, and why, when the car park was renamed before the tap", async () => {
+    const sent: unknown[] = [];
+    let held = park({ name: "North", revision: 1 });
+    open({
+      [LIST]: () => json(200, list([held])),
+      [RECORD]: async (request) => {
+        sent.push(await request.json());
+        if (sent.length > 1) {
+          held = { ...held, level: "full" };
+          return json(201, held);
+        }
+        held = park({
+          level: null,
+          name: "South",
+          recorded_at: null,
+          revision: 2,
+        });
+        return json(409, { detail: "This car park was changed just now" });
+      },
+    });
+    fireEvent.click(await level("Full"));
+    expect(
+      await screen.findByRole("heading", { name: "South" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Not saved. This car park was changed just now."
+    );
+    expect(await level("Full")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(await level("Full"));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { level: "full", revision: 1 },
+        { level: "full", revision: 2 },
+      ])
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    );
+  });
+
   it("ends the refusal once the car park is in use again", async () => {
     let held = park({ revision: 1 });
     open({
@@ -456,6 +496,8 @@ describe("managing car parks", () => {
       });
     }
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+    // What is typed while it saves would be lost.
+    expect(sheet.getByLabelText("Name")).toBeDisabled();
     expect(
       await screen.findByRole("heading", { hidden: true, name: "Staff" })
     ).toBeInTheDocument();

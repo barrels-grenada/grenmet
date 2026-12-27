@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.carpark import router, service
 from src.carpark.models import CarparkFullness, FullnessRecord
-from src.carpark.schemas import CarparkUpdate
+from src.carpark.schemas import CarparkFullnessInput, CarparkUpdate
 from src.database import async_session_factory
 from src.organisations import service as organisations_service
 from src.organisations.models import OrganisationStatus, PlatformOrganisation
@@ -162,7 +162,7 @@ async def test_a_level_does_not_come_back_with_a_car_park_put_in_use_again(
     [shown] = (await async_client.get(lot.public)).json()["car_parks"]
     assert (shown["level"], shown["recorded_at"]) == (None, None)
 
-    await record(async_client, lot, main["id"], "spaces")
+    await record(async_client, lot, main["id"], "spaces", revision=3)
     [shown] = (await async_client.get(lot.public)).json()["car_parks"]
     assert shown["level"] == "spaces"
     kept = await db_async.scalar(
@@ -171,6 +171,29 @@ async def test_a_level_does_not_come_back_with_a_car_park_put_in_use_again(
         .where(FullnessRecord.organisation_id == lot.org_id)
     )
     assert kept == 2
+
+
+async def test_a_tap_for_the_old_name_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    lot = await make_lot(db_async, "park-late-tap")
+    north = await add(async_client, lot, name="North", is_public=True)
+    await _change(async_client, lot, north["id"], north["revision"], name="South")
+
+    late = await record(async_client, lot, north["id"], "full", revision=1)
+
+    assert late.status_code == 409
+    assert "changed just now" in late.json()["detail"]
+    [shown] = (await async_client.get(lot.public)).json()["car_parks"]
+    assert (shown["name"], shown["level"]) == ("South", None)
+    kept = await db_async.scalar(
+        select(func.count())
+        .select_from(FullnessRecord)
+        .where(FullnessRecord.organisation_id == lot.org_id)
+    )
+    assert kept == 0
+    again = await record(async_client, lot, north["id"], "full", revision=2)
+    assert again.status_code == 201
 
 
 async def test_every_record_is_kept_with_who_made_it(
@@ -418,7 +441,7 @@ async def test_a_second_record_waits_for_the_first(
             first,
             lot.org_id,
             uuid.UUID(main["id"]),
-            CarparkFullness.FULL,
+            CarparkFullnessInput(level=CarparkFullness.FULL, revision=1),
             lot.owner.id,
         )
         second = asyncio.create_task(

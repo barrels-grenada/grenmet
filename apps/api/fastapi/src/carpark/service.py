@@ -18,6 +18,7 @@ from src.utils.datetime import utc_now
 from .exceptions import CarparkConflictError
 from .models import CarPark, CarparkFullness, FullnessRecord
 from .schemas import (
+    CarparkFullnessInput,
     CarparkInput,
     CarparkStaffView,
     CarparkUpdate,
@@ -215,17 +216,22 @@ async def record_fullness(
     session: AsyncSession,
     organisation_id: str,
     car_park_id: uuid.UUID,
-    level: CarparkFullness,
+    payload: CarparkFullnessInput,
     user_id: uuid.UUID,
 ) -> CarparkStaffView:
     # The lock also puts two records of one car park in the order they are answered.
     park = await _locked(session, organisation_id, car_park_id)
+    if park.revision != payload.revision:
+        # Renamed since it was read, the level would be published for another car park.
+        raise CarparkConflictError(
+            "This car park was changed just now. Check its name before you tap again"
+        )
     if not park.in_use:
         raise CarparkConflictError("This car park is not in use")
     record = FullnessRecord(
         organisation_id=organisation_id,
         car_park_id=park.id,
-        level=level.value,
+        level=payload.level.value,
         recorded_by_user_id=user_id,
     )
     session.add(record)

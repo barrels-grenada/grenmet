@@ -109,9 +109,11 @@ async def record(
     car_park_id: str,
     level: str,
     who: str = "owner",
+    *,
+    revision: int = 1,
 ) -> httpx.Response:
     return await client.post(
         f"{CAR_PARKS}/{car_park_id}/fullness",
         headers=lot.headers(who),
-        json={"level": level},
+        json={"level": level, "revision": revision},
     )

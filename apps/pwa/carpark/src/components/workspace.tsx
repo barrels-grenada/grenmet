@@ -92,6 +92,7 @@ export function Workspace({
         ...outcome.value,
         car_parks: outcome.value.car_parks.map(heard),
       });
+      setCards((held) => withReason(held, outcome.value.car_parks));
     } else if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
     } else {
@@ -130,7 +131,7 @@ export function Workspace({
     turn.current += 1;
     taps.current += 1;
     setCard(park.id, { kind: "saving", level });
-    const outcome = await recordFullness(session, business.id, park.id, level);
+    const outcome = await recordFullness(session, business.id, park, level);
     turn.current += 1;
     taps.current -= 1;
     setNow(Date.now());
@@ -147,8 +148,7 @@ export function Workspace({
       setCard(park.id, {
         kind: "failed",
         problem: outcome.problem,
-        recordedAt: park.recorded_at,
-        revision: park.revision,
+        about: outcome.problem.kind === "conflict" ? null : park,
       });
       // The answer may have been lost after it was saved, or the car park changed.
       askAgain.current = true;
@@ -251,6 +251,22 @@ export function Workspace({
         />
       </Sheet>
     </section>
+  );
+}
+
+/** Ties each refusal to the car park as just read, so that its next change ends it. */
+function withReason(
+  cards: Readonly<Record<string, CardState>>,
+  read: readonly CarparkStaffView[]
+): Readonly<Record<string, CardState>> {
+  const parks = new Map(read.map((park) => [park.id, park]));
+  return Object.fromEntries(
+    Object.entries(cards).map(([id, card]) => [
+      id,
+      card.kind === "failed" && card.about === null
+        ? { ...card, about: parks.get(id) ?? null }
+        : card,
+    ])
   );
 }
 

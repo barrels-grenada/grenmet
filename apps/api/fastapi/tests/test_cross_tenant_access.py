@@ -2575,7 +2575,12 @@ CASES: list[Case] = [
         car_park,
         {**CARPARK_INPUT, "in_use": True, "is_public": True, "revision": 1},
     ),
-    Case("POST", CARPARK + "/{car_park_id}/fullness", car_park, {"level": "full"}),
+    Case(
+        "POST",
+        CARPARK + "/{car_park_id}/fullness",
+        car_park,
+        {"level": "full", "revision": 1},
+    ),
     # tenancies
     Case(
         "PUT",

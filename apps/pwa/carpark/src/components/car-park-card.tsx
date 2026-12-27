@@ -12,10 +12,12 @@ export type CardState =
   | {
       readonly kind: "failed";
       readonly problem: Problem;
-      /** The last record at that moment: a newer one ends the message. */
-      readonly recordedAt: string | null;
-      /** The car park as it was tapped: put in use again, it ends a refusal. */
-      readonly revision: number;
+      /**
+       * The car park the message is about: a newer record ends it, and a change
+       * ends a refusal. Null for a refusal until the list was read again, because
+       * that reading shows the change that caused it.
+       */
+      readonly about: Pick<HeardCarPark, "recorded_at" | "revision"> | null;
     };
 
 /** The answer got lost, so the server may have saved it all the same. */
@@ -29,11 +31,17 @@ function stillFailed(
   state: CardState | null,
   park: HeardCarPark
 ): state is Extract<CardState, { kind: "failed" }> {
-  if (state?.kind !== "failed" || state.recordedAt !== park.recorded_at) {
+  if (state?.kind !== "failed") {
     return false;
   }
-  const changedSince = state.revision !== park.revision;
-  return !(state.problem.kind === "conflict" && park.in_use && changedSince);
+  const { about, problem } = state;
+  if (about === null) {
+    return true;
+  }
+  return (
+    about.recorded_at === park.recorded_at &&
+    (problem.kind !== "conflict" || about.revision === park.revision)
+  );
 }
 
 /** One car park: the current answer is the pressed button, and a tap changes it. */

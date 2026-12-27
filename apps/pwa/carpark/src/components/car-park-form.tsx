@@ -74,7 +74,10 @@ export function CarParkForm({
       onSubmit={(event) => void save(event)}
     >
       {/* Only the fields scroll, so Save stays in sight above the keyboard. */}
-      <div className="-mx-1 flex max-h-[62dvh] flex-col gap-4 overflow-y-auto px-1">
+      <fieldset
+        className="-mx-1 flex max-h-[62dvh] min-w-0 flex-col gap-4 overflow-y-auto px-1"
+        disabled={saving}
+      >
         <label className="flex flex-col gap-1" htmlFor={`${id}-name`}>
           Name
           <input
@@ -126,7 +129,7 @@ export function CarParkForm({
           />
           Show it on the public website
         </label>
-      </div>
+      </fieldset>
       {message ? (
         <p className="text-pwa-bad font-semibold" role="alert">
           {message}

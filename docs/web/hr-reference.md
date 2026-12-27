@@ -62,7 +62,8 @@ ownership").
 - Every form whose Server Action changes something names the account that its page was opened
   for (hidden field `page_account`, `components/account-form.tsx`; works with scripts
   off). `[orgSlug]/layout.tsx` and every page each say whom they were read for
-  (`OrganisationPage account={…}`, from the page's own session), because Next keeps the
+  (`OrganisationPage account={…}`, or `PageAccountProvider` on the Today page and the list
+  of organisations, from the page's own session), because Next keeps the
   layout after a link. The form names a person only when both are the one who opened the
   tab; after anybody else was shown it names nobody until the page is loaded again. A page
   read for another person is not shown: a notice asks to load it again. A page that was

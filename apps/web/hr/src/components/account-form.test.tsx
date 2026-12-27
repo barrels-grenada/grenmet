@@ -12,6 +12,9 @@ const ANOTHER_RE = /Somebody else is signed in now/u;
 const LOAD_RE = /Load the page again/u;
 const RELOAD_RE = /reload the page/u;
 const OWN_ACCOUNT_RE = / account=\{(?:gate\.account|session\.userId)\}/u;
+const BODY = / account=\{/u;
+const WHOLE_RE =
+  /^(?:<(?:(?:Wide)?OrganisationPage|PageAccountProvider) account=|gate\.page;|null;)/u;
 const FORM_RE = /<form\b(?:=>|[^>])*>/gu;
 
 interface State {
@@ -124,6 +127,17 @@ describe("AccountForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(ANOTHER_RE);
   });
 
+  it("counts the person of a page before any layout, such as the list of organisations", () => {
+    render(
+      <kit.PageAccountProvider account="ana">
+        Organisations
+      </kit.PageAccountProvider>
+    ).unmount();
+    render(page("ben", () => IDLE));
+    expect(screen.queryByLabelText("Text")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(ANOTHER_RE);
+  });
+
   it("names nobody on a page that does not say whom it was read for", async () => {
     const answer = vi.fn((_data: FormData) => IDLE);
     render(page(null, answer));
@@ -193,7 +207,16 @@ describe("forms with a server action", () => {
 describe("pages", () => {
   const src = path.resolve(import.meta.dirname, "..");
   const IMPORT_RE = /(?:from|import)\s*\(?\s*"([^"]+)"/gu;
-  const BODY_RE = /<(?:Wide)?OrganisationPage\b[^>]*>/gu;
+  const BODY_RE =
+    /<(?:(?:Wide)?OrganisationPage|PageAccountProvider)\b[^>]*>/gu;
+  /** The returns of the page itself, not of a function inside it. */
+  const RETURN_RE = /^ {2,4}return\b\s*\(?\s*(.*)/gmu;
+  /** They draw their own `main`: the list of organisations, with its body inside, and two without a record. */
+  const OWN_MAIN = [
+    "app/page.tsx",
+    "app/auth/not-done/page.tsx",
+    "app/signin/page.tsx",
+  ];
 
   function resolve(from: string, name: string): string | undefined {
     if (!(name.startsWith("@/") || name.startsWith("."))) return;
@@ -217,19 +240,34 @@ describe("pages", () => {
     });
   }
 
-  const BODY = "OrganisationPage account=";
   const all = readdirSync(path.join(src, "app"), {
     recursive: true,
     encoding: "utf8",
   })
     .filter((file) => path.basename(file) === "page.tsx")
     .map((file) => path.join(src, "app", file));
-  const pages = all.filter((file) => readFileSync(file, "utf8").includes(BODY));
+  const pages = all.filter((file) => BODY.test(readFileSync(file, "utf8")));
   const others = all.filter((file) => !pages.includes(file));
 
   it("are found, and every one that draws a form is among them", () => {
     expect(pages.length).toBeGreaterThan(50);
     expect(others.filter((file) => drawsForm(file))).toEqual([]);
+  });
+
+  it("are wrapped at every return", () => {
+    const bare = all.flatMap((file) => {
+      const name = path.relative(src, file);
+      if (OWN_MAIN.includes(name)) return [];
+      const [, code = ""] = readFileSync(file, "utf8").split("export default ");
+      const [body = ""] = code.split("\n}\n");
+      return [...body.matchAll(RETURN_RE)]
+        .filter(([, start = ""]) => !WHOLE_RE.test(start))
+        .map(([, start]) => `${name}: ${start}`);
+    });
+    expect(bare).toEqual([]);
+    expect(pages.map((file) => path.relative(src, file))).toContain(
+      "app/page.tsx"
+    );
   });
 
   it.each(pages.map((file) => path.relative(src, file)))(

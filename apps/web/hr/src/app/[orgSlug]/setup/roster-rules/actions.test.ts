@@ -233,6 +233,7 @@ describe("the way back from a refused post", () => {
 
   it.each([
     [DEPARTMENT, `/gaa/setup/roster-rules/${DEPARTMENT}`],
+    ["gaa-operations", "/gaa/setup/roster-rules/gaa-operations"],
     ["../../staff", "/gaa/setup/roster-rules"],
     ["", "/gaa/setup/roster-rules"],
   ])("from %j leads to %s", async (id, back) => {

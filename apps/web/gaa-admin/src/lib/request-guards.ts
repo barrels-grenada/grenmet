@@ -25,24 +25,31 @@ export function isWriteMethod(method: string): boolean {
   return !SAFE_METHODS.has(method.toUpperCase());
 }
 
-/** API paths whose writes put the account's name on a record. */
-const NAMED_WRITE_PATHS = ["/api/v1/eregister/", "/api/v1/hr/"] as const;
+/** The switches of the person's own notifications. */
+const [{ url: OWN_NOTIFICATIONS_PATH }] =
+  notificationsGetNotificationPreferencesQueryKey();
+
+/** API paths whose writes put the account's name on a record, or change its own settings. */
+const NAMED_WRITE_PATHS = [
+  "/api/v1/eregister/",
+  "/api/v1/hr/",
+  OWN_NOTIFICATIONS_PATH,
+] as const;
 
 /** Where a register page asks for the checks, before every save and approval. */
 const [{ url: REGISTER_CHECK_PATH }] =
   eregisterValidateSynopObservationMutationKey();
 
-/** The switches of the person's own notifications. */
-const [{ url: OWN_NOTIFICATIONS_PATH }] =
-  notificationsGetNotificationPreferencesQueryKey();
-
 /**
  * Reads that fill a form or show a person's own record: HR, with the profile, the
- * address and the timesheet, and the notification switches. All others go on, such as
- * the bell, the register and the question who is signed in.
+ * address and the timesheet, the history of a record, which shows each reader what their
+ * role allows, and the notification switches. All others go on, such as the bell, the
+ * register and the question who is signed in.
  */
 const isOwnRead = (pathname: string) =>
-  pathname.startsWith("/api/v1/hr/") || pathname === OWN_NOTIFICATIONS_PATH;
+  pathname.startsWith("/api/v1/hr/") ||
+  pathname.startsWith("/api/v1/audit/") ||
+  pathname === OWN_NOTIFICATIONS_PATH;
 
 /** Whether `OLD_REGISTER_PAGE` answers this request, in place of a refusal. */
 export function isOldRegisterCheck(

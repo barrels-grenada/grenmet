@@ -56,7 +56,7 @@ function WeekPdf({ day }: { day: string }) {
       const pdf = await hrGetAttendanceWeekPdf({ query: { day } }).unwrap();
       downloadBlob(pdf, `weekly-time-sheet-${day}.pdf`);
     } catch (error) {
-      setProblem(errorDetail(error));
+      setProblem(hrApiErrorMessage(error, { reading: true }));
     } finally {
       setBusy(false);
     }
@@ -412,7 +412,7 @@ export function AttendanceTimesheet() {
       )}
       {week.data && (
         <>
-          <WeekPdf day={day} />
+          <WeekPdf day={day} key={day} />
           <p className="text-sm">
             Sunday {week.data.period_start} to Saturday {week.data.period_end} ·
             Supervisor-approved work: {week.data.approved_hours} h · All

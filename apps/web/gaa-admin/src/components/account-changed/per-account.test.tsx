@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
 }));
 
+const PAGE_RETURN = /^ {2,4}return (\w+\(|.*)/gmu;
 const READS_ON_THE_SERVER =
   /\b(?:loadPayroll|loadDashboard|loadEffectiveAccess)\b/u;
 const GO_ON = "Go on as Ben";
@@ -221,6 +222,11 @@ describe("pages that read a person's records on the server", () => {
   });
 
   it.each(pages)("%s says whom it was read for", (_file, code) => {
-    expect(code).toContain("return ownPage(");
+    const [, page = ""] = (code ?? "").split("export default ");
+    const [body = ""] = page.split("\n}\n");
+    // The returns of the page itself, not of a function inside it.
+    const returns = [...body.matchAll(PAGE_RETURN)].map(([, start]) => start);
+    expect(returns.length).toBeGreaterThan(0);
+    expect(returns.filter((start) => start !== "ownPage(")).toEqual([]);
   });
 });

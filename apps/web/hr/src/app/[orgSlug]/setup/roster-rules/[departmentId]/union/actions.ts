@@ -8,7 +8,7 @@ import {
   saveUnionCoverage,
 } from "@/lib/hr-setup-union-coverage";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { isUuid } from "@/lib/page-query";
+import { isPathSegment } from "@/lib/page-query";
 import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -51,7 +51,9 @@ export async function saveCoverageAction(
 ): Promise<SetupFormState> {
   const list = `/${orgSlug}/setup/roster-rules`;
   // The id comes from the browser: only a checked one goes into the way back.
-  const back = isUuid(departmentId) ? `${list}/${departmentId}/union` : list;
+  const back = isPathSegment(departmentId)
+    ? `${list}/${departmentId}/union`
+    : list;
   const { refusal, session } = await requirePageSession(back, data);
   if (refusal) {
     return { status: "error", message: refusal };

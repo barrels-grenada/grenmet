@@ -108,7 +108,7 @@ function renderEditor() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <SessionUserProvider
         user={{
@@ -123,6 +123,7 @@ function renderEditor() {
       </SessionUserProvider>
     </QueryClientProvider>
   );
+  return queryClient;
 }
 
 async function pickDate(
@@ -234,9 +235,9 @@ describe("ShiftExchangeEditor (wired)", () => {
         });
       })
     );
-    renderEditor();
+    const queries = renderEditor();
     await waitFor(() => expect(answered).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitFor(() => expect(queries.isFetching()).toBe(0));
     expect(screen.getByLabelText("Shift Requested for Change")).toHaveValue("");
   });
 

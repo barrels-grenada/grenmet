@@ -24,10 +24,10 @@ export default async function ExportSettingsPage({ searchParams }: PageProps) {
   const { org } = await searchParams;
   const scope = await resolvePayrollScope(org);
   if (scope.state === "none") {
-    return <PayrollNoOrganisation />;
+    return ownPage(<PayrollNoOrganisation />);
   }
   if (scope.state === "choose") {
-    return (
+    return ownPage(
       <PayrollChooseOrganisation
         basePath="/hr/payroll/export-settings"
         organisations={scope.organisations}

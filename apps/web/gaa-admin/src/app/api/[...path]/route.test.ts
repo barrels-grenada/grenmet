@@ -616,6 +616,7 @@ describe("API proxy route: the account a page was opened for", () => {
     "/api/v1/hr/timesheets",
     "/api/v1/hr/leave-requests",
     "/api/v1/hr/employment/u1",
+    "/api/v1/audit/employee/u1",
     "/api/v1/%68r/profile/me",
     "/api/v1/notifications/preferences",
   ])("compares the account of a page that reads %s", async (path) => {
@@ -645,6 +646,15 @@ describe("API proxy route: the account a page was opened for", () => {
     const fetcher = benSignedIn();
     expect((await read(path, ANN)).status).toBe(200);
     expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a change of the own notifications that names no account", async () => {
+    const fetcher = benSignedIn();
+    const path = "/api/v1/notifications/preferences";
+    expect((await POST(write(path))).status).toBe(412);
+    expect((await POST(write(path, ANN))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await POST(write(path, BEN))).status).toBe(200);
   });
 
   it("lets a write elsewhere go on that names no account", async () => {

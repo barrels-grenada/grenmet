@@ -184,6 +184,7 @@ describe("saveGradeAction", () => {
       "0b0f3c52-6c1a-4c43-9a55-1d1f5a3c9f10",
       "/gaa/setup/grades/0b0f3c52-6c1a-4c43-9a55-1d1f5a3c9f10",
     ],
+    ["GMS_SENIOR_TECH", "/gaa/setup/grades/GMS_SENIOR_TECH"],
     ["../../staff", "/gaa/setup/grades"],
     ["", "/gaa/setup/grades"],
   ])("leads back from a refused post of %j to %s", async (id, back) => {

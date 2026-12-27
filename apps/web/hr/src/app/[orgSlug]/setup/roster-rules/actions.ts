@@ -9,7 +9,7 @@ import {
 } from "@/lib/hr-setup-roster-rules";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { isUuid } from "@/lib/page-query";
+import { isPathSegment } from "@/lib/page-query";
 import { requirePageSession } from "@/lib/page-session";
 import { parseRuleSetForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
@@ -42,7 +42,7 @@ async function check(
 ): Promise<Checked> {
   const list = `/${orgSlug}/setup/roster-rules`;
   // The id comes from the browser: only a checked one goes into the way back.
-  const back = isUuid(departmentId) ? `${list}/${departmentId}` : list;
+  const back = isPathSegment(departmentId) ? `${list}/${departmentId}` : list;
   const { refusal, session } = await requirePageSession(back, data);
   if (refusal) {
     return { ok: false as const, state: error(refusal) };

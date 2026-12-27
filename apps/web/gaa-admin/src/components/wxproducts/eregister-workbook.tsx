@@ -489,13 +489,11 @@ export function ERegisterWorkbook({
         let value = cellValue(column, values);
         if (upper) value = values[upper.key] ?? "";
         else if (sign) value = signDigit(column, values);
-        // What a box takes besides its length: iR one digit, a keyed sign with no
-        // other indicator before it, the digits of a reading in one piece.
+        // What a box takes besides its length: iR one digit, a group in one piece, a
+        // keyed sign with no other indicator before it.
         const takes = (text: string) => {
           if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
-          if (column.signed && !upper && !sign) {
-            return !INNER_SPACE.test(text.trim());
-          }
+          if (!column.wide && INNER_SPACE.test(text.trim())) return false;
           return (
             !sign ||
             text.length < 2 ||

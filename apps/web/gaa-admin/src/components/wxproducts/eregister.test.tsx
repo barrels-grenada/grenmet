@@ -4131,6 +4131,7 @@ describe("what was typed and not saved", () => {
 const NOT_USED = /so it was not used/u;
 const NO_VISIBILITY = /Visibility missing/u;
 const CONTINUE = /^Continue \d\d:00 UTC$/u;
+const CONTINUE_OR_NEW = /^(?:Continue \d\d:00 UTC|New observation)$/u;
 const SIGN_OF_AIR = /^Ind\. & Sign \(1Sn\)/u;
 const ONE_DIGIT = /takes one digit, 0 to 4/u;
 
@@ -4266,6 +4267,18 @@ describe("what was put into a box and not used", () => {
     expect(mocks.publish).not.toHaveBeenCalled();
     expect(mocks.correct).not.toHaveBeenCalled();
   });
+
+  it.each(Object.keys(QUESTIONS))(
+    "does not find the question about %s open after a look at the archive",
+    async (question) => {
+      await QUESTIONS[question]?.();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      clickButton("Observation archive");
+      fireEvent.click(screen.getByRole("button", { name: CONTINUE_OR_NEW }));
+      expect(screen.getByLabelText(AIR)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+    }
+  );
 
   it("stays when the sign beside the refused digits is typed, and asks", async () => {
     const CHANGE = "24-hour Barometric Change (P24P24P24)";

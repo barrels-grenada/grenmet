@@ -453,16 +453,6 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     useState<StationSettings | null>(null);
   const [sending, setSendingState] = useState<SendingState>("loading");
   const shownKey = JSON.stringify([formKey, stationSettings]);
-  // New amounts change what the checks say: an open confirmation is stale.
-  const settingsSeen = useRef(stationSettings);
-  useEffect(() => {
-    if (settingsSeen.current === stationSettings) return;
-    settingsSeen.current = stationSettings;
-    setReplacement(null);
-    setApprovalStatus((current) =>
-      current === "confirming" ? "idle" : current
-    );
-  }, [stationSettings]);
   const [liveAviation, setLiveAviation] = useState<
     Record<"METAR" | "SPECI", ReportList>
   >({
@@ -681,6 +671,14 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setReplacement(null);
     sends.cancel();
   }
+
+  // New amounts change what the checks say, so an open question is stale.
+  const settingsSeen = useRef(stationSettings);
+  useEffect(() => {
+    if (settingsSeen.current === stationSettings) return;
+    settingsSeen.current = stationSettings;
+    closeQuestions();
+  });
 
   async function validateDraft() {
     closeApprovalQuestion();
@@ -1467,7 +1465,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         metarPreview={metarPreview}
         observedAt={observedAt}
         onBack={() => {
-          setReplacement(null);
+          closeQuestions();
           setView("archive");
         }}
         onCloseQuestions={closeQuestions}

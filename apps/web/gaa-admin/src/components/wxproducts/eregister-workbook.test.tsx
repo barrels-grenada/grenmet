@@ -536,7 +536,9 @@ it("refuses a paste that does not fit in any box, and never cuts it", () => {
 
 it("keeps what a box did not take listed until that same box is changed", () => {
   let issues: ValidationIssue[] = [];
+  const onCloseQuestions = vi.fn();
   renderWorkbook([], {
+    onCloseQuestions,
     onValidationIssuesChange: (update) => {
       issues = update(issues);
     },
@@ -551,6 +553,8 @@ it("keeps what a box did not take listed until that same box is changed", () => 
   for (const box of boxes) refuse(box);
   // One line for each box, a sign and its digits apart.
   expect(issues).toHaveLength(boxes.length);
+  // And every one of them closes the questions that are open.
+  expect(onCloseQuestions).toHaveBeenCalledTimes(boxes.length);
   for (const [done, box] of boxes.entries()) {
     const other = box.value === "3" ? "2" : "3";
     fireEvent.change(box, { target: { value: other } });
@@ -567,6 +571,18 @@ it("leaves room for a rain timing group with a digit too many", () => {
   ).toBe(true);
 });
 
+it("counts a line break inside free text, which becomes a space", () => {
+  renderWorkbook([]);
+  const box = screen
+    .getAllByRole<HTMLInputElement>("textbox")
+    .find((one) => one.ariaLabel?.startsWith("Time mark")) as HTMLInputElement;
+  const paste = (text: string) =>
+    fireEvent.paste(box, { clipboardData: { getData: () => text } });
+  expect(box.maxLength).toBe(16);
+  expect(paste(`${"5".repeat(8)}\n${"5".repeat(8)}`)).toBe(false);
+  expect(paste(`${"5".repeat(8)}\r\n${"5".repeat(7)}\n`)).toBe(true);
+});
+
 it("takes a paste over the text that it replaces", () => {
   renderWorkbook([], { values: { air_temp: "0271" } });
   const box = input("Air Temperature (TTT)") as HTMLInputElement;
@@ -577,13 +593,19 @@ it("takes a paste over the text that it replaces", () => {
   expect(fireEvent.paste(box, { clipboardData })).toBe(false);
 });
 
-it("refuses a pasted reading with a space inside it", () => {
+it("refuses a pasted group with a space inside it, but not remarks", () => {
   renderWorkbook([], { values: {} });
-  const box = input("Air Temperature (TTT)");
-  const paste = (text: string) =>
-    fireEvent.paste(box, { clipboardData: { getData: () => text } });
-  expect(paste("1 05")).toBe(false);
-  expect(paste("284 ")).toBe(true);
+  const paste = (name: string, text: string) =>
+    fireEvent.paste(input(name), { clipboardData: { getData: () => text } });
+  expect(paste("Air Temperature (TTT)", "1 05")).toBe(false);
+  expect(paste("Air Temperature (TTT)", "284 ")).toBe(true);
+  expect(paste("Wind Direction ((ddd) dd)", "1 2")).toBe(false);
+  expect(paste("Visibility (km) (km)", "1 0")).toBe(false);
+  expect(paste("Wind Direction ((ddd) dd)", "03\n5")).toBe(false);
+  expect(paste("Wind Direction ((ddd) dd)", "03\r\n")).toBe(true);
+  expect(
+    paste("Remarks (plain language, regional and national)", "Haze W")
+  ).toBe(true);
 });
 
 it("leaves the full keyboard for the wind direction, which can be //", () => {

@@ -349,7 +349,8 @@ export function columnKeys(column: FieldColumn): readonly string[] {
   return column.parts ? column.parts.keys : [column.key];
 }
 
-const LINE_BREAK = /[\r\n]/gu;
+const LINE_BREAK = /\r?\n|\r/gu;
+const OUTER_LINE_BREAKS = /^[\r\n]+|[\r\n]+$/gu;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
 const ANY_SPACE = /\s/gu;
@@ -480,6 +481,9 @@ export function fitsEntry(
   const replaced = dropped
     ? 0
     : (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
-  const added = text.replaceAll(LINE_BREAK, "").length;
+  // A browser drops the line breaks around a text and puts a space for one inside it.
+  const added = text
+    .replaceAll(OUTER_LINE_BREAKS, "")
+    .replaceAll(LINE_BREAK, " ").length;
   return box.value.length - replaced + added <= box.maxLength;
 }

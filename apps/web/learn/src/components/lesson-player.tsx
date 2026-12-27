@@ -103,7 +103,7 @@ function Practice({
             key={option.id}
           >
             <RadioGroupItem value={option.id} />
-            <span className="min-w-0 flex-1">{option.label}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
             {run.checked && option.id === question.correctOptionId ? (
               <span className="text-foreground inline-flex items-center gap-1 text-sm">
                 <Check aria-hidden="true" className="text-success size-4" />

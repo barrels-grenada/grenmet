@@ -32,9 +32,9 @@ export interface Lesson {
   readonly topics: readonly string[];
 }
 
-/** The two exam-subject courses share one lesson player and differ in words. */
+/** The exam-subject courses share one lesson player and differ in words. */
 export interface Course {
-  readonly id: "math-lab" | "civic-quest";
+  readonly id: "math-lab" | "civic-quest" | "it-lab";
   readonly lead: string;
   readonly lessons: readonly Lesson[];
   readonly name: string;

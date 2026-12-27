@@ -47,7 +47,7 @@ export default function HomePage() {
         </p>
       </div>
       <h2 className="sr-only">Courses</h2>
-      <ul className="mt-10 grid gap-4 md:grid-cols-3">
+      <ul className="mt-10 grid gap-4 md:grid-cols-2">
         {courses.map((course) => (
           <li className="flex" key={course.href}>
             <Link

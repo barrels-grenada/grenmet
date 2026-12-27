@@ -6,8 +6,9 @@ Port **3046** (`docs/ports.md`). Static export (`output: "export"`, written to
 `docs/design/barrels.md`. Barrels property: no GAA or GMS marks.
 
 Barrels Learn holds free short courses: Math Lab (CSEC Mathematics), Caribbean
-Civic Quest (CSEC Social Studies) and MYROTE (Grenadian Creole, a client's
-course), moved from the owner's personal site at the owner's direction.
+Civic Quest (CSEC Social Studies), IT Lab (CSEC Information Technology) and
+MYROTE (Grenadian Creole, a client's course). All but IT Lab were moved from the
+owner's personal site at the owner's direction; IT Lab was written for Learn.
 
 ## Content rules
 

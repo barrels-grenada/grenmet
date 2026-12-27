@@ -1,5 +1,6 @@
 import type { Route } from "next";
 import { civicQuestLessons } from "@/content/civic-quest-lessons";
+import { itLabLessons } from "@/content/it-lab-lessons";
 import { mathLabLessons } from "@/content/math-lab-lessons";
 import type { Course, Lesson } from "@/content/types";
 
@@ -37,7 +38,24 @@ export const civicQuest: Course = {
   lessons: civicQuestLessons,
 };
 
-export const examCourses: readonly Course[] = [mathLab, civicQuest];
+export const itLab: Course = {
+  id: "it-lab",
+  name: "IT Lab",
+  subject: "CSEC Information Technology",
+  summary:
+    "Nine short lessons, from choosing a computer to writing Python, for students getting ready for CSEC Information Technology.",
+  lead: "Learn the idea, watch it solve a real problem, then try it yourself.",
+  words: {
+    unit: "Lesson",
+    example: "Worked example",
+    openExample: "See it worked",
+    answer: "Answer",
+    practice: "Try the questions",
+  },
+  lessons: itLabLessons,
+};
+
+export const examCourses: readonly Course[] = [mathLab, civicQuest, itLab];
 
 export function coursePath(course: Course): Route {
   return `/${course.id}` as Route;

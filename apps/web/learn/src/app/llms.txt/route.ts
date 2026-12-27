@@ -11,7 +11,7 @@ export function GET(): Response {
     llmsText({
       name: "Barrels Learn",
       summary:
-        "Free short lessons from Barrels Grenada in CSEC Mathematics, CSEC Social Studies and Grenadian Creole.",
+        "Free short lessons from Barrels Grenada in CSEC Mathematics, CSEC Social Studies, CSEC Information Technology and Grenadian Creole.",
       details:
         "The exam lessons and questions are original and are not CXC past-paper questions. The Creole words come from automatic captions and may vary.",
       sections: siteSections.map(({ heading, pages }) => ({

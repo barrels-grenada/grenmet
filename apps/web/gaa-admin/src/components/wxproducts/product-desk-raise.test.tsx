@@ -1,12 +1,20 @@
 import { SessionUserProvider } from "@barrelsgd/auth";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { renderWithGmsCatalogue } from "@/test/with-gms-catalogue";
 import { ProductDesk } from "./product-desk";
 
 const REASON = /Reason for choosing/u;
 const NOT_RAISED = /another person is signed in now/u;
 const TYPED = "The river gauge at Balthazar rises fast.";
+const NO_RULES = "The warning rules could not be loaded.";
 const REFUSED = "You may not see these products.";
 
 const ANN = {
@@ -128,3 +136,28 @@ it.each(["the list", "the warning"])(
     expect(screen.queryByLabelText(REASON)).not.toBeInTheDocument();
   }
 );
+
+it("a refusal clears the desk at once when the question could not be shown", async () => {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: [] })
+    .mockResolvedValueOnce({ ok: false, refused: true, error: REFUSED });
+  render(
+    <GmsCatalogueProvider catalogue={null}>
+      <SessionUserProvider user={ANN}>
+        <ProductDesk description="Test." kinds={["marine"]} title="Bulletins" />
+      </SessionUserProvider>
+    </GmsCatalogueProvider>
+  );
+  const raise = await screen.findByRole("button", { name: "Raise to warning" });
+  await waitFor(() => expect(raise).toBeEnabled());
+  const messages = screen.queryAllByText(NO_RULES).length;
+  fireEvent.click(raise);
+  await waitFor(() =>
+    expect(screen.getAllByText(NO_RULES)).toHaveLength(messages + 1)
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+  expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+  expect(actions.saveProductAction).toHaveBeenCalled();
+  expect(screen.queryByDisplayValue("Saved alert")).not.toBeInTheDocument();
+});

@@ -360,8 +360,8 @@ function ProductEditor({
   onSaved: (product: StoredProduct) => void;
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
-  /** Whether the question about raising a warning is open, with what is typed in it. */
-  onRaising: (open: boolean) => void;
+  /** Whether the question about raising a warning is shown. Keep it the same function. */
+  onRaising: (shown: boolean) => void;
   disabled: boolean;
   /** How often the desk was refused its products since it was opened. */
   refusals: number;
@@ -833,10 +833,6 @@ function ProductEditor({
           : "The alert was saved, but the warning draft could not be created. Check your CAP permissions and try again.",
       };
     }
-  }
-  function askToRaise(open: boolean) {
-    setRaiseOpen(open);
-    onRaising(open);
   }
   function submit(
     values: ProductValues,
@@ -1524,7 +1520,7 @@ function ProductEditor({
                           <>
                             <Button
                               disabled={!can("wxproducts.products.draft")}
-                              onClick={() => askToRaise(true)}
+                              onClick={() => setRaiseOpen(true)}
                               type="button"
                               variant="outline"
                             >
@@ -1535,10 +1531,11 @@ function ProductEditor({
                                 impact={values.impact}
                                 kind={kind}
                                 likelihood={values.likelihood}
-                                onOpenChange={askToRaise}
+                                onOpenChange={setRaiseOpen}
                                 onRaise={(level, overrideReason) =>
                                   raiseToWarning(values, level, overrideReason)
                                 }
+                                onShown={onRaising}
                                 open
                               />
                             ) : null}
@@ -1764,12 +1761,15 @@ export function ProductDesk({
     setSelected(null);
     setEditorKey((key) => key + 1);
   }, []);
-  function onRaising(open: boolean) {
-    raising.current = open;
-    if (open || !clearWhenRaised.current) return;
-    clearWhenRaised.current = false;
-    clearEditor();
-  }
+  const onRaising = useCallback(
+    (shown: boolean) => {
+      raising.current = shown;
+      if (shown || !clearWhenRaised.current) return;
+      clearWhenRaised.current = false;
+      clearEditor();
+    },
+    [clearEditor]
+  );
   useEffect(() => {
     if (reload < 0) return;
     let active = true;

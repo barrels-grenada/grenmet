@@ -2,7 +2,7 @@ import logging
 import uuid
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import String, any_, exists, func, literal, or_, select, update
@@ -1071,9 +1071,15 @@ async def create_snooze(
             f"'{event.label}' is urgent and cannot be snoozed", SNOOZE_URGENT
         )
     now = utc_now()
-    if payload.until <= now:
+    # Browsers send the zone; an end without one is UTC. Cap the end before
+    # converting it, so a far-off year cannot overflow.
+    end = payload.until
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=UTC)
+    if end <= now.replace(tzinfo=UTC):
         raise AppException("A snooze must end in the future", 400)
-    until = min(payload.until, now + MAX_SNOOZE)
+    end = min(end, (now + MAX_SNOOZE).replace(tzinfo=UTC))
+    until = end.astimezone(UTC).replace(tzinfo=None)
     row = NotificationSnooze(
         organisation_id=organisation_id,
         event_key=payload.event_key,

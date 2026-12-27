@@ -550,7 +550,10 @@ describe("work that waited too long", () => {
     signedIn();
     serve();
     render(<BusApp />);
-    expect(await screen.findByText(RE_NEVER_SENT)).toBeInTheDocument();
+    // As above: the screen of the loaded runs may take the place of the first one.
+    await waitFor(() =>
+      expect(screen.getByText(RE_NEVER_SENT)).toBeInTheDocument()
+    );
     expect(screen.getAllByText(RE_PALM_ROW).length).toBeGreaterThan(0);
   });
 

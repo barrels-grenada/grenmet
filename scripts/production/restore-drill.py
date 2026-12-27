@@ -1126,6 +1126,9 @@ class ThrowawayPostgres:
         self.memory = memory
         self.network = ["--network", "none"]  # every command goes through docker exec
         self.password = secrets.token_urlsafe(24)
+        # Database -> its ordinary owner, for a rehearsal (see restore).
+        self.owners = {}
+        self.owner_password = secrets.token_urlsafe(24)
         self.created = False
 
     def data_mounts(self):
@@ -1302,9 +1305,53 @@ class ThrowawayPostgres:
             text=True,
         ).stdout.splitlines()
 
-    def restore(self, database, dump):
+    def create_owner(self, database):
+        """The kind of login that infra/postgres/init-databases.sh makes: it owns its
+        database and has no other right."""
+        owner = f"{database}_owner"
         run(
-            ["docker", "exec", self.name, "createdb", "-U", "postgres", database],
+            [
+                "docker",
+                "exec",
+                "-i",
+                self.name,
+                "psql",
+                "-X",
+                "-q",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                "postgres",
+                "-d",
+                "postgres",
+            ],
+            # Not an argument: the password stays out of the command line.
+            input=(
+                f'CREATE ROLE "{owner}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE '
+                f"NOREPLICATION NOBYPASSRLS PASSWORD '{self.owner_password}';\n"
+            ).encode(),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.owners[database] = owner
+        return owner
+
+    def restore(self, database, dump, *, ordinary_owner=False):
+        """Restore as the administrator, or as an ordinary owner made for this database:
+        its tables then belong to that owner, and its migrations run with that login."""
+        user = self.create_owner(database) if ordinary_owner else "postgres"
+        run(
+            [
+                "docker",
+                "exec",
+                self.name,
+                "createdb",
+                "-U",
+                "postgres",
+                "-O",
+                user,
+                database,
+            ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -1317,7 +1364,7 @@ class ThrowawayPostgres:
                     self.name,
                     "pg_restore",
                     "-U",
-                    "postgres",
+                    user,
                     "--no-owner",
                     "--no-privileges",
                     "--exit-on-error",
@@ -1435,10 +1482,13 @@ class ApiUnderTest:
         }
         for variable, database in API_DATABASE_VARIABLES.items():
             if database in self.databases:
-                secret[variable] = (
-                    f"postgresql://postgres:{self.postgres.password}"
-                    f"@drill-db:5432/{database}"
+                owner = self.postgres.owners.get(database)
+                login = (
+                    f"{owner}:{self.postgres.owner_password}"
+                    if owner
+                    else f"postgres:{self.postgres.password}"
                 )
+                secret[variable] = f"postgresql://{login}@drill-db:5432/{database}"
         return plain, secret
 
     def create_network(self):
@@ -1788,7 +1838,8 @@ def check_plan(plan, histories):
 
 
 def check_run(result, pending):
-    """Only a prefix of the plan can have run, even on a failed upgrade."""
+    """The revisions with their seconds, and the error. After an error they were only
+    attempted, and only a prefix of the plan can have run."""
     invalid = ValueError("Invalid migration result")
     if not isinstance(result, dict) or result.keys() != {"applied", "error"}:
         raise invalid
@@ -1821,8 +1872,8 @@ def check_run(result, pending):
         kind += f" ({state})"
     # A callback does not prove a commit. The transaction may have rolled back.
     if len(applied) == len(pending):
-        return [], f"finishing after {pending[-1]} failed: {kind}"
-    return [], f"{pending[len(applied)]} failed: {kind}"
+        return applied, f"finishing after {pending[-1]} failed: {kind}"
+    return applied, f"{pending[len(applied)]} failed: {kind}"
 
 
 def compare_tables(report, name, before, after):
@@ -1878,6 +1929,7 @@ def rehearse(api, results, versions, report, limit):
         result = api.script(name, REHEARSAL_RUN_SCRIPT, configs[name][0])
         applied, error = check_run(result, history["pending"])
         if error:
+            history["attempted"] = applied
             history["result"] = error
             problems.append(f"{name}: {error}")
             return problems
@@ -1940,6 +1992,18 @@ def rehearsal_lines(report):
             "| History | Revision | Seconds |",
             "| --- | --- | --- |",
             *slow,
+        ]
+    attempted = [
+        f"- {name}: {revision}, {seconds:.2f} s"
+        for name, history in histories.items()
+        for revision, seconds in history.get("attempted", ())
+    ]
+    if attempted:
+        lines += [
+            "",
+            "Attempted before the failure, maybe rolled back:",
+            "",
+            *attempted,
         ]
     changes = [
         f"| {name} | {table} | {before} | {after} |"
@@ -2194,7 +2258,14 @@ def drill(args):
 
         started = time.monotonic()
         for name, dump in dumps.items():
-            postgres.restore(name, dump)
+            # Like production's migrate service (docker-compose.deploy.yml): each domain
+            # database by its ordinary owner, the main one by the server's administrator.
+            postgres.restore(
+                name,
+                dump,
+                ordinary_owner=rehearsal is not None
+                and name in API_DATABASE_VARIABLES.values(),
+            )
             dump.unlink()
         timings["restore"] = time.monotonic() - started
 

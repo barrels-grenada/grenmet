@@ -453,6 +453,11 @@ must fail here first. Production's [upgrade to 18](postgres-18-upgrade.md) chang
 `REHEARSAL_POSTGRES_IMAGE` in the script. Until that is done the rehearsal stops, because 17
 cannot read a dump of 18.
 
+The logins have production's rights. Each of the five domain databases gets an ordinary owner of
+its own, restores with it and is migrated with it, as `infra/postgres/init-databases.sh` sets them
+up: a migration that needs more fails here first. The main database is restored and migrated as the
+server's administrator, because the deploy's `migrate` service does that too (`POSTGRES_USER`).
+
 After the restore and its checks pass, the drill:
 
 1. Starts the image on the closed network that the API check uses, and asks it which migrations are
@@ -464,7 +469,8 @@ After the restore and its checks pass, the drill:
 It fails when a migration or `prestart.sh` fails, when a database does not end at the image's
 newest revision, or when one revision takes more than 30 seconds (`--max-revision-seconds`). A
 failure names the revision and the kind of error, never its text, because a database error can
-quote data. The report also lists each table that is gone or has fewer rows, with both counts. That
+quote data. It also gives the times of the revisions before it, which were only attempted: the
+failure may have rolled them back. The report also lists each table that is gone or has fewer rows, with both counts. That
 is no failure: read the list, and compare it with what the release is meant to remove.
 
 **What it does not show:** waiting for a lock behind live traffic, because the copy has none

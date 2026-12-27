@@ -2821,6 +2821,8 @@ test("a failing migration names the revision and the kind of error, not its word
   assert.deepEqual(migrationCommands(run).slice(1), ["alembic.ini"]);
   const { histories } = run.result.rehearsal;
   assert.deepEqual(histories.main.applied, []);
+  assert.deepEqual(histories.main.attempted, [["h2", 3]]);
+  assert.ok(run.stdout.includes("- main: h2, 3.00 s"));
   assert.equal(histories.wxproducts.result, "not run");
   assert.ok(!run.stdout.includes("| main | h2 |"));
 });
@@ -2993,12 +2995,40 @@ test("the rehearsal container is bounded and has no way out", () => {
   assert.equal(kill, "--kill-after=30");
   assert.equal(command, "sleep");
   python(`assert drill.RESTORE_SECONDS < ${seconds} <= 60 * 60`);
+});
+
+test("a rehearsal restores and migrates each domain database as its ordinary owner", () => {
+  const run = rehearse();
+  const owners = {
+    app_prod: "postgres",
+    ...Object.fromEntries(DOMAINS.map((name) => [name, `${name}_owner`])),
+  };
+  for (const [database, owner] of Object.entries(owners)) {
+    const command = (name) =>
+      run.argv.find((a) => a.includes(name) && a.at(-1) === database);
+    assert.deepEqual(valuesOf(command("createdb"), "-O"), [owner]);
+    assert.deepEqual(valuesOf(command("pg_restore"), "-U"), [owner]);
+  }
+  // Production's migrate service uses the administrator for the main database.
+  const plain = valuesOf(rehearsalStart(run), "-e");
+  assert.ok(plain.includes("POSTGRES_USER=postgres"));
   for (const domain of DOMAINS) {
-    assert.ok(
-      run.passedEnv[`${domain.toUpperCase()}_DATABASE_URL`].endsWith(
-        `@drill-db:5432/${domain}`
-      )
-    );
+    const url = new URL(run.passedEnv[`${domain.toUpperCase()}_DATABASE_URL`]);
+    assert.equal(url.username, `${domain}_owner`);
+    assert.notEqual(url.password, run.passedEnv.POSTGRES_PASSWORD);
+    assert.equal(url.host + url.pathname, `drill-db:5432/${domain}`);
+    assert.ok(!JSON.stringify(run.argv).includes(url.password));
+  }
+});
+
+test("an ordinary drill restores everything as the administrator", () => {
+  const run = drillRun({});
+  assert.ok(run.argv.some((a) => a.includes("pg_restore")));
+  for (const a of run.argv) {
+    if (a.includes("createdb"))
+      assert.deepEqual(valuesOf(a, "-O"), ["postgres"]);
+    if (a.includes("pg_restore"))
+      assert.deepEqual(valuesOf(a, "-U"), ["postgres"]);
   }
 });
 

@@ -53,14 +53,18 @@ afterEach(() => vi.resetAllMocks());
 
 describe("linkSignInAction", () => {
   it("signs in with the cookie value and returns to where sign-in started", async () => {
-    readCodeBrowser.mockResolvedValue({ nonce: NONCE, returnTo: "/apps" });
+    readCodeBrowser.mockResolvedValue({
+      nonce: NONCE,
+      returnTo: "/continue?app=x",
+    });
     authApiFetch.mockResolvedValueOnce({
       access_token: "a",
       session_expires_at: "2031-01-01T00:00:00Z",
       session_token: "s",
+      user: { id: "ann" },
     });
     expect(await outcome(linkSignInAction(form({ token: "t" })))).toBe(
-      "redirect:/apps"
+      "redirect:/continue?app=x&account=ann"
     );
     expect(authApiFetch.mock.calls[0]?.[1]).toBe("/auth/email-code/link");
     expect(authApiFetch.mock.calls[0]?.[3].body).toEqual({

@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
+import { waitsForItsAccount } from "@/lib/page-account-client";
 
 function getErrorDetail(error: unknown): string | null {
   if (!error || typeof error !== "object") return null;
@@ -53,6 +54,7 @@ function isAuthFailure(error: unknown): boolean {
 }
 
 function handleAuthFailure(): void {
+  if (waitsForItsAccount()) return;
   signOut();
 }
 

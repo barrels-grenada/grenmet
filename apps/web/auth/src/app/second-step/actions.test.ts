@@ -17,7 +17,10 @@ vi.mock("@/lib/session", () => ({
   exchangeSessionForAccessToken: () =>
     account.token().then((access_token: string | null) => {
       if (!access_token) throw new AuthApiError(401, "no");
-      return { access_token };
+      return {
+        access_token,
+        user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+      };
     }),
 }));
 
@@ -47,7 +50,7 @@ describe("secondStepOptionsAction", () => {
       options: { challenge: "c" },
       ceremony_token: "t".repeat(40),
     });
-    const result = await secondStepOptionsAction();
+    const result = await secondStepOptionsAction("ann");
     expect(result).toEqual({ ok: true, options: { challenge: "c" } });
     expect(JSON.stringify(result)).not.toContain("ttttt");
     expect(jar.set).toHaveBeenCalledWith(
@@ -59,7 +62,7 @@ describe("secondStepOptionsAction", () => {
 
   it("asks to sign in without an account session", async () => {
     account.token.mockResolvedValue(null);
-    expect(await secondStepOptionsAction()).toEqual({
+    expect(await secondStepOptionsAction("ann")).toEqual({
       ok: false,
       reason: "sign-in",
     });
@@ -68,15 +71,26 @@ describe("secondStepOptionsAction", () => {
 
   it("says unavailable on a 403 and locked on a 429", async () => {
     api.authApiFetch.mockRejectedValueOnce(new AuthApiError(403, "x"));
-    expect(await secondStepOptionsAction()).toEqual({
+    expect(await secondStepOptionsAction("ann")).toEqual({
       ok: false,
       reason: "unavailable",
     });
     api.authApiFetch.mockRejectedValueOnce(new AuthApiError(429, "x"));
-    expect(await secondStepOptionsAction()).toEqual({
+    expect(await secondStepOptionsAction("ann")).toEqual({
       ok: false,
       reason: "locked",
     });
+  });
+});
+
+describe("secondStepOptionsAction after another tab passed the step", () => {
+  it("says it is done on a 409, and starts no ceremony", async () => {
+    api.authApiFetch.mockRejectedValue(new AuthApiError(409, "done"));
+    expect(await secondStepOptionsAction("ann")).toEqual({
+      ok: true,
+      alreadyDone: true,
+    });
+    expect(jar.set).not.toHaveBeenCalled();
   });
 });
 
@@ -84,7 +98,9 @@ describe("secondStepVerifyAction", () => {
   it("sends the cookie's token with the credential and deletes the cookie", async () => {
     jar.get.mockReturnValue({ value: "ceremony-token" });
     api.authApiFetch.mockResolvedValue({ method: "passkey" });
-    expect(await secondStepVerifyAction({ id: "cred" })).toEqual({ ok: true });
+    expect(await secondStepVerifyAction({ id: "cred" }, "ann")).toEqual({
+      ok: true,
+    });
     expect(jar.delete).toHaveBeenCalledWith({
       name: COOKIE,
       path: "/",
@@ -99,7 +115,7 @@ describe("secondStepVerifyAction", () => {
   it("deletes the cookie even when the API refuses, so a token is used once", async () => {
     jar.get.mockReturnValue({ value: "ceremony-token" });
     api.authApiFetch.mockRejectedValue(new AuthApiError(400, "no"));
-    expect(await secondStepVerifyAction({ id: "cred" })).toEqual({
+    expect(await secondStepVerifyAction({ id: "cred" }, "ann")).toEqual({
       ok: false,
       reason: "failed",
     });
@@ -112,7 +128,7 @@ describe("secondStepVerifyAction", () => {
 
   it("refuses without the cookie and never calls the API", async () => {
     jar.get.mockReturnValue(undefined);
-    expect(await secondStepVerifyAction({ id: "cred" })).toEqual({
+    expect(await secondStepVerifyAction({ id: "cred" }, "ann")).toEqual({
       ok: false,
       reason: "failed",
     });
@@ -122,14 +138,16 @@ describe("secondStepVerifyAction", () => {
   it("treats 409 (already passed) as done", async () => {
     jar.get.mockReturnValue({ value: "t" });
     api.authApiFetch.mockRejectedValue(new AuthApiError(409, "done"));
-    expect(await secondStepVerifyAction({ id: "c" })).toEqual({ ok: true });
+    expect(await secondStepVerifyAction({ id: "c" }, "ann")).toEqual({
+      ok: true,
+    });
   });
 });
 
 describe("secondStepRecoveryAction", () => {
   it("sends the code without spaces and dashes", async () => {
     api.authApiFetch.mockResolvedValue({ method: "totp" });
-    expect(await secondStepRecoveryAction("ABCD-EF12 3456")).toEqual({
+    expect(await secondStepRecoveryAction("ABCD-EF12 3456", "ann")).toEqual({
       ok: true,
     });
     expect(sentBody()).toEqual({
@@ -138,7 +156,7 @@ describe("secondStepRecoveryAction", () => {
   });
 
   it("refuses a too-short code without calling the API", async () => {
-    expect(await secondStepRecoveryAction("abc")).toEqual({
+    expect(await secondStepRecoveryAction("abc", "ann")).toEqual({
       ok: false,
       reason: "failed",
     });
@@ -147,14 +165,34 @@ describe("secondStepRecoveryAction", () => {
 
   it("answers a wrong code with failed, and a lock with locked", async () => {
     api.authApiFetch.mockRejectedValueOnce(new AuthApiError(400, "no"));
-    expect(await secondStepRecoveryAction("ABCDEF123456")).toEqual({
+    expect(await secondStepRecoveryAction("ABCDEF123456", "ann")).toEqual({
       ok: false,
       reason: "failed",
     });
     api.authApiFetch.mockRejectedValueOnce(new AuthApiError(429, "locked"));
-    expect(await secondStepRecoveryAction("ABCDEF123456")).toEqual({
+    expect(await secondStepRecoveryAction("ABCDEF123456", "ann")).toEqual({
       ok: false,
       reason: "locked",
     });
+  });
+});
+
+describe("a second step drawn for another account", () => {
+  const OTHER = { ok: false, reason: "other-account" };
+
+  it.each(["ben", ""])("asks nothing of the API (%j)", async (drawnFor) => {
+    // Even an account that has already passed (409) is not taken as done.
+    api.authApiFetch.mockRejectedValue(new AuthApiError(409, "done"));
+    jar.get.mockReturnValue({ value: "ceremony-token" });
+    expect(await secondStepOptionsAction(drawnFor)).toEqual(OTHER);
+    expect(await secondStepVerifyAction({ id: "cred" }, drawnFor)).toEqual(
+      OTHER
+    );
+    expect(await secondStepRecoveryAction("ABCDEF123456", drawnFor)).toEqual(
+      OTHER
+    );
+    expect(api.authApiFetch).not.toHaveBeenCalled();
+    // It may be the ceremony of the account that is signed in now.
+    expect(jar.delete).not.toHaveBeenCalled();
   });
 });

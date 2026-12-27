@@ -8,7 +8,7 @@ import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { PASS_SUBJECT } from "@/lib/passes/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 import { TENANCY_SUBJECT } from "@/lib/tenancies/pages";
-import { WORK_SUBJECT } from "@/lib/work/pages";
+import { WORK_SUBJECT, WORK_TYPED } from "@/lib/work/pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
@@ -112,7 +112,10 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   ...REPORT_TYPED,
 ]);
 /** These lose it with every refusal, a wrong field too. */
-const EMPTIED: ReadonlySet<FormKind> = new Set(INSPECTION_TYPED);
+const EMPTIED: ReadonlySet<FormKind> = new Set([
+  ...INSPECTION_TYPED,
+  ...WORK_TYPED,
+]);
 const REFUSED: ReadonlySet<string> = new Set([
   "conflict",
   "failed",

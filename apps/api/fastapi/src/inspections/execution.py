@@ -49,7 +49,7 @@ from .models import (
     TemplateVersion,
     VersionStatus,
 )
-from .readers import readable
+from .readers import readable, shows_person
 from .schedule import occurrences
 from .schemas import (
     AnswerKind,
@@ -481,7 +481,8 @@ def _level(criterion: Criterion, row: Answer) -> Severity:
 async def _finding_of(
     session: AsyncSession, inspection_id: str, criterion: Criterion, row: Answer
 ) -> Finding | None:
-    """The finding of this point in this round that speaks for the answer."""
+    """The finding of this point in this round that speaks for the answer, locked:
+    a photo or level that somebody else adds meanwhile stays."""
     found: Finding | None = await session.scalar(
         select(Finding)
         .where(
@@ -496,6 +497,8 @@ async def _finding_of(
         # An unsolved one first; there is at most one.
         .order_by(Finding.closed_at.desc().nulls_first(), Finding.id)
         .limit(1)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     return found
 
@@ -600,10 +603,12 @@ async def _raise_at_once(
     if existing is not None:
         if existing.status not in findings.UNSOLVED:
             return
+        before = findings.ordered(existing)
         _add_photos(existing, row.photo_ids)
         level = _level(criterion, row)
         if _below(Severity(existing.severity), level):
             existing.severity = level.value
+        await findings.changed(session, existing, before, row.answered_by)
     elif row.raise_now or _level(criterion, row) is Severity.CRITICAL:
         _add_finding(session, inspection, criterion, row)
     await session.flush()
@@ -727,7 +732,9 @@ async def finish(
         existing = await _finding_of(session, inspection.id, criteria[key], row)
         if existing is not None:
             if existing.status in findings.UNSOLVED:
+                before = findings.ordered(existing)
                 _add_photos(existing, row.photo_ids)
+                await findings.changed(session, existing, before, row.answered_by)
         elif not await _is_known(session, inspection, criteria[key], row):
             _add_finding(session, inspection, criteria[key], row)
     await session.flush()
@@ -782,17 +789,6 @@ def correction_public(row: Correction, *, words: bool = True) -> CorrectionPubli
     return CorrectionPublic.model_validate(values if words else {**values, "text": ""})
 
 
-def _shows_person(
-    inspection: Inspection, *, viewer_id: uuid.UUID, sees_persons: bool
-) -> bool:
-    """The rule for everything an inspection says of a person's work."""
-    return (
-        inspection.subject_kind != SubjectKind.PERSON_WORK.value
-        or sees_persons
-        or inspection.started_by == viewer_id
-    )
-
-
 def public(
     inspection: Inspection,
     template_name: str,
@@ -802,10 +798,8 @@ def public(
     sees_persons: bool,
 ) -> InspectionPublic:
     subject = None
+    shown = shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
     if inspection.subject_kind is not None:
-        shown = _shows_person(
-            inspection, viewer_id=viewer_id, sees_persons=sees_persons
-        )
         subject = Subject(
             kind=SubjectKind(inspection.subject_kind),
             reference=inspection.subject_reference if shown else None,
@@ -830,6 +824,8 @@ def public(
                 for name in InspectionPublic.model_fields
                 if name not in computed
             },
+            # Where one person works can say who it is.
+            **({} if shown else dict.fromkeys(("location", "latitude", "longitude"))),
             "subject": subject,
             "result": result,
             "template_name": template_name,
@@ -894,7 +890,7 @@ async def detail(
         )
         .order_by(Answer.criterion_key, ANSWERED, Answer.received_at)
     )
-    shown = _shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
+    shown = shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
     return InspectionDetail(
         **public(
             inspection, name, version, viewer_id=viewer_id, sees_persons=sees_persons
@@ -927,7 +923,7 @@ async def _open_findings(
 ) -> list[OpenFinding]:
     # Whose work was inspected: the faults of earlier rounds are of that person too,
     # so they follow the same rule as the subject.
-    if not _shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons):
+    if not shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons):
         return []
     whose: ColumnElement[bool] = true()
     if not sees_persons:
@@ -995,11 +991,13 @@ async def history(
         where.append(Inspection.subject_kind == subject_kind.value)
     if subject_reference is not None:
         where.append(Inspection.subject_reference == subject_reference.strip())
-    if not sees_persons and (subject_kind or subject_reference is not None):
+    if not sees_persons and (
+        subject_kind or subject_reference is not None or location is not None
+    ):
         # A filter must not tell who another person's inspection was about.
         where.append(
             or_(
-                Inspection.subject_kind != SubjectKind.PERSON_WORK.value,
+                Inspection.subject_kind.is_distinct_from(SubjectKind.PERSON_WORK.value),
                 Inspection.started_by == viewer_id,
             )
         )

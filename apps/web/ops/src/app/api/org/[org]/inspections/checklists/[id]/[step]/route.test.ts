@@ -20,6 +20,7 @@ function send(step: string) {
     new Request(address, {
       body: JSON.stringify({
         key: "a",
+        past: "b",
         request: "00000000-0000-4000-8000-0000000000aa",
         to: "up",
         what: "point",

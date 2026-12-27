@@ -14,6 +14,9 @@ export function workFormPage(org: string, route: string): string | null {
   return id ? `/${org}/work/${id}` : null;
 }
 
+/** The forms with text, which the redirect after a plain post empties. */
+export const WORK_TYPED = ["work-note", "work-pause", "work-return"] as const;
+
 /** Form codes for the flash cookie, with what a success reads as. */
 export const WORK_SUBJECT = {
   "work-check": "The checklist is saved.",

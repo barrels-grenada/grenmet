@@ -25,6 +25,10 @@ export const PHOTO_WRONG_TYPE = "Choose a photo in JPEG, PNG or WebP.";
 export const PHOTO_FAILED =
   "The photo could not be saved. Check your connection and try again.";
 
+/** Nothing deletes a sent photo that belongs to no record. */
+export const PHOTO_STAYS =
+  "The photo is left out here. A copy of it stays stored.";
+
 export const PHOTO_OTHER_PERSON =
   "Somebody else signed in on this browser after the page was opened, so the photo was not saved. Sign in again as yourself in a new tab, then send it again.";
 

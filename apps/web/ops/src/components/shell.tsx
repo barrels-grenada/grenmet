@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { reportNavigation } from "@/components/report-navigation";
 import type { FieldMenu } from "@/lib/field-menu";
-import { fieldMenu, NO_FIELD_WORK } from "@/lib/field-menu";
+import { fieldMenuSoon, NO_FIELD_WORK } from "@/lib/field-menu";
 
 /**
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
@@ -252,7 +252,7 @@ export async function Shell({
       </div>
     );
   }
-  const field = org ? await fieldMenu(org) : NO_FIELD_WORK;
+  const field = org ? await fieldMenuSoon(org) : NO_FIELD_WORK;
   return (
     <AdminShell
       brand={{

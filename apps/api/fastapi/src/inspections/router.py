@@ -421,7 +421,12 @@ async def update_plan(
     responses=READ_ERRORS,
 )
 async def read_today(*, session: SessionDep, context: Reader) -> Today:
-    found = await service.today(session, context.organisation_id)
+    found = await service.today(
+        session,
+        context.organisation_id,
+        viewer_id=context.user.id,
+        sees_persons=await _persons_visible(session, context),
+    )
     await fill_names(session, (*found.occurrences, *found.ad_hoc))
     return found
 

@@ -131,6 +131,12 @@ again. A cancelled order, a new request and `not-solved` clear them.
 - `done` or `closed` sets `awaiting_check`; a person with
   `inspections.findings.verify` (the supervisor role) then solves the finding,
   never the person in `repaired_by`. The message never closes it.
+- With `workorders` off nobody waits for `done`; then the person in
+  `work_order_assigned_to` cannot solve it either. A finding solved before the work was
+  reported done says `repairer_unknown`. Later news settles that, and
+  `closed_by_repairer` says when the same person did both.
+- A photo or a higher severity from an answer of the same round reaches the order like a
+  change of the finding.
 
 
 ## Solving, points not checked, history

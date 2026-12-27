@@ -11,7 +11,7 @@ import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Needs } from "@/lib/inspections/answer";
 import { stillNeeded } from "@/lib/inspections/answer";
 import { FINISH_CONFLICT, loadInspection } from "@/lib/inspections/data";
-import { SEVERITY_WORDS } from "@/lib/inspections/words";
+import { isWithheld, SEVERITY_WORDS } from "@/lib/inspections/words";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -149,12 +149,15 @@ function Review({
   inspection,
   may,
   name,
+  withheld,
 }: {
   action: string;
   here: string;
   inspection: InspectionDetail;
   may: boolean;
   name: string;
+  /** The notes and photos are not for this person, so the page can't judge them. */
+  withheld: boolean;
 }) {
   const criteria = inspection.sections.flatMap((s) => s.criteria);
   const answers = new Map(inspection.answers.map((a) => [a.criterion_key, a]));
@@ -164,10 +167,19 @@ function Review({
   }));
   const of = (result: AnswerPublic["result"] | undefined) =>
     points.filter(({ answer }) => answer?.result === result);
-  const needed = stillNeeded(criteria, inspection.answers);
+  const needed = stillNeeded(criteria, inspection.answers).filter(
+    ({ needs }) => needs === "answer" || !withheld
+  );
   const missing = new Set(needed.map(({ criterion }) => criterion.key));
   return (
     <>
+      {withheld ? (
+        <p>
+          This inspection is about the work of one person. Your role does not
+          show its place, notes and photos, so you sign without seeing them. If
+          one is still missing, ask whoever started the inspection to add it.
+        </p>
+      ) : null}
       {inspection.status === "paused" ? (
         <p>
           This inspection is paused.{" "}
@@ -219,7 +231,7 @@ export default async function FinishInspectionPage({
 }) {
   const { id, org } = await params;
   const path = `/${org}/inspections/${id}/finish`;
-  const { name } = await requireSession(path);
+  const { name, userId } = await requireSession(path);
   const one = `${encodeURIComponent(org)}/inspections/${encodeURIComponent(id)}`;
   const here = `/${one}`;
   return (
@@ -232,30 +244,34 @@ export default async function FinishInspectionPage({
       what="The inspection"
       words={{ "inspection-finish": { conflict: FINISH_CONFLICT } }}
     >
-      {({ inspection, may }) => (
-        <>
-          <a className={LINK} href={here}>
-            Back to the checklist
-          </a>
-          <header>
-            <h1 className="text-2xl font-semibold break-words">
-              Look it over: {inspection.template_name}
-            </h1>
-            {inspection.location ? <p>{inspection.location}</p> : null}
-          </header>
-          {inspection.status === "finished" ? (
-            <p>This inspection is finished already.</p>
-          ) : (
-            <Review
-              action={`/api/org/${one}/finish`}
-              here={here}
-              inspection={inspection}
-              may={may.finish}
-              name={name}
-            />
-          )}
-        </>
-      )}
+      {({ inspection, may }) => {
+        const withheld = isWithheld(inspection, userId, may.persons);
+        return (
+          <>
+            <a className={LINK} href={here}>
+              Back to the checklist
+            </a>
+            <header>
+              <h1 className="text-2xl font-semibold break-words">
+                Look it over: {inspection.template_name}
+              </h1>
+              {inspection.location ? <p>{inspection.location}</p> : null}
+            </header>
+            {inspection.status === "finished" ? (
+              <p>This inspection is finished already.</p>
+            ) : (
+              <Review
+                action={`/api/org/${one}/finish`}
+                here={here}
+                inspection={inspection}
+                may={may.finish}
+                name={name}
+                withheld={withheld}
+              />
+            )}
+          </>
+        );
+      }}
     </ReportFrame>
   );
 }

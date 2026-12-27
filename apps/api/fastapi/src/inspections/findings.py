@@ -141,7 +141,9 @@ def public(finding: Finding) -> FindingPublic:
         "work_order_repaired_by_name",
         "work_order_assigned_to_name",
         "work_order_taken",
+        "closed_by_repairer",
     )
+    solved = finding.status == FindingStatus.SOLVED.value
     return FindingPublic.model_validate(
         {
             **{
@@ -155,6 +157,9 @@ def public(finding: Finding) -> FindingPublic:
             and finding.work_order_status in DONE_STATUSES,
             "work_order_taken": finding.work_order_assigned_to is not None
             or finding.work_order_team is not None,
+            "closed_by_repairer": solved
+            and finding.closed_by is not None
+            and finding.closed_by == finding.work_order_repaired_by,
         }
     )
 
@@ -317,7 +322,7 @@ async def update(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status not in UNSOLVED:
         raise InspectionConflictError(f"A {finding.status} finding cannot change")
-    before = _ordered(finding)
+    before = ordered(finding)
     if body.photo_ids:
         added = await keep_photos(session, organisation_id, body.photo_ids)
         merged = list(dict.fromkeys([*finding.photo_ids, *added]))
@@ -335,18 +340,29 @@ async def update(
     for field, value in changes.items():
         if value is not None:
             setattr(finding, field, value)
-    changed = finding.work_order_requests > 0 and _ordered(finding) != before
-    if changed:
-        finding.work_order_changes += 1
-    await session.flush()
-    if changed:
-        await tell_the_order(session, finding, changed_by=user_id)
+    await changed(session, finding, before, user_id)
     return finding
 
 
-def _ordered(finding: Finding) -> tuple[str, date, list[str]]:
-    """What the order of a finding follows."""
+def ordered(finding: Finding) -> tuple[str, date, list[str]]:
+    """What the order of a finding follows. Take it before a change, with the finding
+    locked, and give it to ``changed`` after."""
     return finding.severity, due_date(finding), finding.photo_ids
+
+
+async def changed(
+    session: AsyncSession,
+    finding: Finding,
+    before: tuple[str, date, list[str]],
+    user_id: uuid.UUID,
+) -> None:
+    """Save a change and tell the order, if there is one and it follows what changed."""
+    tell = finding.work_order_requests > 0 and ordered(finding) != before
+    if tell:
+        finding.work_order_changes += 1
+    await session.flush()
+    if tell:
+        await tell_the_order(session, finding, changed_by=user_id)
 
 
 async def tell_the_order(
@@ -517,10 +533,13 @@ async def order_work(
     return finding
 
 
-async def _wait_for_the_work(session: AsyncSession, finding: Finding) -> None:
+async def _wait_for_the_work(
+    session: AsyncSession, finding: Finding, user_id: uuid.UUID
+) -> None:
     """Before the work is reported done nobody knows who did it, so the person who
     repairs could check their own repair in that gap. While work orders is off no news
-    can come, so nothing waits for it."""
+    can come, so nothing waits for it; then whoever has the order counts as the one who
+    repairs, and the finding says that nobody knows who did."""
     not_done = (
         finding.status == FindingStatus.WORK_ORDERED.value
         and finding.work_order_status not in DONE_STATUSES
@@ -530,6 +549,9 @@ async def _wait_for_the_work(session: AsyncSession, finding: Finding) -> None:
     if not await organisations.is_app_enabled(
         session, organisation_id=finding.organisation_id, app_key=WORK_ORDERS_APP
     ):
+        if not_done and user_id == finding.work_order_assigned_to:
+            raise InspectionRepairerError()
+        finding.repairer_unknown = True
         return
     if not_done:
         raise InspectionConflictError(
@@ -551,7 +573,7 @@ async def close(
 ) -> Finding:
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if target is FindingStatus.SOLVED:
-        await _wait_for_the_work(session, finding)
+        await _wait_for_the_work(session, finding, user_id)
         if user_id == finding.work_order_repaired_by:
             raise InspectionRepairerError()
     if target is FindingStatus.ACCEPTED and user_id == finding.raised_by:

@@ -176143,6 +176143,14 @@
             "type": "boolean",
             "title": "Awaiting Check"
           },
+          "repairer_unknown": {
+            "type": "boolean",
+            "title": "Repairer Unknown"
+          },
+          "closed_by_repairer": {
+            "type": "boolean",
+            "title": "Closed By Repairer"
+          },
           "severity_lowered_from": {
             "anyOf": [
               {
@@ -176284,6 +176292,8 @@
           "work_order_team",
           "work_order_taken",
           "awaiting_check",
+          "repairer_unknown",
+          "closed_by_repairer",
           "severity_lowered_from",
           "severity_lowered_by",
           "severity_lowered_at",

@@ -19,6 +19,7 @@ import {
   VALUE,
 } from "@/lib/inspections/answer";
 import { useSameSend } from "@/lib/same-send";
+import { unsaved } from "@/lib/unsaved";
 
 interface Option {
   answer: string;
@@ -373,6 +374,11 @@ export function PointForm({
     if (more || draft !== null) {
       event.preventDefault();
       setDraft(answer);
+      // Nothing is typed yet, but leaving now would keep the old answer.
+      if (event.currentTarget instanceof HTMLButtonElement) {
+        const { form } = event.currentTarget;
+        if (form) unsaved.add(form);
+      }
     }
   }
 

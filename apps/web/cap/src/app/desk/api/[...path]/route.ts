@@ -1,3 +1,4 @@
+import type { SessionUserPublic } from "@barrelsgd/auth";
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
@@ -7,6 +8,20 @@ import {
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
+import {
+  addNote,
+  answerNotes,
+  NOT_DONE_COOKIE,
+  NOT_DONE_OPTIONS,
+  NOT_DONE_SECONDS,
+  notDoneNote,
+} from "@/lib/desk/not-done";
+import {
+  PAGE_ACCOUNT_HEADER,
+  PAGE_OUT_OF_DATE,
+  pageAccountRefusal,
+} from "@/lib/desk/page-account";
+import type { DeskCall } from "@/lib/desk/proxy-rules";
 import {
   DESK_API_PREFIX,
   deskUpstreamUrl,
@@ -35,6 +50,79 @@ function refuse(status: number, detail: string): NextResponse {
   );
 }
 
+/** The read of one warning, the first call of a step: its refusal keeps what was typed. */
+const ALERT_READ = "/alerts/{id}";
+
+/**
+ * The answer to a change, or to the read before it, from a page that was opened for
+ * another account. A read from a page that names no account goes on.
+ */
+function refuseOtherPage(
+  request: NextRequest,
+  user: SessionUserPublic,
+  call: DeskCall
+): NextResponse | null {
+  const named = request.headers.get(PAGE_ACCOUNT_HEADER);
+  if (
+    request.method === "GET" &&
+    !(named && call.template.endsWith(ALERT_READ))
+  )
+    return null;
+  const refusal = pageAccountRefusal(named, {
+    id: user.id,
+    name: user.full_name || user.email,
+  });
+  if (!refusal) return null;
+  const response = NextResponse.json(refusal.data, {
+    headers: { "Cache-Control": NO_STORE },
+    status: refusal.status,
+  });
+  const now = new Date();
+  const kept = request.cookies.get(NOT_DONE_COOKIE)?.value ?? "";
+  const note =
+    refusal.data.code === PAGE_OUT_OF_DATE
+      ? notDoneNote(call.template, now, call.ids[0])
+      : null;
+  if (note) keepNotes(response, kept, addNote(kept, note, now));
+  return response;
+}
+
+function keepNotes(response: NextResponse, before: string, notes: string) {
+  if (notes === before) return;
+  response.cookies.set(NOT_DONE_COOKIE, notes, {
+    ...NOT_DONE_OPTIONS,
+    maxAge: notes ? NOT_DONE_SECONDS : 0,
+  });
+}
+
+/**
+ * A change was sent on, whatever came of it, so the notice of an earlier refusal goes.
+ * One about a step on a warning stays until a step on that warning was sent on.
+ */
+function clearNote(
+  request: NextRequest,
+  call: DeskCall,
+  response: NextResponse
+) {
+  const kept = request.cookies.get(NOT_DONE_COOKIE)?.value;
+  if (request.method === "GET" || !kept) return;
+  const sent = notDoneNote(call.template, new Date(), call.ids[0]);
+  if (sent) keepNotes(response, kept, answerNotes(kept, sent));
+}
+
+/** Built new: nothing else that the browser sent goes to FastAPI. */
+function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
+  const headers = new Headers({
+    accept: "application/json",
+    authorization: `Bearer ${accessToken}`,
+  });
+  for (const name of ["content-type", "x-request-id"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return headers;
+}
+
 async function handle(request: NextRequest): Promise<NextResponse> {
   const path = request.nextUrl.pathname.slice(DESK_API_PREFIX.length);
   // Only the allow-listed template and its UUIDs reach the upstream URL below.
@@ -53,10 +141,9 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) return refuse(401, "Sign in to the warning desk.");
 
-  let accessToken: string;
+  let exchange: Awaited<ReturnType<typeof exchangeSessionForAccessToken>>;
   try {
-    accessToken = (await exchangeSessionForAccessToken(config, sessionToken))
-      .access_token;
+    exchange = await exchangeSessionForAccessToken(config, sessionToken);
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
       const response = refuse(401, "Your desk session has ended.");
@@ -67,14 +154,8 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return refuse(503, "The sign-in service did not answer.");
   }
 
-  const headers = new Headers({
-    accept: "application/json",
-    authorization: `Bearer ${accessToken}`,
-  });
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
-  const requestId = request.headers.get("x-request-id");
-  if (requestId) headers.set("x-request-id", requestId);
+  const otherPage = refuseOtherPage(request, exchange.user, call);
+  if (otherPage) return otherPage;
 
   let body: Uint8Array | undefined;
   if (request.method !== "GET") {
@@ -87,13 +168,22 @@ async function handle(request: NextRequest): Promise<NextResponse> {
       throw error;
     }
   }
-  const upstream = await fetch(deskUpstreamUrl(call, config.authApiBaseUrl), {
-    body: body && body.byteLength > 0 ? Buffer.from(body) : undefined,
-    cache: "no-store",
-    headers,
-    method: request.method,
-    redirect: "manual",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(deskUpstreamUrl(call, config.authApiBaseUrl), {
+      body: body && body.byteLength > 0 ? Buffer.from(body) : undefined,
+      cache: "no-store",
+      headers: upstreamHeaders(request, exchange.access_token),
+      method: request.method,
+      redirect: "manual",
+    });
+  } catch (error) {
+    // The change may have arrived all the same, so the note goes here too.
+    reportError(error, "cap-desk-proxy");
+    const response = refuse(502, "The warning service did not answer.");
+    clearNote(request, call, response);
+    return response;
+  }
 
   const response = new NextResponse(upstream.body, {
     status: upstream.status,
@@ -103,6 +193,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
         upstream.headers.get("content-type") ?? "application/json",
     },
   });
+  clearNote(request, call, response);
   if (upstream.status === 401) clearSessionCookieOnResponse(config, response);
   return response;
 }

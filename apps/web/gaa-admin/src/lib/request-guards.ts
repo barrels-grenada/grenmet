@@ -51,6 +51,20 @@ export function isOldRegisterCheck(
   );
 }
 
+/** What tells a page of `account` that somebody else is signed in, or null. */
+export function otherAccount(
+  account: string,
+  signedIn: SessionUserPublic
+): AccountChangedBody | null {
+  if (account === signedIn.id) return null;
+  const name = signedIn.full_name || signedIn.email;
+  return {
+    code: ACCOUNT_CHANGED,
+    detail: `Not done: ${name} is signed in now, and somebody else opened this page.`,
+    signed_in: { email: signedIn.email, name },
+  };
+}
+
 /**
  * The refusal of a write from a page that was opened for another account, or null
  * when the write may go on. `pathname` is the validated upstream path. A write that
@@ -70,17 +84,7 @@ export function pageAccountRefusal(
     return null;
   }
   const account = request.headers.get(PAGE_ACCOUNT_HEADER);
-  if (account === signedIn.id) return null;
-  if (!account) {
-    return { detail: PAGE_OUT_OF_DATE };
-  }
-  return {
-    code: ACCOUNT_CHANGED,
-    detail:
-      "Not done: another account is signed in now than the one this page was opened for.",
-    signed_in: {
-      email: signedIn.email,
-      name: signedIn.full_name || signedIn.email,
-    },
-  };
+  return account
+    ? otherAccount(account, signedIn)
+    : { detail: PAGE_OUT_OF_DATE };
 }

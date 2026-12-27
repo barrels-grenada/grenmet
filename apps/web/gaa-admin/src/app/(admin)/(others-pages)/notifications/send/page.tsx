@@ -4,16 +4,16 @@ import {
   notificationsListNotificationNoticeOptions,
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { noticeClient, noticeFailure, SIGN_IN } from "./notice-api";
+import { noticeFailure, noticeSession, SIGN_IN } from "./notice-api";
 import { NoticeForm, NoticeHeader } from "./notice-form";
 
 export const metadata: Metadata = { title: "Send a notice" };
 
 async function recipients(org?: string) {
   try {
-    const client = await noticeClient();
-    if (!client) return { error: SIGN_IN };
+    const session = await noticeSession();
+    if (!session) return { error: SIGN_IN };
+    const { client } = session;
     const organisations = await hrGetOrganisations({ client }).unwrap();
     const organisation = organisations.find((item) =>
       org ? item.id === org : organisations.length === 1
@@ -67,15 +67,15 @@ export default async function SendNoticePage({
               ? "Choose an organisation."
               : "No organisation found. Ask an administrator for access."}
           </p>
+          {/* A full load: only a new path asks who is signed in now, `?org=` does not. */}
           {result.organisations.map((item) => (
-            <Link
+            <a
               className="text-info block w-fit wrap-anywhere underline"
               href={`/notifications/send?org=${encodeURIComponent(item.id)}`}
               key={item.id}
-              prefetch={false}
             >
               {item.name}
-            </Link>
+            </a>
           ))}
         </div>
       ) : null}

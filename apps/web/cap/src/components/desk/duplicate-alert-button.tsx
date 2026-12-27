@@ -6,6 +6,7 @@ import { useId, useState, useTransition } from "react";
 import { duplicateAlertAsDraft } from "@/app/desk/alerts/[id]/duplicate-action";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 /**
  * Copies this alert into a new Draft and opens it. The copy is not an Update
@@ -40,7 +41,10 @@ export function DuplicateAlertButton({
           onClick={() => {
             setError(null);
             startTransition(async () => {
-              const result = await duplicateAlertAsDraft(alertId);
+              const result = await duplicateAlertAsDraft(
+                alertId,
+                pageAccount()
+              );
               if (result.ok) {
                 router.push(`/desk/alerts/${result.data.id}/edit?copy=1`);
               } else {

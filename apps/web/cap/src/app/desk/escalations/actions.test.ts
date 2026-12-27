@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 
 const mocks = vi.hoisted(() => {
   class FakeAuthApiError extends Error {
@@ -40,7 +41,7 @@ const STAFF = {
   name: "Forecaster",
   permissions: { escalate: true, read: true } as never,
   status: "staff",
-  userId: "u1",
+  userId: STAFF_ID,
 };
 function alertIn(lifecycle_state: string) {
   return { allowed_actions: [], lifecycle_state } as never;
@@ -60,9 +61,16 @@ describe("raiseToWarningAction", () => {
     mocks.reportError.mockReset();
   });
 
+  it("does nothing for a page that another account opened", async () => {
+    mocks.getDeskGate.mockResolvedValue(STAFF);
+    const outcome = await raiseToWarningAction(VALID, "somebody-else");
+    expect(outcome).toMatchObject({ ok: false, error: { kind: "account" } });
+    expect(mocks.raiseEscalation).not.toHaveBeenCalled();
+  });
+
   it("asks for sign-in when the session has ended", async () => {
     mocks.getDeskGate.mockResolvedValue({ status: "signed-out" });
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(outcome).toMatchObject({ ok: false, error: { kind: "session" } });
     expect(mocks.raiseEscalation).not.toHaveBeenCalled();
   });
@@ -72,27 +80,33 @@ describe("raiseToWarningAction", () => {
       ...STAFF,
       permissions: { escalate: false, read: true },
     });
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(outcome).toMatchObject({ ok: false, error: { status: 403 } });
     expect(mocks.raiseEscalation).not.toHaveBeenCalled();
   });
 
   it("never offers green as a raised colour", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
-    const outcome = await raiseToWarningAction({
-      ...VALID,
-      awarenessLevel: "green",
-    });
+    const outcome = await raiseToWarningAction(
+      {
+        ...VALID,
+        awarenessLevel: "green",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "validation" } });
     expect(mocks.raiseEscalation).not.toHaveBeenCalled();
   });
 
   it("rejects a malformed product id before any call", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
-    const outcome = await raiseToWarningAction({
-      ...VALID,
-      productId: "not-a-uuid",
-    });
+    const outcome = await raiseToWarningAction(
+      {
+        ...VALID,
+        productId: "not-a-uuid",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "validation" } });
     expect(mocks.raiseEscalation).not.toHaveBeenCalled();
   });
@@ -104,10 +118,13 @@ describe("raiseToWarningAction", () => {
       created: true,
       source: { kind: "flood", product_id: PRODUCT_ID, revision: 3 },
     });
-    const outcome = await raiseToWarningAction({
-      ...VALID,
-      overrideReason: "  Radar shows a band over the island.  ",
-    });
+    const outcome = await raiseToWarningAction(
+      {
+        ...VALID,
+        overrideReason: "  Radar shows a band over the island.  ",
+      },
+      STAFF_ID
+    );
     expect(outcome).toEqual({ alertId: ALERT_ID, editable: true, ok: true });
     expect(mocks.getAlert).not.toHaveBeenCalled();
     expect(mocks.raiseEscalation).toHaveBeenCalledWith("token-abc", {
@@ -126,10 +143,13 @@ describe("raiseToWarningAction", () => {
       source: { kind: "flood", product_id: PRODUCT_ID, revision: 3 },
     });
     mocks.getAlert.mockResolvedValue(alertIn("DRAFT"));
-    const outcome = await raiseToWarningAction({
-      ...VALID,
-      overrideReason: "   ",
-    });
+    const outcome = await raiseToWarningAction(
+      {
+        ...VALID,
+        overrideReason: "   ",
+      },
+      STAFF_ID
+    );
     expect(outcome).toEqual({ alertId: ALERT_ID, editable: true, ok: true });
     expect(mocks.raiseEscalation).toHaveBeenCalledWith(
       "token-abc",
@@ -145,7 +165,7 @@ describe("raiseToWarningAction", () => {
       source: { kind: "flood", product_id: PRODUCT_ID, revision: 3 },
     });
     mocks.getAlert.mockResolvedValue(alertIn("PUBLISHED"));
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(mocks.getAlert).toHaveBeenCalledWith("token-abc", ALERT_ID);
     expect(outcome).toEqual({ alertId: ALERT_ID, editable: false, ok: true });
   });
@@ -158,7 +178,7 @@ describe("raiseToWarningAction", () => {
       source: { kind: "flood", product_id: PRODUCT_ID, revision: 3 },
     });
     mocks.getAlert.mockResolvedValue(alertIn("SUBMITTED"));
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(outcome).toEqual({ alertId: ALERT_ID, editable: true, ok: true });
   });
 
@@ -170,7 +190,7 @@ describe("raiseToWarningAction", () => {
       source: { kind: "flood", product_id: PRODUCT_ID, revision: 3 },
     });
     mocks.getAlert.mockRejectedValue(new FakeAuthApiError(503, "down"));
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(outcome).toEqual({ alertId: ALERT_ID, editable: false, ok: true });
     expect(mocks.reportError).toHaveBeenCalledWith(
       expect.any(FakeAuthApiError),
@@ -187,7 +207,7 @@ describe("raiseToWarningAction", () => {
     });
     const failure = new TypeError("fetch failed");
     mocks.getAlert.mockRejectedValue(failure);
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(outcome).toEqual({ alertId: ALERT_ID, editable: false, ok: true });
     expect(mocks.reportError).toHaveBeenCalledWith(
       failure,
@@ -203,7 +223,7 @@ describe("raiseToWarningAction", () => {
         "The matrix suggests green for this likelihood and impact. To raise a orange warning, give the reason (at least 10 characters)."
       )
     );
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "validation", status: 422 },
@@ -214,7 +234,7 @@ describe("raiseToWarningAction", () => {
   it("reports a server failure and returns a plain message", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
     mocks.raiseEscalation.mockRejectedValue(new FakeAuthApiError(503, "down"));
-    const outcome = await raiseToWarningAction(VALID);
+    const outcome = await raiseToWarningAction(VALID, STAFF_ID);
     expect(outcome).toMatchObject({ ok: false, error: { status: 503 } });
     expect(mocks.reportError).toHaveBeenCalledWith(
       expect.any(FakeAuthApiError),
@@ -225,6 +245,6 @@ describe("raiseToWarningAction", () => {
   it("lets an unexpected error reach error.tsx", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
     mocks.raiseEscalation.mockRejectedValue(new TypeError("boom"));
-    await expect(raiseToWarningAction(VALID)).rejects.toThrow("boom");
+    await expect(raiseToWarningAction(VALID, STAFF_ID)).rejects.toThrow("boom");
   });
 });

@@ -5,6 +5,7 @@ import {
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/desk/auth-config";
+import { NOT_DONE_COOKIE, NOT_DONE_OPTIONS } from "@/lib/desk/not-done";
 import { isSameOrigin } from "@/lib/desk/request-guards";
 
 /** Ends the warning-desk session only; the account and other apps stay signed in. */
@@ -32,5 +33,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const response = NextResponse.redirect(getSignedOutUrl(), 303);
   response.headers.set("Cache-Control", "private, no-store");
   clearSessionCookieOnResponse(config, response);
+  // The next person at this browser did not ask for what was refused.
+  response.cookies.set(NOT_DONE_COOKIE, "", { ...NOT_DONE_OPTIONS, maxAge: 0 });
   return response;
 }

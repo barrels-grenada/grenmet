@@ -2,18 +2,19 @@ import "server-only";
 
 import { createClient, ResponseError } from "@barrelsgd/api-client";
 import { getAuthApiBaseUrl, getAuthApiPrefix } from "@/lib/auth-config";
-import { sessionAccessToken } from "@/lib/passkey-step-up";
+import { sessionAccess } from "@/lib/passkey-step-up";
 import { reportError } from "@/lib/report-error";
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 const SECONDS = /^\d+$/u;
 
-export async function noticeClient() {
-  const token = await sessionAccessToken();
-  if (!token) return null;
+/** The API as the signed-in person, and who that is. */
+export async function noticeSession() {
+  const session = await sessionAccess();
+  if (!session) return null;
   const client = createClient({
     baseURL: getAuthApiBaseUrl(),
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${session.access_token}` },
     options: { cache: "no-store", redirect: "manual" },
   });
   client.interceptors.request.use((request) => ({
@@ -21,7 +22,7 @@ export async function noticeClient() {
     url: request.url.replace(API_PREFIX, getAuthApiPrefix()),
     signal: AbortSignal.timeout(10_000),
   }));
-  return client;
+  return { client, user: session.user };
 }
 
 function retryHint(header: string | null) {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const writes = vi.hoisted(() => ({
@@ -40,23 +40,26 @@ describe("feed server actions", () => {
       name: "Partner",
       url: "https://partner.example.test/cap.xml",
     };
-    const result = await createFeed(body);
+    const result = await createFeed(body, STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.createCapFeed).toHaveBeenCalledWith("token-test", body);
   });
 
   it("refuses a create with no name, without calling the API", async () => {
-    const result = await createFeed({
-      name: "",
-      url: "https://x.example.test",
-    });
+    const result = await createFeed(
+      {
+        name: "",
+        url: "https://x.example.test",
+      },
+      STAFF_ID
+    );
     expect(result.ok).toBe(false);
     expect(writes.createCapFeed).not.toHaveBeenCalled();
   });
 
   it("refuses a feed id that is not a full UUID (encoded dots, extra segments)", async () => {
     for (const bad of [`${FEED}/..`, "..%2f..", `${FEED}%2e`, "not-a-uuid"]) {
-      const result = await updateFeed(bad, { name: "Renamed" });
+      const result = await updateFeed(bad, { name: "Renamed" }, STAFF_ID);
       expect(result.ok).toBe(false);
     }
     expect(writes.updateCapFeed).not.toHaveBeenCalled();
@@ -64,7 +67,11 @@ describe("feed server actions", () => {
   });
 
   it("updates by a validated lower-case id", async () => {
-    const result = await updateFeed(FEED.toUpperCase(), { name: "Renamed" });
+    const result = await updateFeed(
+      FEED.toUpperCase(),
+      { name: "Renamed" },
+      STAFF_ID
+    );
     expect(result.ok).toBe(true);
     expect(writes.updateCapFeed).toHaveBeenCalledWith("token-test", FEED, {
       name: "Renamed",
@@ -72,17 +79,17 @@ describe("feed server actions", () => {
   });
 
   it("deletes by a validated id", async () => {
-    const result = await deleteFeed(FEED);
+    const result = await deleteFeed(FEED, STAFF_ID);
     expect(result).toEqual({ data: null, ok: true });
     expect(writes.deleteCapFeed).toHaveBeenCalledWith("token-test", FEED);
   });
 
   it("refuses a delete without cap.feed.delete even with cap.feed.manage", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ feedDelete: false }));
-    const result = await deleteFeed(FEED);
+    const result = await deleteFeed(FEED, STAFF_ID);
     expect(result.ok).toBe(false);
     expect(writes.deleteCapFeed).not.toHaveBeenCalled();
-    const update = await updateFeed(FEED, { name: "A" });
+    const update = await updateFeed(FEED, { name: "A" }, STAFF_ID);
     expect(update.ok).toBe(true);
   });
 
@@ -91,9 +98,9 @@ describe("feed server actions", () => {
       staffGate({ feedDelete: false, feedsManage: false })
     );
     const results = [
-      await createFeed({ name: "A", url: "https://a.example.test" }),
-      await updateFeed(FEED, { name: "A" }),
-      await deleteFeed(FEED),
+      await createFeed({ name: "A", url: "https://a.example.test" }, STAFF_ID),
+      await updateFeed(FEED, { name: "A" }, STAFF_ID),
+      await deleteFeed(FEED, STAFF_ID),
     ];
     for (const result of results) {
       expect(result.ok).toBe(false);

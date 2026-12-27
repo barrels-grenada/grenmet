@@ -25,7 +25,12 @@ let waitingAt: string | null = null;
 /** How often a page began to wait: an answer to a write from before says nothing. */
 let waits = 0;
 /** Where and when each write went out; its answer can come on another page. */
-const writes = new WeakMap<object, { path: string; waits: number }>();
+interface SentWrite {
+  path: string;
+  waits: number;
+}
+/** The writes that wait for an answer. */
+const writes = new WeakMap<object, SentWrite>();
 const listeners = new Set<() => void>();
 
 function setChange(next: AccountChange | null) {
@@ -50,6 +55,17 @@ export const waitsForItsAccount = () =>
 export function waitForAccount(away: boolean, path = window.location.pathname) {
   if (away) waits += 1;
   waitingAt = away ? path : null;
+}
+
+/** Take this before a write goes out, and give it back with the answer. */
+export const beforeWrite = (): SentWrite => ({
+  path: window.location.pathname,
+  waits,
+});
+
+/** The write went through: the page waits no longer, unless that began after it. */
+export function writeWentThrough(sent: SentWrite) {
+  if (sent.waits === waits) waitForAccount(false);
 }
 
 export const closeAccountChange = () => setChange(null);
@@ -121,10 +137,10 @@ export async function namedWriteHeaders(
   readSession: () => Promise<BrowserSession>,
   { quiet = false }: { quiet?: boolean } = {}
 ) {
-  const sent = { path: window.location.pathname, waits };
+  const sent = beforeWrite();
   const session = await readSession();
   if (session.userId === user.id) {
-    if (sent.waits === waits) waitForAccount(false);
+    writeWentThrough(sent);
   } else {
     if (quiet) waitAfterRefusal(sent.path);
     else showAccountChange(user, null, sent.path);
@@ -145,7 +161,7 @@ export function accountClient(user: SessionUserPublic) {
     throwOnError: false,
   });
   client.interceptors.request.use((request, call) => {
-    if (call) writes.set(call, { path: window.location.pathname, waits });
+    if (call) writes.set(call, beforeWrite());
     return {
       ...request,
       headers: { ...request.headers, [PAGE_ACCOUNT_HEADER]: user.id },
@@ -153,7 +169,7 @@ export function accountClient(user: SessionUserPublic) {
   });
   client.interceptors.response.use((answer, call) => {
     const sent = call && writes.get(call);
-    if (answer.response.ok && sent?.waits === waits) waitForAccount(false);
+    if (answer.response.ok && sent) writeWentThrough(sent);
     if (
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)

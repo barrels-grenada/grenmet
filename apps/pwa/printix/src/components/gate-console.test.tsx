@@ -195,6 +195,8 @@ describe("checking a ticket", () => {
   it("puts focus on Scan next, not on the button behind the result", async () => {
     answerWith({ kind: "no-signal" });
     renderConsole();
+    // A real tap or key press focuses the button first; fireEvent does not.
+    screen.getByRole("button", { name: "Type a number" }).focus();
     checkTyped("042");
     const next = await screen.findByRole("button", { name: "Scan next" });
     // The closing sheet hands focus back on a timer; let it run.

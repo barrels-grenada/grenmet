@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sheet } from "./sheet";
 
@@ -60,6 +61,51 @@ function Harness({
   );
 }
 
+/** A button that takes the focus when it appears, as a result screen does. */
+function Result() {
+  const next = useRef<HTMLButtonElement>(null);
+  useEffect(() => next.current?.focus(), []);
+  return (
+    <button ref={next} type="button">
+      Next
+    </button>
+  );
+}
+
+/** Opens a sheet that a result replaces, and beside it when `keepSheet`. */
+function Replaced({ keepSheet }: { readonly keepSheet: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)} type="button">
+        Open
+      </button>
+      {done ? <Result /> : null}
+      {done && !keepSheet ? null : (
+        <Sheet onClose={() => setOpen(false)} open={open} title="Type a number">
+          <button
+            onClick={() => {
+              setOpen(false);
+              setDone(true);
+            }}
+            type="button"
+          >
+            Check
+          </button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** Radix moves the focus in a timer after the sheet leaves the page. */
+function afterTimers(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
+}
+
 describe("Sheet", () => {
   it("renders nothing while closed", () => {
     render(<Harness />);
@@ -95,6 +141,25 @@ describe("Sheet", () => {
       finishSlide();
       await waitFor(() => expect(document.activeElement).toBe(button));
       expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+    }
+  );
+
+  it.each([true, false])(
+    "leaves the focus with what took it meanwhile (sheet slides away: %s)",
+    async (keepSheet) => {
+      render(<Replaced keepSheet={keepSheet} />);
+      const button = screen.getByRole("button", { name: "Open" });
+      button.focus();
+      fireEvent.click(button);
+      fireEvent.click(screen.getByRole("button", { name: "Check" }));
+      if (keepSheet) {
+        finishSlide();
+      }
+      await act(afterTimers);
+      expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Next" })
+      );
     }
   );
 

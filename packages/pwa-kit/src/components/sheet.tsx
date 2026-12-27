@@ -17,7 +17,7 @@ interface SheetProps {
  * A bottom sheet that behaves like a phone's own: it slides up, follows the
  * finger, and a drag down, a tap outside or Escape closes it. Focus starts in
  * `initialFocus` (or the sheet), stays inside, and goes back to the button
- * that opened it. Vaul and Radix do neither by themselves here: Vaul leaves the
+ * that opened it, unless something else took it meanwhile. Vaul and Radix do neither by themselves here: Vaul leaves the
  * focus behind the sheet, and Radix gives it back only to its own trigger.
  *
  * The children are created afresh on every opening, even one that starts
@@ -63,7 +63,12 @@ export function Sheet({
           className="bg-pwa-surface fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex flex-col gap-4 rounded-3xl px-5 pt-3 pb-5 outline-none after:hidden!"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (opener.current instanceof HTMLElement) {
+            // Something else may have taken the focus by now, such as a result
+            // that replaced this sheet. It keeps it.
+            const taken =
+              document.activeElement !== null &&
+              document.activeElement !== document.body;
+            if (!taken && opener.current instanceof HTMLElement) {
               opener.current.focus();
             }
           }}

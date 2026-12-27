@@ -1,8 +1,13 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { ComponentProps, ReactNode } from "react";
-import { createContext, useContext, useState } from "react";
-import { isPageRefusal, PAGE_ACCOUNT_FIELD } from "@/lib/page-account";
+import { createContext, useContext, useEffect, useState } from "react";
+import {
+  isPageRefusal,
+  NOT_SIGNED_IN,
+  PAGE_ACCOUNT_FIELD,
+} from "@/lib/page-account";
 
 /** The account that opened this tab, and whether another one was shown since. */
 let openedFor: string | null = null;
@@ -92,7 +97,7 @@ function OtherPerson() {
 /**
  * A form with a server action that changes something. It names the account that the
  * page was opened for, also with scripts off, and keeps what was typed when the
- * action refuses because another person is signed in (React empties a form after
+ * action refuses because another person or nobody is signed in (React empties a form after
  * every action). A one-time code is not kept.
  */
 export function AccountForm({
@@ -101,6 +106,10 @@ export function AccountForm({
   ...props
 }: ComponentProps<"form"> & { state: { message: string; status: string } }) {
   const account = useContext(PageAccount);
+  useEffect(() => {
+    // Has the page's own watch look: it is then unlocked where it is.
+    if (state.message === NOT_SIGNED_IN) checkSignIn();
+  }, [state]);
   return (
     <form
       {...props}

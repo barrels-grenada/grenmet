@@ -12,6 +12,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import type { CSSProperties, ReactNode } from "react";
 import type { AdminNavGroup } from "../lib/navigation";
 import { getTabItems } from "../lib/navigation";
+import { signOutOf, toList } from "../lib/sign-out";
 import type { AdminSearchProps } from "./admin-search";
 import { AdminSearch } from "./admin-search";
 import type { AdminBrand, AdminUserSlot } from "./admin-sidebar";
@@ -104,6 +105,16 @@ export function AdminShellFrame({
 }: AdminShellFrameProps) {
   const searchProps = searchOptions(search);
   const controlProps = controlOptions(layoutControls);
+  const signOut =
+    staffSignIn && signOutOf(staffSignIn.account, staffSignIn.signOut);
+  const sidebarUser = staffSignIn
+    ? {
+        ...user,
+        signOut: toList(user.signOut).map((option) =>
+          signOutOf(staffSignIn.account, option)
+        ),
+      }
+    : user;
   const hasTabBar = tabBar && getTabItems(navigation).length > 0;
 
   return (
@@ -121,7 +132,7 @@ export function AdminShellFrame({
           brand={brand}
           collapsible={collapsible}
           navigation={navigation}
-          user={user}
+          user={sidebarUser}
           variant={variant}
         />
         <SidebarInset
@@ -159,12 +170,9 @@ export function AdminShellFrame({
                 ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {staffSignIn ? (
+                {staffSignIn && signOut ? (
                   <div className="max-sm:hidden">
-                    <WhoIsSignedIn
-                      name={user.user.name}
-                      signOut={staffSignIn.signOut}
-                    />
+                    <WhoIsSignedIn name={user.user.name} signOut={signOut} />
                   </div>
                 ) : null}
                 {notifications}
@@ -173,21 +181,18 @@ export function AdminShellFrame({
               </div>
             </div>
           </header>
-          {staffSignIn ? (
+          {staffSignIn && signOut ? (
             // On a phone the bar has no room for a name: it gets its own line.
             <div className="flex justify-end border-b px-2 sm:hidden">
-              <WhoIsSignedIn
-                name={user.user.name}
-                signOut={staffSignIn.signOut}
-              />
+              <WhoIsSignedIn name={user.user.name} signOut={signOut} />
             </div>
           ) : null}
-          {staffSignIn ? (
+          {staffSignIn && signOut ? (
             <SignInWatch
               account={staffSignIn.account}
               coverOthers={staffSignIn.coverOthers}
               name={user.user.name}
-              signOut={staffSignIn.signOut}
+              signOut={signOut}
             />
           ) : null}
           <div

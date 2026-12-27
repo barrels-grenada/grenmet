@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { signOutOf } from "../lib/sign-out";
 import type { UnlockFormProps } from "./unlock-form";
 import { UnlockForm } from "./unlock-form";
 
@@ -30,6 +31,7 @@ export function UnlockPage({
           setLeaving(true);
           window.location.assign(returnTo);
         }}
+        signOut={signOutOf(form.account, form.signOut)}
       />
     </section>
   );

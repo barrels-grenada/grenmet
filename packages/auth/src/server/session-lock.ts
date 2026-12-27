@@ -15,6 +15,7 @@ import {
   getSafeLocalReturnTo,
   isSameOrigin,
 } from "./auth-redirect";
+import { readSessionState } from "./session";
 
 /**
  * The lock of a staff app (ADR-0086): after an hour without activity the session
@@ -43,28 +44,6 @@ export async function isLockedAnswer(response: Response): Promise<boolean> {
     "code" in body &&
     body.code === SESSION_LOCKED_CODE
   );
-}
-
-/**
- * Whose session this app's cookie holds and whether it is locked. Null when there
- * is none or it has ended. Asking is no activity.
- */
-export async function readSessionState(
-  config: AuthConfig
-): Promise<SessionState | null> {
-  const sessionToken = await readSessionCookie(config);
-  if (!sessionToken) return null;
-  try {
-    return await authApiFetch(
-      config,
-      "/auth/sessions/state",
-      sessionStatePublicSchema,
-      { body: { session_token: sessionToken }, method: "POST" }
-    );
-  } catch (error) {
-    if (isAuthApiError(error) && error.status < 500) return null;
-    throw error;
-  }
 }
 
 /**

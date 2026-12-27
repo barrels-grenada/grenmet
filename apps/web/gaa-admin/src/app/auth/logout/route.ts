@@ -1,6 +1,6 @@
-import { isSameOrigin } from "@barrelsgd/auth/server";
+import { isSameOrigin, refuseSignOutOfOther } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
-import { getSignedOutUrl } from "@/lib/auth-config";
+import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
 import {
   clearSessionCookieOnResponse,
   logoutSession,
@@ -16,6 +16,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       headers: { "Cache-Control": "private, no-store" },
     });
   }
+  const refused = await refuseSignOutOfOther(getAuthConfig(), request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie();
 
   if (sessionToken) {

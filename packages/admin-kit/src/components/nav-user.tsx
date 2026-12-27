@@ -24,6 +24,7 @@ import { EllipsisVertical, LogOut } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { toList } from "../lib/sign-out";
 
 /** The signed-in person, as the app read it from its own session. */
 export interface NavUserData {
@@ -56,14 +57,6 @@ export interface NavUserProps {
   /** One or more sign-out choices ("Sign out", "Sign out of all apps"). */
   readonly signOut: NavUserSignOut | readonly NavUserSignOut[];
   readonly user: NavUserData;
-}
-
-function toList(
-  signOut: NavUserSignOut | readonly NavUserSignOut[]
-): readonly NavUserSignOut[] {
-  return Array.isArray(signOut)
-    ? (signOut as readonly NavUserSignOut[])
-    : [signOut as NavUserSignOut];
 }
 
 function SignOutItem({ option }: { readonly option: NavUserSignOut }) {

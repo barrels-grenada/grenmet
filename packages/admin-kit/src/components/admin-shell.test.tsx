@@ -86,6 +86,17 @@ describe("who is signed in", () => {
     });
     expect(signOut.closest("form")).toHaveAttribute("action", "/auth/logout");
     expect(signOut.closest("form")).toHaveAttribute("method", "post");
+    // Another account can be signed in by the time it is pressed.
+    expect(signOut.closest("form")).toHaveFormValues({ account: "a1" });
+  });
+
+  it("names the account in the sign-out of the sidebar too", async () => {
+    renderShell({ staffSignIn });
+    await userEvent.click(
+      screen.getByRole("button", { name: new RegExp(USER.email, "u") })
+    );
+    const item = await screen.findByRole("menuitem", { name: "Sign out" });
+    expect(item.closest("form")).toHaveFormValues({ account: "a1" });
   });
 
   it("is left out of an app that does not ask for it", () => {

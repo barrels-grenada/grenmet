@@ -279,7 +279,7 @@ describe("signOutAction", () => {
     expectCookieCleared();
   });
 
-  it("still clears the cookie of a session that has ended", async () => {
+  it("ends a session that is only past its hour, so no staff app is unlocked later", async () => {
     const ended = watchSignOut();
     server.use(sessionUnknown(401));
     await expect(
@@ -287,7 +287,7 @@ describe("signOutAction", () => {
         makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
       )
     ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
-    expect(ended).toEqual([]);
+    expect(ended).toEqual(["one"]);
     expectCookieCleared();
   });
 

@@ -19,11 +19,16 @@ const CHECK_EVERY_MS = 15_000;
 /** Typing is reported at most this often, and sooner once the warning shows. */
 const REPORT_EVERY_MS = 5 * MINUTE;
 const REPORT_SOON_MS = 10_000;
+/** With less left than this, what is sent could still reach an ended sign-in. */
+const SEND_NEEDS_MS = 10_000;
 
 const CLOCK = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
+
+/** The app's own sign-in and sign-out routes. */
+const SIGN_IN_PATHS = "/auth/";
 
 type Cover = Extract<LockAnswer, { kind: "ended" | "locked" | "other" }>;
 
@@ -31,11 +36,19 @@ interface Watched {
   readonly cover: Cover | null;
   /** Times on this computer's clock; null until the first answer. */
   readonly endsAt: number | null;
+  /** How long the page may be left alone: the longest time to the lock seen so far. */
+  readonly idleMs: number;
   readonly locksAt: number | null;
   readonly now: number;
 }
 
-const UNKNOWN: Watched = { cover: null, endsAt: null, locksAt: null, now: 0 };
+const UNKNOWN: Watched = {
+  cover: null,
+  endsAt: null,
+  idleMs: 0,
+  locksAt: null,
+  now: 0,
+};
 
 export interface SignInWatchProps {
   /** The account this page was opened for. */
@@ -49,19 +62,42 @@ export interface SignInWatchProps {
   readonly signOut: NavUserSignOut;
 }
 
-/** Past the lock, with nobody at the page in the minutes before it. */
-function wasLeft({ locksAt }: Watched, lastInput: number, now: number) {
-  return (
-    locksAt !== null && now >= locksAt && lastInput < locksAt - LOCK_WARNING_MS
-  );
-}
-
 /** Covers the page before the server answers, and also when it cannot. */
 const COVER_NOW: LockAnswer = {
   kind: "locked",
   passkey: false,
   password: true,
 };
+const ENDED: LockAnswer = { kind: "ended" };
+
+/**
+ * What this computer's own clock makes of the page, for the time that the server says
+ * nothing. Without a connection somebody at work goes on, until they stop for as long
+ * as the lock allows or the sign-in ends.
+ */
+function coverDue(
+  { cover, endsAt, idleMs, locksAt }: Watched,
+  lastInput: number,
+  now: number
+): LockAnswer | null {
+  if (cover) return null;
+  if (endsAt !== null && now >= endsAt) return ENDED;
+  if (locksAt === null || now < locksAt) return null;
+  // Nobody was here in the minutes before the lock, or not for the whole time since.
+  const left =
+    lastInput < locksAt - LOCK_WARNING_MS || now >= lastInput + idleMs;
+  return left ? COVER_NOW : null;
+}
+
+/** Close to the lock or the end, or not known yet. */
+function isNear({ endsAt, locksAt }: Watched, now: number) {
+  return (
+    endsAt === null ||
+    locksAt === null ||
+    now >= endsAt - END_WARNING_MS ||
+    now >= locksAt - LOCK_WARNING_MS
+  );
+}
 
 /** What the last answer makes of the page. */
 function after(
@@ -75,6 +111,7 @@ function after(
       return {
         cover: null,
         endsAt: now + answer.endsInMs,
+        idleMs: Math.max(watched.idleMs, answer.locksInMs),
         locksAt: now + answer.locksInMs,
         now,
       };
@@ -98,8 +135,11 @@ function useWatch(account: string, coverOthers: boolean) {
   const latest = useRef(watched);
   const lastInput = useRef(0);
   const lastReport = useRef(0);
+  /** The number of the last question, and of the last one whose answer was used. */
+  const asked = useRef(0);
+  const used = useRef(0);
 
-  const take = useCallback(
+  const apply = useCallback(
     (answer: LockAnswer) => {
       const before = latest.current;
       const next = after(before, answer, coverOthers);
@@ -111,31 +151,37 @@ function useWatch(account: string, coverOthers: boolean) {
     },
     [coverOthers]
   );
+  /** Something known now: an unlock, or the clock. Older questions no longer count. */
+  const take = useCallback(
+    (answer: LockAnswer) => {
+      asked.current += 1;
+      used.current = asked.current;
+      apply(answer);
+    },
+    [apply]
+  );
   const ask = useCallback(
     async (active: boolean) => {
-      take(await askSession(account, { active }));
+      asked.current += 1;
+      const number = asked.current;
+      const answer = await askSession(account, { active });
+      // Answers can overtake each other: an older one never replaces a newer one.
+      if (number < used.current) return;
+      if (answer.kind !== "unknown") used.current = number;
+      apply(answer);
     },
-    [account, take]
+    [account, apply]
   );
 
   useEffect(() => {
-    const coverIfLeft = () => {
-      const { cover } = latest.current;
-      if (!cover && wasLeft(latest.current, lastInput.current, Date.now())) {
-        take(COVER_NOW);
-      }
+    const coverIfDue = () => {
+      const due = coverDue(latest.current, lastInput.current, Date.now());
+      if (due) take(due);
     };
     const check = async () => {
       if (document.hidden) return;
-      const { cover, endsAt, locksAt } = latest.current;
-      const now = Date.now();
-      const near =
-        endsAt === null ||
-        locksAt === null ||
-        now >= endsAt - END_WARNING_MS ||
-        now >= locksAt - LOCK_WARNING_MS;
-      if (!(cover || near)) return;
-      coverIfLeft();
+      if (!(latest.current.cover || isNear(latest.current, Date.now()))) return;
+      coverIfDue();
       await ask(false);
     };
     const refused = (event: Event) => {
@@ -145,7 +191,7 @@ function useWatch(account: string, coverOthers: boolean) {
     // Somebody comes back to the page: it may be another person by now.
     const back = () => {
       if (document.hidden) return;
-      coverIfLeft();
+      coverIfDue();
       ask(false);
     };
     const first = setTimeout(check, 0);
@@ -167,9 +213,10 @@ function useWatch(account: string, coverOthers: boolean) {
       const { cover, locksAt } = latest.current;
       if (cover) return;
       const now = Date.now();
-      if (wasLeft(latest.current, lastInput.current, now)) {
+      const due = coverDue(latest.current, lastInput.current, now);
+      if (due) {
         // Somebody came back before the next check: this press must not act.
-        take(COVER_NOW);
+        take(due);
         ask(false);
         return;
       }
@@ -189,6 +236,40 @@ function useWatch(account: string, coverOthers: boolean) {
         document.removeEventListener(name, act, { capture: true });
       }
     };
+  }, [ask, take]);
+
+  useEffect(() => {
+    const waiting = new WeakSet<HTMLFormElement>();
+    const checked = new WeakSet<HTMLFormElement>();
+    // Before React and before the browser: a form sent as the page locks would come
+    // back as a sign-in page, without what was typed.
+    const hold = (event: SubmitEvent) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || checked.delete(form)) return;
+      if (latest.current.cover || !isNear(latest.current, Date.now())) return;
+      if (form.getAttribute("action")?.startsWith(SIGN_IN_PATHS)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (waiting.has(form)) return;
+      waiting.add(form);
+      const { submitter } = event;
+      const send = async () => {
+        await ask(true);
+        waiting.delete(form);
+        const { endsAt } = latest.current;
+        if (endsAt !== null && Date.now() >= endsAt - SEND_NEEDS_MS)
+          take(ENDED);
+        // Covered: it stays as typed, and is sent again after the unlock.
+        if (latest.current.cover || !form.isConnected) return;
+        checked.add(form);
+        form.requestSubmit(submitter?.isConnected ? submitter : null);
+        // The browser's own check of the fields can stop it without an event.
+        checked.delete(form);
+      };
+      send();
+    };
+    window.addEventListener("submit", hold, { capture: true });
+    return () => window.removeEventListener("submit", hold, { capture: true });
   }, [ask, take]);
 
   return { ask, take, watched };
@@ -303,8 +384,8 @@ function LockScreen({
 
 /**
  * Watches the sign-in of a staff page (ADR-0086): counts typing and clicking as
- * activity, warns before the page locks or the sign-in ends, and covers the page once
- * it has. The page behind stays as it is, so unlocking gives back what was typed. The
+ * activity, warns before the page locks or the sign-in ends, holds a form that is sent
+ * at that moment until the server has said it is open, and covers the page once it is not. The page behind stays as it is, so unlocking gives back what was typed. The
  * server refuses every read and write while it is locked, whatever this shows.
  */
 export function SignInWatch(props: SignInWatchProps) {

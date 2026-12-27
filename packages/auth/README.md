@@ -259,6 +259,10 @@ is true for the API's refusal. **Keep the cookie then**, the unlock needs it.
   cookie. Same-origin requests only.
 - `signInOrUnlock(config, request, unlockPath)`: the app's `/auth/start`.
 - `loadUnlockPage(config, returnTo)`: what the unlock page needs, or where to go instead.
+- `refuseSignOutOfOther(config, request)`: first in the app's `POST /auth/logout`. The
+  answer when the form names another account than the one signed in now, else null.
+
+An app with organisation addresses at the top (`/<slug>`) puts the page at `/auth/unlock`.
 
 The screens are in `@barrelsgd/admin-kit` (`SignInWatch`, `UnlockPage`).
 
@@ -293,7 +297,7 @@ For apps registered for single sign-on in `apps/api/fastapi/src/auth/apps.py`
 // src/app/auth/start/route.ts — link "Continue with your Barrels account" here
 export function GET(request: NextRequest) {
   return startAppSignIn(authConfig, request); // ?returnTo=/local/path
-  // A staff app: signInOrUnlock(authConfig, request, "/unlock"), so that a locked
+  // A staff app: signInOrUnlock(authConfig, request, "/auth/unlock"), so that a locked
   // session goes to the app's unlock page instead.
 }
 

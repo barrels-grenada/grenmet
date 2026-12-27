@@ -2,6 +2,7 @@ import {
   clearSessionCookieOnResponse,
   logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/desk/auth-config";
@@ -21,6 +22,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
   const config = getAuthConfig();
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
   if (sessionToken) {
     try {

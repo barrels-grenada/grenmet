@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { FormEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkSignIn, SIGN_IN_OPEN_EVENT } from "../lib/session-lock";
 import { SignInWatch } from "./sign-in-watch";
@@ -219,6 +220,135 @@ describe("once it is locked", () => {
     fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "a" });
     await wait(2 * MINUTE);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("without an answer from the server", () => {
+  const down = () => new Response("", { status: 503 });
+  const type = () =>
+    fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "a" });
+
+  it("covers a page that was typed on just before the lock, once it is left", async () => {
+    api.mockImplementationOnce(() => open(60 * MINUTE));
+    api.mockImplementation(down);
+    await show();
+    await wait(58 * MINUTE);
+    type();
+    await wait(59 * MINUTE);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await wait(2 * MINUTE);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
+  it("covers it when the sign-in ends, also for somebody at work", async () => {
+    api.mockImplementationOnce(() => open(60 * MINUTE, 90 * MINUTE));
+    api.mockImplementation(down);
+    await show();
+    for (let minutes = 0; minutes < 91; minutes += 4) {
+      type();
+      await wait(4 * MINUTE);
+    }
+    expect(screen.getByRole("dialog", { name: "Sign in again" })).toBeVisible();
+  });
+});
+
+describe("answers that overtake each other", () => {
+  /** Answers by hand, in the order that the test wants. */
+  function byHand() {
+    const waiting: ((answer: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => waiting.push(resolve)))
+    );
+    return async (question: number, answer: Response) => {
+      waiting[question]?.(answer);
+      await wait(1);
+    };
+  }
+
+  it("an older open does not take the lock away", async () => {
+    const answer = byHand();
+    await show();
+    fireEvent.focus(window);
+    await answer(1, locked());
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    await answer(0, open(60 * MINUTE));
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
+  it("a question from before the unlock does not lock the page again", async () => {
+    const answer = byHand();
+    await show();
+    await answer(0, locked());
+    fireEvent.change(screen.getByLabelText("Your password"), {
+      target: { value: "secret words" },
+    });
+    fireEvent.focus(window);
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await answer(2, open(60 * MINUTE));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await answer(1, locked());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a form that is sent as the page locks", () => {
+  const sent = vi.fn((event: FormEvent) => event.preventDefault());
+
+  async function press(name = "Save") {
+    sent.mockClear();
+    render(
+      <>
+        <form onSubmit={sent}>
+          <input aria-label="Remarks" defaultValue="typed words" />
+          <button type="submit">Save</button>
+        </form>
+        <form action="/auth/logout" onSubmit={sent}>
+          <button type="submit">Leave</button>
+        </form>
+        <SignInWatch
+          account="a1"
+          name="Ada"
+          signOut={{ action: "/auth/logout" }}
+        />
+      </>
+    );
+    await wait(1);
+    fireEvent.click(screen.getByRole("button", { name }));
+    const atOnce = sent.mock.calls.length;
+    await wait(1);
+    return { after: sent.mock.calls.length, atOnce };
+  }
+
+  it("goes at once while there is time", async () => {
+    api.mockImplementation(() => open(60 * MINUTE));
+    expect(await press()).toEqual({ after: 1, atOnce: 1 });
+  });
+
+  it("waits for the server near the lock, and then goes once", async () => {
+    api.mockImplementation((body) =>
+      open(body.active ? 60 * MINUTE : 2 * MINUTE)
+    );
+    expect(await press()).toEqual({ after: 1, atOnce: 0 });
+  });
+
+  it("stays on the page, with what was typed, when it is locked", async () => {
+    api.mockImplementationOnce(() => open(5));
+    api.mockImplementation(() => locked());
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    expect(screen.getByLabelText("Remarks")).toHaveValue("typed words");
+  });
+
+  it("stays when the sign-in has only seconds left", async () => {
+    api.mockImplementation(() => open(60 * MINUTE, 6));
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    expect(screen.getByRole("dialog", { name: "Sign in again" })).toBeVisible();
+  });
+
+  it("never holds a sign-out", async () => {
+    api.mockImplementation(() => open(2 * MINUTE));
+    expect(await press("Leave")).toEqual({ after: 1, atOnce: 1 });
   });
 });
 

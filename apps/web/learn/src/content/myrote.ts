@@ -169,6 +169,11 @@ export const phrasebook: readonly Phrase[] = [
   { creole: "Senk", english: "Five.", category: "numbers" },
   { creole: "Sis", english: "Six.", category: "numbers" },
   {
+    creole: "An nou konte jiska dis.",
+    english: "Let's count to ten.",
+    category: "numbers",
+  },
+  {
     creole: "Mèsi a pil.",
     english: "Thank you very much.",
     category: "community",

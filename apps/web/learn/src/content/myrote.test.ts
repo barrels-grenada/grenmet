@@ -16,7 +16,7 @@ describe("MYROTE phrasebook", () => {
   });
 
   it("keeps to the chosen group", () => {
-    expect(searchPhrases("", "numbers")).toHaveLength(6);
+    expect(searchPhrases("", "numbers")).toHaveLength(7);
     expect(searchPhrases("bonjour", "numbers")).toEqual([]);
   });
 });
@@ -28,5 +28,16 @@ describe("MYROTE lessons", () => {
     ]);
     expect(new Set(creoleLessons.map((lesson) => lesson.slug)).size).toBe(5);
     expect(new Set(creoleLessons.map((lesson) => lesson.videoId)).size).toBe(5);
+  });
+
+  it("practise only phrases that the phrasebook has, with the same meaning", () => {
+    for (const { phrase } of creoleLessons) {
+      expect(searchPhrases(phrase.creole, "all")).toContainEqual(
+        expect.objectContaining({
+          creole: phrase.creole,
+          english: phrase.english,
+        })
+      );
+    }
   });
 });

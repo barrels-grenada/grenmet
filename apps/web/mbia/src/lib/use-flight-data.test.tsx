@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HomeFlightBoard } from "@/components/home-flight-board";
+import { FlightBand } from "@/components/flight-band";
 import type { FlightData } from "@/lib/flights";
 
 const loadFlightData = vi.hoisted(() => vi.fn());
@@ -33,22 +33,25 @@ beforeEach(() => {
   loadFlightData.mockReset();
 });
 
-describe("HomeFlightBoard", () => {
-  it("shows the labelled sample board first, then the live rows from the API", async () => {
+describe("FlightBand", () => {
+  it("asks which airline, and never shows the sample board", async () => {
+    loadFlightData.mockRejectedValue(new Error("down"));
+    render(<FlightBand />);
+    await waitFor(() => expect(loadFlightData).toHaveBeenCalledOnce());
+    expect(
+      screen.getByRole("combobox", { name: "Your airline" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(SAMPLE_LABEL)).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows the movements that the API sends", async () => {
     loadFlightData.mockResolvedValue(LIVE);
-    render(<HomeFlightBoard />);
-    expect(screen.getByText(SAMPLE_LABEL)).toBeInTheDocument();
+    render(<FlightBand />);
     await waitFor(() =>
       expect(screen.getByText("AAL1509")).toBeInTheDocument()
     );
     expect(screen.queryByText(SAMPLE_LABEL)).not.toBeInTheDocument();
     expect(loadFlightData).toHaveBeenCalledWith("https://api.example.test");
-  });
-
-  it("keeps the labelled sample board when the fetch fails", async () => {
-    loadFlightData.mockRejectedValue(new Error("down"));
-    render(<HomeFlightBoard />);
-    await waitFor(() => expect(loadFlightData).toHaveBeenCalledOnce());
-    expect(screen.getByText(SAMPLE_LABEL)).toBeInTheDocument();
   });
 });

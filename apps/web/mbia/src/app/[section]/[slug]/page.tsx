@@ -71,23 +71,23 @@ export default async function ContentPage({
         eyebrowHref={`/${section}`}
         title={page.title}
       />
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 lg:grid-cols-[1fr_280px] lg:px-8">
+      <div className="mx-auto grid max-w-[80rem] gap-12 px-5 py-12 lg:grid-cols-[1fr_20rem] lg:py-20">
         <div className="min-w-0">
           {`${section}/${slug}` === PARKING_PAGE && <CarParkStatus />}
-          <article className="prose prose-slate prose-headings:font-display prose-a:text-gaa-sea prose-headings:text-gaa-navy prose-strong:text-gaa-ink max-w-[75ch] [&_:is(h2,h3,h4)_strong]:text-inherit">
+          <article className="prose max-w-[70ch] [&_:is(h2,h3,h4)_strong]:text-inherit">
             <MdxContent code={page.body} />
           </article>
         </div>
         {related.length > 0 && (
           <aside aria-label="Related pages">
-            <p className="text-gaa-muted text-xs font-semibold tracking-[0.2em] uppercase">
+            <h2 className="text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
               More in {SECTION_LABELS[section]}
-            </p>
-            <ul className="border-gaa-rule mt-4 border-l">
+            </h2>
+            <ul className="border-gaa-ink mt-4 gap-x-12 border-t-[3px] sm:grid sm:grid-cols-2 lg:block">
               {related.map((p) => (
-                <li key={p.slug}>
+                <li className="border-gaa-rule border-b-2" key={p.slug}>
                   <Link
-                    className="text-gaa-muted hover:text-gaa-navy flex min-h-11 items-center px-4 py-2 text-sm transition-colors"
+                    className="flex min-h-13 items-center py-2 leading-snug font-bold underline-offset-[5px] hover:underline"
                     href={`/${section}/${p.slug}`}
                   >
                     {p.title}
@@ -96,7 +96,7 @@ export default async function ContentPage({
               ))}
             </ul>
             <Link
-              className="text-gaa-navy mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+              className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-[5px]"
               href={`/${section}`}
             >
               All of {SECTION_LABELS[section]}

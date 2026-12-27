@@ -17,7 +17,7 @@ const components = {
 /** Text from `content/`, in the site's reading style. */
 export function MdxContent({ code }: { readonly code: string }) {
   return (
-    <div className="prose prose-headings:font-display prose-a:underline-offset-4 max-w-[70ch] break-words">
+    <div className="prose prose-headings:font-display prose-headings:font-extrabold prose-headings:tracking-[-0.03em] prose-a:underline-offset-4 max-w-[70ch] break-words">
       <MDXContent code={code} components={components} />
     </div>
   );

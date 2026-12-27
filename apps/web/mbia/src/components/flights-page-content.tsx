@@ -16,10 +16,9 @@ export function FlightsPageContent() {
             ? "Sample schedule, not live flights: example arrivals and departures for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU)."
             : "Recent aircraft movements at Maurice Bishop International Airport (GND), from OpenSky Network research data."
         }
-        eyebrow="Flight Information"
         title="Arrivals & departures"
       />
-      <div className="mx-auto max-w-5xl px-4 pt-12 lg:px-8">
+      <div className="mx-auto max-w-[80rem] px-5 pt-12">
         <FlightsPageBoard data={data} />
       </div>
     </>

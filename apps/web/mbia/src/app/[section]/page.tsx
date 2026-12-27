@@ -46,11 +46,10 @@ export default async function SectionPage({
     <>
       <SectionHero
         dek={SECTION_DESCRIPTIONS[section]}
-        eyebrow="Grenada Airports Authority"
         title={SECTION_LABELS[section]}
       />
-      <div className="mx-auto max-w-7xl px-4 py-14 lg:px-8">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mx-auto max-w-[80rem] px-5 py-12 lg:py-20">
+        <div className="grid gap-x-12 gap-y-4 md:grid-cols-2">
           {pages.map((page) => (
             <PageCard
               dek={page.dek}

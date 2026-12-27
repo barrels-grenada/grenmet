@@ -11,14 +11,13 @@ export const metadata: Metadata = {
 export default function MbiaPage() {
   return (
     <AirportPage
-      eyebrow="Our Airports"
       facts={[
         { label: "IATA / ICAO", value: "GND / TGPY" },
         { label: "Location", value: "Point Salines, St. George's" },
         { label: "Opened", value: "1984" },
         { label: "Role", value: "International gateway" },
       ]}
-      image="/images/hero-mbia-aerial.jpg"
+      image="/images/mbia-aerial.webp"
       imageAlt="Aerial view of Maurice Bishop International Airport between the hills and the Caribbean Sea"
       links={[
         { label: "Arrivals & departures", href: "/flights" },

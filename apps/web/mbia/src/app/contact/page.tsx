@@ -58,24 +58,23 @@ export default function ContactPage() {
     <>
       <SectionHero
         dek="Questions about flights, services or doing business with our airports? We're here to help."
-        eyebrow="Grenada Airports Authority"
         title="Contact us"
       />
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 lg:grid-cols-[340px_1fr] lg:px-8">
+      <div className="mx-auto grid max-w-[80rem] gap-12 px-5 py-14 md:grid-cols-[17rem_1fr] lg:grid-cols-[21rem_1fr]">
         <div className="space-y-6">
           {CONTACT_ITEMS.map((item) => (
             <div className="flex gap-4" key={item.label}>
-              <span className="bg-gaa-mist text-gaa-navy h-fit rounded-xl p-3">
-                <item.icon aria-hidden="true" className="size-5" />
+              <span className="bg-gaa-green h-fit rounded-[10px] p-3 text-white">
+                <item.icon aria-hidden="true" className="size-6" />
               </span>
               <div>
-                <p className="font-display text-gaa-navy font-semibold">
+                <p className="text-xl font-extrabold tracking-[-0.01em]">
                   {item.label}
                 </p>
                 {item.lines.map((line) =>
                   item.linkTo ? (
                     <a
-                      className="text-gaa-navy flex min-h-11 items-center underline underline-offset-4"
+                      className="flex min-h-11 items-center font-bold underline underline-offset-4"
                       href={item.linkTo(line)}
                       key={line}
                     >
@@ -91,11 +90,9 @@ export default function ContactPage() {
             </div>
           ))}
         </div>
-        <div className="border-gaa-rule rounded-3xl border bg-white p-6 sm:p-10">
-          <h2 className="font-display text-gaa-navy text-2xl font-bold">
-            Send us a message
-          </h2>
-          <p className="text-gaa-muted mt-2 mb-8 text-sm">
+        <div className="bg-gaa-mist -mx-5 px-5 py-9 sm:mx-0 sm:rounded-[14px] sm:p-10">
+          <h2 className="text-sign font-extrabold">Send us a message</h2>
+          <p className="text-gaa-muted mt-2 mb-8">
             We aim to respond within two working days.
           </p>
           <ContactForm />

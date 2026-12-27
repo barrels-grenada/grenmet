@@ -121,3 +121,27 @@ test("pages and headers with another launch setting stop the build", () => {
     assert.ok(run.message.includes("another GAA_LAUNCHED"));
   }
 });
+
+test("only a test copy links to the staging copy of the airport website", () => {
+  const page = `${NOINDEX}<a href="https://mbia.barrels.gd/contact">Contact</a>`;
+  const files = {
+    "out/index.html": page,
+    "out/a.js": '"https://mbia.barrels.gd"',
+  };
+  const read = (root, file) =>
+    readFileSync(path.join(root, "out", file), "utf8");
+  for (const branch of ["staging", "dev"]) {
+    const root = site(files);
+    assert.equal(finish(root, { CF_PAGES_BRANCH: branch }).failed, false);
+    assert.equal(
+      read(root, "index.html"),
+      page.replace("mbia.barrels.gd", "mbia.staging.barrels.gd")
+    );
+    assert.equal(read(root, "a.js"), '"https://mbia.staging.barrels.gd"');
+  }
+  for (const branch of ["main", ""]) {
+    const root = site(files);
+    assert.equal(finish(root, { CF_PAGES_BRANCH: branch }).failed, false);
+    assert.equal(read(root, "index.html"), page);
+  }
+});

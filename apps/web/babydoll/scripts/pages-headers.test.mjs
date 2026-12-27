@@ -44,7 +44,10 @@ function builtSite(t) {
   t.after(() => rmSync(directory, { recursive: true }));
   const page = join(directory, "contact", "index.html");
   mkdirSync(join(directory, "contact"));
-  writeFileSync(page, `<a href="${ONLINE_BOOKING_URL}">Book</a>`);
+  writeFileSync(
+    page,
+    `<a href="${ONLINE_BOOKING_URL}">Book</a><a href="https://barrels.gd/">Barrels</a>`
+  );
   writeFileSync(join(directory, "_redirects"), redirects);
   return {
     directory,
@@ -60,7 +63,7 @@ test("a test copy books at the demo studio, on pages and at /book", (t) => {
     const site = builtSite(t);
     assert.equal(rewriteTestCopy(site.directory, branch), 2);
     assert.deepEqual(site.read(), {
-      page: `<a href="${TEST_BOOKING_URL}">Book</a>`,
+      page: `<a href="${TEST_BOOKING_URL}">Book</a><a href="https://barrels.staging.barrels.gd/">Barrels</a>`,
       redirects: `/book ${TEST_BOOKING_URL} 302\n/booking/* /contact 302\n`,
     });
   }

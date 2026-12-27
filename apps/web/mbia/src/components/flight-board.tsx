@@ -175,13 +175,13 @@ export function FlightBoard({
           <table className="w-full text-left">
             <thead>
               <tr className="border-t border-white/20 text-sm text-white/75">
-                <th className="px-5 py-3 font-medium sm:px-6" scope="col">
+                <th className="px-4 py-3 font-medium sm:px-6" scope="col">
                   Time
                 </th>
-                <th className="px-3 py-3 font-medium" scope="col">
+                <th className="px-2 py-3 font-medium sm:px-3" scope="col">
                   Flight
                 </th>
-                <th className="px-3 py-3 font-medium" scope="col">
+                <th className="px-2 py-3 font-medium sm:px-3" scope="col">
                   {routeLabel}
                 </th>
                 <th
@@ -204,10 +204,10 @@ export function FlightBoard({
                   className="border-t border-white/20 transition-colors hover:bg-white/5"
                   key={`${flight.flightNumber}-${flight.board}-${flight.scheduled}`}
                 >
-                  <td className="tabular px-5 py-4 text-2xl leading-none font-black tracking-[-0.02em] whitespace-nowrap sm:px-6">
+                  <td className="tabular px-4 py-4 text-xl leading-none font-black tracking-[-0.02em] whitespace-nowrap min-[390px]:text-2xl sm:px-6">
                     {flight.scheduled}
                   </td>
-                  <td className="tabular px-3 py-3.5 font-bold">
+                  <td className="tabular px-2 py-3.5 font-bold sm:px-3">
                     {flight.flightNumber}
                     {/* Phones: status sits under the flight number so it is never clipped. */}
                     <span
@@ -220,8 +220,10 @@ export function FlightBoard({
                       {STATUS_LABELS[flight.status]}
                     </span>
                   </td>
-                  <td className="px-3 py-3.5">
-                    <span className="font-bold break-words">{flight.city}</span>{" "}
+                  <td className="px-2 py-3.5 sm:px-3">
+                    <span className="font-bold wrap-anywhere">
+                      {flight.city}
+                    </span>{" "}
                     <span className="text-sm text-white/75">
                       {flight.cityCode}
                     </span>

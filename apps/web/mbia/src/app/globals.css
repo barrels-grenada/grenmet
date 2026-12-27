@@ -162,6 +162,8 @@ h3 {
   --tw-prose-th-borders: var(--gaa-ink);
   --tw-prose-td-borders: var(--gaa-rule);
   font-size: 1.0625rem;
+  /* A long web address breaks instead of leaving a small phone. */
+  overflow-wrap: break-word;
 }
 
 /* The yellow taxiway line with a branch to every step. The plane is sticky, so

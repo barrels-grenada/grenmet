@@ -7,6 +7,11 @@ import type { TrainingLevel } from "./TrainingLevel.js";
 
 export type TrainingLevelInput = {
   /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  organisation_id: string;
+  /**
    * Format: `uuid`
    */
   lesson_id: string;

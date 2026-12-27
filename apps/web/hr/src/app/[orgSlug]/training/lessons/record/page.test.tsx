@@ -37,6 +37,7 @@ const RECORD: LessonRecordPublic = {
         correct: 2,
         taken_at: "2027-01-05T15:00:00Z",
         total: 3,
+        questions_changed: false,
         tries: 2,
       },
       department_name: "Met",

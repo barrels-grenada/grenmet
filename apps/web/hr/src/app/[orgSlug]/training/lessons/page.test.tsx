@@ -79,8 +79,11 @@ function progress(mayGive: TrainingLevel[]): TrainingProgressPublic {
   };
 }
 
+const NUMBER = { hidden: true, name: /^Number/u };
+
 function course(may: boolean): TrainingCoursePublic {
   return {
+    next_number: 21,
     can_remove: may,
     can_set: may,
     department: { id: "met", name: "Met" },
@@ -219,6 +222,12 @@ describe("Set up lessons (/<orgSlug>/training/lessons/setup)", () => {
       })
     );
   }
+
+  it("asks for a number only when a lesson is new", async () => {
+    await openSetup(true);
+    // One field only, so the form of a lesson that is there has none.
+    expect(screen.getByRole("spinbutton", NUMBER)).toHaveValue(21);
+  });
 
   it("shows a path as its lesson numbers and its people", async () => {
     await openSetup(true);

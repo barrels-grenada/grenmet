@@ -31,6 +31,7 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("correct", sa.Integer(), nullable=False),
         sa.Column("total", sa.Integer(), nullable=False),
+        sa.Column("questions_version", sa.String(64), nullable=False),
         sa.Column("taken_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint(
             "total > 0 AND correct BETWEEN 0 AND total",

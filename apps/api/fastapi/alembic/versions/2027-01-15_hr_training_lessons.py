@@ -83,12 +83,11 @@ def upgrade() -> None:
         schema="hr",
     )
     op.create_index(
-        "uq_training_lesson_active",
+        "uq_training_lesson_number",
         "training_lesson",
         ["department_id", "number"],
         unique=True,
         schema="hr",
-        postgresql_where=sa.text("ended_at IS NULL"),
     )
     op.create_table(
         "training_path",

@@ -81,18 +81,24 @@ export function LessonForm({
       <HiddenFields
         values={{ ...placeFields(place), lesson_id: lesson?.id ?? "" }}
       />
-      <Field id={`${id}-number`} label="Number">
-        <Input
-          className="min-h-11"
-          defaultValue={lesson?.number ?? nextNumber}
+      {lesson ? null : (
+        <Field
+          hint="It stays with this lesson for good, also after the lesson ends."
           id={`${id}-number`}
-          max={999}
-          min={1}
-          name="number"
-          required
-          type="number"
-        />
-      </Field>
+          label="Number"
+        >
+          <Input
+            className="min-h-11"
+            defaultValue={nextNumber}
+            id={`${id}-number`}
+            max={999}
+            min={1}
+            name="number"
+            required
+            type="number"
+          />
+        </Field>
+      )}
       <Field id={`${id}-title`} label="Title">
         <Input
           className="min-h-11"

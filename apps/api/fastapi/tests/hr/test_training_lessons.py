@@ -30,6 +30,7 @@ from tests.factories import (
 )
 
 API = "/api/v1/hr"
+ORG = {"organisation_id": "gaa"}
 KEYS = (
     "hr.training.manage",
     "hr.training_course.set",
@@ -116,6 +117,7 @@ class Office:
             by,
             expect,
             json={
+                "organisation_id": "gaa",
                 "lesson_id": lesson_id,
                 "user_id": str(learner.id),
                 "level": level,
@@ -206,7 +208,7 @@ async def test_only_the_key_holder_changes_the_course(office: Office) -> None:
         ("DELETE", "paths", path),
     ):
         body = {
-            "lessons": {"number": 5, "title": "Changed"},
+            "lessons": {"title": "Changed"},
             "paths": {
                 "name": "Changed",
                 "everyone": True,
@@ -223,7 +225,7 @@ async def test_only_the_key_holder_changes_the_course(office: Office) -> None:
         )
 
 
-async def test_a_lesson_changes_and_ends_and_its_number_is_free_again(
+async def test_a_lesson_changes_and_ends_and_keeps_its_number(
     office: Office,
 ) -> None:
     lesson = await office.lesson(link_url="https://lessons.example.org/1")
@@ -233,20 +235,30 @@ async def test_a_lesson_changes_and_ends_and_its_number_is_free_again(
         f"/training-lessons/{lesson['id']}",
         office.manager,
         200,
-        json={"number": 1, "title": "Better title", "minutes": 10},
+        json={"number": 5, "title": "Better title", "minutes": 10},
     )
     assert (changed["title"], changed["minutes"], changed["link_url"]) == (
         "Better title",
         10,
         None,
     )
+    # A course file finds the lesson by its number, so a change of it is not taken.
+    assert changed["number"] == 1
     await office.path(lesson_ids=[lesson["id"]])
     await office.send(
         "DELETE", f"/training-lessons/{lesson['id']}", office.manager, 204
     )
     mine = await office.progress(office.learner, own_only=True)
     assert mine["data"][0]["cells"] == []
-    await office.lesson(1)
+    await office.lesson(1, expect=409)
+    course = await office.send(
+        "GET",
+        "/training-course",
+        office.manager,
+        200,
+        params={"organisation_id": "gaa"},
+    )
+    assert (course["lessons"], course["next_number"]) == ([], 2)
 
 
 @pytest.mark.parametrize(
@@ -269,13 +281,17 @@ async def test_a_lesson_text_is_read_in_the_department_and_written_with_the_key(
     await office.send("PUT", f"{url}/text", office.trainer, 404, json=text)
     await office.send("PUT", f"{url}/text", office.manager, 200, json=text)
 
-    read = await office.send("GET", url, office.learner, 200)
+    read = await office.send("GET", url, office.learner, 200, params=ORG)
     assert read["body"] == "## Steps\n\n1. Open the made-up page."
     assert (read["has_text"], read["can_set"]) == (True, False)
-    assert (await office.send("GET", url, office.manager, 200))["can_set"] is True
+    assert (await office.send("GET", url, office.manager, 200, params=ORG))[
+        "can_set"
+    ] is True
     # Another department gets the same answer as for a lesson that does not exist.
-    await office.send("GET", url, office.stranger, 404)
-    await office.send("GET", f"/training-lessons/{uuid.uuid4()}", office.learner, 404)
+    await office.send("GET", url, office.stranger, 404, params=ORG)
+    await office.send(
+        "GET", f"/training-lessons/{uuid.uuid4()}", office.learner, 404, params=ORG
+    )
 
 
 async def test_changing_a_lesson_keeps_its_text(office: Office) -> None:
@@ -303,7 +319,7 @@ async def test_an_ended_lesson_cannot_be_read_or_written(office: Office) -> None
     lesson = await office.lesson()
     url = f"/training-lessons/{lesson['id']}"
     await office.send("DELETE", url, office.manager, 204)
-    await office.send("GET", url, office.manager, 404)
+    await office.send("GET", url, office.manager, 404, params=ORG)
     await office.send("PUT", f"{url}/text", office.manager, 404, json={"body": "Text"})
 
 
@@ -562,7 +578,7 @@ async def test_the_newest_level_counts_and_a_withdrawn_one_does_not(
     body = await office.progress(office.manager)
     assert cell(body, office.learner, lesson)["level"] == "alone"
     url = f"/training-levels/{alone['id']}/withdraw"
-    reason = {"reason": "Wrong person"}
+    reason = {"organisation_id": "gaa", "reason": "Wrong person"}
     await office.send("POST", url, office.trainer, 404, json=reason)
     await office.send("POST", url, office.manager, 200, json=reason)
     body = await office.progress(office.manager)
@@ -614,7 +630,7 @@ async def test_nobody_withdraws_an_entry_about_themselves(
         f"/training-levels/{lower['id']}/withdraw",
         office.colleague,
         404,
-        json={"reason": "Not agreed"},
+        json={"organisation_id": "gaa", "reason": "Not agreed"},
     )
     body = await office.progress(office.colleague)
     assert cell(body, office.colleague, lesson)["can_withdraw"] is False
@@ -629,7 +645,7 @@ async def test_a_withdrawn_right_to_teach_ends_at_once(office: Office) -> None:
         f"/training-levels/{right['id']}/withdraw",
         office.manager,
         200,
-        json={"reason": "Entered by mistake"},
+        json={"organisation_id": "gaa", "reason": "Entered by mistake"},
     )
     await office.level(office.trainer, office.learner, lesson, "seen", expect=403)
 

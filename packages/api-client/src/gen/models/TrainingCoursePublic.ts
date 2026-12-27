@@ -22,4 +22,8 @@ export type TrainingCoursePublic = {
   people: TrainingLessonPerson[];
   can_set: boolean;
   can_remove: boolean;
+  /**
+   * @description The first number after every lesson, ended ones included.
+   */
+  next_number: number;
 };

@@ -40,4 +40,9 @@ export const trainingCoursePublicSchema = z.object({
    * Can Remove
    */
   can_remove: z.boolean(),
+  /**
+   * Next Number
+   * The first number after every lesson, ended ones included.
+   */
+  next_number: z.int(),
 });

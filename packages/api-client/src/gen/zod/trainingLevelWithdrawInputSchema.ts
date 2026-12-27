@@ -10,6 +10,10 @@ import * as z from "zod";
  */
 export const trainingLevelWithdrawInputSchema = z.object({
   /**
+   * Organisation Id
+   */
+  organisation_id: z.string().min(1).max(100),
+  /**
    * Reason
    */
   reason: z.string().min(5).max(500),

@@ -63,6 +63,7 @@ export const hrUpdateTrainingLessonErrorSchema = z.union([
 
 /**
  * TrainingLessonChange
+ * Without the number: a course file finds a lesson by it, so it never changes.
  */
 export const hrUpdateTrainingLessonBodySchema = trainingLessonChangeSchema;
 

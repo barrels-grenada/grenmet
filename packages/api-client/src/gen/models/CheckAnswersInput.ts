@@ -7,6 +7,11 @@ import type { CheckAnswer } from "./CheckAnswer.js";
 
 export type CheckAnswersInput = {
   /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  organisation_id: string;
+  /**
    * @maxLength 64
    */
   questions_version: string;

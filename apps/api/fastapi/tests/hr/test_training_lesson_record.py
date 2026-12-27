@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
-from src.hr.models import EmploymentRecord
+from src.hr.models import EmploymentRecord, Organisation
 from src.hr.training.models import TrainingCheckResult
 from src.utils.timezones import local_today
 from tests.factories import (
@@ -83,7 +83,7 @@ async def test_it_keeps_every_level_and_who_signed_it_off(office: Office) -> Non
         f"/training-levels/{wrong['id']}/withdraw",
         office.manager,
         200,
-        json={"reason": "Wrong person, said a colleague"},
+        json={"organisation_id": "gaa", "reason": "Wrong person, said a colleague"},
     )
     await office.send("DELETE", f"/training-lessons/{one}", office.manager, 204)
 
@@ -197,9 +197,42 @@ async def test_the_list_leads_to_a_check_result_only_in_its_department(
             user_id=office.learner.id,
             correct=1,
             total=2,
+            questions_version="0" * 64,
         )
     )
     await move(db_async, office.learner, office.elsewhere.id)
     assert office.learner.id in await listed(office, office.manager)
     unrelated = await supervisor_of(db_async, (await make_department(db_async)).id)
     assert office.learner.id not in await listed(office, unrelated)
+
+
+async def test_somebody_who_changed_organisation_opens_their_own_record(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = (await office.lesson())["id"]
+    await office.level(office.manager, office.learner, lesson, "alone")
+    db_async.add(Organisation(id="other", code="OTHER", name="Other organisation"))
+    await db_async.flush()
+    department = await make_department(db_async, organisation_id="other")
+    for user in (office.learner, office.colleague):
+        employment = await db_async.scalar(
+            select(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
+        )
+        assert employment
+        employment.organisation_id = "other"
+        employment.department_id = department.id
+    await db_async.commit()
+
+    mine = await record(office, office.learner)
+    assert [item["level"] for item in mine["lessons"]] == ["alone"]
+    assert (mine["works_here"], mine["department_name"]) == (False, None)
+    # Only that: nobody else's record, and nothing for who learned nothing there.
+    await record(office, office.learner, office.trainer, expect=403)
+    await record(office, office.colleague, expect=403)
+    await office.send(
+        "GET",
+        "/training-course",
+        office.learner,
+        403,
+        params={"organisation_id": "gaa"},
+    )

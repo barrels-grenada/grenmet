@@ -32,6 +32,7 @@ from .lesson_schemas import (
     TrainingLevel,
     TrainingLevelInput,
     TrainingLevelPublic,
+    TrainingLevelWithdrawInput,
     TrainingProgressCell,
     TrainingProgressPerson,
     TrainingProgressPublic,
@@ -107,7 +108,9 @@ async def record_level(
     refused = AppException("You cannot record this level for this person", 403)
     lesson = await session.scalar(
         select(TrainingLesson).where(
-            TrainingLesson.id == payload.lesson_id, TrainingLesson.ended_at.is_(None)
+            TrainingLesson.id == payload.lesson_id,
+            TrainingLesson.organisation_id == payload.organisation_id,
+            TrainingLesson.ended_at.is_(None),
         )
     )
     # One answer for a lesson, a person and a right that are not there.
@@ -191,13 +194,20 @@ async def record_level(
 
 
 async def withdraw_level(
-    *, session: AsyncSession, actor: User, entry_id: uuid.UUID, reason: str
+    *,
+    session: AsyncSession,
+    actor: User,
+    entry_id: uuid.UUID,
+    payload: TrainingLevelWithdrawInput,
 ) -> TrainingLevelPublic:
     row = (
         await session.execute(
             select(TrainingLevelEntry, TrainingLesson.department_id)
             .join(TrainingLesson, TrainingLesson.id == TrainingLevelEntry.lesson_id)
-            .where(TrainingLevelEntry.id == entry_id)
+            .where(
+                TrainingLevelEntry.id == entry_id,
+                TrainingLevelEntry.organisation_id == payload.organisation_id,
+            )
             .with_for_update(of=TrainingLevelEntry)
         )
     ).one_or_none()
@@ -216,7 +226,7 @@ async def withdraw_level(
     if entry.withdrawn_at is None:
         entry.withdrawn_at = utc_now()
         entry.withdrawn_by = actor.id
-        entry.withdraw_reason = reason
+        entry.withdraw_reason = payload.reason
         await session.flush()
         logger.info(
             "Training level withdrawn",

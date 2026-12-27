@@ -17,4 +17,8 @@ export type CheckResult = {
    * @description How often they answered, this time included.
    */
   tries: number;
+  /**
+   * @description Whether the questions or their answers are no longer the ones answered.
+   */
+  questions_changed: boolean;
 };

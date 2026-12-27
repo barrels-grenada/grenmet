@@ -14,6 +14,14 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const hrGetTrainingLessonPathLessonIdSchema = z.uuid();
 
 /**
+ * Organisation Id
+ */
+export const hrGetTrainingLessonQueryOrganisationIdSchema = z
+  .string()
+  .min(1)
+  .max(100);
+
+/**
  * TrainingLessonDetail
  */
 export const hrGetTrainingLessonStatus200Schema = trainingLessonDetailSchema;
@@ -54,4 +62,8 @@ export const hrGetTrainingLessonErrorSchema = z.union([
 
 export const hrGetTrainingLessonPathSchema = z.object({
   lesson_id: hrGetTrainingLessonPathLessonIdSchema,
+});
+
+export const hrGetTrainingLessonQuerySchema = z.object({
+  organisation_id: hrGetTrainingLessonQueryOrganisationIdSchema,
 });

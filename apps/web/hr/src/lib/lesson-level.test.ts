@@ -30,10 +30,18 @@ describe("lessonsByNumber", () => {
 });
 
 it("gives a check its day in Grenada, not the server's", () => {
-  const check = { correct: 2, taken_at: "2027-01-06T02:00:00Z", total: 3 };
+  const check = {
+    correct: 2,
+    taken_at: "2027-01-06T02:00:00Z",
+    total: 3,
+    questions_changed: false,
+  };
   expect(checkWords({ ...check, tries: 1 })).toBe("2 of 3 right on 5 Jan 2027");
   expect(checkWords({ ...check, tries: 2 })).toBe(
     "2 of 3 right on 5 Jan 2027, 2 tries"
+  );
+  expect(checkWords({ ...check, questions_changed: true, tries: 1 })).toBe(
+    "2 of 3 right on 5 Jan 2027, before the questions changed"
   );
 });
 

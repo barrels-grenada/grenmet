@@ -53,11 +53,12 @@ export function lessonsByNumber(
   return { ids, wrong };
 }
 
-/** "2 of 3 right on 5 Jan 2027, 2 tries". */
+/** "2 of 3 right on 5 Jan 2027, 2 tries, before the questions changed". */
 export function checkWords(check: CheckResult): string {
   const day = grenadaToday(new Date(check.taken_at));
   const tries = check.tries > 1 ? `, ${check.tries} tries` : "";
-  return `${check.correct} of ${check.total} right on ${shortDate(day)}${tries}`;
+  const old = check.questions_changed ? ", before the questions changed" : "";
+  return `${check.correct} of ${check.total} right on ${shortDate(day)}${tries}${old}`;
 }
 
 /** "2 lessons left", or that everything is done. */

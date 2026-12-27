@@ -85,7 +85,7 @@ async def read_training_course(
     response_model=CourseFileReport,
     status_code=200,
     summary="Load lessons and check questions from a file",
-    description="Requires hr.training_course.set for the department. Lessons are matched by number; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
+    description="Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
     responses={**NOT_FOUND, **REFUSED, **TAKEN},
 )
 async def load_training_course(
@@ -130,7 +130,7 @@ async def create_training_lesson(
     response_model=TrainingLessonPublic,
     status_code=200,
     summary="Change a lesson",
-    description="Requires hr.training_course.set for the department. Replaces number, title, minutes and both links; the text and the levels that people reached stay.",
+    description="Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay.",
     responses={**AUTHENTICATED, **NOT_FOUND, **TAKEN},
 )
 async def update_training_lesson(
@@ -161,10 +161,14 @@ async def read_training_lesson(
     session: SessionDep,
     current_user: CurrentUser,
     lesson_id: uuid.UUID,
+    organisation_id: OrganisationId,
     _on: CourseOn,
 ) -> Any:
     return await lessons.read_lesson(
-        session=session, actor=current_user, lesson_id=lesson_id
+        session=session,
+        actor=current_user,
+        organisation_id=organisation_id,
+        lesson_id=lesson_id,
     )
 
 
@@ -397,7 +401,7 @@ async def withdraw_training_level(
     _on: CourseOn,
 ) -> Any:
     saved = await levels.withdraw_level(
-        session=session, actor=current_user, entry_id=entry_id, reason=payload.reason
+        session=session, actor=current_user, entry_id=entry_id, payload=payload
     )
     await session.commit()
     return saved

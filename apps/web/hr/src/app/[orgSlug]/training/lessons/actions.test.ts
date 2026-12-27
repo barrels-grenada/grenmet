@@ -8,6 +8,7 @@ import {
   recordLevel,
   saveLesson,
   savePath,
+  withdrawLevel,
   writeLessonText,
 } from "@/lib/hr-lessons";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -18,6 +19,7 @@ import {
   recordLevelAction,
   saveLessonAction,
   savePathAction,
+  withdrawLevelAction,
   writeLessonTextAction,
 } from "./actions";
 
@@ -40,7 +42,7 @@ vi.mock("@/lib/hr-lessons", () => ({
   recordLevel: vi.fn(async () => ({ ok: true, value: null })),
   saveLesson: vi.fn(async () => ({ ok: true, value: null })),
   savePath: vi.fn(async () => ({ ok: true, value: null })),
-  withdrawLevel: vi.fn(),
+  withdrawLevel: vi.fn(async () => ({ ok: true, value: null })),
   writeLessonText: vi.fn(async () => ({ ok: true, value: null })),
 }));
 
@@ -71,6 +73,7 @@ beforeEach(() => {
     value: {
       can_remove: true,
       can_set: true,
+      next_number: 21,
       department: { id: "met", name: "Met" },
       departments: [],
       lessons: [
@@ -168,6 +171,27 @@ describe("saving the course", () => {
     expect(saveLesson).not.toHaveBeenCalled();
   });
 
+  it("gives a number to a new lesson only", async () => {
+    await saveLessonAction(
+      SETUP_FORM_IDLE,
+      form({ number: "21", title: "New" })
+    );
+    expect(saveLesson).toHaveBeenLastCalledWith(
+      "tok-1",
+      expect.objectContaining({ number: 21, title: "New" }),
+      undefined
+    );
+    await saveLessonAction(
+      SETUP_FORM_IDLE,
+      form({ lesson_id: ONE, number: "9", title: "Changed" })
+    );
+    expect(saveLesson).toHaveBeenLastCalledWith(
+      "tok-1",
+      expect.objectContaining({ number: undefined, title: "Changed" }),
+      ONE
+    );
+  });
+
   it("names the address that is not an https one", async () => {
     const state = await saveLessonAction(
       SETUP_FORM_IDLE,
@@ -227,6 +251,7 @@ describe("answering the questions", () => {
         correct: 1,
         taken_at: "2027-01-05T12:00:00Z",
         total: 2,
+        questions_changed: false,
         tries: 1,
       },
     };
@@ -245,6 +270,7 @@ describe("answering the questions", () => {
         { option: 0, question_id: "L01-Q1" },
         { option: 2, question_id: "L01-Q2" },
       ],
+      organisation_id: "gaa",
       questions_version: "v1",
     });
     expect(state).toEqual({
@@ -328,6 +354,7 @@ describe("recording a level", () => {
     expect(state).toEqual({ message: "Recorded: done alone.", status: "done" });
     expect(recordLevel).toHaveBeenCalledWith("tok-1", {
       ...LEVEL,
+      organisation_id: "gaa",
       trained_by: null,
     });
   });
@@ -342,6 +369,17 @@ describe("recording a level", () => {
     expect(state).toEqual({
       message: "You cannot record this level for this person",
       status: "error",
+    });
+  });
+
+  it("withdraws only in the organisation of the page", async () => {
+    await withdrawLevelAction(
+      SETUP_FORM_IDLE,
+      form({ entry_id: TWO, reason: "Wrong person" })
+    );
+    expect(withdrawLevel).toHaveBeenCalledWith("tok-1", TWO, {
+      organisation_id: "gaa",
+      reason: "Wrong person",
     });
   });
 

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from tests.hr.test_training_lessons import Office, cell, office
+from tests.hr.test_training_lessons import ORG, Office, cell, office
 
 __all__ = ["office"]
 
@@ -62,13 +62,14 @@ async def answer(
     office: Office, lesson: Any, *options: int, expect: int = 200, by: Any = None
 ) -> Any:
     url = f"/training-lessons/{lesson['id']}"
-    read = await office.send("GET", url, office.learner, 200)
+    read = await office.send("GET", url, office.learner, 200, params=ORG)
     return await office.send(
         "POST",
         f"{url}/answers",
         by or office.learner,
         expect,
         json={
+            "organisation_id": "gaa",
             "questions_version": read["questions_version"],
             "answers": [
                 {"question_id": f"L01-Q{n}", "option": option}
@@ -158,7 +159,7 @@ async def test_answers_are_shown_only_after_answering(office: Office) -> None:
     await load(office, FILE)
     [lesson] = (await course(office))["lessons"]
     url = f"/training-lessons/{lesson['id']}"
-    read = await office.send("GET", url, office.learner, 200)
+    read = await office.send("GET", url, office.learner, 200, params=ORG)
     assert read["questions"][0] == {
         "id": "L01-Q1",
         "question": "Made-up question 1?",
@@ -174,7 +175,7 @@ async def test_answers_are_shown_only_after_answering(office: Office) -> None:
         "why": "It is made up.",
     }
     await answer(office, lesson, 1, 1)
-    mine = (await office.send("GET", url, office.learner, 200))["my_check"]
+    mine = (await office.send("GET", url, office.learner, 200, params=ORG))["my_check"]
     assert (mine["correct"], mine["total"], mine["tries"]) == (2, 2, 2)
 
 
@@ -189,6 +190,84 @@ async def test_a_result_reaches_the_trainer_but_gives_no_level(office: Office) -
     await office.level(office.manager, office.trainer, lesson["id"], "can_teach")
     seen = cell(await office.progress(office.trainer), office.learner, lesson["id"])
     assert (seen["check"]["correct"], seen["level"]) == (2, None)
+
+
+async def test_a_result_says_when_the_questions_changed_since(office: Office) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    url = f"/training-lessons/{lesson['id']}"
+
+    async def changed() -> bool:
+        read = await office.send("GET", url, office.learner, 200, params=ORG)
+        return bool(read["my_check"]["questions_changed"])
+
+    first = await answer(office, lesson, 1, 1)
+    assert first["result"]["questions_changed"] is False
+    # Another reason is not another question.
+    content = copy.deepcopy(FILE)
+    content["questions"][0]["why"] = "It is still made up."
+    await load(office, content)
+    assert await changed() is False
+    # The page looks the same, but the result was marked against another answer.
+    content["questions"][0]["correct_index"] = 2
+    await load(office, content)
+    assert await changed() is True
+    again = await answer(office, lesson, 2, 1)
+    assert (again["result"]["correct"], again["result"]["questions_changed"]) == (
+        2,
+        False,
+    )
+
+
+async def test_an_old_file_never_reaches_another_lesson(office: Office) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    await office.level(office.manager, office.learner, lesson["id"], "alone")
+    await office.send(
+        "DELETE", f"/training-lessons/{lesson['id']}", office.manager, 204
+    )
+    await office.lesson(5, title="Another lesson")
+    report = await load(office, FILE)
+    assert report["saved"] is False
+    assert report["problems"] == [
+        "Lesson 1 was ended here. Take it out of the file, or give a new lesson a "
+        "new number."
+    ]
+    content = copy.deepcopy(FILE)
+    content["lessons"][0]["draft"] = True
+    assert (await load(office, content))["saved"] is True
+    [left] = (await course(office))["lessons"]
+    assert (left["number"], left["title"]) == (5, "Another lesson")
+
+
+async def test_a_lesson_opens_only_in_its_own_organisation(office: Office) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    url = f"/training-lessons/{lesson['id']}"
+    other = {"organisation_id": "other"}
+    await office.send("GET", url, office.learner, 404, params=other)
+    await office.send(
+        "POST",
+        f"{url}/answers",
+        office.learner,
+        404,
+        json={
+            **other,
+            "questions_version": "any",
+            "answers": [{"question_id": "L01-Q1", "option": 1}],
+        },
+    )
+    await office.level(
+        office.manager, office.learner, lesson["id"], "seen", expect=403, **other
+    )
+    entry = await office.level(office.manager, office.learner, lesson["id"], "seen")
+    await office.send(
+        "POST",
+        f"/training-levels/{entry['id']}/withdraw",
+        office.manager,
+        404,
+        json={**other, "reason": "Wrong organisation"},
+    )
 
 
 @pytest.mark.parametrize("options", [(1,), (1, 5), (1, 1, 1)])
@@ -212,7 +291,7 @@ async def test_reordered_options_are_not_graded_against_the_old_page(
     await load(office, FILE)
     [lesson] = (await course(office))["lessons"]
     url = f"/training-lessons/{lesson['id']}"
-    old = await office.send("GET", url, office.learner, 200)
+    old = await office.send("GET", url, office.learner, 200, params=ORG)
     content = copy.deepcopy(FILE)
     content["questions"][0].update(options=["Yes", "No", "Maybe"], correct_index=0)
     await load(office, content)
@@ -222,6 +301,7 @@ async def test_reordered_options_are_not_graded_against_the_old_page(
         office.learner,
         409,
         json={
+            "organisation_id": "gaa",
             "questions_version": old["questions_version"],
             "answers": [{"question_id": f"L01-Q{n}", "option": 1} for n in (1, 2)],
         },
@@ -234,12 +314,12 @@ async def test_only_a_changed_answer_leaves_a_trace_and_no_hint(
     await load(office, FILE)
     [lesson] = (await course(office))["lessons"]
     url = f"/training-lessons/{lesson['id']}"
-    old = await office.send("GET", url, office.learner, 200)
+    old = await office.send("GET", url, office.learner, 200, params=ORG)
     content = copy.deepcopy(FILE)
     content["questions"][1]["correct_index"] = 2
     await load(office, content)
     # A version that followed the answers would let somebody try out which is right.
-    new = await office.send("GET", url, office.learner, 200)
+    new = await office.send("GET", url, office.learner, 200, params=ORG)
     assert new["questions_version"] == old["questions_version"]
     changes = [
         item["new"]

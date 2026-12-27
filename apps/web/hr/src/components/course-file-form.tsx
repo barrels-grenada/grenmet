@@ -42,8 +42,8 @@ export function CourseFileForm({
           type="file"
         />
         <span className="text-muted-foreground block">
-          Lessons are matched by their number. What the file leaves out stays as
-          it is.
+          Lessons are matched by their number, which never changes. What the
+          file leaves out stays as it is.
         </span>
       </label>
       <div className="flex flex-wrap gap-2">

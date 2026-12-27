@@ -5,6 +5,11 @@
 
 export type TrainingLevelWithdrawInput = {
   /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  organisation_id: string;
+  /**
    * @minLength 5
    * @maxLength 500
    */

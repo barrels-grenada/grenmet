@@ -35512,7 +35512,7 @@
           "hr-training"
         ],
         "summary": "Load lessons and check questions from a file",
-        "description": "Requires hr.training_course.set for the department. Lessons are matched by number; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
+        "description": "Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
         "operationId": "hrLoadTrainingCourse",
         "requestBody": {
           "content": {
@@ -35686,7 +35686,7 @@
           "hr-training"
         ],
         "summary": "Change a lesson",
-        "description": "Requires hr.training_course.set for the department. Replaces number, title, minutes and both links; the text and the levels that people reached stay.",
+        "description": "Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay.",
         "operationId": "hrUpdateTrainingLesson",
         "security": [
           {
@@ -35799,6 +35799,17 @@
               "type": "string",
               "format": "uuid",
               "title": "Lesson Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Organisation Id"
             }
           }
         ],
@@ -166882,6 +166893,12 @@
       },
       "CheckAnswersInput": {
         "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
           "questions_version": {
             "type": "string",
             "maxLength": 64,
@@ -166899,6 +166916,7 @@
         },
         "type": "object",
         "required": [
+          "organisation_id",
           "questions_version",
           "answers"
         ],
@@ -167275,6 +167293,11 @@
             "type": "integer",
             "title": "Tries",
             "description": "How often they answered, this time included."
+          },
+          "questions_changed": {
+            "type": "boolean",
+            "title": "Questions Changed",
+            "description": "Whether the questions or their answers are no longer the ones answered."
           }
         },
         "type": "object",
@@ -167282,7 +167305,8 @@
           "correct",
           "total",
           "taken_at",
-          "tries"
+          "tries",
+          "questions_changed"
         ],
         "title": "CheckResult",
         "description": "The newest time somebody answered the questions of a lesson."
@@ -236784,6 +236808,11 @@
           "can_remove": {
             "type": "boolean",
             "title": "Can Remove"
+          },
+          "next_number": {
+            "type": "integer",
+            "title": "Next Number",
+            "description": "The first number after every lesson, ended ones included."
           }
         },
         "type": "object",
@@ -236794,7 +236823,8 @@
           "paths",
           "people",
           "can_set",
-          "can_remove"
+          "can_remove",
+          "next_number"
         ],
         "title": "TrainingCoursePublic"
       },
@@ -236860,12 +236890,6 @@
       },
       "TrainingLessonChange": {
         "properties": {
-          "number": {
-            "type": "integer",
-            "maximum": 999.0,
-            "minimum": 1.0,
-            "title": "Number"
-          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -236916,10 +236940,10 @@
         },
         "type": "object",
         "required": [
-          "number",
           "title"
         ],
-        "title": "TrainingLessonChange"
+        "title": "TrainingLessonChange",
+        "description": "Without the number: a course file finds a lesson by it, so it never changes."
       },
       "TrainingLessonDepartment": {
         "properties": {
@@ -236941,12 +236965,6 @@
       },
       "TrainingLessonDetail": {
         "properties": {
-          "number": {
-            "type": "integer",
-            "maximum": 999.0,
-            "minimum": 1.0,
-            "title": "Number"
-          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -236998,6 +237016,10 @@
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
           },
           "has_text": {
             "type": "boolean",
@@ -237057,9 +237079,9 @@
         },
         "type": "object",
         "required": [
-          "number",
           "title",
           "id",
+          "number",
           "has_text",
           "question_count",
           "body",
@@ -237074,12 +237096,6 @@
       },
       "TrainingLessonInput": {
         "properties": {
-          "number": {
-            "type": "integer",
-            "maximum": 999.0,
-            "minimum": 1.0,
-            "title": "Number"
-          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -237138,14 +237154,21 @@
             "maxLength": 100,
             "minLength": 1,
             "title": "Department Id"
+          },
+          "number": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Number",
+            "description": "Kept for good; an ended lesson keeps its number too."
           }
         },
         "type": "object",
         "required": [
-          "number",
           "title",
           "organisation_id",
-          "department_id"
+          "department_id",
+          "number"
         ],
         "title": "TrainingLessonInput"
       },
@@ -237170,12 +237193,6 @@
       },
       "TrainingLessonPublic": {
         "properties": {
-          "number": {
-            "type": "integer",
-            "maximum": 999.0,
-            "minimum": 1.0,
-            "title": "Number"
-          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -237228,6 +237245,10 @@
             "format": "uuid",
             "title": "Id"
           },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
           "has_text": {
             "type": "boolean",
             "title": "Has Text",
@@ -237240,9 +237261,9 @@
         },
         "type": "object",
         "required": [
-          "number",
           "title",
           "id",
+          "number",
           "has_text",
           "question_count"
         ],
@@ -237283,6 +237304,12 @@
       },
       "TrainingLevelInput": {
         "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
           "lesson_id": {
             "type": "string",
             "format": "uuid",
@@ -237317,6 +237344,7 @@
         },
         "type": "object",
         "required": [
+          "organisation_id",
           "lesson_id",
           "user_id",
           "level",
@@ -237374,6 +237402,12 @@
       },
       "TrainingLevelWithdrawInput": {
         "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
           "reason": {
             "type": "string",
             "maxLength": 500,
@@ -237383,6 +237417,7 @@
         },
         "type": "object",
         "required": [
+          "organisation_id",
           "reason"
         ],
         "title": "TrainingLevelWithdrawInput"

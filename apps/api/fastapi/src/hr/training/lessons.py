@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -198,11 +198,17 @@ async def read_course(
             people=[],
             can_set=False,
             can_remove=False,
+            next_number=1,
         )
     course = await load_course(session, department.id)
     can_set = department.id in may_set
     people = await people_of(session, department.id) if can_set else []
     here = {person.id for person in people}
+    last = await session.scalar(
+        select(func.max(TrainingLesson.number)).where(
+            TrainingLesson.department_id == department.id
+        )
+    )
     return TrainingCoursePublic(
         department=department,
         departments=departments,
@@ -224,6 +230,7 @@ async def read_course(
         ],
         can_set=can_set,
         can_remove=department.id in may_remove,
+        next_number=(last or 0) + 1,
     )
 
 
@@ -269,7 +276,9 @@ def _log(action: str, actor: User, target_id: uuid.UUID) -> None:
 
 
 _PATH_FIELDS = {"name", "everyone", "lesson_ids", "member_ids"}
-NUMBER_TAKEN = "Another lesson of this department has this number"
+NUMBER_TAKEN = (
+    "Another lesson of this department has or had this number. Choose a new one"
+)
 NAME_TAKEN = "Another path of this department has this name"
 
 
@@ -314,17 +323,19 @@ class OpenLesson:
 
 
 async def open_lesson(
-    session: AsyncSession, actor: User, lesson_id: uuid.UUID
+    session: AsyncSession, actor: User, organisation_id: str, lesson_id: uuid.UUID
 ) -> OpenLesson:
     """A lesson, for whoever may open the course of its department."""
     lesson = await session.scalar(
         select(TrainingLesson).where(
-            TrainingLesson.id == lesson_id, TrainingLesson.ended_at.is_(None)
+            TrainingLesson.id == lesson_id,
+            TrainingLesson.organisation_id == organisation_id,
+            TrainingLesson.ended_at.is_(None),
         )
     )
     if lesson is None:
         raise NotFoundError("Lesson not found")
-    department, organisation_id = lesson.department_id, lesson.organisation_id
+    department = lesson.department_id
     can_set, *others = [
         department in await permitted_departments(session, actor, organisation_id, key)
         for key in (COURSE_SET_KEY, COURSE_REMOVE_KEY, *READ_KEYS)
@@ -337,10 +348,10 @@ async def open_lesson(
 
 
 async def read_lesson(
-    *, session: AsyncSession, actor: User, lesson_id: uuid.UUID
+    *, session: AsyncSession, actor: User, organisation_id: str, lesson_id: uuid.UUID
 ) -> TrainingLessonDetail:
     """One lesson with its text and its questions, never with their answers."""
-    opened = await open_lesson(session, actor, lesson_id)
+    opened = await open_lesson(session, actor, organisation_id, lesson_id)
     lesson = opened.lesson
     results = await checks.newest_results(
         session, user_ids={actor.id}, lesson_ids={lesson.id}
@@ -372,7 +383,12 @@ async def write_text(
     lesson.updated_at = utc_now()
     await session.flush()
     _log("Training lesson text changed", actor, lesson.id)
-    return await read_lesson(session=session, actor=actor, lesson_id=lesson.id)
+    return await read_lesson(
+        session=session,
+        actor=actor,
+        organisation_id=lesson.organisation_id,
+        lesson_id=lesson.id,
+    )
 
 
 def _ids(ids: Iterable[uuid.UUID]) -> list[str]:

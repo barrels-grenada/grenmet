@@ -75,12 +75,14 @@ export function loadCourse(
 /** One lesson with its text (`GET /hr/training-lessons/{lesson_id}`). */
 export function loadLesson(
   accessToken: string,
+  organisationId: string,
   lessonId: string
 ): Promise<HrLoad<TrainingLessonDetail>> {
   const path = { lesson_id: lessonId };
+  const query = { organisation_id: organisationId };
   return loadHr("hr-training-lesson", accessToken, async (client) =>
     hrGetTrainingLessonStatus200Schema.parse(
-      await hrGetTrainingLesson({ client, path }).unwrap()
+      await hrGetTrainingLesson({ client, path, query }).unwrap()
     )
   );
 }
@@ -189,6 +191,7 @@ export function answerLesson(
   lessonId: string,
   body: {
     answers: { option: number; question_id: string }[];
+    organisation_id: string;
     questions_version: string;
   }
 ): Promise<WriteOutcome<CheckedAnswers>> {
@@ -303,9 +306,9 @@ export async function recordLevel(
 export async function withdrawLevel(
   accessToken: string,
   entryId: string,
-  reason: string
+  input: { organisation_id: string; reason: string }
 ): Promise<WriteOutcome<unknown>> {
-  const parsed = hrWithdrawTrainingLevelBodySchema.safeParse({ reason });
+  const parsed = hrWithdrawTrainingLevelBodySchema.safeParse(input);
   if (!parsed.success) {
     return INVALID;
   }

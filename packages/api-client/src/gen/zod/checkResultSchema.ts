@@ -27,4 +27,9 @@ export const checkResultSchema = z.object({
    * How often they answered, this time included.
    */
   tries: z.int(),
+  /**
+   * Questions Changed
+   * Whether the questions or their answers are no longer the ones answered.
+   */
+  questions_changed: z.boolean(),
 });

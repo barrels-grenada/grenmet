@@ -55,7 +55,8 @@ class CheckQuestion(TextInput):
 
 
 class TrainingLessonChange(TextInput):
-    number: int = Field(ge=1, le=999)
+    """Without the number: a course file finds a lesson by it, so it never changes."""
+
     title: Title
     minutes: int | None = Field(default=None, ge=1, le=480)
     link_url: HttpsLink | None = Field(
@@ -69,10 +70,14 @@ class TrainingLessonChange(TextInput):
 class TrainingLessonInput(TrainingLessonChange):
     organisation_id: str = Field(min_length=1, max_length=100)
     department_id: str = Field(min_length=1, max_length=100)
+    number: int = Field(
+        ge=1, le=999, description="Kept for good; an ended lesson keeps its number too."
+    )
 
 
 class TrainingLessonPublic(TrainingLessonChange):
     id: uuid.UUID
+    number: int
     has_text: bool = Field(description="Whether the lesson can be read in the app.")
     question_count: int
 
@@ -98,6 +103,9 @@ class CheckResult(BaseModel):
     total: int
     taken_at: UtcDateTime
     tries: int = Field(description="How often they answered, this time included.")
+    questions_changed: bool = Field(
+        description="Whether the questions or their answers are no longer the ones answered."
+    )
 
 
 class TrainingLessonDetail(TrainingLessonPublic):
@@ -171,9 +179,13 @@ class TrainingCoursePublic(BaseModel):
     )
     can_set: bool
     can_remove: bool
+    next_number: int = Field(
+        description="The first number after every lesson, ended ones included."
+    )
 
 
 class TrainingLevelInput(BaseModel):
+    organisation_id: str = Field(min_length=1, max_length=100)
     lesson_id: uuid.UUID
     user_id: uuid.UUID
     level: TrainingLevel
@@ -194,6 +206,7 @@ class TrainingLevelPublic(BaseModel):
 
 
 class TrainingLevelWithdrawInput(TextInput):
+    organisation_id: str = Field(min_length=1, max_length=100)
     reason: Reason
 
 
@@ -218,6 +231,7 @@ class CheckAnswer(BaseModel):
 
 
 class CheckAnswersInput(BaseModel):
+    organisation_id: str = Field(min_length=1, max_length=100)
     questions_version: str = Field(max_length=64)
     answers: list[CheckAnswer] = Field(min_length=1, max_length=20)
 

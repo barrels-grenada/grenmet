@@ -130,11 +130,10 @@ class TrainingLesson(Base):
             "ix_training_lesson_department_org", "department_id", "organisation_id"
         ),
         sa.Index(
-            "uq_training_lesson_active",
+            "uq_training_lesson_number",
             "department_id",
             "number",
             unique=True,
-            postgresql_where=sa.text("ended_at IS NULL"),
         ),
         {"schema": "hr"},
     )
@@ -303,4 +302,6 @@ class TrainingCheckResult(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), index=True)
     correct: Mapped[int]
     total: Mapped[int]
+    #: ``checks.marked_version`` of what was answered; never leaves the API.
+    questions_version: Mapped[str] = mapped_column(String(64))
     taken_at: Mapped[datetime] = mapped_column(default=utc_now)

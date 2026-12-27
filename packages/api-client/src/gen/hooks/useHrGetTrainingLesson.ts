@@ -22,21 +22,27 @@ type HrGetTrainingLessonOptions = {
   path: {
     lesson_id: string;
   };
-  query?: never;
+  query: {
+    organisation_id: string;
+  };
   headers?: never;
 };
 
 export const hrGetTrainingLessonQueryKey = ({
   path,
+  query,
 }: Omit<HrGetTrainingLessonOptions, "headers">) =>
-  [{ url: "/api/v1/hr/training-lessons/:lesson_id", params: path }] as const;
+  [
+    { url: "/api/v1/hr/training-lessons/:lesson_id", params: path },
+    ...(query ? [query] : []),
+  ] as const;
 
 export type HrGetTrainingLessonQueryKey = ReturnType<
   typeof hrGetTrainingLessonQueryKey
 >;
 
 export function hrGetTrainingLessonQueryOptions(
-  { path }: HrGetTrainingLessonOptions,
+  { path, query }: HrGetTrainingLessonOptions,
   config: Partial<
     Omit<
       RequestConfig,
@@ -44,7 +50,7 @@ export function hrGetTrainingLessonQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = hrGetTrainingLessonQueryKey({ path });
+  const queryKey = hrGetTrainingLessonQueryKey({ path, query });
   return queryOptions<
     TrainingLessonDetail,
     ResponseErrorConfig<
@@ -58,6 +64,7 @@ export function hrGetTrainingLessonQueryOptions(
       return hrGetTrainingLesson({
         ...config,
         path,
+        query,
         signal: config.signal ?? signal,
         throwOnError: true,
       }).unwrap();
@@ -77,10 +84,14 @@ export function useHrGetTrainingLesson<
 >(
   {
     path,
+    query,
   }: {
     path:
       | HrGetTrainingLessonOptions["path"]
       | (() => HrGetTrainingLessonOptions["path"]);
+    query:
+      | HrGetTrainingLessonOptions["query"]
+      | (() => HrGetTrainingLessonOptions["query"]);
   },
   options: {
     query?: Partial<
@@ -110,7 +121,10 @@ export function useHrGetTrainingLesson<
 ) {
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
-  const resolvedParams = { path: typeof path === "function" ? path() : path };
+  const resolvedParams = {
+    path: typeof path === "function" ? path() : path,
+    query: typeof query === "function" ? query() : query,
+  };
   const queryKey =
     resolvedOptions?.queryKey ?? hrGetTrainingLessonQueryKey(resolvedParams);
 

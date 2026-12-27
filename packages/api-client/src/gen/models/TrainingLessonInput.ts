@@ -5,11 +5,6 @@
 
 export type TrainingLessonInput = {
   /**
-   * @minimum 1
-   * @maximum 999
-   */
-  number: number;
-  /**
    * @minLength 1
    * @maxLength 200
    */
@@ -33,4 +28,10 @@ export type TrainingLessonInput = {
    * @maxLength 100
    */
   department_id: string;
+  /**
+   * @description Kept for good; an ended lesson keeps its number too.
+   * @minimum 1
+   * @maximum 999
+   */
+  number: number;
 };

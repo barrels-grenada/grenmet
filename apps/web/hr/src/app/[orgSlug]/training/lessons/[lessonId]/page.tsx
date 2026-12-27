@@ -39,7 +39,7 @@ export default async function LessonPage({ params }: LessonProps) {
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const load = await loadLesson(accessToken, lessonId);
+  const load = await loadLesson(accessToken, organisation.id, lessonId);
   const lesson = load.ok ? load.value : null;
   return (
     <OrganisationPage>

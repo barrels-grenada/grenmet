@@ -165,7 +165,6 @@ function Course({
 }) {
   const place = { departmentId, orgSlug };
   const numbers = new Map(course.lessons.map((item) => [item.id, item.number]));
-  const last = course.lessons.at(-1)?.number ?? 0;
   return (
     <>
       <section aria-labelledby="lessons-heading" className="space-y-3">
@@ -208,7 +207,7 @@ function Course({
         )}
         {course.can_set ? (
           <More label="Add a lesson">
-            <LessonForm nextNumber={last + 1} place={place} />
+            <LessonForm nextNumber={course.next_number} place={place} />
           </More>
         ) : null}
         {course.can_set ? (

@@ -29,6 +29,19 @@ from .models import TrainingCheckResult, TrainingLesson, TrainingLevelEntry
 logger = logging.getLogger(__name__)
 
 
+async def _learned_in(
+    session: AsyncSession, user_id: uuid.UUID, organisation_id: str
+) -> bool:
+    for model in (TrainingLevelEntry, TrainingCheckResult):
+        if await session.scalar(
+            select(model.id)
+            .where(model.user_id == user_id, model.organisation_id == organisation_id)
+            .limit(1)
+        ):
+            return True
+    return False
+
+
 async def read_record(
     *,
     session: AsyncSession,
@@ -36,8 +49,13 @@ async def read_record(
     organisation_id: str,
     user_id: uuid.UUID | None,
 ) -> LessonRecordPublic:
-    access = await service.resolve_access(session, actor, organisation_id)
-    organisation_id = access.organisation_id
+    person_id = user_id or actor.id
+    is_own = person_id == actor.id
+    readable: set[str] = set()
+    # Their own record stays open to somebody who works for another organisation now.
+    if not (is_own and await _learned_in(session, person_id, organisation_id)):
+        access = await service.resolve_access(session, actor, organisation_id)
+        readable = access.readable
     departments = dict(
         (
             await session.execute(
@@ -49,9 +67,7 @@ async def read_record(
         .tuples()
         .all()
     )
-    person_id = user_id or actor.id
-    is_own = person_id == actor.id
-    visible = set(departments) if is_own else access.readable
+    visible = set(departments) if is_own else readable
 
     person = await session.get(User, person_id)
     employment = await session.scalar(

@@ -9,11 +9,6 @@ import type { TrainingLessonDepartment } from "./TrainingLessonDepartment.js";
 
 export type TrainingLessonDetail = {
   /**
-   * @minimum 1
-   * @maximum 999
-   */
-  number: number;
-  /**
    * @minLength 1
    * @maxLength 200
    */
@@ -31,6 +26,7 @@ export type TrainingLessonDetail = {
    * Format: `uuid`
    */
   id: string;
+  number: number;
   /**
    * @description Whether the lesson can be read in the app.
    */

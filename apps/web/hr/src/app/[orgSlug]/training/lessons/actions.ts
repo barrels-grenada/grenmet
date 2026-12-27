@@ -141,7 +141,8 @@ export async function saveLessonAction(
       department_id: formText(data, "department_id"),
       link_url: formText(data, "link_url") || null,
       minutes: wholeNumber(formText(data, "minutes")),
-      number: wholeNumber(formText(data, "number")),
+      // Only for a new lesson: a course file finds a lesson by its number.
+      number: lessonId ? undefined : wholeNumber(formText(data, "number")),
       organisation_id: open.organisationId,
       recording_url: formText(data, "recording_url") || null,
       title,
@@ -199,6 +200,7 @@ export async function answerLessonAction(
     }));
   const outcome = await answerLesson(open.accessToken, lessonId, {
     answers,
+    organisation_id: open.organisation.id,
     questions_version: formText(data, "questions_version"),
   });
   const chosen = Object.fromEntries(
@@ -379,6 +381,7 @@ export async function recordLevelAction(
   const outcome = await recordLevel(open.accessToken, {
     lesson_id: lessonId,
     level,
+    organisation_id: open.organisation.id,
     taught_on: taughtOn,
     trained_by: formText(data, "trained_by") || null,
     user_id: formText(data, "user_id"),
@@ -407,7 +410,10 @@ export async function withdrawLevelAction(
   }
   return finish(
     orgSlug,
-    await withdrawLevel(open.accessToken, entryId, reason),
+    await withdrawLevel(open.accessToken, entryId, {
+      organisation_id: open.organisation.id,
+      reason,
+    }),
     "level",
     "Withdrawn. The level before it counts again."
   );

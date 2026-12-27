@@ -10089,6 +10089,8 @@ export {
   hrGetTrainingLessonErrorSchema,
   hrGetTrainingLessonPathLessonIdSchema,
   hrGetTrainingLessonPathSchema,
+  hrGetTrainingLessonQueryOrganisationIdSchema,
+  hrGetTrainingLessonQuerySchema,
   hrGetTrainingLessonResponseSchema,
   hrGetTrainingLessonStatus200Schema,
   hrGetTrainingLessonStatus401Schema,

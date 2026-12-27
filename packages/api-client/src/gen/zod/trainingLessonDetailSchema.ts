@@ -13,10 +13,6 @@ import { trainingLessonDepartmentSchema } from "./trainingLessonDepartmentSchema
  */
 export const trainingLessonDetailSchema = z.object({
   /**
-   * Number
-   */
-  number: z.int().min(1).max(999),
-  /**
    * Title
    */
   title: z.string().min(1).max(200),
@@ -54,6 +50,10 @@ export const trainingLessonDetailSchema = z.object({
    * Id
    */
   id: z.uuid(),
+  /**
+   * Number
+   */
+  number: z.int(),
   /**
    * Has Text
    * Whether the lesson can be read in the app.

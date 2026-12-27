@@ -25,7 +25,7 @@ from .lesson_schemas import (
     CheckQuestion,
     CheckResult,
 )
-from .models import TrainingCheckResult
+from .models import TrainingCheckResult, TrainingLesson
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,14 @@ def questions_version(questions: Iterable[dict[str, Any]]) -> str:
     of them somebody could try out which one is right."""
     seen = [[item[key] for key in ("id", "question", "options")] for item in questions]
     return hashlib.sha256(json.dumps(seen).encode()).hexdigest()
+
+
+def marked_version(questions: Iterable[dict[str, Any]]) -> str:
+    """Kept with a result: changes with everything the marking depends on. It covers the
+    answers too, so it stays inside the API."""
+    keys = ("id", "question", "options", "correct_index")
+    marked = [[item[key] for key in keys] for item in questions]
+    return hashlib.sha256(json.dumps(marked).encode()).hexdigest()
 
 
 async def newest_results(
@@ -54,11 +62,26 @@ async def newest_results(
         .distinct(*each)
         .order_by(*each, TrainingCheckResult.taken_at.desc(), TrainingCheckResult.id)
     )
+    newest = rows.tuples().all()
+    now = {
+        lesson_id: marked_version(questions)
+        for lesson_id, questions in (
+            await session.execute(
+                select(TrainingLesson.id, TrainingLesson.questions).where(
+                    TrainingLesson.id.in_({row.lesson_id for row, _ in newest})
+                )
+            )
+        ).tuples()
+    }
     return {
         (row.user_id, row.lesson_id): CheckResult(
-            correct=row.correct, total=row.total, taken_at=row.taken_at, tries=tries
+            correct=row.correct,
+            total=row.total,
+            taken_at=row.taken_at,
+            tries=tries,
+            questions_changed=row.questions_version != now[row.lesson_id],
         )
-        for row, tries in rows
+        for row, tries in newest
     }
 
 
@@ -69,7 +92,9 @@ async def answer(
     lesson_id: uuid.UUID,
     payload: CheckAnswersInput,
 ) -> CheckedAnswers:
-    opened = await lessons.open_lesson(session, actor, lesson_id)
+    opened = await lessons.open_lesson(
+        session, actor, payload.organisation_id, lesson_id
+    )
     lesson = opened.lesson
     if not opened.works_there:
         raise AppException("Only people of this department answer the questions", 403)
@@ -100,6 +125,7 @@ async def answer(
             user_id=actor.id,
             correct=sum(item.right for item in checked),
             total=len(checked),
+            questions_version=marked_version(lesson.questions),
         )
     )
     await session.flush()

@@ -90,10 +90,14 @@ is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses 
   recording is only a link: keep the file where only colleagues can open it. Name no
   colleagues in a text, because it is not cleared when somebody leaves. A **path** is a list of lessons in order, for everybody in the department or for
   chosen people. HR or the manager sets both.
+- The **number** of a lesson never changes, and an ended lesson keeps it: a course file
+  finds a lesson by its number, so an old file cannot overwrite a different one.
 - **Check questions** belong to a lesson. Somebody of the department answers all of them
   and then sees the right answers with the reason. Only how many were right is kept, for
   the person, the trainers of the lesson and whoever may read the training. A result
-  never gives a level: a trainer decides.
+  never gives a level: a trainer decides. A result is marked "before the questions
+  changed" when the questions, their options or the right answers are no longer the ones
+  that were answered. The old questions are not kept: keep the course files.
 - Lessons and questions can be **loaded from a file** (JSON, below). The page first shows
   what would change; nothing is saved while the file has a problem.
 - Four **levels**: seen, done with help, done alone, can teach. The one with the
@@ -114,13 +118,17 @@ is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses 
   managers, HR), not for trainers. It names the departments it covers. It also opens for
   somebody who moved or left, from Training, Records. A copy on paper or as a file is
   outside the app: keep and destroy it like the rest of the personnel file.
+- Somebody who works for another organisation now may still read their own record in the
+  old one from the API. The HR site lists only organisations somebody works for or has a
+  role in, so they ask HR there for the page.
 - Somebody who changes department keeps their levels. A chosen path of the old
   department no longer applies to them.
 - No period is set for keeping levels and results, as for training records.
 - It shows that somebody can use a system or do a task. It does not certify competency.
 
 A course file. Lessons are matched by `number`. Only `number` and `title` are needed; what
-is left out stays as it is, and `null` clears it. A lesson with `"draft": true` is left out
+is left out stays as it is, and `null` clears it. A number of a lesson that has ended is a
+problem: take that lesson out of the file, or give a new lesson a new number. A lesson with `"draft": true` is left out
 with its questions. The questions of a lesson replace the ones it had; a lesson without
 questions in the file keeps them. `correct_index` counts from 0. Other keys are ignored.
 Keep the file of a real course out of this repository.

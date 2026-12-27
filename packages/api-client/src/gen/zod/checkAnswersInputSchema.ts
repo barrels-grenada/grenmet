@@ -11,6 +11,10 @@ import { checkAnswerSchema } from "./checkAnswerSchema.js";
  */
 export const checkAnswersInputSchema = z.object({
   /**
+   * Organisation Id
+   */
+  organisation_id: z.string().min(1).max(100),
+  /**
    * Questions Version
    */
   questions_version: z.string().max(64),

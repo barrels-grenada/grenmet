@@ -56,6 +56,12 @@ async function open(changes: Partial<TrainingLessonDetail> = {}) {
     value: { ...LESSON, ...changes },
   });
   render(await page());
+  // The organisation of the page, so a lesson of another one is not found.
+  expect(loadLesson).toHaveBeenCalledWith(
+    expect.anything(),
+    "11111111-1111-4111-8111-111111111111",
+    LESSON.id
+  );
 }
 
 const page = () =>
@@ -109,6 +115,7 @@ describe("Lesson (/<orgSlug>/training/lessons/<lessonId>)", () => {
           correct: 0,
           taken_at: "2027-01-05T12:00:00Z",
           total: 1,
+          questions_changed: false,
           tries: 1,
         },
       },

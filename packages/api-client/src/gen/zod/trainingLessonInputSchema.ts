@@ -10,10 +10,6 @@ import * as z from "zod";
  */
 export const trainingLessonInputSchema = z.object({
   /**
-   * Number
-   */
-  number: z.int().min(1).max(999),
-  /**
    * Title
    */
   title: z.string().min(1).max(200),
@@ -55,4 +51,9 @@ export const trainingLessonInputSchema = z.object({
    * Department Id
    */
   department_id: z.string().min(1).max(100),
+  /**
+   * Number
+   * Kept for good; an ended lesson keeps its number too.
+   */
+  number: z.int().min(1).max(999),
 });

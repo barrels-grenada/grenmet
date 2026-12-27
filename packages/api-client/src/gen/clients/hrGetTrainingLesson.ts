@@ -34,7 +34,9 @@ export function hrGetTrainingLesson<ThrowOnError extends boolean = true>(
       path: {
         lesson_id: string;
       };
-      query?: never;
+      query: {
+        organisation_id: string;
+      };
       headers?: never;
     },
     ThrowOnError

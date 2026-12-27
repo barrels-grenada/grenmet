@@ -7,12 +7,9 @@ import * as z from "zod";
 
 /**
  * TrainingLessonChange
+ * Without the number: a course file finds a lesson by it, so it never changes.
  */
 export const trainingLessonChangeSchema = z.object({
-  /**
-   * Number
-   */
-  number: z.int().min(1).max(999),
   /**
    * Title
    */

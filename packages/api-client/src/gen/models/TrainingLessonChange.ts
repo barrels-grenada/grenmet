@@ -3,12 +3,10 @@
  * Do not edit manually.
  */
 
+/**
+ * @description Without the number: a course file finds a lesson by it, so it never changes.
+ */
 export type TrainingLessonChange = {
-  /**
-   * @minimum 1
-   * @maximum 999
-   */
-  number: number;
   /**
    * @minLength 1
    * @maxLength 200

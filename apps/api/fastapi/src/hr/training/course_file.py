@@ -1,6 +1,7 @@
 """Load lessons and their check questions from one file (#1890).
 
-Lessons are matched by number, which never changes. A lesson that is not in the file is
+Lessons are matched by number, which never changes and is never given to another
+lesson, so an old file cannot reach a different one. A lesson that is not in the file is
 left alone, and so is everything the file does not say about one that is. The questions
 of a lesson are replaced as a whole when the file has some for it. The same call first
 only reports what would change, and saves nothing while there is a problem.
@@ -10,6 +11,7 @@ import logging
 from collections import Counter, defaultdict
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_change
@@ -70,6 +72,25 @@ def _changed_ids(
     )
 
 
+async def _ended(session: AsyncSession, payload: CourseFileInput) -> list[str]:
+    """Lessons of the file that somebody ended here: their number is used up."""
+    wanted = {lesson.number for lesson in payload.lessons if not lesson.draft}
+    ended = await session.scalars(
+        select(TrainingLesson.number)
+        .where(
+            TrainingLesson.department_id == payload.department_id,
+            TrainingLesson.ended_at.is_not(None),
+            TrainingLesson.number.in_(wanted),
+        )
+        .order_by(TrainingLesson.number)
+    )
+    return [
+        f"Lesson {number} was ended here. Take it out of the file, or give a new "
+        "lesson a new number."
+        for number in ended
+    ]
+
+
 async def load(
     *, session: AsyncSession, actor: User, payload: CourseFileInput
 ) -> CourseFileReport:
@@ -78,7 +99,7 @@ async def load(
     )
     report = CourseFileReport(
         saved=False,
-        problems=_problems(payload),
+        problems=_problems(payload) + await _ended(session, payload),
         added=[],
         changed=[],
         unchanged=0,

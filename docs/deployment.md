@@ -1181,10 +1181,10 @@ those files (the test pins the list), then re-run the script.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 60 hosts (20 Dec 2026).** Production (29): `www`, `auth`, `account`, `admin`,
+- **Allowlist, 61 hosts (27 Dec 2026).** Production (30): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
@@ -1201,9 +1201,14 @@ those files (the test pins the list), then re-run the script.
   `commit-site-staging` and `elections-site-staging` (production branch `staging`,
   branch previews off), each behind Cloudflare Access. The staging list also includes
   `games`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
-  Tunnel. The Games app is on `dev`. Verify its Pages projects and DNS before relying on
-  the staging address. Its production hostname remains reserved. After a change here the owner runs
+  Tunnel. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
+- **Games (27 Dec 2026).** `games.barrels.gd` is on the production list. Its Pages project
+  `barrels-games` builds `main` and has the domain attached; the staging project is
+  `barrels-games-staging`. Visitors still get the homepage until the live rule admits the
+  host. Until HR and Ops have their production domains, do not use `--apply` for this: it
+  would admit `hr` and `ops` too, and they would answer an error instead of the homepage.
+  Add only `"games.barrels.gd"` to the live rule's host list in the dashboard.
 - **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
   `cloudflare-hosts.json`. Follow the full production go-live checklist in the
   [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).

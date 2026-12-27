@@ -600,7 +600,7 @@ order below.
     and not http.host in {…})
    ```
 
-   `{…}` is the host allowlist: 60 hosts on 20 Dec 2026 (`hr` and `ops` added, Workers, #2273, #1887), listed with their
+   `{…}` is the host allowlist: 61 hosts on 27 Dec 2026 (`games` added on production), listed with their
    history in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
    Action: static redirect, **302**, to `https://barrels.gd/`, query string not
    preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
@@ -649,7 +649,7 @@ order below.
   dashboard-made rules of the same description (or a babydoll redirect) in place,
   keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
   is generated: the Traefik routers in `cloudflare_rulesets.py` plus
-  `scripts/production/cloudflare-hosts.json` (the 60 hosts of 20 Dec 2026, janitor, hr and ops on
+  `scripts/production/cloudflare-hosts.json` (the 61 hosts of 27 Dec 2026, janitor, games, hr and ops on
   both). Add a launching host to one of those two places, not to the dashboard.
 - **Plan without a token:** `--live-file zone.json` (a saved copy of the zone's
   rules) prints what would change and can never write; without it the plan reads the

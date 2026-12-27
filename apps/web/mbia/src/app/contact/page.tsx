@@ -6,7 +6,7 @@ import { SectionHero } from "@/components/section-hero";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Get in touch with the Grenada Airports Authority — phone, email, and office locations at MBIA and Lauriston Airport.",
+    "Get in touch with the Grenada Airports Authority — phone, email, and office locations at MBIA and Herbert A. Blaize Airport.",
 };
 
 const CONTACT_ITEMS = [

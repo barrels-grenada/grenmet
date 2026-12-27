@@ -97,7 +97,7 @@ describe("the airport of a log", () => {
   });
 
   it.each([
-    ["TGPZ", "Operations: Lauriston (TGPZ)."],
+    ["TGPZ", "Operations: Herbert A. Blaize (TGPZ)."],
     [null, "Operations: Airport not named."],
   ])("is set to %s and nothing else changes", async (airport, message) => {
     answerChange({ ...log, airport });

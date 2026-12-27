@@ -37,7 +37,9 @@ export function authDeleteUserMeMutationOptions<TContext = unknown>(
   const mutationKey = authDeleteUserMeMutationKey();
   return mutationOptions<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | ApiError
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >({
@@ -57,7 +59,9 @@ export function useAuthDeleteUserMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
       Message,
-      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+      ResponseErrorConfig<
+        ApiError | ApiError | ValidationErrorResponse | ApiError
+      >,
       AuthDeleteUserMeOptions,
       TContext
     > & { client?: QueryClient };
@@ -84,14 +88,18 @@ export function useAuthDeleteUserMe<TContext>(
     config
   ) as UseMutationOptions<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | ApiError
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >;
 
   return useMutation<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | ApiError
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >(
@@ -103,7 +111,9 @@ export function useAuthDeleteUserMe<TContext>(
     queryClient
   ) as UseMutationResult<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | ApiError
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >;

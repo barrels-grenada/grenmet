@@ -122,6 +122,7 @@ async def _detail(
             name=public.booked_name(booking, contact),
             email=contact.email,
             phone=contact.phone,
+            gets_mail=contact.gets_mail,
         ),
         starts_at=booking.starts_at,
         ends_at=booking.ends_at,
@@ -534,7 +535,7 @@ async def _accept_for_payment(
         checkout_url = await deposit_payments.start_deposit(
             session,
             booking,
-            managed.contact.email,
+            managed.contact.mail_address,
             title=deposit_payments.checkout_title(
                 booking, managed.service, profile, booking.deposit_minor
             ),

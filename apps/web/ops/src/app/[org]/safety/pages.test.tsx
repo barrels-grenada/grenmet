@@ -509,7 +509,6 @@ describe("one issue", () => {
     expect(field.closest("[inert]")).not.toBeNull();
     expect(saving).toHaveFocus();
     refuse(Response.json({ message: "Not now" }, { status: 409 }));
-    // React moves the focus just after it draws the answer.
     const alert = await screen.findByRole("alert");
     await waitFor(() => expect(alert).toHaveFocus());
     expect(field.closest("[inert]")).toBeNull();

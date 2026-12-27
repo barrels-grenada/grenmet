@@ -1,6 +1,6 @@
-"""Outbox topic owned by opslog (ADR-0026, ADR-0067): ``opslog.entry_post``.
+"""Outbox handlers for automatic entries and category followers.
 
-Other modules enqueue it to write an automatic entry (payload: ``messages.py``).
+Other modules enqueue ``opslog.entry_post`` to write an automatic entry.
 The handler only writes to the main database, so its write and the row's
 ``done`` commit together; it also skips a message whose entry already exists, so
 a repeated delivery adds nothing. A payload that cannot be read, or that names a
@@ -20,12 +20,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.organisations import service as org_service
 
-from . import service
-from .messages import ENTRY_POST_TOPIC, EntryPostPayload
+from . import category_follow, service
+from .messages import CATEGORY_ENTRY_TOPIC, ENTRY_POST_TOPIC, EntryPostPayload
 
 logger = logging.getLogger(__name__)
 
 ENTITLEMENT = "opslog"
+
+
+@outbox.handler(CATEGORY_ENTRY_TOPIC)
+async def category_entry(session: AsyncSession, message: outbox.OutboxMessage) -> None:
+    entry_id = message.payload.get("entry_id")
+    category_id = message.payload.get("category_id")
+    if (
+        not message.organisation_id
+        or not isinstance(entry_id, str)
+        or not isinstance(category_id, str)
+    ):
+        raise outbox.TerminalFailure("Missing organisation, entry or category")
+    await category_follow.notify_followers(
+        session,
+        organisation_id=message.organisation_id,
+        entry_id=entry_id,
+        category_id=category_id,
+    )
 
 
 @outbox.handler(ENTRY_POST_TOPIC)

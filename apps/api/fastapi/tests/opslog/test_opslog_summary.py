@@ -8,10 +8,11 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
-from src.notifications.models import Notification
+from src.auth.models import RoleAssignmentScope, User
+from src.notifications.models import Notification, NotificationSetting
 from src.opslog import summary
 from src.opslog.models import OpsLog, OpsLogEntry
+from src.organisations import service as org_service
 from src.organisations.models import (
     Membership,
     MembershipGrant,
@@ -21,8 +22,9 @@ from src.organisations.models import (
     PlatformOrganisation,
     new_grant_id,
 )
+from src.staff.models import Organisation
 from src.utils.datetime import utc_now
-from tests.factories import make_user
+from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/opslog/org"
@@ -205,3 +207,46 @@ async def test_no_summary_without_the_read_key_or_for_a_suspended_organisation(
     log.archived_at = now
     await db_async.commit()
     assert await summary.send_daily_summaries(db_async, now=later) == 0
+
+
+async def test_a_role_of_the_settings_gets_the_summary_only_with_the_read_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org_id, owner, keeper, log_id = await _setup(async_client, db_async)
+    plain = await make_user(db_async)
+    await org_service.add_member(
+        db_async, organisation_id=org_id, user_id=plain.id, role=MembershipRole.MEMBER
+    )
+    db_async.add(Organisation(id=org_id, code=org_id, name="Airport"))
+    await db_async.flush()
+    role, _ = await make_role_with_permission(db_async)
+    for user in (keeper, plain):
+        await assign_role(
+            db_async,
+            user=user,
+            role=role,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id=org_id,
+        )
+    db_async.add(
+        NotificationSetting(
+            organisation_id=org_id,
+            event_key=summary.DAILY_SUMMARY,
+            recipient_roles=[role.name],
+        )
+    )
+    await db_async.commit()
+    # A log is sent only while somebody subscribes to it.
+    await async_client.put(
+        f"{API}/logs/{log_id}/summary-subscription",
+        headers=headers_for(owner, org_id),
+        json={"subscribed": True},
+    )
+    await async_client.post(
+        f"{API}/logs/{log_id}/entries",
+        headers=headers_for(owner, org_id),
+        json={"text": "Runway swept"},
+    )
+    await summary.send_daily_summaries(db_async, now=utc_now())
+    assert len(await _mine(db_async, keeper, log_id)) == 1
+    assert await _mine(db_async, plain, log_id) == []

@@ -521,9 +521,12 @@ describe("work that waited too long", () => {
 
     setOnline(true);
     const again = render(<BusApp />);
-    expect(await screen.findByText(RE_NEVER_SENT)).toBeInTheDocument();
+    // The screen of the loaded runs may take the place of the first one here.
+    await waitFor(() =>
+      expect(screen.getByText(RE_NEVER_SENT)).toBeInTheDocument()
+    );
     press("I have read this");
-    expect(screen.queryByText(RE_NEVER_SENT)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(RE_NEVER_SENT)).toBeNull());
     again.unmount();
     render(<BusApp />);
     await expectOpenAs("Test Person");

@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     ConfigDict,
@@ -65,6 +65,49 @@ class UserDeleteMe(BaseModel):
             "unlinked from your account."
         ),
     )
+
+
+class PersonalExportRequest(BaseModel):
+    """Which form of the download to make (#2921)."""
+
+    format: Literal["json", "html"] = Field(
+        default="json",
+        description=(
+            "`json` for a file a program can read, `html` for one page a person can "
+            "read. Both hold the same sections."
+        ),
+    )
+
+
+class PersonalExportSection(BaseModel):
+    """One part of the download: a title, a note and rows of plain values."""
+
+    key: str = Field(description="Stable name of the section, such as `account`.")
+    title: str
+    note: str = Field(
+        description="One plain sentence to read above the rows, or empty."
+    )
+    rows: list[dict[str, Any]] = Field(
+        description="Rows of plain values; the fields differ per section."
+    )
+
+
+class PersonalExportNotIncluded(BaseModel):
+    """One thing the file does not hold, why, and whom to ask."""
+
+    what: str
+    why: str
+    ask: str
+
+
+class PersonalExportFile(BaseModel):
+    """The JSON form of the download (the HTML form holds the same sections)."""
+
+    format_version: int
+    made_at: str = Field(description="When the file was made, UTC, ending in `Z`.")
+    about_this_file: str
+    sections: list[PersonalExportSection]
+    not_included: list[PersonalExportNotIncluded]
 
 
 class UserUpdateMe(BaseModel):

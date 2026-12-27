@@ -51,6 +51,7 @@ it("reads limits and flags with the session cookie", async () => {
   const init = mocks.fetch.mock.calls[0]?.[1] as RequestInit;
   expect(init.headers).toEqual({ Cookie: "session=secret" });
   expect(init.cache).toBe("no-store");
+  expect(init.redirect).toBe("manual");
 });
 
 it("needs a session", async () => {
@@ -62,6 +63,7 @@ it("needs a session", async () => {
 it.each([
   [401, "Sign in again"],
   [403, "cannot view"],
+  [307, "unavailable"],
   [500, "unavailable"],
 ])("turns a %s into a readable error", async (status, message) => {
   mocks.fetch.mockResolvedValue(reply(status));

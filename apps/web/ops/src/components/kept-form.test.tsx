@@ -70,7 +70,6 @@ describe("KeptForm", () => {
     answer(502, { kind: "unsure", message: UNSURE });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(UNSURE);
-    // React moves the focus just after it draws the answer.
     await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
     expect(screen.getByRole("link", { name: NEW_TAB })).toBeInTheDocument();
     expect(field).toHaveValue("A long day");

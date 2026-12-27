@@ -72,6 +72,35 @@ it("asks to check the state when a change could not be confirmed", async () => {
   expect(alert.textContent).toContain("Check the state above");
 });
 
+it("lets the operator retry when the switch request rejects", async () => {
+  const onSet = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("Network request failed"))
+    .mockResolvedValueOnce("saved");
+  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
+  fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Check the state above");
+  expect(onSet).toHaveBeenCalledTimes(1);
+  expect(onSet).toHaveBeenNthCalledWith(1, false);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByTestId("sending-state").textContent).toBe(
+    "Station 78958: sending is on."
+  );
+
+  const retry = screen.getByRole("button", { name: "Turn sending off" });
+  expect(retry).toHaveProperty("disabled", false);
+  fireEvent.click(retry);
+  fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(onSet).toHaveBeenNthCalledWith(2, false);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 it("does what the open dialog says, also when the switch is read meanwhile", async () => {
   const onSet = vi.fn().mockResolvedValue("saved");
   const { rerender } = render(

@@ -9,7 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import service as auth_service
 from src.auth.models import User
 from src.inspections.models import Inspection, Plan, Template, TemplateVersion
-from src.opslog.models import OpsLog, OpsLogEntry
+from src.opslog.models import (
+    OpsLog,
+    OpsLogCategory,
+    OpsLogCategoryFollower,
+    OpsLogEntry,
+    OpsLogSummarySubscriber,
+)
 from src.organisations.models import MembershipRole
 from src.stores.models import BudgetDeputy
 from src.utils.datetime import utc_now
@@ -171,6 +177,51 @@ async def test_operations_log_actions(
         for row in await db_async.scalars(select(OpsLogEntry))
     }
     assert owners == {"open": None, "closed": gone, "other": stays}
+
+
+async def test_operations_log_category_follows(
+    db_async: AsyncSession, people: tuple[uuid.UUID, uuid.UUID, str]
+) -> None:
+    gone, stays, org = people
+    log = OpsLog(organisation_id=org, name="Tower")
+    db_async.add(log)
+    await db_async.flush()
+    category = OpsLogCategory(
+        organisation_id=org, log_id=log.id, name="Airside", depth=1
+    )
+    db_async.add(category)
+    await db_async.flush()
+    for who in (gone, stays):
+        db_async.add(
+            OpsLogCategoryFollower(
+                category_id=category.id, user_id=who, organisation_id=org
+            )
+        )
+    await db_async.commit()
+
+    await _delete(db_async, gone)
+
+    left = set(await db_async.scalars(select(OpsLogCategoryFollower.user_id)))
+    assert left == {stays}
+
+
+async def test_operations_log_summary_subscriptions(
+    db_async: AsyncSession, people: tuple[uuid.UUID, uuid.UUID, str]
+) -> None:
+    gone, stays, org = people
+    log = OpsLog(organisation_id=org, name="Tower")
+    db_async.add(log)
+    await db_async.flush()
+    for who in (gone, stays):
+        db_async.add(
+            OpsLogSummarySubscriber(log_id=log.id, user_id=who, organisation_id=org)
+        )
+    await db_async.commit()
+
+    await _delete(db_async, gone)
+
+    left = set(await db_async.scalars(select(OpsLogSummarySubscriber.user_id)))
+    assert left == {stays}
 
 
 async def test_budget_deputies(

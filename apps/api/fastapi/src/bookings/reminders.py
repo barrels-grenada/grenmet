@@ -125,6 +125,7 @@ async def _enqueue_due_reminders(
             Booking.starts_at > moment,
             Booking.starts_at <= moment + MAX_REMINDER_WINDOW,
             Booking.starts_at - lead <= moment,
+            Contact.email_hash.is_not(None),
             Contact.email.is_not(None),
             ~queued_before,
         )
@@ -136,7 +137,7 @@ async def _enqueue_due_reminders(
     for booking, profile, service, provider, customer, contact in (
         await session.execute(query)
     ).all():
-        if not contact.email:
+        if not contact.mail_address:
             continue
         managed = public.Managed(
             booking,
@@ -159,7 +160,7 @@ async def _enqueue_due_reminders(
         )
         if await outbox_handlers.enqueue_email(
             session,
-            to_email=contact.email,
+            to_email=contact.mail_address,
             subject=message.subject,
             template=layout.CARD_TEMPLATE,
             props=layout.to_props(message),
@@ -255,6 +256,7 @@ async def _enqueue_due_rebook_reminders(
             Service.rebook_after_days.is_not(None),
             BookingProfile.enabled.is_(True),
             BookingProfile.paused_at.is_(None),
+            Contact.email_hash.is_not(None),
             Contact.email.is_not(None),
             # The local 10:00 is within a day of the nominal moment either way.
             and_(
@@ -274,7 +276,7 @@ async def _enqueue_due_rebook_reminders(
         await session.execute(query)
     ).all():
         days = service.rebook_after_days
-        if not contact.email or days is None:
+        if not contact.mail_address or days is None:
             continue
         due = rebook_due_at(booking.ends_at, days, profile.timezone)
         if not due <= moment < due + REBOOK_LATEST:
@@ -307,7 +309,7 @@ async def _enqueue_due_rebook_reminders(
         )
         if await outbox_handlers.enqueue_email(
             session,
-            to_email=contact.email,
+            to_email=contact.mail_address,
             subject=message.subject,
             template=layout.CARD_TEMPLATE,
             props=props,

@@ -8,6 +8,7 @@ from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="notifications",
+    personal_data="src.notifications.personal_data:about",
     # The audience roles Add Staff keeps at their scope (src.baseline.setup_hooks, #4255).
     registrations=(
         "src.notifications.gms",

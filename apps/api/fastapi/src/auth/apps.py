@@ -279,6 +279,10 @@ def _bus_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.BUS_APP_URL, 3062)
 
 
+def _carpark_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.CARPARK_APP_URL, 3039)
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -471,6 +475,22 @@ def _apps() -> dict[str, AppDefinition]:
         public_client=True,
         redirect_uris=_bus_redirect_uris(),
     )
+    # Barrels Parking: a phone app, a public client (PKCE, no secret, ADR-0086). No self
+    # sign-up: an administrator gives the carpark-member role. No sign-in method of its
+    # own: people sign in at auth.barrels.gd, which also checks the current terms.
+    carpark_app = AppDefinition(
+        key="carpark",
+        label="Barrels Parking",
+        url=auth_settings.CARPARK_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="carpark-member",
+        google_redirect_uri="",
+        methods=frozenset(),
+        client_secret="",
+        scope="app",
+        public_client=True,
+        redirect_uris=_carpark_redirect_uris(),
+    )
     sites = [
         AppDefinition(
             key=key,
@@ -543,6 +563,7 @@ def _apps() -> dict[str, AppDefinition]:
             salesbus,
             janitor,
             bus,
+            carpark_app,
             *sites,
         )
     }

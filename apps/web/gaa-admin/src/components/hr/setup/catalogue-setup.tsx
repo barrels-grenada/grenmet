@@ -4,6 +4,7 @@ import { useHrListDepartments } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { failureText } from "@/lib/page-account";
 import { importCatalogue, previewCatalogue } from "./setup-api";
 
 export function CatalogueSetup({
@@ -39,11 +40,7 @@ export function CatalogueSetup({
       }
     } catch (error) {
       setPreview(null);
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Unable to check reference data"
-      );
+      setMessage(failureText(error, "Unable to check reference data"));
     }
   }
   return (

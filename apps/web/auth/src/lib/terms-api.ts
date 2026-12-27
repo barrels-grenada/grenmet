@@ -8,6 +8,7 @@ import { authApiFetch } from "@barrelsgd/auth/server";
 import type { Route } from "next";
 import { getAuthConfig } from "./auth-config";
 import { reportError } from "./report-error";
+import { returnForAccount } from "./return-for-account";
 import { exchangeSessionForAccessToken, isAuthApiError } from "./session";
 import { signInPath } from "./sign-in-links";
 
@@ -41,14 +42,22 @@ export async function agreeDestination(
   }
 }
 
-/** As `agreeDestination`, from the session cookie's token. */
+/**
+ * As `agreeDestination`, from the session cookie's token. With `namesAccount` the
+ * return address carries the id of the account that has to agree.
+ */
 export async function agreeDestinationForSession(
   sessionToken: string,
-  returnTo: Route | null
+  returnTo: Route | null,
+  { namesAccount = false }: { namesAccount?: boolean } = {}
 ): Promise<Route | null> {
   try {
-    const { access_token } = await exchangeSessionForAccessToken(sessionToken);
-    return await agreeDestination(access_token, returnTo);
+    const { access_token, user } =
+      await exchangeSessionForAccessToken(sessionToken);
+    return await agreeDestination(
+      access_token,
+      namesAccount ? returnForAccount(returnTo, user.id) : returnTo
+    );
   } catch {
     return null;
   }

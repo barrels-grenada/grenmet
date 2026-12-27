@@ -42,6 +42,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { Fragment, useState } from "react";
 import { toast } from "sonner";
+import { failureText } from "@/lib/page-account";
 import { NotificationSnoozes } from "./notification-snoozes";
 
 const PARAM_LABELS: Record<keyof NotificationParams, string> = {
@@ -252,7 +253,7 @@ export function NotificationSettings({
       setEditing(null);
       toast.success("Notification saved");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Save failed");
+      toast.error(failureText(error, "Save failed"));
     }
   }
 
@@ -285,7 +286,7 @@ export function NotificationSettings({
       for (const [key, data] of previous) {
         queryClient.setQueryData(key, data);
       }
-      toast.error(error instanceof Error ? error.message : "Save failed");
+      toast.error(failureText(error, "Save failed"));
     } finally {
       await queryClient.invalidateQueries({ queryKey: settingsKey });
     }

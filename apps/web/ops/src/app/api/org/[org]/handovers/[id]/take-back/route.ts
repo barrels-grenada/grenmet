@@ -14,7 +14,7 @@ export async function POST(
     request,
     Promise.resolve({ org }),
     acknowledgeFormSchema,
-    "action",
+    "handover-withdraw",
     (token, slug) => takeBack(token, slug, id),
     `/${encodeURIComponent(org)}/log/handovers/${encodeURIComponent(id)}`
   );

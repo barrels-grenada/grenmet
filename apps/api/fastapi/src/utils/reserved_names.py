@@ -123,6 +123,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "gms",
         "janitor",
         "games",
+        "learn",
         "surface",
         "wis2box",
         "wis2box-incoming",

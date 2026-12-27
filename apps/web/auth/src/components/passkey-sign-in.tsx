@@ -12,6 +12,7 @@ import {
 } from "@/components/form-styles";
 import { captureClientException } from "@/lib/client-error-monitor";
 import {
+  endsAutofillQuietly,
   isCancelledCeremony,
   loadWebAuthn,
   requestOptions,
@@ -32,7 +33,8 @@ interface PasskeySignInProps {
  *
  * Where the browser supports it, the email box also offers the passkey in its
  * autofill list (conditional UI, `autocomplete="username webauthn"` on the
- * email input). A cancelled or timed-out ceremony ends quietly; any other
+ * email input). A cancelled or timed-out ceremony ends quietly, and so does an
+ * autofill offer the browser refuses, because nobody asked for it; any other
  * failure says so in plain words and the email code stays the way in.
  */
 export function PasskeySignIn({
@@ -74,7 +76,7 @@ export function PasskeySignIn({
         if (
           active &&
           conditionalCurrent.current &&
-          !isCancelledCeremony(error)
+          !endsAutofillQuietly(error)
         ) {
           captureClientException(error);
           setNotice(PASSKEY_SIGN_IN_FAILED);

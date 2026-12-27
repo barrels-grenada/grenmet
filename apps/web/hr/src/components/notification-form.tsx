@@ -6,6 +6,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useActionState, useId } from "react";
 import { saveNotificationAction } from "@/app/[orgSlug]/setup/notifications/actions";
+import { AccountForm } from "@/components/account-form";
 import { CheckboxField, SetupMessage } from "@/components/setup-field";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -36,7 +37,7 @@ export function NotificationForm({
     return value !== null && value !== undefined;
   });
   return (
-    <form action={action} className="grid max-w-xl gap-3">
+    <AccountForm action={action} className="grid max-w-xl gap-3" state={state}>
       <p className="text-muted-foreground text-sm">
         Sent to: {setting.audience}. Keep wording to a summary: emails leave the
         portal. Variables you can use: {setting.variables.join(", ")}.
@@ -110,6 +111,6 @@ export function NotificationForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

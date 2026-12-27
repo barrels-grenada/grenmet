@@ -5,7 +5,7 @@ import { FlightsPageContent } from "@/components/flights-page-content";
 export const metadata: Metadata = {
   title: "Flight Information",
   description:
-    "Arrivals and departures for Maurice Bishop International Airport (GND) and Lauriston Airport, Carriacou (CRU).",
+    "Arrivals and departures for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU).",
 };
 
 const HELP_LINKS = [

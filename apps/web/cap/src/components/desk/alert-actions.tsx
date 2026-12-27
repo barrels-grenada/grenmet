@@ -501,10 +501,33 @@ function EmergencySection({
   );
 }
 
+/**
+ * A step was done before another account was found: the page still offers that step, and
+ * it is not read again by itself, because that would bring the other person's page.
+ */
+function isBehind(failure: StepFailure | null): boolean {
+  return failure?.error.kind === "account" && failure.failedAt > 0;
+}
+
+const BEHIND = [
+  "The steps before this one were done, so this page is behind.",
+  "Is somebody else signed in? Sign in as yourself in a new tab first. Then load this page again: it shows where the warning stands and what is left to do.",
+];
+
 /** Which step failed, where the warning stands now, and why. */
 function StepFailureNotice({ failure }: { readonly failure: StepFailure }) {
+  const { error } = failure;
   return (
-    <DeskErrorNotice error={failure.error}>
+    <DeskErrorNotice
+      action={
+        isBehind(failure) ? (
+          <Button onClick={() => window.location.reload()} type="button">
+            Load this page again
+          </Button>
+        ) : null
+      }
+      error={isBehind(failure) ? { ...error, items: BEHIND } : error}
+    >
       {failure.steps.length > 1 ? (
         <p className="font-semibold">
           Stopped at {stepLine(failure.steps, failure.failedAt)}.
@@ -723,7 +746,7 @@ export function AlertActions({
   const router = useRouter();
   const id = useId();
   const [refreshing, startRefresh] = useTransition();
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
   // Three texts that never fill each other: the note stays in the audit history,
   // the reason for a cancellation goes out with the Cancel message.
   const [note, setNote] = useState("");
@@ -733,6 +756,8 @@ export function AlertActions({
   const [chosen, setChosen] = useState<StepChoice | null>(null);
   const [error, setError] = useState<DeskError | null>(null);
   const [failure, setFailure] = useState<StepFailure | null>(null);
+  // A page that is behind takes no more steps: it is loaded again first.
+  const busy = working || isBehind(failure);
   const [message, setMessage] = useState("");
   const [formatProblem, setFormatProblem] = useState<string | null>(null);
   const statusRef = useRef<HTMLDivElement>(null);
@@ -803,6 +828,8 @@ export function AlertActions({
       setError(problem);
       // The reason was written for the older text.
       if (problem.kind === "changed") setEmergencyReason("");
+      // Reading the page again would replace it by the other person's.
+      if (problem.kind === "account") return;
       check.again();
     } finally {
       setBusy(false);
@@ -830,6 +857,10 @@ export function AlertActions({
       setFailure(outcome);
       // The first step took the note with it.
       if (outcome.failedAt > 0) setNote("");
+      if (outcome.error.kind === "account") {
+        setBusy(false);
+        return;
+      }
       check.again();
     }
     setBusy(false);

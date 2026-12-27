@@ -78,6 +78,7 @@ export function ActionForm({
     <form
       aria-describedby={showing ? messageId : undefined}
       className={cn(compact ? "space-y-2" : "space-y-4", className)}
+      method="post"
       noValidate
       onSubmit={onSubmit}
       ref={formRef}

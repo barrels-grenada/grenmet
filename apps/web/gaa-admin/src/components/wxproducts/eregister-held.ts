@@ -1,6 +1,7 @@
 import type { RegisterObservationRead } from "@barrelsgd/api-client";
 import type { StationSettings } from "./eregister-derived";
 import { withDerived } from "./eregister-derived";
+import { sameReading } from "./eregister-layout";
 
 /** The record's own bookkeeping keys, never part of the observer's values. */
 const BOOKKEEPING_KEYS = new Set(["source", "validation"]);
@@ -22,8 +23,8 @@ export function holdsValues(
   for (const [name, value] of Object.entries(values)) {
     if (value !== "") shown[name] = value;
   }
-  const formHasEach = Object.entries(shown).every(
-    ([name, value]) => body[name] === value
+  const formHasEach = Object.entries(shown).every(([name, value]) =>
+    sameReading(name, body[name], value)
   );
   if (!formHasEach) return false;
   return Object.entries(body).every(
@@ -32,7 +33,7 @@ export function holdsValues(
       value === null ||
       value === undefined ||
       value === "" ||
-      shown[name] === value
+      sameReading(name, shown[name], value)
   );
 }
 
@@ -42,5 +43,7 @@ export function sameBody(
   b: RegisterObservationRead["body"]
 ): boolean {
   const names = new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})]);
-  return [...names].every((name) => (a?.[name] ?? "") === (b?.[name] ?? ""));
+  return [...names].every((name) =>
+    sameReading(name, a?.[name] ?? "", b?.[name] ?? "")
+  );
 }

@@ -8,7 +8,7 @@ import {
   loadNotificationSnoozes,
 } from "@/lib/hr-setup-snoozes";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import {
   SNOOZE_ENTITY_ID_MAX,
@@ -49,7 +49,13 @@ export async function createSnoozeAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const session = await requireSession(`/${orgSlug}/setup/notifications`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/notifications/snoozes`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return error(NO_ACCESS);
@@ -114,7 +120,13 @@ export async function endSnoozeAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const session = await requireSession(`/${orgSlug}/setup/notifications`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/notifications/snoozes`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return error(NO_ACCESS);

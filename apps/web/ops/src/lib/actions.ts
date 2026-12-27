@@ -48,6 +48,8 @@ export type ActionResult =
   | { kind: "forbidden"; message: string }
   /** Another person signed in since the form was opened. */
   | { kind: "other-person"; message: string }
+  /** The form did not say who opened it, as on a page from before an update. */
+  | { kind: "out-of-date"; message: string }
   /** `again` helps the person decide: what the record says now, and how to save over it. */
   | { again?: Again; kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }

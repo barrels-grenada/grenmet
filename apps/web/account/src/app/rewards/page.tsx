@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account-page";
+import { PageAccountField } from "@/components/page-account";
 import type { Loaded } from "@/components/rewards-panels";
 import {
   AchievementsSection,
@@ -19,6 +20,7 @@ import {
   listMyBadges,
   listMyRewardCards,
 } from "@/lib/account-rewards";
+import { OTHER_ACCOUNT, OTHER_ACCOUNT_NOTICE } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 import { checkIn, redeemCard } from "./actions";
@@ -28,6 +30,7 @@ export const dynamic = "force-dynamic";
 
 const NOTICES: Readonly<Record<string, string>> = {
   failed: "That didn't work. Try again, or ask the team if it keeps happening.",
+  [OTHER_ACCOUNT]: OTHER_ACCOUNT_NOTICE,
   "not-ready":
     "That card can't be redeemed right now: you need a full card and no open redemption.",
   redeeming:
@@ -109,6 +112,7 @@ export default async function RewardsPage({ searchParams }: PageProps) {
                 action={
                   card.can_redeem ? (
                     <form action={redeemCard}>
+                      <PageAccountField />
                       <input
                         name="program_id"
                         type="hidden"

@@ -7,7 +7,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const action = vi.hoisted(() => ({ raiseToWarningAction: vi.fn() }));
 vi.mock("@/app/desk/escalations/actions", () => action);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { RaiseToWarningForm } from "./raise-to-warning-form";
+
+openDeskFor(STAFF_ID);
 
 const PRODUCT_ID = "11111111-2222-4333-8444-555555555555";
 const ALERT_ID = "99999999-aaaa-4bbb-8ccc-dddddddddddd";
@@ -93,12 +97,15 @@ describe("RaiseToWarningForm", () => {
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${ALERT_ID}/edit`)
     );
-    expect(action.raiseToWarningAction).toHaveBeenCalledWith({
-      awarenessLevel: "red",
-      overrideReason: REASON,
-      productId: PRODUCT_ID,
-      revision: 3,
-    });
+    expect(action.raiseToWarningAction).toHaveBeenCalledWith(
+      {
+        awarenessLevel: "red",
+        overrideReason: REASON,
+        productId: PRODUCT_ID,
+        revision: 3,
+      },
+      STAFF_ID
+    );
   });
 
   it("opens the read view when the warning is already in force", async () => {
@@ -129,7 +136,8 @@ describe("RaiseToWarningForm", () => {
       expect.objectContaining({
         awarenessLevel: "orange",
         overrideReason: null,
-      })
+      }),
+      STAFF_ID
     );
   });
 

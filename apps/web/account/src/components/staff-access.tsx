@@ -1,4 +1,5 @@
 import { requestStaffAccessAction } from "@/app/staff-access/actions";
+import { PageAccountField } from "@/components/page-account";
 import { SettingsRow, SettingsSection } from "@/components/settings-rows";
 import { formatDate } from "@/lib/format-date";
 
@@ -18,6 +19,7 @@ export function StaffAccess({ requestedAt }: { requestedAt: string | null }) {
         <SettingsRow
           action={
             <form action={requestStaffAccessAction}>
+              <PageAccountField />
               <button
                 className="border-border text-foreground hover:bg-muted rounded-lg border px-3 py-1.5 text-sm font-medium transition"
                 type="submit"

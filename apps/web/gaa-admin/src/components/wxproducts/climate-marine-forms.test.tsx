@@ -19,6 +19,7 @@ import { ProductDesk } from "./product-desk";
 // The Climate Bulletin, Marine Forecast and Marine bulletin forms, from the
 // field to the request: the real product actions run against a stubbed fetch.
 
+const USER_ID = "7d517fe0-a25b-4f12-a2b4-eaaed8116010";
 const monthSummary = vi.hoisted(() => vi.fn());
 const tides = vi.hoisted(() => vi.fn());
 vi.mock("./eregister-access", () => ({
@@ -97,7 +98,7 @@ async function server(input: unknown, init?: RequestInit): Promise<Response> {
   const path = String(input);
   if (path === "/_backend/browser-session")
     return Response.json({
-      userId: "7d517fe0-a25b-4f12-a2b4-eaaed8116010",
+      userId: USER_ID,
       csrfToken: "proof",
     });
   if (path.startsWith("/_backend/weather/products?"))
@@ -131,7 +132,7 @@ function render(ui: ReactElement) {
     <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
       <SessionUserProvider
         user={{
-          id: "u-1",
+          id: USER_ID,
           email: "forecaster@example.test",
           full_name: "Signed In Forecaster",
           is_active: true,
@@ -813,6 +814,7 @@ it.each([
           ...source,
           // Tonight's maximum is hidden on the evening form; older issues hold it.
           maxTemperature: "31",
+          rainChance: "Not given",
           summary: "Tonight as before.",
         },
         revision: 2,
@@ -830,6 +832,7 @@ it.each([
     expect(values).toMatchObject({
       summary: "Tonight as before.",
       maxTemperature: "",
+      rainChance: "",
       day1Date: "2026-11-16",
       day4Date: "2026-11-19",
     });

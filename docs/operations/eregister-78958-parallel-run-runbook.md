@@ -407,6 +407,9 @@ daily checks 1 to 3 and check 7 go on.
    - A switch holder, on the GMS lead's word: **Turn sending on** on the Sending card in GMS
      Admin. Then read `sends_enabled: true` in
      `GET /api/v1/eregister/stations/78958/settings`. The setting is the proof, not the card.
+   - **Everybody reloads GMS Admin**: the observer, the reviewer and every switch holder, on each
+     phone and computer where the register is open. A page opened before the flip can still show
+     the "off" banner and the buttons that belong to it.
    - The GMS lead tells the same people at once that sending is on and stays on. Daily check 1
      ends here: a switch holder who has not heard would see no banner and turn sending off.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and
@@ -563,6 +566,32 @@ and the two dates stay open: they are filled in only on the day that the GMS lea
 >   seconds, and look for the yellow note "Sending is switched off".
 > - Is it there? Great: fill in the hour and press "Save and approve". A draft doesn't count. Not
 >   there? Save a draft, please don't approve it, and call your GMS lead, at night too.
+> - Typing alone doesn't keep you signed in. About half an hour after you last opened or saved
+>   something, eRegister can sign you out, and what isn't saved is gone. So press "Save draft" now
+>   and then during a long entry, and always before you leave the form. Wait for "Draft saved". Does
+>   it show errors instead, or that it could not be saved? Write the readings in the paper register
+>   before you go.
+> - Back again? Did you save the draft because the yellow note was missing? Then please don't approve
+>   that hour, also when the note is back, until you've called your GMS lead and heard that you may.
+> - Was it only because you were called away? Your draft stays in the list, but it doesn't open in
+>   the form again. Did you sign in 11 hours ago or more? Sign out and in
+>   again first. Then start on the first screen: reload the page, check that it shows your own
+>   name, and look for the yellow note "Sending is switched off". Not there? Please don't approve
+>   anything, and call your GMS lead. Is it there? Then see which button you have:
+>   - "New observation": the form is empty, and what you save replaces the whole draft. First type
+>     the day and hour of your draft under "Date-Time", because the form starts with the hour of now.
+>     Then type the whole hour again, every reading, from the paper register or the draft.
+>   - "Continue" with an hour: that hour isn't saved yet, and what you typed is still there. Press it,
+>     check the day and hour, compare every reading with the paper register, and fill in the rest.
+>
+>   Then press "Save and approve".
+> - eRegister can ask two things then. "This observation has 1 note": read the notes above it, and
+>   press "Approve anyway" only when your values are right. "The entry for ... is ...": check the
+>   hour. Is it a draft of this hour "by you"? Press "Replace it with my values". Another hour? Press
+>   "Go back" and correct the day and hour. Is it a colleague's, approved, or waiting for a check?
+>   Press "Go back" and call your GMS lead first.
+> - Please never press "Accept" in the list, unless you have called your GMS lead yourself and they
+>   ask you to. It approves that entry as it is, and the list doesn't show that somebody is holding it.
 > - eRegister sends nothing to WMO for now, but our public weather pages use your readings. So
 >   please enter only real values, and correct a mistake right away and approve the correction.
 > - Does eRegister show you a mistake after the report has gone out? A correction in eRegister

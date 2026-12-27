@@ -134,7 +134,11 @@ export function RegisterTable({
   return (
     <Card className="w-fit max-w-full gap-0 overflow-hidden py-0">
       <CardContent className="overflow-x-auto p-0">
-        <Table className="w-max border-collapse">
+        {/* Only the read-only table is a tab stop: the fields of an entry already are. */}
+        <Table
+          className="w-max border-collapse"
+          scrollLabel={renderValue ? undefined : section.title}
+        >
           <TableHeader>
             <TableRow className="bg-muted/30 hover:bg-muted/30">
               <TableHead

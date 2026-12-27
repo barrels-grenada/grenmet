@@ -407,6 +407,9 @@ daily checks 1 to 3 and check 7 go on.
    - A switch holder, on the GMS lead's word: **Turn sending on** on the Sending card in GMS
      Admin. Then read `sends_enabled: true` in
      `GET /api/v1/eregister/stations/78958/settings`. The setting is the proof, not the card.
+   - **Everybody reloads GMS Admin**: the observer, the reviewer and every switch holder, on each
+     phone and computer where the register is open. A page opened before the flip can still show
+     the "off" banner and the buttons that belong to it.
    - The GMS lead tells the same people at once that sending is on and stays on. Daily check 1
      ends here: a switch holder who has not heard would see no banner and turn sending off.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and

@@ -9,6 +9,8 @@ converter and the public status.
 import argparse
 import asyncio
 import json
+import time
+from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -130,6 +132,35 @@ async def test_historical_is_not_in_the_acceptance_queue(
 # --- review, correct, restore ------------------------------------------------------
 
 
+@pytest.fixture
+def host_in_grenada(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    try:
+        with monkeypatch.context() as patch:
+            patch.setenv("TZ", "America/Grenada")
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
+@pytest.mark.usefixtures("host_in_grenada")
+async def test_acceptance_records_utc_on_a_grenada_host(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    await register_exec("UPDATE observations.stations SET sends_enabled = false")
+    observation = await save(client)
+
+    started = datetime.now(UTC).replace(microsecond=0)
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    ended = datetime.now(UTC)
+    body = accepted.json()
+    for field in ("qc_at", "updated_at"):
+        assert started <= datetime.fromisoformat(body[field]) <= ended
+
+
+@pytest.mark.usefixtures("host_in_grenada")
 async def test_a_historical_record_can_be_reviewed_and_queried(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
@@ -139,6 +170,7 @@ async def test_a_historical_record_can_be_reviewed_and_queried(
     await as_staff(db_async, "eregister.qc")
     bare = await client.post(qc_url(observation, "review"), json={"outcome": "query"})
     assert bare.status_code == 422
+    started = datetime.now(UTC).replace(microsecond=0)
     done = await client.post(
         qc_url(observation, "review"),
         json={"outcome": "query", "note": "Check against the paper sheet"},
@@ -146,6 +178,8 @@ async def test_a_historical_record_can_be_reviewed_and_queried(
     assert done.status_code == 200, done.text
     assert done.json()["state"] == "historical"
     assert done.json()["review_outcome"] == "query"
+    reviewed = datetime.fromisoformat(done.json()["reviewed_at"])
+    assert started <= reviewed <= datetime.now(UTC)
 
 
 @pytest.mark.usefixtures("incoming", "recipients")
@@ -226,6 +260,7 @@ async def test_list_filters_by_date_range_and_historical_state(
 # --- review a day at once -----------------------------------------------------------
 
 
+@pytest.mark.usefixtures("host_in_grenada")
 async def test_review_day_counts_skips_own_and_already_reviewed(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
@@ -258,6 +293,7 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
         at=datetime(2026, 10, 1, 12, tzinfo=UTC),
     )
 
+    started = datetime.now(UTC)
     response = await client.post(
         REVIEW_DAY_URL,
         json={
@@ -268,6 +304,7 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
         },
     )
     assert response.status_code == 200, response.text
+    ended = datetime.now(UTC)
     assert response.json() == {
         "reviewed": 2,
         "skipped_own": 1,
@@ -276,11 +313,12 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
     }
     marked = await register_rows(
         "SELECT to_char(observed_at AT TIME ZONE 'UTC', 'DD HH24') AS at, review_note,"
-        " reviewed_by FROM register_observations WHERE reviewed_at IS NOT NULL"
+        " reviewed_by, reviewed_at FROM register_observations WHERE reviewed_at IS NOT NULL"
         " AND review_note IS NOT NULL ORDER BY observed_at"
     )
     assert [r["at"] for r in marked] == ["01 13", "02 02"]
     assert {r["reviewed_by"] for r in marked} == {str(reviewer.id)}
+    assert all(started <= r["reviewed_at"] <= ended for r in marked)
     # The next day is untouched, and a second call finds nothing left to mark.
     other_day = await register_rows(
         "SELECT reviewed_at FROM register_observations WHERE observed_at = :at",

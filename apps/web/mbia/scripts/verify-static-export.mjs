@@ -5,6 +5,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  redirectEntries,
+  resolveStaticFile,
+  staysOnSite,
+} from "./serve-out.mjs";
 import { inlinedApiProblem, loadBuildEnv } from "./static-export.mjs";
 
 const REPORT_ADDRESS = /report-uri |report-to |Reporting-Endpoints/iu;
@@ -36,7 +41,7 @@ const REQUIRED_PAGES = [
   "flights.html",
   "airports.html",
   "airports/mbia.html",
-  "airports/lauriston.html",
+  "airports/herbert-a-blaize.html",
   "airports/pearls.html",
   "contact.html",
   "requests.html",
@@ -79,9 +84,22 @@ if (existsSync(out) && statSync(out).isDirectory()) {
     "robots.txt",
     "llms.txt",
     "_headers",
+    "_redirects",
   ]) {
     if (!existsSync(path.join(out, file))) {
       problems.push(`missing ${file}`);
+    }
+  }
+  // An old address must forward to a page that is there, and not be a page itself.
+  const redirectsFile = path.join(out, "_redirects");
+  const redirects = redirectEntries(
+    existsSync(redirectsFile) ? readFileSync(redirectsFile, "utf8") : ""
+  );
+  for (const [from, to] of redirects) {
+    if (resolveStaticFile(out, from)) problems.push(`${from} is still a page`);
+    if (!staysOnSite(to)) problems.push(`${from} forwards to another site`);
+    else if (!resolveStaticFile(out, to)) {
+      problems.push(`${from} forwards nowhere`);
     }
   }
   // Only a static health document may live under api/ (the container smoke test

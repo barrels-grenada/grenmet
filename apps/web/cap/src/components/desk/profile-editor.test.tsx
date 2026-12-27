@@ -12,7 +12,11 @@ const action = vi.hoisted(() => ({
 }));
 vi.mock("@/app/desk/profiles/actions", () => action);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { ProfileVersionDrafter } from "./profile-editor";
+
+openDeskFor(STAFF_ID);
 
 const ALLOWED = { allowed: true } as const;
 const BLOCKED = {
@@ -106,11 +110,14 @@ describe("ProfileVersionDrafter", () => {
     fireEvent.click(screen.getByRole("button", { name: SAVE_BUTTON }));
 
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(action.saveHazardProfileVersionAction).toHaveBeenCalledWith({
-      baseVersion: 2,
-      definition: expect.objectContaining({ name: "Flood (revised)" }),
-      key: PROFILE_KEY,
-    });
+    expect(action.saveHazardProfileVersionAction).toHaveBeenCalledWith(
+      {
+        baseVersion: 2,
+        definition: expect.objectContaining({ name: "Flood (revised)" }),
+        key: PROFILE_KEY,
+      },
+      STAFF_ID
+    );
     expect(
       screen.getByText(
         "Saved as version 3. It is a draft and needs approval before any warning can use it."

@@ -77,6 +77,7 @@ export function GateConsole({
   // Refs, not state, so a read that arrives between two renders is not missed.
   const pending = useRef(false);
   const held = useRef(false);
+  const typeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => holdScreenAwake(), []);
 
@@ -102,6 +103,12 @@ export function GateConsole({
     held.current = false;
     setVerdict(null);
   }, []);
+
+  // Scan next goes away with the result, so its focus needs a new place.
+  const scanNext = () => {
+    dismiss();
+    typeButton.current?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     if (!verdict || verdict.autoDismissMs === null) {
@@ -244,6 +251,7 @@ export function GateConsole({
         <button
           className="bg-px-surface border-px-paper text-px-paper focus-visible:outline-px-green min-h-14 w-full rounded-2xl border text-lg font-semibold transition-transform duration-150 ease-out hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
           onClick={openTyped}
+          ref={typeButton}
           type="button"
         >
           Type a number
@@ -297,7 +305,9 @@ export function GateConsole({
         )}
       </footer>
 
-      {verdict ? <ResultOverlay onDismiss={dismiss} verdict={verdict} /> : null}
+      {verdict ? (
+        <ResultOverlay onDismiss={scanNext} verdict={verdict} />
+      ) : null}
       {/*
         A result replaces the sheet at once. A sheet still sliding away would
         keep the result hidden from screen readers and block Scan next.

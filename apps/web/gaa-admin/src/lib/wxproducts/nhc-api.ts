@@ -1,5 +1,7 @@
 import { browserSessionSchema } from "@barrelsgd/api-client";
+import type { SessionUserPublic } from "@barrelsgd/auth";
 import type { z } from "zod";
+import { namedWriteHeaders } from "@/lib/page-account-client";
 
 export const NHC_FAMILIES = {
   tropical_development: "Tropical development",
@@ -8,35 +10,36 @@ export const NHC_FAMILIES = {
   aviation_recon: "Aviation / reconnaissance",
 } as const;
 
+async function readSession() {
+  const response = await fetch("/_backend/browser-session", {
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!response.ok)
+    throw Object.assign(new Error("Sign in to use NHC guidance"), {
+      status: response.status,
+    });
+  return browserSessionSchema.parse(await response.json());
+}
+
+/** `write` makes it a POST in the name of `user`, the account of the page. */
 export async function nhcRequest<T>(
   path: string,
   schema: z.ZodType<T>,
-  payload?: unknown
+  write?: { payload: unknown; user: SessionUserPublic }
 ): Promise<T> {
   let headers: Record<string, string> = {};
-  if (payload !== undefined) {
-    const sessionResponse = await fetch("/_backend/browser-session", {
-      credentials: "same-origin",
-      cache: "no-store",
-      redirect: "error",
-    });
-    if (!sessionResponse.ok)
-      throw Object.assign(new Error("Sign in to use NHC guidance"), {
-        status: sessionResponse.status,
-      });
-    const session = browserSessionSchema.parse(await sessionResponse.json());
-    headers = {
-      "Content-Type": "application/json",
-      "X-CSRF-Token": session.csrfToken,
-    };
+  if (write) {
+    headers = await namedWriteHeaders(write.user, readSession);
   }
   const response = await fetch(`/_backend/wxwatch/nhc/${path}`, {
     credentials: "same-origin",
     cache: "no-store",
     redirect: "error",
     headers,
-    method: payload === undefined ? "GET" : "POST",
-    body: payload === undefined ? undefined : JSON.stringify(payload),
+    method: write ? "POST" : "GET",
+    body: write ? JSON.stringify(write.payload) : undefined,
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {

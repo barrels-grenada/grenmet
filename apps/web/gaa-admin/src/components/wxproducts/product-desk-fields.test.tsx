@@ -1350,3 +1350,29 @@ it("names the next year on the evening tabs of 31 December", async () => {
     "Day 1, Fri 1 Jan7 AM to 7 AM"
   );
 });
+
+it("closes the question about the chance of rain when tides arrive meanwhile", async () => {
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-11-09T16:00:00Z" },
+  }));
+  await open(["morning"]);
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: CONFIRM }));
+  let answer: () => void = () => undefined;
+  actions.tides.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = () => resolve(tideTable("2026-11-09", "04:10"));
+    })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+  await screen.findByRole("alertdialog");
+  answer();
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10")
+  );
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(actions.saveProductAction).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Publish to GMS" })).toBeDisabled();
+});

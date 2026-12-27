@@ -913,6 +913,7 @@ function ProductEditor({
   }
   function review(values: ProductValues) {
     held.current += 1;
+    setRainChanceOpen(false);
     setPreview(null);
     setReviewed(false);
     onBusy(true);
@@ -1025,7 +1026,8 @@ function ProductEditor({
                       numberTyped.current = next !== "";
                     input.handleChange(next);
                   }}
-                  value={input.state.value}
+                  // An older record can lack the key; a control needs a value from the start.
+                  value={input.state.value ?? ""}
                 />
               )}
             </form.Field>
@@ -1162,11 +1164,16 @@ function ProductEditor({
                         })
                       )}
                       onConfirm={(answers) => {
+                        // The form holds the answers too, so a failed publish keeps them.
+                        const complete = { ...preview, ...answers };
                         setRainChanceOpen(false);
-                        submit({ ...preview, ...answers }, "publish");
+                        replaceValues(complete);
+                        setPreview(complete);
+                        submit(complete, "publish");
                       }}
                       onOpenChange={setRainChanceOpen}
-                      open={rainChanceOpen}
+                      // A value that arrives meanwhile needs a new preview first.
+                      open={rainChanceOpen && previewCurrent}
                       pending={pending}
                     />
                   ) : null}

@@ -40,7 +40,7 @@ export function RainChanceDialog({
   );
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
-      <AlertDialogContent>
+      <AlertDialogContent className="max-h-dvh overflow-y-auto">
         <AlertDialogTitle>No chance of rain entered</AlertDialogTitle>
         <AlertDialogDescription>
           Choose it here, or publish without it. “Not given” is saved with the

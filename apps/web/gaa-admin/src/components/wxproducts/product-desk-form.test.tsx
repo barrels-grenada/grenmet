@@ -238,3 +238,36 @@ it.each(["Low", "Not given"])(
     expect(screen.queryByRole("alertdialog")).toBeNull();
   }
 );
+
+it("keeps the answers about the chance of rain when publishing fails", async () => {
+  await pressPublish("morning", {});
+  const dialog = await screen.findByRole("alertdialog");
+  fireEvent.change(within(dialog).getByRole("combobox"), {
+    target: { value: "High" },
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Publish forecast" })
+  );
+  await screen.findByRole("alert", { name: "There is a problem" });
+  const publish = screen.getByRole("button", { name: "Publish to GMS" });
+  await waitFor(() => expect(publish).toBeEnabled());
+
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await waitFor(() =>
+    expect(actions.saveProductAction).toHaveBeenCalledTimes(2)
+  );
+  expect(actions.saveProductAction.mock.calls[1]?.[0]).toMatchObject({
+    action: "draft",
+    values: { rainChance: "High" },
+  });
+
+  const check = screen.getByRole("button", { name: "Validate and preview" });
+  await waitFor(() => expect(check).toBeEnabled());
+  fireEvent.click(check);
+  await waitFor(() =>
+    expect(actions.previewProductAction).toHaveBeenCalledTimes(2)
+  );
+  expect(
+    actions.previewProductAction.mock.calls[1]?.[0].values.rainChance
+  ).toBe("High");
+});

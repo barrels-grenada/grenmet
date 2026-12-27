@@ -809,6 +809,13 @@ async def request_staff_access(
                 "(`code: recent_sign_in_required`: sign in again)"
             ),
         },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ApiError,
+            "description": (
+                "The daily reminders are being written, and nothing was deleted: try "
+                "again after `Retry-After` seconds"
+            ),
+        },
     },
 )
 async def delete_user_me(
@@ -1096,6 +1103,13 @@ async def update_user(
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
             "description": "Would leave no active superuser",
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ApiError,
+            "description": (
+                "The daily reminders are being written, and nothing was deleted: try "
+                "again after `Retry-After` seconds"
+            ),
         },
     },
 )

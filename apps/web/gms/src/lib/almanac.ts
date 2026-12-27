@@ -23,7 +23,7 @@ const requestOptions = () => ({
   // Data Cache, not `no-store`: the other GMS reads are live; tides are not.
   next: { revalidate: TIDES_REVALIDATE_SECONDS },
   credentials: "omit" as const,
-  redirect: "error" as const,
+  redirect: "manual" as const,
   signal: AbortSignal.timeout(5000),
 });
 

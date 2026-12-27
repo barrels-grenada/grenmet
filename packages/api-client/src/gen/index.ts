@@ -12530,6 +12530,7 @@ export {
   authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
   authDeleteUserMeStatus422Schema,
+  authDeleteUserMeStatus503Schema,
 } from "./zod/authDeleteUserMeSchema.js";
 export {
   authDeleteUserErrorSchema,
@@ -12542,6 +12543,7 @@ export {
   authDeleteUserStatus404Schema,
   authDeleteUserStatus409Schema,
   authDeleteUserStatus422Schema,
+  authDeleteUserStatus503Schema,
 } from "./zod/authDeleteUserSchema.js";
 export {
   authDescribeStepUpBodySchema,

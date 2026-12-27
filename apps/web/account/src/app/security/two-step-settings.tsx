@@ -239,36 +239,39 @@ function ConfirmDialog({
     >
       <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         {children ?? (
-          <form
-            className="space-y-5"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              await onConfirm();
-            }}
-          >
+          <div className="space-y-5">
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
+            {/* The box is a form of its own, so it stands beside this one. */}
             {gate}
-            {error && (
-              <div className={errorBoxClass} role="alert">
-                {error}
-              </div>
-            )}
-            <button
-              className={
-                destructive
-                  ? "bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-white transition disabled:opacity-60"
-                  : primaryButtonClass
-              }
-              disabled={locked}
-              type="submit"
+            <form
+              className="space-y-5"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                await onConfirm();
+              }}
             >
-              {running ? "Working…" : submitLabel}
-            </button>
-            {footer}
-          </form>
+              {error && (
+                <div className={errorBoxClass} role="alert">
+                  {error}
+                </div>
+              )}
+              <button
+                className={
+                  destructive
+                    ? "bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-white transition disabled:opacity-60"
+                    : primaryButtonClass
+                }
+                disabled={locked}
+                type="submit"
+              >
+                {running ? "Working…" : submitLabel}
+              </button>
+              {footer}
+            </form>
+          </div>
         )}
       </DialogContent>
     </Dialog>

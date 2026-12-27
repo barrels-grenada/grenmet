@@ -181,6 +181,14 @@ def _wind_groups(workbook: SynopWorkbook) -> tuple[str, str | None]:
     return f"{total}{direction}{_slashes(speed, 2)}", extra
 
 
+def _precipitation_group(workbook: SynopWorkbook, *, regional: bool) -> str | None:
+    """Place the keyed 6RRRtR in Section 3 when iR is 2 (Code table 1819)."""
+    amount = _v(workbook, "precip_amount")
+    if not _present(amount) or (_v(workbook, "precip_indicator") == "2") != regional:
+        return None
+    return "6" + _slashes(amount, 3) + _slashes(_v(workbook, "precip_period"), 1)
+
+
 def _section1(workbook: SynopWorkbook) -> list[str]:
     groups = [
         _slashes(_v(workbook, "precip_indicator"), 1)
@@ -212,12 +220,8 @@ def _section1(workbook: SynopWorkbook) -> list[str]:
             + _slashes(_v(workbook, "pressure_tendency"), 1)
             + _slashes(_v(workbook, "pressure_change"), 3)
         )
-    if _present(_v(workbook, "precip_amount")):
-        groups.append(
-            "6"
-            + _slashes(_v(workbook, "precip_amount"), 3)
-            + _slashes(_v(workbook, "precip_period"), 1)
-        )
+    if group := _precipitation_group(workbook, regional=False):
+        groups.append(group)
     weather = (
         _v(workbook, "present_wx"),
         _v(workbook, "past_wx_1"),
@@ -276,6 +280,8 @@ def _section3(workbook: SynopWorkbook) -> list[str]:
     pressure_24h = _pressure_change_group(_v(workbook, "s3_baro_change_24h"))
     if pressure_24h:
         groups.append(pressure_24h)
+    if group := _precipitation_group(workbook, regional=True):
+        groups.append(group)
     if _present(_v(workbook, "s3_rainfall_24h")):
         groups.append(f"7{_v(workbook, 's3_rainfall_24h')}")
     for n in (1, 2, 3, 4):

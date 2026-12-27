@@ -11,6 +11,7 @@ import hashlib
 import uuid
 from datetime import timedelta
 
+import httpx
 import pytest
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +24,7 @@ from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 from tests.factories import make_user
-from tests.organisations.support import make_org
+from tests.organisations.support import headers_for, make_org
 
 
 def _address() -> str:
@@ -300,26 +301,39 @@ async def test_an_address_with_escaped_characters_is_found_in_the_audit_trail(
 
 
 async def test_an_invitation_sent_during_the_deletion_leaves_no_address(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An organisation invites the address after the deletion has gone through the account's
-    own audit rows. The invitation goes, and its audit row loses the address."""
-    from src.database import async_session_factory
+    own audit rows. The invitation goes, its audit row loses the address, and its mail with
+    the link is not sent."""
+    from src.notifications.models import OutboundEmail
+    from src.organisations.models import MembershipRole
+    from src.outbox import Outbox
     from src.subscriptions import service as subscriptions
 
     address = _address()
     user = await make_user(db_async, email=address)
-    org = await make_org(db_async, f"Late {uuid.uuid4().hex[:6]}")
+    user_id = user.id
+    owner = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        f"Late {uuid.uuid4().hex[:6]}",
+        members=((owner, MembershipRole.OWNER),),
+    )
     org_id = org.id
     sent: list[str] = []
     unsubscribe = subscriptions.erase_for_deleted_account
 
     async def invited_meanwhile(session: AsyncSession, *, email: str) -> object:
-        async with async_session_factory() as other:
-            invitation = _invitation(org_id, address)
-            other.add(invitation)
-            await other.commit()
-            sent.append(invitation.id)
+        invited = await async_client.post(
+            f"/api/v1/organisations/{org_id}/invitations",
+            json={"email": address, "role": "member"},
+            headers=headers_for(owner, org_id),
+        )
+        assert invited.status_code == 201, invited.text
+        sent.append(invited.json()["id"])
         return await unsubscribe(session, email=email)
 
     monkeypatch.setattr(subscriptions, "erase_for_deleted_account", invited_meanwhile)
@@ -333,3 +347,12 @@ async def test_an_invitation_sent_during_the_deletion_leaves_no_address(
     [created] = trail.all()
     assert address not in str(created)
     assert "[redacted]" in str(created)
+    mails = (await db_async.execute(select(OutboundEmail))).scalars().all()
+    assert [
+        m for m in mails if m.to_email == address or "acceptLink" in str(m.props)
+    ] == []
+    queued = await db_async.execute(select(Outbox.dedupe_key, Outbox.payload))
+    # Only the one last notice to the person themself.
+    assert [key for key, payload in queued if address in str(payload)] == [
+        f"account-deleted:{user_id}"
+    ]

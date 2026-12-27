@@ -53,7 +53,7 @@ it("asks the org route with the session cookie and the chosen range", async () =
   expect(options).toMatchObject({
     headers: { Cookie: "session=opaque-secret" },
     cache: "no-store",
-    redirect: "error",
+    redirect: "manual",
   });
   expect(result.metrics[0]?.status).toBe("met");
 });
@@ -68,6 +68,7 @@ it.each([
   [401, "Sign in again to view quality metrics."],
   [403, "Your account cannot view quality metrics."],
   [422, "Choose a valid range: up to 366 days, start before end."],
+  [307, "Quality metrics are unavailable. Try again later."],
   [503, "Quality metrics are unavailable. Try again later."],
 ])("turns a %i into a plain message", async (status, message) => {
   mocks.fetch.mockResolvedValue(new Response("{}", { status }));

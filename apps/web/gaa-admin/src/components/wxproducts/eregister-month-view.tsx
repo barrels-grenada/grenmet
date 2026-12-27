@@ -19,7 +19,7 @@ import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { reportError } from "@/lib/report-error";
 import { useEregisterCan } from "./eregister-access";
@@ -72,6 +72,14 @@ interface Loaded {
   complete: boolean;
   rows: Observation[];
 }
+
+interface MonthResult {
+  month: string;
+  refreshFailed?: boolean;
+  value: Loaded | LoadState;
+}
+
+const EMPTY_OBSERVATIONS: Observation[] = [];
 
 /** Every SYNOP row of the month, all pages. */
 async function loadMonth(month: string): Promise<Loaded | LoadState> {
@@ -426,48 +434,51 @@ function DayReview({
 export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
   const router = useRouter();
   const can = useEregisterCan();
-  const [state, setState] = useState<LoadState>("loading");
-  const [observations, setObservations] = useState<Observation[]>([]);
-  const [complete, setComplete] = useState(true);
-  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [result, setResult] = useState<MonthResult | null>(null);
+  const activeMonth = useRef<{ month: string; read: () => void }>(null);
 
   useEffect(() => {
-    let active = true;
-    setState("loading");
-    loadMonth(month)
-      .then((result) => {
-        if (!active) return;
-        if (typeof result === "string") {
-          setState(result);
-          return;
-        }
-        setObservations(result.rows);
-        setComplete(result.complete);
-        setState("ready");
-      })
-      .catch(() => {
-        if (active) setState("unavailable");
-      });
+    let newestRequest = 0;
+    function read() {
+      const request = ++newestRequest;
+      loadMonth(month)
+        .catch((): LoadState => "unavailable")
+        .then((value) => {
+          if (request !== newestRequest) return;
+          setResult((previous) => {
+            if (
+              typeof value === "string" &&
+              previous?.month === month &&
+              typeof previous.value !== "string"
+            ) {
+              return { ...previous, refreshFailed: true };
+            }
+            return { month, value };
+          });
+        });
+    }
+
+    activeMonth.current = { month, read };
+    setResult(null);
+    read();
     return () => {
-      active = false;
+      newestRequest++;
+      activeMonth.current = null;
     };
   }, [month]);
 
-  /** Re-read the month after a day review; a failure keeps the grid on screen. */
-  function refresh() {
-    setRefreshFailed(false);
-    loadMonth(month)
-      .then((result) => {
-        if (typeof result === "string") {
-          setRefreshFailed(true);
-          return;
-        }
-        setObservations(result.rows);
-        setComplete(result.complete);
-      })
-      .catch(() => setRefreshFailed(true));
+  function refreshAfterReview() {
+    // This callback retains the month in which the operator saved the review.
+    const selected = activeMonth.current;
+    if (selected?.month === month) selected.read();
   }
 
+  const current = result?.month === month ? result : null;
+  const value = current?.value ?? "loading";
+  const state = typeof value === "string" ? value : "ready";
+  const observations =
+    typeof value === "string" ? EMPTY_OBSERVATIONS : value.rows;
+  const complete = typeof value === "string" || value.complete;
   const allRows = useMemo(
     () => monthRows(month, observations),
     [month, observations]
@@ -667,7 +678,7 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
           some hours below may show as not recorded when they were.
         </p>
       ) : null}
-      {refreshFailed ? (
+      {current?.refreshFailed ? (
         <p className="rounded-lg border px-4 py-3 text-sm" role="alert">
           The review was saved, but the list could not refresh. Reload the page
           to see the new review states.
@@ -694,7 +705,7 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
             <DayReview
               day={day}
               key={day}
-              onDone={refresh}
+              onDone={refreshAfterReview}
               seen={scoped.flatMap((row) =>
                 row.observation
                   ? [

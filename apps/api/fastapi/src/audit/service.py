@@ -93,11 +93,13 @@ def stage_entry(
     changes: list[dict[str, Any]],
     organisation_id: str | None = None,
     actor_user_id: uuid.UUID | None = None,
+    created_at: datetime | None = None,
 ) -> None:
     """Add one entry to the caller's transaction (no commit, no await).
 
     ``actor_user_id`` names the actor when the caller knows it; otherwise the
-    session's actor (``set_actor``) is used."""
+    session's actor (``set_actor``) is used. ``created_at`` is for an entry about
+    something earlier; otherwise it is now."""
     actor_kind, actor_app = actor_session_fields(session.info)
     session.add(
         AuditEntry(
@@ -111,7 +113,7 @@ def stage_entry(
             actor_session=actor_kind,
             actor_app=actor_app,
             changes=changes,
-            created_at=utc_now(),
+            created_at=created_at or utc_now(),
         )
     )
 
@@ -167,6 +169,7 @@ async def record_change(
     changes: dict[str, tuple[Any, Any]],
     sensitive: frozenset[str] = frozenset(),
     organisation_id: str | None = None,
+    created_at: datetime | None = None,
 ) -> None:
     """Explicit entry for writes the flush listener cannot see (bulk statements)."""
     stage_entry(
@@ -186,6 +189,7 @@ async def record_change(
             }
             for field, (old, new) in changes.items()
         ],
+        created_at=created_at,
     )
 
 

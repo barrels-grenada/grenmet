@@ -15,11 +15,17 @@ const mocks = vi.hoisted(() => ({
 const { FakeResponseError } = vi.hoisted(() => {
   class HoistedResponseError extends Error {
     data: unknown;
+    headers: Headers;
     status: number;
-    constructor(status: number, data: unknown) {
+    constructor(
+      status: number,
+      data: unknown,
+      headers: Record<string, string> = {}
+    ) {
       super(`failed with status ${status}`);
       this.status = status;
       this.data = data;
+      this.headers = new Headers(headers);
     }
   }
   return { FakeResponseError: HoistedResponseError };
@@ -117,6 +123,30 @@ describe("deleteMyAccountAction", () => {
     expect(mocks.del).toHaveBeenCalledWith(
       expect.objectContaining({ body: { erase_business_contacts: false } })
     );
+  });
+
+  it("reports an outage, which names no time to come back", async () => {
+    apiAnswers(Promise.reject(new FakeResponseError(503, {})));
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message: "Your account could not be deleted. Try again in a moment.",
+    });
+    expect(mocks.report).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks to try again in a minute when the API is busy, and reports no fault", async () => {
+    apiAnswers(
+      Promise.reject(new FakeResponseError(503, {}, { "Retry-After": "60" }))
+    );
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message:
+        "Your account is not deleted yet: something is being saved right now. Try again in a minute.",
+    });
+    expect(mocks.report).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
   });
 
   it("still reports success when the cookie cannot be cleared", async () => {

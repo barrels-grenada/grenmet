@@ -35,7 +35,7 @@ describe("readiness after weather database handover", () => {
     );
     expect(checks.apiReady.mock.calls[0]?.[1]).toMatchObject({
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
     });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
@@ -47,8 +47,16 @@ describe("readiness after weather database handover", () => {
     expect(await response.json()).toEqual({ status: "unavailable" });
   });
 
-  it("fails when the FastAPI readiness endpoint is unavailable", async () => {
-    checks.apiReady.mockResolvedValueOnce(new Response(null, { status: 503 }));
-    expect((await GET()).status).toBe(503);
-  });
+  it.each([503, 307])(
+    "fails readiness when FastAPI answers %i",
+    async (status) => {
+      checks.apiReady.mockResolvedValueOnce(
+        Response.json({ status: "ready" }, { status })
+      );
+      const response = await GET();
+      expect(response.status).toBe(503);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toEqual({ status: "unavailable" });
+    }
+  );
 });

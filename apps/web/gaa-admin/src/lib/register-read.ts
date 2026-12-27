@@ -53,7 +53,7 @@ export async function readRegister<T>(
           Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
         },
         cache: "no-store",
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(10_000),
       }
     );

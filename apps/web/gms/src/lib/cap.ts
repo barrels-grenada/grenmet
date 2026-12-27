@@ -61,7 +61,7 @@ export const fetchActiveAlerts = cache(async (): Promise<AlertsResult> => {
       // the render waits on it indefinitely and the page never resolves.
       signal: AbortSignal.timeout(WARNING_FETCH_TIMEOUT_MS),
     });
-    if (!response.ok) {
+    if (response.status !== 200) {
       return reportUnavailable(
         new Error(`CAP warnings responded ${response.status}`)
       );

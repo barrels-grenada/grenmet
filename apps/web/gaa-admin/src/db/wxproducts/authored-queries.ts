@@ -15,6 +15,7 @@ export async function listPublishedProducts(
   if (kind) url.searchParams.set("kind", kind);
   const response = await fetch(url, {
     cache: "no-store",
+    redirect: "manual",
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error("Weather products unavailable");

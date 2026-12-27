@@ -3239,6 +3239,7 @@ const DID_YOU = /Did you type it/u;
 const ELSEWHERE = /Another account is signed in now/u;
 const WHO_TYPED = /cannot tell who typed all of this/u;
 const NO_LONGER_KEPT = /That entry is no longer kept here/u;
+const CHANGED_ELSEWHERE = /That entry was changed in another tab/u;
 const CANNOT_BE_SHOWN = /cannot be shown now/u;
 const NOTHING_WAS_DONE = /Nothing was done: we could not check/u;
 const CONTINUE_NOON = "Continue 12:00 UTC";
@@ -3452,6 +3453,25 @@ describe("what was typed and not saved", () => {
     expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
     await pressOffer(CONTINUE_NOON);
     expect(boxValue(AIR)).toBe("284");
+  });
+
+  it("leaves the offered copy of its own person when another one empties a form that could not be kept", async () => {
+    await type();
+    const before = { ...localStorage };
+    await openAgain();
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("full");
+      });
+    await pressOffer(CONTINUE_NOON);
+    signedIn("user-next");
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "310" } });
+    press("Observation archive");
+    press("Remove it and start empty");
+    full.mockRestore();
+    expect({ ...localStorage }).toEqual(before);
   });
 
   it("asks who typed it when its own person comes back to a form that another one changed", async () => {
@@ -3924,6 +3944,72 @@ describe("what was typed and not saved", () => {
     );
     await act(async () => answer({ data: { id: ME.id } }));
     expect(localStorage.getItem(name)).toContain('"290"');
+  });
+
+  it("does not open what another tab changed while it was asked who is signed in", async () => {
+    await type();
+    const [name = ""] = Object.keys(localStorage);
+    const copy = JSON.parse(localStorage.getItem(name) ?? "");
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press(CONTINUE_NOON);
+    localStorage.setItem(
+      name,
+      JSON.stringify({
+        ...copy,
+        lastTyped: "2026-11-08T12:11:00.000Z",
+        values: { ...copy.values, air_temp: "290" },
+      })
+    );
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(screen.queryByLabelText(AIR)).toBeNull();
+    expect(screen.getByText(CHANGED_ELSEWHERE)).toBeTruthy();
+
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("290");
+  });
+
+  it("does nothing on an answer that a newer question has overtaken", async () => {
+    await type();
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press("Remove what I typed");
+    signedIn("user-next");
+    await comeBack();
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(localStorage).toHaveLength(1);
+  });
+
+  it("does not keep a form again that another tab took, until somebody types", async () => {
+    await openEntryForm();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    expect(localStorage).toHaveLength(1);
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage"));
+    });
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(localStorage).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    expect(Object.values({ ...localStorage })[0]).toContain('"290"');
   });
 
   it("keeps the offered copy until the form that goes on with it is kept", async () => {

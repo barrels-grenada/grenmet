@@ -37,7 +37,8 @@ export function useWhoTypes(userId: string, on: boolean, refused: boolean) {
       .catch(() => undefined);
     let answer: Who = "unknown";
     if (id) answer = id === userId ? "own" : "other";
-    if (latest.current !== number) return answer;
+    // A newer question is out or answered: this answer may be out of date.
+    if (latest.current !== number) return "unknown";
     if (id) setWho(answer);
     else setWho((now) => (now === "other" ? now : "unknown"));
     setDoubt((now) => (now === "open" ? id !== userId : now));

@@ -113,11 +113,11 @@ type SaveOutcome =
 // in this time it says so and can be used again.
 const ANSWER_LIMIT_MS = 10_000;
 
-// An older hour can be missing from the 24 most recent observations. An answer that
-// cannot be read throws: "nobody" would let a save write over an entry.
 /** One offer as it was last typed in. */
 const offerKey = (offer: TypedEntry) => `${offer.id} ${offer.lastTyped}`;
 
+// An older hour can be missing from the 24 most recent observations. An answer that
+// cannot be read throws: "nobody" would let a save write over an entry.
 async function hourHolder(observedAt: string) {
   const result = await eregisterListRegisterObservations({
     query: {
@@ -1561,6 +1561,12 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         <p className="rounded-lg border px-4 py-3 text-sm" role="alert">
           That entry is no longer kept here: its {KEPT_HOURS} hours are over, or
           another tab continued, saved or removed it.
+        </p>
+      ) : null}
+      {typed.changed ? (
+        <p className="rounded-lg border px-4 py-3 text-sm" role="alert">
+          That entry was changed in another tab, so it was not opened. Read when
+          it was last changed, then press the button again.
         </p>
       ) : null}
       {typed.unanswered ? (

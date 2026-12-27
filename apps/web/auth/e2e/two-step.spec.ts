@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { accountPool, claimTotp, processEnv } from "../../../../tests/kit";
+import { ACCOUNT_HOME } from "./account-stub";
 import { agreeIfAsked } from "./agree";
 import { requireJourneyApi } from "./journey-guard";
 
@@ -9,7 +10,6 @@ import { requireJourneyApi } from "./journey-guard";
 // entry with `totpSecret`) or STAGING_E2E_TOTP_SECRET; without one it skips.
 
 const PASSWORD_SIGN_IN = "/?method=password";
-const ACCOUNT_HOME = "http://account.e2e.test/";
 const AUTHENTICATOR_CODE = /^authenticator code$/iu;
 const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
 

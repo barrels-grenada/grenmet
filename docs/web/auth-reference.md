@@ -21,7 +21,7 @@ This IS the auth app — it does not delegate to itself. It integrates directly 
 
 ```text
 src/app/
-  page.tsx                        ← "Sign in or create an account": email, Continue, Google; `?method=password` (or a reauth step) shows the password form. A signed-in visitor with no `returnTo` is sent to the account home (ADR-0057, #2272); with a `returnTo` they go there
+  page.tsx                        ← "Sign in or create an account": email, Continue, Google; `?method=password` (or a reauth step) shows the password form. A signed-in visitor with no `returnTo` is sent to the account home (ADR-0057, #2272) through the account app's own sign-in, which opens it for that account (`accountPageUrlFor()` in `src/lib/account-links.ts`); with a `returnTo` they go there
   agree/page.tsx                  ← the one "Agree" screen after a new Terms or Privacy Notice version (#3419); plain form post (works with scripts off), shown by `/` and `/continue` through `lib/terms-api.ts` `agreeDestination`; "Agree" and "Sign out instead" count for the account on the page; a failed lookup never blocks sign-in
   signup/page.tsx                 ← redirects to `/`, keeping `app` and `returnTo`
   forgot-password/page.tsx        ← keeps `returnTo` in a cookie (`lib/reset-return.ts`)

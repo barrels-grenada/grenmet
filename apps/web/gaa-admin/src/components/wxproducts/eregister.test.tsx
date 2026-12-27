@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
   access: vi.fn(),
+  change: null as object | null,
   correct: vi.fn(),
   create: vi.fn(),
   email: vi.fn(),
@@ -24,12 +25,22 @@ const mocks = vi.hoisted(() => ({
   settings: vi.fn(),
   putSending: vi.fn(),
   putSettings: vi.fn(),
+  user: { email: "obs@test", full_name: "Test Observer", id: "user-me" },
   validate: vi.fn(),
+  waits: vi.fn(),
+  whoIsSignedIn: vi.fn(),
 }));
 
+// Stands for the client that names the account of the page (tested in account-changed.test.tsx).
+vi.mock("@/lib/page-account-client", () => ({
+  useAccountChange: () => mocks.change,
+  useAccountClient: () => "page-client",
+  waitForAccount: mocks.waits,
+}));
 vi.mock("@barrelsgd/api-client", () => ({
   // eregister-send builds its background poll client at import time.
   createClient: () => ({ interceptors: { request: { use: vi.fn() } } }),
+  authGetUserMe: mocks.whoIsSignedIn,
   eregisterListRegisterObservations: mocks.list,
   eregisterCreateRegisterObservation: mocks.create,
   eregisterValidateSynopObservation: mocks.validate,
@@ -47,13 +58,10 @@ vi.mock("@barrelsgd/api-client", () => ({
   useAuthGetEffectiveAccess: () => mocks.access(),
 }));
 vi.mock("@barrelsgd/auth", () => ({
-  useSessionUser: () => ({
-    full_name: "Test Observer",
-    email: "obs@test",
-    id: "user-me",
-  }),
+  useSessionUser: () => mocks.user,
 }));
 
+import { OLD_REGISTER_PAGE } from "@/lib/page-account";
 import { ERegister } from "./eregister";
 
 const UNAVAILABLE_NOTE = /The eRegister service is unavailable/u;
@@ -72,7 +80,17 @@ const QUEUED = {
   target: "wis2",
 };
 
+const ME = mocks.user;
+/** What the web server says when the page asks who is signed in. */
+const signedIn = (id: string) =>
+  mocks.whoIsSignedIn.mockResolvedValue({ data: { id } });
+
 beforeEach(() => {
+  mocks.user = ME;
+  mocks.change = null;
+  mocks.whoIsSignedIn.mockReset();
+  signedIn(ME.id);
+  localStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-08T12:10:00Z"));
   mocks.list.mockReset();
@@ -93,11 +111,20 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  // Whatever a test did: no write may go out without the account of the page.
+  const { accept, correct, create, email, publish } = mocks;
+  const { putSending, putSettings, validate } = mocks;
+  const writes = [accept, correct, create, email, publish, validate];
+  for (const write of [...writes, putSending, putSettings]) {
+    for (const [options] of write.mock.calls) {
+      expect(options.client).toBe("page-client");
+    }
+  }
 });
 
 it("shows loading placeholders and no sample rows while the read is pending", () => {
   mocks.list.mockReturnValue(new Promise(() => undefined));
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   expect(screen.getByText("Loading…")).toBeTruthy();
   expect(screen.getByText("Loading SYNOP reports…")).toBeTruthy();
@@ -106,7 +133,7 @@ it("shows loading placeholders and no sample rows while the read is pending", ()
 
 it("shows an error state, never sample observations, when the register is unavailable", async () => {
   mocks.list.mockResolvedValue({ data: undefined, error: { detail: "down" } });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   await waitFor(() => expect(screen.getByText(UNAVAILABLE_NOTE)).toBeTruthy());
   expect(screen.getByText("Unavailable")).toBeTruthy();
@@ -131,7 +158,7 @@ it("keeps the register and aviation reports gated when the SYNOP read is refused
           }
     )
   );
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   await waitFor(() => expect(screen.getByText(NO_ACCESS_NOTE)).toBeTruthy());
   expect(screen.getByText("No register access")).toBeTruthy();
@@ -150,7 +177,7 @@ it("says no observations are saved when the live read is empty", async () => {
     data: { observations: [] },
     error: undefined,
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   await waitFor(() =>
     expect(screen.getByText("No saved observations yet")).toBeTruthy()
@@ -198,7 +225,7 @@ it.each([
         },
       });
     });
-    render(<ERegister />);
+    render(<ERegister keepsTyped />);
 
     const synopPanel = screen.getByRole("tabpanel", { name: "SYNOP" });
     expect(await within(synopPanel).findByText(synop.raw_tac)).toBeTruthy();
@@ -225,7 +252,7 @@ it("names the missing pressure amounts for a station without them", async () => 
       total_correction_hpa: 0,
     },
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   await waitFor(() =>
     expect(screen.getByTestId("pending-settings-note").textContent).toContain(
@@ -249,7 +276,7 @@ it("shows no pending note for 78958, whose amounts are all set", async () => {
       total_correction_hpa: 0,
     },
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   await waitFor(() => expect(mocks.settings).toHaveBeenCalled());
   await waitFor(() =>
@@ -274,7 +301,7 @@ it("warns when the station's sending switch is off (#4263)", async () => {
       total_correction_hpa: 0,
     },
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   const banner = await screen.findByTestId("sends-off-banner");
   expect(banner.getAttribute("role")).toBe("alert");
@@ -298,7 +325,7 @@ it.each([
       },
     });
     setUp();
-    render(<ERegister />);
+    render(<ERegister keepsTyped />);
 
     const banner = await screen.findByTestId("sends-unknown-banner");
     expect(banner.getAttribute("role")).toBe("alert");
@@ -312,7 +339,7 @@ it.each([
 it("says the switch is not known when the saved observations fail too (#3041)", async () => {
   mocks.list.mockRejectedValue(new Error("offline"));
   mocks.settings.mockRejectedValue(new Error("offline"));
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   expect(await screen.findByTestId("sends-unknown-banner")).toBeTruthy();
 });
@@ -350,7 +377,7 @@ it.each([
         data: { ...SWITCH_SETTINGS, sends_enabled: false },
       });
     setUp();
-    render(<ERegister />);
+    render(<ERegister keepsTyped />);
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Turn sending off" })
@@ -376,7 +403,7 @@ it("shows the sending switch only to an account with the sending key", async () 
       permission_keys: ["eregister.observe", "eregister.stations.manage"],
     },
   });
-  const { unmount } = render(<ERegister />);
+  const { unmount } = render(<ERegister keepsTyped />);
   await waitFor(() =>
     expect(screen.getByText("No saved observations yet")).toBeTruthy()
   );
@@ -389,7 +416,7 @@ it("shows the sending switch only to an account with the sending key", async () 
       permission_keys: ["eregister.observe", "eregister.stations.sending"],
     },
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
   expect(await screen.findByTestId("sending-state")).toBeTruthy();
 });
 
@@ -404,7 +431,7 @@ it("turns sending off through the generated client after the confirm dialog", as
   mocks.putSending.mockResolvedValue({
     data: { sends_enabled: false, station_id: "78958", pending: [] },
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   const turnOff = await screen.findByRole<HTMLButtonElement>("button", {
     name: "Turn sending off",
@@ -418,6 +445,7 @@ it("turns sending off through the generated client after the confirm dialog", as
   await waitFor(() =>
     expect(mocks.putSending).toHaveBeenCalledWith({
       body: { enabled: false },
+      client: "page-client",
       path: { station_id: "78958" },
       throwOnError: false,
     })
@@ -441,7 +469,7 @@ it("shows no sending warning while the switch is on", async () => {
       total_correction_hpa: 0,
     },
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
 
   await waitFor(() => expect(mocks.settings).toHaveBeenCalled());
   await waitFor(() =>
@@ -460,7 +488,7 @@ const entryBoxes = () =>
 async function openNewObservation() {
   mocks.list.mockResolvedValue({ data: { observations: [] } });
   mocks.validate.mockResolvedValue({ data: { issues: [], valid: true } });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
   await screen.findByText("No saved observations yet");
   await userEvent.click(
     screen.getByRole("button", { name: "New observation" })
@@ -555,7 +583,7 @@ it("sends the observation time with the check and drops the checked METAR when a
       expected_metar: "METAR TGPY 301200Z 07015KT 9999 NSC 28/21 Q1013=",
     },
   });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
   fireEvent.click(screen.getByRole("button", { name: "New observation" }));
   fireEvent.click(
     await screen.findByRole("button", { name: "Validate observation" })
@@ -599,7 +627,7 @@ const SAVED_AS_DRAFT = /Not approved\. It is saved as a draft/u;
 
 async function openEntryForm(held: object[] = []) {
   mocks.list.mockResolvedValue({ data: { observations: held } });
-  render(<ERegister />);
+  render(<ERegister keepsTyped />);
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "New observation" })).toBeTruthy()
   );
@@ -1778,7 +1806,7 @@ describe("a new observation", () => {
 
   it("takes the hour when it is pressed, not when the page was opened", async () => {
     mocks.list.mockResolvedValue({ data: { observations: [] } });
-    render(<ERegister />);
+    render(<ERegister keepsTyped />);
     await screen.findByText("No saved observations yet");
 
     vi.setSystemTime(new Date("2026-11-08T13:05:00Z"));
@@ -2034,6 +2062,16 @@ describe("a new observation", () => {
         expect(screen.queryByText(NOT_CHECKED)).toBeNull();
       }
     );
+
+    it("lists what a page from before an update has to do", async () => {
+      await keyAir();
+      mocks.validate.mockResolvedValue({ data: OLD_REGISTER_PAGE });
+      press("Save draft");
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "This page: it is older than the last update"
+      );
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
 
     it("no longer says so after a check that could run", async () => {
       await keyAir();
@@ -3105,5 +3143,987 @@ it("writes back an amount with two decimals as stored", async () => {
     qnh_offset_hpa: 0.2,
     sea_level_offset_hpa: 1,
     total_correction_hpa: 0,
+  });
+});
+
+const NOT_DONE = /^Not /u;
+/** The answer of the web server when another account is signed in by now. */
+const OTHER_ACCOUNT = {
+  error: { code: "account_changed", detail: "Not saved" },
+  response: { status: 412 },
+};
+
+it.each(["Save draft", "Save and approve"])(
+  "%s writes nothing and keeps what was typed when somebody else is signed in",
+  async (name) => {
+    await openEntryForm();
+    editAirTemperature();
+    const typed = entryBoxes().map((box) => box.value);
+    mocks.validate.mockResolvedValue(OTHER_ACCOUNT);
+
+    clickButton(name);
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toMatch(NOT_DONE)
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.correct).not.toHaveBeenCalled();
+    expect(mocks.accept).not.toHaveBeenCalled();
+    expect(entryBoxes().map((box) => box.value)).toEqual(typed);
+
+    // The person of the page signs in again elsewhere: the same button works.
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockResolvedValue({ data: ACCEPTED });
+    clickButton(name);
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+  }
+);
+
+it("corrects nothing when somebody else signs in between the look and the save", async () => {
+  await openEntryForm();
+  editAirTemperature();
+  checked([]);
+  mocks.create.mockResolvedValue(OTHER_ACCOUNT);
+
+  clickButton("Save draft");
+
+  await screen.findByText("Draft could not be saved.", { exact: false });
+  expect(mocks.correct).not.toHaveBeenCalled();
+});
+
+it("says that the draft is saved and not approved when somebody else signs in between the two", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue(OTHER_ACCOUNT);
+  await openEntryForm();
+
+  approve();
+
+  await screen.findByText(
+    "Saved as a draft, but not approved: another person",
+    {
+      exact: false,
+    }
+  );
+});
+
+it("gives the next account a form of its own", async () => {
+  checked([]);
+  registerHolds();
+  const page = render(<ERegister keepsTyped={false} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "New observation" })
+  );
+  editAirTemperature();
+  const me = mocks.user;
+  mocks.user = { email: "ben@test", full_name: "Ben Baptiste", id: "user-ben" };
+  try {
+    page.rerender(<ERegister keepsTyped={false} />);
+    await screen.findByRole("button", { name: "New observation" });
+    expect(screen.queryByText("is not saved", { exact: false })).toBeNull();
+  } finally {
+    mocks.user = me;
+  }
+});
+
+const TYPED_OFFER =
+  /You typed the observation of 2026-11-08 12:00 UTC on this computer.*last changed at 2026-11-08 12:10 UTC/u;
+const DID_YOU = /Did you type it/u;
+const ELSEWHERE = /Another account is signed in now/u;
+const WHO_TYPED = /cannot tell who typed all of this/u;
+const NO_LONGER_KEPT = /That entry is no longer kept here/u;
+const CHANGED_ELSEWHERE = /That entry was changed in another tab/u;
+const CANNOT_BE_SHOWN = /cannot be shown now/u;
+const NOTHING_WAS_DONE = /Nothing was done: we could not check/u;
+const CONTINUE_NOON = "Continue 12:00 UTC";
+const KEPT_HERE =
+  /is kept in this browser for Test Observer, who opened this page/u;
+const NOT_KEPT_HERE = /This computer cannot keep what you type/u;
+
+const HELD_WITH_OTHERS =
+  "The register already has an approved entry for this hour. Compare it with yours before you continue.";
+const REJECTED_FOR_HOUR =
+  "An entry for this hour was rejected. Ask why before you continue: it may be this one.";
+
+describe("what was typed and not saved", () => {
+  beforeEach(() => {
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Somebody comes back to the tab, and the page has its answer. */
+  async function comeBack() {
+    fireEvent.focus(window);
+    await act(async () => undefined);
+  }
+
+  /** The page asks who is signed in before it does what an offer says. */
+  async function pressOffer(name: string) {
+    press(name);
+    await act(async () => undefined);
+  }
+
+  async function type(value = "284") {
+    await openEntryForm();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value } });
+  }
+
+  /** A closed tab or a reload: nothing of the page is left but the browser's storage. */
+  async function openAgain(
+    at = "2026-11-08T12:40:00Z",
+    observations: object[] = []
+  ) {
+    cleanup();
+    vi.setSystemTime(new Date(at));
+    mocks.list.mockResolvedValue({ data: { observations } });
+    render(<ERegister keepsTyped />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+  }
+
+  it("comes back after a reload with its hour and the time it was typed, and saves nothing by itself", async () => {
+    await type();
+    expect(screen.getByText(KEPT_HERE)).toBeTruthy();
+    await openAgain("2026-11-08T13:20:00Z");
+
+    expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+    expect(boxValue(HOUR_BOX)).toBe("0812");
+    expect(screen.queryByText(ANY_OTHER_HOUR)).toBeNull();
+    for (const call of [mocks.validate, mocks.create, mocks.accept]) {
+      expect(call).not.toHaveBeenCalled();
+    }
+
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(mocks.create.mock.calls[0]?.[0].body).toMatchObject({
+      body: { air_temp: "284" },
+      observed_at: "2026-11-08T12:00:00.000Z",
+    });
+    await openAgain();
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+  });
+
+  it("keeps the time it was typed when it is only opened again", async () => {
+    await type();
+    await openAgain("2026-11-08T20:00:00Z");
+    await pressOffer(CONTINUE_NOON);
+    await openAgain("2026-11-09T12:09:00Z");
+    expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+    await openAgain("2026-11-09T12:11:00Z");
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("keeps the month of the day that was typed over the end of a month", async () => {
+    vi.setSystemTime(new Date("2026-11-30T23:58:00Z"));
+    await type();
+    await openAgain("2026-12-01T00:30:00Z");
+    await pressOffer("Continue 23:00 UTC");
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(mocks.create.mock.calls[0]?.[0].body.observed_at).toBe(
+      "2026-11-30T23:00:00.000Z"
+    );
+  });
+
+  it("waits for its own account when a save was refused because somebody else is signed in", async () => {
+    await type();
+    mocks.validate.mockResolvedValue(OTHER_ACCOUNT);
+    press("Save draft");
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toMatch(NOT_DONE)
+    );
+    expect(screen.getByText(KEPT_HERE)).toBeTruthy();
+
+    mocks.user = { ...ME, id: "user-next" };
+    await openAgain();
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+
+    mocks.user = ME;
+    checked([]);
+    await openAgain();
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("asks who typed it when the page had no answer who was signed in", async () => {
+    await openEntryForm();
+    mocks.whoIsSignedIn.mockRejectedValue(new Error("network"));
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    signedIn(ME.id);
+    await comeBack();
+    await openAgain();
+    expect(screen.queryByText(TYPED_OFFER)).toBeNull();
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+
+    await pressOffer("I typed it, continue 12:00 UTC");
+    expect(boxValue(AIR)).toBe("284");
+    await openAgain();
+    expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+  });
+
+  it("lets an entry that somebody else typed be removed", async () => {
+    await openEntryForm();
+    mocks.whoIsSignedIn.mockRejectedValue(new Error("network"));
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    await openAgain();
+    // Without an answer it could be anybody who presses.
+    await pressOffer("Remove it");
+    expect(screen.getByText(NOTHING_WAS_DONE)).toBeTruthy();
+    expect(localStorage).toHaveLength(1);
+
+    signedIn(ME.id);
+    await pressOffer("Remove it");
+    expect(screen.queryByText(NOTHING_WAS_DONE)).toBeNull();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it.each([
+    ["Continue", CONTINUE_NOON],
+    ["Remove", "Remove what I typed"],
+  ])(
+    "opens and removes nothing for another person who came without a sign: %s",
+    async (_, button) => {
+      await type();
+      await openAgain();
+      signedIn("user-next");
+      await pressOffer(button);
+      expect(screen.queryByLabelText(AIR)).toBeNull();
+      expect(screen.queryByRole("button", { name: button })).toBeNull();
+      expect(localStorage).toHaveLength(1);
+      expect(JSON.stringify({ ...localStorage })).toContain("284");
+    }
+  );
+
+  it("does not put an offer over a form that was started while it asked", async () => {
+    await type();
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press(CONTINUE_NOON);
+    expect(isDisabled(CONTINUE_NOON)).toBe(true);
+    press("New observation");
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(boxValue(AIR)).toBe("");
+    expect(localStorage).toHaveLength(1);
+  });
+
+  it("keeps nothing of what another person types in the page, also when it is never saved", async () => {
+    await openEntryForm();
+    signedIn("user-next");
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    expect(screen.getByText(ELSEWHERE)).toBeTruthy();
+    expect(mocks.waits).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByText(KEPT_HERE)).toBeNull();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("leaves the copy of its own person as it was when another one types over it", async () => {
+    await type();
+    signedIn("user-next");
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "310" } });
+    press("Observation archive");
+    press("Remove it and start empty");
+    signedIn(ME.id);
+    await openAgain();
+    expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+  });
+
+  it("leaves the offered copy of its own person when another one empties a form that could not be kept", async () => {
+    await type();
+    const before = { ...localStorage };
+    await openAgain();
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("full");
+      });
+    await pressOffer(CONTINUE_NOON);
+    signedIn("user-next");
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "310" } });
+    press("Observation archive");
+    press("Remove it and start empty");
+    full.mockRestore();
+    expect({ ...localStorage }).toEqual(before);
+  });
+
+  it("asks who typed it when its own person comes back to a form that another one changed", async () => {
+    await type();
+    signedIn("user-next");
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "310" } });
+    signedIn(ME.id);
+    await comeBack();
+    expect(screen.getByText(WHO_TYPED)).toBeTruthy();
+    expect(screen.queryByText(ELSEWHERE)).toBeNull();
+    await openAgain();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+    // What its own person typed before is still there, beside it.
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+  });
+
+  it("keeps the copy when another person empties the form", async () => {
+    await type();
+    signedIn("user-next");
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "" } });
+    signedIn(ME.id);
+    await comeBack();
+    await openAgain();
+    expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+  });
+
+  const NO_ANSWER = [
+    ["is missing", () => Promise.reject(new Error("network"))],
+    ["is slow", () => new Promise(() => undefined)],
+  ] as const;
+
+  it.each(NO_ANSWER)(
+    "keeps the copy of before beside what is typed while the answer %s",
+    async (_, answer) => {
+      await type();
+      mocks.whoIsSignedIn.mockImplementation(answer);
+      await comeBack();
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "310" },
+      });
+      signedIn(ME.id);
+      await openAgain();
+      expect(screen.getByText(DID_YOU)).toBeTruthy();
+      expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+      await pressOffer(CONTINUE_NOON);
+      expect(boxValue(AIR)).toBe("284");
+    }
+  );
+
+  it.each(NO_ANSWER)(
+    "keeps the copy of before when the form is emptied while the answer %s",
+    async (_, answer) => {
+      await type();
+      mocks.whoIsSignedIn.mockImplementation(answer);
+      await comeBack();
+      press("Observation archive");
+      press("Remove it and start empty");
+      signedIn(ME.id);
+      await openAgain();
+      expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+      await pressOffer(CONTINUE_NOON);
+      mocks.whoIsSignedIn.mockImplementation(answer);
+      await comeBack();
+      fireEvent.change(screen.getByLabelText(AIR), { target: { value: "" } });
+      signedIn(ME.id);
+      await openAgain();
+      expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
+    }
+  );
+
+  it.each(NO_ANSWER)(
+    "keeps what its person typed after an earlier doubt, while a later answer %s",
+    async (_, answer) => {
+      await openEntryForm();
+      const change = (value: string) =>
+        fireEvent.change(screen.getByLabelText(AIR), { target: { value } });
+      mocks.whoIsSignedIn.mockRejectedValueOnce(new Error("network"));
+      await comeBack();
+      change("2");
+      await comeBack();
+      change("284");
+
+      mocks.whoIsSignedIn.mockImplementation(answer);
+      await comeBack();
+      change("310");
+      change("");
+      press("Observation archive");
+      signedIn(ME.id);
+      await openAgain();
+      await pressOffer("I typed it, continue 12:00 UTC");
+      expect(boxValue(AIR)).toBe("284");
+    }
+  );
+
+  it("keeps what its person typed when another one leaves the form", async () => {
+    await openEntryForm();
+    mocks.whoIsSignedIn.mockRejectedValueOnce(new Error("network"));
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    signedIn("user-next");
+    await comeBack();
+    press("Observation archive");
+    press("Remove it and start empty");
+    signedIn(ME.id);
+    await openAgain();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+  });
+
+  it("goes on offering the first copy when later ones add to it, and another hour after a save", async () => {
+    await openEntryForm();
+    mocks.whoIsSignedIn.mockRejectedValue(new Error("network"));
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+      target: { value: "0811" },
+    });
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    signedIn(ME.id);
+    await openAgain();
+    await pressOffer("I typed it, continue 12:00 UTC");
+    expect(boxValue(AIR)).toBe("284");
+  });
+
+  it("does not collect a copy for each time somebody comes back", async () => {
+    await openEntryForm();
+    mocks.whoIsSignedIn.mockRejectedValue(new Error("network"));
+    const boxes = screen.getAllByRole<HTMLInputElement>("textbox");
+    for (const box of boxes.slice(4, 9)) {
+      await comeBack();
+      fireEvent.change(box, { target: { value: "1" } });
+    }
+    expect(localStorage.length).toBeLessThanOrEqual(3);
+  });
+
+  it("has one copy again when the answer or the register settles it", async () => {
+    await type();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    expect(localStorage).toHaveLength(2);
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(localStorage).toHaveLength(1);
+
+    mocks.whoIsSignedIn.mockRejectedValue(new Error("network"));
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "291" } });
+    expect(localStorage).toHaveLength(2);
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("does not take the word of somebody whose account it does not know", async () => {
+    await openEntryForm();
+    mocks.whoIsSignedIn.mockRejectedValue(new Error("network"));
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    await openAgain();
+    await pressOffer("I typed it, continue 12:00 UTC");
+    expect(screen.getByText(NOTHING_WAS_DONE)).toBeTruthy();
+    expect(screen.queryByLabelText(AIR)).toBeNull();
+    signedIn(ME.id);
+    await openAgain();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+  });
+
+  it("does not count a later answer for what was typed before it", async () => {
+    await openEntryForm();
+    mocks.whoIsSignedIn.mockReturnValue(new Promise(() => undefined));
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    signedIn(ME.id);
+    await comeBack();
+    await openAgain();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+  });
+
+  it("asks who typed it when only the refusal tells that somebody else is signed in", async () => {
+    mocks.list.mockResolvedValue({ data: { observations: [] } });
+    const page = render(<ERegister keepsTyped />);
+    await screen.findByText("No saved observations yet");
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    signedIn("user-next");
+    mocks.change = {};
+    await act(async () => page.rerender(<ERegister keepsTyped />));
+    expect(screen.getByText(ELSEWHERE)).toBeTruthy();
+    signedIn(ME.id);
+    mocks.change = null;
+    await openAgain();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+  });
+
+  it("counts what is typed while it asks by the answer", async () => {
+    await openEntryForm();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    const mine = () => JSON.parse(Object.values({ ...localStorage })[0]).mine;
+    expect(mine()).toBe(false);
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(mine()).toBe(true);
+  });
+
+  it("keeps the readings when only the answer who typed them cannot be written", async () => {
+    await openEntryForm();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    const before = { ...localStorage };
+    expect(Object.values(before)[0]).toContain('"284"');
+    // The archive has no place to say that the computer cannot keep it.
+    press("Observation archive");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect({ ...localStorage }).toEqual(before);
+    await openAgain();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+  });
+
+  it("keeps no copy that calls them this person's own once that is doubtful", async () => {
+    mocks.list.mockResolvedValue({ data: { observations: [] } });
+    const page = render(<ERegister keepsTyped />);
+    await screen.findByText("No saved observations yet");
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    expect(Object.values({ ...localStorage })[0]).toContain('"mine":true');
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    mocks.change = {};
+    await act(async () => page.rerender(<ERegister keepsTyped />));
+    expect(localStorage).toHaveLength(0);
+    expect(screen.getByText(NOT_KEPT_HERE)).toBeTruthy();
+  });
+
+  it("does not say that it is kept once another tab removed the copy", async () => {
+    await type();
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage"));
+    });
+    expect(screen.queryByText(KEPT_HERE)).toBeNull();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    expect(screen.getByText(KEPT_HERE)).toBeTruthy();
+  });
+
+  it("is never shown to another account, and is still there for its own", async () => {
+    await type();
+    mocks.user = { ...ME, id: "user-next" };
+    await openAgain();
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+    press("New observation");
+    expect(boxValue(AIR)).toBe("");
+    mocks.user = ME;
+    await openAgain();
+    expect(screen.getByRole("button", { name: CONTINUE_NOON })).toBeTruthy();
+  });
+
+  it("stays when the save does not reach the register", async () => {
+    await type();
+    mocks.create.mockRejectedValue(new Error("network"));
+    press("Save draft");
+    await screen.findByText(NOT_STORED);
+    await openAgain();
+    expect(screen.getByRole("button", { name: CONTINUE_NOON })).toBeTruthy();
+  });
+
+  it("asks before it replaces an hour that was approved meanwhile", async () => {
+    await type();
+    await openAgain();
+    registerHolds({ ...ACCEPTED, actor_id: "user-next", body: { a: "1" } });
+    await pressOffer(CONTINUE_NOON);
+    approve();
+    expect(await screen.findByText(THEIRS_APPROVED)).toBeTruthy();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("goes when the save had reached the register after all, and does not come back after a correction", async () => {
+    await type();
+    mocks.create.mockRejectedValue(new Error("network"));
+    press("Save draft");
+    await screen.findByText(NOT_STORED);
+    const body = mocks.create.mock.calls[0]?.[0].body.body;
+    await openAgain(undefined, [{ ...SAVED, body }]);
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+    await waitFor(() => expect(localStorage).toHaveLength(0));
+
+    await openAgain(undefined, [{ ...ACCEPTED, body: { air_temp: "291" } }]);
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+  });
+
+  it.each([
+    [
+      "the register holds other values by now",
+      (body: object) => ({
+        data: {
+          observations: [{ ...SAVED, body: { ...body, air_temp: "291" } }],
+        },
+      }),
+    ],
+    [
+      "the register does not answer",
+      () => ({ data: undefined, error: { detail: "off" } }),
+    ],
+  ])("leaves the copy when the list has its values but %s", async (_, now) => {
+    await type();
+    const body = {
+      ...JSON.parse(Object.values({ ...localStorage })[0] ?? "").values,
+    };
+    cleanup();
+    mocks.list.mockImplementation(async ({ query }) =>
+      query.observed_at
+        ? now(body)
+        : { data: { observations: [{ ...SAVED, body }] } }
+    );
+    render(<ERegister keepsTyped />);
+    await waitFor(() =>
+      expect(
+        mocks.list.mock.calls.some(([{ query }]) => query.observed_at)
+      ).toBe(true)
+    );
+    await act(async () => undefined);
+    expect(localStorage).toHaveLength(1);
+  });
+
+  it("offers the copy when the register holds other values than its list", async () => {
+    await type();
+    const body = {
+      ...JSON.parse(Object.values({ ...localStorage })[0] ?? "").values,
+    };
+    cleanup();
+    mocks.list.mockImplementation(async ({ query }) => ({
+      data: {
+        observations: [
+          {
+            ...SAVED,
+            body: query.observed_at ? { ...body, air_temp: "291" } : body,
+          },
+        ],
+      },
+    }));
+    render(<ERegister keepsTyped />);
+    // Until the list is read the offer is there anyway.
+    await waitFor(() =>
+      expect(
+        mocks.list.mock.calls.some(([{ query }]) => query.observed_at)
+      ).toBe(true)
+    );
+    await screen.findByRole("button", { name: CONTINUE_NOON });
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+  });
+
+  it("goes on offering a copy that another tab changed while the register was asked", async () => {
+    await type();
+    const [name = ""] = Object.keys(localStorage);
+    const copy = JSON.parse(localStorage.getItem(name) ?? "");
+    const held = {
+      data: { observations: [{ ...SAVED, body: { ...copy.values } }] },
+    };
+    cleanup();
+    let answer: (value: object) => void = () => undefined;
+    mocks.list.mockImplementation(({ query }) =>
+      query.observed_at
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(held)
+    );
+    render(<ERegister keepsTyped />);
+    await waitFor(() =>
+      expect(
+        mocks.list.mock.calls.some(([{ query }]) => query.observed_at)
+      ).toBe(true)
+    );
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+
+    localStorage.setItem(
+      name,
+      JSON.stringify({
+        ...copy,
+        lastTyped: "2026-11-08T12:11:00.000Z",
+        values: { ...copy.values, air_temp: "290" },
+      })
+    );
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage"));
+    });
+    expect(screen.getByRole("button", { name: CONTINUE_NOON })).toBeTruthy();
+    await act(async () => answer(held));
+
+    expect(screen.getByRole("button", { name: CONTINUE_NOON })).toBeTruthy();
+    expect(localStorage).toHaveLength(1);
+  });
+
+  it("says that an entry for the hour was rejected", async () => {
+    await type();
+    await openAgain(undefined, [{ ...SAVED, state: "rejected" }]);
+    expect(screen.getByRole("button", { name: CONTINUE_NOON })).toBeTruthy();
+    expect(screen.getByText(REJECTED_FOR_HOUR)).toBeTruthy();
+  });
+
+  it("says that the register has another entry for the hour", async () => {
+    await type();
+    await openAgain(undefined, [{ ...ACCEPTED, body: { air_temp: "291" } }]);
+    expect(screen.getByRole("button", { name: CONTINUE_NOON })).toBeTruthy();
+    expect(screen.getByText(HELD_WITH_OTHERS)).toBeTruthy();
+  });
+
+  it("leaves a tab that still has it open a copy of its own", async () => {
+    await type();
+    const [name = ""] = Object.keys(localStorage);
+    const first = localStorage.getItem(name) ?? "";
+    await openAgain();
+    await pressOffer(CONTINUE_NOON);
+    // The other tab goes on typing under the name it had.
+    localStorage.setItem(name, first.replace('"284"', '"290"'));
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    await waitFor(() => expect(Object.keys(localStorage)).toEqual([name]));
+  });
+
+  it("passes nothing to another account that comes without a new page", async () => {
+    await openEntryForm();
+    cleanup();
+    mocks.list.mockResolvedValue({ data: { observations: [] } });
+    const page = render(<ERegister keepsTyped />);
+    await screen.findByText("No saved observations yet");
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    mocks.user = { ...ME, id: "user-next" };
+    page.rerender(<ERegister keepsTyped />);
+    await screen.findByText("No saved observations yet");
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+    expect(
+      Object.keys(localStorage).filter((key) => key.includes("user-next"))
+    ).toEqual([]);
+  });
+
+  it("goes when the observer removes it, from the offer or from the form", async () => {
+    await type();
+    await openAgain();
+    await pressOffer("Remove what I typed");
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+    expect(localStorage).toHaveLength(0);
+
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    press("Observation archive");
+    press("Remove it and start empty");
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("does not open an entry that another tab saved meanwhile", async () => {
+    await type();
+    await openAgain();
+    localStorage.clear();
+    await pressOffer(CONTINUE_NOON);
+    expect(screen.getByText(NO_LONGER_KEPT)).toBeTruthy();
+    expect(screen.queryByLabelText(AIR)).toBeNull();
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+  });
+
+  it("removes nothing that another tab typed while it was asked who is signed in", async () => {
+    await type();
+    const [name = ""] = Object.keys(localStorage);
+    const copy = JSON.parse(localStorage.getItem(name) ?? "");
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press("Remove what I typed");
+    localStorage.setItem(
+      name,
+      JSON.stringify({
+        ...copy,
+        lastTyped: "2026-11-08T12:11:00.000Z",
+        values: { ...copy.values, air_temp: "290" },
+      })
+    );
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(localStorage.getItem(name)).toContain('"290"');
+  });
+
+  it("does not open what another tab changed while it was asked who is signed in", async () => {
+    await type();
+    const [name = ""] = Object.keys(localStorage);
+    const copy = JSON.parse(localStorage.getItem(name) ?? "");
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press(CONTINUE_NOON);
+    localStorage.setItem(
+      name,
+      JSON.stringify({
+        ...copy,
+        lastTyped: "2026-11-08T12:11:00.000Z",
+        values: { ...copy.values, air_temp: "290" },
+      })
+    );
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(screen.queryByLabelText(AIR)).toBeNull();
+    expect(screen.getByText(CHANGED_ELSEWHERE)).toBeTruthy();
+
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("290");
+  });
+
+  it("does nothing on an answer that a newer question has overtaken", async () => {
+    await type();
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press("Remove what I typed");
+    signedIn("user-next");
+    await comeBack();
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(localStorage).toHaveLength(1);
+  });
+
+  it("does not keep it again when another tab took it while somebody else was signed in", async () => {
+    await type();
+    signedIn("user-next");
+    await comeBack();
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage"));
+    });
+    signedIn(ME.id);
+    await comeBack();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("does not keep a form again that another tab took, until somebody types", async () => {
+    await openEntryForm();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    expect(localStorage).toHaveLength(1);
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage"));
+    });
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(localStorage).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    expect(Object.values({ ...localStorage })[0]).toContain('"290"');
+  });
+
+  it("keeps the offered copy until the form that goes on with it is kept", async () => {
+    await type();
+    const before = { ...localStorage };
+    await openAgain();
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("full");
+      });
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+    expect(screen.getByText(NOT_KEPT_HERE)).toBeTruthy();
+    expect({ ...localStorage }).toEqual(before);
+
+    full.mockRestore();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    expect(localStorage).toHaveLength(1);
+    expect(Object.values({ ...localStorage })[0]).toContain('"290"');
+  });
+
+  it("passes over a damaged copy and removes it", async () => {
+    localStorage.setItem("eregister-typed:user-me:x", "{not json");
+    await openAgain();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("says so when the computer cannot keep it", async () => {
+    await type();
+    expect(localStorage).toHaveLength(1);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    // The older values would come back as if they were the last ones.
+    expect(localStorage).toHaveLength(0);
+    expect(screen.getByText(NOT_KEPT_HERE)).toBeTruthy();
+    expect(screen.queryByText(KEPT_HERE)).toBeNull();
+  });
+
+  it("keeps and offers nothing while the switch is off, but loses nothing either", async () => {
+    await type();
+    cleanup();
+    mocks.list.mockResolvedValue({ data: { observations: [] } });
+    mocks.whoIsSignedIn.mockClear();
+    render(<ERegister keepsTyped={false} />);
+    await screen.findByText("No saved observations yet");
+    expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+    expect(screen.getByText(CANNOT_BE_SHOWN)).toBeTruthy();
+    expect(mocks.whoIsSignedIn).not.toHaveBeenCalled();
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    expect(screen.queryByText(KEPT_HERE)).toBeNull();
+    expect(localStorage).toHaveLength(1);
+    await openAgain();
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+  });
+
+  it("keeps the copy when the switch goes off under an open form", async () => {
+    mocks.list.mockResolvedValue({ data: { observations: [] } });
+    const page = render(<ERegister keepsTyped />);
+    await screen.findByText("No saved observations yet");
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    page.rerender(<ERegister keepsTyped={false} />);
+    expect(localStorage).toHaveLength(1);
+    expect(screen.queryByText(KEPT_HERE)).toBeNull();
   });
 });

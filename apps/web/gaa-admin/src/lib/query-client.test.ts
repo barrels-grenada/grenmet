@@ -4,6 +4,10 @@ import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
+const page = vi.hoisted(() => ({ waits: false }));
+vi.mock("@/lib/page-account-client", () => ({
+  waitsForItsAccount: () => page.waits,
+}));
 vi.mock("sonner", () => ({ toast: { dismiss: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
@@ -36,6 +40,20 @@ it.each([
     })
   ).rejects.toBe(error);
   expect(signOut).toHaveBeenCalledTimes(shouldSignOut ? 1 : 0);
+});
+
+it("stays on a page that waits for its person to sign in again", async () => {
+  page.waits = true;
+  const error = { status: 401 };
+  await expect(
+    queryClient.fetchQuery({
+      queryKey: ["bell"],
+      queryFn: () => Promise.reject(error),
+      retry: false,
+    })
+  ).rejects.toBe(error);
+  page.waits = false;
+  expect(signOut).not.toHaveBeenCalled();
 });
 
 describe("a press without signal", () => {

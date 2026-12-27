@@ -20,6 +20,8 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
+import type { AccountClient } from "@/lib/page-account-client";
+import { useAccountClient } from "@/lib/page-account-client";
 import type { EregisterActionKey } from "./eregister-access";
 import { useEregisterCan } from "./eregister-access";
 import { BufrCheck } from "./eregister-bufr-override";
@@ -122,6 +124,7 @@ interface DecisionResult {
 }
 
 function decide(
+  client: AccountClient,
   action: QcAction,
   id: string,
   reason: string,
@@ -133,12 +136,14 @@ function decide(
   if (action === "review") {
     return eregisterReviewRegisterObservation({
       body: { note: text, outcome, updated_at: seenUpdatedAt },
+      client,
       path,
       throwOnError: false as const,
     });
   }
   const options = {
     body: { reason: text, updated_at: seenUpdatedAt },
+    client,
     path,
     throwOnError: false as const,
   };
@@ -168,6 +173,7 @@ function DecisionDialog({
   onRefused: (message: string, typed: TypedDecision) => void;
   typed: TypedDecision | null;
 }) {
+  const client = useAccountClient();
   const [reason, setReason] = useState(typed?.reason ?? "");
   const [outcome, setOutcome] = useState<ReviewOutcome>(
     typed?.outcome ?? "reviewed"
@@ -182,7 +188,14 @@ function DecisionDialog({
   const submit = () => {
     setPending(true);
     setError(null);
-    decide(action, observation.id, reason, outcome, observation.updated_at)
+    decide(
+      client,
+      action,
+      observation.id,
+      reason,
+      outcome,
+      observation.updated_at
+    )
       .then((result) => {
         if (result.error || !result.data) {
           const status = result.response?.status;

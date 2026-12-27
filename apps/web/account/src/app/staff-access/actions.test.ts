@@ -17,22 +17,39 @@ vi.mock("@/lib/session", () => ({ getSession }));
 
 import { requestStaffAccessAction } from "./actions";
 
+function form(account = "ann") {
+  const data = new FormData();
+  data.set("account", account);
+  return data;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  getSession.mockResolvedValue({ accessToken: "own-token" });
+  getSession.mockResolvedValue({
+    accessToken: "own-token",
+    userId: "ann",
+  });
 });
 
 describe("requestStaffAccessAction", () => {
   it("asks the API with the signed-in person's own token", async () => {
     requestStaffAccess.mockResolvedValue({});
-    await requestStaffAccessAction();
+    await requestStaffAccessAction(form());
     expect(requestStaffAccess).toHaveBeenCalledWith("own-token");
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it.each(["ben", ""])(
+    "asks nothing from a page of another account (%j)",
+    async (account) => {
+      await requestStaffAccessAction(form(account));
+      expect(requestStaffAccess).not.toHaveBeenCalled();
+    }
+  );
+
   it("sends a signed-out visitor to sign in without calling the API", async () => {
     getSession.mockResolvedValue(null);
-    await expect(requestStaffAccessAction()).rejects.toThrow(
+    await expect(requestStaffAccessAction(form())).rejects.toThrow(
       "REDIRECT:/signin?returnTo=%2Fprofile"
     );
     expect(requestStaffAccess).not.toHaveBeenCalled();
@@ -41,7 +58,7 @@ describe("requestStaffAccessAction", () => {
   it("reports a failed request and does not throw to the page", async () => {
     const error = new Error("down");
     requestStaffAccess.mockRejectedValue(error);
-    await requestStaffAccessAction();
+    await requestStaffAccessAction(form());
     expect(reportError).toHaveBeenCalledWith(error, "account-staff-access");
   });
 });

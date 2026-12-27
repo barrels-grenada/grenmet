@@ -269,7 +269,9 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   `playwright/.auth/` (gitignored). A project that needs a session lists
   `dependencies: ["setup"]` and its specs import `test` from the kit, which opens
   the page already signed in. No journey signs in through the page except the
-  dedicated sign-in and two-step specs.
+  dedicated sign-in and two-step specs. The API takes ten sign-ins a minute from
+  one address and CI runs the suites one after another, so a sign-in that gets
+  429 waits for the next minute (`wait-out-limit.ts`); do not raise the limit.
 - **One account per worker.** `accountPool(env)` reads `E2E_ACCOUNTS` (a JSON array
   of `{ email, password, totpSecret? }`), else the `STAGING_E2E_*` variables, else
   the seeded first superuser (only while `E2E_API_URL` is loopback; otherwise it throws). Worker `parallelIndex` gets entry `parallelIndex`; a
@@ -281,6 +283,9 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   account in the pool has a `totpSecret`.
 - **Unique data.** The `data` fixture (`createDataFactory`) makes names, emails and
   slugs that carry a run id, so reruns never collide.
+- **Passkeys.** `addVirtualAuthenticator` stands in for Face ID. It answers every
+  request at once, also the autofill offer a sign-in page makes as it loads: call
+  `answers(false)` first to test the passkey button on its own.
 
 The kit's pure helpers are unit-tested by `scripts/guardrails/e2e-kit.test.mjs`
 (`pnpm test:guardrails`). - **Emailed codes.** The `mailbox` fixture (`createMailbox`) reads the mail catcher's

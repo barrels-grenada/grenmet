@@ -35,7 +35,7 @@ const password = (page: Page) =>
 
 test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
   // Every test here sends the pool account's real password (or a wrong one): the
-  // journey stack check runs before any of them.
+  // journey stack check runs before any of them, and again before each send.
   test.beforeEach(async () => {
     await requireJourneyApi();
   });
@@ -68,6 +68,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
     await page.goto(PASSWORD_SIGN_IN);
     await page.getByLabel("Email address").fill(email);
     await password(page).fill(secret);
+    await requireJourneyApi();
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // A session now exists: auth sends the signed-in person to the account app
@@ -84,6 +85,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
     await page.goto(PASSWORD_SIGN_IN);
     await page.getByLabel("Email address").fill(email);
     await password(page).fill("wrong-password");
+    await requireJourneyApi();
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page.getByText(RE_WRONG_CREDENTIALS)).toBeVisible();
@@ -108,6 +110,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
     );
     await page.getByLabel("Email address").fill(email);
     await password(page).fill(secret);
+    await requireJourneyApi();
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // The exact address: the sign-in address carries the target as a

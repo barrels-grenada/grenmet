@@ -146,7 +146,7 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 
      ```bash
      live="$(mktemp)"
-     curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -o "$live" \
+     printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" | curl -fsS -H @- -o "$live" \
        "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/rulesets/phases/http_request_dynamic_redirect/entrypoint"
      python3 scripts/production/cloudflare-redirect-rules.py --live-file "$live"
      rule='select(.description == "Unbuilt and unknown hosts to the Barrels homepage") | .expression'
@@ -160,10 +160,16 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 
      Both counts must be above zero; a zero means the rule was not found, so stop.
 
-     The diff must print only `> hr.barrels.gd` and `> ops.barrels.gd`. A line that starts with `<` is a
-     live host that the tag does not have, and `--apply` would send its visitors to the homepage.
-     `v1.29.0` and older tags do not have `games.barrels.gd`, which was added by hand on
-     27 Dec 2026: use a later tag that has it, and any other host added by hand since.
+     The diff must print `> hr.barrels.gd` and `> ops.barrels.gd`. Any other line that starts with `>`
+     is a host that `--apply` would open too. Accept it only when that host is already set up: its
+     Cloudflare project or Worker exists, its domain is attached and active, and a staging host asks
+     for the Cloudflare Access sign-in when you are signed out. A production host also needs its own
+     approved go-live. If one is not set up, stop. A line that
+     starts with `<` is a live host that the tag does not have, and `--apply` would send its
+     visitors to the homepage.
+     `v1.29.0` and older tags do not have `games.barrels.gd` or `bishop.staging.barrels.gd`, which
+     were added by hand on 27 Dec 2026: use a later tag that has both, and any other host added by
+     hand since.
 1. **R2 buckets, before the release.** `pnpm --dir apps/web/hr exec wrangler r2 bucket create hr-web-opennext-cache`
    and `pnpm --dir apps/web/ops exec wrangler r2 bucket create ops-web-opennext-cache`
    ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
@@ -203,8 +209,9 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
    (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
 6. **Apply the redirect rule from the release tag** (the go-live moment): check out the tag,
-   export the live rules again and repeat the host comparison of step 0. Only if it adds just the
-   two hosts: `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`; then
+   export the live rules again and repeat the host comparison of step 0. Only if it removes
+   no host, and every host that it adds is set up as step 0 says:
+   `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`; then
    `python3 scripts/production/cloudflare-drift-check.py` exits 0.
 7. **Verify** (`wrangler tail` open on both Workers):
    - `curl -s https://hr.barrels.gd/api/health` gives `{"service":"web-hr","status":"ok"}`,

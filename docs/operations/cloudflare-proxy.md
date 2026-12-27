@@ -600,9 +600,9 @@ order below.
     and not http.host in {…})
    ```
 
-   `{…}` is the host allowlist. The live rule has 59 hosts since 27 Dec 2026 (`games` added on
-   production). The repository lists 61: it also holds `hr` and `ops` on production, which join the
-   live rule at their go-live. Both are in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
+   `{…}` is the host allowlist. The repository lists 62 hosts (27 Dec 2026, with `games` on
+   production and `bishop` on staging). The live rule admits 60 of them: `hr` and `ops` on production
+   join it at their go-live. Both are in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
    Action: static redirect, **302**, to `https://barrels.gd/`, query string not
    preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
    lists `status.barrels.gd` or `status.staging.barrels.gd` (#3054).

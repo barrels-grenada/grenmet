@@ -280,30 +280,6 @@
       "host": "wis2box",
       "reason": "Weather systems checked by scripts/monitoring/weather_health.py on their own machine.",
       "until": null
-    },
-    {
-      "environment": "staging",
-      "host": "barrels",
-      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
-      "until": "2027-01-31"
-    },
-    {
-      "environment": "staging",
-      "host": "commit",
-      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
-      "until": "2027-01-31"
-    },
-    {
-      "environment": "staging",
-      "host": "elections",
-      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
-      "until": "2027-01-31"
-    },
-    {
-      "environment": "staging",
-      "host": "scan",
-      "reason": "Open on staging, but its staging address is not in the service catalogue yet.",
-      "until": "2027-01-31"
     }
   ]
 }

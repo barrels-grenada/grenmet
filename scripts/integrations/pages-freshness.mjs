@@ -103,7 +103,6 @@ export function gitMissedChange(commit, branch, id) {
 export async function readProjects(account, token, request = fetch) {
   const projects = [];
   for (let page = 1; page <= 20; page += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page says whether there is another.
     const response = await request(
       `${API}/accounts/${account}/pages/projects?page=${page}`,
       { headers: { Authorization: `Bearer ${token}` }, redirect: "error" }

@@ -3990,6 +3990,19 @@ describe("what was typed and not saved", () => {
     expect(localStorage).toHaveLength(1);
   });
 
+  it("does not keep it again when another tab took it while somebody else was signed in", async () => {
+    await type();
+    signedIn("user-next");
+    await comeBack();
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage"));
+    });
+    signedIn(ME.id);
+    await comeBack();
+    expect(localStorage).toHaveLength(0);
+  });
+
   it("does not keep a form again that another tab took, until somebody types", async () => {
     await openEntryForm();
     let answer: (value: object) => void = () => undefined;

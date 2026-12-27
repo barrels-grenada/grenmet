@@ -122,10 +122,13 @@ function drop(name: string) {
   }
 }
 
+const isSame = (one: TypedEntry, other: TypedEntry) =>
+  JSON.stringify(one) === JSON.stringify(other);
+
 /** Removes the entry as it was read; false when somebody typed in it since. */
 function dropSame(userId: string, entry: TypedEntry): boolean {
   const now = readTyped(userId).find((one) => one.id === entry.id);
-  if (now && now.lastTyped !== entry.lastTyped) return false;
+  if (now && !isSame(now, entry)) return false;
   drop(nameOf(userId, entry.id));
   return true;
 }
@@ -169,7 +172,7 @@ export function useTypedEntry(
   // Copies that are not offered while it is not `on`.
   const [hidden, setHidden] = useState(false);
   const [gone, setGone] = useState(false);
-  const [changed, setChanged] = useState(false);
+  const [changed, setChanged] = useState<string | null>(null);
   // An offer belongs to one account, so the server is asked at each press.
   const [asking, setAsking] = useState(false);
   const [unanswered, setUnanswered] = useState(false);
@@ -183,9 +186,9 @@ export function useTypedEntry(
   const origin = useRef<{ entry: TypedEntry; saved: string | null } | null>(
     null
   );
-  // Another tab took or removed the copy of this form: only new typing is kept again.
-  const taken = useRef(false);
-  const isKept = useRef(false);
+  // The name of the copy that holds all typing so far. When it is gone, another tab
+  // took or removed it, and only new typing is kept again.
+  const written = useRef<string | null>(null);
   const text = on && form ? JSON.stringify(form) : null;
   const done = form === null;
 
@@ -202,17 +205,19 @@ export function useTypedEntry(
       }
       before.current = [];
     }
-    if (done) drop(name);
+    if (done) {
+      drop(name);
+      written.current = null;
+    }
     if (done && origin.current && saved && saved !== origin.current.saved) {
       dropSame(userId, origin.current.entry);
       origin.current = null;
     }
-    isKept.current = false;
     if (text !== null && elsewhere) {
       setCopy("elsewhere");
       return;
     }
-    if (text === null || taken.current) {
+    if (text === null || (written.current === name && !isThere(name))) {
       setCopy(null);
       return;
     }
@@ -226,7 +231,7 @@ export function useTypedEntry(
       dropSame(userId, origin.current.entry);
       origin.current = null;
     }
-    isKept.current = kept;
+    written.current = kept ? name : null;
     setCopy(kept ? "kept" : "failed");
   }, [done, doubtful, elsewhere, hour, id, saved, text, userId]);
 
@@ -237,7 +242,6 @@ export function useTypedEntry(
       setOffers(on && done && !elsewhere ? others : []);
       setHidden(!on && others.length > 0);
       if (!isThere(nameOf(userId, id))) {
-        taken.current ||= isKept.current;
         setCopy((now) => (now === "kept" ? null : now));
       }
     };
@@ -262,17 +266,15 @@ export function useTypedEntry(
    */
   function start(next: string, sure: boolean, typed?: string) {
     const typedNow = left.current?.question === question();
-    if (next !== id && (own || typedNow)) {
-      drop(nameOf(userId, id));
-      if (own && origin.current) dropSame(userId, origin.current.entry);
-    }
+    if (next !== id && (own || typedNow)) drop(nameOf(userId, id));
+    // An offered copy that is still there stays: it can be removed where it is offered.
     origin.current = null;
-    taken.current = false;
+    written.current = null;
     settle(sure);
     before.current = [];
     left.current = null;
     setGone(false);
-    setChanged(false);
+    setChanged(null);
     lastTyped.current = typed ?? null;
     setId(next);
   }
@@ -321,7 +323,7 @@ export function useTypedEntry(
     /** The entry that somebody asked for is no longer kept. */
     gone,
     /** It was changed in another tab, so it was not opened: the offer is the new one. */
-    changed,
+    changed: offers.some((one) => one.id === changed),
     /** Something is kept that cannot be offered now. */
     hidden,
     offers,
@@ -347,7 +349,7 @@ export function useTypedEntry(
       entry: TypedEntry,
       still: () => boolean
     ): Promise<TypedEntry | null> {
-      setChanged(false);
+      setChanged(null);
       if (!((await isOwn()) && still())) return null;
       const now = readTyped(userId).find((one) => one.id === entry.id);
       if (!now) {
@@ -356,9 +358,9 @@ export function useTypedEntry(
         return null;
       }
       // What was not on the screen is not opened, nor taken for this person's own.
-      if (now.lastTyped !== entry.lastTyped || now.mine !== entry.mine) {
+      if (!isSame(now, entry)) {
         setOffers((all) => all.map((one) => (one.id === now.id ? now : one)));
-        setChanged(true);
+        setChanged(now.id);
         return null;
       }
       // Its own account says that it typed it.
@@ -369,7 +371,7 @@ export function useTypedEntry(
     /** Called for each change that a person makes. */
     touch() {
       lastTyped.current = new Date().toISOString();
-      taken.current = false;
+      written.current = null;
       if (!own && left.current?.question !== question()) leaveCopy();
       touch();
     },

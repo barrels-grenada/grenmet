@@ -463,6 +463,10 @@ class FindingPublic(BaseModel):
     work_order_taken: bool
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
+    #: Solved while the order was not reported done: nobody knows who did the work.
+    repairer_unknown: bool
+    #: Work orders said later that whoever marked it solved also did the repair.
+    closed_by_repairer: bool
     severity_lowered_from: Severity | None
     severity_lowered_by: uuid.UUID | None
     severity_lowered_at: UtcDateTime | None

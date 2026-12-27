@@ -34,12 +34,14 @@ function Move({
   api,
   item,
   name,
+  past,
   to,
   what,
 }: {
   api: string;
   item: string;
   name: string;
+  past: string;
   to: "down" | "up";
   what: "part" | "point";
 }) {
@@ -47,6 +49,7 @@ function Move({
   return (
     <KeptForm action={`${api}/move`} once={randomUUID()}>
       <input name="key" type="hidden" value={item} />
+      <input name="past" type="hidden" value={past} />
       <input name="to" type="hidden" value={to} />
       <input name="what" type="hidden" value={what} />
       <button className={LINK} type="submit">
@@ -63,26 +66,24 @@ function Move({
 function Moves({
   api,
   at,
-  item,
+  keys,
   name,
-  of,
   what,
 }: {
   api: string;
   at: number;
-  item: string;
+  /** All of the list, in the order shown. */
+  keys: string[];
   name: string;
-  of: number;
   what: "part" | "point";
 }) {
+  const [before, item, after] = [keys[at - 1], keys[at], keys[at + 1]];
+  if (!item) return null;
+  const shared = { api, item, name, what };
   return (
     <div className="flex gap-2">
-      {at > 0 ? (
-        <Move api={api} item={item} name={name} to="up" what={what} />
-      ) : null}
-      {at < of - 1 ? (
-        <Move api={api} item={item} name={name} to="down" what={what} />
-      ) : null}
+      {before ? <Move {...shared} past={before} to="up" /> : null}
+      {after ? <Move {...shared} past={after} to="down" /> : null}
     </div>
   );
 }
@@ -91,10 +92,10 @@ function Part({
   api,
   at,
   base,
+  keys,
   may,
-  of,
   section,
-}: Way & { at: number; may: boolean; of: number; section: Section }) {
+}: Way & { at: number; keys: string[]; may: boolean; section: Section }) {
   const { criteria, key, title } = section;
   return (
     <section aria-labelledby={`part-${key}`} className="space-y-3">
@@ -106,14 +107,7 @@ function Part({
           {title}
         </h2>
         {may ? (
-          <Moves
-            api={api}
-            at={at}
-            item={key}
-            name={title}
-            of={of}
-            what="part"
-          />
+          <Moves api={api} at={at} keys={keys} name={title} what="part" />
         ) : null}
       </div>
       {may ? (
@@ -164,9 +158,8 @@ function Part({
                 <Moves
                   api={api}
                   at={i}
-                  item={point.key}
+                  keys={criteria.map((one) => one.key)}
                   name={point.label}
-                  of={criteria.length}
                   what="point"
                 />
               </div>
@@ -193,7 +186,11 @@ function Describe({
       <KeptForm action={`${api}/describe`} className={FORM} once={randomUUID()}>
         <input name="seen" type="hidden" value={describedAs(checklist)} />
         <p className="text-muted-foreground">
-          The new name shows at once, also on the rounds that are planned.
+          The new name shows at once everywhere: on the rounds that are planned,
+          and also on inspections that are finished and signed.
+          {checklist.published && !checklist.draft
+            ? " Saving also starts the next version, which somebody has to publish."
+            : ""}
         </p>
         <label className="block">
           Name
@@ -353,8 +350,8 @@ export default async function ChecklistPage({
                 at={i}
                 base={base}
                 key={section.key}
+                keys={sections.map((one) => one.key)}
                 may={may.write}
-                of={sections.length}
                 section={section}
               />
             ))}

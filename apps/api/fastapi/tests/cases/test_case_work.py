@@ -1,6 +1,7 @@
 """Checks nobody can turn around, the urgent order over pages, and what waits for whom."""
 
 import asyncio
+import os
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -8,13 +9,19 @@ from types import MappingProxyType
 
 import httpx
 import pytest
-from sqlalchemy import event, select, text, update
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
+from sqlalchemy import Connection, event, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.cases import service, work
 from src.cases.models import CaseAction
-from src.database import async_engine
+from src.config import settings
+from src.database import async_engine, engine
 from src.organisations import grants, role_bundles
 from src.organisations.models import (
     Membership,
@@ -36,7 +43,9 @@ from tests.cases.test_cases_safety import (
     _status,
     _world,
 )
+from tests.database_target import require_owned_database
 from tests.factories import make_user
+from tests.migration_rehearsal import run_with_deadlock_retry
 
 pytestmark = pytest.mark.asyncio
 
@@ -911,3 +920,60 @@ async def test_text_the_database_cannot_keep_is_refused(
         f"{API}/cases", headers=world.h(world.officer), json={"title": "Bad\x00text"}
     )
     assert refused.status_code == 422
+
+
+async def test_the_reason_of_a_correction_is_for_readers_of_sensitive_changes(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    path = await _action(
+        async_client, world, (await _case(async_client, world))["id"], world.manager
+    )
+    await _give(async_client, world, path, world.officer)
+    said = await _correct(async_client, world, world.owner, path, world.manager)
+    assert said.status_code == 200, said.text
+    kept = await db_async.scalars(
+        select(AuditEntry.changes).where(
+            AuditEntry.record_id == path.rsplit("/", 1)[1],
+            AuditEntry.action == "update",
+        )
+    )
+    changes = [c for row in kept for c in row if c["field"] == "owner_corrections"]
+    assert [c["sensitive"] for c in changes] == [True]
+
+
+async def test_going_back_before_the_corrections_keeps_every_earlier_owner(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    path = await _action(
+        async_client, world, (await _case(async_client, world))["id"], world.manager
+    )
+    await _give(async_client, world, path, world.officer)
+    said = await _correct(async_client, world, world.owner, path, world.manager)
+    assert said.status_code == 200, said.text
+    await db_async.rollback()
+    require_owned_database(settings.POSTGRES_DB, os.environ)
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    step = scripts.get_revision("casesownercorrect20270115").module
+    row = {"id": path.rsplit("/", 1)[1]}
+
+    def down_and_up(connection: Connection) -> None:
+        with Operations.context(MigrationContext.configure(connection)):
+            step.downgrade()
+            step.upgrade()
+
+    connection, transaction = run_with_deadlock_retry(engine, down_and_up)
+    try:
+        doers, workers, said_of = connection.execute(
+            text(
+                "SELECT doer_ids, worker_ids, owner_corrections "
+                "FROM cases.action WHERE id = :id"
+            ),
+            row,
+        ).one()
+    finally:
+        transaction.rollback()
+        connection.close()
+    assert str(world.manager.id) in doers
+    assert (workers, said_of) == (doers, [])

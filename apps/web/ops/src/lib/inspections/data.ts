@@ -52,6 +52,7 @@ async function keysOf(token: string, orgId: string) {
     correct: can.includes("inspections.inspections.correct"),
     findings: can.includes("inspections.findings.read"),
     finish: can.includes("inspections.inspections.finish"),
+    persons: can.includes("inspections.persons.read"),
     plans: can.includes("inspections.plans.write"),
     write: can.includes("inspections.inspections.write"),
   };

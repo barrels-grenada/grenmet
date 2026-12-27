@@ -57,13 +57,13 @@ import { load, write } from "@/lib/org-calls";
 const ALL = { page: 1, size: 1000 };
 
 export const CHECKLIST_CONFLICT =
-  "Somebody changed this checklist since you opened it, so nothing was saved. Look at it as it is now.";
+  "Somebody changed this checklist since you opened it, so nothing was saved now. Look at it as it is now.";
 export const LAST_POINT =
   "A checklist needs at least one point. Add another one first.";
 export const NAME_TAKEN =
   "There is one with this name already. Look at the list, or choose another name.";
 export const PLAN_CONFLICT =
-  "Somebody changed this plan since you opened it, so nothing was saved. Look at it as it is now.";
+  "Somebody changed this plan since you opened it, so nothing was saved now. Look at it as it is now.";
 
 async function setupKeys(token: string, orgId: string) {
   const { can, user_id } = await orgRequest(
@@ -310,11 +310,17 @@ export const CHECKLIST_CHANGES: {
   ) => ReturnType<typeof draftChange>;
 } = {
   describe: ({ description, name, seen }) =>
-    draftChange("checklist-describe", (checklist) =>
-      describedAs(checklist) === seen
-        ? { description: keptNote(checklist, description ?? ""), name }
-        : "changed"
-    ),
+    draftChange("checklist-describe", (checklist) => {
+      const made = {
+        description: keptNote(checklist, description ?? ""),
+        name,
+      };
+      // Sent again after a lost answer: it stands already.
+      if (describedAs(made) === describedAs(checklist)) {
+        return sectionsOf(checklist);
+      }
+      return describedAs(checklist) === seen ? made : "changed";
+    }),
   move: (input) =>
     draftChange(
       "checklist-move",
@@ -337,7 +343,16 @@ export const CHECKLIST_CHANGES: {
     ({ revision, version }) =>
     (token, slug, id) =>
       write(token, slug, CHECKLIST_CONFLICT, async (orgId) => {
-        const { draft } = await oneChecklist(token, orgId, id);
+        const { draft, published } = await oneChecklist(token, orgId, id);
+        const done: ActionResult = {
+          kind: "ok",
+          message: INSPECTION_SUBJECT["checklist-publish"],
+          to: checklistAt(slug, id),
+        };
+        // Sent again after a lost answer: this version is in use already.
+        if (published?.version === version && published.revision === revision) {
+          return done;
+        }
         const [first] = unfinished(draft?.sections ?? []);
         if (first) {
           return {
@@ -353,11 +368,7 @@ export const CHECKLIST_CHANGES: {
             path,
           }).unwrap()
         );
-        return {
-          kind: "ok",
-          message: INSPECTION_SUBJECT["checklist-publish"],
-          to: checklistAt(slug, id),
-        };
+        return done;
       }),
   remove: (input) =>
     draftChange("checklist-remove", (checklist) =>
@@ -404,12 +415,28 @@ export function makePlan(token: string, slug: string, input: NewPlan) {
   });
 }
 
+/** Whether the plan holds all that is asked for; what is left out stays as it is. */
+function isPlanned(plan: PlanPublic, body: PlanChange["body"]): boolean {
+  return Object.entries(body).every(
+    ([field, value]) =>
+      value === undefined ||
+      print(value) === print(plan[field as keyof PlanPublic])
+  );
+}
+
 export function changePlan(step: PlanStep, { body, seen }: PlanChange) {
   return (token: string, slug: string, id: string) =>
     write(token, slug, PLAN_CONFLICT, async (orgId) => {
+      const done: ActionResult = {
+        kind: "ok",
+        message: INSPECTION_SUBJECT[`plan-${step}`],
+        to: plansAt(slug),
+      };
       if (seen !== undefined) {
         const { data } = await allPlans(token, orgId);
         const plan = data.find((one) => one.id === id);
+        // Sent again after a lost answer: it stands already.
+        if (plan && isPlanned(plan, body)) return done;
         if (!plan || plannedAs(plan) !== seen) {
           return { kind: "conflict", message: PLAN_CONFLICT };
         }
@@ -418,10 +445,6 @@ export function changePlan(step: PlanStep, { body, seen }: PlanChange) {
       await orgRequest(token, orgId, planPublicSchema, (client) =>
         inspectionsUpdatePlan({ body, client, path }).unwrap()
       );
-      return {
-        kind: "ok",
-        message: INSPECTION_SUBJECT[`plan-${step}`],
-        to: plansAt(slug),
-      };
+      return done;
     });
 }

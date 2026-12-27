@@ -5,7 +5,7 @@ import { LINK } from "@/components/controls";
 import { PhotoField } from "@/components/photo-field";
 import { useUnsentPhoto } from "@/components/use-unsent-photo";
 import { useWriter } from "@/components/writer";
-import { PHOTO_FAILED } from "@/lib/photo-rules";
+import { PHOTO_FAILED, PHOTO_STAYS } from "@/lib/photo-rules";
 import { useSameSend } from "@/lib/same-send";
 
 /** While it is on its way nothing else can be done with the photo: it must end. */
@@ -34,6 +34,7 @@ export function OrderPhotos({
   /** Sent, but not on the order yet. */
   const [waiting, setWaiting] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [left, setLeft] = useState(false);
 
   // Leaving now would lose the photo, also when another form reloads the page.
   const words = useRef<HTMLParagraphElement>(null);
@@ -104,6 +105,7 @@ export function OrderPhotos({
               send.wentIn();
               setWaiting(null);
               setProblem(null);
+              setLeft(true);
             }}
             type="button"
           >
@@ -111,6 +113,7 @@ export function OrderPhotos({
           </button>
         </div>
       ) : null}
+      {left && !waiting ? <p role="status">{PHOTO_STAYS}</p> : null}
       {waiting && !problem ? (
         <p className="outline-none" ref={words} role="status" tabIndex={-1}>
           Putting the photo on the work order…

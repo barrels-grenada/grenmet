@@ -6,7 +6,7 @@ import { useCallback, useRef, useState } from "react";
 import { LINK } from "@/components/controls";
 import { useUnsentPhoto } from "@/components/use-unsent-photo";
 import { useWriter } from "@/components/writer";
-import { PHOTOS_MOST } from "@/lib/photo-rules";
+import { PHOTO_STAYS, PHOTOS_MOST } from "@/lib/photo-rules";
 import { readyPhoto, sendPhoto } from "@/lib/send-photo";
 
 /** One photo; words instead when it is gone or not for this person. */
@@ -103,6 +103,7 @@ export function PhotoField({
   const [problem, setProblem] = useState<string | null>(null);
   /** Not sent yet. The camera keeps no copy, so it stays here to try again. */
   const [unsent, setUnsent] = useState<Unsent | null>(null);
+  const [off, setOff] = useState(false);
   const words = useRef<HTMLParagraphElement>(null);
   useUnsentPhoto(unsent !== null, words);
 
@@ -169,13 +170,17 @@ export function PhotoField({
           <button
             className={LINK}
             disabled={busy}
-            onClick={() => onChange(ids.slice(0, -1))}
+            onClick={() => {
+              setOff(true);
+              onChange(ids.slice(0, -1));
+            }}
             type="button"
           >
             Take the last photo off
           </button>
         ) : null}
       </div>
+      {off ? <p role="status">{PHOTO_STAYS}</p> : null}
       {unsent && busy ? (
         <p className="sr-only" ref={words} role="status" tabIndex={-1}>
           The photo is on its way. Wait a moment.

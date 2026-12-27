@@ -1,7 +1,6 @@
-import type { WorkOrderAssigneePublic } from "@barrelsgd/api-client";
 import { FIELD, LINK } from "@/components/controls";
 import { StepForm } from "@/components/work/step-form";
-import type { WorkMe, WorkOrder } from "@/lib/work/data";
+import type { People, WorkMe, WorkOrder } from "@/lib/work/data";
 
 /** For whoever may give work out: to one person, until the work is done. */
 export function GiveForm({
@@ -13,7 +12,7 @@ export function GiveForm({
   me: WorkMe;
   order: WorkOrder;
   org: string;
-  people: WorkOrderAssigneePublic[] | null;
+  people: People | null;
 }>) {
   if (people === null) {
     return (
@@ -23,7 +22,7 @@ export function GiveForm({
       </p>
     );
   }
-  const others = people.filter((p) => p.user_id !== order.assigned_to);
+  const others = people.list.filter((p) => p.user_id !== order.assigned_to);
   if (others.length === 0) return <p>There is nobody else to give it to.</p>;
   return (
     <details>
@@ -52,8 +51,10 @@ export function GiveForm({
           </select>
         </label>
         <p className="text-muted-foreground">
-          The list shows every member of the organisation. Choose somebody whose
-          role allows this work.
+          {people.all
+            ? "The list shows every member of the organisation."
+            : "The list is not whole: the organisation has more members than fit here."}{" "}
+          Choose somebody whose role allows this work.
           {order.team ? ` The team ${order.team} does not have it then.` : ""}
         </p>
       </StepForm>

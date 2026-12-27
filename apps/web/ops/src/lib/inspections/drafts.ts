@@ -89,11 +89,25 @@ function choicesOf(given: Omit<Criterion, "key">, before?: Criterion) {
     : given.choices;
 }
 
+/** Sent again after a lost answer: what it asks for stands already. */
+function isMade(
+  found: { point: Criterion; section: Section },
+  point: Criterion,
+  target: string,
+  change: PointChange
+): boolean {
+  return (
+    found.section.key === target &&
+    (change.section !== NEW_PART ||
+      found.section.title === change.new_section) &&
+    print(criterionSchema.parse(point)) ===
+      print(criterionSchema.parse(found.point))
+  );
+}
+
 export function savePoint(sections: Section[], change: PointChange): Changed {
   const key = change.key ?? keyFor("p", change.request);
   const found = findPoint(sections, key);
-  if (change.key && (!found || print(found.point) !== change.seen))
-    return "changed";
   const point: Criterion = {
     ...change.point,
     choices: choicesOf(change.point, found?.point),
@@ -101,15 +115,11 @@ export function savePoint(sections: Section[], change: PointChange): Changed {
   };
   const target =
     change.section === NEW_PART ? keyFor("s", change.request) : change.section;
-  if (!change.key && found) {
-    // Sent again: the same is saved already, other words would be lost.
-    const same =
-      found.section.key === target &&
-      (change.section !== NEW_PART ||
-        found.section.title === change.new_section) &&
-      print(criterionSchema.parse(point)) ===
-        print(criterionSchema.parse(found.point));
-    return same ? sections : "twice";
+  if (found && isMade(found, point, target, change)) return sections;
+  // Sent again with other words: those would be lost without a word.
+  if (!change.key && found) return "twice";
+  if (change.key && (!found || print(found.point) !== change.seen)) {
+    return "changed";
   }
   if (found?.section.key === target) {
     return sections.map((section) => ({
@@ -152,32 +162,48 @@ export function renamePart(
   { key, seen, title }: { key: string; seen: string; title: string }
 ): Changed {
   const part = sections.find((section) => section.key === key);
+  if (part?.title === title) return sections;
   if (!part || print(part.title) !== seen) return "changed";
   return sections.map((section) =>
     section.key === key ? { ...section, title } : section
   );
 }
 
+/**
+ * One place up or down, past the neighbour that the page showed. Sent again
+ * after a lost answer it is past it already, and must not move a second time.
+ */
 function moved<T extends { key: string }>(
   list: T[],
-  key: string,
-  to: "down" | "up"
-): T[] {
+  { key, past, to }: { key: string; past: string; to: "down" | "up" }
+): T[] | "changed" {
   const from = list.findIndex((item) => item.key === key);
-  const at = to === "up" ? from - 1 : from + 1;
-  const [one, other] = [list[from], list[at]];
-  if (!(one && other)) return list;
-  return list.with(from, other).with(at, one);
+  const over = list.findIndex((item) => item.key === past);
+  const [one, other] = [list[from], list[over]];
+  if (!(one && other) || one === other) return "changed";
+  if (to === "up" ? from < over : from > over) return list;
+  if (Math.abs(from - over) > 1) return "changed";
+  return list.with(from, other).with(over, one);
 }
 
-/** One place up or down: a point inside its part, or a whole part. */
+/** A point moves inside its part; a part moves whole. */
 export function move(
   sections: Section[],
-  { key, to, what }: { key: string; to: "down" | "up"; what: "part" | "point" }
+  {
+    key,
+    past,
+    to,
+    what,
+  }: { key: string; past: string; to: "down" | "up"; what: "part" | "point" }
 ): Changed {
-  if (what === "part") return moved(sections, key, to);
-  return sections.map((section) => ({
-    ...section,
-    criteria: moved(section.criteria, key, to),
-  }));
+  if (what === "part") return moved(sections, { key, past, to });
+  const part = findPoint(sections, key)?.section;
+  if (!part) return "changed";
+  const criteria = moved(part.criteria, { key, past, to });
+  if (criteria === "changed") return criteria;
+  return criteria === part.criteria
+    ? sections
+    : sections.map((section) =>
+        section === part ? { ...section, criteria } : section
+      );
 }

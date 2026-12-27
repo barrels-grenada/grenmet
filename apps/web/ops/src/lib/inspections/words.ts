@@ -1,6 +1,7 @@
 import type {
   AnswerResult,
   Criterion,
+  InspectionDetail,
   OccurrenceState,
   Severity,
 } from "@barrelsgd/api-client";
@@ -43,3 +44,20 @@ export const EVIDENCE_WORDS = {
 
 /** What a fault is called when nobody named it. */
 export const faultOf = (label: string) => `Fault: ${label}`.slice(0, 200);
+
+/**
+ * Whether FastAPI leaves the place, notes and photos out for this person: the
+ * inspection is about somebody's work, and they neither started it nor may read
+ * such inspections.
+ */
+export function isWithheld(
+  inspection: Pick<InspectionDetail, "started_by" | "subject">,
+  userId: string,
+  readsPersons: boolean
+): boolean {
+  return (
+    inspection.subject?.kind === "person_work" &&
+    !readsPersons &&
+    inspection.started_by !== userId
+  );
+}

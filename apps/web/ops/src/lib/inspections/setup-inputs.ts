@@ -141,6 +141,8 @@ export const CHECKLIST_STEPS = {
   }),
   move: z.object({
     key,
+    /** The neighbour that it goes past. */
+    past: key,
     request,
     to: z.enum(["down", "up"], STALE_FORM),
     what: z.enum(["part", "point"], STALE_FORM),

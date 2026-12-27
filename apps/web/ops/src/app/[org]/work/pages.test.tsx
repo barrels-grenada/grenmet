@@ -179,7 +179,13 @@ describe("one work order", () => {
     me: object = ALL,
     people: object[] | null = null
   ) => {
-    loads.loadOrder.mockResolvedValue(ok({ me, order: order(extra), people }));
+    loads.loadOrder.mockResolvedValue(
+      ok({
+        me,
+        order: order(extra),
+        people: people && { all: true, list: people },
+      })
+    );
     return show(WorkOrderPage({ params }));
   };
   const mine = { assigned_to: "u-me", status: "in_progress" };

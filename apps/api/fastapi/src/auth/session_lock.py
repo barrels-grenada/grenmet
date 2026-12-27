@@ -203,9 +203,12 @@ async def unlock_options(
         user_verification=UserVerificationRequirement.REQUIRED,
         timeout=passkeys.CHALLENGE_MINUTES * 60 * 1000,
     )
+    # One open ceremony for each session: the person can unlock two devices at once.
     await session.execute(
         delete(AuthChallenge).where(
-            AuthChallenge.user_id == user.id, AuthChallenge.purpose == UNLOCK_PURPOSE
+            AuthChallenge.user_id == user.id,
+            AuthChallenge.purpose == UNLOCK_PURPOSE,
+            AuthChallenge.data["session_id"].as_string() == str(stored.id),
         )
     )
     ceremony_token = await issue(
@@ -218,7 +221,6 @@ async def unlock_options(
         },
         minutes=passkeys.CHALLENGE_MINUTES,
     )
-    await session.commit()
     return PasskeyOptionsPublic(
         options=json.loads(webauthn.options_to_json(options)),
         ceremony_token=ceremony_token,
@@ -233,6 +235,7 @@ async def _check_password(session: AsyncSession, user: User, password: str) -> N
         return
     await record_sign_in_failure(user.email, SIGNED_IN)
     await record_security(session, user, AUDIT_UNLOCK_FAILED)
+    # commit: the audit row of a refusal must survive the rollback that follows
     await session.commit()
     raise AppException(WRONG_PASSWORD_MESSAGE, 400)
 
@@ -245,7 +248,11 @@ async def _check_passkey(
     session_id: uuid.UUID,
     origin: str,
 ) -> None:
-    credential = body.credential or {}
+    credential = (
+        body.credential.model_dump(by_alias=True, exclude_none=True)
+        if body.credential
+        else {}
+    )
     challenge = await passkeys._spend(
         session, body.ceremony_token or "", UNLOCK_PURPOSE
     )
@@ -258,14 +265,22 @@ async def _check_passkey(
     ):
         row = await two_step._own_credential(session, user, credential)
     if challenge is None or row is None:
+        await record_security(session, user, AUDIT_UNLOCK_FAILED)
         raise await two_step._refuse_second_step(session, user)
     try:
         verified = passkeys.verify_assertion(
             credential, challenge, row, handle_optional=True, origin=origin
         )
     except Exception as exc:
+        await record_security(session, user, AUDIT_UNLOCK_FAILED)
         raise await two_step._refuse_second_step(session, user, row, exc) from None
-    await two_step._accept_assertion(session, user, row, verified)
+    try:
+        await two_step._accept_assertion(session, user, row, verified)
+    except passkeys.PasskeyFailedError:
+        await record_security(session, user, AUDIT_UNLOCK_FAILED)
+        # commit: the audit row stays after the refusal
+        await session.commit()
+        raise
     await factor_lockout.reset(str(user.id))
 
 
@@ -285,15 +300,16 @@ async def unlock(
     await session.refresh(stored, with_for_update=True)
     await session.refresh(user)
     if stored.revoked_at is not None or not user.is_active:
-        await session.commit()  # the spent challenge stays spent
+        # commit: the spent challenge stays spent after the refusal
+        await session.commit()
         _no_session()
     if end_reason(stored) == "expired":
+        # commit: the spent challenge stays spent after the refusal
         await session.commit()
         raise SessionLifetimeError("expired")
     stored.last_used_at = stored.updated_at = utc_now()
     session.add(stored)
     await record_security(session, user, AUDIT_UNLOCKED)
-    await session.commit()
+    await session.flush()
     await sessions.share_activity(session=session, db_session=stored, unlock=True)
-    await session.refresh(stored)
     return await _public(session, stored, user)

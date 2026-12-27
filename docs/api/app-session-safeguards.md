@@ -217,7 +217,9 @@ session secret from its cookie (`packages/auth`, `sessionLockResponse`):
 - A wrong password counts on the sign-in lockout, a wrong passkey on the factor lockout.
   Both are written to the security record (`unlock_failed`, `session_unlocked`).
 - The passkey challenge is bound to the person and the session, works once, and accepts
-  the origin of that session's app only.
+  the origin of that session's app only. Each session has its own, so one person can
+  unlock two devices at the same time.
+- An unlock and the other apps it opens are one transaction: all of them or none.
 - An unlock changes the idle clock only: not `signed_in_at`, not the authenticator or
   "Confirm it's you" stamps. A session revoked or over during the check stays so.
 - `POST /auth/sessions/logout` of a staff app ends every session of the same sign-in

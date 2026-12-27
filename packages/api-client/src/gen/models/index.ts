@@ -1476,6 +1476,8 @@ export type { PassCheckPublic } from "./PassCheckPublic.js";
 export type { PassInvalidReason } from "./PassInvalidReason.js";
 export { passInvalidReason } from "./PassInvalidReason.js";
 export type { PassIssue } from "./PassIssue.js";
+export type { PasskeyAssertion } from "./PasskeyAssertion.js";
+export type { PasskeyAssertionResponse } from "./PasskeyAssertionResponse.js";
 export type { PasskeyCeremonyVerify } from "./PasskeyCeremonyVerify.js";
 export type { PasskeyEligibility } from "./PasskeyEligibility.js";
 export type { PasskeyOptionsPublic } from "./PasskeyOptionsPublic.js";

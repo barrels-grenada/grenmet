@@ -3,6 +3,7 @@ import {
   isSameOrigin,
   logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
@@ -14,6 +15,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return new NextResponse("Forbidden", { status: 403 });
   }
   const config = getAuthConfig();
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
 
   if (sessionToken) {

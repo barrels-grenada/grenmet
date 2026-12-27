@@ -16,11 +16,15 @@ import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 
+/** A page: at the top it would take the address of an organisation with that name. */
+const UNLOCK_PAGE = "/auth/unlock";
+
 const PUBLIC_PATHS = [
   "/signin",
   "/api/health",
   "/auth/start",
   "/auth/lock",
+  UNLOCK_PAGE,
   "/auth/callback",
   // Browsers post CSP violation reports here without a session (#3462).
   "/csp-report",
@@ -34,6 +38,7 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
 const HANDLER_PREFIXES = ["/auth/", "/api/"] as const;
 
 function isHandlerPath(pathname: string): boolean {
+  if (pathname === UNLOCK_PAGE) return false;
   return (
     HANDLER_PATHS.has(pathname) ||
     HANDLER_PREFIXES.some((prefix) => pathname.startsWith(prefix))

@@ -1,3 +1,4 @@
+import { SIGN_IN_OPEN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { CapAlertPublic, CapInfoPublic } from "@barrelsgd/api-client";
 import {
   act,
@@ -1892,6 +1893,54 @@ describe("a self-approved warning awaiting review", () => {
 
 const TRY_HERE = /try again here/u;
 const AUDIT_NOTE = "Note for the audit history (optional)";
+describe("the desk was locked as a step was sent", () => {
+  const unlock = () =>
+    act(() => {
+      window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
+    });
+  const saysSo = () =>
+    screen.findByText(
+      "The desk was locked, so this was not done. Unlock it, then retry."
+    );
+
+  it("keeps the page and the note, and reads it again once unlocked", async () => {
+    api.capApproveAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    fireEvent.change(screen.getByLabelText(AUDIT_NOTE), {
+      target: { value: "Checked with the radar" },
+    });
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await saysSo()).toBeVisible();
+    expect(router.refresh).not.toHaveBeenCalled();
+    unlock();
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText(AUDIT_NOTE)).toHaveValue(
+      "Checked with the radar"
+    );
+  });
+
+  it("keeps the reason of an emergency publish", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+
+    expect(await saysSo()).toBeVisible();
+    expect(router.refresh).not.toHaveBeenCalled();
+    unlock();
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
+  });
+});
+
 const STANDS = /The warning is awaiting approval/u;
 
 describe("another person signed in after the page was opened", () => {

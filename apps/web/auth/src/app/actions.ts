@@ -131,7 +131,8 @@ const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
  * - that account is still signed in: what the button says;
  * - another account is signed in now: none, and the person is asked who is
  *   signing in;
- * - nobody is: none are left to end;
+ * - nobody is: this browser's session. It can be past its hour without activity, and
+ *   is then kept for an unlock until it is ended here (ADR-0086);
  * - unknown (an outage), or the form names no account (a page from before an
  *   update): this browser's session only, whoever it belongs to, so a sign-out is
  *   never refused and never reaches another device.
@@ -139,7 +140,7 @@ const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 async function sessionsToEnd(
   account: string,
   wanted: "all" | "one"
-): Promise<"all" | "one" | "none" | "ask"> {
+): Promise<"all" | "one" | "ask"> {
   if (!account) return "one";
   let person: SignedInPerson | null;
   try {
@@ -148,7 +149,7 @@ async function sessionsToEnd(
     reportError(error, "auth-session");
     return "one";
   }
-  if (!person) return "none";
+  if (!person) return "one";
   return person.id === account ? wanted : "ask";
 }
 
@@ -167,7 +168,7 @@ async function endSession({
   const sessionToken = await readSessionCookie();
   let endedAll = false;
 
-  if (sessionToken && sessions !== "none") {
+  if (sessionToken) {
     try {
       if (sessions === "all") {
         await logoutAllSessions(sessionToken);

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fakeredis import FakeAsyncRedis
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from src.audit.models import AuditEntry
 from src.auth import app_service, session_lock, session_policy, sessions
@@ -24,6 +24,7 @@ from src.auth.lockout import (
 )
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
+from src.auth.passkeys.models import PasskeyCredential
 from src.auth.utils import get_password_hash
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
@@ -280,6 +281,46 @@ async def test_work_in_one_app_keeps_the_others_and_one_unlock_opens_them(
     assert (await exchange(async_client, ops)).status_code == 200
 
 
+async def test_an_app_that_is_seconds_behind_goes_on_with_the_one_in_use(
+    async_client, db_async, clock, person
+):
+    """Writes are spared for a minute, so one app of a sign-in can be a little behind."""
+    browser = Browser(db_async, person)
+    _, hr = await browser.open("hr")
+    _, ops = await browser.open("ops")
+    advance(clock, seconds=30)
+    assert (await exchange(async_client, hr)).status_code == 200
+
+    # Within the hour for the one, a few seconds past it for the other.
+    advance(clock, minutes=59, seconds=45)
+    assert (await exchange(async_client, hr)).status_code == 200
+
+    assert (await exchange(async_client, ops)).status_code == 200
+
+
+async def test_an_unlock_that_fails_half_way_opens_nothing(
+    async_client, db_async, clock, person, monkeypatch
+):
+    browser = Browser(db_async, person)
+    row, hr = await browser.open("hr")
+    await browser.open("ops")
+    opened = row.last_used_at
+    advance(clock, minutes=61)
+
+    async def broken(**_: Any) -> None:
+        raise RuntimeError("the other apps could not be opened")
+
+    monkeypatch.setattr(sessions, "share_activity", broken)
+    with pytest.raises(RuntimeError):
+        await call(async_client, "unlock", hr, person.id, password=PASSWORD)
+    await db_async.rollback()
+
+    await db_async.refresh(row)
+    await db_async.refresh(person)
+    assert row.last_used_at == opened
+    assert session_lock.AUDIT_UNLOCKED not in await audited(db_async, person)
+
+
 async def test_an_unlock_leaves_another_browser_locked(
     async_client, db_async, clock, person
 ):
@@ -344,6 +385,25 @@ async def test_log_out_of_a_staff_app_ends_this_browsers_sign_in_only(
     for secret in (account, hr, ops):
         assert (await exchange(async_client, secret)).status_code == 401
     assert (await exchange(async_client, elsewhere)).status_code == 200
+
+
+async def test_signing_out_of_an_idle_account_session_ends_its_staff_apps(
+    async_client, db_async, clock, person
+):
+    """The sign-out page can stand open for longer than the hour."""
+    person.is_superuser = True
+    db_async.add(person)
+    await db_async.commit()
+    browser = Browser(db_async, person)
+    _, account = await browser.open(None)
+    _, hr = await browser.open("hr")
+    advance(clock, minutes=61)
+    assert (await exchange(async_client, account)).json()["code"] == "session_idle"
+
+    await async_client.post(f"{SESSIONS}/logout", json={"session_token": account})
+
+    refused = await call(async_client, "unlock", hr, person.id, password=PASSWORD)
+    assert refused.status_code == 401
 
 
 async def test_a_sign_in_that_is_replaced_takes_its_staff_apps_with_it(
@@ -473,6 +533,35 @@ async def test_a_passkey_answer_from_another_page_is_refused(
 
     assert refused.status_code == 400
     assert (await exchange(async_client, secret)).status_code == 401
+    assert session_lock.AUDIT_UNLOCK_FAILED in await audited(db_async, user)
+
+
+async def test_a_copied_passkey_is_refused_and_audited_as_a_failed_unlock(
+    async_client, db_async, clock, with_passkey
+):
+    user, device = with_passkey
+    _, secret = await Browser(db_async, user).open("hr")
+    advance(clock, minutes=61)
+    await db_async.execute(
+        update(PasskeyCredential)
+        .where(PasskeyCredential.user_id == user.id)
+        .values(sign_count=9, tolerance_used=True)
+    )
+    await db_async.commit()
+    options = (await call(async_client, "unlock/options", secret, user.id)).json()
+
+    refused = await call(
+        async_client,
+        "unlock",
+        secret,
+        user.id,
+        ceremony_token=options["ceremony_token"],
+        credential=device.get(options["options"], sign_count=3, **on_app("hr")),
+    )
+
+    assert refused.status_code == 400
+    assert (await exchange(async_client, secret)).status_code == 401
+    assert session_lock.AUDIT_UNLOCK_FAILED in await audited(db_async, user)
 
 
 async def test_a_challenge_belongs_to_the_session_that_asked(
@@ -495,6 +584,29 @@ async def test_a_challenge_belongs_to_the_session_that_asked(
     )
 
     assert refused.status_code == 400
+
+
+async def test_two_devices_can_be_unlocked_with_the_passkey_at_once(
+    async_client, db_async, clock, with_passkey
+):
+    user, device = with_passkey
+    _, here = await Browser(db_async, user).open("hr")
+    advance(clock, seconds=5)
+    _, there = await Browser(db_async, user).open("hr")
+    advance(clock, minutes=61)
+    first = (await call(async_client, "unlock/options", here, user.id)).json()
+    await call(async_client, "unlock/options", there, user.id)
+
+    opened = await call(
+        async_client,
+        "unlock",
+        here,
+        user.id,
+        ceremony_token=first["ceremony_token"],
+        credential=device.get(first["options"], **on_app("hr")),
+    )
+
+    assert opened.status_code == 200, opened.text
 
 
 async def test_an_open_session_starts_no_ceremony(async_client, db_async, with_passkey):

@@ -293,6 +293,10 @@ depend on what an app opens, never on one organisation's working hours.
    browser. After 12 hours there is no unlock, only a full sign-in with the
    authenticator where it is required. Wrong attempts count on the same lockouts as
    the sign-in; wrong passwords from outside stop the password, not the passkey. An unlock is not a step-up: sensitive actions still ask for their own proof.
+   A form that is sent in the last minutes waits until the server has said that the
+   session is open, and a write that is refused all the same is answered on the page. So
+   the moment of the lock loses nothing that was typed. Without a connection the page
+   keeps both limits by its own clock: an hour after the last key or press, and the end.
 3. **The unlock is for the same person only.** The page names the account it was opened
    for. When another account is signed in, the page stays covered. "Sign out and sign in
    as yourself" leaves the page.
@@ -313,9 +317,14 @@ depend on what an app opens, never on one organisation's working hours.
 7. **Sign-out of a staff app ends the sign-in of that browser**: its account session and
    its other apps. Amends ADR-0017 decision 5 for staff apps. Other devices keep theirs.
    A new sign-in in the same browser ends the one it replaces, with its staff apps. The
-   name of the person is on every page with "Not you?".
+   name of the person is on every page with "Not you?", and every sign-out names the
+   account of its page: when another one is signed in by then, nothing ends. The account
+   site ends a sign-in of this browser that is past its hour as well, whoever it belongs
+   to: nothing stays open behind a sign-out, and that person signs in in full.
 8. **A password reset link lasts 1 hour** at most and works once. It signs nobody in:
-   the person goes on to the normal sign-in, with any second step.
+   the person goes on to the normal sign-in, with any second step. The time is written
+   into a link when it is sent, so a link from before this rule keeps its up to 48 hours;
+   two days after the release none is left. A newer link or a new password ends it sooner.
 
 Rejected: a longer time without activity (outside AAL2); a PIN for the unlock (a new
 secret to keep and to forget, where a passkey already opens with the device's own PIN or

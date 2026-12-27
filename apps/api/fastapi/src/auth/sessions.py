@@ -376,14 +376,19 @@ async def touch_session(
     if ip_address is not None:
         db_session.ip_address = ip_address
     session.add(db_session)
+    await session.flush()
+    await share_activity(session=session, db_session=db_session)
     await session.commit()
     await session.refresh(db_session)
-    await share_activity(session=session, db_session=db_session)
     return db_session
 
 
 #: A cookie session's activity is recorded at most this often, so reads stay cheap.
 ACTIVITY_WRITE_INTERVAL = timedelta(seconds=60)
+
+#: How far another app of the same sign-in can be behind only because writes are spared:
+#: one interval, and one more when another request held its row (``share_activity``).
+_BEHIND = 2 * ACTIVITY_WRITE_INTERVAL
 
 
 async def record_activity(
@@ -402,8 +407,9 @@ async def record_activity(
     db_session.last_used_at = now
     db_session.updated_at = now
     session.add(db_session)
-    await session.commit()
+    await session.flush()
     await share_activity(session=session, db_session=db_session)
+    await session.commit()
 
 
 def _same_sign_in(db_session: AuthSession) -> ColumnElement[bool]:
@@ -452,9 +458,10 @@ async def share_activity(
     """Work in one staff app counts for the whole sign-in of this browser.
 
     Its other staff apps and the account session behind them get the same activity, so
-    a person who works in one is not locked out of the next. A session that is already
-    idle stays so, except for ``unlock``, after the person proved who they are. The
-    absolute lifetime never moves."""
+    a person who works in one is not locked out of the next. A session that was idle
+    before this work stays so, except for ``unlock``, after the person proved who they
+    are; one that is past its limit only because its last write was spared does not. The
+    absolute lifetime never moves. The caller has flushed its own row, and commits."""
     if not can_unlock(db_session):
         return
     now = db_session.last_used_at
@@ -468,7 +475,7 @@ async def share_activity(
         idle = session_policy(db_session.app_name, db_session.privileged).idle
         rows = rows.where(
             AuthSession.last_used_at <= now - ACTIVITY_WRITE_INTERVAL,
-            AuthSession.last_used_at > now - idle,
+            AuthSession.last_used_at > now - idle - _BEHIND,
         )
     # Two apps can do this at once. A fixed order, and a row that another request holds
     # is passed over (that request writes the same time), so they never wait in a circle.
@@ -481,7 +488,6 @@ async def share_activity(
             .values(last_used_at=now, updated_at=now)
             .execution_options(synchronize_session=False)
         )
-    await session.commit()
 
 
 async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None:
@@ -491,7 +497,7 @@ async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None
     session left behind would open them for the next person at the computer. A staff app
     therefore ends the whole sign-in. The account session ends its staff apps with it,
     also when a new sign-in replaces it: nothing would end them later. Any other app
-    ends alone, and other browsers and devices keep their sessions."""
+    ends alone, and other browsers and devices keep their sessions. The route commits."""
     # Account before session (src/auth/AGENTS.md, Lock order). A refresh that is under
     # way finishes first, and its new session is ended here too.
     await session.execute(
@@ -503,7 +509,7 @@ async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None
     elif not is_registered(db_session.app_name):
         opened = or_(_account_session(), AuthSession.app_name.in_(_staff_app_keys()))
     else:
-        await session.commit()
+        await session.flush()
         return
     now = utc_now()
     await session.execute(
@@ -512,7 +518,7 @@ async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None
         .values(revoked_at=now, updated_at=now)
         .execution_options(synchronize_session=False)
     )
-    await session.commit()
+    await session.flush()
 
 
 async def revoke_session(
@@ -556,6 +562,8 @@ async def revoke_user_sessions(
     user_id: uuid.UUID,
 ) -> int:
     """Revoke every active session owned by a user."""
+    # Account before session (src/auth/AGENTS.md, Lock order), as an unlock does.
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
     statement = (
         select(AuthSession)
         .where(

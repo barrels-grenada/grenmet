@@ -631,12 +631,29 @@ class SessionStatePublic(BaseModel):
     passkey: bool = False
 
 
+class PasskeyAssertionResponse(BaseModel):
+    client_data_json: str = Field(alias="clientDataJSON", max_length=4096)
+    authenticator_data: str = Field(alias="authenticatorData", max_length=4096)
+    signature: str = Field(max_length=4096)
+    user_handle: str | None = Field(default=None, alias="userHandle", max_length=256)
+
+
+class PasskeyAssertion(BaseModel):
+    """What ``navigator.credentials.get`` returned, as JSON. Other members are ignored."""
+
+    # A credential ID has at most 1023 bytes, 1364 characters in base64url.
+    id: str = Field(max_length=1400)
+    raw_id: str = Field(alias="rawId", max_length=1400)
+    type: Literal["public-key"]
+    response: PasskeyAssertionResponse
+
+
 class SessionUnlockRequest(SessionLockRequest):
     """One proof: the password, or the browser's answer to the passkey options."""
 
     password: str | None = Field(default=None, min_length=1, max_length=128)
     ceremony_token: str | None = Field(default=None, min_length=32, max_length=256)
-    credential: dict[str, Any] | None = None
+    credential: PasskeyAssertion | None = None
 
     @model_validator(mode="after")
     def _one_proof(self) -> Self:

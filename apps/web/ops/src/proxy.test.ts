@@ -32,6 +32,14 @@ describe("proxy", () => {
     expect(location.searchParams.get("returnTo")).toBe("/gaa");
   });
 
+  it("opens the unlock page, and leaves /unlock to an organisation", () => {
+    const page = proxy(request("/auth/unlock?returnTo=%2Fgaa"));
+    expect(page.headers.get("location")).toBeNull();
+    expect(proxy(request("/unlock")).headers.get("location")).toContain(
+      "/signin?returnTo=%2Funlock"
+    );
+  });
+
   it("lets the server decide between unlock and sign-in when there is a session", () => {
     const response = proxy(
       request("/signin?returnTo=%2Fgaa", "ops_session=abc")

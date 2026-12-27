@@ -685,6 +685,7 @@ const PRODUCTION_ALLOWLIST = [
   "shopkeeper",
   "salesbus",
   "janitor",
+  "games",
   "hr",
   "ops",
 ];
@@ -720,6 +721,7 @@ const STAGING_ALLOWLIST = [
   "elections",
   "hr",
   "ops",
+  "bishop",
 ];
 const HOST_IN_BRACES = /"([a-z0-9.-]+)"/gu;
 const NO_WRITE = "CALLS \n";
@@ -784,7 +786,7 @@ test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in t
   );
 });
 
-test("the unknown-hosts allowlist is generated from the one host list: 29 production, 31 staging, janitor, hr and ops on both", () => {
+test("the unknown-hosts allowlist is generated from the one host list: 30 production, 32 staging, janitor, games, hr and ops on both", () => {
   const unknown = redirectRules()[2].expression;
   const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
   const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
@@ -793,13 +795,15 @@ test("the unknown-hosts allowlist is generated from the one host list: 29 produc
     ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
   ];
   assert.deepEqual([...hosts].sort(), [...expected].sort());
-  assert.equal(new Set(hosts).size, 60);
+  assert.equal(new Set(hosts).size, 62);
   assert.ok(hosts.includes("janitor.staging.barrels.gd"));
   assert.ok(hosts.includes("janitor.barrels.gd"));
-  for (const name of ["hr", "ops"]) {
+  for (const name of ["games", "hr", "ops"]) {
     assert.ok(hosts.includes(`${name}.barrels.gd`), name);
     assert.ok(hosts.includes(`${name}.staging.barrels.gd`), name);
   }
+  assert.ok(hosts.includes("bishop.staging.barrels.gd"));
+  assert.equal(hosts.includes("bishop.barrels.gd"), false);
   for (const gone of ["status", "developers"]) {
     assert.equal(hosts.includes(`${gone}.barrels.gd`), false, gone);
     assert.equal(hosts.includes(`${gone}.staging.barrels.gd`), false, gone);
@@ -1054,6 +1058,6 @@ test("the hosts file names the test that keeps it and the docs agreeing", () => 
     readFileSync("scripts/production/cloudflare-hosts.json", "utf8")
   )._comment;
   assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
-  // The allowlist test above pins the 60 hosts; changing the list means changing it and docs/deployment.md together.
+  // The allowlist test above pins the 62 hosts; changing the list means changing it and docs/deployment.md together.
   assert.ok(comment.includes("pins"));
 });

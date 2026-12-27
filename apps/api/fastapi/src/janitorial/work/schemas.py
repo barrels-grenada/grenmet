@@ -224,6 +224,8 @@ class CleanerProblem(BaseModel):
 class SupervisorProblem(CleanerProblem):
     # For supervisors only: the cleaner's view never carries it.
     resolutionNote: str | None
+    # Compared with the requesting supervisor's account instead of a display name.
+    handledByMe: bool | None = None
     buildingId: int
     source: Literal["cleaner", "public"]
     reporterStaffId: UUID | None

@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 
@@ -612,4 +613,146 @@ async def test_invalid_required_chain_blocks_submission(db_async, order, require
     with pytest.raises(HRValidationError, match="consecutive required stages"):
         await create_leave_request(
             session=db_async, current_user=user, payload=_leave_payload(dept.id)
+        )
+
+
+def test_more_than_ten_co_approvers_is_refused() -> None:
+    """Eleven co-approver ids fail schema validation (FastAPI answers 422)."""
+    from pydantic import ValidationError
+
+    ids = [str(uuid.uuid4()) for _ in range(11)]
+    base = _leave_payload("dept_any").model_dump(mode="json")
+    with pytest.raises(ValidationError, match="at most 10 items"):
+        LeaveRequestCreate.model_validate({**base, "co_approver_user_ids": ids})
+    with pytest.raises(ValidationError, match="at most 10 items"):
+        LeaveRequestSubmit.model_validate({"co_approver_user_ids": ids})
+    # Ten is still accepted.
+    accepted = LeaveRequestCreate.model_validate(
+        {**base, "co_approver_user_ids": ids[:10]}
+    )
+    assert len(accepted.co_approver_user_ids) == 10
+
+
+async def test_more_than_ten_co_approvers_is_refused_over_http(
+    async_client, normal_user_token_headers_async
+) -> None:
+    payload = _leave_payload("dept_any").model_dump(mode="json")
+    payload["co_approver_user_ids"] = [str(uuid.uuid4()) for _ in range(11)]
+    response = await async_client.post(
+        "/api/v1/hr/leave-requests",
+        headers=normal_user_token_headers_async,
+        json=payload,
+    )
+    assert response.status_code == 422
+
+
+def test_co_approver_uuid_case_is_normalised() -> None:
+    """Upper- and lower-case spellings of one uuid parse to the same value."""
+    peer = uuid.uuid4()
+    payload = LeaveRequestCreate.model_validate(
+        {
+            **_leave_payload("dept_any").model_dump(mode="json"),
+            "co_approver_user_ids": [str(peer).upper(), str(peer).lower()],
+        }
+    )
+    assert payload.co_approver_user_ids == [peer, peer]
+
+
+async def test_duplicate_co_approvers_create_one_step(db_async: AsyncSession) -> None:
+    """A repeated co-approver (including a different letter case) is one step."""
+    dept = await make_department(db_async, "dept_coapprove_dupes")
+    await _setup_coapproval(db_async, dept.id)
+    requester = await _make_requester(db_async)
+    await make_ready_staff(db_async, requester, dept.id)
+    peer_a = await _make_peer(db_async, dept.id)
+    peer_b = await _make_peer(db_async, dept.id)
+
+    payload = LeaveRequestCreate.model_validate(
+        {
+            **_leave_payload(dept.id).model_dump(mode="json"),
+            "co_approver_user_ids": [
+                str(peer_a.id),
+                str(peer_b.id),
+                str(peer_a.id).upper(),
+                str(peer_b.id),
+            ],
+        }
+    )
+    leave = await create_leave_request(
+        session=db_async, current_user=requester, payload=payload
+    )
+    _instance, steps = await read_workflow_instance_details(
+        session=db_async, workflow_instance_id=leave.workflow_instance_id
+    )
+    order1 = [s for s in steps if s.step_order == 1]
+    assert [s.required_user_id for s in order1] == [peer_a.id, peer_b.id]
+
+
+async def test_duplicate_co_approvers_on_draft_submit_create_one_step(
+    db_async: AsyncSession,
+) -> None:
+    dept = await make_department(db_async, "dept_coapprove_dupes_draft")
+    await _setup_coapproval(db_async, dept.id)
+    requester = await _make_requester(db_async)
+    await make_ready_staff(db_async, requester, dept.id)
+    peer = await _make_peer(db_async, dept.id)
+
+    draft_payload = _leave_payload(dept.id)
+    draft_payload.as_draft = True
+    draft = await create_leave_request(
+        session=db_async, current_user=requester, payload=draft_payload
+    )
+    submitted = await submit_leave_request(
+        session=db_async,
+        current_user=requester,
+        leave_request_id=draft.id,
+        payload=LeaveRequestSubmit(co_approver_user_ids=[peer.id, peer.id]),
+    )
+    _instance, steps = await read_workflow_instance_details(
+        session=db_async, workflow_instance_id=submitted.workflow_instance_id
+    )
+    assert [s.required_user_id for s in steps if s.step_order == 1] == [peer.id]
+
+
+@pytest.mark.parametrize("allow_self_approval", [False, True])
+async def test_self_as_co_approver_is_refused(
+    db_async: AsyncSession, allow_self_approval: bool
+) -> None:
+    """Naming yourself as co-approver fails, whatever the policy allows."""
+    from src.baseline.models import ApprovalPolicy
+    from src.hr.exceptions import HRValidationError
+
+    dept = await make_department(db_async, f"dept_self_coapp_{allow_self_approval}")
+    await _setup_coapproval(db_async, dept.id)
+    requester = await _make_requester(db_async)
+    await make_ready_staff(db_async, requester, dept.id)
+    peer = await _make_peer(db_async, dept.id)
+    policy = await db_async.get(ApprovalPolicy, f"hr:{dept.id}:LEAVE_REQUEST")
+    assert policy is not None
+    policy.allow_self_approval = allow_self_approval
+    await db_async.commit()
+
+    payload = _leave_payload(dept.id)
+    payload.co_approver_user_ids = [peer.id, requester.id]
+    with pytest.raises(HRValidationError, match="co-approver") as refused:
+        await create_leave_request(
+            session=db_async, current_user=requester, payload=payload
+        )
+    assert refused.value.status_code == 400
+    saved = await db_async.execute(
+        select(LeaveRequest).where(LeaveRequest.user_id == requester.id)
+    )
+    assert saved.first() is None
+
+    draft_payload = _leave_payload(dept.id)
+    draft_payload.as_draft = True
+    draft = await create_leave_request(
+        session=db_async, current_user=requester, payload=draft_payload
+    )
+    with pytest.raises(HRValidationError, match="co-approver"):
+        await submit_leave_request(
+            session=db_async,
+            current_user=requester,
+            leave_request_id=draft.id,
+            payload=LeaveRequestSubmit(co_approver_user_ids=[requester.id]),
         )

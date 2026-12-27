@@ -5,6 +5,7 @@ import { hostCookieDeletion, hostCookieName } from "@/lib/host-cookie";
 import { googleFinish } from "@/lib/modern-auth";
 import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
+import { returnForAccount } from "@/lib/return-for-account";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
 
@@ -18,16 +19,15 @@ export async function completeGoogle(
     jar.get(hostCookieName("google_return"))?.value
   );
   if (!challenge) return "Sign-in expired. Start Google sign-in again.";
-  let accessToken: string | null = null;
+  let result: Awaited<ReturnType<typeof googleFinish>>;
   try {
-    const result = await googleFinish({
+    result = await googleFinish({
       challenge,
       totp_code: String(form.get("totp_code") ?? ""),
     });
     jar.delete(hostCookieDeletion("google_challenge"));
     jar.delete(hostCookieDeletion("google_return"));
     await writeSessionCookie(result.session_token, result.session_expires_at);
-    accessToken = result.access_token;
   } catch (error) {
     reportError(error, "auth-google");
     return isAuthApiError(error)
@@ -35,8 +35,10 @@ export async function completeGoogle(
       : "Sign-in failed. Start again.";
   }
   // Same one-time offer as after an emailed code (ADR-0082).
-  const upgrade = accessToken
-    ? await passkeyUpgradeDestination(accessToken, returnTo)
-    : null;
-  redirect(upgrade ?? returnTo ?? "/");
+  const destination = returnForAccount(returnTo, result.user.id);
+  const upgrade = await passkeyUpgradeDestination(
+    result.access_token,
+    destination
+  );
+  redirect(upgrade ?? destination ?? "/");
 }

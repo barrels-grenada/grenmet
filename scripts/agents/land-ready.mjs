@@ -14,21 +14,53 @@
 //   - risk low or standard, by the label and by the paths, and no agent-rules
 //     path: the opposing review of the others is checked by hand
 //   - a clean code-reviewer and a clean security-reviewer record for the head
+//   - no remark that still needs an answer, and no change to the landing tools
+//     (land-ready-checks.mjs)
 //   - a changed web app that the UI smoke covers has passed it on the head
+//   - migrations and generated files: one such PR in the queue at a time
+// The pause, the hold and the remarks are read again just before each merge
+// command. One head enters the queue at most twice from here.
+//
+// It queues nothing while Staging Smoke has been red for two hours, or when
+// this checkout has other landing tools than dev.
 //
 // Pause it on this machine: write the reason into
 // ~/.config/grenmet-factory/land-hold. Delete the file to go on.
 //
+// With --apply it writes to the `factory-landed` issue (#2663) what merged,
+// what the queue threw out, and why it stopped. It remembers what it queued in
+// ~/.config/grenmet-factory/land-ready.json.
+//
 // No model calls. Exit: 0 done (also when nothing was ready), 1 a PR could not
 // be read or queued, 2 usage or no list from GitHub, 3 paused.
 
-import { readFileSync, realpathSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clean, DEFAULT_REPO, defaultGh, run as land } from "./land.mjs";
 import { loadDevPlan, uiCheck } from "./land-flow.mjs";
-import { cleanReviewers, loadPull, makeApi } from "./review-gate.mjs";
+import {
+  openRemark,
+  ownToolProblem,
+  PLAN_FILE,
+  smokeProblem,
+  staleProblem,
+  toolFiles,
+} from "./land-ready-checks.mjs";
+import { isGeneratedPath } from "./merge-result.mjs";
+import {
+  cleanReviewers,
+  filePaths,
+  loadPull,
+  makeApi,
+} from "./review-gate.mjs";
 import { reviewHold } from "./review-worker.mjs";
 
 const MAX_QUEUED = 6;
@@ -37,7 +69,12 @@ const REASON_LIMIT = 300;
 const TITLE_LIMIT = 60;
 const NUMBER = /^[1-9]\d*$/u;
 const REVIEWERS = ["code-reviewer", "security-reviewer"];
-const HOLD_FILE = join(homedir(), ".config/grenmet-factory/land-hold");
+const MAX_ENTRIES = 2;
+const LANDED_ISSUE = 2663;
+const CONFIG = join(homedir(), ".config/grenmet-factory");
+const HOLD_FILE = join(CONFIG, "land-hold");
+const STATE_FILE = join(CONFIG, "land-ready.json");
+const EMPTY_STATE = { queued: {}, stopped: "" };
 const LIST_FIELDS =
   "number,title,isDraft,isCrossRepository,labels,body,headRefOid";
 
@@ -110,31 +147,82 @@ function askLand(pr, flags, deps) {
   return lines.join("\n");
 }
 
-/** Reads one PR: { state: "queued" | "ready" | "waits", why }. */
+/** Why the reviews, remarks and files of this head need a person, or "". */
+function readerProblem(pr, asked, data, deps) {
+  // A push between the two reads: the records of the new head say nothing here.
+  if (data.head.toLowerCase() !== pr.headRefOid.toLowerCase())
+    return "the head moved while it was read";
+  return (
+    needsLead(asked, cleanReviewers(data)) ||
+    ownToolProblem(data, deps.tools) ||
+    openRemark(data)
+  );
+}
+
+const hasGenerated = (data) => filePaths(data.files).some(isGeneratedPath);
+
+/** Reads one PR: { state: "queued" | "ready" | "waits" | "failed", why }. */
 function look(pr, deps) {
   const aside = setAside(pr, deps.now());
   if (aside) return { state: "waits", why: aside };
   const asked = JSON.parse(askLand(pr, ["--gate", "--json"], deps));
-  // Merged or queued already: land.mjs then prints that line alone.
+  // Merged, queued or armed already: land.mjs then prints that line alone.
   if (asked.merge) {
-    const queued = asked.merge.startsWith("QUEUED:");
-    return { state: queued ? "queued" : "waits", why: asked.merge };
+    if (asked.merge.startsWith("QUEUED:"))
+      return {
+        generated: hasGenerated(deps.load(pr.number)),
+        state: "queued",
+        why: asked.merge,
+      };
+    // Armed outside the queue, a later push would merge without a review.
+    const armed = asked.merge.startsWith("ARMED");
+    return { state: armed ? "failed" : "waits", why: asked.merge };
   }
   if (asked.verdictKind !== "READY")
     return { state: "waits", why: asked.verdict };
   if (!asked.gate.pass)
     return { state: "waits", why: `gate: ${asked.gate.failures.join("; ")}` };
-  const { comments, reviewers } = deps.reviews(pr.number, pr.headRefOid);
-  const lead = needsLead(asked, reviewers);
-  if (lead) return { state: "waits", why: lead };
-  const ui = deps.ui(pr.number, pr.headRefOid, comments);
+  const data = deps.load(pr.number);
+  const problem = readerProblem(pr, asked, data, deps);
+  if (problem) return { state: "waits", why: problem };
+  const ui = deps.ui(pr.number, pr.headRefOid, data.issueComments);
   if (ui.status === "block") return { state: "waits", why: `UI: ${ui.reason}` };
-  return { state: "ready", why: "ready to enter the queue" };
+  return {
+    asked,
+    generated: hasGenerated(data),
+    state: "ready",
+    why: "ready to enter the queue",
+  };
+}
+
+/** What changed since the PR was read: a run can take many minutes. */
+function lastLook(entry, deps) {
+  if (deps.hold() !== null) return "paused during this run";
+  const pr = listPulls(deps.gh).find((item) => item.number === entry.pr.number);
+  if (!pr) return "no longer open";
+  return (
+    setAside(pr, deps.now()) ||
+    readerProblem(entry.pr, entry.asked, deps.load(pr.number), deps)
+  );
 }
 
 /** Lets land.mjs check the PR once more and issue its pinned merge command. */
-function enqueue(pr, deps) {
-  const last = askLand(pr, ["--merge", "--no-wait"], deps).split("\n").at(-1);
+function enqueue(entry, deps) {
+  const problem = lastLook(entry, deps);
+  if (problem) return { state: "waits", why: problem };
+  const { headRefOid: head, number } = entry.pr;
+  const before = deps.state.queued[number];
+  const entries = before?.head === head ? before.entries : 0;
+  if (entries >= MAX_ENTRIES)
+    return {
+      state: "waits",
+      why: `this head was queued ${entries} times already; a person looks first`,
+    };
+  // Written down first: a run that is cut off here must still count.
+  deps.state.queued[number] = { entries: entries + 1, head, told: false };
+  deps.save(deps.state);
+  const output = askLand(entry.pr, ["--merge", "--no-wait"], deps);
+  const last = output.split("\n").at(-1);
   const entered = last.startsWith("QUEUED:") || last.startsWith("MERGED ");
   return { state: entered ? "queued" : "failed", why: last };
 }
@@ -148,22 +236,116 @@ function guarded(step) {
   }
 }
 
-function defaultReviews(number, head) {
-  const data = loadPull(number, makeApi());
-  // A push between the two reads: the records of the new head say nothing here.
-  const same = data.head.toLowerCase() === head.toLowerCase();
-  return {
-    comments: data.issueComments,
-    reviewers: same ? cleanReviewers(data) : [],
-  };
+/** Queues what is ready and changes `found` to what became of it. */
+function enqueueReady(found, max, deps) {
+  let queued = found.filter((entry) => entry.state === "queued").length;
+  // Unknown files in the queue count as generated ones.
+  let generated = found.some(
+    (entry) => entry.state === "queued" && entry.generated !== false
+  );
+  for (const entry of found.filter((item) => item.state === "ready")) {
+    if (queued >= max) entry.why = "ready, the queue is full";
+    else if (entry.generated && generated)
+      entry.why =
+        "ready, after the PR with migrations or generated files that is in the queue";
+    else {
+      Object.assign(
+        entry,
+        guarded(() => enqueue(entry, deps))
+      );
+      if (entry.state === "queued") {
+        queued += 1;
+        generated ||= entry.generated;
+      }
+    }
+  }
+}
+
+/** One line for each PR this tool queued that has left the queue since. */
+function outcomes(state, found, gh) {
+  const lines = [];
+  for (const [number, kept] of Object.entries(state.queued)) {
+    const entry = found.find((item) => String(item.pr.number) === number);
+    if (entry) {
+      // Told once for each time it entered; the count stays with the head.
+      if (["queued", "ready"].includes(entry.state) || kept.told) continue;
+      lines.push(`#${number} is not in the queue any more: ${entry.why}`);
+      kept.told = true;
+      continue;
+    }
+    const pull = gh(["api", `repos/${DEFAULT_REPO}/pulls/${number}`]);
+    if (pull.status !== 0) continue;
+    const { merged_at: merged, state: now } = JSON.parse(pull.stdout);
+    if (now === "open") continue;
+    lines.push(
+      merged
+        ? `#${number} merged into dev at ${merged}`
+        : `#${number} was closed without merging`
+    );
+    delete state.queued[number];
+  }
+  return lines.map((line) => clean(line, REASON_LIMIT));
+}
+
+/** Tells the owner's phone, and saves only what was really told. */
+function tell(lines, next, deps) {
+  if (lines.length > 0) {
+    const body = lines.map((line) => `- ${line}`).join("\n");
+    const path = `repos/${DEFAULT_REPO}/issues/${LANDED_ISSUE}/comments`;
+    const sent = deps.gh(["api", path, "-f", `body=${body}`]);
+    if (sent.status !== 0) {
+      deps.log(`the alert was not sent: ${clean(sent.stderr)}`);
+      return false;
+    }
+  }
+  deps.save(next);
+  return true;
+}
+
+function readState(path = STATE_FILE) {
+  try {
+    return { ...EMPTY_STATE, ...JSON.parse(readFileSync(path, "utf8")) };
+  } catch (error) {
+    if (error.code === "ENOENT") return structuredClone(EMPTY_STATE);
+    throw new Error(`${path} cannot be read (${error.message})`);
+  }
+}
+
+function saveState(state, path = STATE_FILE) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(`${path}.new`, `${JSON.stringify(state, null, 2)}\n`);
+  renameSync(`${path}.new`, path);
+}
+
+function readSmoke(gh) {
+  const path = `repos/${DEFAULT_REPO}/actions/workflows/staging-smoke.yml/runs?per_page=30`;
+  const listed = gh(["api", path]);
+  return listed.status === 0 ? JSON.parse(listed.stdout).workflow_runs : null;
 }
 
 function defaultUi(gh) {
+  // This checkout's own plan: staleProblem has compared it with dev's.
+  const own = {
+    git: () => ({
+      status: 0,
+      stdout: readFileSync(
+        new URL(`../../${PLAN_FILE}`, import.meta.url),
+        "utf8"
+      ),
+    }),
+  };
   let plan;
   return (number, head, comments) => {
-    plan ??= loadDevPlan(process.cwd());
+    plan ??= loadDevPlan(process.cwd(), own);
     return uiCheck(gh, DEFAULT_REPO, number, head, comments, plan);
   };
+}
+
+/** Why nothing at all may enter the queue now, or "". */
+function stopReason(deps) {
+  return (
+    deps.stale(deps.tools) || smokeProblem(deps.smoke(deps.gh), deps.now())
+  );
 }
 
 export function run(argv, overrides = {}) {
@@ -171,9 +353,13 @@ export function run(argv, overrides = {}) {
   const deps = {
     hold: readHold,
     land,
+    load: (number) => loadPull(number, makeApi()),
     log: console.log,
     now: Date.now,
-    reviews: defaultReviews,
+    save: saveState,
+    smoke: readSmoke,
+    stale: staleProblem,
+    tools: toolFiles(),
     ui: defaultUi(gh),
     ...overrides,
     gh,
@@ -184,26 +370,29 @@ export function run(argv, overrides = {}) {
     deps.log(`PAUSED: ${clean(hold) || "no reason given"}`);
     return 3;
   }
+  deps.state = (overrides.readState ?? readState)();
+  const stopped = stopReason(deps);
   const found = listPulls(gh).map((pr) => ({
     pr,
     ...guarded(() => look(pr, deps)),
   }));
-  let queued = found.filter((entry) => entry.state === "queued").length;
-  for (const entry of found) {
-    if (options.apply && entry.state === "ready") {
-      if (queued < options.max)
-        Object.assign(
-          entry,
-          guarded(() => enqueue(entry.pr, deps))
-        );
-      else entry.why = "ready, the queue is full";
-      if (entry.state === "queued") queued += 1;
-    }
+  if (options.apply && !stopped) enqueueReady(found, options.max, deps);
+  for (const { pr, state, why } of found)
     deps.log(
-      `#${entry.pr.number} ${entry.state}: ${clean(entry.why, REASON_LIMIT)} (${clean(entry.pr.title, TITLE_LIMIT)})`
+      `#${pr.number} ${state}: ${clean(why, REASON_LIMIT)} (${clean(pr.title, TITLE_LIMIT)})`
     );
+  if (stopped) deps.log(`STOPPED: ${clean(stopped, REASON_LIMIT)}`);
+  let told = true;
+  if (options.apply) {
+    const next = structuredClone(deps.state);
+    const lines = outcomes(next, found, gh);
+    if (stopped && !next.stopped)
+      lines.push(clean(`landing stopped: ${stopped}`, REASON_LIMIT));
+    next.stopped = stopped;
+    told = tell(lines, next, deps);
   }
-  return found.some((entry) => entry.state === "failed") ? 1 : 0;
+  if (stopped) return 3;
+  return told && found.every((entry) => entry.state !== "failed") ? 0 : 1;
 }
 
 function invokedDirectly() {

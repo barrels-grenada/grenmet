@@ -5,8 +5,10 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=%h/.local/share/grenmet-factory/runner
+# Without the App key, gh-as-app would merge with the owner's login.
+ExecStartPre=/usr/bin/bash -lc 'test "$${GRENMET_FACTORY_APP:-on}" != off && node scripts/agents/app-token.mjs >/dev/null'
 ExecStart=/usr/bin/bash -lc 'exec node scripts/agents/land-ready.mjs --apply'
-# 3: paused with ~/.config/grenmet-factory/land-hold
+# 3: paused or stopped, the journal and issue #2663 say why
 SuccessExitStatus=3
 TimeoutStartSec=30min
 UMask=0077

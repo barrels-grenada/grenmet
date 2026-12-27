@@ -4,6 +4,29 @@ import { needsLead, parseArgs, run } from "./land-ready.mjs";
 
 const HEAD = "a".repeat(40);
 const BOTH = ["code-reviewer", "security-reviewer"];
+const AT = "2026-12-27T00:00:00Z";
+const by = (body, extra = {}) => ({
+  author_association: "MEMBER",
+  body,
+  created_at: AT,
+  html_url: "https://github.com/o/r/pull/1#c",
+  user: { login: "lead", type: "User" },
+  ...extra,
+});
+const record = (role, extra) =>
+  by(
+    `**Fresh-context review**\nReviewer: ${role}\nHead: ${HEAD}\nVerdict: clean`,
+    extra
+  );
+/** What review-gate.mjs loads for one PR. */
+const loaded = (extra = {}) => ({
+  files: [{ filename: "docs/testing.md" }],
+  head: HEAD,
+  issueComments: BOTH.map((role) => record(role)),
+  reviewComments: [],
+  reviews: [],
+  ...extra,
+});
 const pull = (number, extra = {}) => ({
   body: "",
   headRefOid: HEAD,
@@ -25,11 +48,22 @@ const report = (extra = {}) => ({
 });
 
 /** One sweep over `pulls`; `reports` and `merges` answer for land.mjs. */
-function sweep(argv, pulls, { reports = {}, merges = {}, ...deps } = {}) {
+function sweep(
+  argv,
+  pulls,
+  { reports = {}, merges = {}, state = {}, gone = {}, ...deps } = {}
+) {
   const lines = [];
   const asked = [];
+  const alerts = [];
+  const saved = [];
   const exitCode = run(argv, {
-    gh: () => ({ status: 0, stderr: "", stdout: JSON.stringify(pulls) }),
+    gh: (args) => {
+      if (args[0] === "pr")
+        return { status: 0, stderr: "", stdout: JSON.stringify(pulls) };
+      if (args[1].endsWith("/comments")) alerts.push(args.at(-1));
+      return { status: 0, stderr: "", stdout: JSON.stringify(gone) };
+    },
     hold: () => null,
     land: (args, { log }) => {
       asked.push(args);
@@ -46,12 +80,16 @@ function sweep(argv, pulls, { reports = {}, merges = {}, ...deps } = {}) {
       return 0;
     },
     log: (line) => lines.push(line),
-    reviews: () => ({ comments: [], reviewers: BOTH }),
+    load: () => loaded(),
+    readState: () => ({ queued: {}, stopped: "", ...structuredClone(state) }),
+    save: (next) => saved.push(structuredClone(next)),
+    smoke: () => [{ conclusion: "success", status: "completed" }],
+    stale: () => "",
     ui: () => ({ status: "none" }),
     ...deps,
   });
   const merged = asked.filter((args) => args.includes("--merge"));
-  return { asked, exitCode, lines, merged };
+  return { alerts, asked, exitCode, lines, merged, saved };
 }
 
 test("a ready PR enters the queue on the head that was read, only with --apply", () => {
@@ -111,7 +149,7 @@ test("a person lands high risk, agent rules and unknown paths", () => {
 test("both reviewers and the UI smoke are needed", () => {
   for (const only of BOTH) {
     const one = sweep(["--apply"], [pull(1)], {
-      reviews: () => ({ comments: [], reviewers: [only] }),
+      load: () => loaded({ issueComments: [record(only)] }),
     });
     assert.deepEqual(one.merged, []);
     assert.ok(one.lines[0].includes("no clean record"));
@@ -177,4 +215,122 @@ test("arguments: only --apply and --max with a number", () => {
   });
   for (const bad of [["--merge"], ["--max"], ["--max", "0"], ["7"]])
     assert.throws(() => parseArgs(bad));
+});
+
+test("a red Staging Smoke or old landing tools stop everything, and say so once", () => {
+  const red = [
+    { conclusion: "failure", status: "completed", updated_at: AT },
+    { conclusion: "success", status: "completed" },
+  ];
+  const later = () => Date.parse(AT) + 3 * 60 * 60 * 1000;
+  for (const deps of [
+    { now: later, smoke: () => red },
+    { smoke: () => null },
+    { stale: () => "this checkout has other landing tools" },
+  ]) {
+    const first = sweep(["--apply"], [pull(1)], deps);
+    assert.deepEqual(first.merged, []);
+    assert.equal(first.exitCode, 3);
+    assert.equal(first.alerts.length, 1);
+    const again = sweep(["--apply"], [pull(1)], {
+      ...deps,
+      state: first.saved.at(-1),
+    });
+    assert.equal(again.alerts.length, 0);
+  }
+});
+
+test("a pause, a hold, a push or a remark during the run still counts", () => {
+  let reads = 0;
+  const paused = sweep(["--apply"], [pull(1)], {
+    hold: () => (++reads > 1 ? "stop" : null),
+  });
+  assert.deepEqual(paused.merged, []);
+
+  let lists = 0;
+  const held = sweep(["--apply"], [pull(1)], {
+    gh: () => {
+      const labels = ++lists > 1 ? [{ name: "hold" }] : [];
+      const stdout = JSON.stringify([pull(1, { labels })]);
+      return { status: 0, stderr: "", stdout };
+    },
+  });
+  assert.deepEqual(held.merged, []);
+
+  let loads = 0;
+  const pushed = sweep(["--apply"], [pull(1)], {
+    load: () => loaded(++loads > 1 ? { head: "b".repeat(40) } : {}),
+  });
+  assert.deepEqual(pushed.merged, []);
+  assert.ok(pushed.lines[0].includes("the head moved"));
+});
+
+test("only one PR with migrations or generated files waits in the queue", () => {
+  const { merged, lines } = sweep(["--apply"], [pull(1), pull(2), pull(3)], {
+    load: (number) =>
+      number === 3
+        ? loaded()
+        : loaded({ files: [{ filename: "apps/api/fastapi/openapi.json" }] }),
+  });
+  assert.deepEqual(
+    merged.map(([number]) => number),
+    ["1", "3"]
+  );
+  assert.ok(lines[1].includes("generated files"));
+});
+
+test("a PR that changes the landing tools is left to the lead", () => {
+  const { merged, lines } = sweep(["--apply"], [pull(1)], {
+    load: () =>
+      loaded({ files: [{ filename: "scripts/lib/queue-ejection.mjs" }] }),
+  });
+  assert.deepEqual(merged, []);
+  assert.ok(lines[0].includes("landing tools"));
+});
+
+test("one head enters the queue twice at most; a new head starts again", () => {
+  const kept = { entries: 2, head: HEAD, told: true };
+  const twice = sweep(["--apply"], [pull(1)], {
+    state: { queued: { 1: kept } },
+  });
+  assert.deepEqual(twice.merged, []);
+  const other = { ...kept, head: "b".repeat(40) };
+  const fresh = sweep(["--apply"], [pull(1)], {
+    state: { queued: { 1: other } },
+  });
+  assert.equal(fresh.merged.length, 1);
+  assert.deepEqual(fresh.saved.at(-1).queued[1], {
+    entries: 1,
+    head: HEAD,
+    told: false,
+  });
+});
+
+test("a PR that is armed outside the queue is a failure, not a wait", () => {
+  const { exitCode } = sweep(["--apply"], [pull(1)], {
+    reports: { 1: { merge: "ARMED: the PR is armed for auto-merge" } },
+  });
+  assert.equal(exitCode, 1);
+});
+
+test("what became of a queued PR is told once", () => {
+  const queued = { 1: { entries: 1, head: HEAD, told: false } };
+  const merged = sweep(["--apply"], [], {
+    gone: { merged_at: AT, state: "closed" },
+    state: { queued },
+  });
+  assert.ok(merged.alerts[0].includes(`#1 merged into dev at ${AT}`));
+  assert.deepEqual(merged.saved.at(-1).queued, {});
+
+  const out = report({ verdict: "EJECTED: tests", verdictKind: "BLOCKED" });
+  const thrown = sweep(["--apply"], [pull(1)], {
+    reports: { 1: out },
+    state: { queued },
+  });
+  assert.ok(thrown.alerts[0].includes("#1 is not in the queue any more"));
+  const again = sweep(["--apply"], [pull(1)], {
+    reports: { 1: out },
+    state: thrown.saved.at(-1),
+  });
+  assert.deepEqual(again.alerts, []);
 });

@@ -9,7 +9,8 @@
 //
 // `retry` is true when the queue itself removed the PR, it was the first time
 // for this head, and every job that broke the group was cut off by its time
-// limit or stopped in a step that only talks to another service. Then nothing
+// limit (GitHub says so on the job; a cancelled one without that note was
+// stopped by somebody or by another job) or stopped in a step that only talks to another service. Then nothing
 // was found in the change, and the same reviewed head may enter the queue once
 // more: the queue runs every required check again.
 
@@ -41,7 +42,7 @@ const GATE_STEPS = new Set([
   "Verify checks and selected images",
 ]);
 const GOOD = new Set(["success", "skipped", "neutral"]);
-const CUT_OFF = new Set(["cancelled", "timed_out"]);
+const TIME_LIMIT = /exceeded the maximum execution time/u;
 
 function clean(text, limit = TEXT_LIMIT) {
   // Control characters (and C1) become spaces so GitHub text cannot redraw a terminal.
@@ -79,7 +80,7 @@ function pushTime(event) {
 }
 
 /** The removal event when it is the newest queue event and still unanswered, else null. */
-export function latestEjection(events) {
+export function latestEjection(events, now = Date.now()) {
   const queue = events
     .filter(
       (e) =>
@@ -94,7 +95,9 @@ export function latestEjection(events) {
   // A commit or force-push after the removal is the author's answer to it.
   const answered = events.some((e) => {
     const at = timeOf(pushTime(e));
-    return at !== null && at > last.at;
+    // The date of a commit is its author's to choose: one from the future says
+    // nothing about when it was pushed.
+    return at !== null && at > last.at && at <= now;
   });
   if (answered) return null;
   const pushed = Math.max(
@@ -113,9 +116,22 @@ export function latestEjection(events) {
   };
 }
 
-/** "gate" | "service" | "change": what a job that did not pass points to. */
-export function jobCause(job) {
-  if (CUT_OFF.has(job.conclusion)) return "service";
+/**
+ * "gate" | "service" | "stopped" | "change": what a job that did not pass
+ * points to. `overTime` says whether GitHub noted that its time limit ended it.
+ */
+export function jobCause(job, overTime = () => false) {
+  const cut = job.conclusion === "cancelled" || job.conclusion === "timed_out";
+  if (cut) {
+    // A step that had already failed counts, whatever stopped the job later.
+    const failed = (job.steps ?? []).filter(
+      (step) => step.conclusion === "failure"
+    );
+    if (failed.some((step) => !SERVICE_STEPS.has(step.name))) return "change";
+    return job.conclusion === "timed_out" || overTime(job)
+      ? "service"
+      : "stopped";
+  }
   const broken = (job.steps ?? []).filter((step) => !GOOD.has(step.conclusion));
   if (broken.length === 0) return "change";
   if (broken.every((step) => GATE_STEPS.has(step.name))) return "gate";
@@ -156,6 +172,11 @@ function brokenByServices(gh, repo, number, ejected) {
   // A run that still goes on, or was not listed, could hold a real failure.
   if (group.length === 0 || group.some((run) => run.status !== "completed"))
     return false;
+  const overTime = (job) =>
+    (
+      readJson(gh, ["api", `repos/${repo}/check-runs/${job.id}/annotations`]) ??
+      []
+    ).some((note) => TIME_LIMIT.test(note.message ?? ""));
   const causes = [];
   for (const run of group.filter((entry) => !GOOD.has(entry.conclusion))) {
     const list = readJson(gh, [
@@ -164,7 +185,9 @@ function brokenByServices(gh, repo, number, ejected) {
     ]);
     if (!list?.jobs || (list.total_count ?? 0) > list.jobs.length) return false;
     causes.push(
-      ...list.jobs.filter((job) => !GOOD.has(job.conclusion)).map(jobCause)
+      ...list.jobs
+        .filter((job) => !GOOD.has(job.conclusion))
+        .map((job) => jobCause(job, overTime))
     );
   }
   return causes.includes("service") && !causes.includes("change");

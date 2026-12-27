@@ -124,13 +124,22 @@ const failed = (name, ...steps) => ({
     ...steps.map((step) => ({ conclusion: "failure", name: step })),
   ],
 });
-const CUT = { conclusion: "cancelled", name: "TypeScript Tests", steps: [] };
+const CUT = {
+  conclusion: "cancelled",
+  id: 9,
+  name: "TypeScript Tests",
+  steps: [{ conclusion: "cancelled", name: "Run tests" }],
+};
+const OVER_TIME = [
+  { message: "The job has exceeded the maximum execution time of 15m0s" },
+];
 const GATE = failed("Build Web Apps", "Verify checks and selected images");
 const SCHEMAS = failed("API Tests", "Fetch the pinned IWXXM schemas");
 const TESTS = failed("API Tests", "Run tests with coverage");
 
 function retryOf({
   jobs = [SCHEMAS, GATE],
+  notes = OVER_TIME,
   removed = { ...REMOVED, ...BY_QUEUE },
   before = [],
   runs = [GROUP],
@@ -139,6 +148,7 @@ function retryOf({
   return readEjection(
     gh({
       "/timeline": [[...before, ADDED, removed]],
+      "/check-runs/9/annotations": notes,
       "/runs/42/jobs": { jobs },
       "/actions/runs?": {
         total_count: total ?? runs.length,
@@ -219,4 +229,19 @@ test("only the newest group of the visit is judged", () => {
     status: "in_progress",
   };
   assert.equal(retryOf({ runs: [older, GROUP] }), true);
+});
+
+test("a run that somebody stopped, or a test that had failed, is no time limit", () => {
+  const stopped = [{ message: "The operation was canceled." }];
+  assert.equal(retryOf({ jobs: [CUT, GATE], notes: stopped }), false);
+  // A job stopped because another one lost the network explains nothing itself.
+  assert.equal(retryOf({ jobs: [SCHEMAS, CUT], notes: stopped }), true);
+  const steps = [...CUT.steps, { conclusion: "failure", name: "Run tests" }];
+  assert.equal(retryOf({ jobs: [{ ...CUT, steps }, GATE] }), false);
+});
+
+test("a commit dated in the future does not answer a removal", () => {
+  const future = { committer: { date: "2030-01-01T00:00:00Z" } };
+  const events = [ADDED, REMOVED, { ...future, event: "committed" }];
+  assert.ok(latestEjection(events, Date.parse("2026-12-18T10:00:00Z")));
 });

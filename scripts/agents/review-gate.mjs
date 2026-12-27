@@ -393,7 +393,7 @@ export function parseRecord(body) {
 }
 
 /** Member-written comments and review bodies, oldest first. */
-function memberRecords(data) {
+export function memberRecords(data) {
   return [
     ...data.issueComments.map((comment) => ({
       ...comment,

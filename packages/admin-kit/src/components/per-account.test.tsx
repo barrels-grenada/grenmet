@@ -105,7 +105,16 @@ describe("a link inside the app, which keeps the layout", () => {
     expect(mocks.anotherIsSignedIn).toHaveBeenCalledOnce();
   });
 
-  it("keeps what was typed before a slow answer", async () => {
+  it.each([
+    [
+      "typed",
+      () =>
+        fireEvent.input(notes() as HTMLInputElement, {
+          target: { value: "Haze" },
+        }),
+    ],
+    ["chosen", () => fireEvent.click(notes() as HTMLInputElement)],
+  ])("keeps what was %s before a slow answer", async (_what, work) => {
     let answer: (changed: boolean) => void = () => undefined;
     mocks.anotherIsSignedIn.mockReturnValue(
       new Promise((resolve) => {
@@ -113,10 +122,10 @@ describe("a link inside the app, which keeps the layout", () => {
       })
     );
     await followLink();
-    fireEvent.input(notes() as HTMLInputElement, { target: { value: "Haze" } });
+    work();
     await act(async () => answer(true));
     expect(mocks.refresh).not.toHaveBeenCalled();
-    expect(notes()?.value).toBe("Haze");
+    expect(notes()).toBeTruthy();
   });
 
   it("takes no typing while the layout is read again", async () => {

@@ -21,10 +21,21 @@ function cameFromAnotherPage(path: string): boolean {
   return before !== null && before !== path;
 }
 
+/** What a person does on a page: typing, choosing, and a press on anything but a link. */
+const WORK = ["input", "change", "click"] as const;
+
+function isWork(event: Event): boolean {
+  return !(
+    event.type === "click" &&
+    event.target instanceof Element &&
+    event.target.closest("a[href]")
+  );
+}
+
 /**
  * A link inside the app brings a new page and keeps the layout, with the person it was
  * read for. So each new page asks who is signed in, and has the layout read again when
- * that is another person. An answer that comes after something was typed is left alone,
+ * that is another person. An answer that comes after something was typed or chosen is left alone,
  * so that a slow line costs nobody their words: a save is still compared by the server,
  * and the next link asks again. Returns whether the layout is being read again.
  */
@@ -41,7 +52,10 @@ function useAskAfterLink(
     const leaveAlone = () => {
       tooLate = true;
     };
-    document.addEventListener("input", leaveAlone, true);
+    const onWork = (event: Event) => {
+      if (isWork(event)) leaveAlone();
+    };
+    for (const type of WORK) document.addEventListener(type, onWork, true);
     anotherIsSignedIn(id).then(
       (changed) => {
         if (changed && !tooLate) startReading(() => refresh());
@@ -51,7 +65,7 @@ function useAskAfterLink(
     );
     return () => {
       leaveAlone();
-      document.removeEventListener("input", leaveAlone, true);
+      for (const type of WORK) document.removeEventListener(type, onWork, true);
     };
   }, [anotherIsSignedIn, id, path, refresh]);
   return reading;

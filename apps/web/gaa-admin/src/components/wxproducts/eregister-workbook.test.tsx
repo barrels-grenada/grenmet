@@ -593,7 +593,7 @@ it("takes a paste over the text that it replaces", () => {
   expect(fireEvent.paste(box, { clipboardData })).toBe(false);
 });
 
-it("refuses a pasted group with a space inside it, but not remarks", () => {
+it("refuses a pasted group with a space inside it, but not words", () => {
   renderWorkbook([], { values: {} });
   const paste = (name: string, text: string) =>
     fireEvent.paste(input(name), { clipboardData: { getData: () => text } });
@@ -606,6 +606,7 @@ it("refuses a pasted group with a space inside it, but not remarks", () => {
   expect(
     paste("Remarks (plain language, regional and national)", "Haze W")
   ).toBe(true);
+  expect(paste("Observer (Initial)", "A B")).toBe(true);
 });
 
 it("leaves the full keyboard for the wind direction, which can be //", () => {

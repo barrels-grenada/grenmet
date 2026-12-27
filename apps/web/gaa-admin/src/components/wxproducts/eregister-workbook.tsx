@@ -493,7 +493,7 @@ export function ERegisterWorkbook({
         // keyed sign with no other indicator before it.
         const takes = (text: string) => {
           if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
-          if (!column.wide && INNER_SPACE.test(text.trim())) return false;
+          if (!column.words && INNER_SPACE.test(text.trim())) return false;
           return (
             !sign ||
             text.length < 2 ||

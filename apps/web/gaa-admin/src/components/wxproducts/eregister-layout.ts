@@ -51,6 +51,8 @@ export interface FieldColumn {
   /** Header name of the upper layer when it differs (Wet Bulb over Dew Point). */
   upperLabel?: string;
   wide?: boolean;
+  /** Holds words, so spaces belong in it. */
+  words?: boolean;
 }
 
 export interface FixedColumn {
@@ -278,8 +280,12 @@ export const SECTION_3: RegisterGroup = {
     field("s3_remarks", "Remarks", "plain language, regional and national", {
       no: 64,
       wide: true,
+      words: true,
     }),
-    field("observer_initials", "Observer", "Initial", { no: 65 }),
+    field("observer_initials", "Observer", "Initial", {
+      no: 65,
+      words: true,
+    }),
   ],
 };
 

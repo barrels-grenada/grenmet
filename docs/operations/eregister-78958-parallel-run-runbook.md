@@ -563,8 +563,8 @@ and the two dates stay open: they are filled in only on the day that the GMS lea
 >   seconds, and look for the yellow note "Sending is switched off".
 > - Is it there? Great: fill in the hour and press "Save and approve". A draft doesn't count. Not
 >   there? Save a draft, please don't approve it, and call your GMS lead, at night too.
-> - Called away with the hour half filled in? Press "Save draft" first. About half an hour after
->   your last key eRegister signs you out, and what isn't saved is gone. Your draft stays in the
+> - Called away with the hour half filled in? Press "Save draft" first. After about half an hour
+>   eRegister can sign you out, and what isn't saved is gone. Your draft stays in the
 >   list, but it doesn't open in the form again. So when you're back, press "New observation", type
 >   the hour again from the draft or the paper register, say yes to replacing the draft, and
 >   approve.

@@ -292,6 +292,8 @@ const forecastText = (line) =>
 const tile = (entry) => {
   const { href, icon, line, name, picture, tone, wide } = entry;
   const isForecast = entry.id === LEAD_ID;
+  // The picture tile stands beside the list of the others, or above it.
+  const element = picture ? "div" : "li";
   const kind = `${picture ? " is-lead" : ""}${wide ? " is-wide" : ""}`;
   const text = isForecast
     ? forecastText(line)
@@ -299,10 +301,10 @@ const tile = (entry) => {
   const high = isForecast
     ? '<span class="degrees" data-forecast-high hidden></span>'
     : "";
-  return `<li class="tile-item${kind}"${searchData(entry)}>
+  return `<${element} class="tile-item${kind}"${searchData(entry)}>
 <a class="tile ${tone}"${isForecast ? " data-forecast" : ""} href="${escapeHtml(href)}">${picture ? PICTURES[picture] : ""}${ICONS[icon]}${high}<b>${escapeHtml(name)}</b>
 ${text}</a>
-</li>`;
+</${element}>`;
 };
 
 const peek = (entries) =>
@@ -315,6 +317,8 @@ const peek = (entries) =>
 // keeps one open at a time.
 const band = (area, apps, index) => {
   const tiles = placed(area, apps).filter(({ status }) => status === "live");
+  const lead = tiles.filter(({ picture }) => picture);
+  const others = tiles.filter(({ picture }) => !picture);
   const names = tiles.map(({ name }) => escapeHtml(name)).join(", ");
   const note = area.note
     ? `<p class="band-note">${escapeHtml(area.note)}</p>`
@@ -324,7 +328,8 @@ const band = (area, apps, index) => {
     tiles.filter(({ picture, wide }) => !(picture || wide))
   )}<span aria-hidden="true" class="band-sign"></span></summary>
 <div class="band-body">${note}
-<ul class="tiles">${tiles.map(tile).join("\n")}</ul>
+${lead.map(tile).join("")}
+<ul class="tiles">${others.map(tile).join("\n")}</ul>
 </div>
 </details>`;
 };

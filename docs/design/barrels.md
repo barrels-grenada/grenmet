@@ -65,7 +65,11 @@ order:
 - **Bands:** "For everyone" (yellow), "At the airport" (blue) and "For your
   business" (coral). One is open at a time and the first starts open. A band is
   a native `<details>`, so it works without scripts. Closed bands are narrower
-  than the open one, as in the mark. The first tile of a band is large and has
+  than the open one, as in the mark. Each size has its own layout: on a phone the
+  picture tile is on top with two tiles a row below it; on an upright tablet it
+  stands beside two columns of tiles, as tall as all of them; from 64 rem
+  (a tablet on its side, and desktop) beside three, or two at the airport. A last
+  row is always full. The first tile of a band is large and has
   a picture; the other tiles have an icon built from rounded bars and dots. The
   whole tile is the link. A tile can also be one page of an app ("Run an event").
 - **The airport band** says that the services belong to the Grenada Airports

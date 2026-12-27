@@ -625,7 +625,7 @@ const REDIRECT_PRODUCTS_SLASH = /^\/products\/ \/ 301$/mu;
 const NO_LIVE_ERROR = /no live apps/u;
 const LEAD_ERROR = /lead app/u;
 const HTTPS_ERROR = /not https/u;
-const TILE = /<li class="tile-item[\s\S]*?<\/li>/gu;
+const TILE = /<(li|div) class="tile-item[\s\S]*?<\/\1>/gu;
 const TILE_LINK = /<a class="tile [^>]*href="([^"]+)"/u;
 const TILE_NAME = /<b>([^<]+)<\/b>/u;
 const SOON_ENTRY =
@@ -1068,6 +1068,23 @@ test("the airport band says who owns the service, and staff get one sign-in link
   );
   assert.ok(band.includes('href="https://account.barrels.gd/apps"'));
   assert.equal(html.split("Airport staff</b>").length, 2, "one staff tile");
+});
+
+test("every size has its own band layout, and a last row is always full", () => {
+  const rules = cssRules(read("home.css"));
+  const across = (list) => declarations(list, ".tiles")["--across"];
+  const columns = (list) =>
+    declarations(list, ".band-body:has(> .is-lead)")["grid-template-columns"];
+  const tablet = mediaRules(rules, "(min-width: 40rem)");
+  const desktop = mediaRules(rules, "(min-width: 64rem)");
+  assert.equal(across(rules), "2");
+  assert.equal(across(desktop), "3");
+  assert.ok(columns(tablet), "the picture stands beside the tiles on a tablet");
+  assert.notEqual(columns(tablet), columns(desktop));
+  assert.ok(
+    declarations(rules, ".tiles .tile-item").flex.startsWith("1 0 "),
+    "tiles grow to fill their row"
+  );
 });
 
 test("a catalogue with nothing coming soon has no Coming soon section", () => {

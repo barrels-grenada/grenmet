@@ -35,7 +35,8 @@ from src import email_layout as layout
 from src.auth.models import User
 from src.email import business_sender_name
 from src.notifications.config import notification_settings
-from src.notifications.outbox_handlers import enqueue_email
+from src.notifications.outbox_handlers import enqueue_email, send_check
+from src.outbox import OutboxMessage
 from src.utils.datetime import utc_now
 
 from . import emails
@@ -49,8 +50,41 @@ MAX_PAGES = 20
 logger = logging.getLogger(__name__)
 
 
+REMINDER_PREFIX = "events-reminder:"
+
+
 def reminder_key(listing_id: uuid.UUID, user_id: uuid.UUID, starts_at: datetime) -> str:
-    return f"events-reminder:{listing_id}:{user_id}:{starts_at.isoformat()}"
+    return f"{REMINDER_PREFIX}{listing_id}:{user_id}:{starts_at.isoformat()}"
+
+
+@send_check(REMINDER_PREFIX)
+async def _reminder_not_to_send(db: AsyncSession, message: OutboxMessage) -> str | None:
+    """A reminder that waited: the event was cancelled or moved, or the member has no
+    valid ticket any more. The hourly job queues one for the new time by itself."""
+    listing_id, user_id, starts_at = message.dedupe_key.removeprefix(
+        REMINDER_PREFIX
+    ).split(":", 2)
+    listing = (
+        await db.execute(
+            select(Listing.status, Listing.starts_at).where(
+                Listing.id == uuid.UUID(listing_id)
+            )
+        )
+    ).one_or_none()
+    if listing is None or listing.status != "published":
+        return "The event is not on any more"
+    if listing.starts_at != datetime.fromisoformat(starts_at):
+        return "The event was moved to another time"
+    ticket = await db.scalar(
+        select(Ticket.id)
+        .where(
+            Ticket.listing_id == uuid.UUID(listing_id),
+            Ticket.user_id == uuid.UUID(user_id),
+            Ticket.status == "valid",
+        )
+        .limit(1)
+    )
+    return None if ticket else "No valid ticket any more"
 
 
 async def enqueue_due_reminders(

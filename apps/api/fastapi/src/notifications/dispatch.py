@@ -25,7 +25,7 @@ from src.auth import apps, placeholders
 from src.auth.models import User
 from src.email_config import email_settings
 from src.outbox import Outbox, OutboxStatus
-from src.subscriptions.constants import NEWSLETTER_TEMPLATE
+from src.subscriptions.constants import NEWSLETTER_KEY_PREFIX, NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
 
 from . import events, retry, service, transitions, usefulness
@@ -489,9 +489,13 @@ def drop_unsent(mail: OutboundEmail, *, reason: str, placeholder: str) -> bool:
 
 
 async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
-    """A "now open" mail (#2495) whose subscriber unsubscribed or was erased since it
-    was queued. Checked at send time, not at queue time."""
+    """A newsletter or "now open" mail (#2495) whose subscriber unsubscribed or was
+    erased since it was queued. Checked at send time, not at queue time."""
     key = getattr(row, "dedupe_key", None) or ""
+    if key.startswith(NEWSLETTER_KEY_PREFIX):
+        from src.subscriptions import newsletter
+
+        return not await newsletter.still_wanted(session, key)
     if not key.startswith("app-open:"):
         return False
     # Local import: the subscriptions domain imports this module. The app_waitlists

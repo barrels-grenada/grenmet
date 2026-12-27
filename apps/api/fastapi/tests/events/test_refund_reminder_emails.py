@@ -615,3 +615,59 @@ async def test_an_unlinked_organiser_reminder_has_no_organisation_and_is_left_al
     kept = await db_async.get(Outbox, row_id)
     assert kept is not None
     assert kept.payload["to_email"] == address
+
+
+async def _cancel_event(
+    events_db: SessionFactory, shop: Shop, user_id: uuid.UUID
+) -> None:
+    del user_id
+    async with events_db() as events:
+        await events.execute(
+            update(Listing)
+            .where(Listing.id == shop.listing_id)
+            .values(status="cancelled")
+        )
+        await events.commit()
+
+
+async def _move_event(
+    events_db: SessionFactory, shop: Shop, user_id: uuid.UUID
+) -> None:
+    del user_id
+    await _set_start(events_db, shop.listing_id, utc_now() + timedelta(hours=12))
+
+
+async def _refund_ticket(
+    events_db: SessionFactory, shop: Shop, user_id: uuid.UUID
+) -> None:
+    async with events_db() as events:
+        await events.execute(
+            update(Ticket)
+            .where(Ticket.listing_id == shop.listing_id, Ticket.user_id == user_id)
+            .values(status="cancelled")
+        )
+        await events.commit()
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery")
+@pytest.mark.parametrize("change", [None, _cancel_event, _move_event, _refund_ticket])
+async def test_a_reminder_that_waited_is_checked_before_it_is_sent(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    sent_emails: list[dict[str, Any]],  # noqa: F811  (imported fixture)
+    change: Any,
+) -> None:
+    now = utc_now()
+    shop, user_id = await _rsvp_shop(db_async, events_db, now + timedelta(hours=10))
+    assert await _run(db_async, now) == 1
+    if change is not None:
+        await change(events_db, shop, user_id)
+    db_async.expire_all()
+
+    await outbox.drain(db_async, only_topics={"email.send"})
+
+    reminded = [m for m in sent_emails if m["subject"].startswith("Reminder:")]
+    assert len(reminded) == (1 if change is None else 0)
+    # A moved event is reminded again by the hourly job, for its new time.
+    assert await _run(db_async, now) == (1 if change is _move_event else 0)

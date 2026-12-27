@@ -1,7 +1,7 @@
 import logging
 import uuid
 from collections.abc import Callable, Collection, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
@@ -341,6 +341,8 @@ PROFILE_AUDIT_FIELDS = (
     "preferred_name",
 )
 #: The person's own postal address columns (#3427). Audited with the profile edit.
+#: How long the last notice to a deleted account is tried.
+ACCOUNT_DELETED_NOTICE_USEFUL = timedelta(hours=1)
 ADDRESS_FIELDS = ("address_line_1", "address_line_2", "address_town", "address_parish")
 
 
@@ -1301,6 +1303,8 @@ async def delete_user(
         to_email=user.email,
         subject=notice.subject,
         dedupe_key=f"account-deleted:{user_id}",
+        # The queue holds the address until then.
+        useless_after=now + ACCOUNT_DELETED_NOTICE_USEFUL,
         # Without an actor the person deleted their own account.
         kind="requested" if actor is None else "broadcast",
         transactional=True,

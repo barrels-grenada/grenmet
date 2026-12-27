@@ -11,6 +11,7 @@ and ``queue_test`` queues one staff copy through the notifications outbox.
 """
 
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -33,6 +34,7 @@ from .config import subscriptions_settings
 from .constants import (
     HURRICANE_MODE_FLAG,
     MAILING_LISTS,
+    NEWSLETTER_KEY_PREFIX,
     NEWSLETTER_LIST_KEY,
     NEWSLETTER_TEMPLATE,
 )
@@ -312,6 +314,19 @@ def props(
     }
 
 
+async def still_wanted(session: AsyncSession, dedupe_key: str) -> bool:
+    """Whether the reader of a queued newsletter is still subscribed. The key ends with
+    the subscription id. A row that is gone (erased) is not subscribed."""
+    try:
+        subscription_id = uuid.UUID(dedupe_key.rpartition(":")[2])
+    except ValueError:
+        return False
+    status = await session.scalar(
+        select(ListSubscription.status).where(ListSubscription.id == subscription_id)
+    )
+    return status == SubscriptionStatus.CONFIRMED.value
+
+
 async def queue_test(
     session: AsyncSession, *, email: str, now: datetime | None = None
 ) -> None:
@@ -334,7 +349,7 @@ async def queue_test(
     if row is None:
         raise NewsletterRecipientNotConfirmedError()
     digest = await build(session, now=now, test=True)
-    notification_service.enqueue_email(
+    mail = notification_service.enqueue_email(
         session=session,
         to_email=clean,
         kind="broadcast",
@@ -349,5 +364,7 @@ async def queue_test(
             ),
         ),
     )
+    # The send-time check (``still_wanted``) finds the subscription by it.
+    mail.dedupe_key = f"{NEWSLETTER_KEY_PREFIX}test-{uuid.uuid4()}:{row.id}"
     await session.commit()
     logger.info("Newsletter test copy queued")

@@ -850,6 +850,20 @@ async def _queue_notice(
     )
 
 
+@outbox_handlers.send_check(NOTICE_PREFIX)
+async def _notice_not_to_send(
+    session: AsyncSession, message: OutboxMessage
+) -> str | None:
+    """A "time opened" mail that waited, for somebody who left the waitlist or booked."""
+    entry_id = message.dedupe_key.removeprefix(NOTICE_PREFIX).partition(":")[0]
+    status = await session.scalar(
+        select(WaitlistEntry.status).where(WaitlistEntry.id == uuid.UUID(entry_id))
+    )
+    if status == WaitlistStatus.ACTIVE.value:
+        return None
+    return "No longer on the waitlist"
+
+
 def leave_api_url(token: str) -> str | None:
     """The one-click leave address (``POST``) for RFC 8058, or None while no public
     API address is configured."""

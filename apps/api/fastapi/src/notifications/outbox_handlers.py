@@ -21,6 +21,7 @@ Import this module (the worker does at startup) to register the handler.
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
@@ -37,6 +38,33 @@ from . import dispatch, retry, service, transitions, usefulness
 from .models import OutboundEmail, OutboundEmailStatus
 
 EMAIL_SEND = "email.send"
+
+#: Asked right before each try of an ``email.send`` mail: why it must not go out any
+#: more, or None. An error is a failed try, so the mail waits and is asked about again.
+SendCheck = Callable[[AsyncSession, outbox.OutboxMessage], Awaitable[str | None]]
+_send_checks: dict[str, SendCheck] = {}
+
+
+def send_check[CheckT: SendCheck](prefix: str) -> Callable[[CheckT], CheckT]:
+    """Register the check of the mails whose ``dedupe_key`` starts with ``prefix``, e.g.
+    reminders. A mail can wait for hours, and its booking can be cancelled meanwhile.
+    List the module in its manifest's ``worker_modules``, so the worker knows it."""
+
+    def add(check: CheckT) -> CheckT:
+        _send_checks[prefix] = check
+        return check
+
+    return add
+
+
+async def _not_to_send(
+    session: AsyncSession, message: outbox.OutboxMessage
+) -> str | None:
+    for prefix, check in _send_checks.items():
+        if message.dedupe_key.startswith(prefix):
+            return await check(session, message)
+    return None
+
 
 # Sign-in codes and password reset links go directly through run_send. The
 # queued security notices share the card template with unrelated mail.
@@ -207,6 +235,13 @@ async def _email_send_dead(
 )
 async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     row = _log_row(message.payload, message.organisation_id)
+    if reason := await _not_to_send(session, message):
+        row.attempts = message.attempts + 1
+        transitions.mark_skipped(row, reason)
+        _scrub_if_logged_as(row, message.payload)
+        session.add(row)
+        await session.flush()
+        return
     await dispatch.send_outbound_row(
         session,
         row,

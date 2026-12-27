@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import type { TwoStepProblem } from "@/components/users/superuser-action-error";
 import {
+  isRefusal,
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
   twoStepProblem,
@@ -45,7 +46,12 @@ import {
   saveStaff,
 } from "./api";
 import { InactiveBadge } from "./portal";
-import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
+import {
+  ActiveCheckbox,
+  DialogCheckbox,
+  SaveDialog,
+  SaveProblem,
+} from "./save-dialog";
 
 type Role = JanitorialStaffMember["role"];
 
@@ -284,7 +290,7 @@ function GrantsPanel({
 }) {
   const router = useRouter();
   const revoke = useMutation({ mutationFn: revokeGrant });
-  const stepUp = useStepUpRetry();
+  const stepUp = useStepUpRetry(undefined, { offerPasskey: false });
   const [removing, setRemoving] = useState("");
   const [twoStep, setTwoStep] = useState<TwoStepProblem | null>(null);
   const buildingName = (id: number) =>
@@ -321,6 +327,7 @@ function GrantsPanel({
     >
       <div className="mb-3 flex justify-end">
         <Button
+          disabled={revoke.isPending}
           onClick={() => {
             // One change at a time: a removal still waiting for its code ends here.
             stepUp.dismiss();
@@ -402,9 +409,12 @@ function ContractorDialog({
   const [saved, setSaved] = useState(contractor);
   const save = async () => {
     const slug = organisation.trim();
+    const newName = name.trim();
+    // Before the first request: the API refuses a blank name only after the link.
+    if (!newName) throw new SaveProblem("Enter the company name.");
     if (!saved) {
       return saveContractor(null, {
-        name: name.trim(),
+        name: newName,
         ...(canManageScope && slug ? { organisationSlug: slug } : {}),
       });
     }
@@ -417,11 +427,21 @@ function ContractorDialog({
       });
       setSaved(current);
     }
-    return saveContractor(current.id, {
-      name: name.trim(),
-      active,
-      expectedRevision: current.revision,
-    });
+    try {
+      return await saveContractor(current.id, {
+        name: newName,
+        active,
+        expectedRevision: current.revision,
+      });
+    } catch (caught) {
+      if (current === contractor) throw caught;
+      throw new SaveProblem(
+        isRefusal(caught)
+          ? `The organisation was saved. The company name and Active were not: ${errorMessage(caught, "the change was refused")}`
+          : "The organisation was saved. It is not known whether the company name and Active were. Check the list before you try again.",
+        { partlySaved: true }
+      );
+    }
   };
 
   return (

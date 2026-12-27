@@ -5,8 +5,12 @@ from fastapi import APIRouter, Query, status
 
 from src.auth import step_up
 from src.dependencies import SessionDep, TokenDep
-from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
+from src.openapi_responses import (
+    AUTHENTICATED,
+    CONFLICT,
+    NOT_FOUND,
+    StepUpRefusalBody,
+)
 from src.organisations.models import MembershipRole
 
 from . import service
@@ -150,7 +154,7 @@ async def list_access_requests(
     responses={
         **AUTHENTICATED,
         403: {
-            "model": ApiError,
+            "model": StepUpRefusalBody,
             "description": "Insufficient permission, or a superuser approving without "
             "a fresh step-up (`step_up_required`)",
         },

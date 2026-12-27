@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { ContractorCreate } from "../models/ContractorCreate.js";
 import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialCreateContractorResponses = {
   "201": JanitorialContractor;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;

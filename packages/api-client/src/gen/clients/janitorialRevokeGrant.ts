@@ -11,11 +11,12 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialRevokeGrantResponses = {
   "204": unknown;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;

@@ -62667,7 +62667,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71064,7 +71064,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71298,7 +71298,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71581,7 +71581,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71685,7 +71685,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -72765,7 +72765,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -72889,7 +72889,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -224704,6 +224704,32 @@
           "expires_at"
         ],
         "title": "StepUpPublic"
+      },
+      "StepUpRefusalBody": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "`step_up_required` when a recent code is needed; left out for every other refusal. Match on this, never on detail."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "StepUpRefusalBody",
+        "description": "A 403 from a route that can ask for a recent code (ADR-0070): the readable\n``detail``, and ``code`` when a code is what is missing."
       },
       "StepUpRequest": {
         "properties": {

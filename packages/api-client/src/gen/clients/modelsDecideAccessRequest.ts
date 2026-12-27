@@ -13,12 +13,13 @@ import {
 import type { AccessRequestDecide } from "../models/AccessRequestDecide.js";
 import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type ModelsDecideAccessRequestResponses = {
   "200": AccessRequestPublic;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;

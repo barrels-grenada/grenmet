@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialRevokeGrant } from "../clients/janitorialRevokeGrant.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialRevokeGrantOptions = {
   body?: never;
@@ -37,7 +38,7 @@ export function janitorialRevokeGrantMutationOptions<TContext = unknown>(
   return mutationOptions<
     unknown,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext
@@ -63,7 +64,7 @@ export function useJanitorialRevokeGrant<TContext>(
     mutation?: UseMutationOptions<
       unknown,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialRevokeGrantOptions,
       TContext
@@ -92,7 +93,7 @@ export function useJanitorialRevokeGrant<TContext>(
   ) as UseMutationOptions<
     unknown,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext
@@ -101,7 +102,7 @@ export function useJanitorialRevokeGrant<TContext>(
   return useMutation<
     unknown,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext
@@ -115,7 +116,7 @@ export function useJanitorialRevokeGrant<TContext>(
   ) as UseMutationResult<
     unknown,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext

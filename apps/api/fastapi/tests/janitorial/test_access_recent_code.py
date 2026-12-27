@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import service
 from src.auth.browser import csrf_token
 from src.auth.config import auth_settings
+from src.auth.step_up import StepUpRequiredError
+from src.main import app
 from src.utils.datetime import utc_now
 from tests.auth.test_staff_actions_recent_code import STALE, _superuser_headers
 from tests.auth.test_step_up import _needs_step_up, make_admin
@@ -235,3 +237,25 @@ async def test_a_contractor_with_no_organisation_needs_no_code(
         f"{BASE}/contractors", json={"name": "Plain"}, headers=admin.headers
     )
     assert response.status_code == 201, response.text
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("post", f"{BASE}/contractors"),
+        ("put", f"{BASE}/contractors/{{contractor_id}}/organisation"),
+        ("post", f"{BASE}/grants"),
+        ("post", f"{BASE}/grants/{{grant_id}}/revoke"),
+        ("put", f"{BASE}/sites/{{site_id}}/client"),
+        ("put", f"{BASE}/sites/{{site_id}}/contractors/{{contractor_id}}"),
+        ("post", "/api/v1/models/access-requests/{request_id}/decision"),
+    ],
+)
+def test_the_contract_names_the_code_of_the_refusal(method: str, path: str) -> None:
+    """The generated check drops a field the contract does not name."""
+    schema = app.openapi()
+    answer = schema["paths"][path][method]["responses"]["403"]
+    name = answer["content"]["application/json"]["schema"]["$ref"].split("/")[-1]
+    assert set(StepUpRequiredError().extra) <= set(
+        schema["components"]["schemas"][name]["properties"]
+    )

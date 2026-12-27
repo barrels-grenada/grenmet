@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
 import type { SiteContractorSet } from "../models/SiteContractorSet.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialSetSiteContractorResponses = {
   "200": JanitorialSiteLinks;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;

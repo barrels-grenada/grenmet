@@ -25,6 +25,17 @@ import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { errorMessage } from "./api";
 
+/** Said as it is. `partlySaved`: something was stored, so the page is loaded again. */
+export class SaveProblem extends Error {
+  readonly partlySaved: boolean;
+
+  constructor(message: string, { partlySaved = false } = {}) {
+    super(message);
+    this.name = "SaveProblem";
+    this.partlySaved = partlySaved;
+  }
+}
+
 const LockedContext = createContext(false);
 
 /**
@@ -42,7 +53,8 @@ export function DialogCheckbox({
 /**
  * A dialog form that saves through `save`, then refreshes server data. When the API
  * asks for a recent code, the form locks and `save` runs again after it, so a `save`
- * of several requests must send first the one that can be refused for a code.
+ * of several requests must send first the one that can be refused for a code, and throw
+ * a `SaveProblem` with `partlySaved` when a later one fails.
  */
 export function SaveDialog({
   children,
@@ -65,8 +77,16 @@ export function SaveDialog({
   const [error, setError] = useState("");
   const [twoStep, setTwoStep] = useState<TwoStepProblem | null>(null);
   const mutation = useMutation({ mutationFn: save });
-  const stepUp = useStepUpRetry();
+  const stepUp = useStepUpRetry(undefined, { offerPasskey: false });
   const locked = mutation.isPending || stepUp.waiting;
+
+  function sayProblem({ message, partlySaved }: SaveProblem) {
+    setError(message);
+    if (!partlySaved) return;
+    // Closed while it was sent: the dialog is not there to say it.
+    if (stepUp.isGone()) toast.error(message);
+    router.refresh();
+  }
 
   async function submit(afterCode = false) {
     setError("");
@@ -78,7 +98,8 @@ export function SaveDialog({
       router.refresh();
     } catch (caught) {
       const missing = twoStepProblem(caught);
-      if (missing) setTwoStep(missing);
+      if (caught instanceof SaveProblem) sayProblem(caught);
+      else if (missing) setTwoStep(missing);
       else if (!isStepUpRequired(caught)) {
         setError(errorMessage(caught, "Could not save. Try again."));
       } else if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);

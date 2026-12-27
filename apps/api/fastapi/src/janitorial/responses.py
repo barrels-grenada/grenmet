@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import status
 
 from src.models import ApiError
+from src.openapi_responses import StepUpRefusalBody
 
 Responses = dict[int | str, dict[str, Any]]
 
@@ -40,7 +41,7 @@ WRITE: Responses = {**FORBIDDEN, **NOT_FOUND, **CONFLICT, **INVALID, **UNAVAILAB
 ACCESS_WRITE: Responses = {
     **WRITE,
     status.HTTP_403_FORBIDDEN: {
-        "model": ApiError,
+        "model": StepUpRefusalBody,
         "description": "Insufficient permission, or a superuser without a fresh "
         "step-up (`step_up_required`)",
     },

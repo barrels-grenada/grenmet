@@ -14,6 +14,7 @@ import { modelsDecideAccessRequest } from "../clients/modelsDecideAccessRequest.
 import type { AccessRequestDecide } from "../models/AccessRequestDecide.js";
 import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type ModelsDecideAccessRequestOptions = {
@@ -40,7 +41,11 @@ export function modelsDecideAccessRequestMutationOptions<TContext = unknown>(
   return mutationOptions<
     AccessRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | StepUpRefusalBody
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext
@@ -67,7 +72,11 @@ export function useModelsDecideAccessRequest<TContext>(
     mutation?: UseMutationOptions<
       AccessRequestPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | StepUpRefusalBody
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       ModelsDecideAccessRequestOptions,
       TContext
@@ -96,7 +105,11 @@ export function useModelsDecideAccessRequest<TContext>(
   ) as UseMutationOptions<
     AccessRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | StepUpRefusalBody
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext
@@ -105,7 +118,11 @@ export function useModelsDecideAccessRequest<TContext>(
   return useMutation<
     AccessRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | StepUpRefusalBody
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext
@@ -119,7 +136,11 @@ export function useModelsDecideAccessRequest<TContext>(
   ) as UseMutationResult<
     AccessRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | StepUpRefusalBody
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext

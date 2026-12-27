@@ -14,6 +14,7 @@ import { janitorialCreateContractor } from "../clients/janitorialCreateContracto
 import type { ApiError } from "../models/ApiError.js";
 import type { ContractorCreate } from "../models/ContractorCreate.js";
 import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialCreateContractorOptions = {
   body: ContractorCreate;
@@ -37,7 +38,7 @@ export function janitorialCreateContractorMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateContractorOptions,
     TContext
@@ -63,7 +64,7 @@ export function useJanitorialCreateContractor<TContext>(
     mutation?: UseMutationOptions<
       JanitorialContractor,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateContractorOptions,
       TContext
@@ -92,7 +93,7 @@ export function useJanitorialCreateContractor<TContext>(
   ) as UseMutationOptions<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateContractorOptions,
     TContext
@@ -101,7 +102,7 @@ export function useJanitorialCreateContractor<TContext>(
   return useMutation<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateContractorOptions,
     TContext
@@ -115,7 +116,7 @@ export function useJanitorialCreateContractor<TContext>(
   ) as UseMutationResult<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateContractorOptions,
     TContext

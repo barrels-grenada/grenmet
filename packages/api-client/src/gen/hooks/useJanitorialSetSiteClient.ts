@@ -14,6 +14,7 @@ import { janitorialSetSiteClient } from "../clients/janitorialSetSiteClient.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
 import type { SiteClientSet } from "../models/SiteClientSet.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialSetSiteClientOptions = {
   body: SiteClientSet;
@@ -39,7 +40,7 @@ export function janitorialSetSiteClientMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -66,7 +67,7 @@ export function useJanitorialSetSiteClient<TContext>(
     mutation?: UseMutationOptions<
       JanitorialSiteLinks,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetSiteClientOptions,
       TContext
@@ -95,7 +96,7 @@ export function useJanitorialSetSiteClient<TContext>(
   ) as UseMutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -104,7 +105,7 @@ export function useJanitorialSetSiteClient<TContext>(
   return useMutation<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -118,7 +119,7 @@ export function useJanitorialSetSiteClient<TContext>(
   ) as UseMutationResult<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext

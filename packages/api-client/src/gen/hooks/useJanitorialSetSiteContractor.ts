@@ -14,6 +14,7 @@ import { janitorialSetSiteContractor } from "../clients/janitorialSetSiteContrac
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
 import type { SiteContractorSet } from "../models/SiteContractorSet.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialSetSiteContractorOptions = {
   body: SiteContractorSet;
@@ -42,7 +43,7 @@ export function janitorialSetSiteContractorMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -69,7 +70,7 @@ export function useJanitorialSetSiteContractor<TContext>(
     mutation?: UseMutationOptions<
       JanitorialSiteLinks,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetSiteContractorOptions,
       TContext
@@ -98,7 +99,7 @@ export function useJanitorialSetSiteContractor<TContext>(
   ) as UseMutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -107,7 +108,7 @@ export function useJanitorialSetSiteContractor<TContext>(
   return useMutation<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -121,7 +122,7 @@ export function useJanitorialSetSiteContractor<TContext>(
   ) as UseMutationResult<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext

@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { GrantCreate } from "../models/GrantCreate.js";
 import type { JanitorialGrant } from "../models/JanitorialGrant.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialCreateGrantsResponses = {
   "201": JanitorialGrant[];
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;

@@ -146,23 +146,26 @@ export function loadAllWork(
   });
 }
 
+export interface People {
+  /** Whether nobody is missing from the list. */
+  all: boolean;
+  list: WorkOrderAssigneePublic[];
+}
+
 /** The most that FastAPI gives at once. */
 const PEOPLE = 1000;
 
-/** Every active member by name; null when the list could not be read. */
-async function peopleOf(
-  token: string,
-  orgId: string
-): Promise<WorkOrderAssigneePublic[] | null> {
+/** The active members by name; null when the list could not be read. */
+async function peopleOf(token: string, orgId: string): Promise<People | null> {
   try {
-    const { data } = await orgRequest(
+    const { count, data } = await orgRequest(
       token,
       orgId,
       paginatedResponseWorkOrderAssigneePublicSchema,
       (client) =>
         workordersListAssignees({ client, query: { size: PEOPLE } }).unwrap()
     );
-    return data;
+    return { all: count <= data.length, list: data };
   } catch {
     return null;
   }

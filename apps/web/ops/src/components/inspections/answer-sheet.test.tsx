@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { unsaved } from "@/lib/unsaved";
 import { AnswerSheet } from "./answer-sheet";
 
 const post = vi.fn();
@@ -185,6 +186,18 @@ describe("answering a point", () => {
     expect(asks()).toBe(true);
     fireEvent.click(lights.getByRole("button", { name: "Cancel" }));
     expect(asks()).toBe(false);
+  });
+
+  it("knows that a fault is not saved when it was only pressed", async () => {
+    const { lights } = draw();
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    await screen.findByText(COUNT);
+    expect(unsaved.size).toBe(0);
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    expect(unsaved.size).toBe(1);
+    fireEvent.click(lights.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(unsaved.size).toBe(0));
   });
 
   it("gives up an unsent photo together with its answer", async () => {

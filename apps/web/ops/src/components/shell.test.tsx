@@ -44,7 +44,7 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
 
 const fieldMenu = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/field-menu", () => ({
-  fieldMenu,
+  fieldMenuSoon: fieldMenu,
   NO_FIELD_WORK: { inspections: false, work: false },
 }));
 

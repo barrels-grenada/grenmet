@@ -219,7 +219,7 @@ export default async function FinishInspectionPage({
 }) {
   const { id, org } = await params;
   const path = `/${org}/inspections/${id}/finish`;
-  const { name } = await requireSession(path);
+  const { name, userId } = await requireSession(path);
   const one = `${encodeURIComponent(org)}/inspections/${encodeURIComponent(id)}`;
   const here = `/${one}`;
   return (
@@ -232,30 +232,45 @@ export default async function FinishInspectionPage({
       what="The inspection"
       words={{ "inspection-finish": { conflict: FINISH_CONFLICT } }}
     >
-      {({ inspection, may }) => (
-        <>
-          <a className={LINK} href={here}>
-            Back to the checklist
-          </a>
-          <header>
-            <h1 className="text-2xl font-semibold break-words">
-              Look it over: {inspection.template_name}
-            </h1>
-            {inspection.location ? <p>{inspection.location}</p> : null}
-          </header>
-          {inspection.status === "finished" ? (
-            <p>This inspection is finished already.</p>
-          ) : (
-            <Review
-              action={`/api/org/${one}/finish`}
-              here={here}
-              inspection={inspection}
-              may={may.finish}
-              name={name}
-            />
-          )}
-        </>
-      )}
+      {({ inspection, may }) => {
+        // FastAPI leaves the notes out then, so they would seem to be missing.
+        const isWithheld =
+          inspection.subject?.kind === "person_work" &&
+          !may.persons &&
+          inspection.started_by !== userId;
+        return (
+          <>
+            <a className={LINK} href={here}>
+              Back to the checklist
+            </a>
+            <header>
+              <h1 className="text-2xl font-semibold break-words">
+                Look it over: {inspection.template_name}
+              </h1>
+              {inspection.location ? <p>{inspection.location}</p> : null}
+            </header>
+            {inspection.status === "finished" ? (
+              <p>This inspection is finished already.</p>
+            ) : null}
+            {inspection.status !== "finished" && isWithheld ? (
+              <p>
+                This inspection is about the work of one person. Your role does
+                not show its notes, so you cannot look it over. Whoever started
+                it, or somebody who may read them, finishes it.
+              </p>
+            ) : null}
+            {inspection.status === "finished" || isWithheld ? null : (
+              <Review
+                action={`/api/org/${one}/finish`}
+                here={here}
+                inspection={inspection}
+                may={may.finish}
+                name={name}
+              />
+            )}
+          </>
+        );
+      }}
     </ReportFrame>
   );
 }

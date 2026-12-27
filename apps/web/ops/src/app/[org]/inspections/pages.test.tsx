@@ -45,6 +45,7 @@ const START = /^Start Runway round/u;
 const ANYWAY = /^Start anyway/u;
 const GO_ON = /^Go on/u;
 const LATE = /^Late/u;
+const NOT_SHOWN = /Your role does not show its notes/u;
 const NO_ACCESS = /or Inspections is not/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -199,6 +200,27 @@ describe("one inspection", () => {
     const result = screen.getByRole("region", { name: "Result" });
     expect(within(result).getByText("No overall result")).toBeVisible();
     expect(within(result).getByText("Points 1 not checked.")).toBeVisible();
+  });
+});
+
+describe("finishing an inspection of a person's work", () => {
+  const open = async (persons: boolean) => {
+    const subject = { kind: "person_work", name: null, reference: null };
+    loads.loadInspection.mockResolvedValue(
+      ok({
+        inspection: { ...inspection, started_by: "u-other", subject },
+        may: { ...ALL, persons },
+      })
+    );
+    await show(FinishPage({ params }));
+  };
+
+  it("is not for somebody who cannot read its notes", async () => {
+    await open(false);
+    expect(screen.getByText(NOT_SHOWN)).toBeVisible();
+    cleanup();
+    await open(true);
+    expect(screen.queryByText(NOT_SHOWN)).toBeNull();
   });
 });
 

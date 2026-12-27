@@ -32,12 +32,14 @@ interface Way {
 
 function Move({
   api,
+  at,
   item,
   name,
   to,
   what,
 }: {
   api: string;
+  at: number;
   item: string;
   name: string;
   to: "down" | "up";
@@ -46,6 +48,7 @@ function Move({
   const Icon = to === "up" ? ArrowUp : ArrowDown;
   return (
     <KeptForm action={`${api}/move`} once={randomUUID()}>
+      <input name="at" type="hidden" value={at} />
       <input name="key" type="hidden" value={item} />
       <input name="to" type="hidden" value={to} />
       <input name="what" type="hidden" value={what} />
@@ -78,10 +81,10 @@ function Moves({
   return (
     <div className="flex gap-2">
       {at > 0 ? (
-        <Move api={api} item={item} name={name} to="up" what={what} />
+        <Move api={api} at={at} item={item} name={name} to="up" what={what} />
       ) : null}
       {at < of - 1 ? (
-        <Move api={api} item={item} name={name} to="down" what={what} />
+        <Move api={api} at={at} item={item} name={name} to="down" what={what} />
       ) : null}
     </div>
   );
@@ -193,7 +196,11 @@ function Describe({
       <KeptForm action={`${api}/describe`} className={FORM} once={randomUUID()}>
         <input name="seen" type="hidden" value={describedAs(checklist)} />
         <p className="text-muted-foreground">
-          The new name shows at once, also on the rounds that are planned.
+          The new name shows at once everywhere: on the rounds that are planned,
+          and also on inspections that are finished and signed.
+          {checklist.published && !checklist.draft
+            ? " Saving also starts the next version, which somebody has to publish."
+            : ""}
         </p>
         <label className="block">
           Name

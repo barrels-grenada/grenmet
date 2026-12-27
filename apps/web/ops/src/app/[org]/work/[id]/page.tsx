@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { WorkOrderAssigneePublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { Photos } from "@/components/photo-field";
@@ -10,7 +9,7 @@ import { OrderPhotos } from "@/components/work/order-photos";
 import { StepForm, workAt } from "@/components/work/step-form";
 import { WorkSheet } from "@/components/work/work-sheet";
 import { shortDay, when } from "@/lib/report-format";
-import type { WorkMe, WorkOrder } from "@/lib/work/data";
+import type { People, WorkMe, WorkOrder } from "@/lib/work/data";
 import {
   GIVE_CONFLICT,
   loadOrder,
@@ -235,12 +234,7 @@ function History({ order }: { order: WorkOrder }) {
   );
 }
 
-function Order({
-  me,
-  order,
-  org,
-  people,
-}: Part & { people: WorkOrderAssigneePublic[] | null }) {
+function Order({ me, order, org, people }: Part & { people: People | null }) {
   const working = order.status === "in_progress";
   const open = !isLocked(order.status);
   const ids = ["complete", ...order.checks.map((check) => check.id)];
@@ -320,7 +314,9 @@ export default async function WorkOrderPage({
         "work-close": conflict,
         "work-complete": conflict,
         "work-give": { conflict: GIVE_CONFLICT },
+        "work-note": conflict,
         "work-pause": conflict,
+        "work-photo": conflict,
         "work-return": conflict,
         "work-start": conflict,
         "work-take": conflict,

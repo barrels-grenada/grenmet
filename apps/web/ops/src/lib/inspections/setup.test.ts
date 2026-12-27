@@ -235,6 +235,44 @@ describe("changing a checklist", () => {
     });
   });
 
+  it("says that a new name is saved when it is sent again", async () => {
+    const ready = {
+      ...checklist,
+      description: DRAFT_NOTE,
+      draft: inUse,
+      published: null,
+      published_version: null,
+    };
+    const change = CHECKLIST_CHANGES.describe({
+      description: "Ours",
+      name: "Runway",
+      request: KEY,
+      seen: describedAs(ready),
+    });
+    now = { ...ready, description: `${DRAFT_NOTE} Ours`, name: "Runway" };
+    await expect(change("tok", "gaa", ID)).resolves.toMatchObject({
+      kind: "ok",
+    });
+    now = { ...ready, name: "Somebody else's" };
+    await expect(change("tok", "gaa", ID)).resolves.toMatchObject({
+      kind: "conflict",
+    });
+    expect(written()).toEqual([]);
+  });
+
+  it("says that a version is published when it is sent again", async () => {
+    const input = CHECKLIST_STEPS.publish.parse({
+      approved: "on",
+      request: KEY,
+      revision: "1",
+      version: "3",
+    });
+    await expect(
+      CHECKLIST_CHANGES.publish(input)("tok", "gaa", ID)
+    ).resolves.toMatchObject({ kind: "ok" });
+    expect(written()).toEqual([]);
+  });
+
   it("keeps the words of a ready draft that nobody approved it", async () => {
     const ready = {
       ...checklist,
@@ -332,6 +370,29 @@ describe("a plan", () => {
       message: PLAN_CONFLICT,
     });
     expect(written()).toHaveLength(1);
+  });
+
+  it("is saved already when the same change is sent again", async () => {
+    const change = changePlan(
+      "change",
+      PLAN_STEPS.change.parse({
+        ...planForm,
+        name: "Dawn",
+        seen: plannedAs(plan),
+      })
+    );
+    plans = [plan];
+    await change("tok", "gaa", plan.id);
+    const { body } = written()[0];
+    plans = [{ ...plan, ...body }];
+    await expect(change("tok", "gaa", plan.id)).resolves.toMatchObject({
+      kind: "ok",
+    });
+    expect(written()).toHaveLength(1);
+    plans = [{ ...plan, ...body, location: "Apron" }];
+    await expect(change("tok", "gaa", plan.id)).resolves.toMatchObject({
+      kind: "conflict",
+    });
   });
 
   it.each([

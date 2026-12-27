@@ -135,18 +135,64 @@ describe("a point of a draft", () => {
     expect(removePoint([LIST[1] as Section], { key: "c", seen })).toBe("last");
   });
 
-  it("moves one place, and stays where there is no place", () => {
-    expect(shape(move(LIST, { key: "b", to: "up", what: "point" }))).toEqual([
-      "one b a",
-      "two c",
-    ]);
-    expect(shape(move(LIST, { key: "b", to: "down", what: "point" }))).toEqual([
-      "one a b",
-      "two c",
-    ]);
-    expect(shape(move(LIST, { key: "one", to: "down", what: "part" }))).toEqual(
-      ["two c", "one a b"]
+  it("moves one place, and only once when it is sent again", () => {
+    const up = { at: 1, key: "b", to: "up", what: "point" } as const;
+    const once = move(LIST, up);
+    expect(shape(once)).toEqual(["one b a", "two c"]);
+    expect(move(once as Section[], up)).toBe(once);
+
+    const three = [
+      { criteria: ["a", "b", "c"].map((key) => point(key)), key: "one" },
+    ] as Section[];
+    const down = { at: 0, key: "a", to: "down", what: "point" } as const;
+    const lower = move(three, down);
+    expect(shape(lower)[0]).toContain("b a c");
+    expect(move(lower as Section[], down)).toBe(lower);
+
+    const part = { at: 0, key: "one", to: "down", what: "part" } as const;
+    const parts = move(LIST, part);
+    expect(shape(parts)).toEqual(["two c", "one a b"]);
+    expect(move(parts as Section[], part)).toBe(parts);
+  });
+
+  it("does not move from a place it no longer has, nor over the end", () => {
+    expect(move(LIST, { at: 1, key: "a", to: "down", what: "point" })).toBe(
+      "changed"
     );
+    expect(move(LIST, { at: 1, key: "b", to: "down", what: "point" })).toBe(
+      "changed"
+    );
+    expect(move(LIST, { at: 0, key: "gone", to: "up", what: "point" })).toBe(
+      "changed"
+    );
+  });
+
+  it("is saved already when the same change is sent again", () => {
+    const change = sent({ key: "a", seen: print(point("a")) });
+    const once = savePoint(LIST, change) as Section[];
+    expect(shape(once)).toEqual(["one a b", "two c"]);
+    expect(savePoint(once, change)).toBe(once);
+    expect(
+      savePoint(
+        once,
+        sent({ key: "a", label: "Other words", seen: print(point("a")) })
+      )
+    ).toBe("changed");
+
+    const moved = sent({
+      key: "a",
+      new_section: "Three",
+      section: NEW_PART,
+      seen: print(point("a")),
+    });
+    const there = savePoint(LIST, moved) as Section[];
+    expect(savePoint(there, moved)).toBe(there);
+  });
+
+  it("renames a part once when it is sent again", () => {
+    const change = { key: "one", seen: print("One"), title: "1" };
+    const once = renamePart(LIST, change) as Section[];
+    expect(renamePart(once, change)).toBe(once);
   });
 
   it("knows a renamed part by its old name", () => {

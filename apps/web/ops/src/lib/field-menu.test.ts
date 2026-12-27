@@ -8,7 +8,7 @@ vi.mock("@/lib/session", () => ({ getSession }));
 vi.mock("@/lib/actions", () => ({ membershipFor }));
 vi.mock("@/lib/api", () => ({ orgRequest }));
 
-import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
+import { fieldMenu, fieldMenuSoon, NO_FIELD_WORK } from "./field-menu";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -40,4 +40,16 @@ it("offers nothing without an answer, a membership or a session", async () => {
   getSession.mockResolvedValue(null);
   expect(await fieldMenu("third")).toEqual(NO_FIELD_WORK);
   expect(orgRequest).toHaveBeenCalledTimes(2);
+});
+
+it("does not hold up the page when the answer is slow", async () => {
+  vi.useFakeTimers();
+  try {
+    orgRequest.mockReturnValue(new Promise(() => undefined));
+    const menu = fieldMenuSoon("slow");
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await menu).toEqual(NO_FIELD_WORK);
+  } finally {
+    vi.useRealTimers();
+  }
 });

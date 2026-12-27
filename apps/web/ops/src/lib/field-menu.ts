@@ -59,3 +59,18 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
     return NO_FIELD_WORK;
   }
 });
+
+/** Longer than an answer takes: a slow one costs two menu items, not the page. */
+const PATIENCE_MS = 1500;
+
+export async function fieldMenuSoon(slug: string): Promise<FieldMenu> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<FieldMenu>((resolve) => {
+    timer = setTimeout(() => resolve(NO_FIELD_WORK), PATIENCE_MS);
+  });
+  try {
+    return await Promise.race([fieldMenu(slug), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

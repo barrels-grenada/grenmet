@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdsValues } from "./eregister-held";
+import { holdsValues, sameBody } from "./eregister-held";
 
 describe("holdsValues", () => {
   const values = { air_temp: "0254", wind_dir: "07" };
@@ -57,6 +57,16 @@ describe("holdsValues", () => {
     expect(holdsValues({ air_temp: "0255", wind_dir: "07" }, values)).toBe(
       false
     );
+  });
+
+  it("takes a temperature with sign 0 for the same reading as without it", () => {
+    expect(holdsValues(values, { ...values, air_temp: "254" })).toBe(true);
+    expect(holdsValues(values, { ...values, air_temp: "1254" })).toBe(false);
+    expect(sameBody({ s3_max_temp: "295" }, { s3_max_temp: "0295" })).toBe(
+      true
+    );
+    // Only temperatures have such a sign.
+    expect(sameBody({ rain_24h: "012" }, { rain_24h: "0012" })).toBe(false);
   });
 
   it("is false when a value is missing from the record", () => {

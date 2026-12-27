@@ -1,5 +1,6 @@
 import { hrListMyPayslips } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { ownPage } from "@/components/account-changed/own-page";
 import {
   loadEffectiveAccess,
   loadPayroll,
@@ -19,7 +20,7 @@ export default async function MyPayslipsPage() {
   const payslips = access.canReadSelf
     ? await loadPayroll((client) => hrListMyPayslips({ client }).unwrap())
     : { state: "forbidden" as const };
-  return (
+  return ownPage(
     <div className="space-y-6">
       <PayrollSectionLinks />
       <PageHeader

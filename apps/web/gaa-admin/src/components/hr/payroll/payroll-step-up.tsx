@@ -112,6 +112,7 @@ export function PayrollStepUpForm({
     <form
       aria-label="Confirm it's you"
       className="grid max-w-md gap-2 text-sm"
+      method="post"
       onSubmit={onSubmit}
     >
       <label className="grid gap-1" htmlFor={inputId}>

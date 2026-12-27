@@ -10,6 +10,7 @@ import {
   readSessionCookie,
 } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
+import { whoIsSigningInPath } from "@/lib/signed-in-person";
 import { AGREE_PATH, acceptTerms } from "@/lib/terms-api";
 
 /** The screen again, with the notice that saving failed (typed routes cannot see the query). */
@@ -30,18 +31,24 @@ export async function agreeAction(formData: FormData): Promise<void> {
   const sessionToken = await readSessionCookie();
   if (!sessionToken) redirect(signInPath("/", { returnTo }));
 
+  let samePerson = false;
   try {
-    const { access_token } = await exchangeSessionForAccessToken(sessionToken);
-    await acceptTerms(access_token);
+    const { access_token, user } =
+      await exchangeSessionForAccessToken(sessionToken);
+    // The agreement counts only for the account the screen was drawn for.
+    samePerson = user.id === formData.get("account");
+    if (samePerson) await acceptTerms(access_token);
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
       redirect(signInPath("/", { returnTo }));
     }
     if (!isAuthApiError(error) || error.status !== 409) {
       reportError(error, "auth-terms-accept");
-      redirect(failedPath(returnTo));
+      redirect(
+        samePerson ? failedPath(returnTo) : whoIsSigningInPath(returnTo)
+      );
     }
     redirect(signInPath(AGREE_PATH, { returnTo }));
   }
-  redirect(returnTo ?? "/");
+  redirect(samePerson ? (returnTo ?? "/") : whoIsSigningInPath(returnTo));
 }

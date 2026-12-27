@@ -22,7 +22,7 @@ export default async function DeleteAccountPage({
 }: {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSession("/delete-account");
+  const { email, userId } = await requireSession("/delete-account");
   const { notice } = await searchParams;
   return (
     <AccountPage
@@ -49,7 +49,7 @@ export default async function DeleteAccountPage({
         </Link>
         .
       </p>
-      <DeleteAccountForm />
+      <DeleteAccountForm account={userId} email={email} key={userId} />
     </AccountPage>
   );
 }

@@ -32,6 +32,8 @@ function FooterLinks({ className }: { readonly className?: string }) {
 }
 
 interface AccountShellProps {
+  /** The signed-in account's id; empty only where `menu` replaces the menu. */
+  readonly account: string;
   /**
    * Shows the phone's "Account home" link. On by default everywhere but the
    * home section; inner pages that sit under Home (notifications, appearance,
@@ -58,6 +60,7 @@ interface AccountShellProps {
  * sidebar, only a way back to the account home.
  */
 export function AccountShell({
+  account,
   backToHome,
   children,
   current,
@@ -70,7 +73,14 @@ export function AccountShell({
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
       <SharedHeader
         account={
-          menu ?? <AvatarMenu email={email} name={name} photoSrc={photoSrc} />
+          menu ?? (
+            <AvatarMenu
+              account={account}
+              email={email}
+              name={name}
+              photoSrc={photoSrc}
+            />
+          )
         }
         apps={menu ? null : <AccountLauncher />}
         brand={{ kind: "account" }}

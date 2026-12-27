@@ -76,7 +76,7 @@ export default async function DocumentPage({
 
   if (!load.ok) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         <MyScreenHeader
           count={organisations.length}
           organisationName={organisation.name}
@@ -100,8 +100,10 @@ export default async function DocumentPage({
       : null;
   // A new version can come out between the two reads: show the one the names are of.
   const document = readers?.ok ? readers.value.document : load.value;
+  // The new one can be for people whose answers this person may not see.
+  const seesReaders = typeof document.needed === "number";
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
@@ -119,7 +121,7 @@ export default async function DocumentPage({
       {document.can_remind ? (
         <RemindReadSign documentId={document.id} orgSlug={organisation.slug} />
       ) : null}
-      {readers ? (
+      {readers && seesReaders ? (
         <ReadersSection
           load={readers}
           page={page}
@@ -270,8 +272,8 @@ function Readers({
     return count > 0 ? null : (
       <p className="text-muted-foreground">
         {waiting
-          ? "Everybody has confirmed it."
-          : "Nobody employed now has to read it."}
+          ? "Everybody you can see has confirmed it."
+          : "Nobody you can see has to read it."}
       </p>
     );
   }

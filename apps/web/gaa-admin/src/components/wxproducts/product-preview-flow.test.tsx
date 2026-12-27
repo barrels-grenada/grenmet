@@ -124,6 +124,7 @@ it("updates the live summary without rendering and explicitly previews without s
       values: expect.objectContaining({ summary: "Sunny spells" }),
       expectedRevision: 0,
     }),
+    expect.objectContaining({ id: "user-1" }),
     expect.any(AbortSignal)
   );
   expect(actions.saveProductAction).not.toHaveBeenCalled();
@@ -150,6 +151,7 @@ it("refreshes a saved draft with returned values and revision without opening th
         values: expect.objectContaining({ summary: "Saved forecast" }),
         expectedRevision: 1,
       }),
+      expect.objectContaining({ id: "user-1" }),
       expect.any(AbortSignal)
     )
   );
@@ -175,6 +177,7 @@ it("opens the normalized PDF after validation and preserves the publication revi
     expect.objectContaining({
       values: expect.objectContaining({ summary: "Normalized forecast" }),
     }),
+    expect.objectContaining({ id: "user-1" }),
     expect.any(AbortSignal)
   );
   expect(screen.getByRole("button", { name: "Publish to GMS" })).toBeDisabled();

@@ -8,6 +8,7 @@ import {
   saveBalanceAction,
   saveServiceAction,
 } from "@/app/[orgSlug]/setup/baseline/actions";
+import { AccountForm } from "@/components/account-form";
 import { SELECT_CLASS, SetupMessage } from "@/components/setup-field";
 import { FORM_LEAVE_TYPES } from "@/lib/leave-request-state";
 import { codeLabel } from "@/lib/my-record-format";
@@ -54,7 +55,7 @@ export function ServiceForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       <label htmlFor={`${id}-number`}>
         Employee number
         <Input
@@ -119,7 +120,7 @@ export function ServiceForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -137,7 +138,7 @@ export function BalanceForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       <label htmlFor={`${id}-type`}>
         Leave type
         <select
@@ -182,6 +183,6 @@ export function BalanceForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

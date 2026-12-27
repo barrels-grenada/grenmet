@@ -10,12 +10,11 @@ import {
 import type { z } from "zod";
 import { StoresAccessError } from "@/db/stores/stores-access-error";
 import { StoresNotFoundError } from "@/db/stores/stores-not-found-error";
+import { getAuthApiBaseUrl, getAuthApiPrefix } from "@/lib/auth-config";
 import {
-  getAuthApiBaseUrl,
-  getAuthApiPrefix,
-  getSessionCookieName,
-} from "@/lib/auth-config";
-import { readSessionCookie } from "@/lib/server-session";
+  exchangeSessionForAccessToken,
+  readSessionCookie,
+} from "@/lib/server-session";
 
 export type {
   ItemPublic,
@@ -32,11 +31,12 @@ async function storesGet<T extends z.ZodType>(
 ): Promise<z.infer<T>> {
   const secret = await readSessionCookie();
   if (!secret) throw new Error("Sign in to use the stores");
+  const { access_token } = await exchangeSessionForAccessToken(secret);
   const response = await fetch(
     new URL(`${getAuthApiPrefix()}/stores${path}`, getAuthApiBaseUrl()),
     {
       headers: {
-        Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
+        Authorization: `Bearer ${access_token}`,
       },
       cache: "no-store",
       redirect: "manual",

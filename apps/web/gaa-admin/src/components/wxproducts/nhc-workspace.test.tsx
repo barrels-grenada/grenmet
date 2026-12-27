@@ -3,11 +3,11 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ANN, render } from "@/test/signed-in";
 import { NhcWorkspace } from "./nhc-workspace";
 
 vi.mock("./eregister-access", () => ({
@@ -85,12 +85,15 @@ it("pulls all four families by default and retains the current filters", async (
   );
   await waitFor(() =>
     expect(mocks.request).toHaveBeenCalledWith("pulls", expect.anything(), {
-      families: [
-        "tropical_development",
-        "active_cyclones",
-        "marine",
-        "aviation_recon",
-      ],
+      payload: {
+        families: [
+          "tropical_development",
+          "active_cyclones",
+          "marine",
+          "aviation_recon",
+        ],
+      },
+      user: ANN,
     })
   );
   await waitFor(() =>

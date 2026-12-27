@@ -24,7 +24,7 @@ DEFAULT_POINTS: tuple[GuidancePoint, ...] = (
     ),
     GuidancePoint(
         key="lauriston",
-        name="Lauriston Airport (Carriacou)",
+        name="Herbert A. Blaize Airport (Carriacou)",
         latitude=12.476,
         longitude=-61.472,
     ),

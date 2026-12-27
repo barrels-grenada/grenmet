@@ -20,12 +20,13 @@ import { parseUuid } from "@/lib/desk/uuid";
  * The create result is the only place the signing secret ever reaches the browser.
  */
 export async function createWebhook(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapWebhookCreated>> {
   const parsed = capWebhookCreateSchema.safeParse(input);
   if (!parsed.success)
     return failedAction(validationError(parsed.error.issues));
-  const result = await runDeskAction("webhooksManage", (token) =>
+  const result = await runDeskAction("webhooksManage", account, (token) =>
     createCapWebhook(token, parsed.data)
   );
   return result;
@@ -33,14 +34,15 @@ export async function createWebhook(
 
 export async function updateWebhook(
   webhookId: unknown,
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapWebhookPublic>> {
   const id = parseUuid(webhookId);
   if (!id) return failedAction(badId());
   const parsed = capWebhookUpdateSchema.safeParse(input);
   if (!parsed.success)
     return failedAction(validationError(parsed.error.issues));
-  const result = await runDeskAction("webhooksManage", (token) =>
+  const result = await runDeskAction("webhooksManage", account, (token) =>
     updateCapWebhook(token, id, parsed.data)
   );
   return result;

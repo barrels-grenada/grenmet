@@ -5,25 +5,25 @@ import { signOutPage } from "@barrelsgd/ui/lib/header-person";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const IMPORT = /^import \{[^}]*\} from "[^"]+";/u;
-// jsdom runs no modules: the script's one import comes from the window instead.
 const SCRIPT = readFileSync(
   resolve(process.cwd(), "../barrels/shared-header.mjs"),
   "utf8"
-).replace(
-  IMPORT,
-  "const { readHeaderPerson, signOutPage, wasSignedIn } = window.headerPerson;"
 );
-
 const readHeaderPerson = vi.fn();
-// The page's own window, which the script sees.
-Object.assign(document.defaultView ?? {}, {
-  headerPerson: { readHeaderPerson, signOutPage, wasSignedIn: () => false },
-});
 
+/**
+ * Runs the page's script with its one import handed in directly: jsdom runs no
+ * modules, and the test's window is not the one a <script> element sees.
+ */
 function run() {
-  const script = document.createElement("script");
-  script.textContent = `(() => {${SCRIPT}})()`;
-  document.body.append(script);
+  expect(SCRIPT).toMatch(IMPORT);
+  const start = new Function(
+    "readHeaderPerson",
+    "signOutPage",
+    "wasSignedIn",
+    `"use strict";${SCRIPT.replace(IMPORT, "")}`
+  );
+  start(readHeaderPerson, signOutPage, () => false);
 }
 
 function mount() {
@@ -84,7 +84,7 @@ describe("barrels.gd signed-in corner", () => {
     document.querySelector<HTMLAnchorElement>(".shared-header-signin");
 
   function open(answer: unknown) {
-    readHeaderPerson.mockResolvedValue(answer);
+    readHeaderPerson.mockReset().mockResolvedValue(answer);
     document.body.innerHTML = `<a class="shared-header-signin" data-account="https://account.barrels.gd" href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in</a>`;
     run();
   }
@@ -120,6 +120,8 @@ describe("barrels.gd signed-in corner", () => {
   it("keeps Sign in when nobody is there, and returns to this page", async () => {
     open(null);
     await vi.waitFor(() => expect(readHeaderPerson).toHaveBeenCalled());
+    // Let the answer reach the page before looking.
+    await new Promise((done) => setTimeout(done, 0));
     expect(corner()).toBeNull();
     const target = new URL(signIn()?.href ?? "").searchParams.get("returnTo");
     expect(target).toBe(window.location.origin + window.location.pathname);

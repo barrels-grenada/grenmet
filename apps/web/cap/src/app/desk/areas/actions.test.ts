@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const writes = vi.hoisted(() => ({ createPredefinedArea: vi.fn() }));
@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe("savePredefinedArea", () => {
   it("saves a valid area with the staff token", async () => {
-    const result = await savePredefinedArea(AREA);
+    const result = await savePredefinedArea(AREA, STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.createPredefinedArea).toHaveBeenCalledWith(
       "token-test",
@@ -37,14 +37,14 @@ describe("savePredefinedArea", () => {
   });
 
   it("refuses an area with no name, without calling the API", async () => {
-    const result = await savePredefinedArea({ ...AREA, name: "" });
+    const result = await savePredefinedArea({ ...AREA, name: "" }, STAFF_ID);
     expect(result.ok).toBe(false);
     expect(writes.createPredefinedArea).not.toHaveBeenCalled();
   });
 
   it("refuses a user without cap.settings.manage before FastAPI", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ areasManage: false }));
-    const result = await savePredefinedArea(AREA);
+    const result = await savePredefinedArea(AREA, STAFF_ID);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.kind).toBe("not-allowed");
     expect(writes.createPredefinedArea).not.toHaveBeenCalled();

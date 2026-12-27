@@ -14,7 +14,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   GmsCatalogueBoundary,
   useGmsCatalogue,
@@ -35,13 +35,17 @@ export const MIN_OVERRIDE_REASON = 10;
  * to an error message. The green alert itself is left in force.
  */
 function RaiseToWarningDialogContent({
+  allowed = true,
   onOpenChange,
   onRaise,
+  onShown,
   open,
   kind = "",
   likelihood,
   impact,
 }: {
+  /** False once the account may no longer raise a warning: the text stays, nothing is sent. */
+  allowed?: boolean;
   onOpenChange: (open: boolean) => void;
   /** The alert kind and its saved answers, to compare the colour with the matrix. */
   kind?: string;
@@ -53,8 +57,18 @@ function RaiseToWarningDialogContent({
   ) => Promise<
     { alertId: string } | { error: string; existingAlertId?: string }
   >;
+  /**
+   * Told that the question is on the screen, and when it leaves it for any reason.
+   * Not told when the catalogue cannot be read: then there is no question.
+   */
+  onShown?: (shown: boolean) => void;
   open: boolean;
 }) {
+  useEffect(() => {
+    if (!(open && onShown)) return;
+    onShown(true);
+    return () => onShown(false);
+  }, [onShown, open]);
   const catalogue = useGmsCatalogue();
   const router = useRouter();
   const deskUrl = useCapDeskUrl();
@@ -88,7 +102,7 @@ function RaiseToWarningDialogContent({
   }
 
   async function confirm() {
-    if (reasonMissing || suggestionLoading) return;
+    if (!allowed || reasonMissing || suggestionLoading) return;
     setPending(true);
     setError("");
     setExistingAlertId("");
@@ -175,6 +189,12 @@ function RaiseToWarningDialogContent({
             with it.
           </p>
         ) : null}
+        {allowed ? null : (
+          <p className="text-destructive text-sm" role="alert">
+            This account may no longer raise a warning. What you wrote stays
+            here until you close this question.
+          </p>
+        )}
         {error ? (
           <p className="text-destructive text-sm" role="alert">
             {error}
@@ -192,7 +212,7 @@ function RaiseToWarningDialogContent({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            disabled={pending || reasonMissing || suggestionLoading}
+            disabled={!allowed || pending || reasonMissing || suggestionLoading}
             onClick={(event) => {
               // Keep the dialog open until the warning draft exists.
               event.preventDefault();

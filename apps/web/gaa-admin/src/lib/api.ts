@@ -6,9 +6,10 @@ import { PAGE_ACCOUNT_HEADER } from "@/lib/page-account";
 let initialized = false;
 let account: string | null = null;
 
-/** From now on every call of this tab names the account that opened it. */
+/** Every call names the account that opened this tab: the first one stays. */
 export function nameAccountOfTab(id: string): void {
-  account = id;
+  // The server renders for everybody.
+  if (typeof window !== "undefined") account ??= id;
 }
 
 /** The same for a call that does not go through the shared client. */

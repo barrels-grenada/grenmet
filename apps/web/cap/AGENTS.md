@@ -30,6 +30,12 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (`lib/desk/proxy-rules.ts`), a same-origin check for changes, minimal
   headers, the token added server-side. Add a rule there before using a new
   endpoint from the desk. Server reads live in `lib/desk/`.
+- **Every desk change names the account of its page** (`lib/desk/page-account.ts`):
+  the client in `x-page-account`, a server action as its last argument
+  (`pageAccount()`, checked by `runDeskAction` or `refusedAccount`). Another
+  account gets 412, none 422, and nothing is sent on. After that the page is not
+  refreshed, so what was typed stays. `docs/api/cap-reference.md` → Desk: the
+  account of a page.
 - **Desk scope.** Board (`app/desk/page.tsx`: outbound channel chips from `GET /cap/integrations` when the account holds `cap.integrations.read`, then columns Drafts, Awaiting approval, Approved, In effect and Ended; mapping in `lib/desk/board.ts`), new warning, edit draft (PATCH), an automatic check,
   "Approve and publish" (submit, approve, publish in one go; `lib/desk/publish-steps.ts`) or each step alone, review, emergency publish, cancel, expire and Issue update
   (`POST /cap/alerts/{id}/updates`). Imported alerts are flagged and need the
@@ -45,21 +51,11 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
 - **Default status and self-approval review:** Exercise default on staging, "review pending" flow: `docs/api/cap-reference.md` → Desk: default status and self-approval review.
 - **Event terms (#1308).** While the API flag `cap-oasis-event-terms` is on, alert cards and the alert page show the OCHA icon of the event's OASIS term with the credit (`lib/event-icons.ts`, `EventIconsCredit`), and the editor shows the term (`components/desk/event-term-note.tsx`). Off or unreadable means no icon and no credit; a failed read never blocks a page.
 - **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.webhooks.manage`; the page itself needs `cap.integrations.read`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
-- **Hazard profiles (`/desk/profiles`).** Parity with GMS Admin's editor for
-  one slice: save a new draft version (`POST /cap/hazard-profiles/{key}/versions`,
-  gated by `cap.library.manage`, `versionDraftCheck` in `lib/desk/profiles.ts`),
-  approve a draft (`cap.library.approve`, a different
-  reviewer), and start a warning draft from an approved version
-  (`POST /cap/hazard-profiles/{id}/draft`, gated by `cap.alert.create`,
-  `alertStartCheck`). Editing never changes a saved version: "Edit draft" and
-  "Draft new version" both save a new draft at the next version number with the
-  latest version as `base_version`, so a concurrent save is refused rather than
-  overwritten. Calls are server actions in `app/desk/profiles/actions.ts`
-  (validated with the api-client's Zod schemas); there is no browser call, so
-  `proxy-rules.ts` is unchanged. Editor: `components/desk/profile-editor*.tsx`,
-  starter wording and impact-matrix rules in `lib/desk/profile-defaults.ts` and
-  `lib/desk/profile-matrix.ts`. Starter text is a working draft with no approved
-  thresholds; GMS supplies the wording.
+- **Hazard profiles (`/desk/profiles`).** Save a draft version, approve it (a
+  different reviewer) and start a warning from an approved one, by server actions
+  only. A saved version never changes. Starter text is a draft without approved
+  thresholds; GMS supplies the wording. `docs/api/cap-reference.md` → Desk: hazard
+  profiles.
 - **Desk CAP XML.** The alert page's "CAP XML for this alert" link is `/desk/alerts/<id>/xml` (route handler, token added server-side) over `GET /cap/alerts/{id}/xml` (`cap.alert.read`), so Exercise and Test alerts work; the public feeds stay Actual-only. A cancelled alert shows "Cancelled by" (`cancelled_by_identifier`) linking to its Cancel message.
 - **Delivery by channel.** The alert page (`/desk/alerts/[id]`) shows `components/desk/alert-delivery.tsx` from `GET /cap/alerts/{id}/delivery` (server read `getAlertDelivery`, no browser call, so `proxy-rules.ts` is unchanged). Read-only; if the read fails the panel says so and the page still loads. A failed job channel shows Retry with `cap.delivery.retry` (server action `app/desk/alerts/[id]/delivery-actions.ts`; the panel never says anything was delivered).
 - Pages and feed routes only validate, proxy to or render FastAPI's public

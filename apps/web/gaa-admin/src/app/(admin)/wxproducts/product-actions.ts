@@ -6,9 +6,14 @@ import {
   wxproductsProductRevisionPdfPathProductIdSchema,
   wxproductsProductRevisionPdfPathRevisionSchema,
 } from "@barrelsgd/api-client";
+import type { SessionUserPublic } from "@barrelsgd/auth";
 import type { ProductValues, StoredProduct } from "@barrelsgd/gms/products";
 import { isProductKind } from "@barrelsgd/gms/products";
 import { z } from "zod";
+import {
+  AccountChangedError,
+  namedWriteHeaders,
+} from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import {
   productPreviewInputSchema,
@@ -118,13 +123,16 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   }
   return response.json();
 }
+const readSession = async () =>
+  browserSessionSchema.parse(await request("/_backend/browser-session"));
 function withoutActorIdentity(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
   const { actorId: _actorId, ...input } = raw as Record<string, unknown>;
   return input;
 }
 
-export async function saveProductAction(raw: unknown) {
+/** `user` is the account of the page: the forecast goes out under that name only. */
+export async function saveProductAction(raw: unknown, user: SessionUserPublic) {
   try {
     const input = productInputSchema.safeParse(withoutActorIdentity(raw));
     if (!input.success)
@@ -133,21 +141,18 @@ export async function saveProductAction(raw: unknown) {
         error: "Check the product fields and try again.",
       };
     // Obtain a fresh token per mutation so account changes and session rotation cannot reuse a cached token.
-    const session = browserSessionSchema.parse(
-      await request("/_backend/browser-session")
-    );
+    const headers = await namedWriteHeaders(user, readSession);
     const product = storedProductSchema.parse(
       await request("/_backend/weather/products", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": session.csrfToken,
-        },
+        headers,
         body: JSON.stringify(input.data),
       })
     );
     return { ok: true as const, product: toUiStoredProduct(product) };
   } catch (error) {
+    if (error instanceof AccountChangedError)
+      return { ok: false as const, error: error.message };
     reportError(error, "wxproducts");
     return {
       ok: false as const,
@@ -239,7 +244,11 @@ function validateFailure(error: unknown): string {
   return "Could not validate. Check your session and connection, then try again.";
 }
 
-export async function previewProductAction(raw: unknown) {
+/** Checked in the name of `user`, the account of the page, as the save will be. */
+export async function previewProductAction(
+  raw: unknown,
+  user: SessionUserPublic
+) {
   const parsed = productPreviewInputSchema.safeParse(raw);
   if (!parsed.success) {
     reportError(parsed.error, "wxproducts");
@@ -247,16 +256,11 @@ export async function previewProductAction(raw: unknown) {
   }
   try {
     const input = parsed.data;
-    const session = browserSessionSchema.parse(
-      await request("/_backend/browser-session")
-    );
+    const headers = await namedWriteHeaders(user, readSession);
     const ask = (body: typeof input) =>
       request("/_backend/weather/products/preview", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": session.csrfToken,
-        },
+        headers,
         body: JSON.stringify(body),
       });
     // An API without `id` refuses the whole preview, and without a preview no
@@ -281,6 +285,8 @@ export async function previewProductAction(raw: unknown) {
       },
     };
   } catch (error) {
+    if (error instanceof AccountChangedError)
+      return { ok: false as const, error: error.message };
     reportError(error, "wxproducts");
     return {
       ok: false as const,
@@ -289,9 +295,13 @@ export async function previewProductAction(raw: unknown) {
   }
 }
 
+const PREVIEW_OF_ANOTHER =
+  "The preview was not made: another person is signed in now.";
+
 /** Draft forecast rendered by FastAPI with the issued PDF layout; nothing is saved. */
 export async function previewProductPdfAction(
   raw: unknown,
+  user: SessionUserPublic,
   signal?: AbortSignal
 ) {
   const parsed = productPreviewInputSchema.safeParse(raw);
@@ -301,8 +311,15 @@ export async function previewProductPdfAction(
   }
   try {
     const input = parsed.data;
-    const session = browserSessionSchema.parse(
-      await request("/_backend/browser-session")
+    const headers = await namedWriteHeaders(
+      user,
+      async () => {
+        const session = await readSession();
+        // A preview that nobody waits for any more says nothing.
+        signal?.throwIfAborted();
+        return session;
+      },
+      { quiet: true }
     );
     const timeout = AbortSignal.timeout(30_000);
     const response = await fetch("/_backend/weather/products/preview/pdf", {
@@ -310,10 +327,7 @@ export async function previewProductPdfAction(
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": session.csrfToken,
-      },
+      headers,
       body: JSON.stringify(input),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
@@ -346,6 +360,8 @@ export async function previewProductPdfAction(
     };
   } catch (error) {
     if (signal?.aborted) return { ok: false as const, aborted: true as const };
+    if (error instanceof AccountChangedError)
+      return { ok: false as const, error: PREVIEW_OF_ANOTHER };
     reportError(error, "wxproducts");
     if (error instanceof z.ZodError)
       return { ok: false as const, error: ANSWER_PROBLEM };

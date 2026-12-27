@@ -4,26 +4,21 @@ import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
-const page = vi.hoisted(() => ({ location: { pathname: "/" }, waits: false }));
-vi.mock("@/lib/page-account-client", () => ({
-  waitForAccount: (away: boolean) => {
-    page.waits = away;
-  },
-  waitsForItsAccount: () => page.waits,
-}));
+const page = vi.hoisted(() => ({ location: { pathname: "/" } }));
 vi.mock("sonner", () => ({ toast: { dismiss: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
+import { waitForAccount } from "./page-account-client";
 import { queryClient } from "./query-client";
 
 beforeEach(() => {
   page.location.pathname = "/";
   vi.stubGlobal("window", { location: page.location });
+  waitForAccount(false);
 });
 
 afterEach(() => {
-  page.waits = false;
   queryClient.clear();
   onlineManager.setOnline(true);
   vi.unstubAllGlobals();
@@ -52,7 +47,7 @@ it.each([
 });
 
 it("stays on a page that waits for its person to sign in again", async () => {
-  page.waits = true;
+  waitForAccount(true);
   const error = { status: 401 };
   await expect(
     queryClient.fetchQuery({
@@ -61,7 +56,6 @@ it("stays on a page that waits for its person to sign in again", async () => {
       retry: false,
     })
   ).rejects.toBe(error);
-  page.waits = false;
   expect(signOut).not.toHaveBeenCalled();
 });
 

@@ -7,8 +7,10 @@ afterEach(() => vi.unstubAllGlobals());
 it("names the account that opened the tab on the calls of the shared client", async () => {
   const fetcher = vi.fn(async () => Response.json({}));
   vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("window", globalThis);
   initApiClient();
   nameAccountOfTab("account-ann");
+  nameAccountOfTab("account-ben");
 
   await hrCreateLeaveRequest({
     baseURL: "http://localhost",

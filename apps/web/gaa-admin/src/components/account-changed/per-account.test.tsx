@@ -75,8 +75,13 @@ it("stops when a refresh brings another person's page", async () => {
   fireEvent.focus(window);
   expect(mocks.refresh).toHaveBeenCalledOnce();
   mocks.user = ANN;
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
   rerender(page());
-  expect(notes()).toBeTruthy();
+  vi.unstubAllGlobals();
+  // The page comes back with a full load: what was read for Ben is still in memory.
+  expect(notes()).toBeNull();
+  expect(reload).toHaveBeenCalledOnce();
 });
 
 it("still stops when the layout was left and opened again", async () => {

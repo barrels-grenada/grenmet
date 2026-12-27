@@ -1,7 +1,11 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { newRunId, processEnv, signInViaApi } from "../../../../tests/kit";
-import { CAP_ORIGIN, FORECASTER, forecasterContext } from "./desk-session";
+import {
+  deskWriteHeaders,
+  FORECASTER,
+  forecasterContext,
+} from "./desk-session";
 
 // The Sprint 4 warning cycle as a forecaster (#4566, #918): draft, request
 // review, approve, publish and cancel an Exercise on the warning desk, signed
@@ -37,8 +41,7 @@ async function cancel(
 ): Promise<number> {
   const response = await context.request.post(
     `/desk/api/v1/cap/alerts/${alertId}/cancel`,
-    // The proxy refuses a change that does not come from its own origin.
-    { data: { note }, headers: { origin: CAP_ORIGIN } }
+    { data: { note }, headers: await deskWriteHeaders(context) }
   );
   return response.status();
 }
@@ -89,7 +92,7 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
 
     const now = Date.now();
     const created = await context.request.post("/desk/api/v1/cap/alerts", {
-      headers: { origin: CAP_ORIGIN },
+      headers: await deskWriteHeaders(context),
       data: {
         sender: "cap@example.com",
         sent: new Date(now - 60_000).toISOString(),

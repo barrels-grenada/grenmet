@@ -106,8 +106,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
 Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
 
 **What a form carries.** Forms send back, in hidden fields, what the page put in them.
-Every form that writes carries `writer`; the report, action, project and safety pages
-also use the others, and their routes refuse a form without them.
+Every form that writes carries `writer`, and every route refuses a form without it. The
+report, action, project and safety pages also use the others where they apply.
 
 - `writer`: who opened the page. People share computers, so a form is refused when
   somebody else signed in meanwhile, or when the field is missing. Pages wrap their

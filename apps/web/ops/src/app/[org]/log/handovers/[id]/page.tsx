@@ -221,8 +221,7 @@ export default async function HandoverPage({
       ok: "Handover acknowledged.",
       conflict: HANDOVER_CONFLICTS.acknowledge,
     },
-    action: {
-      ok: "Handover withdrawn.",
+    "handover-withdraw": {
       conflict: HANDOVER_CONFLICTS.takeBack,
     },
   });

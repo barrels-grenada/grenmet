@@ -89,7 +89,7 @@ const OUT_OF_DATE: ActionResult = {
 /** The same refusals on a page of their own, which never shows what was typed. */
 const NOT_SHOWN: Partial<Record<ActionResult["kind"], string>> = {
   "other-person":
-    "Somebody else signed in on this browser after the page was opened, so nothing was saved. What was typed is not shown here.",
+    "Somebody else signed in on this browser after the page was opened, so nothing was saved. What was typed is not shown here. Sign in again as yourself, go back to the page and enter it again.",
   "out-of-date":
     "This page is out of date, so nothing was saved. What was typed is not shown here. Go back to the page and enter it again.",
 };

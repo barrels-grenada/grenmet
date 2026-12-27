@@ -44,7 +44,8 @@ or after 13 minutes.
 
 ## Read the result
 
-It prints one line per step and writes a JSON file. The highest step with `"carried": true` is
+It prints one line per step and writes a JSON file. `perSecond` counts all requests:
+of every five, four open a page (`pagesPerSecond`) and one is the check of an open page. The highest step with `"carried": true` is
 what the site carries. Run it once on the release without shared answers
 (`apps/web/gms/src/lib/shared-read.ts`) and once with them: the difference is what they give. A release from before that has no
 `/api/alerts/version`; the test then leaves it out and says so (`paths` in the file).

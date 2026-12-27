@@ -23,6 +23,7 @@ const LIVE_PROBE = "https://weather.barrels.gd/api/health";
 /** What a storm visitor opens; the last one is what an open page asks by itself. */
 const VERSION = "/api/alerts/version";
 export const PATHS = ["/", "/alerts", "/", "/weather", VERSION];
+const PAGES_IN_TURN = PATHS.filter((path) => path !== VERSION).length;
 export const STEPS = [2, 5, 10, 20].map((perSecond) => ({
   perSecond,
   seconds: 180,
@@ -72,6 +73,7 @@ export function plan() {
   return [
     `Site: ${SITE}`,
     `Steps: ${STEPS.map((s) => `${s.perSecond}/s for ${s.seconds} s`).join(", ")} (${views} requests at most)`,
+    `Of every ${PATHS.length} requests ${PAGES_IN_TURN} open a page and the other is the check of an open page`,
     `Stops at: ${LIMITS.failures} failures, ${LIMITS.inFlight} waiting, 95 of 100 slower than ${LIMITS.p95Ms} ms, two slow probes (staff side or live), ${LIMITS.totalSeconds} s in all`,
   ].join("\n");
 }
@@ -218,6 +220,7 @@ export async function run({
     const { times } = state;
     const step = {
       perSecond,
+      pagesPerSecond: (perSecond * PAGES_IN_TURN) / PATHS.length,
       answers: times.length,
       failures: state.failures - failuresBefore,
       medianMs: percentile(times, 0.5),

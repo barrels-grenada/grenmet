@@ -23,6 +23,7 @@ import {
   HomeSection,
 } from "@/components/home/home-section";
 import { StatFigure } from "@/components/home/stat-figure";
+import { WhileKnown } from "@/components/in-force";
 import type { SignTone } from "@/components/sign-tile";
 import { SIGN_TONE, SignTile } from "@/components/sign-tile";
 import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
@@ -115,6 +116,11 @@ export async function isWeekQuiet(): Promise<boolean> {
   );
 }
 
+const isEmptyWeek = (tiles: SectorTile[] | null) =>
+  tiles?.every((tile) => tile.items.length === 0) ?? false;
+
+const WEEK_HEADLINE = "This week's alerts and warnings";
+
 type Week = Awaited<ReturnType<typeof loadWeek>>;
 
 /** The feed notices, said once for the whole week; never an invented all-clear. */
@@ -128,7 +134,9 @@ function WeekNotices({
     <div className="flex flex-col gap-2" role="status">
       {quiet && (
         <p className="text-body-base text-gm-text-secondary leading-body-base">
-          No alerts or warnings are published for any sector this week.
+          <WhileKnown>
+            No alerts or warnings are published for any sector this week.
+          </WhileKnown>
         </p>
       )}
       {!tiles && (
@@ -188,6 +196,7 @@ export async function SectorDeskCard({
         hasForecastInForce(products)
       )
     : null;
+  const quiet = summary !== null && isEmptyWeek(tiles);
   return (
     <li className={DESK_CARD_ITEM}>
       {/* The heading id is fixed: this card renders once per page. */}
@@ -219,12 +228,16 @@ export async function SectorDeskCard({
           id="sector-card-title"
         >
           <Link className="hover:underline" href={PLAN_YOUR_WEEK_HREF as Route}>
-            {summary?.headline ?? "This week's alerts and warnings"}
+            {quiet ? (
+              <WhileKnown over={WEEK_HEADLINE}>{summary?.headline}</WhileKnown>
+            ) : (
+              (summary?.headline ?? WEEK_HEADLINE)
+            )}
           </Link>
         </h3>
         {summary?.text && (
           <p className="text-body-base leading-body-base max-sm:line-clamp-3">
-            {summary.text}
+            {quiet ? <WhileKnown>{summary.text}</WhileKnown> : summary.text}
           </p>
         )}
         <WeekNotices {...week} />
@@ -238,11 +251,18 @@ export async function SectorDeskCard({
             return (
               <li key={value}>
                 <Link
-                  aria-label={`${label}: ${state}`}
                   className="flex flex-col items-center gap-1 hover:underline"
                   href={`${PLAN_YOUR_WEEK_HREF}#${value}` as Route}
-                  title={`${label}: ${state}`}
+                  title={peak ? `${label}: ${state}` : label}
                 >
+                  <span className="sr-only">
+                    {label}:{" "}
+                    {peak || !tiles ? (
+                      state
+                    ) : (
+                      <WhileKnown over="not known now">{state}</WhileKnown>
+                    )}
+                  </span>
                   <span
                     className={cn(
                       "flex aspect-square w-full items-center justify-center rounded-lg",
@@ -292,7 +312,7 @@ export async function SectorDeskCard({
 export async function SectorWeek() {
   const week = await loadWeek();
   const { outlook, tiles } = week;
-  const quiet = tiles?.every((tile) => tile.items.length === 0) ?? false;
+  const quiet = isEmptyWeek(tiles);
   return (
     <div className="flex flex-col gap-4">
       <WeekNotices {...week} quiet={quiet} />
@@ -310,7 +330,12 @@ export async function SectorWeek() {
                   <SignTile Icon={Icon} tone={tone} />
                   <span className="ui-kicker text-gm-sky-ink">{label}</span>
                 </Link>
-                {tile ? <ImpactBar peak={tile.peak} /> : null}
+                {tile?.peak ? <ImpactBar peak={tile.peak} /> : null}
+                {tile && !tile.peak ? (
+                  <WhileKnown over={null}>
+                    <ImpactBar peak={null} />
+                  </WhileKnown>
+                ) : null}
                 {tile ? <SectorItems tile={tile} /> : null}
               </section>
             </li>
@@ -409,7 +434,7 @@ function SectorItems({ tile }: { tile: SectorTile }) {
   if (tile.items.length === 0) {
     return (
       <p className="text-body-sm text-gm-text-secondary leading-body-sm">
-        Nothing this week
+        <WhileKnown over="Not known now">Nothing this week</WhileKnown>
       </p>
     );
   }
@@ -427,7 +452,12 @@ function SectorItems({ tile }: { tile: SectorTile }) {
                 item.title
               )}
               <span className="text-caption text-gm-text-secondary leading-caption font-normal">
-                {item.level} · {item.when}
+                {item.allClear ? (
+                  <WhileKnown over="All clear issued">{item.level}</WhileKnown>
+                ) : (
+                  item.level
+                )}{" "}
+                · {item.when}
               </span>
             </p>
             {item.everyone && (

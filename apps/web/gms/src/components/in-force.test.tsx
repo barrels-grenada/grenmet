@@ -7,13 +7,19 @@ import { Header } from "@/components/header";
 import { WarningTakeover } from "@/components/home/warning-takeover";
 import { KeepCurrent } from "@/components/keep-current";
 import { LinkedAlert } from "@/components/linked-alert";
-import { AlertGroups } from "@/components/pages/alert-groups";
+import {
+  AlertGroups,
+  NO_SMALL_CRAFT_WARNING,
+} from "@/components/pages/alert-groups";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
+import { GreenAlertList } from "@/components/pages/green-alerts";
 import { WarningStatusBand } from "@/components/pages/warning-status-band";
+import { AlertLists } from "@/components/pages/warnings-status";
 import { fetchPublicAlert } from "@/lib/cap";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { warningVersion } from "@/lib/cap-alerts";
 import { fetchEventIcons } from "@/lib/event-icons";
+import type { GreenAlerts } from "@/lib/green-alerts";
 
 /**
  * A page that gets no answer keeps its last warnings under a notice. A warning whose own
@@ -71,6 +77,8 @@ function openPage(alerts: AlertsResult, children?: ReactNode) {
 const IN_FORCE = /take action now|be prepared|in effect now/iu;
 const ALL_CLEAR = /no active alerts|no warnings or watches|no alerts in/iu;
 const NOT_YET = /starts? later|in effect yet/u;
+const NOTHING =
+  /no active alerts|none in effect|there are no alerts in|alerts OK|no small craft warning|no green alerts|all clear:/iu;
 const CARD = /Strong wind a/u;
 const text = () => document.body.textContent ?? "";
 
@@ -161,8 +169,9 @@ describe("an open page without an answer", () => {
         />
       </>
     );
-    await pass(59);
+    await pass(29);
     expect(text()).toContain("Nothing listed here is in effect yet.");
+    await pass(30);
     expect(text()).toContain("Other warnings that start later: Wind p.");
     expect(text()).toContain("A real warning starts later.");
     await pass(1);
@@ -184,6 +193,57 @@ describe("an open page without an answer", () => {
       expect(screen.getAllByText(status).length).toBeGreaterThan(0);
     }
   );
+
+  it("says nowhere that nothing is in effect, also when nothing ends", async () => {
+    const none: AlertsResult = { activeCount: 0, groups: [], status: "ok" };
+    const green = {
+      complete: true,
+      information: [
+        { href: null, id: "i", title: "Rough seas", when: "Today" },
+      ],
+      items: [],
+      other: 0,
+      status: "ok",
+    } as unknown as GreenAlerts;
+    const complete = {
+      complete: true,
+      count: 0,
+      other: 0,
+      status: "ok",
+    } as const;
+    const checklist = await AlertLists({
+      alerts: none,
+      green: Promise.resolve({ ...green, information: [] } as GreenAlerts),
+    });
+    render(
+      <>
+        <KeepCurrent alerts={none} readAt={START} />
+        <Header alerts={none} green={complete} />
+        <WarningStatusBand
+          alerts={none}
+          checkedAt={new Date(START)}
+          green={complete}
+        />
+        {checklist}
+        <AlertGroups result={none} />
+        <AlertGroups
+          emptyLabel={NO_SMALL_CRAFT_WARNING}
+          only={["Marine / Small Craft"]}
+          result={none}
+        />
+        <GreenAlertList green={green} />
+      </>
+    );
+    await pass(29);
+    expect(text()).toMatch(NOTHING);
+    expect(screen.getAllByText("No active alerts").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("none in effect")).toHaveLength(2);
+    await pass(1);
+    expect(text()).not.toMatch(NOTHING);
+    expect(screen.getAllByText("Alerts unavailable").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("unavailable")).toHaveLength(2);
+    expect(text()).toContain("All clear issued: Rough seas");
+  });
 
   it("judges nothing by itself while the site answers", async () => {
     const alerts = read(warning("a", 60));

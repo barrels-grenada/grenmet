@@ -22,6 +22,9 @@ export function onStoppedClock(listener: () => void): () => void {
   };
 }
 
+/** Whether the page gets no answer, so it can't know what holds now. */
+export const isStopped = () => stoppedAt !== null;
+
 /** The latest of these times that the stopped page has passed; 0 for none. */
 export function latestPassed(times: readonly number[]): number {
   if (stoppedAt === null) return 0;
@@ -63,13 +66,13 @@ export function withoutEnded(result: AlertsResult, time: number): AlertsResult {
 }
 
 /**
- * The same for a status in words. When the last warning is over, nobody knows what
- * holds now: that is "unavailable", never "No active alerts". The same when a warning
+ * The same for a status in words, on a stopped page. When it knows of no warning, nobody
+ * knows what holds now: that is "unavailable", never "No active alerts". The same when a warning
  * was due to start, unless one at least as severe is in effect: "starts later" is over.
  */
 export function knownInForce(result: AlertsResult, time: number): AlertsResult {
   const left = withoutEnded(result, time);
-  if (left === result || left.status !== "ok") return left;
+  if (left.status !== "ok") return left;
   const inEffect = left.groups
     .flatMap((group) => group.alerts)
     .filter((alert) => alert.status === "Actual");

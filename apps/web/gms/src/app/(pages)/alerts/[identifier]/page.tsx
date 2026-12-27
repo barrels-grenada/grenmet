@@ -9,6 +9,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AsPartsChange } from "@/components/in-force";
+import { LevelHeading } from "@/components/level-heading";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { fetchPublicAlert } from "@/lib/cap";
@@ -61,9 +62,11 @@ function WarningStrip({ detail }: { detail: WarningDetail }) {
     >
       <span className="text-body-base leading-body-base flex items-center gap-3 font-bold">
         <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />
-        {detail.ended
-          ? `${detail.ended === "cancelled" ? "Cancelled" : "Ended"}${detail.endedAt ? ` · ${detail.endedAt}` : ""}`
-          : warningLevelHeading(level)}
+        {detail.ended ? (
+          `${detail.ended === "cancelled" ? "Cancelled" : "Ended"}${detail.endedAt ? ` · ${detail.endedAt}` : ""}`
+        ) : (
+          <LevelHeading level={level} />
+        )}
       </span>
       {detail.ended && !detail.cancels && (
         <span
@@ -162,7 +165,7 @@ function OtherAreas({ detail }: { detail: WarningDetail }) {
                   )}
                 >
                   {detail.ended && level !== "all-clear" ? "Was " : ""}
-                  {warningLevelHeading(level)}
+                  <LevelHeading level={level} />
                 </span>
                 <h3 className="text-body-base text-gm-heading leading-body-base font-bold">
                   {part.headline}

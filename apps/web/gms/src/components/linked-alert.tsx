@@ -1,8 +1,8 @@
-import { warningLevelHeading } from "@barrelsgd/gms/warning-levels";
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { AsPartsChange } from "@/components/in-force";
+import { AsPartsChange, WhileKnown } from "@/components/in-force";
 import { ReadOften } from "@/components/keep-current";
+import { LevelHeading } from "@/components/level-heading";
 import { fetchPublicAlert } from "@/lib/cap";
 import { cn } from "@/lib/utils";
 import type { WarningDetail } from "@/lib/warning-detail";
@@ -91,7 +91,11 @@ function LinkedBox({
         <ShieldAlertIcon aria-hidden="true" className="size-4" />
         Official {what}
         <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">
-          {replaced ? "Replaced" : state}
+          {allClear && !replaced && !detail.ended ? (
+            <WhileKnown over="All clear issued">{state}</WhileKnown>
+          ) : (
+            (replaced && "Replaced") || state
+          )}
         </span>
       </p>
       <p className="text-body-base text-gm-heading leading-body-base font-bold">
@@ -114,7 +118,7 @@ function LinkedBox({
             {others.map((part) => (
               <li key={part.id}>
                 <span className="font-semibold">
-                  {warningLevelHeading(part.level)}
+                  <LevelHeading level={part.level} />
                 </span>
                 : {part.headline}.{" "}
                 {part.areas.length > 0

@@ -1,3 +1,4 @@
+import { WhileKnown } from "@/components/in-force";
 import { PageHeader } from "@/components/page-header";
 import { NO_SMALL_CRAFT_WARNING } from "@/components/pages/alert-groups";
 import { Checklist } from "@/components/pages/checklist";
@@ -36,7 +37,9 @@ export default async function SmallCraftPage() {
       </PageSection>
       <PageSection heading="GMS alerts (green level)">
         <PublishedProducts
-          emptyNotice="No green marine alert is in effect."
+          emptyNotice={
+            <WhileKnown>No green marine alert is in effect.</WhileKnown>
+          }
           kinds={["marine"]}
         />
       </PageSection>

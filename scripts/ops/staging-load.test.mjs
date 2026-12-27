@@ -57,6 +57,7 @@ test("the pass goes to staging only, and only pages are read", async () => {
   });
   assert.equal(result.stopped, null);
   assert.equal(result.steps[0].answers, 50);
+  assert.equal(result.steps[0].pagesPerSecond, 40);
   assert.ok(
     calls.some(({ url }) => url.startsWith("https://weather.barrels.gd/"))
   );

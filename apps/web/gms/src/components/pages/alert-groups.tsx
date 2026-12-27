@@ -9,7 +9,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useId } from "react";
-import { NamesUntil, Until } from "@/components/in-force";
+import { NamesUntil, Until, WhileKnown } from "@/components/in-force";
 import type {
   AlertsResult,
   HazardGroup,
@@ -236,9 +236,6 @@ const NONE_IN_THIS_CATEGORY = "No warnings are listed under this category.";
 const STARTS_LATER = "Alerts that start later";
 /** The same, while the list itself names a warning that starts later. */
 const NONE_YET = "Nothing listed here is in effect yet.";
-/** On a page without an answer, from the start of the first of these. */
-const NOT_KNOWN =
-  "A warning listed here was due to start. This page can't tell what is in effect now.";
 
 /**
  * Renders live CAP groups. When the feed is unavailable the wording matches
@@ -297,21 +294,16 @@ export function AlertGroups({
       name: STARTS_LATER,
     },
   ].filter((group) => group.alerts.length > 0);
-  let empty: ReactNode = emptyLabel;
+  let empty = emptyLabel;
   if (otherAlerts.length + otherLater.length > 0) empty = NONE_IN_THIS_CATEGORY;
-  if (later.length > 0)
-    empty = (
-      <Until over={NOT_KNOWN} time={firstStart(later)}>
-        {NONE_YET}
-      </Until>
-    );
+  if (later.length > 0) empty = NONE_YET;
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
       {total === 0 ? (
         <div className="ui-card flex flex-col gap-2 p-4 lg:p-5">
           <p className="text-body text-gm-text-secondary leading-body">
-            {empty}
+            <WhileKnown>{empty}</WhileKnown>
           </p>
           {others}
         </div>

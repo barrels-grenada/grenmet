@@ -130,6 +130,38 @@ describe("KeepCurrent", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it.each([1000, 4000, 7000])(
+    "keeps its times when each answer takes %s ms",
+    async (takes) => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      const asked: number[] = [];
+      vi.stubGlobal("fetch", async () => {
+        asked.push(Date.now());
+        await new Promise((resolve) => setTimeout(resolve, takes));
+        return Response.json({ version: warningVersion(shown("a")) });
+      });
+      const page = () => (
+        <>
+          <KeepCurrent alerts={shown("a")} readAt={Date.now()} />
+          <ReadOften />
+        </>
+      );
+      const view = render(page());
+      const reads = [START];
+      refresh.mockImplementation(() => {
+        reads.push(Date.now());
+        view.rerender(page());
+      });
+      // In steps: React takes a new page in only between them.
+      for (let second = 0; second < 180; second += 1) await pass(1000);
+      const longest = (times: number[]) =>
+        Math.max(...times.slice(1).map((time, i) => time - (times[i] ?? 0)));
+      expect(longest([START, ...asked])).toBeLessThanOrEqual(CHECK_EVERY_MS);
+      expect(longest(reads)).toBeLessThanOrEqual(30_000);
+      expect(reads.length).toBeLessThan(10);
+    }
+  );
+
   it("says at once that the warnings can't be read when the site says so", async () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({ version: null }, { status: 503 })

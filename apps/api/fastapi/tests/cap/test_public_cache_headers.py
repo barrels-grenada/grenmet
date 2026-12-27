@@ -147,7 +147,7 @@ async def test_feeds_tell_when_they_were_written(
 
 
 @pytest.mark.usefixtures("db_async")
-async def test_cancellations_never_push_a_warning_out_of_the_rss_feed(
+async def test_warnings_and_cancellations_never_push_each_other_out_of_the_rss_feed(
     db_async: AsyncSession,
 ) -> None:
     warning = await service.public_alert_by_identifier(
@@ -163,14 +163,15 @@ async def test_cancellations_never_push_a_warning_out_of_the_rss_feed(
         for minute in range(1, 151)
     ]
     entries = _rss_entries([warning], cancels)
-    assert len(entries) == RSS_ENTRIES
+    assert len(entries) == RSS_ENTRIES + 1
     assert entries[0].identifier == "cancel-150"
     assert entries[-1] == warning
 
-    # With more warnings than places, the newest warnings.
+    # With more warnings than places, the newest warnings and still the cancellation.
     entries = _rss_entries(cancels, [warning])
-    assert len(entries) == RSS_ENTRIES
-    assert warning not in entries
+    assert len(entries) == RSS_ENTRIES + 1
+    assert entries[0].identifier == "cancel-150"
+    assert entries[-1] == warning
 
 
 @pytest.mark.usefixtures("db_async")

@@ -365,7 +365,8 @@ src/app/
   `warning-age.test.tsx` plays the promised times through. It never refreshes without an
   answer, because Next.js would then replace the page with the browser's error page; after 30
   seconds of silence it says that the page stopped updating, and a warning past its own end is
-  marked as ended (`in-force.tsx`; use `useInForce`, `Until` or `AsPartsChange` on a new surface).
+  marked as ended (`in-force.tsx`; use `useInForce`, `Until` or `AsPartsChange` on a new surface). Put any text that says nothing is
+  in effect in `WhileKnown`, and a level's name in `LevelHeading`.
 
 ## Forms
 

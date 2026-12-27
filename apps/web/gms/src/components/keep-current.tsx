@@ -159,10 +159,11 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   };
 
   /** The next check, or the moment to say so when that comes first. */
-  const untilNext = () => {
+  const untilNext = (took: number) => {
+    const { asked, failed } = times.current;
     const silentIn = untilSilent();
-    const wait = spread(CHECK_EVERY_MS);
-    return silentIn > 0 ? Math.min(silentIn, wait) : wait;
+    const wait = Math.max(0, spread(CHECK_EVERY_MS) - took);
+    return (asked || failed) && silentIn > 0 ? Math.min(silentIn, wait) : wait;
   };
 
   /** Asks, reads the page again when it must, and says how long to wait. */
@@ -174,14 +175,17 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     const speak = unsure
       ? window.setTimeout(sayIfSilent, Math.max(0, untilSilent()))
       : undefined;
+    const asked = Date.now();
     const version = await presentVersion();
     window.clearTimeout(speak);
     const now = siteTime();
+    // All waits count from the question: slow answers must not add up.
+    const took = Date.now() - asked;
     if (version === null) {
       // Never refresh now: Next.js would swap the page for the browser's error page.
       seen.failed = true;
       sayIfSilent();
-      return untilNext();
+      return untilNext(took);
     }
     seen.failed = false;
     const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
@@ -189,17 +193,17 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     // The check is light and can answer while the page itself hangs. So it confirms
     // only a page that shows the same warnings and isn't being read again.
     if (!(changed || wasSilent || seen.asked)) seen.answer = now;
-    // By the time of the answer: a slow one must not put the next reading off.
+    // Decided at the answer, and early when the next one would come too late.
     const readEvery = showingWarnings > 0 ? READ_OFTEN_MS : READ_EVERY_MS;
-    const due = now >= seen.read + readEvery;
+    const due = now + took >= seen.read + readEvery;
     if (due || wasSilent || changed) {
       seen.read = now;
       seen.asked ||= now;
       router.refresh();
     }
     return Math.min(
-      seen.asked ? untilNext() : spread(CHECK_EVERY_MS),
-      Math.max(0, seen.read + readEvery - now)
+      untilNext(took),
+      Math.max(0, seen.read + readEvery - took - now)
     );
   });
 

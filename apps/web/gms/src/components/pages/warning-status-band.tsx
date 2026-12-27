@@ -1,7 +1,7 @@
 "use client";
 
 import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
-import { useInForce } from "@/components/in-force";
+import { useInForce, useStopped } from "@/components/in-force";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
 import { alertsLevel, alertsSummary, laterWarnings } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
@@ -162,7 +162,9 @@ export function WarningStatusBand({
   const alerts = useInForce(read);
   const copy = bandCopy(alerts, green);
   const StatusIcon = copy.allClear ? ShieldCheckIcon : TriangleAlertIcon;
-  const greenNote = greenNoteFor(green);
+  // A page without an answer can't say how the Green alerts are now.
+  const stopped = useStopped();
+  const greenNote = stopped ? "" : greenNoteFor(green);
   return (
     <div
       className={cn(
@@ -180,7 +182,7 @@ export function WarningStatusBand({
       </p>
       <p className="text-body-sm leading-body-sm tabular-nums">
         Last checked {CHECKED.format(checkedAt)} AST · CAP feed{" "}
-        {alerts.status === "unavailable" ? "not responding" : "OK"}
+        {alerts.status === "unavailable" || stopped ? "not responding" : "OK"}
         {greenNote}
       </p>
     </div>

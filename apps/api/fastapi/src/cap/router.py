@@ -1332,6 +1332,7 @@ async def read_active_map(*, session: SessionDep, response: Response) -> dict[st
     return await _areas_feed(session, response)
 
 
+# Of each kind.
 RSS_ENTRIES = 100
 
 
@@ -1340,15 +1341,15 @@ def _rss_entries(
 ) -> list[CapAlertPublic]:
     """The entries of the feed, the newest first.
 
-    Cancellations only get the places that the warnings leave: a warning in effect must
-    not drop out because many others were cancelled after it.
+    Warnings and cancellations have places of their own: a warning in effect must not
+    drop out because many others were cancelled after it, nor a cancellation because
+    many warnings are in effect.
     """
 
     def newest(alerts: list[CapAlertPublic]) -> list[CapAlertPublic]:
         return sorted(alerts, key=lambda alert: alert.sent, reverse=True)
 
-    shown = newest(active)[:RSS_ENTRIES]
-    return newest([*shown, *newest(cancels)[: RSS_ENTRIES - len(shown)]])
+    return newest([*newest(active)[:RSS_ENTRIES], *newest(cancels)[:RSS_ENTRIES]])
 
 
 @public_router.get(

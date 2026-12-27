@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import {
   endsOf,
+  isStopped,
   knownInForce,
   latestPassed,
   onStoppedClock,
@@ -26,17 +27,33 @@ export const usePassed = (times: readonly number[]) =>
     () => 0
   );
 
+/** Whether the page gets no answer. */
+export const useStopped = () =>
+  useSyncExternalStore(onStoppedClock, isStopped, () => false);
+
 /** The warnings as a status in words may name them; see `knownInForce`. */
 export function useInForce(alerts: AlertsResult): AlertsResult {
-  return knownInForce(
-    alerts,
-    usePassed([...endsOf(alerts), ...startsOf(alerts)])
-  );
+  const passed = usePassed([...endsOf(alerts), ...startsOf(alerts)]);
+  return useStopped() ? knownInForce(alerts, passed) : alerts;
 }
 
 /** The warnings without those that are over. An empty answer is no all-clear. */
 export function useWithoutEnded(alerts: AlertsResult): AlertsResult {
   return withoutEnded(alerts, usePassed(endsOf(alerts)));
+}
+
+/**
+ * Put this around any words that say there is nothing in effect, or all is clear. A page
+ * that gets no answer can't know that, also when nothing on it starts or ends.
+ */
+export function WhileKnown({
+  children,
+  over = "This page can't tell what is in effect now.",
+}: {
+  children: ReactNode;
+  over?: ReactNode;
+}) {
+  return useStopped() ? over : children;
 }
 
 /** `children` until the start or the end of a warning, then `over`. */

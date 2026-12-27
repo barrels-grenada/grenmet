@@ -103,7 +103,7 @@ In the API rows the 8 is the most: the seconds that the read took are taken off,
 
 | Host | Path (GET) | Cache-Control |
 | --- | --- | --- |
-| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map`, `/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}`, `/{identifier}.xml` | `public, max-age=8, stale-if-error=0`: no outage copy. RSS (`description`, `lastBuildDate`) and GeoJSON (`generated_at`) say when they were written |
+| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map`, `/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}`, `/{identifier}.xml` | `public, max-age=8, stale-if-error=0`: no outage copy. RSS (`description`, `lastBuildDate`) and GeoJSON (`generated_at`) say when they were written. RSS holds the newest 100 warnings and the newest 100 cancellations |
 | api | `/api/cap/event-icons` | `public, max-age=8, stale-if-error=86400` |
 | api | `/api/cap/warnings`, `/api/cap/alerts/{identifier}/attachments/{kind}` (60-second signed redirect) | `no-store` |
 | weather | `/api/alerts/rss`, `/api/alerts/geojson` (CAP feed proxies) | what the API says; errors are `no-store` |
@@ -194,15 +194,20 @@ again
   page or part that shows a warning;**
 - every two minutes on any other page.
 
+These times count from the start of the question, so a slow answer does not stretch them.
+
 It never reads the page again without an answer, because Next.js would then replace it with
-the browser's error page. The page then keeps its last warnings, on three conditions:
+the browser's error page. The page then keeps its last warnings, on four conditions:
 
 1. The notice stands above every warning and stays in view while the reader scrolls; the
    masthead makes way for it. Only a newly read page takes it away: the light
    check can answer while the page itself still hangs. It also comes when such a reading
    takes more than 30 seconds.
 2. It gives the time of the last update and says that warnings may have changed.
-3. A warning whose own end has passed is not shown as in force
+3. It never says that nothing is in effect. With no warning on it the status is "Alerts
+   unavailable", the lists say that the page can't tell, and an all-clear reads "All clear
+   issued" (`WhileKnown` and `LevelHeading`).
+4. A warning whose own end has passed is not shown as in force
    (`apps/web/gms/src/components/in-force.tsx`): its card says "Ended", and the page of one
    warning goes on with the parts that are left. When none is left, the status says "Alerts
    unavailable", never "No active alerts". The page counts by the site's clock, because a

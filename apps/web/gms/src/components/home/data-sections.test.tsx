@@ -3,7 +3,7 @@ import type {
   PublicPublishedProduct,
   SectorOutlook,
 } from "@barrelsgd/api-client";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   GrenadaInData,
@@ -18,6 +18,7 @@ import {
   fetchPublishedProducts,
   fetchSectorOutlook,
 } from "@/lib/products";
+import { setStoppedClock } from "@/lib/stopped-clock";
 
 vi.mock("@/lib/cms", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/cms")>();
@@ -58,6 +59,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const QUIET_WEEK = /no alerts or warnings|nothing this week|plan as normal/iu;
 const RAIN_UNIT = "mm";
 const SUMMARY: PublicMonthSummary = {
   station_id: "78958",
@@ -250,6 +252,24 @@ it("says once for the week when no sector has an alert or warning", async () => 
   );
   // Every tile still shows, each with a short line.
   expect(screen.getAllByText("Nothing this week")).toHaveLength(6);
+});
+
+it("claims no quiet week on a page that gets no answer", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  vi.mocked(fetchSectorOutlook).mockResolvedValue(outlook([]));
+  render(
+    <>
+      {await SectorWeek()}
+      {await SectorDeskCard()}
+    </>
+  );
+  const text = () => document.body.textContent;
+  expect(text()).toMatch(QUIET_WEEK);
+  act(() => setStoppedClock(Date.now()));
+  expect(text()).not.toMatch(QUIET_WEEK);
+  expect(screen.getAllByText("Not known now")).toHaveLength(6);
+  act(() => setStoppedClock(null));
+  expect(text()).toMatch(QUIET_WEEK);
 });
 
 it("says so when the feed is unavailable or only partly read, and shows no all-clear", async () => {

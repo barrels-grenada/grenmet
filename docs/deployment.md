@@ -827,7 +827,7 @@ Printix scanner (`printix-scanner` and `printix-scanner-staging`).
 No workflow or compose service in the repository deploys them: Cloudflare Pages builds
 each project from the repository (issue #2697). The projects now exist (below).
 
-**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026, Bus staging 24 Dec 2026):** the seven projects exist with the settings below, and each host
+**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026, Bus 24 and 27 Dec 2026):** the eight projects exist with the settings below, and each host
 answers 200 with its app and a `connect-src` naming its own API.
 
 | Pages project | Production branch | Build output directory | `NEXT_PUBLIC_API_URL` | Custom domain | Status |
@@ -838,7 +838,8 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-janitor-staging` | `staging` | `apps/pwa/janitor/out` | `https://api.staging.barrels.gd` | https://janitor.staging.barrels.gd | Live, 200 (11 Dec 2026) |
 | `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
-| `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026); the production project is created with the release that opens the app |
+| `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
+| `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
@@ -1094,7 +1095,7 @@ the end of this section after a host change.
 | Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`, [owner go-live runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073) | The 22 Dec 2026 runbook records the staging domain attached and the production hostname redirecting to the homepage. The old 403 is [resolved](#hrbarrelsgd-403-resolved). |
 | Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`, [owner go-live runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073) | The 22 Dec 2026 runbook records the staging domain attached and the production hostname redirecting to the homepage. |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
-| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd | Barrels | Staging: Cloudflare Pages (`barrels-bus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)). Production: DigitalOcean, `unused-planned` router | 200 on staging behind Access (24 Dec 2026); production 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307) |
+| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd | https://bus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-bus`, `barrels-bus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)); its own DNS records keep visitors away from the `unused-planned` router | 200 on staging behind Access (24 Dec 2026) and on production (27 Dec 2026) |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; `status.staging.barrels.gd` gets the edge 302 to barrels.gd (off the allowlist 11 Dec 2026, #3054) |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
@@ -1103,13 +1104,13 @@ the end of this section after a host change.
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
-Reserved production hosts `shop`, `bus` and `mail` have Traefik's
+Reserved production hosts `shop` and `mail` have Traefik's
 `unused-planned` router and their own certificates and send a temporary
-redirect to `https://barrels.gd/` from the origin (issue #1657). Observed on 11 Dec 2026 (`curl`, `server: cloudflare`): a **GET** to production `shop`,
-`bus` or `mail` gets a **302** to the homepage and a **HEAD** (`curl -I`) gets a **307**.
-These three are on the edge rule's allowlist, so both methods reach the origin, where
+redirect to `https://barrels.gd/` from the origin (issue #1657). Observed on 11 Dec 2026 (`curl`, `server: cloudflare`): a **GET** to production `shop`
+or `mail` gets a **302** to the homepage and a **HEAD** (`curl -I`) gets a **307**.
+Both are on the edge rule's allowlist, so both methods reach the origin, where
 Traefik's temporary redirect middleware answers 302 for GET and 307 for any other
-method (HEAD included). The Bus staging domain uses Cloudflare Pages.
+method (HEAD included). The router still names `bus`, but both Bus hosts have their own DNS record to Cloudflare Pages.
 Staging answers with the Cloudflare Access gate unless the request carries the service token. Probe with a GET
 (`curl -s -o /dev/null -w '%{http_code}'`), not `curl -I`. `status` left
 that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
@@ -1205,10 +1206,10 @@ those files (the test pins the list), then re-run the script.
   `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
 - **Games (27 Dec 2026).** `games.barrels.gd` is on the production list. Its Pages project
   `barrels-games` builds `main` and has the domain attached; the staging project is
-  `barrels-games-staging`. Visitors still get the homepage until the live rule admits the
-  host. Until HR and Ops have their production domains, do not use `--apply` for this: it
-  would admit `hr` and `ops` too, and they would answer an error instead of the homepage.
-  Add only `"games.barrels.gd"` to the live rule's host list in the dashboard.
+  `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.
+  Only this host was added by hand: until HR and Ops have their production domains, do not
+  use `--apply`, which would admit `hr` and `ops` too and show their visitors an error
+  instead of the homepage.
 - **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
   `cloudflare-hosts.json`. Follow the full production go-live checklist in the
   [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).

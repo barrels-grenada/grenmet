@@ -59,8 +59,7 @@ vi.mock("@/lib/handoff", () => ({
 }));
 const agreeDestinationForSession = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/account-links", () => ({
-  accountPageHref: (path: string) => path,
-  accountPageUrlFor: (account: string, path: string) =>
+  accountPageUrlFor: (account: string | null, path: string) =>
     `${path}?for=${account}`,
 }));
 vi.mock("@/lib/terms-api", () => ({ agreeDestinationForSession }));
@@ -359,6 +358,18 @@ describe("/continue", () => {
         .getByRole("link", { name: "Open account security" })
         .getAttribute("href")
     ).toBe("/security?for=ann");
+  });
+
+  it("goes through the sign-in also when the auth service can't say who it is", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue(new Error("down"));
+    startHandoff.mockResolvedValue({ kind: "mfa-enrol" });
+    render(await page({ app: "gaa-admin", state: STATE }));
+    expect(
+      screen
+        .getByRole("link", { name: "Open account security" })
+        .getAttribute("href")
+    ).toBe("/security?for=null");
   });
 
   it("explains a missing grant and a broken link", async () => {

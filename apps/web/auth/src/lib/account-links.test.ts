@@ -100,6 +100,13 @@ describe("accountPageUrlFor", () => {
     );
   });
 
+  it("goes through the sign-in also when it is not known who is signed in", () => {
+    envValues.ACCOUNT_APP_URL = "https://account.barrels.gd";
+    expect(accountPageUrlFor(null, "/delete-account")).toBe(
+      "https://account.barrels.gd/auth/start?returnTo=%2Fdelete-account"
+    );
+  });
+
   it("gives nothing without a known account host", () => {
     expect(accountPageUrlFor("ann", "/")).toBeNull();
   });

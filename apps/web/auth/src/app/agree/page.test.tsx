@@ -24,7 +24,7 @@ vi.mock("@/lib/signed-in-person", () => ({
 const accountPageUrl = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/account-links", () => ({
   accountPageUrl,
-  accountPageUrlFor: (account: string, path: string) => {
+  accountPageUrlFor: (account: string | null, path: string) => {
     const url = accountPageUrl(path);
     return url && `${url}?for=${account}`;
   },
@@ -119,9 +119,19 @@ describe("/agree", () => {
     readSessionCookie.mockResolvedValue("session");
     agreeDestinationForSession.mockResolvedValue("/agree");
     signedInPerson.mockRejectedValue(new Error("down"));
+    accountPageUrl.mockImplementation(
+      (path: string) => `https://account.barrels.gd${path}`
+    );
     const { container } = render(
       await AgreePage({ searchParams: Promise.resolve({}) })
     );
     expect(container.querySelector('input[name="account"]')).toHaveValue("");
+    // Never the page itself: the account app can still be open for somebody else.
+    expect(
+      screen.getByRole("link", { name: "delete your account" })
+    ).toHaveAttribute(
+      "href",
+      "https://account.barrels.gd/delete-account?for=null"
+    );
   });
 });

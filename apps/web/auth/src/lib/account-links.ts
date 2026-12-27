@@ -74,16 +74,17 @@ export function accountPageUrl(
 /**
  * The same page for the account that is signed in here. It goes through the account
  * app's own sign-in: that app keeps its own session, which can be of another person.
+ * Also when `account` is not known (null): the sign-in then finds out who it is.
  */
 export function accountPageUrlFor(
-  account: string,
+  account: string | null,
   path: AccountPagePath
 ): string | null {
   const page = accountPageUrl(path);
   if (!page) return null;
   const start = new URL("/auth/start", page);
   start.searchParams.set("returnTo", path);
-  start.searchParams.set("account", account);
+  if (account) start.searchParams.set("account", account);
   return start.toString();
 }
 

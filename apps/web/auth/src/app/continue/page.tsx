@@ -10,7 +10,7 @@ import {
   FRONT_DOOR_APPS,
   frontDoorKey,
 } from "@/components/front-door-apps";
-import { accountPageHref, accountPageUrlFor } from "@/lib/account-links";
+import { accountPageUrlFor } from "@/lib/account-links";
 import type { HandoffRequest, HandoffResult } from "@/lib/handoff";
 import {
   continuePath,
@@ -187,9 +187,7 @@ function ContinueAsScreen({
 }
 
 function MfaEnrolScreen({ account }: { account: string | null }) {
-  const securityHref =
-    (account && accountPageUrlFor(account, "/security")) ||
-    accountPageHref("/security");
+  const securityHref = accountPageUrlFor(account, "/security") ?? "/";
   return (
     <AuthShell>
       <AuthHeading title="Set up two-step verification">

@@ -6,7 +6,7 @@ import type {
 import type { Metadata } from "next";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { PayStepUpForm, StepUpNotice } from "@/components/pay-step-up-form";
+import { PayStepUpForm } from "@/components/pay-step-up-form";
 import {
   PayrollList,
   PayrollNav,
@@ -85,7 +85,6 @@ export default async function PayRatesPage({
       >
         <PayrollNav orgSlug={organisation.slug} />
       </MyScreenHeader>
-      <StepUpNotice notice={notice} />
       {[basicPay, rates].some(
         (read) => !read.ok && read.reason === "step-up"
       ) ? (

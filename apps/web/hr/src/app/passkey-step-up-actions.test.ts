@@ -80,7 +80,7 @@ describe("startPasskeyStepUpAction", () => {
     const to = await redirectOf(() =>
       startPasskeyStepUpAction("gms", "rates", from("somebody-else"))
     );
-    expect(to).toBe("/gms/payroll/rates?step_up=other-account");
+    expect(to).toBe("/auth/not-done?back=%2Fgms%2Fpayroll%2Frates");
     expect(api.createPasskeyStepUpRequest).not.toHaveBeenCalled();
     expect(jar.set).not.toHaveBeenCalled();
   });

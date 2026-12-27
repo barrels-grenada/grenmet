@@ -7,8 +7,8 @@ import { PageAccountProvider } from "@/components/account-form";
 const PAGE_CLASS = "mx-auto flex w-full max-w-3xl flex-col gap-8";
 
 interface PageProps {
-  /** The person this page was read for. A page with forms must say it: they name them. */
-  account?: string;
+  /** The person this page was read for, from its own session; null for a loading screen. */
+  account: string | null;
   children: ReactNode;
 }
 

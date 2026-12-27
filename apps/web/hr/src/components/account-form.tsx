@@ -1,28 +1,32 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 import { isPageRefusal, PAGE_ACCOUNT_FIELD } from "@/lib/page-account";
 
 /** The account that opened this tab, and whether another one was shown since. */
 let openedFor: string | null = null;
 let changed = false;
 
-/** Whether the tab has only shown pages of `account`; a reload starts again. */
-function onlyOf(account: string): boolean {
+/**
+ * Whether the tab has only shown pages and layouts of `account`; a reload starts again.
+ * `layout` is given so that this is asked again when only the layout changes.
+ */
+function onlyOf(account: string, layout: string | null): boolean {
   // The server renders for everybody.
   if (typeof window === "undefined") {
     return true;
   }
   openedFor ??= account;
-  changed ||= account !== openedFor;
+  changed ||= account !== openedFor || (layout ?? account) !== openedFor;
   return !changed;
 }
 
+/** The person the layout was read for; null outside of one. */
 const LayoutAccount = createContext<string | null>(null);
 const PageAccount = createContext<string | null>(null);
 
-/** Around every page: `account` is the person the layout was read for. */
+/** Around every page of the organisation: `account` is the person the layout was read for. */
 export function LayoutAccountProvider({
   account,
   children,
@@ -30,29 +34,59 @@ export function LayoutAccountProvider({
   account: string;
   children: ReactNode;
 }) {
-  return (
-    <LayoutAccount value={onlyOf(account) ? account : null}>
-      {children}
-    </LayoutAccount>
-  );
+  // Counts as shown, so that a page of the first person does not name them again.
+  onlyOf(account, account);
+  return <LayoutAccount value={account}>{children}</LayoutAccount>;
 }
 
 /**
- * Around the forms of a page: `account` is the person the page was read for. After a
- * link Next keeps the layout and reads only the page. The forms name a person only when
- * the tab has shown nobody else, in the layout or in a page; otherwise every action
- * refuses until the page is loaded again.
+ * Around every page: `account` is the person the page was read for, or null for one
+ * that shows nobody's data. After a link Next keeps the layout and reads only the page.
+ * The forms name a person only when the tab has shown nobody else, in the layout or in
+ * a page; otherwise every action refuses until the page is loaded again. A page of
+ * another person than the tab is not shown at all, unless it was open already: what was
+ * typed there stays.
  */
 export function PageAccountProvider({
   account,
   children,
 }: {
-  account: string | undefined;
+  account: string | null;
   children: ReactNode;
 }) {
   const layout = useContext(LayoutAccount);
-  const same = account !== undefined && onlyOf(account) && layout === account;
-  return <PageAccount value={same ? account : null}>{children}</PageAccount>;
+  const alone = account === null || onlyOf(account, layout);
+  const [openedAlone] = useState(alone);
+  const differs = account !== null && layout !== null && layout !== account;
+  if (!openedAlone || differs) {
+    return <OtherPerson />;
+  }
+  return (
+    <PageAccount value={alone && layout === account ? account : null}>
+      {children}
+    </PageAccount>
+  );
+}
+
+/** In place of a page that was read for another person than the one who opened the tab. */
+function OtherPerson() {
+  return (
+    <div className="flex max-w-xl flex-col gap-4 text-sm" role="alert">
+      <p className="text-base font-medium">Somebody else is signed in now</p>
+      <p>
+        This tab was opened by another person, so this page is not shown. Load
+        it again and check the name at the top. Not you? Sign out and sign in as
+        yourself.
+      </p>
+      <button
+        className="hover:bg-muted min-h-11 w-fit rounded-md border px-3 py-1.5"
+        onClick={() => window.location.reload()}
+        type="button"
+      >
+        Load the page again
+      </button>
+    </div>
+  );
 }
 
 /**

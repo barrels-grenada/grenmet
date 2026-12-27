@@ -13,7 +13,7 @@ import {
 } from "@/lib/hr-passkey-step-up";
 import type { PasskeyStepUpOutcome } from "@/lib/hr-passkey-step-up-shared";
 import { isOrganisationSlug, isStepUpSection } from "@/lib/hr-step-up";
-import { requirePageSession } from "@/lib/page-session";
+import { notDonePath, requirePageSession } from "@/lib/page-session";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 
@@ -26,7 +26,8 @@ const SERVER_ERROR = 500;
  * its id in a cookie only the server reads, and sends the person to the auth page
  * with the id in the #fragment (never sent to a server). The return address is
  * built from a checked slug and a fixed section; a refusal comes back as
- * `?step_up=passkey-unavailable`. The read is never repeated here.
+ * `?step_up=passkey-unavailable`, and a form of another person goes to
+ * `/auth/not-done`. The read is never repeated here.
  */
 export async function startPasskeyStepUpAction(
   orgSlug: string,
@@ -39,7 +40,7 @@ export async function startPasskeyStepUpAction(
   const back = `/${orgSlug}/payroll/${section}`;
   const { refusal, session } = await requirePageSession(back, data);
   if (refusal) {
-    redirect(`${back}?step_up=other-account` as Route);
+    redirect(notDonePath(back));
   }
   let target: string | null = null;
   let problem = "failed";

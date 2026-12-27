@@ -1,5 +1,6 @@
 import { hrGetPayrollExportSettings } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { ownPage } from "@/components/account-changed/own-page";
 import { ExportSettingsView } from "@/components/hr/payroll/export/export-settings-view";
 import { loadPayroll } from "@/components/hr/payroll/load-payroll";
 import { resolvePayrollScope } from "@/components/hr/payroll/payroll-scope";
@@ -40,7 +41,7 @@ export default async function ExportSettingsPage({ searchParams }: PageProps) {
       query: { organisation_id },
     }).unwrap()
   );
-  return (
+  return ownPage(
     <div className="space-y-6">
       <PayrollSectionLinks />
       <PageHeader

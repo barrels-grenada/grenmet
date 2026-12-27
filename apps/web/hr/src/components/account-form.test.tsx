@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageAccountRefusal } from "@/lib/page-account";
 
 const OTHER_RE = /Ben Example is signed in now/u;
+const ANOTHER_RE = /Somebody else is signed in now/u;
+const LOAD_RE = /Load the page again/u;
 const RELOAD_RE = /reload the page/u;
 const OWN_ACCOUNT_RE = / account=\{(?:gate\.account|session\.userId)\}/u;
 const FORM_RE = /<form\b(?:=>|[^>])*>/gu;
@@ -45,7 +47,7 @@ function Note({ answer }: { answer: (data: FormData) => State }) {
 
 /** A page read for `account`, in a layout read for the same person or for `layout`. */
 function page(
-  account: string | undefined,
+  account: string | null,
   answer: (data: FormData) => State,
   layout = account ?? "ana"
 ) {
@@ -83,38 +85,48 @@ describe("AccountForm", () => {
   const named = (answer: { mock: { calls: [FormData][] } }) =>
     answer.mock.calls.map(([data]) => data.get("page_account"));
 
+  it("keeps an open page but names nobody once both were read for another person", async () => {
+    const answer = vi.fn((_data: FormData) => IDLE);
+    const { rerender } = render(page("ana", answer));
+    await send("one");
+    rerender(page("ben", answer));
+    await send("two");
+    // The first person is back, on a page and in a layout of their own.
+    rerender(page("ana", answer));
+    await send("three");
+    expect(named(answer)).toEqual(["ana", "", ""]);
+  });
+
   it.each([
-    ["the page", page.bind(null, "ben"), "ana"],
-    ["the layout", page.bind(null, "ana"), "ben"],
-    ["both", page.bind(null, "ben"), "ben"],
+    ["the page", "ben", "ana"],
+    ["the layout", "ana", "ben"],
   ])(
-    "names nobody once %s was read for another person, until a reload",
-    async (_what, other, layout) => {
-      const answer = vi.fn((_data: FormData) => IDLE);
-      const { rerender } = render(page("ana", answer));
-      await send("one");
-      rerender(other(answer, layout));
-      await send("two");
-      // The first person is back, on a page and in a layout of their own.
-      rerender(page("ana", answer));
-      await send("three");
-      expect(named(answer)).toEqual(["ana", "", ""]);
+    "shows nothing of a page when only %s was read for another person",
+    (_what, account, layout) => {
+      const { rerender } = render(page("ana", () => IDLE));
+      rerender(page(account, () => IDLE, layout));
+      expect(screen.queryByLabelText("Text")).toBeNull();
+      expect(screen.getByRole("alert")).toHaveTextContent(ANOTHER_RE);
+      expect(screen.getByRole("button", { name: LOAD_RE })).toBeVisible();
+      // Also when the first person is back on both, until the page is loaded again.
+      rerender(page("ana", () => IDLE));
+      expect(document.querySelector('input[name="page_account"]')).toHaveValue(
+        ""
+      );
     }
   );
 
-  it("keeps to it on the next page that is opened", async () => {
-    const answer = vi.fn((_data: FormData) => IDLE);
-    const { unmount } = render(page("ana", answer));
-    unmount();
-    render(page("ben", answer, "ana")).unmount();
-    render(page("ana", answer));
-    await send("one");
-    expect(named(answer)).toEqual([""]);
+  it("shows no page that is opened after another person was shown, until a reload", () => {
+    render(page("ana", () => IDLE)).unmount();
+    render(page("ben", () => IDLE, "ana")).unmount();
+    render(page("ana", () => IDLE));
+    expect(screen.queryByLabelText("Text")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(ANOTHER_RE);
   });
 
   it("names nobody on a page that does not say whom it was read for", async () => {
     const answer = vi.fn((_data: FormData) => IDLE);
-    render(page(undefined, answer));
+    render(page(null, answer));
     await send("one");
     expect(named(answer)).toEqual([""]);
   });
@@ -178,7 +190,7 @@ describe("forms with a server action", () => {
   });
 });
 
-describe("pages with a form", () => {
+describe("pages", () => {
   const src = path.resolve(import.meta.dirname, "..");
   const IMPORT_RE = /(?:from|import)\s*\(?\s*"([^"]+)"/gu;
   const BODY_RE = /<(?:Wide)?OrganisationPage\b[^>]*>/gu;
@@ -205,16 +217,19 @@ describe("pages with a form", () => {
     });
   }
 
-  const pages = readdirSync(path.join(src, "app"), {
+  const BODY = "OrganisationPage account=";
+  const all = readdirSync(path.join(src, "app"), {
     recursive: true,
     encoding: "utf8",
   })
     .filter((file) => path.basename(file) === "page.tsx")
-    .map((file) => path.join(src, "app", file))
-    .filter((file) => drawsForm(file));
+    .map((file) => path.join(src, "app", file));
+  const pages = all.filter((file) => readFileSync(file, "utf8").includes(BODY));
+  const others = all.filter((file) => !pages.includes(file));
 
-  it("are found", () => {
-    expect(pages.length).toBeGreaterThan(30);
+  it("are found, and every one that draws a form is among them", () => {
+    expect(pages.length).toBeGreaterThan(50);
+    expect(others.filter((file) => drawsForm(file))).toEqual([]);
   });
 
   it.each(pages.map((file) => path.relative(src, file)))(

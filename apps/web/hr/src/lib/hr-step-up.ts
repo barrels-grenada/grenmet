@@ -19,7 +19,6 @@ export type StepUpResult =
   | "locked"
   | "sign-in-again"
   | "passkey-unavailable"
-  | "other-account"
   | "failed";
 
 /** The payroll screens that read amounts and so can ask for a step-up. */
@@ -43,8 +42,6 @@ export const STEP_UP_MESSAGES: Record<
     "Your sign-in has not passed two-step verification. Set it up in your Barrels account security, sign out of Barrels HR and sign in again.",
   "passkey-unavailable":
     "A passkey step-up is not available for this account. Use your authenticator code, or add a passkey in your Barrels account security.",
-  "other-account":
-    "Nothing was confirmed: somebody else opened this page, or it is out of date. Reload the page, check the name at the top, then confirm it is you.",
   failed: "The code could not be checked. Try again.",
 };
 

@@ -5,17 +5,6 @@ import { PasskeyStepUpButton } from "@/components/passkey-step-up-button";
 import type { StepUpResult, StepUpSection } from "@/lib/hr-step-up";
 import { STEP_UP_MESSAGES } from "@/lib/hr-step-up";
 
-/** The answer to a confirmation from a page that is not up to date, wherever it lands. */
-export function StepUpNotice({
-  notice,
-}: {
-  notice: Exclude<StepUpResult, "verified"> | null;
-}) {
-  return notice === "other-account" ? (
-    <p role="alert">Problem: {STEP_UP_MESSAGES[notice]}</p>
-  ) : null;
-}
-
 /**
  * Asked when a payroll read was refused with `step_up_required` (#3934): the
  * whole organisation's pay needs a fresh authenticator code. A plain form that
@@ -71,9 +60,7 @@ export function PayStepUpForm({
         action={startPasskeyStepUpAction.bind(null, orgSlug, section)}
         returnPath={`/${orgSlug}/payroll/${section}`}
       />
-      {notice && notice !== "other-account" ? (
-        <p role="alert">Problem: {STEP_UP_MESSAGES[notice]}</p>
-      ) : null}
+      {notice ? <p role="alert">Problem: {STEP_UP_MESSAGES[notice]}</p> : null}
     </section>
   );
 }

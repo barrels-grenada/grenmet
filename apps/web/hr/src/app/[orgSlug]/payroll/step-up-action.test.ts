@@ -77,7 +77,7 @@ describe("confirmPayStepUpAction", () => {
       const data = form("123456");
       data.set("page_account", account);
       expect(await destination("gaa", "rates", data)).toBe(
-        "/gaa/payroll/rates?step_up=other-account"
+        "/auth/not-done?back=%2Fgaa%2Fpayroll%2Frates"
       );
       expect(confirmStepUp).not.toHaveBeenCalled();
     }

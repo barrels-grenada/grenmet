@@ -5,6 +5,7 @@ import type {
   RosterRuleWarningsErrorPublic,
 } from "@barrelsgd/api-client";
 import {
+  hrGetAttendanceWeekPdf,
   useHrGetAttendanceWeek,
   useHrProposeAttendanceCorrection,
   useHrSaveAttendance,
@@ -15,6 +16,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { downloadBlob } from "@/components/document/pdf-preview";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";
 import { ruleWarningsFrom } from "../roster/rule-codes";
@@ -40,6 +42,44 @@ export function localDateTime(value: string): string {
 
 function errorDetail(error: unknown): string {
   return hrApiErrorMessage(error);
+}
+
+/** Asked for through the client, so that the request names the account of the page. */
+function WeekPdf({ day }: { day: string }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const pdf = await hrGetAttendanceWeekPdf({ query: { day } }).unwrap();
+      downloadBlob(pdf, `weekly-time-sheet-${day}.pdf`);
+    } catch (error) {
+      setProblem(errorDetail(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button
+        disabled={busy}
+        onClick={download}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
+        Download weekly time sheet (PDF)
+      </Button>
+      {problem && (
+        <p className="text-destructive text-sm" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function AttendanceShift({
@@ -372,14 +412,7 @@ export function AttendanceTimesheet() {
       )}
       {week.data && (
         <>
-          <a
-            className="text-primary text-sm underline"
-            href={`/api/v1/hr/attendance/week/pdf?day=${encodeURIComponent(day)}`}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            View weekly time sheet (PDF)
-          </a>
+          <WeekPdf day={day} />
           <p className="text-sm">
             Sunday {week.data.period_start} to Saturday {week.data.period_end} ·
             Supervisor-approved work: {week.data.approved_hours} h · All

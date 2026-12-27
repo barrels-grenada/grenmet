@@ -10,6 +10,11 @@ import { requireSession } from "@/lib/session";
 /** Next's own header on an action that its client code sends. */
 const ACTION_HEADER = "next-action";
 
+/** The page that says a form was not sent by the person signed in now. */
+export function notDonePath(back: string): Route {
+  return `/auth/not-done?${new URLSearchParams({ back })}` as Route;
+}
+
 /**
  * The session for a change, and why the change may not go on: the form names the
  * account of its page (`AccountForm`), and nothing is done for anybody else. Every
@@ -26,9 +31,7 @@ export async function requirePageSession(
   const session = await requireSession(returnTo);
   const refusal = pageAccountRefusal(data, session);
   if (refusal && !(await headers()).has(ACTION_HEADER)) {
-    redirect(
-      `/auth/not-done?${new URLSearchParams({ back: returnTo })}` as Route
-    );
+    redirect(notDonePath(returnTo));
   }
   return { refusal, session };
 }

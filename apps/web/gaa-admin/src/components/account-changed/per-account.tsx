@@ -1,12 +1,15 @@
 "use client";
 
 import { authGetStaffMe } from "@barrelsgd/api-client";
+import type { SessionUserPublic } from "@barrelsgd/auth";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { nameAccountOfTab } from "@/lib/api";
+
+type Person = Pick<SessionUserPublic, "email" | "full_name" | "id">;
 
 /** The account that opened this tab; a reload starts again. */
 let openedFor: string | null = null;
@@ -57,6 +60,9 @@ function useAskAfterLink() {
   }, [id, path, refresh]);
 }
 
+/** Whether `id` is another person than the one who opened the tab. */
+const isAnother = (id: string) => openedFor !== null && openedFor !== id;
+
 /** Whether a refresh brought another person's page into this tab. */
 function useChangedHands(): boolean {
   const { id } = useSessionUser();
@@ -77,12 +83,26 @@ function useChangedHands(): boolean {
  */
 export function PerAccount({ children }: { children: ReactNode }) {
   useAskAfterLink();
-  return useChangedHands() ? <AskWho /> : children;
+  const user = useSessionUser();
+  return useChangedHands() ? <AskWho user={user} /> : children;
+}
+
+/**
+ * Around what a page read on the server for `user`. A link keeps the layout, so such a
+ * page can be of another person than the tab: then it is not shown at all.
+ */
+export function PageOf({
+  children,
+  user,
+}: {
+  children: ReactNode;
+  user: Person;
+}) {
+  return isAnother(user.id) ? <AskWho user={user} /> : children;
 }
 
 /** Takes the page's place, so it reads the account again itself when looked at. */
-function AskWho() {
-  const { email, full_name } = useSessionUser();
+function AskWho({ user: { email, full_name } }: { user: Person }) {
   const { refresh } = useRouter();
   const name = full_name || email;
   useEffect(() => {

@@ -8,6 +8,7 @@ import {
   saveUnionCoverage,
 } from "@/lib/hr-setup-union-coverage";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { isUuid } from "@/lib/page-query";
 import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -48,10 +49,10 @@ export async function saveCoverageAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const { refusal, session } = await requirePageSession(
-    `/${orgSlug}/setup/roster-rules`,
-    data
-  );
+  const list = `/${orgSlug}/setup/roster-rules`;
+  // The id comes from the browser: only a checked one goes into the way back.
+  const back = isUuid(departmentId) ? `${list}/${departmentId}/union` : list;
+  const { refusal, session } = await requirePageSession(back, data);
   if (refusal) {
     return { status: "error", message: refusal };
   }

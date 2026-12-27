@@ -148,20 +148,6 @@ describe("pay rates (/<orgSlug>/payroll/rates)", () => {
     expect(screen.getByText(WRONG_CODE)).toBeVisible();
   });
 
-  it.each(["step-up", "ok"])(
-    "says once that another person opened the page, reads: %s",
-    async (reads) => {
-      vi.mocked(loadPayRates).mockResolvedValue({
-        basicPay:
-          reads === "ok" ? ok({ data: [] }) : { ok: false, reason: "step-up" },
-        rates: ok({ data: [] }),
-        items: ok({ data: [], overtime_bands_available: false }),
-      });
-      render(await PayRatesPage(params("gaa", { step_up: "other-account" })));
-      expect(screen.getAllByText(PROBLEM)).toHaveLength(1);
-    }
-  );
-
   it("ignores a notice it does not know", async () => {
     vi.mocked(loadPayRates).mockResolvedValue({
       basicPay: { ok: false, reason: "step-up" },

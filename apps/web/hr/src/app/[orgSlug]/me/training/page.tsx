@@ -47,7 +47,7 @@ export default async function MyTrainingPage({
   ]);
   const me = load.ok ? load.value.data[0] : undefined;
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

@@ -5,6 +5,7 @@ import {
   hrListPayItems,
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { ownPage } from "@/components/account-changed/own-page";
 import { loadPayroll } from "@/components/hr/payroll/load-payroll";
 import { resolvePayrollScope } from "@/components/hr/payroll/payroll-scope";
 import {
@@ -56,7 +57,7 @@ export default async function PayRatesPage({ searchParams }: PageProps) {
       }).unwrap()
     ),
   ]);
-  return (
+  return ownPage(
     <div className="space-y-6">
       <PayrollSectionLinks />
       <PageHeader

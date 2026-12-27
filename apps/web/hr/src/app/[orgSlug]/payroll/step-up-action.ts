@@ -8,13 +8,14 @@ import {
   isStepUpSection,
   parseStepUpCode,
 } from "@/lib/hr-step-up";
-import { requirePageSession } from "@/lib/page-session";
+import { notDonePath, requirePageSession } from "@/lib/page-session";
 
 /**
  * Confirm the sign-in with an authenticator code, then go back to the payroll
  * screen that asked, which reads again (the read is never repeated here). The
  * return path is built from a checked slug and a fixed section, never taken
- * from the form. A refusal comes back as `?step_up=<outcome>`.
+ * from the form. A refused code comes back as `?step_up=<outcome>`; a form of another
+ * person goes to `/auth/not-done`, which reads no pay.
  */
 export async function confirmPayStepUpAction(
   orgSlug: string,
@@ -27,7 +28,7 @@ export async function confirmPayStepUpAction(
   const back = `/${orgSlug}/payroll/${section}`;
   const { refusal, session } = await requirePageSession(back, data);
   if (refusal) {
-    redirect(`${back}?step_up=other-account` as Route);
+    redirect(notDonePath(back));
   }
   const code = parseStepUpCode(data);
   const result = code

@@ -237,6 +237,7 @@ export default async function FinishInspectionPage({
   return (
     <ReportFrame
       load={(token) => loadInspection(token, org, id)}
+      one
       org={org}
       part="Inspections"
       path={path}

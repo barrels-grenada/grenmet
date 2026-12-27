@@ -233,6 +233,12 @@ it waits for text that is not saved yet.
    list. The order offers them "close it" or "send it back" with a reason, never to the
    person who did the work; FastAPI refuses that too.
 
+Inspections and work orders follow the room that is left beside the menu, not the
+screen (`@container`, `FIELDS` and `BESIDE` in `src/components/controls.ts`). A phone
+gets one column. A tablet upright gets the short fields of a form in pairs. A tablet
+sideways and a desktop also get each point beside its answer, and a work order beside
+its notes and photos.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

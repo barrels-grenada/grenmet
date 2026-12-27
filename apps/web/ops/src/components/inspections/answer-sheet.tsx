@@ -2,6 +2,7 @@
 
 import type { OpenFinding, Section } from "@barrelsgd/api-client";
 import { useEffect, useRef, useState } from "react";
+import { BESIDE } from "@/components/controls";
 import { PointForm } from "@/components/inspections/point-form";
 import { useWriter } from "@/components/writer";
 import type { Shown } from "@/lib/inspections/answer";
@@ -84,34 +85,38 @@ export function AnswerSheet({
               );
               return (
                 <li
-                  className="scroll-mt-20 space-y-3 py-5"
+                  className="@container scroll-mt-20 py-5"
                   id={`point-${criterion.key}`}
                   key={criterion.key}
                 >
-                  <h3 className="font-medium break-words">
-                    {criterion.label}
-                    {criterion.required === false ? " (optional)" : ""}
-                  </h3>
-                  {criterion.guidance ? (
-                    <p className="text-muted-foreground break-words whitespace-pre-wrap">
-                      {criterion.guidance}
-                    </p>
-                  ) : null}
-                  <Known findings={open} />
-                  <PointForm
-                    action={action}
-                    criterion={criterion}
-                    known={open}
-                    once={once[criterion.key] ?? ""}
-                    onSaved={(shown) =>
-                      setGiven((now) => ({ ...now, [criterion.key]: shown }))
-                    }
-                    own={answers[criterion.key]?.answered_by === me}
-                    photos={photos}
-                    place={place}
-                    saved={given[criterion.key]}
-                    skew={() => behind.current}
-                  />
+                  <div className={BESIDE}>
+                    <div className="space-y-3">
+                      <h3 className="font-medium break-words">
+                        {criterion.label}
+                        {criterion.required === false ? " (optional)" : ""}
+                      </h3>
+                      {criterion.guidance ? (
+                        <p className="text-muted-foreground break-words whitespace-pre-wrap">
+                          {criterion.guidance}
+                        </p>
+                      ) : null}
+                      <Known findings={open} />
+                    </div>
+                    <PointForm
+                      action={action}
+                      criterion={criterion}
+                      known={open}
+                      once={once[criterion.key] ?? ""}
+                      onSaved={(shown) =>
+                        setGiven((now) => ({ ...now, [criterion.key]: shown }))
+                      }
+                      own={answers[criterion.key]?.answered_by === me}
+                      photos={photos}
+                      place={place}
+                      saved={given[criterion.key]}
+                      skew={() => behind.current}
+                    />
+                  </div>{" "}
                 </li>
               );
             })}

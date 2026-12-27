@@ -154,6 +154,13 @@ describe("the inspections of today", () => {
     loads.loadToday.mockResolvedValue({ kind: "no-access" });
     await show(InspectionsPage({ params }));
     expect(screen.getByText(NO_ACCESS)).toBeVisible();
+    cleanup();
+    // One thing "is", more things "are".
+    loads.loadInspection.mockResolvedValue({ kind: "no-access" });
+    await show(InspectionPage({ params }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The inspection is not part of your role"
+    );
   });
 });
 

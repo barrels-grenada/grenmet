@@ -50,7 +50,7 @@ import {
   newPlanSchema,
   PLAN_STEPS,
 } from "@/lib/inspections/setup-inputs";
-import { DRAFT_NOTE } from "@/lib/inspections/starters";
+import { DRAFT_NOTE, STARTER_BODY } from "@/lib/inspections/starters";
 import { noticeFrom } from "@/lib/notice";
 
 const KEY = "00000000-0000-4000-8000-0000000000aa";
@@ -139,6 +139,34 @@ describe("making a checklist", () => {
     await expect(
       makeChecklist("tok", "gaa", { request: KEY, starter: "runway" })
     ).resolves.toEqual({ kind: "conflict", message: NAME_TAKEN });
+    expect(written()).toEqual([]);
+  });
+
+  it("says that it is made when it is sent again after a lost answer", async () => {
+    const { sections } = STARTER_BODY.runway;
+    const again = { request: KEY, starter: "runway" } as const;
+    const draft = { revision: 1, sections, version: 1 };
+    now = { ...checklist, draft, published: null, published_version: null };
+    await expect(makeChecklist("tok", "gaa", again)).resolves.toMatchObject({
+      kind: "ok",
+      to: `/gaa/inspections/checklists/${ID}`,
+    });
+    // Somebody worked on it since, or it holds something else.
+    now = { ...now, draft: { ...draft, revision: 2 } };
+    await expect(makeChecklist("tok", "gaa", again)).resolves.toMatchObject({
+      message: NAME_TAKEN,
+    });
+    now = { ...now, draft: { ...draft, sections: [part] } };
+    await expect(makeChecklist("tok", "gaa", again)).resolves.toMatchObject({
+      message: NAME_TAKEN,
+    });
+    const own = { ...again, name: "Runway round", starter: "own" } as const;
+    await expect(
+      makeChecklist("tok", "gaa", { ...own, label: "Lights", part: "One" })
+    ).resolves.toMatchObject({ kind: "ok" });
+    await expect(
+      makeChecklist("tok", "gaa", { ...own, label: "Signs", part: "One" })
+    ).resolves.toMatchObject({ message: NAME_TAKEN });
     expect(written()).toEqual([]);
   });
 
@@ -343,10 +371,15 @@ describe("a plan", () => {
 
   it("is made once, also when it is sent again", async () => {
     plans = [plan];
-    await expect(makePlan("tok", "gaa", input)).resolves.toEqual({
-      kind: "conflict",
-      message: NAME_TAKEN,
+    await expect(makePlan("tok", "gaa", input)).resolves.toMatchObject({
+      kind: "ok",
+      to: "/gaa/inspections/plans",
     });
+    const taken = { kind: "conflict", message: NAME_TAKEN };
+    plans = [{ ...plan, times: ["07:00"] }];
+    await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
+    plans = [{ ...plan, active: false }];
+    await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
     expect(written()).toEqual([]);
   });
 

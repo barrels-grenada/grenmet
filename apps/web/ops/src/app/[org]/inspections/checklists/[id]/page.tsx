@@ -305,6 +305,7 @@ export default async function ChecklistPage({
   return (
     <ReportFrame
       load={(token) => loadChecklist(token, org, id)}
+      one
       org={org}
       part="Inspections"
       path={`/${org}/inspections/checklists/${id}`}

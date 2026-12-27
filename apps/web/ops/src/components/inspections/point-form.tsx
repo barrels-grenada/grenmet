@@ -239,19 +239,27 @@ function NoteAndPhotos({
   children,
   drafting,
   filled,
+  isOpen,
   note,
   onNote,
+  onToggle,
 }: Readonly<{
   /** What the note must say, or null when it is free; and whether a photo lacks. */
   asked: { note: string | null; photo: boolean };
   children: ReactNode;
   drafting: boolean;
   filled: boolean;
+  /** Opened by the person: what happens to the answer must not fold it. */
+  isOpen: boolean;
   note: string;
   onNote: (note: string) => void;
+  onToggle: (isOpen: boolean) => void;
 }>) {
   return (
-    <details open={drafting || undefined}>
+    <details
+      onToggle={(event) => onToggle(event.currentTarget.open)}
+      open={drafting || isOpen}
+    >
       <summary className="inline-flex min-h-12 cursor-pointer items-center underline underline-offset-2">
         {filled && !drafting ? "Change the note or photos" : "Note and photos"}
       </summary>
@@ -349,6 +357,7 @@ export function PointForm({
   /** A photo did not go out: saving now would leave it behind. */
   const [unsent, setUnsent] = useState(false);
   const locked = sending || unsent;
+  const [notesOpen, setNotesOpen] = useState(false);
   /** Counts up to empty the photo field. */
   const [emptied, setEmptied] = useState(0);
   const send = useSameSend(() => Date.now() + skew());
@@ -389,6 +398,7 @@ export function PointForm({
     setNote(saved?.note ?? "");
     setPhotos(photosOf(own || answeredHere, saved));
     setUnsent(false);
+    setNotesOpen(false);
     setEmptied((times) => times + 1);
   }
 
@@ -401,6 +411,7 @@ export function PointForm({
     saved(data: FormData) {
       send.wentIn();
       setDraft(null);
+      setNotesOpen(false);
       setAnsweredHere(true);
       const form = answerSchema.safeParse(Object.fromEntries(data));
       if (form.success) onSaved(answerShown(criterion, form.data));
@@ -448,8 +459,10 @@ export function PointForm({
           asked={{ note: needed, photo: photo && photos.length === 0 }}
           drafting={drafting || unsent}
           filled={Boolean(note) || photos.length > 0}
+          isOpen={notesOpen}
           note={note}
           onNote={setNote}
+          onToggle={setNotesOpen}
         >
           <PhotoField
             about={criterion.label}

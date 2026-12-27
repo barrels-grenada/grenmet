@@ -239,57 +239,69 @@ function Order({ me, order, org, people }: Part & { people: People | null }) {
   const open = !isLocked(order.status);
   const ids = ["complete", ...order.checks.map((check) => check.id)];
   return (
-    <>
-      <header className="space-y-1">
-        <p className="text-muted-foreground">{order.number}</p>
-        <h1 className="text-2xl font-semibold break-words">{order.title}</h1>
-        <p className="break-words">{placeWords(order.place)}</p>
-        <OrderLine me={me.id} now={Date.now()} order={order} />
-        <p className="text-muted-foreground">
-          Reported {when(order.created_at)}
-          {order.requested_by_name ? ` by ${order.requested_by_name}` : ""}
-        </p>
-      </header>
-      {order.description ? (
-        <p className="break-words whitespace-pre-wrap">{order.description}</p>
-      ) : null}
-      {!isOver(order.status) &&
-      order.history.some(({ what }) => what === "finding_accepted") ? (
-        <p className="border-l-2 pl-3">
-          The fault behind this work was accepted as it is. Whoever has the work
-          decides whether it goes on.
-        </p>
-      ) : null}
-      <NextStep me={me} order={order} org={org} />
-      {me.assign && !isOver(order.status) ? (
-        <GiveForm me={me} order={order} org={org} people={people} />
-      ) : null}
-      <WorkSheet
-        action={workAt(org, order.id)}
-        checks={order.checks}
-        finishing={working}
-        may={{ complete: me.complete, tick: me.tick && working }}
-        once={Object.fromEntries(ids.map((id) => [id, randomUUID()]))}
-        opening={order.opening}
-        version={order.version}
-      />
-      {working && me.pause ? <Pause order={order} org={org} /> : null}
-      <section aria-labelledby="notes" className="space-y-3">
-        <h2 className="text-lg font-semibold" id="notes">
-          Notes and photos
-        </h2>
-        <Lines order={order} org={org} />
-        {open && me.photo ? (
-          <OrderPhotos
-            action={`${workAt(org, order.id)}/photo`}
-            address={`/api/photos/${encodeURIComponent(org)}`}
-            number={order.number}
+    // The work beside its notes where there is room, such as on a tablet sideways.
+    <div className="@container">
+      <div className="grid gap-x-10 gap-y-6 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-6">
+          <header className="space-y-1">
+            <p className="text-muted-foreground">{order.number}</p>
+            <h1 className="text-2xl font-semibold break-words">
+              {order.title}
+            </h1>
+            <p className="break-words">{placeWords(order.place)}</p>
+            <OrderLine me={me.id} now={Date.now()} order={order} />
+            <p className="text-muted-foreground">
+              Reported {when(order.created_at)}
+              {order.requested_by_name ? ` by ${order.requested_by_name}` : ""}
+            </p>
+          </header>
+          {order.description ? (
+            <p className="break-words whitespace-pre-wrap">
+              {order.description}
+            </p>
+          ) : null}
+          {!isOver(order.status) &&
+          order.history.some(({ what }) => what === "finding_accepted") ? (
+            <p className="border-l-2 pl-3">
+              The fault behind this work was accepted as it is. Whoever has the
+              work decides whether it goes on.
+            </p>
+          ) : null}
+          <NextStep me={me} order={order} org={org} />
+          {me.assign && !isOver(order.status) ? (
+            <GiveForm me={me} order={order} org={org} people={people} />
+          ) : null}
+          <WorkSheet
+            action={workAt(org, order.id)}
+            checks={order.checks}
+            finishing={working}
+            may={{ complete: me.complete, tick: me.tick && working }}
+            once={Object.fromEntries(ids.map((id) => [id, randomUUID()]))}
+            opening={order.opening}
+            version={order.version}
           />
-        ) : null}
-        {open && me.note ? <AddNote order={order} org={org} /> : null}
-      </section>
-      <History order={order} />
-    </>
+          {working && me.pause ? <Pause order={order} org={org} /> : null}
+        </div>
+        <div className="space-y-6">
+          {" "}
+          <section aria-labelledby="notes" className="space-y-3">
+            <h2 className="text-lg font-semibold" id="notes">
+              Notes and photos
+            </h2>
+            <Lines order={order} org={org} />
+            {open && me.photo ? (
+              <OrderPhotos
+                action={`${workAt(org, order.id)}/photo`}
+                address={`/api/photos/${encodeURIComponent(org)}`}
+                number={order.number}
+              />
+            ) : null}
+            {open && me.note ? <AddNote order={order} org={org} /> : null}
+          </section>
+          <History order={order} />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -304,6 +316,7 @@ export default async function WorkOrderPage({
   return (
     <ReportFrame
       load={(token) => loadOrder(token, org, id)}
+      one
       org={org}
       part="Work orders"
       path={`/${org}/work/${id}`}

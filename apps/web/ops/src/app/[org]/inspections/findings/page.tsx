@@ -200,7 +200,7 @@ function Row({
   const day = shortDay(finding.solve_before);
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 py-4">
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 flex-1 basis-80 space-y-1">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <strong>{SEVERITY_WORDS[finding.severity]}</strong>
           <span>{openFor(finding.raised_at, now)}</span>

@@ -5,6 +5,7 @@ import type {
   TemplatePublic,
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { FIELDS } from "@/components/controls";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import { loadPlans, PLAN_CONFLICT, plannedAs } from "@/lib/inspections/setup";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Plans of the rounds" };
 
-const FORM = "bg-card mt-3 space-y-4 rounded-md border p-4";
+const FORM = "@container bg-card mt-3 space-y-4 rounded-md border p-4";
 /** A browser without scripts gets one sentence for both reasons. */
 const NOT_MADE =
   "The plan was not made: there is one with this name already, or there are too many plans.";
@@ -50,25 +51,30 @@ function Minutes({
   );
 }
 
+function HowOften({ plan }: { plan: PlanPublic | undefined }) {
+  return (
+    <label className="block">
+      How often
+      <select
+        className={FIELD}
+        defaultValue={plan?.frequency ?? ""}
+        name="frequency"
+        required
+      >
+        {plan ? null : <option value="">Choose…</option>}
+        <option value="daily">Every day</option>
+        <option value="weekly">On days of the week</option>
+        <option value="monthly">On one day of the month</option>
+      </select>
+    </label>
+  );
+}
+
 function When({ plan }: { plan: PlanPublic | undefined }) {
   const times = plan?.times ?? [];
   const shown = Math.min(TIMES_MOST, Math.max(TIMES_SHOWN, times.length + 2));
   return (
     <>
-      <label className="block">
-        How often
-        <select
-          className={FIELD}
-          defaultValue={plan?.frequency ?? ""}
-          name="frequency"
-          required
-        >
-          {plan ? null : <option value="">Choose…</option>}
-          <option value="daily">Every day</option>
-          <option value="weekly">On days of the week</option>
-          <option value="monthly">On one day of the month</option>
-        </select>
-      </label>
       <fieldset>
         <legend>Days of the week (only for days of the week)</legend>
         <div className="flex flex-wrap gap-x-6">
@@ -174,45 +180,51 @@ function PlanFields({
 }) {
   return (
     <>
-      <label className="block">
-        Name{plan ? "" : " (optional)"}
-        <input
-          className={FIELD}
-          defaultValue={plan?.name}
-          maxLength={120}
-          name="name"
-          required={plan !== undefined}
-        />
-        {plan ? null : (
-          <span className="text-muted-foreground">
-            Left empty, it is the name of the checklist and the place.
-          </span>
-        )}
-      </label>
-      <label className="block">
-        Place (optional)
-        <input
-          className={FIELD}
-          defaultValue={plan?.location ?? ""}
-          list={PLACES}
-          maxLength={200}
-          name="location"
-        />
-      </label>
-      <WhoDoesIt people={people} plan={plan} />
+      <div className={FIELDS}>
+        {" "}
+        <label className="block">
+          Name{plan ? "" : " (optional)"}
+          <input
+            className={FIELD}
+            defaultValue={plan?.name}
+            maxLength={120}
+            name="name"
+            required={plan !== undefined}
+          />
+          {plan ? null : (
+            <span className="text-muted-foreground">
+              Left empty, it is the name of the checklist and the place.
+            </span>
+          )}
+        </label>
+        <label className="block">
+          Place (optional)
+          <input
+            className={FIELD}
+            defaultValue={plan?.location ?? ""}
+            list={PLACES}
+            maxLength={200}
+            name="location"
+          />
+        </label>
+        <WhoDoesIt people={people} plan={plan} />
+        <HowOften plan={plan} />
+      </div>{" "}
       <When plan={plan} />
-      <Minutes
-        label="Late when not started after this many minutes"
-        least={0}
-        name="grace_minutes"
-        value={plan?.grace_minutes ?? 60}
-      />
-      <Minutes
-        label="Missed when not started after this many minutes"
-        least={1}
-        name="close_minutes"
-        value={plan?.close_minutes ?? 240}
-      />
+      <div className={FIELDS}>
+        <Minutes
+          label="Late when not started after this many minutes"
+          least={0}
+          name="grace_minutes"
+          value={plan?.grace_minutes ?? 60}
+        />
+        <Minutes
+          label="Missed when not started after this many minutes"
+          least={1}
+          name="close_minutes"
+          value={plan?.close_minutes ?? 240}
+        />
+      </div>
     </>
   );
 }
@@ -279,9 +291,9 @@ function Plan({
         <Whose me={me} people={people} plan={plan} />
       </div>
       {may ? (
-        <>
+        <div className="flex flex-wrap gap-2">
           <Pause api={api} plan={plan} />
-          <details>
+          <details className="open:w-full">
             <summary className={`${LINK} cursor-pointer`}>
               Change <span className="sr-only">{plan.name}</span>
             </summary>
@@ -300,7 +312,7 @@ function Plan({
               </button>
             </KeptForm>
           </details>
-        </>
+        </div>
       ) : null}
     </li>
   );

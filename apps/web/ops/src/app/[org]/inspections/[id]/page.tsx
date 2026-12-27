@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { InspectionDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { BESIDE } from "@/components/controls";
 import { AnswerSheet } from "@/components/inspections/answer-sheet";
 import {
   CorrectedNote,
@@ -45,21 +46,25 @@ function Points({
           const answer = answers.get(criterion.key);
           return (
             <li
-              className="scroll-mt-20 space-y-2 py-4"
+              className="@container scroll-mt-20 py-4"
               id={`point-${criterion.key}`}
               key={criterion.key}
             >
-              <h3 className="font-medium break-words">{criterion.label}</h3>
-              {answer ? (
-                <Answered
-                  answer={answer}
-                  criterion={criterion}
-                  photos={photosAt(org)}
-                />
-              ) : (
-                <p className="text-muted-foreground">Not answered</p>
-              )}
-              <CorrectedNote shown={corrected.has(criterion.key)} />
+              <div className={BESIDE}>
+                <h3 className="font-medium break-words">{criterion.label}</h3>
+                <div className="space-y-2">
+                  {answer ? (
+                    <Answered
+                      answer={answer}
+                      criterion={criterion}
+                      photos={photosAt(org)}
+                    />
+                  ) : (
+                    <p className="text-muted-foreground">Not answered</p>
+                  )}
+                  <CorrectedNote shown={corrected.has(criterion.key)} />
+                </div>
+              </div>
             </li>
           );
         })}
@@ -168,6 +173,7 @@ export default async function InspectionPage({
   return (
     <ReportFrame
       load={(token) => loadInspection(token, org, id)}
+      one
       org={org}
       part="Inspections"
       path={path}

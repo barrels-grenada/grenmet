@@ -52,6 +52,7 @@ export function PointPage({
   return (
     <ReportFrame
       load={(token) => loadChecklist(token, org, id)}
+      one
       org={org}
       part="Inspections"
       path={`/${org}/inspections/checklists/${id}/points${key ? `/${key}` : ""}`}
@@ -74,7 +75,7 @@ export function PointPage({
             {may.write ? (
               <KeptForm
                 action={`/api/org${base}/point`}
-                className="space-y-4"
+                className="@container space-y-4"
                 once={randomUUID()}
               >
                 {found ? (

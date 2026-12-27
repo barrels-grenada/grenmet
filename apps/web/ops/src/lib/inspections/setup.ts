@@ -172,22 +172,54 @@ const sameName = (one: string, other: string) =>
 const checklistAt = (slug: string, id: string) =>
   `/${encodeURIComponent(slug)}/inspections/checklists/${encodeURIComponent(id)}`;
 
+/** The titles and points of a checklist, to compare two by. */
+const outlineOf = (
+  sections: readonly { criteria: readonly { label: string }[]; title: string }[]
+) =>
+  JSON.stringify(
+    sections.map(({ criteria, title }) => [
+      title,
+      criteria.map(({ label }) => label),
+    ])
+  );
+
+/** Whether a checklist is still as this form makes it: then it was sent again. */
+function isFresh({ draft, published }: TemplateDetail, input: NewChecklist) {
+  if (published || draft?.version !== 1 || draft.revision !== 1) return false;
+  // FastAPI makes this one, so what it holds is not known here.
+  if (input.starter === "airfield") return draft.sections.length > 1;
+  const sections =
+    input.starter === "own"
+      ? [{ criteria: [{ label: input.label }], title: input.part }]
+      : STARTER_BODY[input.starter].sections;
+  return outlineOf(draft.sections) === outlineOf(sections);
+}
+
 /**
- * FastAPI takes no key for a new checklist, so a second send is known by its name.
+ * FastAPI takes no key for a new checklist, so a second send is known by its name
+ * and by what it holds.
  */
 export function makeChecklist(
   token: string,
   slug: string,
   input: NewChecklist
 ) {
+  const made = (id: string): ActionResult => ({
+    kind: "ok",
+    message: INSPECTION_SUBJECT["checklist-new"],
+    to: checklistAt(slug, id),
+  });
   return write(token, slug, NAME_TAKEN, async (orgId) => {
     const name =
       input.starter === "own" ? input.name : STARTERS[input.starter].name;
     const { data } = await allChecklists(token, orgId);
-    if (data.some((checklist) => sameName(checklist.name, name))) {
-      return { kind: "conflict", message: NAME_TAKEN };
+    const other = data.find((checklist) => sameName(checklist.name, name));
+    if (other) {
+      return isFresh(await oneChecklist(token, orgId, other.id), input)
+        ? made(other.id)
+        : { kind: "conflict", message: NAME_TAKEN };
     }
-    const made = await orgRequest(
+    const { id } = await orgRequest(
       token,
       orgId,
       templateDetailSchema,
@@ -218,11 +250,7 @@ export function makeChecklist(
         return inspectionsCreateTemplate({ body, client }).unwrap();
       }
     );
-    return {
-      kind: "ok",
-      message: INSPECTION_SUBJECT["checklist-new"],
-      to: checklistAt(slug, made.id),
-    };
+    return made(id);
   });
 }
 
@@ -399,24 +427,29 @@ export function makePlan(token: string, slug: string, input: NewPlan) {
         .filter(Boolean)
         .join(", ")
         .slice(0, 120);
-    // FastAPI takes no key for a new plan, so a second send is known by its name.
-    if (plans.data.some((other) => sameName(other.name, name))) {
-      return { kind: "conflict", message: NAME_TAKEN };
-    }
     const body = { ...plan, name, template_id: input.template_id };
-    await orgRequest(token, orgId, planPublicSchema, (client) =>
-      inspectionsCreatePlan({ body, client }).unwrap()
-    );
-    return {
+    const done: ActionResult = {
       kind: "ok",
       message: INSPECTION_SUBJECT["plan-new"],
       to: plansAt(slug),
     };
+    // FastAPI takes no key for a new plan, so a second send is known by its name
+    // and by what it holds.
+    const other = plans.data.find((one) => sameName(one.name, name));
+    if (other) {
+      return other.active && isPlanned(other, body)
+        ? done
+        : { kind: "conflict", message: NAME_TAKEN };
+    }
+    await orgRequest(token, orgId, planPublicSchema, (client) =>
+      inspectionsCreatePlan({ body, client }).unwrap()
+    );
+    return done;
   });
 }
 
 /** Whether the plan holds all that is asked for; what is left out stays as it is. */
-function isPlanned(plan: PlanPublic, body: PlanChange["body"]): boolean {
+function isPlanned(plan: PlanPublic, body: object): boolean {
   return Object.entries(body).every(
     ([field, value]) =>
       value === undefined ||

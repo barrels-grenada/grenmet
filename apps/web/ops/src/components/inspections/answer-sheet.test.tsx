@@ -145,6 +145,25 @@ describe("answering a point", () => {
     expect(sent(1)).toMatchObject({ answer: "fail", photo_ids: PHOTO });
   });
 
+  it("keeps the note and photos open after a photo is sent without a fault", async () => {
+    const { lights } = draw();
+    const part = lights.getByText("Note and photos").closest("details");
+    fireEvent.click(lights.getByText("Note and photos"));
+    await waitFor(() => expect(part).toHaveAttribute("open"));
+    reply(201, { id: PHOTO });
+    const file = new File(["x"], "a.jpg", { type: "image/jpeg" });
+    fireEvent.change(lights.getByLabelText("Add a photo"), {
+      target: { files: [file] },
+    });
+    await lights.findByRole("img", { name: "Edge lights, photo 1" });
+    expect(part).toHaveAttribute("open");
+    // Saved: then it folds.
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    await screen.findByText(COUNT);
+    await waitFor(() => expect(part).not.toHaveAttribute("open"));
+  });
+
   it("says why a photo was refused, and keeps the rest", async () => {
     const { lights } = draw();
     fireEvent.click(lights.getByRole("button", { name: "Fault" }));

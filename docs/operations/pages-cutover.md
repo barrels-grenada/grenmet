@@ -10,7 +10,8 @@ Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are stat
 the Cloudflare dashboard and DNS steps below are the owner's.
 
 **State, 27 Dec 2026:** the three staging projects exist, build `staging`, and serve
-`docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access. The three
+`docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access. The gate covers
+those addresses; whether it also covers the projects' `pages.dev` addresses is not confirmed. The three
 production projects do not exist; `docs`, `signal` and `mbia.barrels.gd` are still served by
 the droplet. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
 `SKIP_DEPENDENCY_INSTALL`: without `NEXT_PUBLIC_TURNSTILE_SITE_KEY` their forms send no bot
@@ -37,7 +38,9 @@ because `CF_PAGES_BRANCH` is not `main`.
 | `barrels-signal-staging` | `signal.staging.barrels.gd` | `https://signal.staging.barrels.gd` | `staging` |
 | `barrels-mbia-staging` | `mbia.staging.barrels.gd` | `https://mbia.staging.barrels.gd` | `staging` |
 
-Other variables as in the build-variable table. Add a Cloudflare Access application for each
+Also set `NEXT_PUBLIC_ENVIRONMENT=staging`, the staging Sentry address
+(`SENTRY_DSN_STAGING`), `SENTRY_PROJECT=grenmet-staging` and the staging Turnstile key; no PostHog key.
+`NODE_VERSION` and `SKIP_DEPENDENCY_INSTALL` are as in production. Add a Cloudflare Access application for each
 staging host. The API CORS list already names the three staging origins
 (`infra/docker/staging.env`). The staging DNS records move from the droplet to the Pages target
 only after the `<project>.pages.dev` build is checked; the staging containers keep running
@@ -66,19 +69,21 @@ it from the branch, `CF_PAGES_BRANCH=main` is `https://api.barrels.gd`, every ot
 | Variable | docs | signal | mbia |
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | `https://docs.barrels.gd` | `https://signal.barrels.gd` | `https://mbia.barrels.gd` |
-| `NEXT_PUBLIC_SENTRY_DSN` | the app's DSN | the app's DSN | the app's DSN |
+| `NEXT_PUBLIC_SENTRY_DSN` | shared production address | the same | the same |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | `production` | `production` | `production` |
 | `NEXT_PUBLIC_ENVIRONMENT` | `production` | `production` | `production` |
 | `SKIP_DEPENDENCY_INSTALL` | `1` | `1` | `1` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | yes | yes | yes |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | no | yes (consent-gated analytics) | no |
 | `NEXT_PUBLIC_RELEASE` | optional | optional | optional |
-| `SENTRY_PROJECT` | the app's project | the app's project | the app's project |
-| `SENTRY_AUTH_TOKEN` (secret) | optional, source-map upload | optional | optional |
+| `SENTRY_PROJECT` | `grenmet-production` | `grenmet-production` | `grenmet-production` |
+| `SENTRY_AUTH_TOKEN` (secret, Production environment only) | optional, source-map upload | optional | optional |
 
 The values are public and already on the live sites: open `https://signal.barrels.gd/runtime-env.js`
 and copy the Sentry address, the Turnstile key and the PostHog key (all three sites use the same
-Sentry address and Turnstile key). Copy them before the switch.
+Sentry address and Turnstile key). Copy them before the switch. `NEXT_PUBLIC_POSTHOG_HOST` is
+empty there on 27 Dec 2026, which means PostHog's US host; set it only if the live value changes.
+Branch previews stay off: they would publish any branch at an open address.
 
 Details per site: `docs/deployment.md` ("Docs static export", "Signal static export",
 "MBIA static export").
@@ -105,17 +110,27 @@ What the switch itself changes:
 - **A merge to `main` publishes these sites by itself,** next to the deploy workflow and not
   after it. The deploy's automatic rollback does not touch them: roll a site back in its Pages
   project (Deployments, "Rollback to this deployment"). The deploy's smoke test still reads the
-  three home pages, so a broken Pages site fails a production deploy.
+  three home pages, so a broken Pages site fails a production deploy. With
+  `AUTO_ROLLBACK_ENABLED` on, that failure rolls the droplet back, which does not repair the
+  site: roll the Pages project back first, then run the deploy again.
 
-## Cutover, per site (one at a time, docs first)
+## Cutover, per site (one at a time)
+
+**Condition for Docs:** `apps/web/docs/public/_headers` on `main` has
+`Cross-Origin-Opener-Policy`. The live projects build `main`, so before the release that carries
+that line, the switch would drop a header visitors get today. Signal and MBIA have it already and
+can go first.
 
 1. Create the Pages project with the settings above and wait for its first build of `main`.
    Open the `<project>.pages.dev` build. Confirm: pages render, `/runtime-env.js` names
-   `https://api.barrels.gd` (Signal and MBIA only; the Docs export must not ship it), headers
-   (`curl -sI`). Forms work from the custom domain only (`*.pages.dev` is not on the API CORS list).
+   `https://api.barrels.gd` (Signal and MBIA only; the Docs export must not ship it), and
+   `curl -sI` shows every header of the site's `public/_headers`, `cross-origin-opener-policy`
+   included. Forms work from the custom domain only (`*.pages.dev` is not on the API CORS list).
 2. Write down the DNS record that serves the host now, or that there is none and the
-   `*.barrels.gd` wildcard serves it. Then, in this order: add the custom domain to the Pages
-   project, and point the host at Pages with a proxied `CNAME` to `<project>.pages.dev`. The
+   `*.barrels.gd` wildcard serves it. Keep that note private, because it shows the origin address.
+   Copy the exact `pages.dev` address from the project: the names are shared by all Cloudflare
+   customers, so it can differ from the project name. Then, in this order: add the custom domain to the Pages
+   project, and point the host at Pages with a proxied `CNAME` to that address. The
    dashboard does both in one step; the API adds only the domain. A `CNAME` made before the
    domain is on the project answers 522. The edge allowlist already admits the three hosts.
    Keep the Traefik host rule: the container is the way back.
@@ -150,11 +165,12 @@ What the switch itself changes:
 
 Put the DNS record back as step 2 wrote it down: delete the `CNAME` when the wildcard served the
 host before, otherwise restore the old record. Then remove the custom domain from the Pages
-project. The host is back on the droplet as soon as the record changes. While `rollback` is in
+project. Never delete a project while a record still points at it. The host is back on the droplet as soon as the record changes. While `rollback` is in
 `COMPOSE_PROFILES` the container still serves the site, with the content of the last deploy.
 Traefik cannot renew the certificate of a host whose DNS points at Pages, so do not count on this
 way back for more than one release: after the certificate expires the host answers 526 until
-Traefik has a new one.
+Traefik has a new one. Traefik looks for certificates to renew once a day and when it starts, so
+restarting the proxy container asks at once, with a short interruption for every site on the droplet.
 
 If the container was already stopped, add `rollback` back and
 redeploy (run the Deploy workflow, or on the host `docker compose --env-file <env>.env --env-file runtime/.env.local -f docker-compose.deploy.yml -p <project> --profile rollback up -d web-<app>`, the invocation at the top of the Compose file).

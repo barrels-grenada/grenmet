@@ -661,9 +661,8 @@ cutover, steps in [`operations/pages-cutover.md`](operations/pages-cutover.md));
 | Build output directory | `apps/web/docs/out` |
 | `NODE_VERSION` | `24` (required: the build scripts use `import.meta.main`, added in Node 24.2, and fail loudly on older Node) |
 | Production branch | `main` (docs.barrels.gd) |
-| Preview branch | `dev` (and other branches as previews) |
-| Watch paths | `apps/web/docs/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
-| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://docs.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `SENTRY_PROJECT` |
+| Branch previews | None |
+| Watch paths and build variables | One list for the three sites ([cutover guide](operations/pages-cutover.md#pages-projects)) |
 
 The API address is chosen at build time (`apps/web/docs/scripts/static-export.mjs`):
 `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`; every other build,
@@ -725,9 +724,8 @@ above. It is ready for Pages (ADR-0073 phase 1, #2658); the Pages projects (`bar
 | Build output directory | `apps/web/signal/out` |
 | `NODE_VERSION` | `24` (the build scripts use `import.meta.main`, Node 24.2 or later) |
 | Production branch | `main` (signal.barrels.gd) |
-| Preview branch | `dev` (and other branches as previews) |
-| Watch paths | `apps/web/signal/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
-| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://signal.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+| Branch previews | None |
+| Watch paths and build variables | One list for the three sites ([cutover guide](operations/pages-cutover.md#pages-projects)) |
 
 The API address is chosen at build time (`apps/web/signal/scripts/static-export.mjs`), the
 same rule as Docs: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`, every
@@ -763,8 +761,8 @@ Known gaps, accepted for the interim:
   `serve-out.mjs` sends only the report-only CSP from `_headers`. Pages sends all of them from
   `_headers`.
 
-**Cutover (owner steps)** are listed in the pull request for #2658: create the Pages
-project, set the variables above, point DNS, then disable the `web-signal` service.
+**Cutover:** follow the [cutover guide](operations/pages-cutover.md#cutover-per-site-one-at-a-time).
+The `web-signal` service stays on for at least one release after the address moves.
 
 ## MBIA static export (Cloudflare Pages)
 
@@ -782,9 +780,8 @@ container keeps serving the same `out/`. Full cutover steps and rollback:
 | Build output directory | `apps/web/mbia/out` |
 | `NODE_VERSION` | `24` |
 | Production branch | `main` (mbia.barrels.gd) |
-| Preview branch | `dev` (and other branches as previews) |
-| Watch paths | `apps/web/mbia/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
-| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://mbia.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+| Branch previews | None |
+| Watch paths and build variables | One list for the three sites ([cutover guide](operations/pages-cutover.md#pages-projects)) |
 
 The API address is chosen at build time (`apps/web/mbia/scripts/static-export.mjs`), the
 same rule as Docs and Signal: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`,

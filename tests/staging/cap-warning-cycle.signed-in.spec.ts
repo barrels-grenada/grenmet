@@ -102,9 +102,14 @@ function deskCall(
 ): Promise<Outcome & { exercise: boolean; state: string }> {
   return page.evaluate(
     async ({ method: verb, path: url, body: payload }) => {
+      const { account } =
+        document.querySelector<HTMLElement>("[data-account]")?.dataset ?? {};
       const response = await fetch(`/desk/api/v1${url}`, {
         method: verb,
-        headers: payload ? { "content-type": "application/json" } : {},
+        headers: {
+          ...(payload && { "content-type": "application/json" }),
+          ...(account && { "x-page-account": account }),
+        },
         body: payload ? JSON.stringify(payload) : undefined,
       });
       const json = (await response.json().catch(() => ({}))) as {

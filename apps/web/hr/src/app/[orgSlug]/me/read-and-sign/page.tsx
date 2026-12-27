@@ -1,6 +1,7 @@
 import type { MyReadSignPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata } from "next";
+import { AccountForm } from "@/components/account-form";
 import { ConfirmReadSign } from "@/components/confirm-read-sign";
 import { DownloadNotice } from "@/components/download-notice";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
@@ -11,6 +12,7 @@ import { formatRecordDate } from "@/lib/my-record-format";
 import type { QueryValue } from "@/lib/page-query";
 import { hrefWith, pickPage } from "@/lib/page-query";
 import { grenadaTime, grenadaToday } from "@/lib/read-sign-format";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 export const metadata: Metadata = {
   title: "Read and sign",
@@ -40,7 +42,7 @@ export default async function MyReadAndSignPage({
   const path = `/${organisation.slug}/me/read-and-sign`;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
@@ -121,14 +123,20 @@ function Document({
           </p>
         ) : null}
       </header>
-      {/* A plain link: the route is a download, and prefetching it would count as opening. */}
-      <a
-        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
-        href={`/${orgSlug}/me/read-and-sign/${item.version_id}/download`}
+      {/* A form that looks like a link: opening is recorded, so it names its person. */}
+      <AccountForm
+        action={`/${orgSlug}/me/read-and-sign/${item.version_id}/download`}
+        method="post"
+        state={SETUP_FORM_IDLE}
       >
-        Open the document
-        <span className="sr-only">: {item.title}</span>
-      </a>
+        <button
+          className="inline-flex min-h-11 cursor-pointer items-center text-left text-sm font-medium underline underline-offset-4"
+          type="submit"
+        >
+          Open the document
+          <span className="sr-only">: {item.title}</span>
+        </button>
+      </AccountForm>
       {item.confirmed_at ? (
         <p className="text-muted-foreground text-sm">
           Confirmed by {item.signer_name} on {grenadaTime(item.confirmed_at)}

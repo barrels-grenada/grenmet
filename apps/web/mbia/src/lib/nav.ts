@@ -98,7 +98,10 @@ export const NAV_GROUPS: NavGroup[] = [
     href: "/airports",
     links: [
       { label: "Maurice Bishop International", href: "/airports/mbia" },
-      { label: "Lauriston Airport (Carriacou)", href: "/airports/lauriston" },
+      {
+        label: "Herbert A. Blaize Airport (Carriacou)",
+        href: "/airports/herbert-a-blaize",
+      },
       { label: "Pearls Airport (Historic)", href: "/airports/pearls" },
     ],
   },
@@ -159,7 +162,7 @@ export const QUICK_TASKS: (NavLink & { description: string })[] = [
   {
     label: "Arrivals",
     href: "/flights?board=arrivals",
-    description: "Sample arrival board for MBIA and Lauriston",
+    description: "Sample arrival board for MBIA and Carriacou",
   },
   {
     label: "Departures",

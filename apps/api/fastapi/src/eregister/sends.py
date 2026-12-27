@@ -1092,6 +1092,27 @@ async def retire_for_switch_off(
     return retired
 
 
+async def _replaces_a_file(session: AsyncSession, superseded: list[UUID]) -> bool:
+    """Whether an observation that this one replaces had a WIS2 file.
+
+    Then the new file is a correction, whoever holds the hour and however often it was
+    tried: the network may have the earlier one. A refused hand-off has no ``key``,
+    because nothing was queued then.
+    """
+    if not superseded:
+        return False
+    found = await session.scalar(
+        select(ERegisterSend.id)
+        .where(
+            ERegisterSend.observation_id.in_(superseded),
+            ERegisterSend.target == TARGET_WIS2,
+            ERegisterSend.detail["key"].as_string().is_not(None),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def queue_wis2(
     *,
     session: AsyncSession,
@@ -1122,10 +1143,7 @@ async def queue_wis2(
         if item.row.get("supersedes_id")
         else []
     )
-    holder = await gate.hour_holder(
-        register, station_id=item.station_id, observed_at=item.observed_at
-    )
-    correction = holder is not None and holder in superseded
+    correction = await _replaces_a_file(session, superseded)
     claimed = await gate.claim_manual_hour(
         register,
         station_id=item.station_id,

@@ -3,9 +3,12 @@ import type { DeskError } from "@/lib/desk/errors";
 
 /** A refused or failed desk action, with every problem listed on its own line. */
 export function DeskErrorNotice({
+  action,
   children,
   error,
 }: {
+  /** Shown last: what to do now. */
+  action?: ReactNode;
   /** Shown first: where a run of several steps stopped. */
   children?: ReactNode;
   error: DeskError | null;
@@ -30,6 +33,7 @@ export function DeskErrorNotice({
           Sign in again
         </a>
       ) : null}
+      {action}
     </div>
   );
 }

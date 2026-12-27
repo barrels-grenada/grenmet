@@ -1,6 +1,7 @@
 import type { NhcContent } from "@barrelsgd/api-client";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { render } from "@/test/signed-in";
 import { NhcContentView, RecordTable } from "./nhc-content";
 
 vi.mock("./eregister-access", () => ({

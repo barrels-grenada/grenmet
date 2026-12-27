@@ -38,6 +38,7 @@ import { Link2, Trash2 } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { pageAccountReason } from "@/lib/page-account";
 import { rosterLabel } from "@/lib/people";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";
@@ -47,6 +48,8 @@ const DEVICE_ID = /^\S{1,32}$/u;
 const EXPECTED_STATUSES = [400, 403, 404, 409, 422];
 
 function addError(error: unknown): string {
+  const reason = pageAccountReason(error);
+  if (reason) return reason;
   const status = errorStatus(error);
   if (status === 403)
     return "You cannot link device IDs for this person. You need roster management in the department and permission to record attendance on their behalf.";
@@ -191,7 +194,8 @@ export function TerminalUsers({ departmentId }: { departmentId: string }) {
       const status = errorStatus(error);
       if (status !== 403 && status !== 404)
         reportError(error, "hr-terminal-remove-user");
-      let message = "The link was not removed. Try again.";
+      let message =
+        pageAccountReason(error) ?? "The link was not removed. Try again.";
       if (status === 404)
         message = "This link no longer exists. The list has been refreshed.";
       if (status === 403)

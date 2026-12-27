@@ -37,6 +37,7 @@ const START: UsernameFormState = {
 
 function form(username: string): FormData {
   const data = new FormData();
+  data.set("account", "11111111-1111-4111-8111-111111111111");
   data.set("username", username);
   return data;
 }
@@ -121,3 +122,20 @@ describe("saveUsernameAction", () => {
     );
   });
 });
+
+it.each([
+  ["22222222-2222-4222-8222-222222222222", "another account is signed in now"],
+  ["", "this page is out of date"],
+])(
+  "saveUsernameAction saves nothing for a page of %j",
+  async (account, why) => {
+    const data = form("kezia.m");
+    data.set("account", account);
+    expect(await saveUsernameAction(START, data)).toEqual({
+      fieldErrors: {},
+      formError: expect.stringContaining(`Nothing was changed: ${why}`),
+      values: { username: "kezia.m" },
+    });
+    expect(authApiFetch).not.toHaveBeenCalled();
+  }
+);

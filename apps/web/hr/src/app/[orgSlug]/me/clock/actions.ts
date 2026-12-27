@@ -5,7 +5,7 @@ import type { ClockResult } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { clockAtSite } from "@/lib/hr-clock";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 export interface ClockState {
   /** When the held key was kept after an unknown outcome (epoch ms); the key expires after KEY_HOLD_MS. */
@@ -36,15 +36,28 @@ export async function clockAction(
   _previous: ClockState,
   data: FormData
 ): Promise<ClockState> {
-  const session = await requireSession(`/${orgSlug}/me/clock`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/me/clock`,
+    data
+  );
+  const key = data.get("idempotency_key");
+  // Every answer carries the key to use next, so the form never falls back to a spent one.
+  const carried = typeof key === "string" ? key : undefined;
+  const held = Number(data.get("key_held_at"));
+  const heldAt = Number.isFinite(held) && held > 0 ? held : undefined;
+  if (refusal) {
+    return {
+      keyHeldAt: heldAt,
+      message: refusal,
+      nextKey: carried,
+      status: "error",
+    };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };
   }
   const code = data.get("code");
-  const key = data.get("idempotency_key");
-  // Every answer carries the key to use next, so the form never falls back to a spent one.
-  const carried = typeof key === "string" ? key : undefined;
   const token = typeof code === "string" ? code.trim() : "";
   if (token.length < 8 || token.length > 200) {
     return {
@@ -58,8 +71,6 @@ export async function clockAction(
   }
   // A key held after an unknown outcome expires, so a press much later (end of
   // shift) is a new punch and not a replay of the arrival.
-  const held = Number(data.get("key_held_at"));
-  const heldAt = Number.isFinite(held) && held > 0 ? held : undefined;
   const expired = heldAt !== undefined && Date.now() - heldAt > KEY_HOLD_MS;
   const useKey = expired ? newKey() : key;
   const outcome = await clockAtSite(session.accessToken, token, useKey);

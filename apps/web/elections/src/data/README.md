@@ -69,6 +69,16 @@ Source verification is still required. It deliberately excludes campaign edits.
 They prove the split preserved every value, including fields not currently shown
 on a page. Update a fingerprint only after reviewing an intentional data correction.
 
+### Collecting outside sources
+
+`python3 scripts/history/capture_sources.py --out ~/elections-sources` downloads
+the public pages and files used to cross-check the history, each with its
+address, time and SHA-256. They are other publishers' work, so the script refuses
+a folder inside any Git checkout. Official registers have their own importer,
+`scripts/history/import_peo_registers.py`. The Constituency-Level Elections
+Archive and its constituency boundaries (GRED) need a free account at
+electiondataarchive.org and are downloaded by hand.
+
 ## Separation of concerns
 
 - **Source records:** `source/` contains authoritative JSON and independent evidence.

@@ -39,7 +39,7 @@ function post(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  getSession.mockResolvedValue({ accessToken: "tok" });
+  getSession.mockResolvedValue({ accessToken: "tok", userId: "user-a" });
 });
 
 describe.each([
@@ -72,7 +72,11 @@ describe.each([
 
   it("returns a signed-out form to its incident through sign-in", async () => {
     getSession.mockResolvedValue(null);
-    const body = new URLSearchParams({ returnTo: "//elsewhere", text: "x" });
+    const body = new URLSearchParams({
+      writer: "user-a",
+      returnTo: "//elsewhere",
+      text: "x",
+    });
     const request = post(path, body, { origin: json.origin }, "inc_1");
     const response = await route(request, {
       params: Promise.resolve({ org: "gaa", id: "inc_1" }),
@@ -95,7 +99,7 @@ describe.each([
 describe("POST .../incidents/<id>/action", () => {
   it("rejects empty text with 422", async () => {
     const response = await action(
-      post("action", JSON.stringify({ text: " " }), json),
+      post("action", JSON.stringify({ writer: "user-a", text: " " }), json),
       { params }
     );
     expect(response.status).toBe(422);
@@ -108,7 +112,11 @@ describe("POST .../incidents/<id>/action", () => {
       message: "Action recorded.",
     });
     const response = await action(
-      post("action", JSON.stringify({ text: "Fire crew sent" }), json),
+      post(
+        "action",
+        JSON.stringify({ writer: "user-a", text: "Fire crew sent" }),
+        json
+      ),
       { params }
     );
     expect(response.status).toBe(201);
@@ -120,10 +128,14 @@ describe("POST .../incidents/<id>/action", () => {
   it("sends a plain form post back to the incident page with a fixed code", async () => {
     recordIncidentAction.mockResolvedValue({ kind: "ok", message: "x" });
     const response = await action(
-      post("action", new URLSearchParams({ text: "Fire crew sent" }), {
-        origin: "https://ops.barrels.gd",
-        "x-forwarded-proto": "https",
-      }),
+      post(
+        "action",
+        new URLSearchParams({ writer: "user-a", text: "Fire crew sent" }),
+        {
+          origin: "https://ops.barrels.gd",
+          "x-forwarded-proto": "https",
+        }
+      ),
       { params }
     );
     expect(response.status).toBe(303);
@@ -138,7 +150,11 @@ describe("POST .../incidents/<id>/action", () => {
 
   it("refuses an oversized body with 413", async () => {
     const response = await action(
-      post("action", JSON.stringify({ text: "y".repeat(70_000) }), json),
+      post(
+        "action",
+        JSON.stringify({ writer: "user-a", text: "y".repeat(70_000) }),
+        json
+      ),
       { params }
     );
     expect(response.status).toBe(413);
@@ -149,16 +165,23 @@ describe("POST .../incidents/<id>/action", () => {
 describe("POST .../incidents/<id>/close", () => {
   it("passes a checklist conflict on as 409", async () => {
     closeIncidentById.mockResolvedValue({ kind: "conflict", message: "no" });
-    const response = await close(post("close", JSON.stringify({}), json), {
-      params,
-    });
+    const response = await close(
+      post("close", JSON.stringify({ writer: "user-a" }), json),
+      {
+        params,
+      }
+    );
     expect(response.status).toBe(409);
   });
 
   it("passes a refusal on as 403", async () => {
     closeIncidentById.mockResolvedValue({ kind: "forbidden", message: "no" });
     expect(
-      (await close(post("close", JSON.stringify({}), json), { params })).status
+      (
+        await close(post("close", JSON.stringify({ writer: "user-a" }), json), {
+          params,
+        })
+      ).status
     ).toBe(403);
   });
 
@@ -168,7 +191,7 @@ describe("POST .../incidents/<id>/close", () => {
       message: "INC-1 is closed.",
     });
     const response = await close(
-      post("close", new URLSearchParams(), {
+      post("close", new URLSearchParams({ writer: "user-a" }), {
         origin: "https://ops.barrels.gd",
       }),
       { params }
@@ -181,7 +204,7 @@ describe("POST .../incidents/<id>/close", () => {
   it("shows a conflict on a plain form post as a conflict code", async () => {
     closeIncidentById.mockResolvedValue({ kind: "conflict", message: "no" });
     const response = await close(
-      post("close", new URLSearchParams(), {
+      post("close", new URLSearchParams({ writer: "user-a" }), {
         origin: "https://ops.barrels.gd",
       }),
       { params }

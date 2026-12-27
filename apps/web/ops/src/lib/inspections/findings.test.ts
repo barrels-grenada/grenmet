@@ -2,15 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const asked = vi.hoisted(() => vi.fn());
 const order = vi.hoisted(() => vi.fn());
+const check = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: ({ url }) => {
+    transport: ({ body, method, url }) => {
       const { pathname, searchParams } = new URL(url);
       if (pathname.endsWith("/work-order")) {
         return Promise.resolve(order(pathname));
+      }
+      if (pathname.includes("/findings/fnd_1")) {
+        return Promise.resolve(check(method, pathname, body));
       }
       if (pathname.endsWith("/findings")) {
         asked(Object.fromEntries(searchParams));
@@ -20,7 +24,10 @@ vi.mock("@/lib/api", async () => {
       return Promise.resolve(
         pathname.includes("workorders")
           ? Response.json({ detail: "Off" }, { status: 403 })
-          : Response.json({ can: ["inspections.findings.read"] })
+          : Response.json({
+              can: ["inspections.findings.read"],
+              user_id: "u-me",
+            })
       );
     },
   });
@@ -43,6 +50,9 @@ import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import {
   askForWork,
+  CLOSED_ALREADY,
+  checkFinding,
+  findingCheckSchema,
   findingOrderSchema,
   loadFindings,
   ORDER_CONFLICT,
@@ -64,7 +74,7 @@ describe("asking for the open findings", () => {
     ).resolves.toMatchObject({
       data: {
         count: 0,
-        may: { order: false },
+        may: { check: false, order: false },
         reads: { orders: false, persons: false },
       },
       kind: "ok",
@@ -111,5 +121,87 @@ describe("asking for the work order of a finding", () => {
     expect(inspectionFormPage("gaa", "inspections/findings/fnd_1/order")).toBe(
       "/gaa/inspections/findings"
     );
+  });
+});
+
+describe("saying what a check of a finding showed", () => {
+  const input = findingCheckSchema.parse({
+    note: " The light works ",
+    page: "2",
+    place: "none",
+  });
+  const REFUSED = "A solved finding cannot move to solved";
+  /** The write is refused; reading it again gives this. */
+  const refusedAt = (now: object) =>
+    check.mockImplementation((method = "GET") => {
+      if (method === "GET") return Response.json(now);
+      throw new OpsApiError(409, REFUSED);
+    });
+  const solve = () => checkFinding("solve", input)("tok", "gaa", "fnd_1");
+  const mine = {
+    closed_by: "u-me",
+    closing_note: "The light works",
+    status: "solved",
+  };
+
+  beforeEach(() => check.mockReset());
+
+  it.each([
+    ["solve", "solve"],
+    ["not-solved", "not-solved"],
+  ] as const)("sends %s with its note", async (step, address) => {
+    check.mockReturnValue(Response.json({}));
+    await expect(
+      checkFinding(step, input)("tok", "gaa", "fnd_1")
+    ).resolves.toMatchObject({
+      kind: "ok",
+      to: "/gaa/inspections/findings?page=2&place=none",
+    });
+    const [method, path, body] = check.mock.calls[0] ?? [];
+    expect([method, JSON.parse(String(body))]).toEqual([
+      "POST",
+      { note: "The light works" },
+    ]);
+    expect(path).toContain(`/findings/fnd_1/${address}`);
+    expect(
+      inspectionFormPage("gaa", `inspections/findings/fnd_1/${step}`)
+    ).toBe("/gaa/inspections/findings");
+  });
+
+  it("reads as saved when it is sent again after a lost answer", async () => {
+    refusedAt(mine);
+    await expect(solve()).resolves.toMatchObject({ kind: "ok" });
+    refusedAt({
+      status: "open",
+      work_order_reason: "The light works",
+      work_order_status: "not_solved",
+    });
+    await expect(
+      checkFinding("not-solved", input)("tok", "gaa", "fnd_1")
+    ).resolves.toMatchObject({ kind: "ok" });
+  });
+
+  it.each([
+    { closed_by: "u-other" },
+    { closing_note: "Something else" },
+    { status: "accepted" },
+  ])("says that somebody else closed it: %j", async (other) => {
+    refusedAt({ ...mine, ...other });
+    await expect(solve()).resolves.toEqual({
+      kind: "conflict",
+      message: CLOSED_ALREADY,
+    });
+  });
+
+  it("keeps FastAPI's reason while the finding is not closed", async () => {
+    refusedAt({ status: "work_ordered" });
+    await expect(solve()).resolves.toEqual({
+      kind: "conflict",
+      message: REFUSED,
+    });
+  });
+
+  it("needs a note", () => {
+    expect(findingCheckSchema.safeParse({ note: "  " }).success).toBe(false);
   });
 });

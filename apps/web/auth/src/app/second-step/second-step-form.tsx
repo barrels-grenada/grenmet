@@ -54,7 +54,8 @@ export function SecondStepForm({
     setProblem(null);
     try {
       const started = await secondStepOptionsAction(account);
-      if (!started.ok) return finish(started);
+      // Also when another tab has passed this step by now: go on to the app.
+      if (!started.ok || "alreadyDone" in started) return finish(started);
       const credential = await startAuthentication({
         optionsJSON: started.options as unknown as Options,
       });

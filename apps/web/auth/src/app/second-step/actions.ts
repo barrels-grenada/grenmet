@@ -36,6 +36,7 @@ export type SecondStepFailure =
   | { ok: false; reason: "other-account" };
 export type SecondStepOptions =
   | { ok: true; options: Record<string, unknown> }
+  | { ok: true; alreadyDone: true }
   | SecondStepFailure;
 export type SecondStepDone = { ok: true } | SecondStepFailure;
 
@@ -73,7 +74,9 @@ export async function secondStepOptionsAction(
     );
     return { ok: true, options: started.options };
   } catch (error) {
-    return ceremonyFailure(error);
+    return alreadyDone(error)
+      ? { ok: true, alreadyDone: true }
+      : ceremonyFailure(error);
   }
 }
 

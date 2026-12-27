@@ -115,6 +115,9 @@ const ANSWER_LIMIT_MS = 10_000;
 
 // An older hour can be missing from the 24 most recent observations. An answer that
 // cannot be read throws: "nobody" would let a save write over an entry.
+/** One offer as it was last typed in. */
+const offerKey = (offer: TypedEntry) => `${offer.id} ${offer.lastTyped}`;
+
 async function hourHolder(observedAt: string) {
   const result = await eregisterListRegisterObservations({
     query: {
@@ -1335,8 +1338,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // copy goes too, or it would come back once the hour is corrected or rejected. The
   // list may be old and another tab may need the copy, so the register is asked first.
   const { offers: typedOffers, removeHeld } = typed;
+  // Offers that the register does not hold, although the list says so.
+  const [notHeld, setNotHeld] = useState<string[]>([]);
   const offers = typedOffers.filter(
     (offer) =>
+      notHeld.includes(offerKey(offer)) ||
       !holdsTyped(
         holderAt(liveObservations, offer.observedAt),
         offer,
@@ -1350,6 +1356,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       hourHolder(offer.observedAt.toISOString())
         .then((held) => {
           if (holdsTyped(held, offer, stationSettings)) removeHeld(offer);
+          else setNotHeld((all) => [...new Set([...all, offerKey(offer)])]);
         })
         // Without an answer the copy stays, and is not offered from this list.
         .catch(() => undefined);

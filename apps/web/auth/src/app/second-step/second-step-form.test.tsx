@@ -50,6 +50,17 @@ describe("SecondStepForm", () => {
     );
   });
 
+  it("goes on without the passkey prompt when the step is already passed", async () => {
+    calls.secondStepOptionsAction.mockResolvedValue({
+      ok: true,
+      alreadyDone: true,
+    });
+    render(<SecondStepForm account="ann" returnTo={RETURN_TO} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(RETURN_TO));
+    expect(calls.startAuthentication).not.toHaveBeenCalled();
+  });
+
   it("stays put and says so when the passkey prompt is cancelled", async () => {
     calls.secondStepOptionsAction.mockResolvedValue({ ok: true, options: {} });
     calls.startAuthentication.mockRejectedValue(new Error("NotAllowedError"));

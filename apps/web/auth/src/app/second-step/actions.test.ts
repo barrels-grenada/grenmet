@@ -83,6 +83,17 @@ describe("secondStepOptionsAction", () => {
   });
 });
 
+describe("secondStepOptionsAction after another tab passed the step", () => {
+  it("says it is done on a 409, and starts no ceremony", async () => {
+    api.authApiFetch.mockRejectedValue(new AuthApiError(409, "done"));
+    expect(await secondStepOptionsAction("ann")).toEqual({
+      ok: true,
+      alreadyDone: true,
+    });
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+});
+
 describe("secondStepVerifyAction", () => {
   it("sends the cookie's token with the credential and deletes the cookie", async () => {
     jar.get.mockReturnValue({ value: "ceremony-token" });

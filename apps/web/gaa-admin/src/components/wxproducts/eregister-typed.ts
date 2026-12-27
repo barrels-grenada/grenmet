@@ -122,6 +122,14 @@ function drop(name: string) {
   }
 }
 
+/** Removes the entry as it was read; false when somebody typed in it since. */
+function dropSame(userId: string, entry: TypedEntry): boolean {
+  const now = readTyped(userId).find((one) => one.id === entry.id);
+  if (now && now.lastTyped !== entry.lastTyped) return false;
+  drop(nameOf(userId, entry.id));
+  return true;
+}
+
 /**
  * Whether what is typed is kept here; null while there is nothing to keep, or when
  * another tab took or removed the copy. "elsewhere": another account is signed in, so
@@ -169,6 +177,11 @@ export function useTypedEntry(
   // in which the form left the last of them, and what was saved by then.
   const before = useRef<string[]>([]);
   const left = useRef<{ question: number; saved: string | null } | null>(null);
+  // The offered copy that this form goes on with. It stays until the form is kept
+  // under its own name or the register took it: the storage can be full.
+  const origin = useRef<{ entry: TypedEntry; saved: string | null } | null>(
+    null
+  );
   const text = on && form ? JSON.stringify(form) : null;
   const done = form === null;
 
@@ -186,6 +199,10 @@ export function useTypedEntry(
       before.current = [];
     }
     if (done) drop(name);
+    if (done && origin.current && saved && saved !== origin.current.saved) {
+      dropSame(userId, origin.current.entry);
+      origin.current = null;
+    }
     if (text === null) {
       setCopy(null);
       return;
@@ -200,6 +217,10 @@ export function useTypedEntry(
       lastTyped: lastTyped.current,
       mine: !doubtful,
     });
+    if (kept && !doubtful && origin.current) {
+      dropSame(userId, origin.current.entry);
+      origin.current = null;
+    }
     setCopy(kept ? "kept" : "failed");
   }, [done, doubtful, elsewhere, hour, id, saved, text, userId]);
 
@@ -219,12 +240,10 @@ export function useTypedEntry(
     return () => window.removeEventListener("storage", read);
   }, [done, elsewhere, id, on, userId]);
 
-  /** Removes an entry that the register holds, unless somebody typed in it since. */
+  /** Removes an entry, unless somebody typed in it since: then the newer one stays. */
   const removeHeld = useCallback(
     (entry: TypedEntry) => {
-      const now = readTyped(userId).find((one) => one.id === entry.id);
-      if (now && now.lastTyped !== entry.lastTyped) return;
-      drop(nameOf(userId, entry.id));
+      if (!dropSame(userId, entry)) return;
       setOffers((all) => all.filter((one) => one.id !== entry.id));
     },
     [userId]
@@ -236,7 +255,11 @@ export function useTypedEntry(
    */
   function start(next: string, sure: boolean, typed?: string) {
     const typedNow = left.current?.question === question();
-    if (next !== id && (own || typedNow)) drop(nameOf(userId, id));
+    if (next !== id && (own || typedNow)) {
+      drop(nameOf(userId, id));
+      if (origin.current) dropSame(userId, origin.current.entry);
+    }
+    origin.current = null;
     settle(sure);
     before.current = [];
     left.current = null;
@@ -295,19 +318,18 @@ export function useTypedEntry(
     asking,
     /** That could not be answered, so nothing was done. */
     unanswered,
-    /** Removes an offered entry for good. */
+    /** Removes an offered entry for good, as it was when the button was pressed. */
     async remove(entry: TypedEntry) {
-      if (!(await isOwn())) return;
-      drop(nameOf(userId, entry.id));
-      setOffers((all) => all.filter((one) => one.id !== entry.id));
+      if (await isOwn()) removeHeld(entry);
     },
     removeHeld,
     /** Somebody else may have typed in the form. */
     unsure: unsure && !done,
     startNew: () => start(crypto.randomUUID(), true),
     /**
-     * The entry as it is now, to go on with; null when it is gone by now. It gets a
-     * name of its own: a tab that still has it open then keeps what is typed there.
+     * The entry as it is now, to go on with; null when it is gone by now. The form
+     * gets a name of its own: a tab that still has it open then keeps what is typed
+     * there. The entry itself stays until the form is kept.
      * Nothing happens unless this account is signed in and the form is `still` free.
      */
     async takeUp(
@@ -321,16 +343,9 @@ export function useTypedEntry(
         setGone(true);
         return null;
       }
-      const { id: name, lastTyped: typed, observedAt: _, ...copied } = now;
-      const next: string = crypto.randomUUID();
       // Its own account says that it typed it.
-      const moved = store(nameOf(userId, next), {
-        ...copied,
-        lastTyped: typed,
-        mine: true,
-      });
-      if (moved) drop(nameOf(userId, name));
-      start(moved ? next : name, true, typed);
+      start(crypto.randomUUID(), true, now.lastTyped);
+      origin.current = { entry: now, saved };
       return now;
     },
     /** Called for each change that a person makes. */

@@ -65,6 +65,9 @@ issued or shown: a warning must never depend on a forgotten switch.
 | Staging | The part that completes the feature sets `staging=True` in the same pull request | A row in the staging admin, switched off: within about a minute |
 | Live | After the release is live and the feature passed on staging, the owner creates the row in Admin, Flags: key, enabled, exposed, audience everyone, success metric | Switch the row off: within about a minute |
 
+A page that is already open keeps the answer it was opened with: the minute counts for the
+next page load, so ask people to reload when a switch must stop at once.
+
 No code can switch it on in production, only the row. A row always decides over the code.
 It can start with one organisation only when every part asks for that organisation:
 routes with `require_org_flag`, menu items with `/feature-flags/org/evaluate`. A job or a

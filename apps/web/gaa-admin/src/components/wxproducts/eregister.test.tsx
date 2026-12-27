@@ -3764,6 +3764,34 @@ describe("what was typed and not saved", () => {
     expect(localStorage).toHaveLength(1);
   });
 
+  it("offers the copy when the register holds other values than its list", async () => {
+    await type();
+    const body = {
+      ...JSON.parse(Object.values({ ...localStorage })[0] ?? "").values,
+    };
+    cleanup();
+    mocks.list.mockImplementation(async ({ query }) => ({
+      data: {
+        observations: [
+          {
+            ...SAVED,
+            body: query.observed_at ? { ...body, air_temp: "291" } : body,
+          },
+        ],
+      },
+    }));
+    render(<ERegister keepsTyped />);
+    // Until the list is read the offer is there anyway.
+    await waitFor(() =>
+      expect(
+        mocks.list.mock.calls.some(([{ query }]) => query.observed_at)
+      ).toBe(true)
+    );
+    await screen.findByRole("button", { name: CONTINUE_NOON });
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+  });
+
   it("goes on offering a copy that another tab changed while the register was asked", async () => {
     await type();
     const [name = ""] = Object.keys(localStorage);
@@ -3872,6 +3900,50 @@ describe("what was typed and not saved", () => {
     expect(screen.getByText(NO_LONGER_KEPT)).toBeTruthy();
     expect(screen.queryByLabelText(AIR)).toBeNull();
     expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
+  });
+
+  it("removes nothing that another tab typed while it was asked who is signed in", async () => {
+    await type();
+    const [name = ""] = Object.keys(localStorage);
+    const copy = JSON.parse(localStorage.getItem(name) ?? "");
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press("Remove what I typed");
+    localStorage.setItem(
+      name,
+      JSON.stringify({
+        ...copy,
+        lastTyped: "2026-11-08T12:11:00.000Z",
+        values: { ...copy.values, air_temp: "290" },
+      })
+    );
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(localStorage.getItem(name)).toContain('"290"');
+  });
+
+  it("keeps the offered copy until the form that goes on with it is kept", async () => {
+    await type();
+    const before = { ...localStorage };
+    await openAgain();
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("full");
+      });
+    await pressOffer(CONTINUE_NOON);
+    expect(boxValue(AIR)).toBe("284");
+    expect(screen.getByText(NOT_KEPT_HERE)).toBeTruthy();
+    expect({ ...localStorage }).toEqual(before);
+
+    full.mockRestore();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "290" } });
+    expect(localStorage).toHaveLength(1);
+    expect(Object.values({ ...localStorage })[0]).toContain('"290"');
   });
 
   it("passes over a damaged copy and removes it", async () => {

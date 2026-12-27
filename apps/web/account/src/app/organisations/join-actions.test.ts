@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  askToJoin: vi.fn(),
+  decideJoinRequest: vi.fn(),
+  withdrawJoinRequest: vi.fn(),
+}));
+const session = vi.hoisted(() => ({ getSession: vi.fn() }));
+const report = vi.hoisted(() => ({ reportError: vi.fn() }));
+
+vi.mock("@/lib/account-organisations", () => ({ bearerClient: vi.fn() }));
+vi.mock("@/lib/org-rewards", () => ({ orgClient: vi.fn() }));
+vi.mock("@/lib/join-requests", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/join-requests")>()),
+  ...api,
+}));
+vi.mock("@/lib/session", () => session);
+vi.mock("@/lib/report-error", () => report);
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  },
+}));
+
+const { answerJoinRequestAction, askToJoinAction, withdrawJoinRequestAction } =
+  await import("./join-actions");
+
+const ID = "jreq_0123456789abcdef01234567";
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+const refusal = (status: number, code?: string) => ({
+  data: { code },
+  status,
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  session.getSession.mockResolvedValue({ accessToken: "tok" });
+});
+
+describe("askToJoinAction", () => {
+  it("sends the name and the app, and keeps the name out of the address", async () => {
+    await expect(
+      askToJoinAction(form({ app: "shopkeeper", organisation: " Spice Shop " }))
+    ).rejects.toThrow(
+      "REDIRECT:/organisations/join?app=shopkeeper&notice=sent"
+    );
+    expect(api.askToJoin).toHaveBeenCalledWith(
+      "tok",
+      "Spice Shop",
+      "shopkeeper"
+    );
+  });
+
+  it("drops an unknown app and refuses an empty name without a call", async () => {
+    await expect(
+      askToJoinAction(form({ app: "https://evil.example", organisation: "x" }))
+    ).rejects.toThrow("REDIRECT:/organisations/join?notice=invalid");
+    expect(api.askToJoin).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [refusal(403), "unverified"],
+    [refusal(409, "TOO_MANY_JOIN_REQUESTS"), "too-many"],
+    [refusal(409), "already-member"],
+    [refusal(429), "wait"],
+  ])("turns a refusal into a fixed code (%#)", async (error, notice) => {
+    api.askToJoin.mockRejectedValue(error);
+    await expect(
+      askToJoinAction(form({ organisation: "Spice Shop" }))
+    ).rejects.toThrow(`notice=${notice}`);
+    expect(report.reportError).not.toHaveBeenCalled();
+  });
+
+  it("reports what it did not expect", async () => {
+    api.askToJoin.mockRejectedValue(refusal(500));
+    await expect(
+      askToJoinAction(form({ organisation: "Spice Shop" }))
+    ).rejects.toThrow("notice=failed");
+    expect(report.reportError).toHaveBeenCalledOnce();
+  });
+
+  it("goes to sign-in when signed out", async () => {
+    session.getSession.mockResolvedValue(null);
+    await expect(
+      askToJoinAction(form({ organisation: "Spice Shop" }))
+    ).rejects.toThrow("REDIRECT:/");
+    expect(api.askToJoin).not.toHaveBeenCalled();
+  });
+});
+
+describe("answering and cancelling", () => {
+  it("passes the answer on for the named organisation", async () => {
+    await expect(
+      answerJoinRequestAction(
+        form({ answer: "accept", organisation: "org_1", request: ID })
+      )
+    ).rejects.toThrow("notice=request-accepted");
+    expect(api.decideJoinRequest).toHaveBeenCalledWith(
+      "tok",
+      "org_1",
+      ID,
+      true
+    );
+  });
+
+  it("refuses a made-up form without a call", async () => {
+    await expect(
+      answerJoinRequestAction(
+        form({ answer: "accept", organisation: "../x", request: ID })
+      )
+    ).rejects.toThrow("REDIRECT:/organisations");
+    await expect(
+      withdrawJoinRequestAction(form({ request: "../x" }))
+    ).rejects.toThrow("REDIRECT:/organisations");
+    expect(api.decideJoinRequest).not.toHaveBeenCalled();
+    expect(api.withdrawJoinRequest).not.toHaveBeenCalled();
+  });
+
+  it("says when somebody answered first or no login is left", async () => {
+    const accept = form({
+      answer: "accept",
+      organisation: "org_1",
+      request: ID,
+    });
+    api.decideJoinRequest.mockRejectedValue(refusal(409));
+    await expect(answerJoinRequestAction(accept)).rejects.toThrow(
+      "notice=answered"
+    );
+    api.decideJoinRequest.mockRejectedValue(refusal(402));
+    await expect(answerJoinRequestAction(accept)).rejects.toThrow(
+      "notice=no-login"
+    );
+  });
+});

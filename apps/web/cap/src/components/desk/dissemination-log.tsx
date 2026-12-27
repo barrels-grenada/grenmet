@@ -1,7 +1,7 @@
 import type { CapDisseminationEntryPublic } from "@barrelsgd/api-client";
-import { grenadaTime } from "@/components/desk/desk-panels";
 import { DisseminationForm } from "@/components/desk/dissemination-form";
 import { STAFF_ACTOR_LABEL } from "@/lib/desk/audit-labels";
+import { grenadaTime } from "@/lib/desk/board-time";
 import { DISSEMINATION_CHANNEL_LABELS } from "@/lib/desk/dissemination";
 
 export interface DisseminationLogProps {

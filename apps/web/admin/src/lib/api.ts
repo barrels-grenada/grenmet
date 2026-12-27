@@ -11,6 +11,7 @@ import type {
 import {
   apiKeyListPublicSchema,
   apiKeyPublicSchema,
+  joinRequestAdminPublicSchema,
   memberListPublicSchema,
   memberPublicSchema,
   organisationAdminDetailSchema,
@@ -22,6 +23,7 @@ import {
   ticketingMemberAccessSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
+import { z } from "zod";
 import { getAuthConfig } from "@/lib/auth-config";
 
 export const ORGANISATIONS_PAGE_SIZE = 25;
@@ -50,6 +52,29 @@ export function listOrganisations(
     `/organisations?${params}`,
     organisationAdminListPublicSchema,
     { accessToken }
+  );
+}
+
+/** Every open request to join (`organisations.platform.read`). */
+export function listJoinRequests(accessToken: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    "/organisations/admin/join-requests",
+    z.array(joinRequestAdminPublicSchema),
+    { accessToken }
+  );
+}
+
+/** Answer a request to join; needs a step-up, and accepting an authenticator. */
+export async function decideJoinRequest(
+  accessToken: string,
+  requestId: string,
+  accept: boolean
+): Promise<void> {
+  await authApiFetchResponse(
+    getAuthConfig(),
+    `/organisations/admin/join-requests/${encodeURIComponent(requestId)}/decision`,
+    { accessToken, method: "POST", body: { accept } }
   );
 }
 

@@ -30,7 +30,7 @@ const RE_HAS_CODE = /code=/u;
 
 // Cleaners never read an issue number; those stay in code comments.
 const RE_ISSUE_NUMBER = /#\d/u;
-const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
+const RE_ASK_YOUR_SUPERVISOR = /Ask to join, and your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
 const RE_SECOND_SIGNED_IN = /Second Cleaner signed in on this phone/u;
 const RE_WAITING_OF_FIRST = /1 waiting to send for Test Cleaner/u;

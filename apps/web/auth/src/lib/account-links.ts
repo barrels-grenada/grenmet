@@ -11,6 +11,7 @@ export const ACCOUNT_PAGE_PATHS = [
   "/delete-account",
   "/organisations",
   "/organisations/accept",
+  "/organisations/join",
   "/rewards",
   "/security",
   "/security/password",

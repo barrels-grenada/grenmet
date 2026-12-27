@@ -298,3 +298,10 @@ Organisations (memberships, the invitation page, the organisation rewards admin
 and the venue code) use the same blocks. The venue code page keeps its large QR
 and code for reading across a counter; the rewards admin keeps one section per
 job with its own empty and error state.
+
+"Ask to join" (`/organisations/join`) is where every app sends an account it
+refuses: one field (name or code), one sentence on what the administrator will
+see, one main button. The answer reads the same whether or not the name was
+found. Open requests sit on Organisations: the person's own with Cancel, and for
+owners and admins Decline and Accept side by side (full width on a phone, at the
+row's end from tablet up; 44 px high wherever the screen is touched).

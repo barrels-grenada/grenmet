@@ -1,3 +1,4 @@
+import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import {
@@ -9,6 +10,7 @@ import {
   Panel,
   Title,
 } from "@/components/ui";
+import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 
@@ -60,6 +62,9 @@ export function SignInScreen({
                 ? problemMessage(problem)
                 : "This phone cannot start the sign-in. Update your browser and try again."}
             </ErrorLine>
+          ) : null}
+          {problem?.kind === "forbidden" ? (
+            <AskToJoin app="bus" authUrl={env.AUTH_URL} />
           ) : null}
           {children}
         </Middle>

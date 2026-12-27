@@ -11,6 +11,7 @@ import type { StationSettings } from "./eregister-derived";
 import { ERegisterWorkbook } from "./eregister-workbook";
 
 const EXPECTED_TEXT = /NSC 28\/21 Q1013=/u;
+const PAST_WEATHER = /W1W2 over the past/u;
 const TRACE_GUIDANCE = /990 means trace/u;
 const WARNING_TEXT = /Q1014 differs/u;
 
@@ -447,4 +448,17 @@ it("retains a negative temperature sign on an existing observation", () => {
     screen.getAllByLabelText("Ind. & Sign (1Sn), calculated")[0]
   ).toHaveValue("11");
   expect(input("Air Temperature (TTT)")).toHaveValue("050");
+});
+
+it("leaves room for a wind direction in whole degrees, so that it is refused", () => {
+  renderWorkbook([], { values: { wind_dir: "035" } });
+  const direction = input("Wind Direction ((ddd) dd)");
+  expect(direction).toHaveValue("035");
+  expect(direction).toHaveAttribute("maxlength", "3");
+  expect(screen.getByTitle("Not a valid code")).toBeInTheDocument();
+});
+
+it("shows no past weather hint while the hour is incomplete", () => {
+  renderWorkbook([], { values: { time_utc: "1" } });
+  expect(screen.queryByText(PAST_WEATHER)).toBeNull();
 });

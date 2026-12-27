@@ -339,6 +339,7 @@ export function ERegisterWorkbook({
 }: Props) {
   const weatherIndicatorInput = useRef<HTMLInputElement>(null);
   const precipIndicatorHint = useId();
+  const hourHint = pastWeatherHint(values.time_utc ?? observedAt.slice(11, 13));
   const saving = saveStatus === "saving";
   const awaitingReplacement = replacement !== undefined;
   const errors = issues.filter(
@@ -414,7 +415,9 @@ export function ERegisterWorkbook({
         const weatherIndicator = column.key === "station_wx_indicator";
         let maxLength: number | undefined;
         if (precipIndicator) maxLength = 1;
-        else if (column.key === "wind_dir") maxLength = 2;
+        // Tens of degrees. Whole degrees ("035") fit too: the check refuses them, and
+        // cutting them to "03" would save another direction without a word.
+        else if (column.key === "wind_dir") maxLength = 3;
         else if (upper) maxLength = upper.maxLength ?? 4;
         else if (column.parts) maxLength = column.parts.length;
         else if (column.signed) {
@@ -554,11 +557,11 @@ export function ERegisterWorkbook({
                     <dd className="font-medium tabular-nums">
                       {observedAt.replace("T", " ")} UTC
                     </dd>
-                    <dd className="text-muted-foreground text-xs">
-                      {pastWeatherHint(
-                        values.time_utc ?? observedAt.slice(11, 13)
-                      )}
-                    </dd>
+                    {hourHint ? (
+                      <dd className="text-muted-foreground text-xs">
+                        {hourHint}
+                      </dd>
+                    ) : null}
                   </div>
                 </dl>
               </SectionCard>

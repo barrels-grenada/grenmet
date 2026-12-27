@@ -467,6 +467,20 @@ async def test_the_advice_follows_the_station_the_hour_is_saved_for(
         listed = await client.get(OBS_URL, params={"station_id": station})
         [shown] = listed.json()["observations"]
         assert (code in {i["code"] for i in shown["issues"]}) is asked
+        # An older record can name another station; the one it is kept for decides.
+        register = await anext(app.dependency_overrides[get_session]())
+        await register.execute(
+            text(
+                "UPDATE register_observations SET body ="
+                " jsonb_set(body, '{station_id}', to_jsonb(CAST(:s AS text)))"
+                " WHERE id = :i"
+            ),
+            {"i": saved.json()["id"], "s": "78959" if asked else "78958"},
+        )
+        await register.commit()
+        listed = await client.get(OBS_URL, params={"station_id": station})
+        [older] = listed.json()["observations"]
+        assert (code in {i["code"] for i in older["issues"]}) is asked
         # A correction that is refused shows its notes too.
         refused = await client.post(
             qc_url(saved.json()["id"], "correct"),
@@ -1802,16 +1816,19 @@ async def test_correction_after_wis2_is_sent_again_marked_as_a_correction(
 
 
 @pytest.mark.usefixtures("incoming", "recipients")
-@pytest.mark.parametrize("own_file", [True, False])
-@pytest.mark.parametrize("original_had_file", [True, False])
-async def test_a_file_sent_again_stays_a_correction_or_a_first_report(
+@pytest.mark.parametrize("own", ["failed", "failed with the other mark", "missing"])
+@pytest.mark.parametrize(
+    "original", ["file", "file, hour handed back", "refused", "only the hour"]
+)
+async def test_a_file_is_a_correction_when_the_original_had_one(
     send_client: tuple[httpx.AsyncClient, User],
     db_async: AsyncSession,
-    own_file: bool,
-    original_had_file: bool,
+    original: str,
+    own: str,
 ) -> None:
-    """A refused hand-off of the original sent nothing, so nothing is corrected."""
+    """Neither the holder of the hour nor an earlier try decides it."""
     client, _ = send_client
+    had_file = original.startswith("file")
 
     async def wis2_row(observation: str) -> ERegisterSend:
         return (
@@ -1824,38 +1841,45 @@ async def test_a_file_sent_again_stays_a_correction_or_a_first_report(
             )
         ).one()
 
-    original = await save(client)
-    assert (await client.post(qc_url(original, "accept"))).status_code == 200
-    if not original_had_file:
-        refused = await wis2_row(original)
-        refused.status = "failed"
-        refused.detail = {"refused": True, "policy": True}
-        await db_async.commit()
+    first = await save(client)
+    assert (await client.post(qc_url(first, "accept"))).status_code == 200
+    row = await wis2_row(first)
+    if original == "refused":
+        row.status = "failed"
+        row.detail = {"refused": True, "policy": True}
+    elif original == "only the hour":
+        # The process stopped after the claim of the hour and before the row.
+        await db_async.delete(row)
+    await db_async.commit()
+    if original in ("refused", "file, hour handed back"):
         register = await anext(app.dependency_overrides[get_session]())
         await register.execute(text("DELETE FROM observations.publish_gate"))
         await register.commit()
     fixed = await client.post(
-        qc_url(original, "correct"),
+        qc_url(first, "correct"),
         json={"body": {**FULL_ROW, "air_temp": "0290"}, "reason": "typo"},
     )
     assert fixed.status_code == 201, fixed.text
     replacement = fixed.json()["id"]
     assert (await client.post(qc_url(replacement, "accept"))).status_code == 200
-    failed = await wis2_row(replacement)
-    assert failed.detail["correction"] is original_had_file
-    if own_file:
-        failed.status = "failed"
-        failed.next_retry_at = None
+    tried = await wis2_row(replacement)
+    assert tried.detail["correction"] is had_file
+    assert update_sequence(tried.detail["content"]) == str(int(had_file))
+    if own == "missing":
+        await db_async.delete(tried)
     else:
-        await db_async.delete(failed)
+        tried.status = "failed"
+        tried.next_retry_at = None
+        if own != "failed":
+            tried.detail = {**tried.detail, "correction": not had_file}
     await db_async.commit()
 
     resent = await client.post(publish_url(replacement))
     assert resent.status_code in (200, 201, 202), resent.text
-    assert resent.json()["is_correction"] is original_had_file
+    assert resent.json()["is_correction"] is had_file
     newest = await wis2_row(replacement)
     assert newest.status == "queued"
-    assert update_sequence(newest.detail["content"]) == str(int(original_had_file))
+    assert update_sequence(newest.detail["content"]) == str(int(had_file))
 
 
 async def test_a_bad_or_rejected_correction_is_refused(

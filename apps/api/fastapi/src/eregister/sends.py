@@ -892,33 +892,25 @@ async def retire_for_switch_off(
     return retired
 
 
-async def _file_is_correction(
-    session: AsyncSession, observation_id: UUID, superseded: list[UUID]
-) -> bool:
-    """Whether the file of an observation that holds its own hour is a correction.
+async def _replaces_a_file(session: AsyncSession, superseded: list[UUID]) -> bool:
+    """Whether an observation that this one replaces had a WIS2 file.
 
-    Its own last file says so. Without one, it is a correction when an observation it
-    replaces had a file. A refused hand-off has no ``key``: nothing was queued then.
+    Then the new file is a correction, whoever holds the hour and however often it was
+    tried: the network may have the earlier one. A refused hand-off has no ``key``,
+    because nothing was queued then.
     """
-    files = select(ERegisterSend.detail["correction"].as_boolean()).where(
-        ERegisterSend.target == TARGET_WIS2,
-        ERegisterSend.detail["key"].as_string().is_not(None),
-    )
-    own = (
-        await session.scalars(
-            files.where(ERegisterSend.observation_id == observation_id)
-            .order_by(ERegisterSend.created_at.desc())
-            .limit(1)
-        )
-    ).all()
-    if own:
-        return bool(own[0])
     if not superseded:
         return False
-    earlier = await session.scalars(
-        files.where(ERegisterSend.observation_id.in_(superseded)).limit(1)
+    found = await session.scalar(
+        select(ERegisterSend.id)
+        .where(
+            ERegisterSend.observation_id.in_(superseded),
+            ERegisterSend.target == TARGET_WIS2,
+            ERegisterSend.detail["key"].as_string().is_not(None),
+        )
+        .limit(1)
     )
-    return bool(earlier.all())
+    return found is not None
 
 
 async def queue_wis2(
@@ -951,18 +943,7 @@ async def queue_wis2(
         if item.row.get("supersedes_id")
         else []
     )
-    holder = await gate.hour_holder(
-        register, station_id=item.station_id, observed_at=item.observed_at
-    )
-    # Sent again by hand after its file failed, an observation already holds the hour:
-    # it stays what its file was, a correction or a first report.
-    correction = holder is not None and (
-        holder in superseded
-        or (
-            holder == observation_id
-            and await _file_is_correction(session, observation_id, superseded)
-        )
-    )
+    correction = await _replaces_a_file(session, superseded)
     claimed = await gate.claim_manual_hour(
         register,
         station_id=item.station_id,

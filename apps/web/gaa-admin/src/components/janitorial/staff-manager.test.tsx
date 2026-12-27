@@ -354,152 +354,154 @@ describe("Removing a building when a code is needed", () => {
   });
 });
 
-describe("A contractor's organisation when a code is needed", () => {
-  /** Rename the contractor and link it in one save; the link is refused at first. */
-  function renameAndLink() {
-    let links = 0;
-    server.use(
-      http.put(
-        `${BASE}/api/v1/janitorial/contractors/:id/organisation`,
-        async ({ request }) => {
-          links += 1;
-          if (links === 1) return needsCode();
-          linked = await request.json();
-          return HttpResponse.json({
-            ...staffList.contractors[0],
-            organisationSlug: "cleanco",
-            revision: 3,
-          });
-        }
-      ),
-      goodCode
-    );
-    renderManager();
-    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
-    fireEvent.change(screen.getByLabelText("Company name"), {
-      target: { value: "CleanCo Grenada" },
-    });
-    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
-      target: { value: "cleanco" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
-  }
+const [CLEANCO] = staffList.contractors as [
+  (typeof staffList.contractors)[number],
+];
 
-  it("saves neither change when the code is cancelled, and keeps both on screen", async () => {
-    renameAndLink();
-    await codeField();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
-    expect(screen.getByLabelText("Company name")).toHaveValue(
-      "CleanCo Grenada"
-    );
-    expect(screen.getByLabelText("Organisation (slug)")).toHaveValue("cleanco");
-    expect(linked).toBeUndefined();
-    expect(renamed).toBeUndefined();
-  });
-
-  it("saves both after the code", async () => {
-    renameAndLink();
-    await giveCode();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(linked).toEqual({
-      organisationSlug: "cleanco",
-      expectedRevision: staffList.contractors[0]?.revision,
-    });
-    expect(renamed).toEqual({
-      name: "CleanCo Grenada",
-      active: true,
-      expectedRevision: 3,
-    });
-  });
-
-  /** Edit the contractor: a name and the organisation "cleanco", then Save. */
-  function saveNameAndLink(name: string) {
-    renderManager();
-    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
+/** Open the contractor, change what is given, and press Save. */
+function editContractor({
+  active,
+  contractor = CLEANCO,
+  name,
+  organisation,
+}: {
+  active?: boolean;
+  contractor?: typeof CLEANCO;
+  name?: string;
+  organisation?: string;
+}) {
+  renderManager([contractor]);
+  fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
+  if (name !== undefined) {
     fireEvent.change(screen.getByLabelText("Company name"), {
       target: { value: name },
     });
-    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
-      target: { value: "cleanco" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
   }
+  if (organisation !== undefined) {
+    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
+      target: { value: organisation },
+    });
+  }
+  if (active !== undefined && active !== contractor.active) {
+    fireEvent.click(screen.getByRole("checkbox", { name: "Active" }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
+}
 
-  it("sends nothing when the name is blank", async () => {
-    saveNameAndLink("   ");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Enter the company name."
-    );
+describe("What one save of a contractor changes", () => {
+  const LINKED = { ...CLEANCO, organisationSlug: "cleanco" };
+  const OFF = { ...CLEANCO, active: false };
+  const NEW_NAME = "CleanCo Grenada";
+  const ALONE = "Nothing was saved. Save the organisation on its own";
+  const REMOVED =
+    "Nothing was saved. The organisation can be changed here, not removed.";
+
+  it.each([
+    ["nothing", {}, { name: "CleanCo Ltd", active: true }],
+    ["the name", { name: NEW_NAME }, { name: NEW_NAME, active: true }],
+    ["Active off", { active: false }, { name: "CleanCo Ltd", active: false }],
+    [
+      "Active on",
+      { active: true, contractor: OFF },
+      { name: "CleanCo Ltd", active: true },
+    ],
+    [
+      "the name and Active",
+      { name: NEW_NAME, active: false },
+      { name: NEW_NAME, active: false },
+    ],
+    [
+      "the name, with spaces around the same organisation",
+      { name: NEW_NAME, organisation: " cleanco ", contractor: LINKED },
+      { name: NEW_NAME, active: true },
+    ],
+  ])("sends one request, without the link: %s", async (_, change, body) => {
+    editContractor(change);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(renamed).toEqual({ ...body, expectedRevision: 1 });
     expect(linked).toBeUndefined();
+  });
+
+  it.each([
+    ["the first organisation", { organisation: "cleanco" }, "cleanco"],
+    [
+      "another organisation",
+      { organisation: "other", contractor: LINKED },
+      "other",
+    ],
+    [
+      "the organisation, with spaces around the same name",
+      { name: " CleanCo Ltd ", organisation: "cleanco" },
+      "cleanco",
+    ],
+    [
+      "the organisation of a company that is off",
+      { organisation: "cleanco", contractor: OFF },
+      "cleanco",
+    ],
+  ])("sends one request, only the link: %s", async (_, change, slug) => {
+    editContractor(change);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(linked).toEqual({ organisationSlug: slug, expectedRevision: 1 });
     expect(renamed).toBeUndefined();
-    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it.each([
     [
-      "is already used",
-      () => HttpResponse.json({ detail: "Name taken" }, { status: 409 }),
-      "The organisation was saved. The company name and Active were not: Name taken",
+      "the organisation and the name",
+      { name: NEW_NAME, organisation: "cleanco" },
+      ALONE,
     ],
     [
-      "gets no answer",
-      () => HttpResponse.error(),
-      "The organisation was saved. It is not known whether the company name and Active were.",
+      "the organisation and Active off",
+      { active: false, organisation: "cleanco" },
+      ALONE,
     ],
-  ])(
-    "says what was saved and loads the page again when the name %s",
-    async (_, answer, words) => {
-      server.use(
-        http.patch(`${BASE}/api/v1/janitorial/contractors/:id`, answer)
-      );
-      saveNameAndLink("CleanCo Grenada");
-      expect(await screen.findByRole("alert")).toHaveTextContent(words);
-      expect(linked).toBeDefined();
-      expect(router.refresh).toHaveBeenCalledOnce();
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(screen.queryByRole("dialog")).toBeNull();
-    }
-  );
-
-  it("says so on the page when the dialog was closed before the name was refused", async () => {
-    const error = vi.spyOn(toast, "error");
-    const started = vi.fn();
-    let answer: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      answer = resolve;
-    });
-    server.use(
-      http.patch(`${BASE}/api/v1/janitorial/contractors/:id`, async () => {
-        started();
-        await held;
-        return HttpResponse.json({ detail: "Name taken" }, { status: 409 });
-      })
-    );
-    saveNameAndLink("CleanCo Grenada");
-    await waitFor(() => expect(started).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    answer();
-    await waitFor(() =>
-      expect(error).toHaveBeenCalledExactlyOnceWith(
-        "The organisation was saved. The company name and Active were not: Name taken"
-      )
-    );
-    expect(router.refresh).toHaveBeenCalledOnce();
-    error.mockRestore();
+    [
+      "the organisation and Active on",
+      { active: true, organisation: "cleanco", contractor: OFF },
+      ALONE,
+    ],
+    [
+      "all three",
+      { active: false, name: NEW_NAME, organisation: "cleanco" },
+      ALONE,
+    ],
+    [
+      "no organisation any more",
+      { organisation: " ", contractor: LINKED },
+      REMOVED,
+    ],
+    [
+      "no organisation any more, and the name",
+      { name: NEW_NAME, organisation: "", contractor: LINKED },
+      REMOVED,
+    ],
+    ["a blank name", { name: "   " }, "Enter the company name."],
+    [
+      "a blank name and the organisation",
+      { name: "   ", organisation: "cleanco" },
+      "Enter the company name.",
+    ],
+  ])("sends nothing and says why: %s", async (_, change, words) => {
+    editContractor(change);
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    expect(linked).toBeUndefined();
+    expect(renamed).toBeUndefined();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Save contractor" })
+    ).toBeEnabled();
   });
 
-  it("sends nothing when the company is linked and switched off in one save", async () => {
-    renderManager();
-    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
-    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
-      target: { value: "cleanco" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Active" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Nothing was saved."
+  it("says why the organisation was refused, and saves nothing", async () => {
+    server.use(
+      http.put(`${BASE}/api/v1/janitorial/contractors/:id/organisation`, () =>
+        HttpResponse.json({ detail: "Already used" }, { status: 409 })
+      )
     );
-    expect(linked).toBeUndefined();
+    editContractor({ organisation: "cleanco" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Already used");
     expect(renamed).toBeUndefined();
     expect(router.refresh).not.toHaveBeenCalled();
   });
@@ -510,7 +512,7 @@ describe("A contractor's organisation when a code is needed", () => {
         HttpResponse.error()
       )
     );
-    saveNameAndLink("CleanCo Grenada");
+    editContractor({ organisation: "cleanco" });
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "It is not known whether the organisation was saved."
     );
@@ -518,36 +520,78 @@ describe("A contractor's organisation when a code is needed", () => {
     expect(router.refresh).toHaveBeenCalledOnce();
   });
 
-  it("does not link again when only the name was refused", async () => {
-    let links = 0;
-    let names = 0;
+  it("leaves the next dialog open when an earlier save succeeds late", async () => {
+    const success = vi.spyOn(toast, "success");
+    const started = vi.fn();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     server.use(
-      http.put(`${BASE}/api/v1/janitorial/contractors/:id/organisation`, () => {
-        links += 1;
-        return HttpResponse.json({
-          ...staffList.contractors[0],
-          organisationSlug: "cleanco",
-          revision: 3,
-        });
-      }),
-      http.patch(`${BASE}/api/v1/janitorial/contractors/:id`, () => {
-        names += 1;
-        return names === 1
-          ? HttpResponse.json({ detail: "Name taken" }, { status: 409 })
-          : HttpResponse.json({ ...staffList.contractors[0], revision: 4 });
+      http.patch(`${BASE}/api/v1/janitorial/contractors/:id`, async () => {
+        started();
+        await held;
+        return HttpResponse.json({ ...CLEANCO, revision: 2 });
       })
     );
-    renderManager();
-    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
-    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
-      target: { value: "cleanco" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Name taken");
-    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
+    editContractor({ name: NEW_NAME });
+    await waitFor(() => expect(started).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add staff member" }));
+    const email = screen.getByLabelText("Barrels Login email");
+    fireEvent.change(email, { target: { value: "new@cleanco.example.com" } });
+    answer();
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledExactlyOnceWith("Contractor saved")
+    );
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Barrels Login email")).toHaveValue(
+      "new@cleanco.example.com"
+    );
+    success.mockRestore();
+  });
+});
+
+describe("A contractor's organisation when a code is needed", () => {
+  function link() {
+    let links = 0;
+    server.use(
+      http.put(
+        `${BASE}/api/v1/janitorial/contractors/:id/organisation`,
+        async ({ request }) => {
+          links += 1;
+          if (links === 1) return needsCode();
+          linked = await request.json();
+          return HttpResponse.json({
+            ...CLEANCO,
+            organisationSlug: "cleanco",
+            revision: 2,
+          });
+        }
+      ),
+      goodCode
+    );
+    editContractor({ organisation: "cleanco" });
+  }
+
+  it("saves nothing when the code is cancelled, and keeps it on screen", async () => {
+    link();
+    await codeField();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+    expect(screen.getByLabelText("Organisation (slug)")).toHaveValue("cleanco");
+    expect(linked).toBeUndefined();
+    expect(renamed).toBeUndefined();
+  });
+
+  it("saves the link after the code, and nothing else", async () => {
+    link();
+    await giveCode();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(links).toBe(1);
-    expect(names).toBe(2);
+    expect(linked).toEqual({
+      organisationSlug: "cleanco",
+      expectedRevision: 1,
+    });
+    expect(renamed).toBeUndefined();
   });
 });
 
@@ -646,28 +690,6 @@ describe("StaffManager", () => {
     expect(
       screen.getByText("No organisation linked (photos need one)")
     ).toBeInTheDocument();
-  });
-
-  it("links a contractor to its organisation, then saves the rest on that revision", async () => {
-    renderManager();
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
-    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
-      target: { value: "cleanco" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
-
-    await waitFor(() =>
-      expect(renamed).toEqual({
-        name: "CleanCo Ltd",
-        active: true,
-        expectedRevision: 3,
-      })
-    );
-    expect(linked).toEqual({
-      organisationSlug: "cleanco",
-      expectedRevision: staffList.contractors[0]?.revision,
-    });
   });
 
   it("lets a scope manager change the organisation until photos exist", () => {

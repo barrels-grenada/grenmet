@@ -389,19 +389,11 @@ function GrantsPanel({
   );
 }
 
-/** The first of the two requests of one save: links the contractor. */
-async function linkFirst(
+/** Links the contractor. Without an answer the link can be stored all the same. */
+async function linkContractor(
   contractor: JanitorialContractor,
-  organisationSlug: string,
-  active: boolean
+  organisationSlug: string
 ) {
-  // If the second request failed, the company would stay active under the new
-  // organisation, and the first photo makes that link permanent.
-  if (contractor.active && !active) {
-    throw new SaveProblem(
-      "Nothing was saved. Change the organisation and switch off Active one after the other, each with its own save."
-    );
-  }
   try {
     return await linkContractorOrganisation(contractor.id, {
       organisationSlug,
@@ -410,10 +402,40 @@ async function linkFirst(
   } catch (caught) {
     if (isRefusal(caught)) throw caught;
     throw new SaveProblem(
-      "It is not known whether the organisation was saved. The company name and Active were not. Close this and check the organisation in the list before you try again.",
-      { partlySaved: true }
+      "It is not known whether the organisation was saved. Close this and check it in the list before you try again.",
+      { maybeSaved: true }
     );
   }
+}
+
+/**
+ * The organisation is a request of its own, so it is saved alone: after the first of two
+ * requests the second can fail, and half of what was asked would be stored.
+ */
+function saveChanges(
+  contractor: JanitorialContractor,
+  changed: { active: boolean; name: string; organisationSlug: string }
+) {
+  const { active, name, organisationSlug } = changed;
+  const before = contractor.organisationSlug ?? "";
+  if (organisationSlug === before) {
+    return saveContractor(contractor.id, {
+      name,
+      active,
+      expectedRevision: contractor.revision,
+    });
+  }
+  if (!organisationSlug) {
+    throw new SaveProblem(
+      `Nothing was saved. The organisation can be changed here, not removed. It was: ${before}`
+    );
+  }
+  if (name !== contractor.name || active !== contractor.active) {
+    throw new SaveProblem(
+      "Nothing was saved. Save the organisation on its own, and the company name and Active before or after it."
+    );
+  }
+  return linkContractor(contractor, organisationSlug);
 }
 
 function ContractorDialog({
@@ -431,41 +453,21 @@ function ContractorDialog({
   const [organisation, setOrganisation] = useState(
     contractor?.organisationSlug ?? ""
   );
-  // The contractor as last saved here, so pressing Save again after the name was
-  // refused does not link it twice.
-  const [saved, setSaved] = useState(contractor);
   const save = async () => {
-    const slug = organisation.trim();
     const newName = name.trim();
-    // Before the first request: the API refuses a blank name only after the link.
+    const organisationSlug = organisation.trim();
     if (!newName) throw new SaveProblem("Enter the company name.");
-    if (!saved) {
-      return saveContractor(null, {
-        name: newName,
-        ...(canManageScope && slug ? { organisationSlug: slug } : {}),
-      });
-    }
-    // The link first: it can be refused for a recent code, and then nothing is saved.
-    let current = saved;
-    if (canManageScope && slug && slug !== saved.organisationSlug) {
-      current = await linkFirst(saved, slug, active);
-      setSaved(current);
-    }
-    try {
-      return await saveContractor(current.id, {
-        name: newName,
+    if (contractor) {
+      return await saveChanges(contractor, {
         active,
-        expectedRevision: current.revision,
+        name: newName,
+        organisationSlug,
       });
-    } catch (caught) {
-      if (current === contractor) throw caught;
-      throw new SaveProblem(
-        isRefusal(caught)
-          ? `The organisation was saved. The company name and Active were not: ${errorMessage(caught, "the change was refused")}`
-          : "The organisation was saved. It is not known whether the company name and Active were. Check the list before you try again.",
-        { partlySaved: true }
-      );
     }
+    return await saveContractor(null, {
+      name: newName,
+      ...(canManageScope && organisationSlug ? { organisationSlug } : {}),
+    });
   };
 
   return (

@@ -29,16 +29,16 @@ import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { errorMessage } from "./api";
 
 /**
- * Said as it is. `partlySaved`: something was stored, or may have been, so the page is
- * loaded again.
+ * Said as it is. `maybeSaved`: nobody knows whether it was stored, so the page is loaded
+ * again.
  */
 export class SaveProblem extends Error {
-  readonly partlySaved: boolean;
+  readonly maybeSaved: boolean;
 
-  constructor(message: string, { partlySaved = false } = {}) {
+  constructor(message: string, { maybeSaved = false } = {}) {
     super(message);
     this.name = "SaveProblem";
-    this.partlySaved = partlySaved;
+    this.maybeSaved = maybeSaved;
   }
 }
 
@@ -58,9 +58,8 @@ export function DialogCheckbox({
 
 /**
  * A dialog form that saves through `save`, then refreshes server data. When the API
- * asks for a recent code, the form locks and `save` runs again after it, so a `save`
- * of several requests must send first the one that can be refused for a code, and throw
- * a `SaveProblem` with `partlySaved` when a later one fails.
+ * asks for a recent code, the form locks and `save` runs again after it. So a `save`
+ * sends one request: after the first of two, the second can fail with half stored.
  */
 export function SaveDialog({
   children,
@@ -92,6 +91,11 @@ export function SaveDialog({
     else setError(message);
   }
 
+  function sayProblem({ maybeSaved, message }: SaveProblem) {
+    say(message);
+    if (maybeSaved) router.refresh();
+  }
+
   function sayTwoStep(problem: TwoStepProblem) {
     if (stepUp.isGone()) toast.error(TWO_STEP_NEEDED[problem]);
     else setTwoStep(problem);
@@ -103,14 +107,13 @@ export function SaveDialog({
     try {
       await mutation.mutateAsync();
       toast.success(success);
-      onClose();
+      // Closed while it was sent: another dialog can be open by now.
+      if (!stepUp.isGone()) onClose();
       router.refresh();
     } catch (caught) {
       const missing = twoStepProblem(caught);
-      if (caught instanceof SaveProblem) {
-        say(caught.message);
-        if (caught.partlySaved) router.refresh();
-      } else if (missing) sayTwoStep(missing);
+      if (caught instanceof SaveProblem) sayProblem(caught);
+      else if (missing) sayTwoStep(missing);
       else if (!isStepUpRequired(caught)) {
         say(errorMessage(caught, "Could not save. Try again."));
       } else if (afterCode) say(STEP_UP_AGAIN_MESSAGE);

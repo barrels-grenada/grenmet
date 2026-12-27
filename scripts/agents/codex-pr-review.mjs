@@ -27,8 +27,8 @@
 //   command it runs, which it cannot do inside bubblewrap on every host: there
 //   it opened no file at all.
 // - ChatGPT apps (the GitHub connector) and hooks are off.
-// - A verdict counts only when a command that worked named a source file and gave
-//   output. The list of those files is printed. It does not show that codex read
+// - A verdict counts only when a command that worked named a source file and its
+//   output holds text of it. The list of those files is printed. It does not show that codex read
 //   enough: the lead compares it with the changed files.
 // - Model gpt-6.3-astra (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
 // - The temp directory is deleted at the end unless --keep is given.
@@ -60,14 +60,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-} from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
@@ -285,22 +278,46 @@ export function countCommands(events) {
   return count;
 }
 
-const COMMAND_WORDS = /[\s'"`;|&()<>=,:]+/u;
+const QUOTING = /["'\\]/gu;
+const HERE = /(?<![\w.])\.\//gu;
+const PATH_CHARACTER = /[\w./-]/u;
+// `rg -n` and `grep -n` begin a line with the path and the line number.
+const SEARCH_HIT = /^(?:\.\/)?([^:\n]+):\d+:/gmu;
+const MIN_LINE_LENGTH = 8;
 
-function isPlainFile(path) {
-  try {
-    return lstatSync(path).isFile();
-  } catch {
-    // Not there, or no path at all: a pattern or a script in the command.
-    return false;
+/** Whether the text holds this path itself, not a longer one around it. */
+function namesPath(text, path) {
+  for (
+    let at = text.indexOf(path);
+    at !== -1;
+    at = text.indexOf(path, at + 1)
+  ) {
+    const around = `${text[at - 1] ?? " "}${text[at + path.length] ?? " "}`;
+    if (!PATH_CHARACTER.test(around)) return true;
   }
+  return false;
+}
+
+/** Whether a line of the file is in the output: a listing shows only its name. */
+function showsContent(output, file) {
+  const content = readFileSync(file, "utf8").trim();
+  if (content.length < MIN_LINE_LENGTH) {
+    return content !== "" && output.split("\n").includes(content);
+  }
+  return content
+    .split("\n")
+    .map((line) => line.trim())
+    .some((line) => line.length >= MIN_LINE_LENGTH && output.includes(line));
 }
 
 /**
- * The files of the copy that working commands with output name. It shows that
- * they could be opened, not that they were read to the end.
+ * The files of the copy that a working command named and whose text is in its
+ * output. It shows that codex read from them, not that it read them to the end.
  */
 export function openedFiles(events, dir) {
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
   const opened = new Set();
   for (const line of String(events ?? "").split("\n")) {
     let event;
@@ -318,10 +335,23 @@ export function openedFiles(events, dir) {
     ) {
       continue;
     }
-    for (const word of String(item.command).split(COMMAND_WORDS)) {
-      const path = word && resolve(dir, word);
-      if (path && isWithin(dir, path) && isPlainFile(path)) {
-        opened.add(relative(dir, path));
+    const output = item.aggregated_output;
+    const command = String(item.command)
+      .replaceAll(QUOTING, "")
+      .replaceAll(`${dir}/`, "")
+      .replaceAll(HERE, "");
+    const hits = new Set(
+      [...output.matchAll(SEARCH_HIT)].map(([, path]) =>
+        path.replace(`${dir}/`, "")
+      )
+    );
+    for (const file of files) {
+      if (
+        !opened.has(file) &&
+        (hits.has(file) || namesPath(command, file)) &&
+        showsContent(output, join(dir, file))
+      ) {
+        opened.add(file);
       }
     }
   }
@@ -866,7 +896,7 @@ function printResult(
   );
   stdout(
     sanitizeForTerminal(
-      `Source files that working commands named (${files.length}): ${files.join(", ") || "none"}`
+      `Source files it read from (${files.length}): ${files.join(", ") || "none"}`
     )
   );
   stdout("");
@@ -874,7 +904,7 @@ function printResult(
   stdout("");
   if (files.length === 0) {
     stdout(
-      "Verdict: none (codex read no source file: no working command named one)"
+      "Verdict: none (codex read no source file: no working command shows its text)"
     );
     return EXIT_NO_VERDICT;
   }

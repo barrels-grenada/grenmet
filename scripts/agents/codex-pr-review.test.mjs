@@ -274,29 +274,44 @@ test("countCommands counts the commands that worked, never a message about them"
   assert.deepEqual(countCommands(undefined), { failed: 0, worked: 0 });
 });
 
-test("openedFiles lists only source files that a working command with output names", (t) => {
+test("openedFiles lists only files whose text a working command shows", (t) => {
   const parent = mkdtempSync(join(tmpdir(), "codex-opened-files-"));
   t.after(() => rmSync(parent, { force: true, recursive: true }));
   const dir = join(parent, "tree");
-  mkdirSync(join(dir, "src"), { recursive: true });
-  for (const name of ["a.py", "b.py", "c.py", "d.py"]) {
-    writeFileSync(join(dir, "src", name), "x");
+  const text = (name) => `text of ${name}`;
+  const page = "app/(admin)/my page.tsx";
+  for (const name of ["a.py", "b.py", "c.py", "src/a.py", "tiny.txt", page]) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), `\n${text(name)}\n`);
   }
-  writeFileSync(join(parent, "outside.md"), "x");
-  const events = [
-    command(0, "bash -lc \"sed -n '1,9p' src/a.py; wc -l < ./src/b.py\""),
-    command(0, `cat ${join(dir, "src", "a.py")} ../outside.md`),
-    command(1, "cat src/c.py"),
-    command(0, "cat src/d.py | head -0", ""),
-    command(0, `pwd; ls src missing.py ${"x".repeat(5000)}`),
-    message("I read src/c.py"),
-    "null",
-    "not json",
+  writeFileSync(join(dir, "tiny.txt"), "24\n");
+  const opened = (...events) => openedFiles(events.join("\n"), dir);
+
+  const cases = [
+    ["bash -lc \"sed -n '1,9p' ./src/a.py\"", text("src/a.py"), ["src/a.py"]],
+    [`cat ${join(dir, "b.py")}`, text("b.py"), ["b.py"]],
+    [`cat '${page}'`, text(page), [page]],
+    ["cat app/\\(admin\\)/my\\ page.tsx", text(page), [page]],
+    ["rg -n text", `b.py:2:${text("b.py")}`, ["b.py"]],
+    ["cat tiny.txt", "24\n", ["tiny.txt"]],
+    // The name alone, another file, or no output.
+    ["ls -l b.py", "-rw-r--r-- 1 u u 24 b.py", []],
+    ["wc -l tiny.txt", "1 tiny.txt", []],
+    ["cat ../a.py", text("a.py"), []],
+    ["cat b.py | head -0", "", []],
   ];
-  assert.deepEqual(openedFiles(events.join("\n"), dir), [
-    "src/a.py",
-    "src/b.py",
-  ]);
+  for (const [line, output, files] of cases) {
+    assert.deepEqual(opened(command(0, line, output)), files, line);
+  }
+  assert.deepEqual(
+    opened(
+      command(1, "cat c.py", text("c.py")),
+      message(`cat c.py ${text("c.py")}`),
+      "null",
+      "not json"
+    ),
+    []
+  );
   assert.deepEqual(openedFiles(undefined, dir), []);
 });
 
@@ -325,7 +340,7 @@ test("visibleToolchain finds a known node folder and refuses an unknown one in t
 
 // ------------------------------------------------------------ fake spawn
 
-const command = (exitCode, text = "cat src/app.py", output = "print()") =>
+const command = (exitCode, text = "cat src/app.py", output = "print('pr')") =>
   JSON.stringify({
     item: {
       aggregated_output: output,
@@ -639,10 +654,7 @@ test("reviews the PR head in the systemd unit from a copy written from git objec
     `Codex review of #7 at ${HEAD_SHA}: model gpt-6.3-astra, reasoning effort high`
   );
   assert.equal(out[1], "Commands it ran to read the copy: 1 worked, 0 failed");
-  assert.equal(
-    out[2],
-    "Source files that working commands named (1): src/app.py"
-  );
+  assert.equal(out[2], "Source files it read from (1): src/app.py");
   assert.ok(out[4].startsWith("Findings"));
   assert.equal(out.at(-1), clean());
   assert.ok(
@@ -724,7 +736,11 @@ test("without a final message there is no verdict, even if stdout has one", (t) 
 });
 
 test("a clean verdict of a review that read nothing does not count", (t) => {
-  for (const commands of [[], [1, 1], [[0, "pwd"], 1]]) {
+  for (const commands of [
+    [],
+    [1, 1],
+    [[0, "ls src/app.py", "src/app.py"], 1],
+  ]) {
     const { deps, out } = harness(t, { commands });
     assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
     assert.match(out.at(-1), READ_NOTHING);
@@ -750,16 +766,16 @@ test("a review that takes too long stops its unit", (t) => {
 test("a kept directory holds no login, also when the review stops half way", (t) => {
   const { deps, leftovers, tempRoot } = harness(t);
   const spawn = deps.spawn;
-  let copied = false;
+  let loginCopy = "";
   deps.spawn = (program, args, options) => {
     if (program !== SYSTEMD_RUN) return spawn(program, args, options);
-    copied = readdirSync(tempRoot, { recursive: true }).some((name) =>
-      name.endsWith("auth.json")
-    );
+    const codexHome = args.find((arg) => arg.startsWith("CODEX_HOME="));
+    loginCopy = join(codexHome.slice("CODEX_HOME=".length), "auth.json");
+    assert.ok(existsSync(loginCopy), "control: codex gets a copy of the login");
     throw new Error("the connection to systemd was lost");
   };
   assert.equal(run(["7", "--keep"], deps), EXIT_ERROR);
-  assert.ok(copied, "control: the login was there while codex ran");
+  assert.ok(loginCopy.startsWith(join(tempRoot, leftovers()[0])));
   const kept = readdirSync(join(tempRoot, leftovers()[0]), { recursive: true });
   assert.ok(!kept.some((name) => name.endsWith("auth.json")), "no login");
 });

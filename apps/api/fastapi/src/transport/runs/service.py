@@ -180,6 +180,12 @@ class DayRun:
         return replace(self, trip=trip, stops=stops, stands_for=None)
 
     @property
+    def cancellation_end(self) -> datetime:
+        """When both timetables say the cancelled bus would have finished."""
+        current = self.in_force()
+        return max(self.last_time, current.last_time) if current else self.last_time
+
+    @property
     def status(self) -> RunStatus:
         return RunStatus(self.run.status) if self.run else RunStatus.SCHEDULED
 
@@ -215,7 +221,12 @@ class DayRun:
         if self.status is RunStatus.UNDER_WAY:
             return True
         midnight = _at(self.day, 24 * 3600)
-        return self.last_time >= midnight and self.last_time + OPEN_AFTER >= now()
+        end = (
+            self.cancellation_end
+            if self.status is RunStatus.CANCELLED
+            else self.last_time
+        )
+        return end >= midnight and end + OPEN_AFTER >= now()
 
 
 def _newest_key(*mark: ColumnElement[bool]) -> ScalarSelect[str | None]:
@@ -1117,9 +1128,9 @@ def _cancelled_calls(items: list[DayRun], stop_id: int) -> list[schemas.Cancelle
             continue
         # Cancelled on the road it keeps its own stops, but people wait where the
         # timetable in force has it call.
-        as_read = [bus for bus in (item, item.in_force()) if bus]
-        if now() > max(bus.last_time for bus in as_read):
+        if now() > item.cancellation_end:
             continue
+        as_read = [bus for bus in (item.in_force(), item) if bus]
         for stop, _, scheduled in chain.from_iterable(bus.calls() for bus in as_read):
             if stop.stop_id == stop_id:
                 found.append(

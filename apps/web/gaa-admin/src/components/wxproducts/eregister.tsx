@@ -32,7 +32,12 @@ import { metarFromCoded } from "./eregister-metar";
 import { observerInitials } from "./eregister-observer";
 import { QcQueue } from "./eregister-qc";
 import { isSynopRefusal } from "./eregister-refusal";
-import type { LiveState, ReportKind, ReportRow } from "./eregister-reports";
+import type {
+  LiveState,
+  ReportKind,
+  ReportList,
+  ReportRow,
+} from "./eregister-reports";
 import { LatestReports } from "./eregister-reports";
 import {
   describeSends,
@@ -222,6 +227,27 @@ function toReportRows(
   }));
 }
 
+async function readLatestObservations(kind: ReportKind): Promise<{
+  observations: RegisterObservationRead[];
+  state: Exclude<LiveState, "loading">;
+}> {
+  try {
+    const { data, error, response } = await eregisterListRegisterObservations({
+      query: { kind, station_id: STATION.number, limit: 24 },
+      throwOnError: false,
+    });
+    if (!error && Array.isArray(data?.observations)) {
+      return { observations: data.observations, state: "ready" };
+    }
+    return {
+      observations: [],
+      state: response?.status === 403 ? "forbidden" : "unavailable",
+    };
+  } catch {
+    return { observations: [], state: "unavailable" };
+  }
+}
+
 function lastObservedLabel(
   state: LiveState,
   latest: RegisterObservationRead | undefined
@@ -349,6 +375,9 @@ export function ERegister() {
   const [approvalStatus, setApprovalStatus] =
     useState<ApprovalController["status"]>("idle");
   const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
+  // What the screen showed when it was announced approved: the values, and the
+  // station amounts that the pressures are worked out from.
+  const [approvedShown, setApprovedShown] = useState<string | null>(null);
   const [approvalNotes, setApprovalNotes] = useState(0);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   // True for the whole of an approval run (the lock), whatever message it shows.
@@ -358,6 +387,7 @@ export function ERegister() {
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
   const [sending, setSendingState] = useState<SendingState>("loading");
+  const shownKey = JSON.stringify([formKey, stationSettings]);
   // New amounts change what the checks say: an open confirmation is stale.
   const settingsSeen = useRef(stationSettings);
   useEffect(() => {
@@ -369,44 +399,42 @@ export function ERegister() {
     );
   }, [stationSettings]);
   const [liveAviation, setLiveAviation] = useState<
-    Record<"METAR" | "SPECI", RegisterObservationRead[]>
-  >({ METAR: [], SPECI: [] });
+    Record<"METAR" | "SPECI", ReportList>
+  >({
+    METAR: { rows: [], state: "loading" },
+    SPECI: { rows: [], state: "loading" },
+  });
 
   useEffect(() => {
     let active = true;
-    const load = (kind: ReportKind) =>
-      eregisterListRegisterObservations({
-        query: { kind, station_id: STATION.number, limit: 24 },
-        throwOnError: false,
-      });
-    Promise.all([load("SYNOP"), load("METAR"), load("SPECI")])
-      .then(([synop, metar, speci]) => {
-        if (!active) return;
-        if (synop.error || !synop.data) {
-          setLiveState(
-            synop.response?.status === 403 ? "forbidden" : "unavailable"
-          );
-          return;
-        }
-        const loaded = synop.data.observations;
+    void readLatestObservations("SYNOP").then(({ observations, state }) => {
+      if (!active) return;
+      if (state === "ready") {
         // An entry found or saved while the list was loading stays in it.
         setLiveObservations((current) =>
           newestFirst([
             ...current.filter(
-              (item) => !loaded.some(({ id }) => id === item.id)
+              (item) => !observations.some(({ id }) => id === item.id)
             ),
-            ...loaded,
+            ...observations,
           ])
         );
-        setLiveAviation({
-          METAR: metar.data?.observations ?? [],
-          SPECI: speci.data?.observations ?? [],
-        });
-        setLiveState("ready");
-      })
-      .catch(() => {
-        if (active) setLiveState("unavailable");
-      });
+      }
+      setLiveState(state);
+    });
+    async function readAviation(kind: "METAR" | "SPECI") {
+      const { observations, state } = await readLatestObservations(kind);
+      if (!active) return;
+      let report: ReportList;
+      try {
+        report = { rows: toReportRows(observations), state };
+      } catch {
+        report = { rows: [], state: "unavailable" };
+      }
+      setLiveAviation((current) => ({ ...current, [kind]: report }));
+    }
+    void readAviation("METAR");
+    void readAviation("SPECI");
     return () => {
       active = false;
     };
@@ -706,8 +734,7 @@ export function ERegister() {
           markKept();
           return { kind: "approved", id: settled.id };
         }
-        setApprovalStatus("approved");
-        setApprovalMessage(EARLIER_APPROVED_MESSAGE);
+        announceEarlierApproved();
         setSaveState("idle");
         return null;
       }
@@ -940,6 +967,13 @@ export function ERegister() {
     setLiveObservations((current) => withEntry(current, approved));
   }
 
+  // An earlier version is approved; the values shown are not saved.
+  function announceEarlierApproved() {
+    setApprovedShown(null);
+    setApprovalStatus("approved");
+    setApprovalMessage(EARLIER_APPROVED_MESSAGE);
+  }
+
   // What the register now says about the approved observation's sends. The
   // accept call succeeds even when a send could not be queued.
   async function announceApproved(id: string) {
@@ -949,6 +983,7 @@ export function ERegister() {
     } catch {
       history = null;
     }
+    setApprovedShown(shownKey);
     setApprovalStatus("approved");
     const failure = history ? failedReason(history) : null;
     if (failure) {
@@ -1013,8 +1048,7 @@ export function ERegister() {
           markKept();
           await announceApproved(settled.id);
         } else {
-          setApprovalStatus("approved");
-          setApprovalMessage(EARLIER_APPROVED_MESSAGE);
+          announceEarlierApproved();
         }
         return;
       }
@@ -1182,6 +1216,7 @@ export function ERegister() {
     message: approvalMessage,
     start: startApproval,
     status: approvalStatus,
+    valuesApproved: approvalStatus === "approved" && approvedShown === shownKey,
     warningCount: approvalNotes,
   };
 
@@ -1228,10 +1263,13 @@ export function ERegister() {
   }
 
   const live = liveState === "ready";
-  const reports: Record<ReportKind, readonly ReportRow[]> = {
-    SYNOP: live ? toReportRows(liveObservations) : [],
-    METAR: live ? toReportRows(liveAviation.METAR) : [],
-    SPECI: live ? toReportRows(liveAviation.SPECI) : [],
+  const registerStatus: ReportList = { rows: [], state: liveState };
+  const reports: Record<ReportKind, ReportList> = {
+    SYNOP: live
+      ? { rows: toReportRows(liveObservations), state: "ready" }
+      : registerStatus,
+    METAR: live ? liveAviation.METAR : registerStatus,
+    SPECI: live ? liveAviation.SPECI : registerStatus,
   };
   const latestBody = liveObservations[0]?.body;
   const latestValues: Record<string, string> =
@@ -1491,7 +1529,7 @@ export function ERegister() {
           </p>
         </SectionCard>
         <div className="min-w-80 flex-1">
-          <LatestReports reports={reports} state={liveState} />
+          <LatestReports reports={reports} />
         </div>
       </div>
 

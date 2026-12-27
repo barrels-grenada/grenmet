@@ -124,6 +124,7 @@ bash scripts/production/restore-live.sh stop --environment production --confirm 
 
 **Good:** `Stopped:` with the names of the services, among them `api` and `worker`, and
 `Deploys and backups are refused from now on.` The database itself keeps running, untouched.
+Step 4 uses the time the service stop first completed to count what might go out twice.
 
 **Not good, or stopped halfway:** run the same command again; it goes on where it was. `A deploy or
 a backup is running` means wait for it. To undo this step, use [back](#the-way-back).
@@ -165,6 +166,15 @@ reason to stop: such a login was made by hand (the one for
 
 Look with the command that step 4 printed. Compare the table with what you expect: is the time of
 the backup right, is what was damaged whole here?
+
+**After an interrupted stop**, check delivery logs from `stop_started` through
+`stop_resumed` in UTC. Use the operator log if the start time is unknown.
+A worker may have stopped before the other services. The counts use `stop_time`,
+so they may include items that fell due while the worker was already down.
+For that interval, do not run the bulk updates below as written. Check mail,
+eRegister transfers and social posts individually. Hold back only confirmed
+deliveries and leave unsent items pending. If delivery is uncertain, pause
+before the switch and ask the service owner.
 
 **What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made, and was
 due before you stopped the site. Most of it went out a minute later, and would go out again after the deploy.
@@ -263,6 +273,11 @@ stays down until the deploy.
 2. Run **Deploy** for the release that was live, with the inputs in
    [Rollback by digest](release-runbook.md#rollback--redeploy), step 2, and approve it.
 
+If the enforced [backup gate](release-runbook.md#backup-gate) blocks the deploy,
+check the reason in the run summary. The default backup age limit is 26 hours.
+For an emergency deploy the owner approves, enter the reason in the
+`backup_gate_override` input on **Deploy**. The run summary records the reason.
+
 **Good:** the run is green. Its log says no `Unchanged prestart` and no `Unchanged cms-migrate`.
 
 **An older release.** The check of the volume is only in releases from v1.29.0 on, because Deploy
@@ -356,14 +371,18 @@ If it stops halfway, run it again. Not sure where you are: `status` changes noth
 | --- | --- | --- |
 | Database | PostgreSQL 17.12, all migrations of `dev`, invented rows | `postgres:17` at the digest of production |
 | Docker | A stand-in that starts real servers | Real, own project and volumes |
-| Send with a throwaway key, a cut-off file, a wrong key | Yes, SSH was a stand-in | To do |
-| Stop, restore, check, switch | Yes; restore and checks took 9 seconds with almost no data | To do |
-| Killed halfway in restore and in switch, then run again | Yes | Restore only |
-| Way back, before the switch, halfway and after a deploy | Yes, the deploy was a stand-in | To do |
+| Send with a throwaway key, a cut-off file, a wrong key | Yes, SSH was a stand-in | Throwaway-key transfer passed with a stand-in for SSH |
+| Stop, restore, check, switch | Yes; restore and checks took 9 seconds with almost no data | All four passed; all seven databases passed the restore checks |
+| Killed halfway in restore and in switch, then run again | Yes | Restore was killed, then retried successfully. Ctrl-C during stop and restore also passed |
+| Way back, before the switch, halfway and after a deploy | Yes, the deploy was a stand-in | Passed before the switch and after the simulated deploy. Retrying after the database container was unavailable also passed |
 | Live database that does not answer | Yes | No |
-| Counts and statements of step 5 | Yes, on the test database with one row of each kind | No |
-| Way back that needs a deploy, and the volume name after a PostgreSQL upgrade | Only in the automatic tests | No |
+| Counts and statements of step 5 | Yes, on the test database with one row of each kind | All eight statements ran. Five updates matched no rows in the invented dataset |
+| Way back that needs a deploy, and the volume name after a PostgreSQL upgrade | Only in the automatic tests | Rollback across a simulated deploy passed. The volume after a PostgreSQL upgrade remains unverified |
 | Deploy workflow, GitHub variable, Payload CMS schema, PostgreSQL 18 image | **No** | **No** |
 
 The rehearsal is `scripts/production/restore-live-rehearsal.sh`: 31 steps in three runs, among them one
 killed halfway and the way back to the old volume. It keeps the whole output of each step.
+The real Docker receipt reports 31 passing steps and 43 additional passing cases on
+`e965f73c1cb2fa69ffee93cc7f1a22ef156227a4`, using invented data. Real SSH, the Deploy workflow,
+the GitHub variable, the offline key and production data volume remain unverified.
+[Container rehearsal receipt](https://github.com/barrels-grenada/grenmet/pull/4982#issuecomment-8045467304).

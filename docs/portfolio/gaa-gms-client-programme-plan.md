@@ -6,9 +6,18 @@
 **Institutional authority:** Grenada Airports Authority  
 **Meteorological authority:** Grenada Meteorological Service  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-23
 
-## Current delivery focus — 7 October 2026
+<a id="current-delivery-focus--7-october-2026"></a>
+
+## Current delivery focus — 23 December 2026
+
+The owner put GAA and GMS work first. Focus on warning desk readiness, the
+record-only eRegister trial, verification of the intended app hosts, and Janitor
+acceptance. Use the programme's existing operational and institutional gates
+before changing what staff use.
+
+## Earlier HR foundation focus — 7 October 2026
 
 The immediate outcome is usable staff onboarding and the HR foundation, before
 Transport or Janitor. Aim for one accepted outcome each week, adjusting scope

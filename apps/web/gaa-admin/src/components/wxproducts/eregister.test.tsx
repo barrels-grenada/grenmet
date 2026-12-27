@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -118,18 +119,30 @@ it("shows an error state, never sample observations, when the register is unavai
   expect(document.body.textContent).not.toMatch(SAMPLE_TEXT);
 });
 
-it("says to ask for the observer role when the register refuses the user", async () => {
-  mocks.list.mockResolvedValue({
-    data: undefined,
-    error: { detail: "Insufficient permission for this operation" },
-    response: { status: 403 },
-  });
+it("keeps the register and aviation reports gated when the SYNOP read is refused", async () => {
+  const metar = { ...SAVED, kind: "METAR", raw_tac: "METAR trial reading" };
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve(
+      query.kind === "METAR"
+        ? { data: { observations: [metar] } }
+        : {
+            error: { detail: "Insufficient permission for this operation" },
+            response: { status: 403 },
+          }
+    )
+  );
   render(<ERegister />);
 
   await waitFor(() => expect(screen.getByText(NO_ACCESS_NOTE)).toBeTruthy());
   expect(screen.getByText("No register access")).toBeTruthy();
   expect(screen.queryByText(UNAVAILABLE_NOTE)).toBeNull();
   expect(document.body.textContent).not.toMatch(SAMPLE_TEXT);
+
+  fireEvent.click(screen.getByRole("tab", { name: "METAR" }));
+  expect(
+    screen.getByText("METAR reports are shown to register staff only.")
+  ).toBeTruthy();
+  expect(screen.queryByText(metar.raw_tac)).toBeNull();
 });
 
 it("says no observations are saved when the live read is empty", async () => {
@@ -146,6 +159,56 @@ it("says no observations are saved when the live read is empty", async () => {
   expect(document.body.textContent).not.toMatch(SAMPLE_TEXT);
   expect(screen.getByText(DAILY_NOTE)).toBeTruthy();
 });
+
+const METAR_UNAVAILABLE =
+  "METAR reports are unavailable. The register service did not respond.";
+
+it.each([
+  { failure: "service error", status: 503, message: METAR_UNAVAILABLE },
+  {
+    failure: "permission refusal",
+    status: 403,
+    message: "METAR reports are shown to register staff only.",
+  },
+  { failure: "rejected request", status: null, message: METAR_UNAVAILABLE },
+  { failure: "non-register response", status: 200, message: METAR_UNAVAILABLE },
+])(
+  "preserves SYNOP and a genuinely empty SPECI tab after a METAR $failure",
+  async ({ status, message }) => {
+    const synop = { ...SAVED, raw_tac: "AAXX trial reading" };
+    mocks.list.mockImplementation(({ query }) => {
+      if (query.kind === "METAR") {
+        if (status === 200) {
+          return Promise.resolve({
+            data: "Service status page",
+            response: { status },
+          });
+        }
+        return status === null
+          ? Promise.reject(new TypeError("METAR request failed"))
+          : Promise.resolve({
+              error: { detail: "METAR read failed" },
+              response: { status },
+            });
+      }
+      return Promise.resolve({
+        data: {
+          observations:
+            query.kind === "SYNOP" && query.limit === 24 ? [synop] : [],
+        },
+      });
+    });
+    render(<ERegister />);
+
+    const synopPanel = screen.getByRole("tabpanel", { name: "SYNOP" });
+    expect(await within(synopPanel).findByText(synop.raw_tac)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "METAR" }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText("No METAR reports recorded.")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "SPECI" }));
+    expect(await screen.findByText("No SPECI reports recorded.")).toBeTruthy();
+  }
+);
 
 it("names the missing pressure amounts for a station without them", async () => {
   mocks.list.mockResolvedValue({
@@ -536,6 +599,8 @@ const SAVED = {
   updated_at: "2026-11-08T12:01:00Z",
 };
 const ACCEPTED = { ...SAVED, state: "accepted" };
+const DRAFT_LABEL = "Draft · QC required";
+const APPROVED_LABEL = "Approved";
 const APPROVED_TEXT = /Approved\. Queued for WIS2/u;
 const ONE_NOTE = /1 note/u;
 const FIX_ERRORS = /Not approved: fix the errors/u;
@@ -605,6 +670,52 @@ it("saves and approves in one step when there are no notes", async () => {
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
+it("labels the hour approved after approval, and a draft again after an edit", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  await openEntryForm();
+  expect(screen.getByText(DRAFT_LABEL)).toBeTruthy();
+
+  approve();
+
+  await screen.findByText(APPROVED_LABEL);
+  expect(screen.queryByText(DRAFT_LABEL)).toBeNull();
+
+  editAirTemperature();
+
+  expect(screen.getByText(DRAFT_LABEL)).toBeTruthy();
+  expect(screen.queryByText(APPROVED_LABEL)).toBeNull();
+});
+
+it("no longer labels the hour approved when new station amounts change its pressures", async () => {
+  const amounts = {
+    qfe_offset_hpa: 0.3,
+    qnh_offset_hpa: 0.1,
+    sea_level_offset_hpa: 1,
+    station_id: "78958",
+    total_correction_hpa: 0,
+  };
+  mocks.settings.mockResolvedValue({ data: amounts });
+  mocks.putSettings.mockResolvedValue({
+    data: { ...amounts, qfe_offset_hpa: 0.4 },
+  });
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  await openEntryForm();
+  const qfe = () => screen.getByLabelText<HTMLInputElement>("QFE amount (hPa)");
+  await waitFor(() => expect(qfe().value).toBe("0.3"));
+  approve();
+  await screen.findByText(APPROVED_LABEL);
+
+  fireEvent.change(qfe(), { target: { value: "0.4" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+  await screen.findByText(DRAFT_LABEL);
+  expect(screen.queryByText(APPROVED_LABEL)).toBeNull();
+});
+
 it("says so when approved but a send could not be queued", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
@@ -627,6 +738,8 @@ it("says so when approved but a send could not be queued", async () => {
   await waitFor(() => expect(screen.getByText(SEND_FAILED)).toBeTruthy());
 });
 
+const SENDING_REQUIREMENT = "WIS2 and email require station sending to be on.";
+
 it("asks the observer to confirm when the checks have notes, and waits", async () => {
   checked([
     {
@@ -644,6 +757,7 @@ it("asks the observer to confirm when the checks have notes, and waits", async (
 
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toMatch(ONE_NOTE);
+  expect(dialog.textContent).toContain(SENDING_REQUIREMENT);
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.accept).not.toHaveBeenCalled();
 
@@ -913,7 +1027,8 @@ it("saves one correction as a draft only after confirmation", async () => {
   expect(question.textContent).toContain("waiting for a check");
   expect(mocks.correct).not.toHaveBeenCalled();
   clickButton(REPLACE);
-  await screen.findByText(DRAFT_SAVED);
+  const saved = await screen.findByText(DRAFT_SAVED);
+  expect(saved.textContent).toContain(SENDING_REQUIREMENT);
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
     path: { observation_id: SAVED.id },
@@ -1354,6 +1469,7 @@ it("an edit after an unclear accept that the register approved says the earlier 
   approve();
 
   await waitFor(() => expect(screen.getByText(EARLIER_APPROVED)).toBeTruthy());
+  expect(screen.getByText(DRAFT_LABEL)).toBeTruthy();
   expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(mocks.correct).not.toHaveBeenCalled();

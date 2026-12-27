@@ -77,7 +77,7 @@ describe("the airports of the logs", () => {
     ).toEqual([
       "Airport not named",
       "Maurice Bishop International (TGPY)",
-      "Lauriston (TGPZ)",
+      "Herbert A. Blaize (TGPZ)",
     ]);
     const second = screen.getByLabelText<HTMLSelectElement>(
       "Airport of Night desk"

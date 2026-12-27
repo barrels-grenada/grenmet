@@ -16,6 +16,7 @@ from src.hr.constants import (
     ERROR_LEAVE_REQUEST_IN_WORKFLOW,
     ERROR_LEAVE_REQUEST_NOT_DRAFT,
     ERROR_LEAVE_REQUEST_NOT_SUBMITTED,
+    ERROR_LEAVE_REQUEST_SELF_CO_APPROVER,
 )
 from src.hr.dependencies import get_leave_request_or_404, lock_form
 from src.hr.exceptions import (
@@ -208,6 +209,18 @@ async def validate_no_overlap(
         )
 
 
+def validate_co_approvers(
+    *, current_user: User, co_approver_user_ids: list[uuid.UUID]
+) -> None:
+    """Refuse the requester as their own co-approver.
+
+    Co-approval by yourself is meaningless, so this holds whatever the
+    department policy's ``allow_self_approval`` says.
+    """
+    if current_user.id in co_approver_user_ids:
+        raise HRValidationError(ERROR_LEAVE_REQUEST_SELF_CO_APPROVER)
+
+
 async def preview_leave_request_pdf(
     *, session: AsyncSession, current_user: User, payload: LeaveRequestCreate
 ) -> bytes:
@@ -270,6 +283,11 @@ async def create_leave_request(
         travel_to_date=payload.travel_to_date,
         submitting=not payload.as_draft,
     )
+    if not payload.as_draft:
+        validate_co_approvers(
+            current_user=current_user,
+            co_approver_user_ids=payload.co_approver_user_ids,
+        )
     from src.staff.models import StaffCredential
     from src.staff.service import require_ready
 
@@ -395,6 +413,9 @@ async def submit_leave_request(
     )
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
+    validate_co_approvers(
+        current_user=current_user, co_approver_user_ids=payload.co_approver_user_ids
+    )
 
     from src.staff.service import require_ready
 

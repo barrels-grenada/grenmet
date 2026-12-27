@@ -608,4 +608,16 @@ describe("API proxy route: the account a page was opened for", () => {
     expect([read.status, other.status]).toEqual([200, 200]);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+
+  it("compares the account on a warning raised from an alert", async () => {
+    const fetcher = benSignedIn();
+    const path = "/api/v1/cap/escalations";
+
+    expect((await POST(write(path, ANN))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await POST(write(path, BEN))).status).toBe(200);
+    fetcher.mockClear();
+    expect((await POST(write(path))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

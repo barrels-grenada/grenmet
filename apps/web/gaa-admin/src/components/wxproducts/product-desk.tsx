@@ -49,7 +49,7 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { format, isValid, parseISO } from "date-fns";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   loadProductHistoryAction,
   loadProductsAction,
@@ -62,6 +62,8 @@ import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
 import { RainChanceDialog } from "@/components/wxproducts/rain-chance-dialog";
+import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
+import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import {
   ABOVE_GREEN_MESSAGE,
@@ -395,6 +397,8 @@ function ProductEditor({
   existingSystems,
   issuedProducts,
   lastIssued,
+  onRaising,
+  covered,
   refusals,
 }: {
   /** The newest products, for proposing the next bulletin number; null until loaded. */
@@ -410,6 +414,10 @@ function ProductEditor({
   onSaved: (product: StoredProduct) => void;
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
+  /** Whether the question about raising a warning is shown. Keep it the same function. */
+  onRaising: (shown: boolean) => void;
+  /** Hides all but the question about raising a warning, which is drawn elsewhere. */
+  covered: boolean;
   disabled: boolean;
   /** How often the desk was refused its products since it was opened. */
   refusals: number;
@@ -420,6 +428,7 @@ function ProductEditor({
     initial?.publishedRevision ?? null
   );
   const sessionUser = useSessionUser();
+  const client = useAccountClient();
   const [start] = useState(() =>
     withIssuer(
       kind,
@@ -584,6 +593,7 @@ function ProductEditor({
       },
       expectedRevision,
       requestId: (previous?.requestId ?? 0) + 1,
+      user: sessionUser,
     }));
     if (open) setPdfExpanded(true);
   }
@@ -799,20 +809,23 @@ function ProductEditor({
     action: "draft" | "publish" | "withdraw"
   ) {
     held.current += 1;
-    const result = await saveProductAction({
-      id,
-      expectedRevision: revision,
-      kind,
-      values,
-      guidance,
-      action,
-      changeSummary,
-      reviewed,
-    });
+    const result = await saveProductAction(
+      {
+        id,
+        expectedRevision: revision,
+        kind,
+        values,
+        guidance,
+        action,
+        changeSummary,
+        reviewed,
+      },
+      sessionUser
+    );
     if (!result.ok) {
       // FastAPI joins every problem of one refusal into a line each.
       failWithMessages(result.error.split("\n"));
-      return null;
+      return result;
     }
     setProblems([]);
     setRevision(result.product.revision);
@@ -840,7 +853,7 @@ function ProductEditor({
       withdraw: "Withdrawn from the public website.",
     } as const;
     setMessage(messageByAction[action]);
-    return result.product;
+    return result;
   }
   /** Save the alert as a green draft, then ask FastAPI for the CAP warning draft. */
   async function raiseToWarning(
@@ -851,13 +864,17 @@ function ProductEditor({
     { alertId: string } | { error: string; existingAlertId?: string }
   > {
     const saved = await save({ ...values, level: "Green" }, "draft");
-    if (!saved)
-      return { error: "Save the alert first: fix the problem shown." };
+    // Said in the question too: the desk behind it can be hidden.
+    if (!saved.ok)
+      return {
+        error: `The alert was not saved, so no warning was raised: ${saved.error.replaceAll("\n", " ")}`,
+      };
     try {
       const raised = await capCreateEscalation({
+        client,
         body: {
           product_id: id,
-          revision: saved.revision,
+          revision: saved.product.revision,
           awareness_level: level,
           override_reason: overrideReason ?? null,
         },
@@ -903,14 +920,17 @@ function ProductEditor({
     const asked = refused.current;
     startTransition(async () => {
       try {
-        const result = await previewProductAction({
-          id,
-          kind,
-          values,
-          guidance,
-          expectedRevision: revision,
-          changeSummary,
-        });
+        const result = await previewProductAction(
+          {
+            id,
+            kind,
+            values,
+            guidance,
+            expectedRevision: revision,
+            changeSummary,
+          },
+          sessionUser
+        );
         if (
           asked !== refused.current ||
           JSON.stringify(form.state.values) !== submitted
@@ -1072,7 +1092,11 @@ function ProductEditor({
         }
         return (
           // Editor, preview and archive side by side: always full width.
-          <div className="@container" data-content-width="wide">
+          <div
+            className="@container"
+            data-content-width="wide"
+            hidden={covered}
+          >
             <DeskLayout
               archive={archive}
               editor={
@@ -1590,10 +1614,12 @@ function ProductEditor({
                         </p>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        {isBulletin(kind) && canRaise ? (
+                        {isBulletin(kind) && (canRaise || raiseOpen) ? (
                           <>
                             <Button
-                              disabled={!can("wxproducts.products.draft")}
+                              disabled={
+                                !(canRaise && can("wxproducts.products.draft"))
+                              }
                               onClick={() => setRaiseOpen(true)}
                               type="button"
                               variant="outline"
@@ -1602,6 +1628,9 @@ function ProductEditor({
                             </Button>
                             {raiseOpen ? (
                               <RaiseToWarningDialog
+                                allowed={
+                                  canRaise && can("wxproducts.products.draft")
+                                }
                                 impact={values.impact}
                                 kind={kind}
                                 likelihood={values.likelihood}
@@ -1609,6 +1638,7 @@ function ProductEditor({
                                 onRaise={(level, overrideReason) =>
                                   raiseToWarning(values, level, overrideReason)
                                 }
+                                onShown={onRaising}
                                 open
                               />
                             ) : null}
@@ -1785,6 +1815,7 @@ function DirtyState({
 function matrixRefusal(error: unknown): string | null {
   if (typeof error !== "object" || error === null) return null;
   const { status, data } = error as { status?: number; data?: unknown };
+  if (status === PAGE_ACCOUNT_STATUS) return "another person is signed in now.";
   if (status !== 422 || typeof data !== "object" || data === null) return null;
   const { detail } = data as { detail?: unknown };
   return typeof detail === "string" ? detail : null;
@@ -1818,6 +1849,16 @@ export function ProductDesk({
   useEffect(() => {
     unsaved.current = dirty;
   }, [dirty]);
+  // The question about raising a warning saves the alert first, and the colour and the
+  // reason typed in it are in no record. When the products are refused while it is
+  // open, the desk behind it is hidden at once and cleared when the question closes.
+  const raising = useRef(false);
+  const coveredNow = useRef(false);
+  const [covered, setCovered] = useState(false);
+  const cover = useCallback((next: boolean) => {
+    coveredNow.current = next;
+    setCovered(next);
+  }, []);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1826,6 +1867,20 @@ export function ProductDesk({
   const [archivePage, setArchivePage] = useState(0);
   const deskKinds = kinds.includes(kind) ? kinds : [...kinds, kind];
   const hasAlertTabs = deskKinds.some((value) => !isForecastKind(value));
+  const clearEditor = useCallback(() => {
+    if (unsaved.current) return;
+    setSelected(null);
+    setEditorKey((key) => key + 1);
+  }, []);
+  const onRaising = useCallback(
+    (shown: boolean) => {
+      raising.current = shown;
+      if (shown || !coveredNow.current) return;
+      cover(false);
+      clearEditor();
+    },
+    [clearEditor, cover]
+  );
   useEffect(() => {
     if (reload < 0) return;
     let active = true;
@@ -1835,6 +1890,7 @@ export function ProductDesk({
       .then((result) => {
         if (!active) return;
         if (result.ok) {
+          cover(false);
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
         } else if (result.refused) {
@@ -1844,10 +1900,8 @@ export function ProductDesk({
           setProducts([]);
           setNewest(null);
           setRefusals((count) => count + 1);
-          if (!unsaved.current) {
-            setSelected(null);
-            setEditorKey((key) => key + 1);
-          }
+          if (raising.current && !unsaved.current) cover(true);
+          else clearEditor();
           setLoadError(result.error);
         } else {
           // Any other failure keeps what was read, with the warning.
@@ -1864,7 +1918,7 @@ export function ProductDesk({
     return () => {
       active = false;
     };
-  }, [archivePage, reload]);
+  }, [archivePage, clearEditor, cover, reload]);
   function leave(action: () => void) {
     if (saving) return;
     if (dirty) setDiscard(() => action);
@@ -1883,6 +1937,7 @@ export function ProductDesk({
         }}
         open={discard !== null}
       />
+      {covered ? <p className="text-destructive text-sm">{loadError}</p> : null}
       <ProductEditor
         archive={
           <ProductList
@@ -1951,6 +2006,7 @@ export function ProductDesk({
             </Tabs>
           ) : null
         }
+        covered={covered}
         disabled={loading}
         existingSystems={[
           ...new Map(
@@ -1967,6 +2023,7 @@ export function ProductDesk({
         lastIssued={lastIssuedForecast(newest ?? [], kind)}
         onBusy={setSaving}
         onDirty={setDirty}
+        onRaising={onRaising}
         onSaved={() => {
           // Out of date until the reload answers, and unknown if it fails.
           setNewest(null);

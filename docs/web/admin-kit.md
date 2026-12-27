@@ -89,8 +89,10 @@ read again for another account, a notice asks that person to go on, which loads 
 page again. The first person gets the page back only with a full load too. The app
 passes `account` (id and name) and `notYou`: how somebody else signs in as
 themselves. With `anotherIsSignedIn` each new path asks who is signed in; an answer
-that comes after something was typed or chosen changes nothing. A link that changes only the
-query does not ask: use a plain `<a>` where the next page acts for a person.
+that comes after something was typed or chosen changes nothing. This is a help and no
+guarantee: until the answer is there, a page read for one person can stand under the
+name of another. A link that changes only the query does not ask: use a plain `<a>`
+where the next page acts for a person.
 
 ## Preferences
 

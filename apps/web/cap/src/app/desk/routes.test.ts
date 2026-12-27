@@ -125,10 +125,11 @@ describe("POST /desk/api", () => {
   });
 
   describe("the note for the page that loads after it", () => {
-    const call = (action: string, account: string, cookie = "") =>
+    const OTHER_ID = "0b000000-0000-4000-8000-00000000000b";
+    const call = (action: string, account: string, cookie = "", id = ID) =>
       proxyPost(
         new NextRequest(
-          `https://cap.barrels.gd/desk/api/v1/cap/alerts/${ID}/${action}`,
+          `https://cap.barrels.gd/desk/api/v1/cap/alerts/${id}/${action}`,
           {
             body: "{}",
             headers: { ...HOST, cookie, "x-page-account": account },
@@ -163,9 +164,19 @@ describe("POST /desk/api", () => {
       }
     );
 
+    it("names its warning, and a step on another warning leaves it", async () => {
+      const left = note(await call("publish", "")) ?? "";
+      const kept = left.split(";")[0] ?? "";
+      expect(kept).toContain(`.${ID}`);
+      expect(note(await call("publish", STAFF_ID, kept, OTHER_ID))).toBeNull();
+      const both = note(await call("cancel", "", kept, OTHER_ID)) ?? "";
+      expect(both).toContain(`.${ID}`);
+      expect(both).toContain(`.${OTHER_ID}`);
+    });
+
     it("is not replaced by a refused save while it is fresh", async () => {
       const at = (ms: number) =>
-        `__Host-cap_desk_not_done=publish.${Date.now() - ms}`;
+        `__Host-cap_desk_not_done=publish.${Date.now() - ms}.${ID}`;
       expect(note(await call("reviews", "", at(1000)))).toBeNull();
       expect(note(await call("cancel", "", at(1000)))).toContain("=cancel.");
       expect(note(await call("reviews", "", at(121_000)))).toContain("=other.");

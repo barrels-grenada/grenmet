@@ -1888,6 +1888,8 @@ describe("a self-approved warning awaiting review", () => {
   });
 });
 
+const TRY_HERE = /try again here/u;
+
 describe("another person signed in after the page was opened", () => {
   const SIGNED_IN_NOW = "Not done: Ben Next is signed in now.";
 
@@ -1903,7 +1905,7 @@ describe("another person signed in after the page was opened", () => {
   it("names them, stops the steps and keeps this page", async () => {
     acceptAll();
     api.capApproveAlert.mockReturnValue(accountChanged());
-    show(own(), ALL, AUTHOR);
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
     await take("Approve and publish", "Publish real warning");
 
     expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
@@ -1912,6 +1914,25 @@ describe("another person signed in after the page was opened", () => {
     expect(
       screen.getByRole("button", { name: "Approve and publish" })
     ).toBeEnabled();
+  });
+
+  it("takes no further step from a page whose first step was done", async () => {
+    acceptAll();
+    api.capApproveAlert.mockReturnValue(accountChanged());
+    show(own({ lifecycle_state: "DRAFT" }), ALL, AUTHOR);
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(api.capSubmitAlert).toHaveBeenCalledOnce();
+    expect(screen.queryByText(TRY_HERE)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Load this page again" })
+    ).toBeEnabled();
+    const again = screen.getByRole("button", { name: "Approve and publish" });
+    expect(again).toBeDisabled();
+    fireEvent.click(again);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it("keeps the page and the reason after an emergency publish that was not done", async () => {

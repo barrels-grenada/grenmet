@@ -128,6 +128,19 @@ describe("a link inside the app, which keeps the layout", () => {
     expect(notes()).toBeTruthy();
   });
 
+  it("is not put off by a press beside the controls", async () => {
+    let answer: (changed: boolean) => void = () => undefined;
+    mocks.anotherIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await followLink();
+    fireEvent.click(document.body);
+    await act(async () => answer(true));
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
   it("takes no typing while the layout is read again", async () => {
     let arrived: () => void = () => undefined;
     mocks.refresh.mockImplementation(

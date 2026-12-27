@@ -21,14 +21,16 @@ function cameFromAnotherPage(path: string): boolean {
   return before !== null && before !== path;
 }
 
-/** What a person does on a page: typing, choosing, and a press on anything but a link. */
+/** What a person does on a page: typing, choosing, and a press on a button or a field. */
 const WORK = ["input", "change", "click"] as const;
 
+const CONTROLS =
+  "button, input, select, textarea, label, summary, [contenteditable], [role=button], [role=checkbox], [role=combobox], [role=menuitem], [role=option], [role=radio], [role=switch], [role=tab]";
+
 function isWork(event: Event): boolean {
-  return !(
-    event.type === "click" &&
-    event.target instanceof Element &&
-    event.target.closest("a[href]")
+  if (event.type !== "click") return true;
+  return (
+    event.target instanceof Element && event.target.closest(CONTROLS) !== null
   );
 }
 
@@ -36,8 +38,9 @@ function isWork(event: Event): boolean {
  * A link inside the app brings a new page and keeps the layout, with the person it was
  * read for. So each new page asks who is signed in, and has the layout read again when
  * that is another person. An answer that comes after something was typed or chosen is left alone,
- * so that a slow line costs nobody their words: a save is still compared by the server,
- * and the next link asks again. Returns whether the layout is being read again.
+ * so that a slow line costs nobody their words. So this is a help and no guarantee: until
+ * the answer is there, the page of one person can stand under the name of another. A save
+ * is still compared by the server, and the next link asks again. Returns whether the layout is being read again.
  */
 function useAskAfterLink(
   id: string,

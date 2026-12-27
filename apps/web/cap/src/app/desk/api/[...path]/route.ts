@@ -9,18 +9,19 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
 import {
-  isWarningNote,
+  addNote,
+  answerNotes,
   NOT_DONE_COOKIE,
   NOT_DONE_OPTIONS,
   NOT_DONE_SECONDS,
   notDoneNote,
-  readNotDoneNote,
 } from "@/lib/desk/not-done";
 import {
   PAGE_ACCOUNT_HEADER,
   PAGE_OUT_OF_DATE,
   pageAccountRefusal,
 } from "@/lib/desk/page-account";
+import type { DeskCall } from "@/lib/desk/proxy-rules";
 import {
   DESK_API_PREFIX,
   deskUpstreamUrl,
@@ -53,7 +54,7 @@ function refuse(status: number, detail: string): NextResponse {
 function refuseOtherPage(
   request: NextRequest,
   user: SessionUserPublic,
-  template: string
+  call: DeskCall
 ): NextResponse | null {
   if (request.method === "GET") return null;
   const refusal = pageAccountRefusal(request.headers.get(PAGE_ACCOUNT_HEADER), {
@@ -68,35 +69,34 @@ function refuseOtherPage(
   const now = new Date();
   const kept = request.cookies.get(NOT_DONE_COOKIE)?.value ?? "";
   const note =
-    refusal.data.code === PAGE_OUT_OF_DATE ? notDoneNote(template, now) : null;
-  // A refused save does not take the place of a note about a step on a warning.
-  const outranked =
-    isWarningNote(kept) &&
-    readNotDoneNote(kept, now) !== null &&
-    !isWarningNote(note ?? "");
-  if (note && !outranked) {
-    response.cookies.set(NOT_DONE_COOKIE, note, {
-      ...NOT_DONE_OPTIONS,
-      maxAge: NOT_DONE_SECONDS,
-    });
-  }
+    refusal.data.code === PAGE_OUT_OF_DATE
+      ? notDoneNote(call.template, now, call.ids[0])
+      : null;
+  if (note) keepNotes(response, kept, addNote(kept, note, now));
   return response;
+}
+
+function keepNotes(response: NextResponse, before: string, notes: string) {
+  if (notes === before) return;
+  response.cookies.set(NOT_DONE_COOKIE, notes, {
+    ...NOT_DONE_OPTIONS,
+    maxAge: notes ? NOT_DONE_SECONDS : 0,
+  });
 }
 
 /**
  * A change was sent on, whatever came of it, so the notice of an earlier refusal goes.
- * One about a step on a warning stays until such a step was sent on, not only a save.
+ * One about a step on a warning stays until a step on that warning was sent on.
  */
 function clearNote(
   request: NextRequest,
-  template: string,
+  call: DeskCall,
   response: NextResponse
 ) {
   const kept = request.cookies.get(NOT_DONE_COOKIE)?.value;
   if (request.method === "GET" || !kept) return;
-  const sent = notDoneNote(template, new Date());
-  if (!sent || (isWarningNote(kept) && !isWarningNote(sent))) return;
-  response.cookies.set(NOT_DONE_COOKIE, "", { ...NOT_DONE_OPTIONS, maxAge: 0 });
+  const sent = notDoneNote(call.template, new Date(), call.ids[0]);
+  if (sent) keepNotes(response, kept, answerNotes(kept, sent));
 }
 
 /** Built new: nothing else that the browser sent goes to FastAPI. */
@@ -143,7 +143,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return refuse(503, "The sign-in service did not answer.");
   }
 
-  const otherPage = refuseOtherPage(request, exchange.user, call.template);
+  const otherPage = refuseOtherPage(request, exchange.user, call);
   if (otherPage) return otherPage;
 
   let body: Uint8Array | undefined;
@@ -170,7 +170,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     // The change may have arrived all the same, so the note goes here too.
     reportError(error, "cap-desk-proxy");
     const response = refuse(502, "The warning service did not answer.");
-    clearNote(request, call.template, response);
+    clearNote(request, call, response);
     return response;
   }
 
@@ -182,7 +182,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
         upstream.headers.get("content-type") ?? "application/json",
     },
   });
-  clearNote(request, call.template, response);
+  clearNote(request, call, response);
   if (upstream.status === 401) clearSessionCookieOnResponse(config, response);
   return response;
 }

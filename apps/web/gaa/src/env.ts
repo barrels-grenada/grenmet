@@ -34,8 +34,6 @@ export interface GaaEnv {
   readonly GAA_SHOW_TENDERS: boolean;
   /** Public origin, used for metadata, canonical links and the sitemap. */
   readonly GAA_SITE_URL: string;
-  /** A Pages build from another branch than main, so staging: every page says it is a draft. */
-  readonly IS_DRAFT_SITE: boolean;
 }
 
 export function parseEnv(source: Record<string, string | undefined>): GaaEnv {
@@ -46,7 +44,6 @@ export function parseEnv(source: Record<string, string | undefined>): GaaEnv {
     GAA_SHOW_NEWS: isOn(source.GAA_SHOW_NEWS),
     GAA_SHOW_TENDERS: isOn(source.GAA_SHOW_TENDERS),
     GAA_SITE_URL: originOf(source.GAA_SITE_URL, DEFAULT_SITE_URL),
-    IS_DRAFT_SITE: !isLiveBranch(source.CF_PAGES_BRANCH),
   };
 }
 
@@ -58,3 +55,9 @@ export const env = parseEnv({
   GAA_SHOW_TENDERS: process.env.GAA_SHOW_TENDERS,
   GAA_SITE_URL: process.env.GAA_SITE_URL,
 });
+
+/** A Pages build of any branch but main, so staging: every page says it is a draft. */
+export const isDraftBranch = (branch: string | undefined) =>
+  !isLiveBranch(branch);
+
+export const IS_DRAFT_SITE = isDraftBranch(process.env.CF_PAGES_BRANCH);

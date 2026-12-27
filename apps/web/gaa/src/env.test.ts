@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "@/env";
+import { isDraftBranch, parseEnv } from "@/env";
 
 describe("GAA_SITE_URL", () => {
   it("defaults to the production origin", () => {
@@ -54,12 +54,10 @@ describe("GAA_LAUNCHED on Cloudflare Pages", () => {
   });
 });
 
-describe("IS_DRAFT_SITE", () => {
+describe("the draft notice", () => {
   it("is on for staging and off for the live site and other builds", () => {
-    const draft = (CF_PAGES_BRANCH?: string) =>
-      parseEnv({ CF_PAGES_BRANCH }).IS_DRAFT_SITE;
-    expect(draft("staging")).toBe(true);
-    expect(draft("main")).toBe(false);
-    expect(draft()).toBe(false);
+    expect(isDraftBranch("staging")).toBe(true);
+    expect(isDraftBranch("main")).toBe(false);
+    expect(isDraftBranch(undefined)).toBe(false);
   });
 });

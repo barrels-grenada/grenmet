@@ -2,22 +2,28 @@
 
 **Status:** Active checklist  
 **Owner:** Barrels Grenada engineering (DNS and Cloudflare changes: the owner)  
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-27
 
 ADR-0073 phase 1 ([#2658](https://github.com/barrels-grenada/grenmet/issues/2658)): the docs,
 Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are static exports
 (`output: "export"`, no sign-in: owner decision, 30 Nov 2026). The repository side is done;
 the Cloudflare dashboard and DNS steps below are the owner's.
 
-**State, 20 Dec 2026:** nothing else in the repository is needed to deploy these sites. Like
-`commit`, `elections` and the PWAs, Pages builds them from the Git integration (no GitHub
-workflow deploys a static site), so the "deploy wired" part is the build settings below, which
-the three apps already satisfy (checked with `CF_PAGES=1 CF_PAGES_BRANCH=staging`: each build
-passes and picks the staging API). The six Pages projects (three staging, three production) are
-**not created yet**; the lead creates the staging ones first. Production waits for the owner's
-production freeze to end (Mon 21 Dec 2026, 14:00 Grenada) and for the owner's DNS approval.
+**State, 27 Dec 2026:** the three staging projects exist, build `staging`, and serve
+`docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access. The three
+production projects do not exist; `docs`, `signal` and `mbia.barrels.gd` are still served by
+the droplet. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
+`SKIP_DEPENDENCY_INSTALL`: without `NEXT_PUBLIC_TURNSTILE_SITE_KEY` their forms send no bot
+check token, so the API refuses them wherever its check is on, and without the Sentry
+variables they report no errors.
 
-## Staging projects (create first)
+Checked on 27 Dec 2026 with the production settings below, comparing `wrangler pages dev`
+with the container's own server: all 906 addresses in the three exports give the same page
+or a redirect to it, the three forms post to `https://api.barrels.gd` from the site's own origin with a bot check
+token, and the pages log no script or policy error. The API and the bot check were stand-ins,
+so step 3 below still sends one real message per form.
+
+## Staging projects
 
 Staging follows the rule of 18 Dec 2026 (#4360, `docs/ports.md`, "Hosted on Cloudflare Pages"):
 one project per site, production branch `staging`, branch previews off, behind Cloudflare Access.
@@ -40,7 +46,7 @@ only after the `<project>.pages.dev` build is checked; the staging containers ke
 ## Pages projects
 
 Create each from the Git integration on `barrels-grenada/grenmet` (the same way as `commit`,
-`babydoll`, `barrels` and `elections`): production branch `main`, preview branch `dev`,
+`babydoll`, `barrels` and `elections`): production branch `main`, branch previews off,
 root directory the repository root, `NODE_VERSION=24` (the build scripts use
 `import.meta.main`, Node 24.2 or later, and fail loudly on older Node).
 
@@ -50,10 +56,10 @@ root directory the repository root, `NODE_VERSION=24` (the build scripts use
 | `barrels-signal` | `signal.barrels.gd` | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-signal...' && pnpm --filter '@barrelsgd/web-signal^...' run --if-present build && pnpm --filter @barrelsgd/web-signal build` | `apps/web/signal/out` |
 | `barrels-mbia` | `mbia.barrels.gd` | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-mbia...' && pnpm --filter '@barrelsgd/web-mbia^...' run --if-present build && pnpm --filter @barrelsgd/web-mbia build` | `apps/web/mbia/out` |
 
-Watch paths for each: `apps/web/<app>/**`, `packages/ui/**`, `packages/api-client/**`,
-`packages/tsconfig/**`, `packages/gms/**` (Docs imports its styles), `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml`.
+Watch paths for each, as on the staging projects: `apps/web/<app>/**`, `packages/**`,
+`scripts/ops/csp-report-headers.mjs`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml`.
 
-Build variables (production and preview; the API address is not a variable: the build picks
+Build variables (the API address is not a variable: the build picks
 it from the branch, `CF_PAGES_BRANCH=main` is `https://api.barrels.gd`, every other branch is
 `https://api.staging.barrels.gd`):
 
@@ -61,12 +67,18 @@ it from the branch, `CF_PAGES_BRANCH=main` is `https://api.barrels.gd`, every ot
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | `https://docs.barrels.gd` | `https://signal.barrels.gd` | `https://mbia.barrels.gd` |
 | `NEXT_PUBLIC_SENTRY_DSN` | the app's DSN | the app's DSN | the app's DSN |
-| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | `production` / `preview` | `production` / `preview` | `production` / `preview` |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | `production` | `production` | `production` |
+| `NEXT_PUBLIC_ENVIRONMENT` | `production` | `production` | `production` |
+| `SKIP_DEPENDENCY_INSTALL` | `1` | `1` | `1` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | yes | yes | yes |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | no | yes (consent-gated analytics) | no |
 | `NEXT_PUBLIC_RELEASE` | optional | optional | optional |
 | `SENTRY_PROJECT` | the app's project | the app's project | the app's project |
 | `SENTRY_AUTH_TOKEN` (secret) | optional, source-map upload | optional | optional |
+
+The values are public and already on the live sites: open `https://signal.barrels.gd/runtime-env.js`
+and copy the Sentry address, the Turnstile key and the PostHog key (all three sites use the same
+Sentry address and Turnstile key). Copy them before the switch.
 
 Details per site: `docs/deployment.md` ("Docs static export", "Signal static export",
 "MBIA static export").
@@ -81,17 +93,37 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
   browser fetches it after load, the prerendered page shows the labelled sample board first);
   `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` for this site; server Sentry.
 
+What the switch itself changes:
+
+- **Old Docs addresses start to work.** `/hurricane-plan` and the other moved GAA and GMS
+  documents answer 404 today, because the container does not read `_redirects`. On Pages they
+  redirect to the GMS portal (sign-in needed).
+- **`/page/` and `/page.html` redirect to `/page`** (308). The container answers 200 for all three.
+- **`X-Frame-Options` becomes `DENY`** (Traefik sends `SAMEORIGIN`). No page of the three
+  frames another.
+- **`/api/health` has no JSON content type.** The body is the same.
+- **A merge to `main` publishes these sites by itself,** next to the deploy workflow and not
+  after it. The deploy's automatic rollback does not touch them: roll a site back in its Pages
+  project (Deployments, "Rollback to this deployment"). The deploy's smoke test still reads the
+  three home pages, so a broken Pages site fails a production deploy.
+
 ## Cutover, per site (one at a time, docs first)
 
-1. Create the Pages project with the settings above. Open the `<project>.pages.dev` build.
-   Confirm: pages render, `/runtime-env.js` loads (Signal and MBIA only; the Docs export must not
-   ship it), headers (`curl -sI`), the form posts
-   from the custom domain only (`*.pages.dev` is not on the API CORS list, so a preview cannot
-   submit a form).
-2. Add the custom domain in Pages and switch the DNS record (`<site>.barrels.gd`) from the
-   droplet to the Pages target. Keep the Traefik host rule: the container is the rollback.
-3. Check the live host: a page, `/robots.txt`, `/sitemap.xml`, the form (staging first for
-   staging hosts if they get Pages projects; the staging droplet has none today).
+1. Create the Pages project with the settings above and wait for its first build of `main`.
+   Open the `<project>.pages.dev` build. Confirm: pages render, `/runtime-env.js` names
+   `https://api.barrels.gd` (Signal and MBIA only; the Docs export must not ship it), headers
+   (`curl -sI`). Forms work from the custom domain only (`*.pages.dev` is not on the API CORS list).
+2. Write down the DNS record that serves the host now, or that there is none and the
+   `*.barrels.gd` wildcard serves it. Then, in this order: add the custom domain to the Pages
+   project, and point the host at Pages with a proxied `CNAME` to `<project>.pages.dev`. The
+   dashboard does both in one step; the API adds only the domain. A `CNAME` made before the
+   domain is on the project answers 522. The edge allowlist already admits the three hosts.
+   Keep the Traefik host rule: the container is the way back.
+3. Wait until the domain reads "Active", then check the live host: the home page and one inner
+   page, `/robots.txt`, `/sitemap.xml`, one real form message (Docs: "Was this page helpful?";
+   Signal: newsletter sign-up; MBIA: contact form), and for Docs that `/hurricane-plan`
+   redirects. The answer comes from Pages when `x-frame-options` is `DENY`. Start the next site
+   only after this one passes.
 4. Run one release with the containers still defined. They are behind the `rollback` compose
    profile (`infra/docker/docker-compose.deploy.yml`) and run only while `COMPOSE_PROFILES`
    lists `rollback` (`infra/docker/production.env`, `infra/docker/staging.env`).
@@ -116,6 +148,13 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
 
 ## Rollback
 
-Switch the DNS record back to the droplet. While `rollback` is in `COMPOSE_PROFILES` the
-container still serves the same `out/`. If it was already stopped, add `rollback` back and
+Put the DNS record back as step 2 wrote it down: delete the `CNAME` when the wildcard served the
+host before, otherwise restore the old record. Then remove the custom domain from the Pages
+project. The host is back on the droplet as soon as the record changes. While `rollback` is in
+`COMPOSE_PROFILES` the container still serves the site, with the content of the last deploy.
+Traefik cannot renew the certificate of a host whose DNS points at Pages, so do not count on this
+way back for more than one release: after the certificate expires the host answers 526 until
+Traefik has a new one.
+
+If the container was already stopped, add `rollback` back and
 redeploy (run the Deploy workflow, or on the host `docker compose --env-file <env>.env --env-file runtime/.env.local -f docker-compose.deploy.yml -p <project> --profile rollback up -d web-<app>`, the invocation at the top of the Compose file).

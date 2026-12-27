@@ -650,8 +650,8 @@ are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `pub
 sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
 keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
 The docs app is a static export (`output: "export"`), like Elections.
-Cloudflare Pages builds it (projects `barrels-docs` and `barrels-docs-staging`, not created
-yet; steps in [`operations/pages-cutover.md`](operations/pages-cutover.md)); the DigitalOcean
+Cloudflare Pages builds it (project `barrels-docs-staging`; `barrels-docs` is created at the
+cutover, steps in [`operations/pages-cutover.md`](operations/pages-cutover.md)); the DigitalOcean
 `web-docs` container keeps serving the same `out/` until its removal release.
 
 | Setting | Value |
@@ -714,8 +714,8 @@ delete old ones in the dashboard or through the Pages deployments API if the lis
 
 `apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
 above. It is ready for Pages (ADR-0073 phase 1, #2658); the Pages projects (`barrels-signal`,
-`barrels-signal-staging`) are not created yet (the lead creates the staging one first,
-[`operations/pages-cutover.md`](operations/pages-cutover.md)) and the `web-signal` container keeps serving the same `out/` until the cutover.
+`barrels-signal-staging`) are for production and staging. The staging one is in use; the production one is created at the cutover
+([`operations/pages-cutover.md`](operations/pages-cutover.md)), and the `web-signal` container keeps serving the same `out/` until the cutover.
 
 | Setting | Value |
 | --- | --- |
@@ -769,9 +769,9 @@ project, set the variables above, point DNS, then disable the `web-signal` servi
 ## MBIA static export (Cloudflare Pages)
 
 `apps/web/mbia` (mbia.barrels.gd) is a static export (`output: "export"`), like Signal above
-(ADR-0073 phase 1, #2658). The Pages projects (`barrels-mbia`, `barrels-mbia-staging`) are not
-created yet and the `web-mbia`
-container keeps serving the same `out/` until the cutover. Full cutover steps and rollback:
+(ADR-0073 phase 1, #2658). The Pages project `barrels-mbia-staging` serves
+staging; `barrels-mbia` is created at the cutover, and until then the `web-mbia`
+container keeps serving the same `out/`. Full cutover steps and rollback:
 [`operations/pages-cutover.md`](operations/pages-cutover.md).
 
 | Setting | Value |
@@ -1077,7 +1077,7 @@ the end of this section after a host change.
 | FastAPI | 8000 | https://api.barrels.gd | https://api.staging.barrels.gd | Barrels | DigitalOcean | Live: 404 at `/` (health is `/api/v1/utils/health-check/`); staging 404 at `/` |
 | Barrels Bookings (`apps/web/bookings`) | 3015 | https://bookings.barrels.gd | https://bookings.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels Events (`apps/web/events`) | 3009 | https://events.barrels.gd | https://events.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
-| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal` and `barrels-signal-staging`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
+| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; staging on Cloudflare Pages (`barrels-signal-staging`, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging behind Cloudflare Access |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | https://elections.staging.barrels.gd | Barrels | Cloudflare Pages (staging `elections-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | https://commit.staging.barrels.gd | Barrels | Cloudflare Pages (staging `commit-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging on Pages, behind Cloudflare Access |
@@ -1086,8 +1086,8 @@ the end of this section after a host change.
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | GMS Pro (`apps/web/gmsdash`) | 3013 | https://gmspro.barrels.gd (`gmsdash.barrels.gd` redirects, #4264) | https://gmspro.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean | Live: 200; staging 401 |
-| MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | DigitalOcean | Live: 200; staging 401 |
+| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean; staging on Cloudflare Pages (`barrels-docs-staging`) | Live: 200; staging behind Cloudflare Access |
+| MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | DigitalOcean; staging on Cloudflare Pages (`barrels-mbia-staging`) | Live: 200; staging behind Cloudflare Access |
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |

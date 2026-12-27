@@ -316,7 +316,7 @@ it("empties tides with a row taken out when the new date has no table and says s
   });
   expect(await screen.findByText(YOUR_CHANGE)).toBeVisible();
   expect(
-    screen.getByText(
+    await screen.findByText(
       "No tide predictions for 10 Nov 2026 in the table. Tide fields left empty."
     )
   ).toBeVisible();
@@ -336,7 +336,9 @@ it("empties corrected tides and still says so when the new table cannot be read"
   });
   expect(await screen.findByText(YOUR_CHANGE)).toBeVisible();
   expect(
-    screen.getByText("The tide table could not be read. Nothing was filled.")
+    await screen.findByText(
+      "The tide table could not be read. Nothing was filled."
+    )
   ).toBeVisible();
   expect(time).toHaveValue("");
 });
@@ -1004,7 +1006,9 @@ it("offers a new flood the next number without an unsaved change, and a stored o
   const user = userEvent.setup();
   await open(["flood"], [bulletin("flood", "4", "11:00")]);
   expect(screen.getByLabelText(ISSUE_DATE)).toHaveValue("");
-  expect(screen.getByLabelText("Bulletin number")).toHaveValue("5");
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("5")
+  );
   expect(screen.queryByText("Unsaved changes")).toBeNull();
 
   await user.click(screen.getByRole("button", { name: OPEN_FLOOD }));
@@ -1024,7 +1028,7 @@ it("updates the Small Craft number and keeps the text, focus and discard guard",
   const issue = screen.getByLabelText(ISSUE_DATE);
   const number = screen.getByLabelText("Bulletin number");
   expect(issue).toHaveValue("2026-11-09T05:00");
-  expect(number).toHaveValue("2");
+  await waitFor(() => expect(number).toHaveValue("2"));
   await user.type(screen.getByLabelText("Synopsis *"), "High seas");
   await user.click(issue);
   fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
@@ -1047,7 +1051,7 @@ it("starts at 1 after an All clear even before its expiry", async () => {
     ]
   );
   const number = screen.getByLabelText("Bulletin number");
-  expect(number).toHaveValue("2");
+  await waitFor(() => expect(number).toHaveValue("2"));
   fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
     target: { value: "2026-11-09T12:00" },
   });
@@ -1058,7 +1062,7 @@ it("restarts after expiry and uses the opening time again when cleared", async (
   await open(["marine"], [bulletin("marine", "2", "01:00")]);
   const issue = screen.getByLabelText(ISSUE_DATE);
   const number = screen.getByLabelText("Bulletin number");
-  expect(number).toHaveValue("3");
+  await waitFor(() => expect(number).toHaveValue("3"));
   fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
   expect(number).toHaveValue("1");
   vi.setSystemTime(new Date("2026-11-09T20:00:00Z"));
@@ -1071,6 +1075,7 @@ it("keeps a typed number when the time changes and offers one again once it is c
   await open(["marine"], [bulletin("marine", "2", "11:00")]);
   const issue = screen.getByLabelText(ISSUE_DATE);
   const number = screen.getByLabelText("Bulletin number");
+  await waitFor(() => expect(number).toHaveValue("1"));
   await user.clear(number);
   await user.type(number, "7");
   fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
@@ -1085,14 +1090,16 @@ it.each([
   ["12345678901234567", "12345678901234568"],
 ])("opens when the last published number is %s", async (last, offered) => {
   await open(["flood"], [bulletin("flood", last, "11:00")]);
-  expect(screen.getByLabelText("Bulletin number")).toHaveValue(offered);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue(offered)
+  );
 });
 
 it("keeps a typed number that matches an offer the desk skipped", async () => {
   await open(["flood"], [bulletin("flood", "4", "11:00")]);
   const issue = screen.getByLabelText(ISSUE_DATE);
   const number = screen.getByLabelText("Bulletin number");
-  expect(number).toHaveValue("5");
+  await waitFor(() => expect(number).toHaveValue("5"));
   fireEvent.change(number, { target: { value: "1" } });
   fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
   fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
@@ -1103,7 +1110,7 @@ it("keeps a typed number that equals the one the desk wrote last", async () => {
   await open(["flood"], [bulletin("flood", "4", "11:00")]);
   const issue = screen.getByLabelText(ISSUE_DATE);
   const number = screen.getByLabelText("Bulletin number");
-  expect(number).toHaveValue("5");
+  await waitFor(() => expect(number).toHaveValue("5"));
   fireEvent.change(number, { target: { value: "7" } });
   fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
   fireEvent.change(number, { target: { value: "5" } });
@@ -1121,6 +1128,9 @@ it("offers no number from before while the list loads after a publication", asyn
     preview: { values, errors: [], warnings: [] },
   }));
   await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("5")
+  );
   let loaded: (result: unknown) => void = () => undefined;
   actions.loadProductsAction.mockReturnValueOnce(
     new Promise((resolve) => {
@@ -1155,6 +1165,9 @@ it("shows the number warning before confirmation until the alert changes", async
     preview: { values, errors: [], warnings: [warning] },
   }));
   await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("5")
+  );
   fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
   const region = await screen.findByRole("region", {
     name: "Publication preview",
@@ -1199,7 +1212,9 @@ it("follows the time in a saved draft and shows the new number as unsaved", asyn
     ["marine"],
     [bulletin("marine", "2", "11:00"), bulletin("marine", "1", "01:00")]
   );
-  expect(screen.getByLabelText("Bulletin number")).toHaveValue("2");
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("2")
+  );
   await user.click(screen.getByRole("button", { name: "Save draft" }));
   expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
   await waitFor(() => expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled());
@@ -1231,7 +1246,9 @@ it("keeps the number while older pages of the archive are read", async () => {
     id: `newest-${index}`,
   }));
   await open(["marine"], newest);
-  expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("3")
+  );
   actions.loadProductsAction.mockResolvedValue({ ok: true, products: [] });
   await user.click(screen.getByRole("button", { name: "Next" }));
   expect(
@@ -1249,7 +1266,9 @@ it.each(["error", "rejection"])(
       preview: { values, errors: [], warnings: [] },
     }));
     await open(["flood"], [bulletin("flood", "4", "11:00")]);
-    expect(screen.getByLabelText("Bulletin number")).toHaveValue("5");
+    await waitFor(() =>
+      expect(screen.getByLabelText("Bulletin number")).toHaveValue("5")
+    );
     const error = "Could not load products.";
     if (failure === "error") {
       actions.loadProductsAction.mockResolvedValueOnce({ ok: false, error });

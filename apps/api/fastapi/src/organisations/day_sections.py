@@ -68,6 +68,10 @@ class DaySection:
     #: The airports that need a report for this section, also when no log or project is
     #: set to them. ``None``: the section never adds an airport.
     named_airports: NamedAirports | None = None
+    #: The section tells what happened, so ``stop`` is the moment the report is made
+    #: when that comes before the end of the day. Otherwise it is the end of the day,
+    #: and a warning already issued for the evening is in an early report.
+    until_now: bool = False
 
 
 #: ``(session, organisation_id, ids)`` to the airport of each record by id; ``None``

@@ -11,6 +11,7 @@ import {
   isAuthApiError,
   readSessionCookie,
 } from "@/lib/session";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 
 export const metadata: Metadata = { title: "Signed out — Barrels account" };
 export const dynamic = "force-dynamic";
@@ -105,7 +106,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
           and your other devices are still signed in. To end every session, sign
           in again and choose Sign out of all apps.
         </AuthHeading>
-        <a className={BUTTON} href="/">
+        <a className={BUTTON} href={SIGN_IN_HREF}>
           Sign in
         </a>
       </AuthShell>
@@ -124,7 +125,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
           on this device may still show your name until you reload it, so close
           or reload it to be sure.
         </AuthHeading>
-        <a className={BUTTON} href="/">
+        <a className={BUTTON} href={SIGN_IN_HREF}>
           Sign in
         </a>
       </AuthShell>
@@ -146,7 +147,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
           or apps may still be signed in. To end every session, sign in again
           and choose Sign out of all apps.
         </AuthHeading>
-        <a className={BUTTON} href="/">
+        <a className={BUTTON} href={SIGN_IN_HREF}>
           Sign in
         </a>
       </AuthShell>

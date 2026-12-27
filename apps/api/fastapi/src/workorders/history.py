@@ -79,6 +79,11 @@ def record(
     )
 
 
+def opening(events: Sequence[WorkOrderEvent]) -> int:
+    """Which opening of the order this is: every reopening clears the checklist."""
+    return 1 + sum(event.what == WorkOrderStep.REOPENED.value for event in events)
+
+
 async def of(session: AsyncSession, order: WorkOrder) -> Sequence[WorkOrderEvent]:
     rows = await session.scalars(
         select(WorkOrderEvent)

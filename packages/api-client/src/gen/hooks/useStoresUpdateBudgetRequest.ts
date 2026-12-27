@@ -64,7 +64,7 @@ export function storesUpdateBudgetRequestMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/stores/budget-requests/{request_id}`
- * @description Replaces the content. Only the person who asks, and only while it is a draft.
+ * @description Replaces the content. Only the person who asks, and only while it is a draft. The body names the revision and round the caller was looking at: a draft that changed since answers 409.
  * @summary Change a draft budget request
  */
 export function useStoresUpdateBudgetRequest<TContext>(

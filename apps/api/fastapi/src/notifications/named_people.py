@@ -16,6 +16,7 @@ from typing import Any, Final
 
 from sqlalchemy import (
     JSON,
+    ColumnElement,
     Select,
     case,
     column,
@@ -79,17 +80,21 @@ async def wait_for_sweeps(session: AsyncSession) -> None:
     await session.execute(text("SET LOCAL lock_timeout TO DEFAULT"))
 
 
+def about_records(records: Select[Any]) -> ColumnElement[bool]:
+    """The notices about these records: ``records`` selects the entity type and the entity
+    id, as the notice stores them."""
+    return tuple_(Notification.entity_type, Notification.entity_id).in_(records)
+
+
 async def forget_person(
     session: AsyncSession,
     *,
     event_keys: Iterable[str],
-    records: Select[Any],
+    about: ColumnElement[bool],
 ) -> None:
-    """Replace the words of every notice of these events about these records.
-
-    ``records`` selects the entity type and the entity id, as the notice stores them. In
-    the caller's transaction, no commit."""
-    about = tuple_(Notification.entity_type, Notification.entity_id).in_(records)
+    """Replace the words of every notice of these events that is ``about`` the person: a
+    condition on ``Notification``, most often ``about_records``. In the caller's
+    transaction, no commit."""
     for key in event_keys:
         await session.execute(
             update(Notification)

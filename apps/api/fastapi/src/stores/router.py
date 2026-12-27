@@ -19,6 +19,7 @@ from .dependencies import StoresContext
 from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
     BudgetApprove,
+    BudgetCancel,
     BudgetDeputyPublic,
     BudgetDeputySet,
     BudgetNote,
@@ -640,7 +641,7 @@ async def get_budget_request(
     operation_id="storesUpdateBudgetRequest",
     response_model=BudgetRequestPublic,
     summary="Change a draft budget request",
-    description="Replaces the content. Only the person who asks, and only while it is a draft.",
+    description="Replaces the content. Only the person who asks, and only while it is a draft. The body names the revision and round the caller was looking at: a draft that changed since answers 409.",
     responses=ERRORS,
 )
 async def update_budget_request(
@@ -682,14 +683,18 @@ async def submit_budget_request(
     operation_id="storesCancelBudgetRequest",
     response_model=BudgetRequestPublic,
     summary="Cancel a budget request before its first yes",
-    description="Only the person who asks, until someone has approved it in this round.",
+    description="Only the person who asks, until someone has approved it in this round. The body names the revision and round the caller was looking at: a request that changed since answers 409.",
     responses=ERRORS,
 )
 async def cancel_budget_request(
-    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetCancel,
 ) -> Any:
     return await _budget_saved(
-        session, ctx, await budget.cancel_request(session, ctx, request_id)
+        session, ctx, await budget.cancel_request(session, ctx, request_id, payload)
     )
 
 

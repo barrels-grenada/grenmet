@@ -37,6 +37,7 @@ from .report_schemas import (
     OpsLogActionDrop,
     OpsLogActionPage,
     OpsLogActionPublic,
+    OpsLogActionStart,
     OpsLogActionUpdate,
     OpsLogPeople,
     OpsLogProjectCreate,
@@ -263,18 +264,26 @@ async def update_action(
     "/org/actions/{entry_id}/start",
     response_model=OpsLogActionPublic,
     summary="Say that an action is started",
-    description="Repeating the call changes nothing.",
+    description=(
+        "Repeating the call changes nothing. With `expected_updated_at` an action "
+        "that changed in between is refused with 409."
+    ),
     operation_id="opslogStartAction",
     responses=WRITE_ERRORS,
 )
 async def set_action_started(
-    *, session: SessionDep, org: OpsLogWriter, entry_id: str
+    *,
+    session: SessionDep,
+    org: OpsLogWriter,
+    entry_id: str,
+    payload: OpsLogActionStart = OpsLogActionStart(),
 ) -> Any:
     action = await actions.set_started(
         session,
         membership=org.membership,
         entry_id=entry_id,
         can_read_private=await _can_private(session, org),
+        expected_updated_at=payload.expected_updated_at,
     )
     await session.commit()
     return action

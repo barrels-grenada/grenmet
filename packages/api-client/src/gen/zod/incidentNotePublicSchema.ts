@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { incidentNoteKindSchema } from "./incidentNoteKindSchema.js";
 
 /**
  * IncidentNotePublic
@@ -33,4 +34,10 @@ export const incidentNotePublicSchema = z.object({
    * Created At
    */
   created_at: z.iso.datetime(),
+  /**
+   * IncidentNoteKind
+   * ``note`` is any ordinary note; the other two are the two comments of the
+   * report: one of the department and one of the safety office.
+   */
+  kind: incidentNoteKindSchema.optional().default("note"),
 });

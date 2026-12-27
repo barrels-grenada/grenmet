@@ -93,14 +93,36 @@ describe("PasskeySignIn", () => {
     fireEvent.click(await screen.findByRole("button", BUTTON));
 
     await waitFor(() =>
-      expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(
-        CREDENTIAL,
-        "/continue?app=events",
-        ""
-      )
+      expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(CREDENTIAL, {
+        askWhenSignedIn: false,
+        returnTo: "/continue?app=events",
+        totpCode: "",
+      })
     );
     expect(webauthn.startAuthentication).toHaveBeenCalledWith({
       optionsJSON: OPTIONS,
+    });
+  });
+
+  it("tells both steps when the page would send a signed-in visitor on", async () => {
+    supportedBrowser({ autofill: false });
+    actions.finishPasskeySignIn.mockResolvedValue({
+      ok: false,
+      error: PASSKEY_SIGN_IN_FAILED,
+    });
+    render(<PasskeySignIn askWhenSignedIn returnTo="/" />);
+    fireEvent.click(await screen.findByRole("button", BUTTON));
+
+    await waitFor(() =>
+      expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(CREDENTIAL, {
+        askWhenSignedIn: true,
+        returnTo: "/",
+        totpCode: "",
+      })
+    );
+    expect(actions.beginPasskeySignIn).toHaveBeenLastCalledWith({
+      askWhenSignedIn: true,
+      returnTo: "/",
     });
   });
 
@@ -124,11 +146,11 @@ describe("PasskeySignIn", () => {
     fireEvent.click(screen.getByRole("button", BUTTON));
 
     await waitFor(() =>
-      expect(actions.finishPasskeySignIn).toHaveBeenLastCalledWith(
-        CREDENTIAL,
-        null,
-        "123456"
-      )
+      expect(actions.finishPasskeySignIn).toHaveBeenLastCalledWith(CREDENTIAL, {
+        askWhenSignedIn: false,
+        returnTo: null,
+        totpCode: "123456",
+      })
     );
     // Each try is a fresh ceremony: the first one was spent by the refusal.
     expect(actions.beginPasskeySignIn).toHaveBeenCalledTimes(3);
@@ -180,11 +202,11 @@ describe("PasskeySignIn", () => {
       expect(screen.getByRole("button", BUTTON)).not.toBeDisabled()
     );
     expect(actions.finishPasskeySignIn).toHaveBeenCalledTimes(1);
-    expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(
-      CREDENTIAL,
-      null,
-      ""
-    );
+    expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(CREDENTIAL, {
+      askWhenSignedIn: false,
+      returnTo: null,
+      totpCode: "",
+    });
   });
 
   it("ends quietly when the person cancels the passkey sheet", async () => {

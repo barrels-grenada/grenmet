@@ -57,9 +57,12 @@ class Contact(Base):
     )
     #: HMAC of the normalised address (``src.utils.email_hash``); kept as the
     #: tombstone after erasure. NULL for a person known without an address (a
-    #: walk-in), who can never be matched by email.
+    #: walk-in), who can never be matched by email, and for one whose address belongs to
+    #: another contact now (``service.start_own_record``).
     email_hash: Mapped[str | None] = mapped_column(String(64))
-    #: Kept only while the address is needed to send; blanked on erasure.
+    #: Kept only while the address is needed to send; blanked on erasure. Without its hash
+    #: it is an earlier address: shown to the business, never written to. Send with
+    #: ``mail_address``.
     email: Mapped[str | None] = mapped_column(String(320))
     #: HMAC of the coarser variant form of the address (``normalise_email_variant``:
     #: ``+tag`` stripped everywhere, dots stripped at dot-ignoring providers). Used
@@ -97,6 +100,15 @@ class Contact(Base):
     last_account_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+    @property
+    def mail_address(self) -> str | None:
+        """The address to write to, None when there is none or it is an earlier one."""
+        return self.email if self.email_hash is not None else None
+
+    @property
+    def gets_mail(self) -> bool:
+        return self.mail_address is not None
 
 
 class ContactConsent(Base):

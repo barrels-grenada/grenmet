@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { opsLogActionPublicSchema } from "./opsLogActionPublicSchema.js";
+import { opsLogActionStartSchema } from "./opsLogActionStartSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -73,6 +74,13 @@ export const opslogStartActionErrorSchema = z.union([
   opslogStartActionStatus409Schema,
   opslogStartActionStatus422Schema,
 ]);
+
+/**
+ * OpsLogActionStart
+ */
+export const opslogStartActionBodySchema = opsLogActionStartSchema
+  .optional()
+  .default({});
 
 export const opslogStartActionPathSchema = z.object({
   entry_id: opslogStartActionPathEntryIdSchema,

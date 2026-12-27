@@ -26,6 +26,7 @@ import {
   areaOfLabel,
   dayOf,
   nextArea,
+  nextTodayChange,
   photoTargetOf,
   relevantDay,
   reportableAreas,
@@ -295,6 +296,31 @@ function useToday(props: {
   return { hear, load, photoSetup, refresh, setLoad };
 }
 
+/** Redraws an open Today screen when its loaded shifts or rounds change with time. */
+function useTodayClock(
+  clock: (() => Date) | undefined,
+  load: Load,
+  isShowingToday: boolean
+): Date {
+  const [, redraw] = useState(0);
+  const now = clock ? clock() : new Date();
+  const next =
+    isShowingToday && load.name === "ready"
+      ? nextTodayChange(load.data.shifts, now)
+      : null;
+
+  useEffect(() => {
+    if (next === null) {
+      return;
+    }
+    const current = clock ? clock().getTime() : Date.now();
+    const timer = setTimeout(() => redraw((tick) => tick + 1), next - current);
+    return () => clearTimeout(timer);
+  }, [clock, next]);
+
+  return now;
+}
+
 /** Runs `onChange` when the person goes to another tab, not on the first screen. */
 function useTabChange(tab: Tab, onChange: () => void) {
   const lastTab = useRef(tab);
@@ -378,8 +404,8 @@ export function CleanerWork(props: {
   const jobs = useJobs(queue);
   const pendingCount = jobs.filter((job) => job.status === "pending").length;
   const clock = props.now;
-  const now = clock ? clock() : new Date();
   const [panel, setPanel] = useState<Panel>(NO_PANEL);
+  const wholeScreen = panel.name !== "none";
   const [openArea, setOpenArea] = useState<OpenArea | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanProblem, setScanProblem] = useState<Problem | null>(null);
@@ -407,6 +433,7 @@ export function CleanerWork(props: {
     session,
     tab,
   });
+  const now = useTodayClock(clock, load, tab === "today" && !wholeScreen);
 
   // The visits that waiting scans turned into, by the scan's key.
   const [scanVisits, setScanVisits] = useState<
@@ -442,7 +469,6 @@ export function CleanerWork(props: {
   }, []);
   useTabChange(tab, startTab);
 
-  const wholeScreen = panel.name !== "none";
   useEffect(() => {
     onWholeScreen?.(wholeScreen);
   }, [onWholeScreen, wholeScreen]);

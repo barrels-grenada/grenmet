@@ -171,6 +171,11 @@ export const workOrderDetailSchema = z.strictObject({
    */
   scheduled_for: z.union([z.iso.date(), z.null().nullable()]),
   /**
+   * Opening
+   * 1, and one more each time the order is opened again, which clears the checklist
+   */
+  opening: z.int(),
+  /**
    * Checks
    */
   checks: z.array(workOrderCheckPublicSchema),

@@ -15,11 +15,17 @@ const mocks = vi.hoisted(() => ({
 const { FakeResponseError } = vi.hoisted(() => {
   class HoistedResponseError extends Error {
     data: unknown;
+    headers: Headers;
     status: number;
-    constructor(status: number, data: unknown) {
+    constructor(
+      status: number,
+      data: unknown,
+      headers: Record<string, string> = {}
+    ) {
       super(`failed with status ${status}`);
       this.status = status;
       this.data = data;
+      this.headers = new Headers(headers);
     }
   }
   return { FakeResponseError: HoistedResponseError };
@@ -119,6 +125,30 @@ describe("deleteMyAccountAction", () => {
     );
   });
 
+  it("reports an outage, which names no time to come back", async () => {
+    apiAnswers(Promise.reject(new FakeResponseError(503, {})));
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message: "Your account could not be deleted. Try again in a moment.",
+    });
+    expect(mocks.report).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks to try again in a minute when the API is busy, and reports no fault", async () => {
+    apiAnswers(
+      Promise.reject(new FakeResponseError(503, {}, { "Retry-After": "60" }))
+    );
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message:
+        "Your account is not deleted yet: something is being saved right now. Try again in a minute.",
+    });
+    expect(mocks.report).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
+  });
+
   it("still reports success when the cookie cannot be cleared", async () => {
     mocks.clear.mockRejectedValue(new Error("cookies are read-only"));
     await expect(
@@ -135,8 +165,7 @@ describe("deleteMyAccountAction", () => {
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "error",
-      message:
-        "Your sign-in has ended. Sign in again, then delete your account.",
+      message: "Your sign-in has ended. Sign in again to continue.",
     });
     expect(mocks.del).not.toHaveBeenCalled();
   });
@@ -183,6 +212,23 @@ describe("deleteMyAccountAction", () => {
       expect.any(Error),
       "account-delete-proof"
     );
+  });
+
+  it("says that the sign-in has ended when it ends during the lookup, and reports nothing", async () => {
+    mocks.security.mockReturnValue({
+      unwrap: () => Promise.reject(new FakeResponseError(401, {})),
+    });
+    apiAnswers(
+      Promise.reject(
+        new FakeResponseError(403, { code: "recent_sign_in_required" })
+      )
+    );
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message: "Your sign-in has ended. Sign in again to continue.",
+    });
+    expect(mocks.report).not.toHaveBeenCalled();
   });
 
   it("shows the API's reason for another 403 (still employed) and keeps the session", async () => {

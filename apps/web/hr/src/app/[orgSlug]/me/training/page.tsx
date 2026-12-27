@@ -67,7 +67,8 @@ export default async function MyTrainingPage({
       )}
       {load.ok && !me ? (
         <p className="text-muted-foreground">
-          You have no current employment record in this organisation.
+          Nothing is listed for you now. The training you need shows here from
+          your first day at work until your last.
         </p>
       ) : null}
       {load.ok && me ? (

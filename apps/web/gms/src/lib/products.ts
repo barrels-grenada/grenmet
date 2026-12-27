@@ -99,10 +99,8 @@ export const fetchPublishedProduct = cache(async function fetchPublishedProduct(
   }
 });
 
-export const fetchPublicForecast = cache(
-  (): Promise<PublicForecast | null> =>
-    sharedRead("forecast", readPublicForecast, { isGood: isRead })
-);
+/** Not shared between visitors: the forecaster's own words can name a warning. */
+export const fetchPublicForecast = cache(readPublicForecast);
 
 async function readPublicForecast(): Promise<PublicForecast | null> {
   try {

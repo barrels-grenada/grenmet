@@ -352,12 +352,13 @@ src/app/
 - **Storm mode:** the CAP feed proxies pass on how long the API says a feed may be kept;
   the satellite proxy sends the header in `lib/storm-cache.ts`; alert pages and errors are
   `no-store`. Setup: `docs/operations/cloudflare-storm-cache.md`.
-- **Shared answers:** visitors of the same 8 seconds share one read of the forecast,
-  readings, month summary, satellite list and homepage content (`lib/shared-read.ts`). A failure
+- **Shared answers:** visitors of the same 8 seconds share one read of the
+  readings, month summary and satellite list (`lib/shared-read.ts`). A failure
   is shared for two seconds. Only what is the same for everyone: a module that uses it may
   not touch cookies, headers or tokens (`shared-answers.test.ts`). Nothing that names a
   warning is shared: not the reads in `lib/cap.ts`, the products or the outlook, or a
-  cancelled warning would stay.
+  cancelled warning would stay. Nor words that people write, which can name one: the forecast
+  and all CMS content.
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
   minute and calls `router.refresh()` when the warnings changed, and every two minutes. A page
   with `ReadOften` (the weather and alert layouts, `LinkedAlert`) refreshes within 30 seconds

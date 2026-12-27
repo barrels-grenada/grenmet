@@ -4,7 +4,7 @@ import { isCloudflareWorker } from "@/lib/runtime";
 import type { SharedAnswer } from "@/lib/shared-answers";
 import { sharedAnswers } from "@/lib/shared-answers";
 
-/** How long visitors share one answer: nobody notices it on a forecast or a reading. */
+/** How long visitors share one answer: nobody notices it on a reading. */
 export const SHARED_FOR_MS = 8000;
 
 /** A failure is shared too, briefly: a service that is down gets no request per visitor. */
@@ -30,6 +30,8 @@ interface SharedOptions<T> {
  *
  * - Never for anything that names a warning or an alert in effect (`cap.ts`, the
  *   products and the outlook in `products.ts`): it must go as soon as it is over.
+ *   So never for words that people write (the forecast, notes, posts and stories):
+ *   they can name one. Measurements and lists of pictures can't.
  * - Never for anything that depends on who asks: `read` may use no cookie, header
  *   or token, and `key` must name everything that changes the answer.
  * - The time counts from the start of the read, so a slow answer is not kept longer.

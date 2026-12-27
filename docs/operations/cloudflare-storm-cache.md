@@ -77,7 +77,7 @@ with the headers is not tested.
 | --- | --- | --- |
 | API (Redis) | 5 s; publishing and cancelling drop it at once | `PUBLIC_FEED_TTL_SECONDS`, `src/cap/cache.py` |
 | Cloudflare, feeds | 8 s, less after a slow read | `src/cap/edge_cache.py` |
-| Weather site, for all its visitors | nothing about warnings. Forecast, readings, month summary, satellite list and homepage content: 8 s | `apps/web/gms/src/lib/shared-read.ts` |
+| Weather site, for all its visitors | nothing about warnings, and no words that people write, because they can name one: forecast, notes, live posts, stories. Readings, month summary and satellite list: 8 s | `apps/web/gms/src/lib/shared-read.ts` |
 
 Each time counts from the start of the read, and ends at a fixed moment. 5 + 8 seconds is the
 longest for a feed, with two left for the way. Tests fail when a sum passes 15. The first two rows are in
@@ -85,8 +85,9 @@ longest for a feed, with two left for the way. Tests fail when a sum passes 15. 
 
 **What this saves in a storm:** the API keeps each list of warnings for five seconds, so
 most readers get a kept one. Readers who come at the moment that none is kept each have it
-built, until the first is ready. The forecast, readings and homepage content are read once in
-eight seconds for all visitors. It does not save page views: an open weather page is drawn
+built, until the first is ready. The readings, the month summary and the satellite list are
+read once in eight seconds for all visitors. The forecast and the homepage content are read for
+each page, as before. It does not save page views: an open weather page is drawn
 again every half minute, as before.
 
 ## What the origin sends
@@ -197,7 +198,8 @@ again
 These times count from the start of the question, so slow answers don't add up. One slow
 check can still make a reading of the page up to 8 seconds late: the page waits for the
 answer, because a reading without one could bring the browser's error page. A clock that is
-set back, on the phone or the server, does not stretch them either. After a return to a
+set back, on the phone or the server, does not stretch them either. One that jumps forward
+during an outage can show a warning as ended too early, under the notice. After a return to a
 release without `/api/alerts/version` (404), the page reads itself again within half a
 minute, once its own address answers.
 

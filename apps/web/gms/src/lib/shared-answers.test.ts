@@ -8,7 +8,17 @@ import {
   fetchPastAlertsResult,
   fetchPublicAlert,
 } from "@/lib/cap";
-import { fetchPublishedProducts, fetchSectorOutlook } from "@/lib/products";
+import { fetchHomeContent } from "@/lib/cms";
+import {
+  fetchPublicForecast,
+  fetchPublishedProducts,
+  fetchSectorOutlook,
+} from "@/lib/products";
+
+vi.mock("@/lib/env", async (importOriginal) => {
+  const { env } = await importOriginal<typeof import("@/lib/env")>();
+  return { env: { ...env, CMS_API_URL: "http://cms.example.test" } };
+});
 
 const SOURCE = /(?<!\.test)\.tsx?$/u;
 const KNOWS_THE_VISITOR =
@@ -52,7 +62,6 @@ describe("answers that visitors share", () => {
         text.includes("sharedRead(") && !file.endsWith("shared-read.ts")
     );
     expect(sharing.map(({ file }) => file).sort()).toEqual([
-      "lib/cms.ts",
       "lib/products.ts",
       "lib/satellite.ts",
     ]);
@@ -88,12 +97,42 @@ describe("answers that visitors share", () => {
       fetchPastAlertsResult,
       fetchPublishedProducts,
       fetchSectorOutlook,
+      fetchPublicForecast,
+      fetchHomeContent,
     ]) {
       fetchMock.mockClear();
       await read();
       await read();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     }
+  });
+});
+
+describe("the forecaster's note", () => {
+  const part = { items: [], status: "ok" };
+  const home = (note: unknown) => ({
+    deskUpdates: part,
+    discover: { status: "unavailable" },
+    livePosts: part,
+    questions: part,
+    settings: { discoverCards: [], hiddenSections: [] },
+    stories: part,
+    weatherNow: { items: { note }, status: "ok" },
+  });
+
+  it("is gone from the first page opened after its end", async () => {
+    let note: unknown = {
+      alertUrl: "https://weather.barrels.gd/alerts/a",
+      expiresAt: "2027-02-02T12:00:01Z",
+      postedAt: "2027-02-02T11:00:00Z",
+      text: "A wind warning is in effect.",
+    };
+    vi.stubGlobal("fetch", async () => Response.json(home(note)));
+    expect((await fetchHomeContent()).weatherNow?.note?.text).toContain(
+      "wind warning"
+    );
+    note = null;
+    expect((await fetchHomeContent()).weatherNow).toEqual({ note: null });
   });
 });
 

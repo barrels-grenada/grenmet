@@ -7,7 +7,6 @@ import { z } from "zod";
 import { isCmsMediaUrl } from "@/lib/cms-images";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
-import { sharedRead } from "@/lib/shared-read";
 
 /** Editorial only; reports and datasets are FastAPI products. */
 export const CONTENT_COLLECTIONS = [
@@ -452,12 +451,12 @@ const ALL_DISCOVER_CARDS = ["sky", "on-this-day", "quiz", "fact"];
 /**
  * Everything the homepage reads from the CMS, in one request. Each section
  * keeps its own state, so one failing part never hides the others.
+ * Not shared between visitors: the forecaster's note or a live post can name a warning,
+ * and must go when it ends.
  */
 export const fetchHomeContent = cache(
   async (): Promise<HomeContent> =>
-    (await sharedRead("cms:home", readHomeContent, {
-      isGood: (content) => content !== null,
-    })) ?? HOME_UNAVAILABLE
+    (await readHomeContent()) ?? HOME_UNAVAILABLE
 );
 
 const HOME_UNAVAILABLE: HomeContent = {

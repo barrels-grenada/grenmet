@@ -3,6 +3,7 @@
 import type { TrainingLessonDetail } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { answerLessonAction } from "@/app/[orgSlug]/training/lessons/actions";
+import { AccountForm } from "@/components/account-form";
 import { HiddenFields, SetupMessage } from "@/components/setup-field";
 import { ANSWER_PREFIX, CHECK_IDLE } from "@/lib/lesson-check-state";
 import { useKeptForm } from "@/lib/use-kept-form";
@@ -25,7 +26,12 @@ export function LessonCheck({
     state.checked?.answers.map((answer) => [answer.question_id, answer])
   );
   return (
-    <form {...form} aria-labelledby="check-heading" className="max-w-prose">
+    <AccountForm
+      {...form}
+      aria-labelledby="check-heading"
+      className="max-w-prose"
+      state={state}
+    >
       <HiddenFields
         values={{
           lesson_id: lesson.id,
@@ -84,6 +90,6 @@ export function LessonCheck({
           <SetupMessage state={state} />
         </div>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

@@ -358,6 +358,7 @@ async def drain(
     rate_limited = 0
     finished = attempts = regular = 0
     run = object()
+    run_info = dict(session.info)
     try:
         for rank, (row_id, topic) in _claim_order(queues):
             if _clock() >= deadline or (limit is not None and attempts >= limit):
@@ -377,6 +378,7 @@ async def drain(
                 continue
             if rate_limited >= _RATE_LIMIT_STRIKES and topic.startswith("email."):
                 continue
+            _forget_message(session, run_info)
             row = await session.scalar(
                 select(Outbox)
                 .where(Outbox.id == row_id, *due)
@@ -415,6 +417,7 @@ async def drain(
                     **_failure_log(exc, topic=message.topic, attempts=message.attempts),
                 )
                 await session.rollback()
+                _forget_message(session, run_info)
                 await _record_failure(
                     session,
                     message,
@@ -430,7 +433,15 @@ async def drain(
                     rate_limited = 0
     finally:
         _long_runs.discard(run)
+        _forget_message(session, run_info)
     return finished
+
+
+def _forget_message(session: AsyncSession, run_info: dict[Any, Any]) -> None:
+    """Put ``session.info`` back as the run found it. The whole run shares one session;
+    what a handler notes there (the actor of the audit trail) is of its message only."""
+    session.info.clear()
+    session.info.update(run_info)
 
 
 def _failure_log(error: Exception, **fields: Any) -> dict[str, Any]:

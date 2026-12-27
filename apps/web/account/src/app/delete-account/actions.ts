@@ -19,6 +19,7 @@ import {
   isDeleteConfirmed,
   RECENT_SIGN_IN_REQUIRED_CODE,
 } from "@/lib/delete-account";
+import { ACCOUNT_FIELD, accountRefusal } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 
@@ -80,7 +81,8 @@ async function refusal(
 }
 
 /**
- * Delete the signed-in person's own account (anonymised by the API, ADR-0058).
+ * Delete the signed-in person's own account (anonymised by the API, ADR-0058), and
+ * only the one that the form was drawn for: another person may have signed in since.
  * The typed confirmation is checked here as well as in the browser. Once the
  * API has deleted the account, every session has ended there; this app's cookie
  * is cleared on the redirect to `/account-deleted`. A failure to clear it is
@@ -96,6 +98,13 @@ export async function deleteMyAccountAction(
   }
   const session = await getSession();
   if (!session) return error(SIGN_IN_AGAIN);
+  // Compared with the session whose token deletes the account, right below.
+  const wrongAccount = accountRefusal(
+    formData.get(ACCOUNT_FIELD),
+    session.userId,
+    "Nothing was deleted"
+  );
+  if (wrongAccount) return error(wrongAccount);
 
   const body: UserDeleteMe = {
     erase_business_contacts: formData.get(ERASE_FIELD) === "on",
@@ -138,10 +147,21 @@ function confirmRefusal(caught: unknown): ConfirmResult {
   return { ok: false, message: CONFIRM_FAILED };
 }
 
-/** Email the 6-digit code an account with no password confirms with. */
-export async function sendConfirmCodeAction(): Promise<ConfirmResult> {
+/**
+ * Email the 6-digit code an account with no password confirms with. `account` is the
+ * one the page was opened for: nobody else is sent a code.
+ */
+export async function sendConfirmCodeAction(
+  account: string
+): Promise<ConfirmResult> {
   const session = await getSession();
   if (!session) return { ok: false, message: SIGN_IN_AGAIN };
+  const wrongAccount = accountRefusal(
+    account,
+    session.userId,
+    "No code was sent"
+  );
+  if (wrongAccount) return { ok: false, message: wrongAccount };
   try {
     await authSendConfirmIdentityCode({
       client: accountApiClient(session.accessToken),
@@ -170,13 +190,20 @@ function field(formData: FormData, name: string): string | undefined {
 /**
  * "Confirm it's you" (#3083): the password or emailed code, and the app's code
  * when two-step is on. The person stays signed in on every device; the API
- * stamps this session for ten minutes and the deletion can then go ahead.
+ * stamps this session for ten minutes and the deletion can then go ahead. Only for the
+ * account the page was opened for, so one person's proof never counts for another.
  */
 export async function confirmItsYouAction(
   formData: FormData
 ): Promise<ConfirmResult> {
   const session = await getSession();
   if (!session) return { ok: false, message: SIGN_IN_AGAIN };
+  const wrongAccount = accountRefusal(
+    formData.get(ACCOUNT_FIELD),
+    session.userId,
+    "Nothing was confirmed"
+  );
+  if (wrongAccount) return { ok: false, message: wrongAccount };
   try {
     await authConfirmIdentityMe({
       body: {

@@ -23,7 +23,7 @@ import { ANSWER_PREFIX } from "@/lib/lesson-check-state";
 import { isLevel, LESSON_LEVEL, lessonsByNumber } from "@/lib/lesson-level";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { isUuid } from "@/lib/page-query";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
@@ -49,12 +49,19 @@ const failed = (message: string): SetupFormState => ({
   status: "error",
 });
 
-async function openOrganisation(orgSlug: string) {
-  const session = await requireSession(`/${orgSlug}/training/lessons`);
+async function openOrganisation(data: FormData, denied = NO_ACCESS) {
+  const orgSlug = formText(data, "org_slug");
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/training/lessons`,
+    data
+  );
+  if (refusal) {
+    return { problem: failed(refusal) };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   return access.state === "granted"
     ? { accessToken: session.accessToken, organisation: access.organisation }
-    : null;
+    : { problem: failed(denied) };
 }
 
 /** My training shows the levels and the lessons too. */
@@ -85,9 +92,9 @@ type OpenCourse =
  * organisation, so an id from another one is refused here by not being in it.
  */
 async function openCourse(data: FormData): Promise<OpenCourse> {
-  const open = await openOrganisation(formText(data, "org_slug"));
-  if (!open) {
-    return { problem: failed(NO_ACCESS) };
+  const open = await openOrganisation(data);
+  if (open.problem) {
+    return { problem: open.problem };
   }
   const load = await loadCourse(
     open.accessToken,
@@ -188,9 +195,13 @@ export async function answerLessonAction(
 ): Promise<CheckState> {
   const orgSlug = formText(data, "org_slug");
   const lessonId = formText(data, "lesson_id");
-  const open = await openOrganisation(orgSlug);
-  if (!(open && isUuid(lessonId))) {
-    return failed("You cannot open lessons in this organisation.");
+  const denied = "You cannot open lessons in this organisation.";
+  const open = await openOrganisation(data, denied);
+  if (open.problem) {
+    return open.problem;
+  }
+  if (!isUuid(lessonId)) {
+    return failed(denied);
   }
   const answers = [...data.keys()]
     .filter((name) => name.startsWith(ANSWER_PREFIX))
@@ -250,9 +261,9 @@ export async function loadCourseFileAction(
   data: FormData
 ): Promise<CourseFileState> {
   const orgSlug = formText(data, "org_slug");
-  const open = await openOrganisation(orgSlug);
-  if (!open) {
-    return failed(NO_ACCESS);
+  const open = await openOrganisation(data);
+  if (open.problem) {
+    return open.problem;
   }
   const file = await readCourseFile(data);
   if ("problem" in file) {
@@ -369,9 +380,9 @@ export async function recordLevelAction(
   data: FormData
 ): Promise<SetupFormState> {
   const orgSlug = formText(data, "org_slug");
-  const open = await openOrganisation(orgSlug);
-  if (!open) {
-    return failed(NO_ACCESS);
+  const open = await openOrganisation(data);
+  if (open.problem) {
+    return open.problem;
   }
   const level = formText(data, "level");
   const lessonId = formText(data, "lesson_id");
@@ -401,8 +412,11 @@ export async function withdrawLevelAction(
 ): Promise<SetupFormState> {
   const orgSlug = formText(data, "org_slug");
   const entryId = formText(data, "entry_id");
-  const open = await openOrganisation(orgSlug);
-  if (!(open && isUuid(entryId))) {
+  const open = await openOrganisation(data);
+  if (open.problem) {
+    return open.problem;
+  }
+  if (!isUuid(entryId)) {
     return failed(NO_ACCESS);
   }
   const reason = formText(data, "reason");

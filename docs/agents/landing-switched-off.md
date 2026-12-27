@@ -36,6 +36,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (SHIFT_PAGE,)
 | New job, sweep or outbox handler | First line: `if not await is_enabled(session, SHIFT_PAGE.key): return`. Off means no message, no email and no request to outside. What was queued while on is dropped, not kept for later |
 | Changed job, sweep or handler | Ask `is_enabled` only around the new step. Never return early: that would stop what already works live and lose its messages |
 | Screen | First line of the page: `if (!(await switchedOn(["met-shift-page"])).has("met-shift-page")) notFound();` (`@/lib/switched-on` in GMS Admin). A 404 of its data is not enough: a person without the right may get a 403 first and would see an unfinished page |
+| Nothing but the screen (no route, no job) | The page asks, as above, and the switch says `screen_only=True` |
 | Menu item | GMS Admin: `releaseSwitch: "met-shift-page"` on the item in `sidebar-items.tsx`; the layout asks the API and leaves it out of the menu and the search. Another staff app: the same two calls, `switchedOn` (`@barrelsgd/auth/server`) and `withoutSwitchedOff` (`@barrelsgd/admin-kit/lib/navigation`) |
 | New panel on an existing page | `if (!(await switchedOn(["met-shift-page"])).has("met-shift-page")) return null;`, before the panel reads anything |
 | Job that deletes personal data | Never switched off: what was written while on must still go in time |
@@ -60,9 +61,12 @@ issued or shown: a warning must never depend on a forgotten switch.
 
 | Where | How | Undo |
 | --- | --- | --- |
-| Local, tests | On from the start | |
+| Local, tests | On from the start, when `ENVIRONMENT=local` is set. Without `ENVIRONMENT` it is off | |
 | Staging | The part that completes the feature sets `staging=True` in the same pull request | A row in the staging admin, switched off: within about a minute |
 | Live | After the release is live and the feature passed on staging, the owner creates the row in Admin, Flags: key, enabled, exposed, audience everyone, success metric | Switch the row off: within about a minute |
+
+A page that is already open keeps the answer it was opened with: the minute counts for the
+next page load, so ask people to reload when a switch must stop at once.
 
 No code can switch it on in production, only the row. A row always decides over the code.
 It can start with one organisation only when every part asks for that organisation:

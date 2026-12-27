@@ -13,6 +13,7 @@ import type {
   SessionLoginResponse,
   Token,
 } from "../types";
+import { isAuthApiError } from "../types";
 import { authApiFetch, authApiFormFetch } from "./auth-api-fetch";
 
 /**
@@ -35,6 +36,26 @@ export function exchangeSessionForAccessToken(
       method: "POST",
     }
   );
+}
+
+/** The session has ended (401), or the cookie does not hold one (422). */
+const NO_SESSION = new Set([401, 422]);
+
+/**
+ * The id of the account that a session belongs to; null when it has ended.
+ * Throws when the auth service can't say.
+ */
+export async function sessionAccountId(
+  config: AuthConfig,
+  sessionToken: string
+): Promise<string | null> {
+  try {
+    const { user } = await exchangeSessionForAccessToken(config, sessionToken);
+    return user.id;
+  } catch (error) {
+    if (isAuthApiError(error) && NO_SESSION.has(error.status)) return null;
+    throw error;
+  }
 }
 
 export async function logoutSession(

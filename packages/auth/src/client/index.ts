@@ -1,2 +1,2 @@
-export { signOut, signOutEverywhere } from "./auth";
+export { signOut } from "./auth";
 export { SessionUserProvider, useSessionUser } from "./SessionUserContext";

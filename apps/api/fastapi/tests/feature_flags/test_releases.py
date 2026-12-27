@@ -74,6 +74,18 @@ async def test_without_a_row_the_environment_decides(
 
 
 @pytest.mark.usefixtures("_switches")
+async def test_it_is_off_when_the_environment_is_not_set(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unset = settings.model_copy()
+    unset.__pydantic_fields_set__.discard("ENVIRONMENT")
+    monkeypatch.setattr(service, "settings", unset)
+    assert unset.ENVIRONMENT == "local"
+    assert not await service.is_enabled(db_async, BUILDING.key)
+    assert not await service.is_enabled(db_async, TRYING.key)
+
+
+@pytest.mark.usefixtures("_switches")
 async def test_a_row_decides_in_both_directions(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -102,6 +114,12 @@ async def test_a_new_row_is_reviewed_on_the_day_of_removal(
     assert created.status_code == 201, created.text
     row = created.json()
     assert row["review_by"].startswith(BUILDING.remove_by.isoformat())
+
+    # What is stored is what counts: its screens ask for it, so it cannot be hidden.
+    hidden = await async_client.patch(
+        f"{URL}/admin/{row['id']}", headers=headers, json={"exposed": False}
+    )
+    assert hidden.json()["exposed"] is True
 
     # The live row outlives the switch, and a web app that still asks sees it.
     monkeypatch.setattr(releases, "RELEASE_SWITCHES", ())
@@ -156,8 +174,19 @@ def test_every_switch_names_its_issue_and_a_near_end() -> None:
         assert switch.remove_by <= latest, f"{switch.key}: 90 days at most"
 
 
+def _asked_by_a_page(key: str) -> bool:
+    web = Path(__file__).parents[5] / "apps" / "web"
+    return any(
+        f'switchedOn(["{key}"' in page.read_text(encoding="utf-8")
+        for page in web.glob("*/src/app/**/*.tsx")
+    )
+
+
 def test_every_switch_guards_something() -> None:
     # The screens only follow the API, so a switch the API never asks guards nothing.
     code = _code(without=Path(releases.__file__))
-    for name in _declared_names():
-        assert re.search(rf"\b{name}\.key\b", code), f"{name} is not used"
+    for name, switch in _declared_names().items():
+        if switch.screen_only:
+            assert _asked_by_a_page(switch.key), f"{name}: no page asks it"
+        else:
+            assert re.search(rf"\b{name}\.key\b", code), f"{name} is not used"

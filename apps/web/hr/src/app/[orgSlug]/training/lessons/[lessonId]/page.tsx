@@ -42,7 +42,7 @@ export default async function LessonPage({ params }: LessonProps) {
   const load = await loadLesson(accessToken, organisation.id, lessonId);
   const lesson = load.ok ? load.value : null;
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

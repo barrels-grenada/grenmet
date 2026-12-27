@@ -7,10 +7,16 @@ import {
   notificationsSendNotificationNotice,
 } from "@barrelsgd/api-client";
 import { isStepUpRequired } from "@/components/users/superuser-action-error";
-import { noticeClient, noticeFailure, SIGN_IN } from "./notice-api";
+import { otherAccount, PAGE_OUT_OF_DATE } from "@/lib/request-guards";
+import { noticeFailure, noticeSession, SIGN_IN } from "./notice-api";
 import { MESSAGE_LIMIT } from "./notice-limits";
 
-export async function sendNotice(organisationId: string, draft: NoticeCreate) {
+/** `account` is the one that the page was opened for: nobody else sends its notice. */
+export async function sendNotice(
+  organisationId: string,
+  draft: NoticeCreate,
+  account: string
+) {
   const parsed = noticeCreateSchema.safeParse(draft);
   if (
     typeof organisationId !== "string" ||
@@ -31,8 +37,14 @@ export async function sendNotice(organisationId: string, draft: NoticeCreate) {
   }
 
   try {
-    const client = await noticeClient();
-    if (!client) return { error: SIGN_IN };
+    const session = await noticeSession();
+    if (!session) return { error: SIGN_IN };
+    const { client, user } = session;
+    if (!account || typeof account !== "string") {
+      return { error: PAGE_OUT_OF_DATE };
+    }
+    const other = otherAccount(account, user);
+    if (other) return { error: other.detail, signedIn: other.signed_in };
     const sent = await notificationsSendNotificationNotice({
       client,
       query: { organisation_id: organisationId },

@@ -17,6 +17,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { ANN, onAnnsPage } from "@/test/on-page";
 import { ProfilePhotoPanel } from "./profile-photo-panel";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -35,6 +36,7 @@ const SAVED_NOTICE = /Photo saved\. People who share an organisation/u;
 const SAVED_PREFIX = /Photo saved/u;
 
 interface Sent {
+  account: string | null;
   contentType: string | null;
   method: string;
   url: string;
@@ -48,6 +50,7 @@ let removeReply: () => Response = () => new HttpResponse(null, { status: 204 });
 
 function record(request: Request): void {
   sent.push({
+    account: request.headers.get("x-page-account"),
     contentType: request.headers.get("content-type"),
     method: request.method,
     url: request.url,
@@ -85,7 +88,8 @@ function mountPanel(initialPhoto: typeof PHOTO | null = null) {
       email="ada@example.com"
       initialPhoto={initialPhoto}
       name="Ada Lovelace"
-    />
+    />,
+    onAnnsPage
   );
 }
 
@@ -129,7 +133,7 @@ describe("ProfilePhotoPanel: choosing a file", () => {
     chooseFile(photoFile("image/png"));
     expect(await screen.findByText(SAVED_NOTICE)).toBeInTheDocument();
     expect(sent).toEqual([
-      { contentType: "image/png", method: "PUT", url: ME },
+      { account: ANN, contentType: "image/png", method: "PUT", url: ME },
     ]);
     expect(
       screen.getByRole("button", { name: "Remove photo" })
@@ -158,6 +162,15 @@ describe("ProfilePhotoPanel: the API's answer", () => {
       "The photo must be at least 32 pixels on each side."
     );
     expect(screen.getByText("Upload photo")).toBeInTheDocument();
+  });
+
+  it("says that another account is signed in now", async () => {
+    const detail = "Nothing was done: another account is signed in now.";
+    uploadReply = () =>
+      HttpResponse.json({ code: "account_changed", detail }, { status: 412 });
+    mountPanel();
+    chooseFile(photoFile("image/png"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
   });
 
   it("shows the size message from a 413", async () => {
@@ -191,7 +204,9 @@ describe("ProfilePhotoPanel: removing a photo", () => {
     expect(
       await screen.findByText("Photo removed. Your initials show instead.")
     ).toBeInTheDocument();
-    expect(sent).toEqual([{ contentType: null, method: "DELETE", url: ME }]);
+    expect(sent).toEqual([
+      { account: ANN, contentType: null, method: "DELETE", url: ME },
+    ]);
     expect(screen.getByText("Upload photo")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Remove photo" })

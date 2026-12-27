@@ -31,7 +31,7 @@ describe("GmsAdminShell", () => {
       <GmsAdminShell
         menuRights={{ janitor: true, janitorProblems: true }}
         switchedOn={new Set()}
-        user={{ email: "staff@example.com", name: "Staff" }}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
       >
         <p>x</p>
       </GmsAdminShell>
@@ -49,7 +49,7 @@ describe("GmsAdminShell", () => {
       <GmsAdminShell
         menuRights={NO_MENU_RIGHTS}
         switchedOn={new Set()}
-        user={{ email: "staff@example.com", name: "Staff" }}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
       >
         <p>page body</p>
       </GmsAdminShell>
@@ -66,20 +66,22 @@ describe("GmsAdminShell", () => {
       <GmsAdminShell
         menuRights={NO_MENU_RIGHTS}
         switchedOn={new Set()}
-        user={{ email: "staff@example.com", name: "Staff" }}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
       >
         <p>x</p>
       </GmsAdminShell>
     );
     const user = captured.props?.user as {
       links: { href: string }[];
-      signOut: { action: string }[];
+      signOut: { action: string; fields?: Record<string, string> }[];
     };
     expect(user.links.map((link) => link.href)).toEqual(["/profile"]);
     expect(user.signOut.map((entry) => entry.action)).toEqual([
       "/auth/logout",
       "/auth/logout-all",
     ]);
+    // Signing out everywhere is for the person this page was drawn for.
+    expect(user.signOut[1]?.fields).toEqual({ account: "ann" });
     expect(captured.props?.notifications).toBeTruthy();
     expect(captured.props?.layoutControls).toEqual({
       fontOptions: [{ key: "inter", label: "Inter" }],
@@ -91,7 +93,7 @@ describe("GmsAdminShell", () => {
       <GmsAdminShell
         menuRights={NO_MENU_RIGHTS}
         switchedOn={new Set()}
-        user={{ email: "staff@example.com", name: "Staff" }}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
       >
         <p>x</p>
       </GmsAdminShell>

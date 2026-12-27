@@ -12,6 +12,7 @@ import { offNavSearchEntries, sidebarFor } from "@/navigation/sidebar-items";
 export interface GmsAdminShellUser {
   readonly avatar?: string;
   readonly email: string;
+  readonly id: string;
   readonly name: string;
 }
 
@@ -58,7 +59,11 @@ export function GmsAdminShell({
           ],
           signOut: [
             { action: "/auth/logout", label: "Log out" },
-            { action: "/auth/logout-all", label: "Log out of all apps" },
+            {
+              action: "/auth/logout-all",
+              fields: { account: user.id },
+              label: "Log out of all apps",
+            },
           ],
           user,
         }}

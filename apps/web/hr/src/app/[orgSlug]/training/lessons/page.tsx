@@ -72,7 +72,7 @@ export default async function LessonsPage({
   const canSet = course.ok && (course.value.can_set || course.value.can_remove);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

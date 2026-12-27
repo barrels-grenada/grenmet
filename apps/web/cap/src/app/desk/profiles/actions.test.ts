@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { REFUSED_GATE, STAFF_ID } from "@/test/desk-gate.fixture";
 
 const mocks = vi.hoisted(() => {
   class FakeAuthApiError extends Error {
@@ -45,7 +46,7 @@ const STAFF = {
   name: "Reviewer",
   permissions: { libraryApprove: true, libraryManage: true } as never,
   status: "staff",
-  userId: "u2",
+  userId: STAFF_ID,
 };
 
 describe("approveHazardProfileAction", () => {
@@ -55,9 +56,22 @@ describe("approveHazardProfileAction", () => {
     mocks.reportError.mockReset();
   });
 
+  it("does nothing for a page that another account opened", async () => {
+    mocks.getDeskGate.mockResolvedValue(STAFF);
+    const outcome = await approveHazardProfileAction(
+      { profileId: PROFILE_ID },
+      "somebody-else"
+    );
+    expect(outcome).toMatchObject({ ok: false, error: { kind: "account" } });
+    expect(mocks.approveHazardProfile).not.toHaveBeenCalled();
+  });
+
   it("asks for sign-in when the session has ended", async () => {
     mocks.getDeskGate.mockResolvedValue({ status: "signed-out" });
-    const outcome = await approveHazardProfileAction({ profileId: PROFILE_ID });
+    const outcome = await approveHazardProfileAction(
+      { profileId: PROFILE_ID },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "session" } });
     expect(mocks.approveHazardProfile).not.toHaveBeenCalled();
   });
@@ -67,7 +81,10 @@ describe("approveHazardProfileAction", () => {
       ...STAFF,
       permissions: { libraryApprove: false, libraryManage: true },
     });
-    const outcome = await approveHazardProfileAction({ profileId: PROFILE_ID });
+    const outcome = await approveHazardProfileAction(
+      { profileId: PROFILE_ID },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "not-allowed" },
@@ -77,7 +94,10 @@ describe("approveHazardProfileAction", () => {
 
   it("rejects a malformed id before any call", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
-    const outcome = await approveHazardProfileAction({ profileId: "../x" });
+    const outcome = await approveHazardProfileAction(
+      { profileId: "../x" },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "state" } });
     expect(mocks.approveHazardProfile).not.toHaveBeenCalled();
   });
@@ -86,7 +106,10 @@ describe("approveHazardProfileAction", () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
     const profile = { id: PROFILE_ID, state: "APPROVED" };
     mocks.approveHazardProfile.mockResolvedValue(profile);
-    const outcome = await approveHazardProfileAction({ profileId: PROFILE_ID });
+    const outcome = await approveHazardProfileAction(
+      { profileId: PROFILE_ID },
+      STAFF_ID
+    );
     expect(mocks.approveHazardProfile).toHaveBeenCalledWith(
       "token-abc",
       PROFILE_ID
@@ -99,7 +122,10 @@ describe("approveHazardProfileAction", () => {
     mocks.approveHazardProfile.mockRejectedValue(
       new FakeAuthApiError(409, "A profile's author cannot approve it.")
     );
-    const outcome = await approveHazardProfileAction({ profileId: PROFILE_ID });
+    const outcome = await approveHazardProfileAction(
+      { profileId: PROFILE_ID },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "state" } });
     expect(mocks.reportError).not.toHaveBeenCalled();
   });
@@ -109,7 +135,10 @@ describe("approveHazardProfileAction", () => {
     mocks.approveHazardProfile.mockRejectedValue(
       new FakeAuthApiError(500, "boom")
     );
-    const outcome = await approveHazardProfileAction({ profileId: PROFILE_ID });
+    const outcome = await approveHazardProfileAction(
+      { profileId: PROFILE_ID },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "unavailable" },
@@ -124,7 +153,7 @@ describe("approveHazardProfileAction", () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
     mocks.approveHazardProfile.mockRejectedValue(new TypeError("network"));
     await expect(
-      approveHazardProfileAction({ profileId: PROFILE_ID })
+      approveHazardProfileAction({ profileId: PROFILE_ID }, STAFF_ID)
     ).rejects.toThrow("network");
   });
 });
@@ -161,7 +190,7 @@ const WRITER = {
     libraryManage: true,
   } as never,
   status: "staff",
-  userId: "u1",
+  userId: STAFF_ID,
 };
 const NO_LIBRARY = {
   ...WRITER,
@@ -179,24 +208,40 @@ describe("saveHazardProfileVersionAction", () => {
     mocks.reportError.mockReset();
   });
 
+  it("does nothing for a page that another account opened", async () => {
+    mocks.getDeskGate.mockResolvedValue(STAFF);
+    const outcome = await saveHazardProfileVersionAction(
+      { baseVersion: 2, definition: DEFINITION, key: "flood-heavy-rain" },
+      "somebody-else"
+    );
+    expect(outcome).toMatchObject({ ok: false, error: { kind: "account" } });
+    expect(mocks.saveHazardProfileVersion).not.toHaveBeenCalled();
+  });
+
   it("asks for sign-in when the session has ended, with no call", async () => {
     mocks.getDeskGate.mockResolvedValue({ status: "signed-out" });
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "flood-heavy-rain",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "session" } });
     expect(mocks.saveHazardProfileVersion).not.toHaveBeenCalled();
   });
 
   it("refuses a refused account with no call", async () => {
-    mocks.getDeskGate.mockResolvedValue({ email: "x", status: "refused" });
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "flood-heavy-rain",
-    });
+    mocks.getDeskGate.mockResolvedValue(REFUSED_GATE);
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "not-allowed" },
@@ -206,11 +251,14 @@ describe("saveHazardProfileVersionAction", () => {
 
   it("refuses without hazard library access, naming the reason", async () => {
     mocks.getDeskGate.mockResolvedValue(NO_LIBRARY);
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "flood-heavy-rain",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: {
@@ -225,22 +273,28 @@ describe("saveHazardProfileVersionAction", () => {
 
   it("rejects a malformed key before any call", async () => {
     mocks.getDeskGate.mockResolvedValue(WRITER);
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "Flood Key!",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "Flood Key!",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "validation" } });
     expect(mocks.saveHazardProfileVersion).not.toHaveBeenCalled();
   });
 
   it("rejects a definition the API schema refuses, before any call", async () => {
     mocks.getDeskGate.mockResolvedValue(WRITER);
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: { ...DEFINITION, subtypes: [] },
-      key: "flood-heavy-rain",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: { ...DEFINITION, subtypes: [] },
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "validation" } });
     expect(mocks.saveHazardProfileVersion).not.toHaveBeenCalled();
   });
@@ -248,11 +302,14 @@ describe("saveHazardProfileVersionAction", () => {
   it("saves a new draft from the base version and returns it", async () => {
     mocks.getDeskGate.mockResolvedValue(WRITER);
     mocks.saveHazardProfileVersion.mockResolvedValue(SAVED_PROFILE);
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "flood-heavy-rain",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(mocks.saveHazardProfileVersion).toHaveBeenCalledWith(
       "token-abc",
       "flood-heavy-rain",
@@ -272,11 +329,14 @@ describe("saveHazardProfileVersionAction", () => {
         "This profile changed. Reload before saving a new version."
       )
     );
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "flood-heavy-rain",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: {
@@ -292,11 +352,14 @@ describe("saveHazardProfileVersionAction", () => {
     mocks.saveHazardProfileVersion.mockRejectedValue(
       new FakeAuthApiError(422, "Subtype names must be nonempty and unique")
     );
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "flood-heavy-rain",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: {
@@ -311,11 +374,14 @@ describe("saveHazardProfileVersionAction", () => {
     mocks.saveHazardProfileVersion.mockRejectedValue(
       new FakeAuthApiError(500, "boom")
     );
-    const outcome = await saveHazardProfileVersionAction({
-      baseVersion: 2,
-      definition: DEFINITION,
-      key: "flood-heavy-rain",
-    });
+    const outcome = await saveHazardProfileVersionAction(
+      {
+        baseVersion: 2,
+        definition: DEFINITION,
+        key: "flood-heavy-rain",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "unavailable" },
@@ -330,11 +396,14 @@ describe("saveHazardProfileVersionAction", () => {
     mocks.getDeskGate.mockResolvedValue(WRITER);
     mocks.saveHazardProfileVersion.mockRejectedValue(new TypeError("network"));
     await expect(
-      saveHazardProfileVersionAction({
-        baseVersion: 2,
-        definition: DEFINITION,
-        key: "flood-heavy-rain",
-      })
+      saveHazardProfileVersionAction(
+        {
+          baseVersion: 2,
+          definition: DEFINITION,
+          key: "flood-heavy-rain",
+        },
+        STAFF_ID
+      )
     ).rejects.toThrow("network");
   });
 });
@@ -353,16 +422,32 @@ describe("startAlertDraftFromProfileAction", () => {
     mocks.reportError.mockReset();
   });
 
+  it("does nothing for a page that another account opened", async () => {
+    mocks.getDeskGate.mockResolvedValue(STAFF);
+    const outcome = await startAlertDraftFromProfileAction(
+      DRAFT_INPUT,
+      "somebody-else"
+    );
+    expect(outcome).toMatchObject({ ok: false, error: { kind: "account" } });
+    expect(mocks.draftAlertFromHazardProfile).not.toHaveBeenCalled();
+  });
+
   it("asks for sign-in when the session has ended, with no call", async () => {
     mocks.getDeskGate.mockResolvedValue({ status: "signed-out" });
-    const outcome = await startAlertDraftFromProfileAction(DRAFT_INPUT);
+    const outcome = await startAlertDraftFromProfileAction(
+      DRAFT_INPUT,
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "session" } });
     expect(mocks.draftAlertFromHazardProfile).not.toHaveBeenCalled();
   });
 
   it("refuses without warning-creation access, with no call", async () => {
     mocks.getDeskGate.mockResolvedValue(NO_CREATE);
-    const outcome = await startAlertDraftFromProfileAction(DRAFT_INPUT);
+    const outcome = await startAlertDraftFromProfileAction(
+      DRAFT_INPUT,
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: {
@@ -377,20 +462,26 @@ describe("startAlertDraftFromProfileAction", () => {
 
   it("rejects an unknown product before any call", async () => {
     mocks.getDeskGate.mockResolvedValue(WRITER);
-    const outcome = await startAlertDraftFromProfileAction({
-      ...DRAFT_INPUT,
-      level: "Watchy",
-    });
+    const outcome = await startAlertDraftFromProfileAction(
+      {
+        ...DRAFT_INPUT,
+        level: "Watchy",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "validation" } });
     expect(mocks.draftAlertFromHazardProfile).not.toHaveBeenCalled();
   });
 
   it("rejects a malformed profile id before any call", async () => {
     mocks.getDeskGate.mockResolvedValue(WRITER);
-    const outcome = await startAlertDraftFromProfileAction({
-      ...DRAFT_INPUT,
-      profileId: "../x",
-    });
+    const outcome = await startAlertDraftFromProfileAction(
+      {
+        ...DRAFT_INPUT,
+        profileId: "../x",
+      },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "validation" } });
     expect(mocks.draftAlertFromHazardProfile).not.toHaveBeenCalled();
   });
@@ -401,7 +492,10 @@ describe("startAlertDraftFromProfileAction", () => {
       id: "44444444-5555-4666-8777-888888888888",
       lifecycle_state: "DRAFT",
     });
-    const outcome = await startAlertDraftFromProfileAction(DRAFT_INPUT);
+    const outcome = await startAlertDraftFromProfileAction(
+      DRAFT_INPUT,
+      STAFF_ID
+    );
     expect(mocks.draftAlertFromHazardProfile).toHaveBeenCalledWith(
       "token-abc",
       PROFILE_ID,
@@ -421,7 +515,10 @@ describe("startAlertDraftFromProfileAction", () => {
         "Approve the profile before using it to start an alert."
       )
     );
-    const outcome = await startAlertDraftFromProfileAction(DRAFT_INPUT);
+    const outcome = await startAlertDraftFromProfileAction(
+      DRAFT_INPUT,
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: {
@@ -436,7 +533,10 @@ describe("startAlertDraftFromProfileAction", () => {
     mocks.draftAlertFromHazardProfile.mockRejectedValue(
       new FakeAuthApiError(500, "boom")
     );
-    const outcome = await startAlertDraftFromProfileAction(DRAFT_INPUT);
+    const outcome = await startAlertDraftFromProfileAction(
+      DRAFT_INPUT,
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "unavailable" },

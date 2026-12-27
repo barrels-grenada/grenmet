@@ -27,11 +27,24 @@ class ReleaseSwitch:
     remove_by: date
     #: True once the parts that are in work together on staging.
     staging: bool = False
+    #: True when all of it happens in the browser, so no route or job has to ask.
+    screen_only: bool = False
 
     @property
     def environments(self) -> list[Environment]:
         return ["local", "staging"] if self.staging else ["local"]
 
+
+#: The eRegister keeps what an observer typed in the browser until it is saved.
+#: Before it is on in production: two tabs may hold the same hour. Removing it in one
+#: must wait for what is typed in the other (`dropSame` in `eregister-typed.ts`).
+EREGISTER_KEEPS_TYPED = ReleaseSwitch(
+    key="eregister-keeps-typed",
+    issue=3041,
+    remove_by=date(2027, 3, 12),
+    staging=True,
+    screen_only=True,
+)
 
 #: Lessons, paths and levels in the HR app.
 TRAINING_COURSE = ReleaseSwitch(
@@ -39,7 +52,10 @@ TRAINING_COURSE = ReleaseSwitch(
 )
 
 #: Every switch of this file, one a line. Remove its constant with its line.
-RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (TRAINING_COURSE,)
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
+    EREGISTER_KEEPS_TYPED,
+    TRAINING_COURSE,
+)
 
 
 def find(key: str) -> ReleaseSwitch | None:

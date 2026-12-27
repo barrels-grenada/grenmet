@@ -51,7 +51,7 @@ export default async function LessonSetupPage({
   const path = `/${organisation.slug}/training/lessons`;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

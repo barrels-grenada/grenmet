@@ -113,6 +113,36 @@ it("routes archive downloads to FastAPI without stripping their path", () => {
   );
 });
 
+describe("the account of the page on a write through /_backend/", () => {
+  const call = (path: string, method: string, account?: string) =>
+    proxy(
+      new NextRequest(`https://admin.test/_backend/${path}`, {
+        headers: account ? { "x-page-account": account } : {},
+        method,
+      })
+    );
+
+  it.each([
+    "weather/products",
+    "weather/products/preview",
+    "weather/aviation/drafts",
+    "wxwatch/nhc/pulls",
+  ])("passes %s on only when the page names it", async (path) => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const refused = call(path, method);
+      expect(refused.status).toBe(409);
+      expect(refused.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(await refused.json()).toEqual({
+        detail: expect.stringContaining("reload the page"),
+      });
+      expect(
+        call(path, method, "ann").headers.get("x-middleware-rewrite")
+      ).toContain("http://trusted-api:8000/api/v1/");
+    }
+    expect(call(path, "GET").status).toBe(200);
+  });
+});
+
 describe("address headers on the rewrites to FastAPI", () => {
   const paths = [
     "/_backend/browser-session",

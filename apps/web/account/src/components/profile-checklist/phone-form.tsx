@@ -11,6 +11,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { savePhoneAction } from "@/app/profile/actions";
+import { PageAccountField } from "@/components/page-account";
 import type { PhoneFormState } from "@/lib/profile-form";
 
 interface PhoneFormProps {
@@ -34,6 +35,7 @@ export function PhoneForm({ phone, onboarding }: PhoneFormProps) {
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      <PageAccountField />
       {onboarding ? <input name="onboarding" type="hidden" value="1" /> : null}
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor={id}>Phone number</FieldLabel>

@@ -11,6 +11,7 @@ import {
   withdrawLevel,
   writeLessonText,
 } from "@/lib/hr-lessons";
+import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import {
   answerLessonAction,
@@ -24,8 +25,16 @@ import {
 } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "next-action": "lesson" }),
+}));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    email: "ada@example.com",
+    name: "Ada",
+    userId: "ada",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(async () => ({
@@ -57,6 +66,7 @@ function form(values: Record<string, string | string[]>): FormData {
   for (const [name, value] of Object.entries({
     department_id: "met",
     org_slug: "gaa",
+    page_account: "ada",
     ...values,
   })) {
     for (const item of [value].flat()) {
@@ -113,6 +123,17 @@ beforeEach(() => {
 });
 
 describe("saving the course", () => {
+  it("refuses another account's form before reading the organisation", async () => {
+    const state = await saveLessonAction(
+      SETUP_FORM_IDLE,
+      form({ page_account: "previous-account", title: "One" })
+    );
+    expect(state.status).toBe("error");
+    expect(state.message).toContain("Ada is signed in now");
+    expect(resolveOrganisationAccess).not.toHaveBeenCalled();
+    expect(saveLesson).not.toHaveBeenCalled();
+  });
+
   it("turns lesson numbers into the path in their order", async () => {
     const state = await savePathAction(
       SETUP_FORM_IDLE,

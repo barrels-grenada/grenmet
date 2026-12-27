@@ -56,7 +56,7 @@ export default async function TrainingMatrixPage({
   const path = `/${organisation.slug}/training/matrix`;
 
   return (
-    <WideOrganisationPage>
+    <WideOrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

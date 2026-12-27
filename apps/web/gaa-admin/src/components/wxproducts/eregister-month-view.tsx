@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { useEregisterCan } from "./eregister-access";
 import type {
@@ -319,6 +320,7 @@ function DayReview({
   /** The records and versions on screen; the server skips any saved since. */
   seen: { id: string; updated_at: string }[];
 }) {
+  const client = useAccountClient();
   const [outcome, setOutcome] = useState<"reviewed" | "query">("reviewed");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -336,6 +338,7 @@ function DayReview({
         seen,
         station_id: STATION_ID,
       },
+      client,
       throwOnError: false,
     }).catch((caught: unknown) => {
       // Without a connection the call rejects, whatever throwOnError says.

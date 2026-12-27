@@ -6,7 +6,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { joinAccountApp, leaveAccountApp } from "@/lib/account-apps";
 import { getAuthConfig } from "@/lib/auth-config";
+import {
+  ACCOUNT_FIELD,
+  accountRefusal,
+  OTHER_ACCOUNT,
+} from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
+import { getSession } from "@/lib/session";
 
 const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
 
@@ -20,6 +26,11 @@ async function change(
   const app = String(formData.get("app") ?? "");
   const token = await readSessionCookie(getAuthConfig());
   if (!(token && APP_KEY.test(app))) redirect("/apps");
+  const session = await getSession();
+  if (!session) redirect("/signin?sign_in=expired&returnTo=%2Fapps");
+  if (accountRefusal(formData.get(ACCOUNT_FIELD), session.userId)) {
+    redirect(`/apps?notice=${OTHER_ACCOUNT}`);
+  }
   let notice: Notice;
   try {
     notice = await run(app, token);

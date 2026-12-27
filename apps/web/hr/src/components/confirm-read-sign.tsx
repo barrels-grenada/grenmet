@@ -3,6 +3,7 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState, useId } from "react";
 import { confirmReadSignAction } from "@/app/[orgSlug]/me/read-and-sign/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   CheckboxField,
   HiddenFields,
@@ -26,10 +27,11 @@ export function ConfirmReadSign({
     SETUP_FORM_IDLE
   );
   return (
-    <form
+    <AccountForm
       action={action}
       aria-label={`Confirm ${title}`}
       className="space-y-2 text-sm"
+      state={state}
     >
       <HiddenFields values={{ org_slug: orgSlug, version_id: versionId }} />
       <CheckboxField id={`${id}-understood`} name="understood">
@@ -43,6 +45,6 @@ export function ConfirmReadSign({
         see them.
       </p>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

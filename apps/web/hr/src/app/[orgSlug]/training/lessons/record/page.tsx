@@ -52,7 +52,7 @@ export default async function LessonRecordPage({
     person || undefined
   );
   return (
-    <WideOrganisationPage>
+    <WideOrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

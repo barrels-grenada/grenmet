@@ -137,3 +137,18 @@ Authoring and publishing both use the child-row helpers, so move those first.
 - **The check** (`components/desk/alert-check.tsx`) runs `validate` by itself on opening and after every change of state. It holds back the normal steps, never emergency publish.
 - **Copies:** `duplicate_alert` keeps Exercise and Test; a copy of anything else starts with status Draft. A copy is always a new Alert with no references and no incidents, also a copy of an Update or Cancel, so publishing it never ends another warning; the reason of a Cancel is not copied. It has the headline of the original, and each time of its first text that has passed is left out: without `effective` it starts when it is published, and an Actual one needs a new `expires`. The times of further texts stay, because the desk edits only the first.
 - **Known limit:** Duplicate and Raise to warning copy content that someone else wrote into a new draft created by the copier, so the copier counts as the author and the original writer does not. Not handled; GMS accepts it for now.
+
+### Desk: the account of a page
+
+- The generated client sends the account that the page was opened for in `x-page-account`. A server action takes `account: string | null` as its last argument, and its button passes `pageAccount()` (`apps/web/cap/src/lib/desk/page-account.ts`).
+- The server compares it with the account of the same session exchange as the token of the change: another account answers 412 `account_changed`, none answers 422 `page_out_of_date`, and nothing is sent on.
+- After such an answer the page is not refreshed, so what was typed stays. After a `page_out_of_date` the next page also says that nothing was sent (`NotDoneNotice`, a short-lived cookie), because an older page may load itself again.
+- A page opened for one person asks before it shows another person's desk, also after a link (`PerDesk`, `PerAccount` of the admin kit; the link asks `/desk/api/account`).
+- `src/app/desk/page-account.test.ts` finds an action without the check.
+
+### Desk: hazard profiles
+
+- `/desk/profiles` has parity with GMS Admin's editor for one slice: save a new draft version (`POST /cap/hazard-profiles/{key}/versions`, `cap.library.manage`, `versionDraftCheck` in `lib/desk/profiles.ts`), approve a draft (`cap.library.approve`, a different reviewer), and start a warning draft from an approved version (`POST /cap/hazard-profiles/{id}/draft`, `cap.alert.create`, `alertStartCheck`).
+- Editing never changes a saved version: "Edit draft" and "Draft new version" both save a new draft at the next version number with the latest version as `base_version`, so a concurrent save is refused rather than overwritten.
+- Calls are server actions in `app/desk/profiles/actions.ts` (validated with the api-client's Zod schemas); there is no browser call, so `proxy-rules.ts` has no rule for them.
+- Editor: `components/desk/profile-editor*.tsx`; starter wording and impact-matrix rules in `lib/desk/profile-defaults.ts` and `lib/desk/profile-matrix.ts`. Starter text is a working draft with no approved thresholds; GMS supplies the wording.

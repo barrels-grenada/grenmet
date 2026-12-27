@@ -16,7 +16,8 @@ export const SUMMARY: TicketingEventSummary = {
     id: "9f1c2a7e-3b4d-4e5f-8a6b-7c8d9e0f1a2b",
     name: "Harbour Night Market",
     event_date: "2026-12-26",
-    closes_at: "2026-12-27T04:00:00Z",
+    // Far ahead: the screens compare it with the real clock.
+    closes_at: "2099-12-27T04:00:00Z",
     status: "open",
     created_at: "2026-11-15T10:00:00Z",
   },

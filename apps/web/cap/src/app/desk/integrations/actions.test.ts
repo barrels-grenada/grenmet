@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const writes = vi.hoisted(() => ({
@@ -36,27 +36,33 @@ beforeEach(() => {
 describe("webhook server actions", () => {
   it("creates a webhook with a valid name and https URL", async () => {
     const body = { name: "Partner", url: "https://hooks.example.test/cap" };
-    const result = await createWebhook(body);
+    const result = await createWebhook(body, STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.createCapWebhook).toHaveBeenCalledWith("token-test", body);
   });
 
   it("refuses a create with no name, without calling the API", async () => {
-    const result = await createWebhook({
-      name: "",
-      url: "https://hooks.example.test/cap",
-    });
+    const result = await createWebhook(
+      {
+        name: "",
+        url: "https://hooks.example.test/cap",
+      },
+      STAFF_ID
+    );
     expect(result.ok).toBe(false);
     expect(writes.createCapWebhook).not.toHaveBeenCalled();
   });
 
   it("refuses every action when the staff member lacks cap.webhooks.manage", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ webhooksManage: false }));
-    const created = await createWebhook({
-      name: "Partner",
-      url: "https://hooks.example.test/cap",
-    });
-    const changed = await updateWebhook(HOOK, { status: "INACTIVE" });
+    const created = await createWebhook(
+      {
+        name: "Partner",
+        url: "https://hooks.example.test/cap",
+      },
+      STAFF_ID
+    );
+    const changed = await updateWebhook(HOOK, { status: "INACTIVE" }, STAFF_ID);
     expect(created.ok).toBe(false);
     expect(changed.ok).toBe(false);
     expect(writes.createCapWebhook).not.toHaveBeenCalled();
@@ -65,20 +71,20 @@ describe("webhook server actions", () => {
 
   it("refuses a webhook id that is not a full UUID", async () => {
     for (const bad of [`${HOOK}/..`, "..%2f..", "not-a-uuid"]) {
-      const result = await updateWebhook(bad, { status: "INACTIVE" });
+      const result = await updateWebhook(bad, { status: "INACTIVE" }, STAFF_ID);
       expect(result.ok).toBe(false);
     }
     expect(writes.updateCapWebhook).not.toHaveBeenCalled();
   });
 
   it("refuses a disable with an unknown status value", async () => {
-    const result = await updateWebhook(HOOK, { status: "DISABLED" });
+    const result = await updateWebhook(HOOK, { status: "DISABLED" }, STAFF_ID);
     expect(result.ok).toBe(false);
     expect(writes.updateCapWebhook).not.toHaveBeenCalled();
   });
 
   it("disables a webhook by status and returns the public record", async () => {
-    const result = await updateWebhook(HOOK, { status: "INACTIVE" });
+    const result = await updateWebhook(HOOK, { status: "INACTIVE" }, STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.updateCapWebhook).toHaveBeenCalledWith("token-test", HOOK, {
       status: "INACTIVE",

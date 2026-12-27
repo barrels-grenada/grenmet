@@ -83,7 +83,7 @@ export default async function TrainingPage({
 
   const lessons = await lessonsOn();
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

@@ -41,7 +41,7 @@ export const APP_GROUPS: readonly AppGroup[] = [
       {
         id: "mbia",
         name: "Airport website",
-        description: "Maurice Bishop International and Lauriston",
+        description: "Maurice Bishop International and Herbert A. Blaize",
         monogram: "MB",
         aliases: ["mbia"],
       },

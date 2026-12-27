@@ -12,6 +12,7 @@ import {
   recordLevelAction,
   withdrawLevelAction,
 } from "@/app/[orgSlug]/training/lessons/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   HiddenFields,
   SELECT_CLASS,
@@ -115,10 +116,11 @@ function RecordLevel({
     return null;
   }
   return (
-    <form
+    <AccountForm
       {...form}
       aria-label={`Record a lesson for ${person.name}`}
       className="grid gap-4 text-sm sm:grid-cols-2"
+      state={state}
     >
       <HiddenFields values={{ org_slug: orgSlug, user_id: person.user_id }} />
       <label className="space-y-1" htmlFor={`${id}-lesson`}>
@@ -207,7 +209,7 @@ function RecordLevel({
         </Button>
         <SetupMessage state={state} />
       </div>
-    </form>
+    </AccountForm>
   );
 }
 
@@ -237,10 +239,11 @@ function WithdrawLevel({
       <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">
         Withdraw a level
       </summary>
-      <form
+      <AccountForm
         {...form}
         aria-label={`Withdraw a level of ${personName}`}
         className="grid gap-4 text-sm sm:grid-cols-2"
+        state={state}
       >
         <HiddenFields values={{ org_slug: orgSlug }} />
         <label className="space-y-1" htmlFor={`${id}-entry`}>
@@ -285,7 +288,7 @@ function WithdrawLevel({
           </Button>
           <SetupMessage state={state} />
         </div>
-      </form>
+      </AccountForm>
     </details>
   );
 }

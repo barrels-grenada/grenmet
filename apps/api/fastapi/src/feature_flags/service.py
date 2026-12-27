@@ -60,11 +60,13 @@ _cache = _Snapshot()
 
 
 def _declared() -> dict[str, FlagDefinition]:
-    """The release switches as they are without a row: never on in production."""
+    """The release switches as they are without a row: never on in production, and
+    off where nobody said which environment it is (``ENVIRONMENT`` defaults to local)."""
+    known = "ENVIRONMENT" in settings.model_fields_set
     return {
         switch.key: FlagDefinition(
             key=switch.key,
-            enabled=True,
+            enabled=known,
             exposed=True,
             audience=FeatureFlagAudience(
                 everyone=True, environments=switch.environments
@@ -305,6 +307,9 @@ async def update_flag(
         value = getattr(payload, name)
         if value is not None:
             setattr(flag, name, value)
+    if releases.find(flag.key):
+        # Evaluation gives the switch to its screens whatever the row says.
+        flag.exposed = True
     if payload.audience is not None:
         flag.audience = payload.audience.model_dump(mode="json")
     await session.flush()

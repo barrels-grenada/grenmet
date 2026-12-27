@@ -30,7 +30,6 @@ import {
   SessionUserProvider,
   useSessionUser,
   signOut,
-  signOutEverywhere,
 } from "@barrelsgd/auth";
 ```
 
@@ -83,10 +82,6 @@ import { signOut } from "@barrelsgd/auth";
 
 Calls `POST /auth/logout` on the current app's API proxy, then redirects. Safe to call even if the request fails — the redirect always happens.
 
-### `signOutEverywhere(signInPath?)`
-
-Same as `signOut` but revokes all sessions for the user, not just the current one. Calls `POST /auth/logout-all`.
-
 ---
 
 ## Server API
@@ -104,6 +99,7 @@ import {
   // Session helpers
   createSession,
   exchangeSessionForAccessToken,
+  sessionAccountId,
   refreshSession,
   logoutSession,
   logoutAllSessions,
@@ -117,6 +113,7 @@ import {
   // Account status routes for public sites
   accountStatusResponse,
   signOutResponse,
+  signOutOfAllAppsResponse,
   noticeCookieName,
   // Redirect helpers
   buildSharedSignInUrl,
@@ -293,6 +290,10 @@ export function GET(request: NextRequest) {
   });
 }
 ```
+
+`keepAppSession` can come before it: a link that names its person (`?account=`) goes
+straight on when the app is already open for them, and gets null, so a sign-in, in
+every other case.
 
 `startAppSignIn` stores a random state and the local return path in a
 short-lived `<sessionCookieName>_sso` cookie and redirects to

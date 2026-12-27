@@ -17,6 +17,7 @@ import {
   savePathAction,
   writeLessonTextAction,
 } from "@/app/[orgSlug]/training/lessons/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   CheckboxField,
   HiddenFields,
@@ -73,10 +74,11 @@ export function LessonForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form
+    <AccountForm
       {...form}
       aria-label={lesson ? `Change ${lesson.title}` : "Add a lesson"}
       className="grid max-w-md gap-4 pt-3 text-sm"
+      state={state}
     >
       <HiddenFields
         values={{ ...placeFields(place), lesson_id: lesson?.id ?? "" }}
@@ -161,7 +163,7 @@ export function LessonForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -179,10 +181,11 @@ export function LessonTextForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form
+    <AccountForm
       {...form}
       aria-label={`Text of ${lesson.title}`}
       className="grid max-w-2xl gap-4 pt-3 text-sm"
+      state={state}
     >
       <HiddenFields
         values={{
@@ -214,7 +217,7 @@ export function LessonTextForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -239,10 +242,11 @@ export function PathForm({
   const id = useId();
   const { form, pending, state } = useKeptForm(savePathAction, SETUP_FORM_IDLE);
   return (
-    <form
+    <AccountForm
       {...form}
       aria-label={path ? `Change ${path.name}` : "Add a path"}
       className="grid max-w-md gap-4 pt-3 text-sm"
+      state={state}
     >
       <HiddenFields
         values={{ ...placeFields(place), path_id: path?.id ?? "" }}
@@ -317,7 +321,7 @@ export function PathForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -337,7 +341,7 @@ export function EndCourseItem({
     SETUP_FORM_IDLE
   );
   return (
-    <form {...form} className="pt-3 text-sm">
+    <AccountForm {...form} className="pt-3 text-sm" state={state}>
       <HiddenFields values={{ ...placeFields(place), item_id: itemId }} />
       <CheckboxField id={`${id}-sure`} name="sure">
         Yes, end it. What people reached is kept.
@@ -353,6 +357,6 @@ export function EndCourseItem({
         {pending ? "Saving…" : "End"}
       </Button>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

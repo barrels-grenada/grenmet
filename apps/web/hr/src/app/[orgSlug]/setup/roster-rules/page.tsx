@@ -35,7 +35,7 @@ export default async function SetupRosterRulesPage({
   ]);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

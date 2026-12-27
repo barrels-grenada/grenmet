@@ -29,7 +29,7 @@ export default async function SetupBaselinePage({ params }: BaselineProps) {
   const load = await loadOrganisationStaff(accessToken, organisation.id);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

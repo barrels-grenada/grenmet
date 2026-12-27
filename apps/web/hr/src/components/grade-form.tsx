@@ -5,6 +5,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { saveGradeAction } from "@/app/[orgSlug]/setup/grades/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   CheckboxField,
   SELECT_CLASS,
@@ -36,7 +37,7 @@ export function GradeForm({
     submitLabel = "Save grade";
   }
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       {grade ? null : (
         <label htmlFor={`${id}-department`}>
           Department
@@ -116,6 +117,6 @@ export function GradeForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

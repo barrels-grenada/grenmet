@@ -5,6 +5,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId } from "react";
 import { loadCourseFileAction } from "@/app/[orgSlug]/training/lessons/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   CheckboxField,
   HiddenFields,
@@ -27,10 +28,11 @@ export function CourseFileForm({
     COURSE_FILE_IDLE
   );
   return (
-    <form
+    <AccountForm
       {...form}
       aria-label="Load a course file"
       className="grid max-w-md gap-4 pt-3 text-sm"
+      state={state}
     >
       <HiddenFields
         values={{ department_id: departmentId, org_slug: orgSlug }}
@@ -78,7 +80,7 @@ export function CourseFileForm({
       </div>
       <SetupMessage state={state} />
       {state.report ? <Report report={state.report} /> : null}
-    </form>
+    </AccountForm>
   );
 }
 

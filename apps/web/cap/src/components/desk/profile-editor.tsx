@@ -19,6 +19,7 @@ import { ProfileSubtypeEditor } from "@/components/desk/profile-editor-subtype";
 import { ProfileField } from "@/components/desk/profile-field";
 import type { GmsProduct } from "@/lib/desk/cap/cap-levels";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 import { emptySubtype, starterProfile } from "@/lib/desk/profile-defaults";
 import type { DeskCheck } from "@/lib/desk/profiles";
 
@@ -167,11 +168,14 @@ function ProfileEditor({
     if (!canSave) return;
     setError(null);
     startTransition(async () => {
-      const outcome = await saveHazardProfileVersionAction({
-        baseVersion: source?.version ?? 0,
-        definition,
-        key: trimmedKey,
-      });
+      const outcome = await saveHazardProfileVersionAction(
+        {
+          baseVersion: source?.version ?? 0,
+          definition,
+          key: trimmedKey,
+        },
+        pageAccount()
+      );
       if (!outcome.ok) {
         setError(outcome.error);
         return;

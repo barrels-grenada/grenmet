@@ -5,10 +5,13 @@ import {
   answerLessonAction,
   writeLessonTextAction,
 } from "@/app/[orgSlug]/training/lessons/actions";
+import { LayoutAccountProvider } from "@/components/account-form";
 import { loadLesson } from "@/lib/hr-lessons";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { lessonsOn } from "@/lib/lessons-switch";
 import LessonPage from "./page";
+
+const ACCOUNT = "22222222-2222-4222-8222-222222222222";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
@@ -16,7 +19,7 @@ vi.mock("@/lib/session", () => ({
     accessToken: "tok-1",
     email: "ada@example.com",
     name: null,
-    userId: "22222222-2222-4222-8222-222222222222",
+    userId: ACCOUNT,
   })),
 }));
 vi.mock("@/lib/lessons-switch", () => ({ lessonsOn: vi.fn(async () => true) }));
@@ -55,7 +58,11 @@ async function open(changes: Partial<TrainingLessonDetail> = {}) {
     ok: true,
     value: { ...LESSON, ...changes },
   });
-  render(await page());
+  render(
+    <LayoutAccountProvider account={ACCOUNT}>
+      {await page()}
+    </LayoutAccountProvider>
+  );
   // The organisation of the page, so a lesson of another one is not found.
   expect(loadLesson).toHaveBeenCalledWith(
     expect.anything(),
@@ -133,6 +140,7 @@ describe("Lesson (/<orgSlug>/training/lessons/<lessonId>)", () => {
     const sent = vi.mocked(answerLessonAction).mock.calls[0]?.[1];
     expect(sent?.get("answer:Q1")).toBe("0");
     expect(sent?.get("questions_version")).toBe("v1");
+    expect(sent?.get("page_account")).toBe(ACCOUNT);
   });
 
   it("keeps the focus on the button while it checks", async () => {

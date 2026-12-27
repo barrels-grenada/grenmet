@@ -45,7 +45,7 @@ export default async function RequestLeavePage({ params }: RequestLeaveProps) {
 
   if (access.state === "unavailable") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <p className="text-muted-foreground" role="alert">
           We could not load this organisation just now. Refresh the page to try
           again.
@@ -55,14 +55,14 @@ export default async function RequestLeavePage({ params }: RequestLeaveProps) {
   }
   if (access.state === "no-access") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NoAccess />
       </OrganisationPage>
     );
   }
   if (access.state === "not-granted") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NotGrantedOrganisation count={access.organisations.length} />
       </OrganisationPage>
     );
@@ -73,14 +73,14 @@ export default async function RequestLeavePage({ params }: RequestLeaveProps) {
 
   if (!load.ok && load.reason === "not-granted") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NotGrantedOrganisation count={organisations.length} />
       </OrganisationPage>
     );
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={session.userId}>
       <AllOrganisationsLink count={organisations.length} />
       <header className="space-y-1">
         <p className="text-muted-foreground text-sm font-medium">

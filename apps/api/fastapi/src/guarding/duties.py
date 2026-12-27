@@ -8,7 +8,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError, AuthorizationError
-from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.utils.datetime import utc_now
 
@@ -58,8 +57,7 @@ async def place(
     officer = org.user.id
     if isinstance(payload, s.GuardDutyAssign):
         officer = payload.officer_id
-    # An account that is being deleted takes no post afterwards.
-    await grants.refuse_deleted_account(session, officer)
+    await people.hold(session, org, officer)
     # The lock keeps two people from relieving the same person at once.
     post = await setup.find(
         session, Post, org.organisation_id, payload.post_id, lock=True
@@ -74,19 +72,28 @@ async def place(
     if post.archived_at is not None:
         raise GuardingConflictError("This post is out of use. Choose another one.")
     now = utc_now()
-    current = await session.scalar(
-        select(Duty)
-        .where(
-            Duty.organisation_id == org.organisation_id,
-            Duty.officer_id == officer,
-            Duty.ended_at.is_(None),
+    # Both duties in one order, so two people who change posts do not wait for each other.
+    touched = (
+        await session.scalars(
+            select(Duty)
+            .where(
+                Duty.organisation_id == org.organisation_id,
+                (Duty.id == payload.relieves)
+                | ((Duty.officer_id == officer) & Duty.ended_at.is_(None)),
+            )
+            .order_by(Duty.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    ).all()
+    current = next(
+        (d for d in touched if d.officer_id == officer and d.ended_at is None), None
     )
     here = current is not None and current.post_id == post.id
     if payload.relieves is not None:
-        relieved = await _locked(session, org.organisation_id, payload.relieves)
+        relieved = next((d for d in touched if d.id == payload.relieves), None)
+        if relieved is None:
+            raise GuardingNotFoundError("Duty")
         if relieved.post_id != post.id or relieved.officer_id == officer:
             raise AppValidationError("Only somebody else at this post can be relieved.")
         if relieved.ended_at is None:
@@ -121,6 +128,7 @@ async def place(
 async def leave(
     session: AsyncSession, org: OrgContext, duty_id: uuid.UUID, note: str | None
 ) -> Duty:
+    await people.hold(session, org)
     duty = await _locked(session, org.organisation_id, duty_id)
     if duty.officer_id != org.user.id:
         post = await setup.find(session, Post, org.organisation_id, duty.post_id)

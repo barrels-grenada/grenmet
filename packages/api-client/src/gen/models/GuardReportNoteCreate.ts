@@ -5,6 +5,7 @@
 
 export type GuardReportNoteCreate = {
   /**
+   * @description Needs a letter or a number, else 422.
    * @minLength 1
    * @maxLength 5000
    */

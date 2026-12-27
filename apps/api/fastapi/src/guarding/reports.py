@@ -53,6 +53,7 @@ async def _in_charge(
     session: AsyncSession, org: OrgContext, report_id: uuid.UUID
 ) -> Report:
     """Closing and linking belong to the airport, also for the person's own report."""
+    await people.hold(session, org)
     row = await _find(session, org, report_id, lock=True)
     if not (await places.mine(session, org)).has(row.airport):
         raise AuthorizationError("Only a supervisor of that airport does this.")

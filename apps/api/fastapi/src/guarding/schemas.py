@@ -11,8 +11,9 @@ from .models import GuardPointResult, GuardReportKind
 
 
 def _say_something(value: str) -> str:
-    """Kept as typed, but signs that nobody sees are no text. NUL is refused."""
-    if not (clean_reason(value) or "").strip():
+    """Kept as typed, but it needs a letter or a number: signs that nobody sees are no
+    text. NUL is refused."""
+    if not any(sign.isalnum() for sign in clean_reason(value) or ""):
         raise ValueError("Write something that can be read.")
     return value
 
@@ -31,10 +32,11 @@ Airport = Annotated[
 ]
 Name = Annotated[str, _text(80), Said]
 Place = Annotated[str, _text(120), Said]
-Reason = Annotated[str, _text(500), Said]
+READABLE = Field(description="Needs a letter or a number, else 422.")
+Reason = Annotated[str, _text(500), Said, READABLE]
 DutyNote = Annotated[str, _text(1000), Said]
 ShiftNote = Annotated[str, _text(2000), Said]
-LongText = Annotated[str, _text(5000), Said]
+LongText = Annotated[str, _text(5000), Said, READABLE]
 Points = Annotated[list[Name], Field(min_length=1, max_length=60)]
 PerShift = Annotated[int, Field(ge=1, le=50)]
 

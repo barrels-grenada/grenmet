@@ -9,6 +9,7 @@ export type GuardReportClose = {
    */
   alone_reason?: string | null;
   /**
+   * @description Needs a letter or a number, else 422.
    * @minLength 1
    * @maxLength 5000
    */

@@ -253,6 +253,7 @@ async def _open_reports(
 async def hand_over(
     session: AsyncSession, org: OrgContext, shift_id: uuid.UUID, note: str | None
 ) -> None:
+    await people.hold(session, org)
     row = await _find(session, org, shift_id, lock=True)
     if row.handed_over_at is not None:
         if row.handed_over_by == org.user.id and row.note == note:
@@ -310,6 +311,7 @@ async def hand_over(
 async def accept(
     session: AsyncSession, org: OrgContext, shift_id: uuid.UUID, alone: str | None
 ) -> None:
+    await people.hold(session, org)
     row = await _find(session, org, shift_id, lock=True)
     if row.handed_over_at is None:
         raise GuardingConflictError("This shift is not handed over yet.")

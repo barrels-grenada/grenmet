@@ -48,8 +48,9 @@ def register() -> None:
         "outcome",
         "closed_alone",
     )
-    # Who stood where is no secret of the security manager's, but it is one to the readers
-    # of the platform's whole log: they see that something changed, not whom or where.
+    # Masked for everybody without ``audit.view_sensitive``, the security manager
+    # included: they see who changed something and when, not whom or where. A guard who
+    # takes a post changes it themselves, so their name stands there as the actor.
     masked = (
         "airport",
         "user_id",

@@ -17,6 +17,13 @@ async def rights(session: AsyncSession, org: OrgContext) -> frozenset[str]:
     return frozenset(key for key in keys if key.startswith("guarding."))
 
 
+async def hold(session: AsyncSession, org: OrgContext, *others: uuid.UUID) -> None:
+    """First step of a write that locks a record. A deletion takes the account before the
+    records, so this does too; an account that is deleted meanwhile writes nothing."""
+    await grants.hold_accounts(session, org.user.id, *others)
+    await grants.refuse_deleted_account(session, org.user.id)
+
+
 class Names:
     """The names of the people in one answer, read with one query."""
 

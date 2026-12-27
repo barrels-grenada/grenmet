@@ -24,9 +24,11 @@ gets a Security role back finds the airports that were chosen before.
 
 Known limits. A supervisor can place a person who also works at another airport, and that
 ends the post they had there: somebody stands at one post. Report numbers count for the whole
-organisation, so a gap shows that others wrote reports. A platform superuser can read the
-change history, as for every product: who changed what record, about whom and where, never
-what was written.
+organisation, so a gap shows that others wrote reports. The change
+history hides whom and where from everybody without `audit.view_sensitive`, the security
+manager included. Readers of the platform's whole log still see who changed something and
+when, and a guard who takes a post is that person. A platform superuser sees all values. What
+was written is in no history.
 
 ## Roles, routes and keys
 

@@ -49,6 +49,23 @@ async def test_relief_ends_the_other_duty_and_passes_the_note_on(w: World) -> No
     await w.take(post, w.supervisor, relieves=duty["id"], code=409)
 
 
+async def test_two_people_change_posts_with_each_other(w: World) -> None:
+    first, second = await w.post("Post A"), await w.post("Post B")
+    one = await w.take(first, w.officer)
+    two = await w.take(second, w.other)
+    answers = await asyncio.gather(
+        w.send(
+            "POST", "/duties", {"post_id": second, "relieves": two["id"]}, by=w.officer
+        ),
+        w.send(
+            "POST", "/duties", {"post_id": first, "relieves": one["id"]}, by=w.other
+        ),
+    )
+    assert {a.status_code for a in answers} <= {201, 409}
+    people = [o["user_id"] for p in (await w.board())["posts"] for o in p["officers"]]
+    assert len(people) == len(set(people))
+
+
 async def test_a_supervisor_places_only_people_with_a_security_role(w: World) -> None:
     post = await w.post()
     body = {"post_id": post, "officer_id": str(w.officer.id)}
@@ -165,7 +182,7 @@ async def test_a_report_is_not_about_the_future(w: World) -> None:
 
 async def test_signs_that_nobody_sees_are_no_reason(w: World) -> None:
     report = await w.call("/reports", REPORT, by=w.supervisor, code=201)
-    body = {"outcome": "Ended", "alone_reason": "\u200b\u2060"}
+    body = {"outcome": "Ended", "alone_reason": "\u2800\u200b"}
     await w.call(f"/reports/{report['id']}/close", body, by=w.supervisor, code=422)
 
 

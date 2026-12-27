@@ -32,6 +32,7 @@ export const guardReportCreateSchema = z.object({
   place: z.string().min(1).max(120),
   /**
    * Text
+   * Needs a letter or a number, else 422.
    */
   text: z.string().min(1).max(5000),
   /**

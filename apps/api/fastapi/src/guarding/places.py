@@ -158,7 +158,7 @@ async def choose(
     """Set where a person works. A post or round at an airport that is
     taken away ends."""
     # One change of a person at a time, and none after their account is deleted.
-    await grants.refuse_deleted_account(session, user_id)
+    await people.hold(session, org, user_id)
     if user_id not in await _holders(
         session, org.organisation_id, "guarding.board.read"
     ):

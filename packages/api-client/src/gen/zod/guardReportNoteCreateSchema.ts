@@ -11,6 +11,7 @@ import * as z from "zod";
 export const guardReportNoteCreateSchema = z.object({
   /**
    * Text
+   * Needs a letter or a number, else 422.
    */
   text: z.string().min(1).max(5000),
 });

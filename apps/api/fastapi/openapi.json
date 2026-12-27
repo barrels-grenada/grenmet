@@ -182317,7 +182317,8 @@
               {
                 "type": "string",
                 "maxLength": 5000,
-                "minLength": 1
+                "minLength": 1,
+                "description": "Needs a letter or a number, else 422."
               },
               {
                 "type": "null"
@@ -182438,7 +182439,8 @@
               {
                 "type": "string",
                 "maxLength": 500,
-                "minLength": 1
+                "minLength": 1,
+                "description": "Needs a letter or a number, else 422."
               },
               {
                 "type": "null"
@@ -182451,7 +182453,8 @@
             "type": "string",
             "maxLength": 5000,
             "minLength": 1,
-            "title": "Outcome"
+            "title": "Outcome",
+            "description": "Needs a letter or a number, else 422."
           }
         },
         "type": "object",
@@ -182487,14 +182490,16 @@
             "type": "string",
             "maxLength": 5000,
             "minLength": 1,
-            "title": "Text"
+            "title": "Text",
+            "description": "Needs a letter or a number, else 422."
           },
           "action_taken": {
             "anyOf": [
               {
                 "type": "string",
                 "maxLength": 5000,
-                "minLength": 1
+                "minLength": 1,
+                "description": "Needs a letter or a number, else 422."
               },
               {
                 "type": "null"
@@ -182698,7 +182703,8 @@
             "type": "string",
             "maxLength": 5000,
             "minLength": 1,
-            "title": "Text"
+            "title": "Text",
+            "description": "Needs a letter or a number, else 422."
           }
         },
         "type": "object",
@@ -182929,7 +182935,8 @@
               {
                 "type": "string",
                 "maxLength": 500,
-                "minLength": 1
+                "minLength": 1,
+                "description": "Needs a letter or a number, else 422."
               },
               {
                 "type": "null"
@@ -183127,7 +183134,8 @@
               {
                 "type": "string",
                 "maxLength": 500,
-                "minLength": 1
+                "minLength": 1,
+                "description": "Needs a letter or a number, else 422."
               },
               {
                 "type": "null"

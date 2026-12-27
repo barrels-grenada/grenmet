@@ -18,6 +18,7 @@ export const guardReportCloseSchema = z.object({
     .optional(),
   /**
    * Outcome
+   * Needs a letter or a number, else 422.
    */
   outcome: z.string().min(1).max(5000),
 });

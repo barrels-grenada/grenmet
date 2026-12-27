@@ -24,7 +24,7 @@ class OneServer(Goes19Spider):
     start_urls = ["data:,"]
 
     def parse(self, response):
-        for name in ("plain.png", "moved.png"):
+        for name in ("plain.png", "moved.png", "page.png"):
             yield ImageItem(
                 name=name,
                 fetched_at="2026-12-24T12:00:00Z",
@@ -58,11 +58,19 @@ def test_a_picture_that_moved_is_not_fetched_from_the_other_place(tmp_path):
         def do_GET(self):
             asked.append(self.path)
             moved = self.path == "/moved.png"
+            page = self.path == "/page.png"
             self.send_response(302 if moved else 200)
             if moved:
                 self.send_header("Location", "/elsewhere.png")
+            if page:
+                self.send_header("Content-Type", "text/html")
             self.end_headers()
-            if not moved:
+            if page:
+                self.wfile.write(
+                    b'<html><head><meta http-equiv="refresh"'
+                    b' content="0;url=/elsewhere.png"></head></html>'
+                )
+            elif not moved:
                 self.wfile.write(picture.getvalue())
 
         def log_message(self, *_args):
@@ -78,7 +86,15 @@ def test_a_picture_that_moved_is_not_fetched_from_the_other_place(tmp_path):
                 f"http://127.0.0.1:{server.server_port}/",
             ],
             cwd=PROJECT,
-            env={"PATH": "/usr/bin:/bin", "IMAGES_STORE": str(tmp_path)},
+            env={
+                "PATH": "/usr/bin:/bin",
+                "IMAGES_STORE": str(tmp_path),
+                # Empty, so that no value of a local settings file takes their place.
+                "STORAGE_ENDPOINT_URL": "",
+                "STORAGE_BUCKET": "",
+                "STORAGE_ACCESS_KEY_ID": "",
+                "STORAGE_SECRET_ACCESS_KEY": "",
+            },
             capture_output=True,
             text=True,
             timeout=60,
@@ -86,7 +102,7 @@ def test_a_picture_that_moved_is_not_fetched_from_the_other_place(tmp_path):
         server.shutdown()
 
     assert result.returncode == 0, result.stderr
-    assert sorted(asked) == ["/moved.png", "/plain.png"], result.stderr
+    assert sorted(asked) == ["/moved.png", "/page.png", "/plain.png"], result.stderr
     assert [path.name.rsplit("_", 1)[-1] for path in tmp_path.rglob("*.png")] == [
         "plain.png"
     ]

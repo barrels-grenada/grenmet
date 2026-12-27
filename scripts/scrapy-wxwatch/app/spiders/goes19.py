@@ -24,6 +24,7 @@ class Goes19Spider(WeatherSpider):
         "DOWNLOAD_MAXSIZE": 20 * 1024 * 1024,
         # The picture is where the listing says, or it is not stored.
         "MEDIA_ALLOW_REDIRECTS": False,
+        "METAREFRESH_ENABLED": False,
     }
     start_urls = [
         "https://cdn.star.nesdis.noaa.gov/GOES19/GLM/SECTOR/taw/EXTENT3/",

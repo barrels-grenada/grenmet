@@ -93,7 +93,7 @@ The 23 December decision defers the public launch. Complete the #2653 API connec
 On 22 December, `hr.barrels.gd` redirected to the homepage under the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule. The production Worker
 deploy for `v1.29.0` passed on 25 December UTC. Public hostname acceptance follows the
-checklist below. Use the approved release tag for the redirect rule in step 6.
+checklist below. For the redirect rule in step 6, use an approved release tag whose host list has every live host (see step 0).
 [Production Worker deploy](https://github.com/barrels-grenada/grenmet/actions/runs/51705313365/job/159837444208)
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
@@ -140,7 +140,18 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      (`docs/operations/ops-runbook.md`).
    - Redirect-rule plan: export the live zone rules to a file and run
      `python3 scripts/production/cloudflare-redirect-rules.py --live-file zone.json` from the
-     release tag's checkout; the diff must add only `hr.barrels.gd` and `ops.barrels.gd`.
+     release tag's checkout. The script replaces the whole host list and its plan does not name
+     the hosts, so compare them yourself:
+
+     ```bash
+     hosts() { grep -oE '[a-z0-9-]+(\.staging)?\.barrels\.gd' | sort -u; }
+     diff <(hosts < zone.json) <(python3 scripts/production/cloudflare-redirect-rules.py --print | hosts)
+     ```
+
+     It must print only `> hr.barrels.gd` and `> ops.barrels.gd`. A line that starts with `<` is a
+     live host that the tag does not have, and `--apply` would send its visitors to the homepage.
+     `v1.29.0` and older tags do not have `games.barrels.gd`, which was added by hand on
+     27 Dec 2026: use a later tag that has it, and any other host added by hand since.
 1. **R2 buckets, before the release.** `pnpm --dir apps/web/hr exec wrangler r2 bucket create hr-web-opennext-cache`
    and `pnpm --dir apps/web/ops exec wrangler r2 bucket create ops-web-opennext-cache`
    ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
@@ -180,7 +191,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
    (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
 6. **Apply the redirect rule from the release tag** (the go-live moment): check out the tag,
-   `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`; then
+   export the live rules again and repeat the host comparison of step 0. Only if it adds just the
+   two hosts: `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`; then
    `python3 scripts/production/cloudflare-drift-check.py` exits 0.
 7. **Verify** (`wrangler tail` open on both Workers):
    - `curl -s https://hr.barrels.gd/api/health` gives `{"service":"web-hr","status":"ok"}`,
@@ -209,8 +221,9 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 
 Rollback, per step: 1 to 2 leave no public effect. 3: `wrangler rollback` (no `--env`).
 4: delete the secret (sign-in goes to 503). 5: remove the custom domain. 6 (edge): roll back
-**both** the domain **and** the allowlist entries (re-run the script from a tag without them,
-or remove the two names in the rule; until the rule matches `main` again the daily drift
+**both** the domain **and** the allowlist entries (remove only the two names in the live rule by
+hand; do not re-run the script from an older tag, which can also drop hosts such as
+`games.barrels.gd`; until the rule matches `main` again the daily drift
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 

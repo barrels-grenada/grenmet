@@ -784,6 +784,15 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 | `GAMES_SITE_URL` | Public origin for metadata, the sitemap and the sign-in return address (default `https://games.barrels.gd`; only the origin of the value is kept) |
 | `NEXT_PUBLIC_AUTH_APP_URL` | Shared sign-in origin the header's Sign in link goes to (default `https://auth.barrels.gd`; build time) |
 
+### Learn web (`apps/web/learn`, Cloudflare Pages)
+
+Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production; each value falls back to its default when unset or invalid.
+
+| Variable | Purpose |
+|---|---|
+| `LEARN_SITE_URL` | Public origin for metadata, the sitemap, `llms.txt` and the sign-in return address (default `https://learn.barrels.gd`; only the origin of the value is kept) |
+| `NEXT_PUBLIC_AUTH_APP_URL` | Shared sign-in origin the header's Sign in link goes to (default `https://auth.barrels.gd`; build time) |
+
 ### Elections web (`apps/web/elections`, Cloudflare Pages)
 
 Static, no sign-in, not part of the shared images. `NEXT_PUBLIC_SITE_URL` is its public address (build time; default `http://localhost:3007`); `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` and `NEXT_PUBLIC_RELEASE` are optional build-time reporting settings. No committed example.
@@ -895,6 +904,7 @@ example files.
 | `CMS_TEST_DATABASE_URL` | `apps/web/cms` tests | Isolated database for the CMS test suite; unset skips those tests |
 | `COMMIT_SITE_URL` | `apps/web/commit` | See the Commit section |
 | `GAMES_SITE_URL` | `apps/web/games` | See the Games section |
+| `LEARN_SITE_URL` | `apps/web/learn` | See the Learn section |
 
 ## Turbo cache and env vars
 

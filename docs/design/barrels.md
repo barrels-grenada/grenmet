@@ -189,3 +189,10 @@ shared header, shared semantic tokens and Barrels blue for the one main action,
 light by default and dark by the device. The Bingo projector (`/bingo`) is a
 full-screen stage whose theatrical colours live in the game's own CSS modules
 as content of the game, not app chrome; keep them out of the shell.
+
+**Barrels Learn** (`apps/web/learn`, `learn.barrels.gd`) uses this lane with
+Manrope and the `brand.css` values. One blue action per step; right and wrong
+answers are said in words and marked with an icon and an edge, never colour
+alone. MYROTE is a client's course: its colours live in
+`src/app/myrote/myrote.module.css` and stay on its pages, under the Barrels
+header.

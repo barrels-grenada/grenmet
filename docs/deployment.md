@@ -1181,13 +1181,13 @@ those files (the test pins the list), then re-run the script.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 60 hosts (20 Dec 2026).** Production (29): `www`, `auth`, `account`, `admin`,
+- **Allowlist, 61 hosts (27 Dec 2026).** Production (29): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `hr`, `ops`. Staging (32, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `learn`, `surface`, `wis2box`,
   `barrels`, `commit`, `elections`, `hr`, `ops`. `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
@@ -1200,9 +1200,9 @@ those files (the test pins the list), then re-run the script.
   `commit` and `elections` staging are Pages projects `barrels-site-staging`,
   `commit-site-staging` and `elections-site-staging` (production branch `staging`,
   branch previews off), each behind Cloudflare Access. The staging list also includes
-  `games`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
-  Tunnel. The Games app is on `dev`. Verify its Pages projects and DNS before relying on
-  the staging address. Its production hostname remains reserved. After a change here the owner runs
+  `games`, `learn`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
+  Tunnel. The Games and Learn apps are on `dev`. Verify their Pages projects and DNS before
+  relying on the staging addresses. Their production hostnames remain reserved. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
 - **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
   `cloudflare-hosts.json`. Follow the full production go-live checklist in the

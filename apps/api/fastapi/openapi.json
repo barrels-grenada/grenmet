@@ -185507,6 +185507,7 @@
               "format": "uuid"
             },
             "type": "array",
+            "maxItems": 10,
             "title": "Co Approver User Ids"
           },
           "as_draft": {
@@ -185838,6 +185839,7 @@
               "format": "uuid"
             },
             "type": "array",
+            "maxItems": 10,
             "title": "Co Approver User Ids"
           }
         },

@@ -50,6 +50,7 @@ import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import {
   askForWork,
+  CHECK_CONFLICT,
   CLOSED_ALREADY,
   checkFinding,
   findingCheckSchema,
@@ -129,6 +130,7 @@ describe("saying what a check of a finding showed", () => {
     note: " The light works ",
     page: "2",
     place: "none",
+    state_key: "as-seen",
   });
   const REFUSED = "A solved finding cannot move to solved";
   /** The write is refused; reading it again gives this. */
@@ -160,7 +162,7 @@ describe("saying what a check of a finding showed", () => {
     const [method, path, body] = check.mock.calls[0] ?? [];
     expect([method, JSON.parse(String(body))]).toEqual([
       "POST",
-      { note: "The light works" },
+      { note: "The light works", state_key: "as-seen" },
     ]);
     expect(path).toContain(`/findings/fnd_1/${address}`);
     expect(
@@ -194,14 +196,30 @@ describe("saying what a check of a finding showed", () => {
   });
 
   it("keeps FastAPI's reason while the finding is not closed", async () => {
-    refusedAt({ status: "work_ordered" });
+    refusedAt({ state_key: "as-seen", status: "work_ordered" });
     await expect(solve()).resolves.toEqual({
       kind: "conflict",
       message: REFUSED,
     });
   });
 
-  it("needs a note", () => {
-    expect(findingCheckSchema.safeParse({ note: "  " }).success).toBe(false);
+  it("saves nothing from an old page, and says so", async () => {
+    // Somebody said "still there" after this page was read.
+    refusedAt({
+      state_key: "later",
+      status: "open",
+      work_order_reason: "Dark",
+    });
+    await expect(solve()).resolves.toEqual({
+      kind: "conflict",
+      message: CHECK_CONFLICT,
+    });
+  });
+
+  it("needs a note, and how the finding stood", () => {
+    const { note, state_key } = input;
+    for (const lacking of [{ note: " ", state_key }, { note }]) {
+      expect(findingCheckSchema.safeParse(lacking).success).toBe(false);
+    }
   });
 });

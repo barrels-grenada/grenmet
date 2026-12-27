@@ -70,6 +70,7 @@ const finding = (extra: object = {}) => ({
   raised_by_name: "Ada",
   safety_case_reference: null,
   severity: "high",
+  state_key: "as-seen",
   solve_before: "2020-01-01",
   title: "Edge light out",
   work_order_number: "WO-2026-0001",
@@ -190,6 +191,7 @@ describe("the open findings", () => {
       note: "",
       page: "2",
       place: "none",
+      state_key: "as-seen",
     });
   });
 

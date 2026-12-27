@@ -17,8 +17,8 @@ from src.auth import service as auth_service
 from src.auth.models import User
 from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
-from src.inspections import execution, handlers, service
-from src.inspections.models import Finding, Inspection
+from src.inspections import execution, findings, handlers, service
+from src.inspections.models import Finding, FindingStatus, Inspection
 from src.organisations import grants
 from src.organisations.models import Membership, MembershipRole, OrganisationApp
 from src.storage import uploads
@@ -1254,6 +1254,80 @@ async def test_a_repair_that_did_not_solve_it(org: Org) -> None:
     assert (await org.call("GET", path))["status"] == "open"
     again = await org.call("POST", f"{path}/work-order")
     assert again["status"] == "work_ordered"
+
+
+@pytest.mark.parametrize(
+    ("first", "second"), [("not-solved", "solve"), ("solve", "not-solved")]
+)
+async def test_a_check_from_an_old_page_is_refused(
+    org: Org, first: str, second: str
+) -> None:
+    """Two people look at the same repaired fault, and the second did not read again."""
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    (seen,) = (await org.call("GET", "/findings"))["data"]
+    key = seen["state_key"]
+    assert (await org.call("GET", path))["state_key"] == key
+    told = await org.call("POST", f"{path}/{first}", {"note": "A", "state_key": key})
+    assert told["state_key"] != key
+    late = await org.call(
+        "POST", f"{path}/{second}", {"note": "B", "state_key": key}, status=409
+    )
+    assert late["code"] == "finding_changed"
+    now = await org.call("GET", path)
+    assert (now["status"], now["closing_note"], now["work_order_reason"]) == (
+        ("open", None, "A") if first == "not-solved" else ("solved", "A", None)
+    )
+
+
+async def test_a_check_after_reading_again_is_taken(org: Org) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    await org.call("POST", f"{path}/not-solved", {"note": "Still broken"})
+    key = (await org.call("GET", path))["state_key"]
+    solved = await org.call("POST", f"{path}/solve", {"note": "Ok", "state_key": key})
+    assert solved["status"] == "solved"
+
+
+async def test_a_check_is_refused_after_the_order_was_sent_back_and_done_again(
+    org: Org,
+) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    key = (await org.call("GET", path))["state_key"]
+    await _hear(org, finding, "in_progress", 3)
+    await _hear(org, finding, "done", 4)
+    note = {"note": "Looked at the first repair", "state_key": key}
+    await org.call("POST", f"{path}/solve", note, status=409)
+
+
+@pytest.mark.parametrize("with_key", [True, False])
+@pytest.mark.parametrize("step", ["solve", "not-solved"])
+async def test_two_checks_at_the_same_moment_keep_the_first(
+    org: Org, step: str, *, with_key: bool
+) -> None:
+    """The second waits for the row, and must then see what the first one saved."""
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    key = (await org.call("GET", path))["state_key"]
+    body = {"note": "Second", **({"state_key": key} if with_key else {})}
+    async with async_session_factory() as other:
+        if step == "solve" and with_key:
+            await findings.not_solved(other, org.id, finding, "First", key)
+        else:
+            await findings.close(
+                other, org.id, finding, org.owner.id, FindingStatus.SOLVED, "First", key
+            )
+        second = asyncio.create_task(
+            org.call("POST", f"{path}/{step}", body, status=409)
+        )
+        await wait_until_blocked()
+        await other.commit()
+    late = await asyncio.wait_for(second, 20)
+    assert late.get("code") == ("finding_changed" if with_key else None)
+    now = await org.call("GET", path)
+    assert "First" in (now["closing_note"], now["work_order_reason"])
+    assert "Second" not in (now["closing_note"], now["work_order_reason"])
 
 
 async def test_each_refusal_says_which(org: Org) -> None:

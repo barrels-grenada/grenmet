@@ -218,7 +218,9 @@ it waits for text that is not saved yet.
      done, never about their own repair. After the work they can also say "The fault is
      still there"; then it is open again and new work can be asked for. That is why a
      closed work order cannot be opened again here: the first version leaves that out.
-     A second send after a lost answer is known by its note. Limit: when Work orders is
+     A second send after a lost answer is known by its note. The form carries how the
+     finding stood on the page (`state_key`), and FastAPI refuses it when that changed:
+     an old page must not close a fault that somebody just called still there. Limit: when Work orders is
      switched off while work is under way, the finding gets no form here until it is on
      again, because FastAPI does not tell the page that no news can come.
 

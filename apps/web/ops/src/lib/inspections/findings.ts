@@ -18,7 +18,7 @@ import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type { PlaceAsked } from "@/lib/inspections/finding-words";
 import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
-import { requestId } from "@/lib/once";
+import { requestId, STALE_FORM } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
 export const FINDINGS_ON_PAGE = 50;
@@ -130,13 +130,15 @@ export const findingCheckSchema = findingOrderSchema.extend({
     .trim()
     .min(1, NOTE_LACKS)
     .max(2000, "Keep it to 2000 characters"),
+  /** How the finding stood on the page: FastAPI refuses it when that changed. */
+  state_key: z.string(STALE_FORM).min(1, STALE_FORM).max(64, STALE_FORM),
   request: requestId,
 });
 
 export const CLOSED_ALREADY =
   "This finding was solved or accepted meanwhile, so your note was not saved. Look at the list as it is now.";
 export const CHECK_CONFLICT =
-  "Nothing was saved. Something happened to the finding or its work order since you opened the page. Look at the list as it is now.";
+  "Nothing was saved now. Something happened to the finding or its work order since you opened the page. Look at the list as it is now.";
 
 type Finding = z.output<typeof findingPublicSchema>;
 
@@ -161,13 +163,38 @@ export type FindingStep = keyof typeof FINDING_STEPS;
 export const isFindingStep = (step: string): step is FindingStep =>
   Object.hasOwn(FINDING_STEPS, step);
 
+/** How the finding stands now, after FastAPI refused a check of it. */
+async function readAgain(token: string, orgId: string, id: string) {
+  const path = { finding_id: id };
+  const [now, { user_id }] = await Promise.all([
+    orgRequest(token, orgId, findingPublicSchema, (client) =>
+      inspectionsGetFinding({ client, path }).unwrap()
+    ),
+    orgRequest(token, orgId, inspectionMeSchema, (client) =>
+      inspectionsGetMe({ client }).unwrap()
+    ),
+  ]);
+  return { me: user_id, now };
+}
+
+/** Why nothing was saved, or null when only FastAPI can say it. */
+function changedSince(now: Finding, seen: string): ActionResult | null {
+  if (now.status === "solved" || now.status === "accepted") {
+    return { kind: "conflict", message: CLOSED_ALREADY };
+  }
+  return now.state_key === seen
+    ? null
+    : { kind: "conflict", message: CHECK_CONFLICT };
+}
+
 /**
  * A work order never closes a finding: a person looks and says so. FastAPI refuses
- * it while the work is under way, and to the person who did the repair.
+ * it while the work is under way, to the person who did the repair, and when the
+ * finding changed since the page was read: an old page must not close it.
  */
 export function checkFinding(
   step: FindingStep,
-  { note, page, place }: z.output<typeof findingCheckSchema>
+  { note, page, place, state_key }: z.output<typeof findingCheckSchema>
 ) {
   const { isSaved, send } = FINDING_STEPS[step];
   return (token: string, slug: string, id: string) =>
@@ -180,26 +207,18 @@ export function checkFinding(
       };
       try {
         await orgRequest(token, orgId, findingPublicSchema, (client) =>
-          send({ body: { note }, client, path }).unwrap()
+          send({ body: { note, state_key }, client, path }).unwrap()
         );
         return done;
       } catch (error) {
         if (!(error instanceof OpsApiError && error.status === 409)) {
           throw error;
         }
-        const [now, me] = await Promise.all([
-          orgRequest(token, orgId, findingPublicSchema, (client) =>
-            inspectionsGetFinding({ client, path }).unwrap()
-          ),
-          orgRequest(token, orgId, inspectionMeSchema, (client) =>
-            inspectionsGetMe({ client }).unwrap()
-          ),
-        ]);
+        const { me, now } = await readAgain(token, orgId, path.finding_id);
         // Sent again after a lost answer.
-        if (isSaved(now, note, me.user_id)) return done;
-        if (now.status === "solved" || now.status === "accepted") {
-          return { kind: "conflict", message: CLOSED_ALREADY };
-        }
+        if (isSaved(now, note, me)) return done;
+        const changed = changedSince(now, state_key);
+        if (changed) return changed;
         throw error;
       }
     });

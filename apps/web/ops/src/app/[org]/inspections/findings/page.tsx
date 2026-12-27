@@ -227,6 +227,7 @@ function Check({
       >
         <input name="page" type="hidden" value={page} />
         <input name="place" type="hidden" value={placeValue(place)} />
+        <input name="state_key" type="hidden" value={finding.state_key} />
         <label className="block">
           {label}
           <textarea

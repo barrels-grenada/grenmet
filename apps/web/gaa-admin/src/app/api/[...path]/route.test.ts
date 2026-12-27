@@ -353,7 +353,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      request("/api/v1/hr/documents", {
+      request("/api/v1/example/documents", {
         body: "x".repeat(1024),
         method: "POST",
       })
@@ -369,7 +369,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      request("/api/v1/hr/documents", {
+      request("/api/v1/example/documents", {
         body: "x",
         headers: { "content-length": String(LIMIT_BYTES + 1) },
         method: "POST",
@@ -389,7 +389,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      streamedRequest("/api/v1/hr/documents", 27, 1024 * 1024)
+      streamedRequest("/api/v1/example/documents", 27, 1024 * 1024)
     );
 
     expect(response.status).toBe(413);
@@ -401,7 +401,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      streamedRequest("/api/v1/hr/documents", 3, 1024 * 1024)
+      streamedRequest("/api/v1/example/documents", 3, 1024 * 1024)
     );
 
     expect(response.status).toBe(200);
@@ -533,6 +533,8 @@ describe("API proxy route: the account a page was opened for", () => {
     ["POST", "/api/v1/%65register/observations"],
     ["PATCH", "/api/v1/eregister/stations/78958"],
     ["DELETE", "/api/v1/eregister/observations/o1"],
+    ["POST", "/api/v1/hr/leave-requests"],
+    ["PATCH", "/api/v1/hr/leave-requests/l1"],
   ])(
     "refuses %s %s from a page of another account and says who is signed in",
     async (method, path) => {
@@ -551,17 +553,20 @@ describe("API proxy route: the account a page was opened for", () => {
     }
   );
 
-  it("refuses a register write that names no account: the page is older than the check", async () => {
-    const fetcher = benSignedIn();
+  it.each(["/api/v1/eregister/observations", "/api/v1/hr/leave-requests"])(
+    "asks for a reload when a write to %s names no account",
+    async (path) => {
+      const fetcher = benSignedIn();
 
-    const response = await POST(write("/api/v1/eregister/observations"));
+      const response = await POST(write(path));
 
-    expect(response.status).toBe(412);
-    expect(await response.json()).toEqual({
-      detail: expect.stringContaining("out of date"),
-    });
-    expect(fetcher).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(412);
+      expect(await response.json()).toEqual({
+        detail: expect.stringContaining("out of date"),
+      });
+      expect(fetcher).not.toHaveBeenCalled();
+    }
+  );
 
   it("tells a page older than the check to reload, in the answer that it lists", async () => {
     const fetcher = benSignedIn();
@@ -599,13 +604,73 @@ describe("API proxy route: the account a page was opened for", () => {
     expect(sent.get("x-page-account")).toBeNull();
   });
 
-  it("compares only writes, and only under its own paths", async () => {
+  const read = (path: string, account?: string) =>
+    GET(
+      request(path, { headers: account ? { "x-page-account": account } : {} })
+    );
+
+  it.each([
+    "/api/v1/hr/profile/me",
+    "/api/v1/hr/signature/me",
+    "/api/v1/hr/timesheets/prefill?period=2026-07",
+    "/api/v1/hr/timesheets",
+    "/api/v1/hr/leave-requests",
+    "/api/v1/hr/employment/u1",
+    "/api/v1/audit/employee/u1",
+    "/api/v1/%68r/profile/me",
+    "/api/v1/notifications/preferences",
+  ])("compares the account of a page that reads %s", async (path) => {
     const fetcher = benSignedIn();
 
-    const read = await GET(request("/api/v1/eregister/observations"));
-    const other = await POST(write("/api/v1/example/items"));
+    const refused = await read(path, ANN);
+    expect(refused.status).toBe(412);
+    expect(refused.headers.get("cache-control")).toBe("no-store");
+    expect(await refused.json()).toMatchObject({
+      code: "account_changed",
+      detail: expect.stringContaining("Not loaded: Ben Baptiste"),
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await read(path, BEN)).status).toBe(200);
+    expect((await read(path)).status).toBe(200);
+  });
 
-    expect([read.status, other.status]).toEqual([200, 200]);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+  it.each([
+    "/api/v1/auth/staff/me",
+    "/api/v1/auth/users/me",
+    "/api/v1/auth/access/me",
+    "/api/v1/notifications",
+    "/api/v1/notifications/unread-count",
+    "/api/v1/cap/alerts",
+    "/api/v1/eregister/observations",
+  ])("lets a page of another account go on reading %s", async (path) => {
+    const fetcher = benSignedIn();
+    expect((await read(path, ANN)).status).toBe(200);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a change of the own notifications that names no account", async () => {
+    const fetcher = benSignedIn();
+    const path = "/api/v1/notifications/preferences";
+    expect((await POST(write(path))).status).toBe(412);
+    expect((await POST(write(path, ANN))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await POST(write(path, BEN))).status).toBe(200);
+  });
+
+  it("lets a write elsewhere go on that names no account", async () => {
+    benSignedIn();
+    expect((await POST(write("/api/v1/example/items"))).status).toBe(200);
+  });
+
+  it("compares the account on a warning raised from an alert", async () => {
+    const fetcher = benSignedIn();
+    const path = "/api/v1/cap/escalations";
+
+    expect((await POST(write(path, ANN))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await POST(write(path, BEN))).status).toBe(200);
+    fetcher.mockClear();
+    expect((await POST(write(path))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

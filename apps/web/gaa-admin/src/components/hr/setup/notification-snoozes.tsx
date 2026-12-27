@@ -39,6 +39,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BellOff } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { failureText } from "@/lib/page-account";
 
 const HOUR_MS = 3_600_000;
 const DEFAULT_HOURS = 24;
@@ -227,7 +228,7 @@ export function NotificationSnoozes({
       setCreating(false);
       toast.success("Notification snoozed");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Snooze failed");
+      toast.error(failureText(error, "Snooze failed"));
     }
   }
 
@@ -240,7 +241,7 @@ export function NotificationSnoozes({
       await refresh();
       toast.success("Snooze ended");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not end it");
+      toast.error(failureText(error, "Could not end it"));
     }
   }
 

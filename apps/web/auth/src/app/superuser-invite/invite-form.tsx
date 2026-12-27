@@ -27,6 +27,7 @@ interface InviteBodyProps {
   needsTotp: boolean;
   notice: string | null;
   pending: boolean;
+  securityHref?: string;
   step: InviteState["step"];
   token: string;
 }
@@ -41,7 +42,7 @@ export function InviteBody({
   securityHref,
   step,
   token,
-}: InviteBodyProps & { readonly securityHref: string }) {
+}: InviteBodyProps) {
   const alertRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shownStep = useRef(step);
@@ -151,7 +152,7 @@ export function InviteBody({
             Step 2 of 3: set up your authenticator app. The admin tools need it
             before they open.
           </p>
-          <a className={primaryButtonClass} href={securityHref}>
+          <a className={primaryButtonClass} href={securityHref ?? "/"}>
             Set up your authenticator
           </a>
           <p className="text-muted-foreground text-sm">
@@ -172,11 +173,7 @@ export function InviteBody({
  * The ref guard matters: React Strict Mode runs effects twice in development, and a
  * second read would find the fragment already removed and show the missing-link text.
  */
-export function SuperuserInviteForm({
-  securityHref,
-}: {
-  readonly securityHref: string;
-}) {
+export function SuperuserInviteForm() {
   const [link, setLink] = useState<{ token: string | null } | null>(null);
   const readFragment = useRef(false);
   const [state, action, pending] = useActionState(
@@ -214,7 +211,7 @@ export function SuperuserInviteForm({
       needsTotp={state.needsTotp}
       notice={state.notice}
       pending={pending}
-      securityHref={securityHref}
+      securityHref={state.securityHref}
       step={state.step}
       token={link.token}
     />

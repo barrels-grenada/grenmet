@@ -7,6 +7,7 @@ import Image from "next/image";
 import type { PointerEvent } from "react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { pageAccountReason } from "@/lib/page-account";
 import {
   deleteSignature,
   saveSignature,
@@ -78,9 +79,10 @@ export function SignatureSettings() {
       clear();
       await queryClient.invalidateQueries({ queryKey: signatureKey });
       toast.success(remove ? "Saved signature deleted" : "Signature saved");
-    } catch {
+    } catch (caught) {
       toast.error(
-        "Unable to update your signature. Use a PNG under 250 KB, up to 2000 × 1000 pixels."
+        pageAccountReason(caught) ??
+          "Unable to update your signature. Use a PNG under 250 KB, up to 2000 × 1000 pixels."
       );
     } finally {
       setBusy(false);

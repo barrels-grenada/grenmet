@@ -1,4 +1,5 @@
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { pageAccountReason } from "@/lib/page-account";
 
 export type PayrollFailureKind =
   | "mfa"
@@ -127,6 +128,6 @@ export function describePayrollFailure(error: unknown): PayrollFailure {
   }
   return {
     kind: "unexpected",
-    message: "Something went wrong. Try again.",
+    message: pageAccountReason(error) ?? "Something went wrong. Try again.",
   };
 }

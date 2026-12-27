@@ -228,6 +228,15 @@ describe("UsersManager", () => {
     expect(screen.queryByRole("button", { name: "New user" })).toBeNull();
   });
 
+  it("gives the two filters and the page size a name for a screen reader", async () => {
+    renderUsers();
+    expect(await screen.findByRole("combobox", { name: "Role" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Status" })).toBeVisible();
+    expect(
+      screen.getByRole("combobox", { name: "Rows per page" })
+    ).toBeVisible();
+  });
+
   it("lists users with roles, status pills, and superuser badge; filters by search", async () => {
     renderUsers();
 

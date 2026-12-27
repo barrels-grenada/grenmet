@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { retryDelivery } from "@/app/desk/alerts/[id]/delivery-actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 /**
  * Asks the worker to try a failed channel again. It states only that the retry
@@ -27,7 +28,7 @@ export function RetryDeliveryButton({
   function retry() {
     setError(null);
     startTransition(async () => {
-      const result = await retryDelivery(alertId, channel);
+      const result = await retryDelivery(alertId, channel, pageAccount());
       if (result.ok) router.refresh();
       else setError(result.error);
     });

@@ -87,7 +87,7 @@ export default async function SetupUnionCoveragePage({
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

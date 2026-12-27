@@ -5,6 +5,7 @@ import {
   sessionLoginResponseSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
+import { accountPageUrlFor } from "@/lib/account-links";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
@@ -96,6 +97,14 @@ async function acceptInvitation(
       { body: { token, code, totp_code: totpCode || null }, method: "POST" }
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
+    return {
+      error: null,
+      needsTotp: false,
+      notice: null,
+      // Named now: another tab can sign somebody else in before the link is opened.
+      securityHref: accountPageUrlFor(session.user.id, "/security") ?? "/",
+      step: "done",
+    };
   } catch (error) {
     if (isAuthApiError(error) && error.status === TOO_MANY) {
       return keep(current, TOO_MANY_MESSAGE);
@@ -121,7 +130,6 @@ async function acceptInvitation(
     reportError(error, "auth-superuser-invite");
     return keep(current, UNAVAILABLE);
   }
-  return { error: null, needsTotp: false, notice: null, step: "done" };
 }
 
 /** The one action behind the invitation form; the hidden `intent` picks the step. */

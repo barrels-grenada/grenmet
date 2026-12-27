@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { AddDepartmentState } from "@/lib/add-department-state";
 import { addDepartment } from "@/lib/hr-setup";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import { DEPARTMENT_NAME_MAX } from "@/lib/setup-sections";
 
 const NO_ACCESS = "You cannot add departments in this organisation.";
@@ -19,7 +19,13 @@ export async function addDepartmentAction(
   _previous: AddDepartmentState,
   data: FormData
 ): Promise<AddDepartmentState> {
-  const session = await requireSession(`/${orgSlug}/setup/departments`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/departments`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };

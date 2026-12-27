@@ -51,7 +51,7 @@ export default async function SetupBaselinePersonPage({ params }: PersonProps) {
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

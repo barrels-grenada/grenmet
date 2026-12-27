@@ -14,13 +14,14 @@ import { describeDeskError } from "@/lib/desk/errors";
  * still checks `cap.settings.manage`.
  */
 export async function saveCapSettings(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapSettingsPublic>> {
   const parsed = capSettingsUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return failedAction(validationError(parsed.error.issues));
   }
-  const result = await runDeskAction("settingsManage", (accessToken) =>
+  const result = await runDeskAction("settingsManage", account, (accessToken) =>
     patchCapSettings(accessToken, parsed.data)
   );
   return result;

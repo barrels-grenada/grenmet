@@ -105,7 +105,7 @@ src/app/
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   bookings/claim/page.tsx      ← claim past guest bookings by verified email (ADR-0058, #2225): server read of `GET /bookings/me/claimable` (`lib/claim-bookings-api.ts`), tick rows or "Claim all" (`claim-form.tsx`), server action `actions.ts` posts `POST /bookings/me/claim` through the generated client; one neutral sentence for every `not_claimable`; 403 `email_verification_required` links to auth `/verify-email`, 429 and 401 are explained, other failures throw to `error.tsx`; linked from My bookings
   signin/page.tsx              ← hand-off to auth: a server redirect to `/auth/start` (no page in between; the proxy answers a client fetch of `/signin` or `/auth/start` with a plain page, #2348, and still sends a signed-out visitor to `/signin`); only `sign_in=expired` renders, "Sign-in did not finish" with a retry
-  auth/start|callback|logout   ← single sign-on (ADR-0017)
+  auth/start|callback|logout   ← single sign-on (ADR-0017); auth's own links to `/auth/start` name their account, and `keepAppSession()` sends that person straight on when this app is already open for them
   api/[...path]/route.ts       ← same-origin proxy to /api/v1/* (session → bearer)
   api/health/route.ts
   error.tsx, global-error.tsx, not-found.tsx

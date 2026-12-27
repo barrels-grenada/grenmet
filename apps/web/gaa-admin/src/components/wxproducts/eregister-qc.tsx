@@ -26,6 +26,7 @@ import type { EregisterActionKey } from "./eregister-access";
 import { useEregisterCan } from "./eregister-access";
 import { BufrCheck } from "./eregister-bufr-override";
 import { iwxxmStatus } from "./eregister-iwxxm";
+import { RegisterReference } from "./eregister-reference";
 import { isSynopRefusal } from "./eregister-refusal";
 import { SectionCard } from "./eregister-ui";
 
@@ -267,17 +268,19 @@ function DecisionDialog({
   );
 }
 
-/** The IWXXM METAR check in words; the colour only repeats what the text says. */
+/** The IWXXM METAR check in words; the weight only repeats what the text says. */
 function IwxxmLine({ observation }: { observation: RegisterObservationRead }) {
   const status = iwxxmStatus(observation);
   if (!status) return null;
   return (
     <p
       className={
-        status.ok ? "text-muted-foreground text-xs" : "text-warning text-xs"
+        status.ok
+          ? "text-muted-foreground text-xs"
+          : "text-foreground text-xs font-medium"
       }
     >
-      {status.text}
+      {status.text} <RegisterReference field="iwxxm" />
     </p>
   );
 }
@@ -311,15 +314,19 @@ function ObservationLine({
         <ul className="text-destructive list-disc pl-5 text-xs">
           {errors.map((issue) => (
             <li key={`${issue.field}-${issue.code}-${issue.message}`}>
-              Error: {issue.message}
+              Error: {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
             </li>
           ))}
         </ul>
       ) : null}
       {warnings.length > 0 ? (
-        <ul className="text-warning list-disc pl-5 text-xs">
+        <ul className="text-foreground marker:text-warning list-disc pl-5 text-xs">
           {warnings.map((issue) => (
-            <li key={`${issue.field}-${issue.code}`}>{issue.message}</li>
+            <li key={`${issue.field}-${issue.code}`}>
+              {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
+            </li>
           ))}
         </ul>
       ) : null}

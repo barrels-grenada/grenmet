@@ -127,12 +127,13 @@ export function UsersTable({
       <div className="flex items-center justify-between px-4">
         <div className="text-muted-foreground flex items-center gap-4 text-sm">
           <div className="flex items-center gap-2">
-            <span>Rows per page</span>
+            <span id="users-rows-per-page-label">Rows per page</span>
             <Select
               onValueChange={(value) => table.setPageSize(Number(value))}
               value={`${table.getState().pagination.pageSize}`}
             >
               <SelectTrigger
+                aria-labelledby="users-rows-per-page-label"
                 className="w-20"
                 id="users-rows-per-page"
                 size="sm"

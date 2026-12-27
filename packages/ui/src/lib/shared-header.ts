@@ -105,7 +105,7 @@ export function renderSharedHeaderHtml(
     : "";
   const word = text.showLockup ? '<span class="wordmark">Barrels</span>' : "";
   const caption = text.caption
-    ? `<span class="shared-header-caption">${escapeHtml(text.caption)}</span>`
+    ? ` <span class="shared-header-caption">${escapeHtml(text.caption)}</span>`
     : "";
   const links = options.apps
     .map(

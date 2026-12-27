@@ -686,6 +686,7 @@ const PRODUCTION_ALLOWLIST = [
   "salesbus",
   "janitor",
   "games",
+  "gaa",
   "hr",
   "ops",
 ];
@@ -716,6 +717,7 @@ const STAGING_ALLOWLIST = [
   "park",
   "games",
   "learn",
+  "gaa",
   "surface",
   "wis2box",
   "barrels",
@@ -788,7 +790,7 @@ test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in t
   );
 });
 
-test("the unknown-hosts allowlist is generated from the one host list: 30 production, 34 staging, janitor, games, hr and ops on both", () => {
+test("the unknown-hosts allowlist is generated from the one host list: 31 production, 35 staging, janitor, games, gaa, hr and ops on both", () => {
   const unknown = redirectRules()[2].expression;
   const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
   const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
@@ -797,10 +799,10 @@ test("the unknown-hosts allowlist is generated from the one host list: 30 produc
     ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
   ];
   assert.deepEqual([...hosts].sort(), [...expected].sort());
-  assert.equal(new Set(hosts).size, 64);
+  assert.equal(new Set(hosts).size, 66);
   assert.ok(hosts.includes("janitor.staging.barrels.gd"));
   assert.ok(hosts.includes("janitor.barrels.gd"));
-  for (const name of ["games", "hr", "ops"]) {
+  for (const name of ["games", "gaa", "hr", "ops"]) {
     assert.ok(hosts.includes(`${name}.barrels.gd`), name);
     assert.ok(hosts.includes(`${name}.staging.barrels.gd`), name);
   }
@@ -1060,6 +1062,6 @@ test("the hosts file names the test that keeps it and the docs agreeing", () => 
     readFileSync("scripts/production/cloudflare-hosts.json", "utf8")
   )._comment;
   assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
-  // The allowlist test above pins the 64 hosts; changing the list means changing it and docs/deployment.md together.
+  // The allowlist test above pins the 66 hosts; changing the list means changing it and docs/deployment.md together.
   assert.ok(comment.includes("pins"));
 });

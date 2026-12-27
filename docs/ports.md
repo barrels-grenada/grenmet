@@ -61,6 +61,7 @@ is allocated by category.
 | learn | `@barrelsgd/web-learn` | 3046 |
 | hr | `@barrelsgd/web-hr` | 3016 |
 | ops | `@barrelsgd/web-ops` | 3044 |
+| gaa | `@barrelsgd/web-gaa` | 3060 |
 
 ### Reserved and planned
 
@@ -85,7 +86,6 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
 | 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Live on Cloudflare Pages, staging and production (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
-| 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
 | 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Live on Cloudflare Pages: staging 11 Dec 2026, production 15 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd`, ADR-0079) | Live on Cloudflare Pages: staging 24 Dec 2026, production 27 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3063 | `@barrelsgd/web-gms-pwa` (GMS PWA) | Reserved (client) |
@@ -198,6 +198,7 @@ Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging proj
 | docs (`apps/web/docs`, dev port 3002) | `docs.barrels.gd` (Pages project `barrels-docs`; not created yet, still served by the droplet container until cutover; `docs/operations/pages-cutover.md`) | `docs.staging.barrels.gd` (`barrels-docs-staging`) |
 | signal (`apps/web/signal`, dev port 3004) | `signal.barrels.gd` (`barrels-signal`, live 27 Dec 2026) | `signal.staging.barrels.gd` (`barrels-signal-staging`) |
 | mbia (`apps/web/mbia`, dev port 3005) | `mbia.barrels.gd` (`barrels-mbia`, live 27 Dec 2026) | `mbia.staging.barrels.gd` (`barrels-mbia-staging`) |
+| gaa (`apps/web/gaa`, dev port 3060; GAA corporate site) | `gaa.barrels.gd` (Pages project not created yet) | `gaa.staging.barrels.gd` (not created yet) |
 
 The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` sits behind the staging Cloudflare Access gate). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
@@ -289,8 +290,8 @@ Old CORS lists in `infra/docker/.env.*.example` still name some of them.
 | `proxy.*` | retired Hono weather-data proxy (port 4000 range) | Retired |
 | `grenmet.*` | the old project name | Retired |
 
-`gaa.*` (GAA corporate site plan, not built) is not retired: `gaa` is reserved
-and the site is planned on port 3060.
+`gaa.*` is not retired: it is the GAA corporate site (`apps/web/gaa`), built and
+not deployed.
 
 The browser-facing API origins are `BACKEND_CORS_ORIGINS` in
 `infra/docker/{staging,production}.env`. cap and gmsdash call FastAPI from

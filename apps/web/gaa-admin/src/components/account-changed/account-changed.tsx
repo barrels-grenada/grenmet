@@ -24,9 +24,10 @@ export function AccountChanged() {
   if (!change) return null;
   const { page, signedIn } = change;
   // One person can have two accounts under the same name.
-  const sameName = page.name === signedIn.name;
+  const sameName = page.name === signedIn?.name;
   const pageName = sameName ? page.email : page.name;
-  const signedInName = sameName ? signedIn.email : signedIn.name;
+  const signedInName =
+    (sameName ? signedIn?.email : signedIn?.name) ?? "another person";
   return (
     <AlertDialog onOpenChange={(open) => !open && closeAccountChange()} open>
       <AlertDialogContent className="data-[size=default]:sm:max-w-lg">
@@ -58,8 +59,9 @@ export function AccountChanged() {
             hour, day or person. Then do it again.
           </li>
           <li>
-            Are you {signedInName}? Reload this page before you enter anything.
-            What {pageName} typed then leaves this page, so ask first.
+            Are you {signedIn ? signedInName : "somebody else"}? Reload this
+            page before you enter anything. What {pageName} typed then leaves
+            this page, so ask first.
           </li>
         </ul>
         <AlertDialogFooter>

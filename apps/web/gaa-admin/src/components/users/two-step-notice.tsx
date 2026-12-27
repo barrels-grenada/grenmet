@@ -3,7 +3,7 @@
 import { useSecurityUrl } from "./security-url";
 import type { TwoStepProblem } from "./superuser-action-error";
 
-const NEEDED: Record<TwoStepProblem, string> = {
+export const TWO_STEP_NEEDED: Record<TwoStepProblem, string> = {
   "set-up":
     "This change was not made. It needs two-step verification, which your account does not have yet. Set it up, then sign in again.",
   "sign-in":
@@ -18,7 +18,7 @@ export function TwoStepNotice({ problem }: { problem: TwoStepProblem }) {
   const securityUrl = useSecurityUrl();
   return (
     <p className="text-destructive text-sm" role="alert">
-      {NEEDED[problem]}{" "}
+      {TWO_STEP_NEEDED[problem]}{" "}
       {problem === "set-up" && securityUrl ? (
         <>
           <a className="underline" href={securityUrl}>

@@ -389,6 +389,33 @@ function GrantsPanel({
   );
 }
 
+/** The first of the two requests of one save: links the contractor. */
+async function linkFirst(
+  contractor: JanitorialContractor,
+  organisationSlug: string,
+  active: boolean
+) {
+  // If the second request failed, the company would stay active under the new
+  // organisation, and the first photo makes that link permanent.
+  if (contractor.active && !active) {
+    throw new SaveProblem(
+      "Nothing was saved. Change the organisation and switch off Active one after the other, each with its own save."
+    );
+  }
+  try {
+    return await linkContractorOrganisation(contractor.id, {
+      organisationSlug,
+      expectedRevision: contractor.revision,
+    });
+  } catch (caught) {
+    if (isRefusal(caught)) throw caught;
+    throw new SaveProblem(
+      "It is not known whether the organisation was saved. The company name and Active were not. Close this and check the organisation in the list before you try again.",
+      { partlySaved: true }
+    );
+  }
+}
+
 function ContractorDialog({
   canManageScope,
   contractor,
@@ -421,10 +448,7 @@ function ContractorDialog({
     // The link first: it can be refused for a recent code, and then nothing is saved.
     let current = saved;
     if (canManageScope && slug && slug !== saved.organisationSlug) {
-      current = await linkContractorOrganisation(saved.id, {
-        organisationSlug: slug,
-        expectedRevision: saved.revision,
-      });
+      current = await linkFirst(saved, slug, active);
       setSaved(current);
     }
     try {

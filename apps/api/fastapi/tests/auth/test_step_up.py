@@ -28,6 +28,8 @@ from src.auth.lockout import factor_lockout, login_lockout
 from src.auth.models import Permission, Role, User
 from src.auth.models import Session as LoginSession
 from src.auth.utils import create_access_token
+from src.janitorial.dependencies import get_session as get_janitorial_session
+from src.janitorial.exceptions import CatalogueUnavailableError
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -49,6 +51,17 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> None:
     for lock in (login_lockout, factor_lockout):
         monkeypatch.setattr(lock, "_client", FakeAsyncRedis(decode_responses=True))
         monkeypatch.setattr(lock, "_enabled", True)
+
+
+@pytest.fixture(autouse=True)
+def no_janitorial_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These requests may write, and a developer's settings can name a real database."""
+    from src.main import app
+
+    async def unavailable() -> None:
+        raise CatalogueUnavailableError()
+
+    monkeypatch.setitem(app.dependency_overrides, get_janitorial_session, unavailable)
 
 
 class Admin:

@@ -208,6 +208,52 @@ describe("Grant buildings when a code is needed", () => {
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(sent).toHaveLength(2);
   });
+
+  it.each([
+    ["again for a code", needsCode, STEP_UP_AGAIN_MESSAGE],
+    [
+      "for another reason",
+      () => HttpResponse.json({ detail: "Unknown account" }, { status: 404 }),
+      "Unknown account",
+    ],
+    [
+      "for want of two-step sign-in",
+      () =>
+        HttpResponse.json(
+          { detail: "Sign in again with your authenticator" },
+          { status: 403 }
+        ),
+      "This change was not made. It needs a sign-in with your authenticator code.",
+    ],
+  ])(
+    "says so on the page when it is refused %s after the dialog was closed",
+    async (_, refusal, words) => {
+      const error = vi.spyOn(toast, "error");
+      const second = vi.fn();
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      let sent = 0;
+      server.use(
+        http.post(`${BASE}/api/v1/janitorial/grants`, async () => {
+          sent += 1;
+          if (sent === 1) return needsCode();
+          second();
+          await held;
+          return refusal();
+        }),
+        goodCode
+      );
+      grantControlTower();
+      await giveCode();
+      await waitFor(() => expect(second).toHaveBeenCalledOnce());
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      answer();
+      await waitFor(() => expect(error).toHaveBeenCalledExactlyOnceWith(words));
+      error.mockRestore();
+    }
+  );
 });
 
 const REMOVE = "Remove Control Tower from Sam Supervisor";
@@ -440,6 +486,36 @@ describe("A contractor's organisation when a code is needed", () => {
     );
     expect(router.refresh).toHaveBeenCalledOnce();
     error.mockRestore();
+  });
+
+  it("sends nothing when the company is linked and switched off in one save", async () => {
+    renderManager();
+    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
+    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
+      target: { value: "cleanco" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Active" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nothing was saved."
+    );
+    expect(linked).toBeUndefined();
+    expect(renamed).toBeUndefined();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("asks to check the link when its answer is lost, and loads the page again", async () => {
+    server.use(
+      http.put(`${BASE}/api/v1/janitorial/contractors/:id/organisation`, () =>
+        HttpResponse.error()
+      )
+    );
+    saveNameAndLink("CleanCo Grenada");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It is not known whether the organisation was saved."
+    );
+    expect(renamed).toBeUndefined();
+    expect(router.refresh).toHaveBeenCalledOnce();
   });
 
   it("does not link again when only the name was refused", async () => {

@@ -21,11 +21,17 @@ import {
   STEP_UP_AGAIN_MESSAGE,
   twoStepProblem,
 } from "@/components/users/superuser-action-error";
-import { TwoStepNotice } from "@/components/users/two-step-notice";
+import {
+  TWO_STEP_NEEDED,
+  TwoStepNotice,
+} from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { errorMessage } from "./api";
 
-/** Said as it is. `partlySaved`: something was stored, so the page is loaded again. */
+/**
+ * Said as it is. `partlySaved`: something was stored, or may have been, so the page is
+ * loaded again.
+ */
 export class SaveProblem extends Error {
   readonly partlySaved: boolean;
 
@@ -80,12 +86,15 @@ export function SaveDialog({
   const stepUp = useStepUpRetry(undefined, { offerPasskey: false });
   const locked = mutation.isPending || stepUp.waiting;
 
-  function sayProblem({ message, partlySaved }: SaveProblem) {
-    setError(message);
-    if (!partlySaved) return;
-    // Closed while it was sent: the dialog is not there to say it.
+  /** Closed while it was sent: the dialog is not there to say it, so a toast does. */
+  function say(message: string) {
     if (stepUp.isGone()) toast.error(message);
-    router.refresh();
+    else setError(message);
+  }
+
+  function sayTwoStep(problem: TwoStepProblem) {
+    if (stepUp.isGone()) toast.error(TWO_STEP_NEEDED[problem]);
+    else setTwoStep(problem);
   }
 
   async function submit(afterCode = false) {
@@ -98,11 +107,13 @@ export function SaveDialog({
       router.refresh();
     } catch (caught) {
       const missing = twoStepProblem(caught);
-      if (caught instanceof SaveProblem) sayProblem(caught);
-      else if (missing) setTwoStep(missing);
+      if (caught instanceof SaveProblem) {
+        say(caught.message);
+        if (caught.partlySaved) router.refresh();
+      } else if (missing) sayTwoStep(missing);
       else if (!isStepUpRequired(caught)) {
-        setError(errorMessage(caught, "Could not save. Try again."));
-      } else if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
+        say(errorMessage(caught, "Could not save. Try again."));
+      } else if (afterCode) say(STEP_UP_AGAIN_MESSAGE);
       else stepUp.ask(() => void submit(true));
     }
   }

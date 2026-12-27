@@ -56,7 +56,7 @@ vi.mock("@/components/account-page", async () => {
 vi.mock("@/lib/session", () => ({
   requireSessionDetails: vi.fn(async () => ({
     session: { id: "session-1", mfa_verified_at: null },
-    user: { email: "person@example.test" },
+    user: { email: "person@example.test", id: "ann" },
   })),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
@@ -193,7 +193,7 @@ describe("security page", () => {
       .getByRole("button", { name: "Sign in again with your code" })
       .closest("form");
     expect(form).toHaveAttribute("action", "/auth/reauth");
-    expect(form).toHaveFormValues({ returnTo: "/security" });
+    expect(form).toHaveFormValues({ account: "ann", returnTo: "/security" });
   });
 
   it("says so when the security details cannot be loaded", async () => {

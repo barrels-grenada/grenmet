@@ -26,6 +26,7 @@ vi.mock("@/lib/modern-auth", () => ({
   googleFinish: vi.fn().mockResolvedValue({
     access_token: "access-token",
     session_token: "session-token",
+    user: { id: "ann" },
     session_expires_at: "2030-01-01T00:00:00Z",
   }),
   modernCookieOptions: {
@@ -124,7 +125,7 @@ it("returns to a safe local return address", async () => {
   cookiesByName("/continue?app=docs");
   const response = await GET(new NextRequest(CALLBACK));
   expect(response.headers.get("location")).toBe(
-    "https://auth.staging.barrels.gd/continue?app=docs"
+    "https://auth.staging.barrels.gd/continue?app=docs&account=ann"
   );
 });
 
@@ -317,7 +318,7 @@ it("offers the passkey prompt after Google sign-in, keeping the return address",
   const response = await GET(new NextRequest(CALLBACK));
   expect(passkeyUpgradeDestination).toHaveBeenCalledWith(
     "access-token",
-    "/continue?app=docs"
+    "/continue?app=docs&account=ann"
   );
   expect(response.headers.get("location")).toBe(
     "https://auth.staging.barrels.gd/passkeys/new?returnTo=%2Fcontinue%3Fapp%3Ddocs"
@@ -329,7 +330,7 @@ it("goes straight to the return address when no offer is due (has a passkey, or 
   const response = await GET(new NextRequest(CALLBACK));
   expect(passkeyUpgradeDestination).toHaveBeenCalledOnce();
   expect(response.headers.get("location")).toBe(
-    "https://auth.staging.barrels.gd/continue?app=docs"
+    "https://auth.staging.barrels.gd/continue?app=docs&account=ann"
   );
 });
 

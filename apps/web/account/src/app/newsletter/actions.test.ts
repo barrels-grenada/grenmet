@@ -10,7 +10,7 @@ const { redirect, reportError, setNewsletter } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({ accessToken: "tok-1", userId: "ann" })),
 }));
 vi.mock("@/lib/newsletter-api", () => ({ setNewsletter }));
 
@@ -18,6 +18,7 @@ import { newsletterSwitchAction } from "./actions";
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
+  data.set("account", "ann");
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 }
@@ -44,6 +45,16 @@ describe("newsletterSwitchAction", () => {
     );
     expect(setNewsletter).toHaveBeenCalledWith("tok-1", false);
   });
+
+  it.each(["ben", ""])(
+    "changes nothing from a page of another account (%j)",
+    async (account) => {
+      await expect(
+        newsletterSwitchAction(form({ account, newsletter: "on" }))
+      ).rejects.toThrow("REDIRECT /?newsletter=other-account");
+      expect(setNewsletter).not.toHaveBeenCalled();
+    }
+  );
 
   it("reports a failed save and says so", async () => {
     setNewsletter.mockRejectedValue(new Error("down"));

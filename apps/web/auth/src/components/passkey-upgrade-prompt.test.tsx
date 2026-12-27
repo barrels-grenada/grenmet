@@ -56,7 +56,10 @@ describe("PasskeyUpgradePrompt", () => {
     webauthn.browserSupportsWebAuthn.mockReturnValue(true);
     webauthn.platformAuthenticatorIsAvailable.mockResolvedValue(false);
     const { container } = render(
-      <PasskeyUpgradePrompt returnTo={"/continue?app=events" as Route} />
+      <PasskeyUpgradePrompt
+        account="ann"
+        returnTo={"/continue?app=events" as Route}
+      />
     );
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith("/continue?app=events")
@@ -67,13 +70,18 @@ describe("PasskeyUpgradePrompt", () => {
 
   it("goes to the account home when there is no returnTo and no passkeys", async () => {
     webauthn.browserSupportsWebAuthn.mockReturnValue(false);
-    render(<PasskeyUpgradePrompt returnTo={null} />);
+    render(<PasskeyUpgradePrompt account="ann" returnTo={null} />);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
 
   it("offers the passkey and a Not now that keeps returnTo", async () => {
     platformDevice();
-    render(<PasskeyUpgradePrompt returnTo={"/continue?app=events" as Route} />);
+    render(
+      <PasskeyUpgradePrompt
+        account="ann"
+        returnTo={"/continue?app=events" as Route}
+      />
+    );
 
     expect(await screen.findByRole("button", ADD)).toBeInTheDocument();
     const notNow = screen.getByRole("button", { name: "Not now" });
@@ -90,12 +98,17 @@ describe("PasskeyUpgradePrompt", () => {
       ok: true,
       recoveryCodes: [],
     });
-    render(<PasskeyUpgradePrompt returnTo={"/continue" as Route} />);
+    render(
+      <PasskeyUpgradePrompt account="ann" returnTo={"/continue" as Route} />
+    );
 
     fireEvent.click(await screen.findByRole("button", ADD));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/continue"));
-    expect(actions.finishPasskeyRegistration).toHaveBeenCalledWith(ATTESTATION);
+    expect(actions.finishPasskeyRegistration).toHaveBeenCalledWith(
+      ATTESTATION,
+      "ann"
+    );
   });
 
   it("shows recovery codes once and goes on only when the person is done", async () => {
@@ -104,7 +117,7 @@ describe("PasskeyUpgradePrompt", () => {
       ok: true,
       recoveryCodes: ["AAAA-1111", "BBBB-2222"],
     });
-    render(<PasskeyUpgradePrompt returnTo={null} />);
+    render(<PasskeyUpgradePrompt account="ann" returnTo={null} />);
 
     fireEvent.click(await screen.findByRole("button", ADD));
 
@@ -113,7 +126,12 @@ describe("PasskeyUpgradePrompt", () => {
     expect(replace).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "I have saved them" }));
-    expect(replace).toHaveBeenCalledWith("/");
+    await waitFor(() =>
+      expect(actions.dismissPasskeyPrompt).toHaveBeenCalledTimes(1)
+    );
+    const sent = actions.dismissPasskeyPrompt.mock.calls[0]?.[0] as FormData;
+    expect(sent.get("account")).toBe("ann");
+    expect(sent.get("returnTo")).toBe("/");
   });
 
   it("says plainly when the passkey could not be added, and stays on the page", async () => {
@@ -122,7 +140,7 @@ describe("PasskeyUpgradePrompt", () => {
       ok: false,
       error: PASSKEY_ADD_FAILED,
     });
-    render(<PasskeyUpgradePrompt returnTo={null} />);
+    render(<PasskeyUpgradePrompt account="ann" returnTo={null} />);
 
     fireEvent.click(await screen.findByRole("button", ADD));
 
@@ -139,7 +157,7 @@ describe("PasskeyUpgradePrompt", () => {
       ok: false,
       reason: "unavailable",
     });
-    render(<PasskeyUpgradePrompt returnTo={null} />);
+    render(<PasskeyUpgradePrompt account="ann" returnTo={null} />);
 
     fireEvent.click(await screen.findByRole("button", ADD));
 
@@ -149,12 +167,50 @@ describe("PasskeyUpgradePrompt", () => {
     expect(webauthn.startRegistration).not.toHaveBeenCalled();
   });
 
+  it.each(["begin", "finish"] as const)(
+    "asks who is signing in when another account is signed in at %s",
+    async (step) => {
+      platformDevice();
+      actions.beginPasskeyRegistration.mockResolvedValue(
+        step === "begin"
+          ? { ok: false, reason: "other-account" }
+          : { ok: true, options: OPTIONS }
+      );
+      actions.finishPasskeyRegistration.mockResolvedValue({
+        ok: false,
+        error: PASSKEY_ADD_FAILED,
+        otherAccount: true,
+      });
+      render(
+        <PasskeyUpgradePrompt
+          account="ann"
+          returnTo={"/continue?app=events" as Route}
+        />
+      );
+
+      fireEvent.click(await screen.findByRole("button", ADD));
+
+      // The question, then this prompt again for the person who answered.
+      await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+      const url = new URL(replace.mock.calls[0]?.[0], "https://auth.test");
+      expect(url.searchParams.get("ask")).toBe("1");
+      expect(url.searchParams.get("returnTo")).toBe(
+        `/passkeys/new?returnTo=${encodeURIComponent("/continue?app=events")}`
+      );
+      expect(actions.beginPasskeyRegistration).toHaveBeenCalledWith("ann");
+      expect(webauthn.startRegistration).toHaveBeenCalledTimes(
+        step === "begin" ? 0 : 1
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
+  );
+
   it("ends quietly when the person cancels the sheet", async () => {
     platformDevice();
     webauthn.startRegistration.mockRejectedValue(
       Object.assign(new Error("cancelled"), { name: "NotAllowedError" })
     );
-    render(<PasskeyUpgradePrompt returnTo={null} />);
+    render(<PasskeyUpgradePrompt account="ann" returnTo={null} />);
 
     fireEvent.click(await screen.findByRole("button", ADD));
 

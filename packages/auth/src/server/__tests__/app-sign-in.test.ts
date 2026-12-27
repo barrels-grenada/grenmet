@@ -86,6 +86,25 @@ describe("startAppSignIn", () => {
     expect(first.cookie.startsWith(`${first.state}.`)).toBe(true);
   });
 
+  it.each([
+    ["0b1f7c9e-0000-4000-8000-000000000002", true],
+    ["", false],
+    ["ann&prompt=login", false],
+  ])(
+    "names the expected account %j to auth only when it is an id",
+    (account, named) => {
+      const response = startAppSignIn(
+        config,
+        new NextRequest(
+          `https://events.barrels.test/auth/start?${new URLSearchParams({ account, returnTo: "/" })}`
+        )
+      );
+      const target = new URL(response.headers.get("location") ?? "");
+      expect(target.searchParams.get("account")).toBe(named ? account : null);
+      expect(target.searchParams.has("prompt")).toBe(false);
+    }
+  );
+
   it("refuses to remember an off-site return address", () => {
     const { cookie } = start("https://evil.test/");
     expect(decodeURIComponent(cookie.split(".")[1] ?? "")).toBe("/");

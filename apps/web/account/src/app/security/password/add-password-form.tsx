@@ -8,6 +8,7 @@ import {
   noticeBoxClass,
   primaryButtonClass,
 } from "@/components/form-styles";
+import { usePageAccount } from "@/components/page-account";
 import { PasswordField } from "@/components/password-field";
 import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -35,6 +36,7 @@ interface AddPasswordFormProps {
  * The person stays signed in.
  */
 export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
+  const account = usePageAccount();
   const [needsCode, setNeedsCode] = useState(!proofFresh);
   const [codeSent, setCodeSent] = useState(false);
   const [added, setAdded] = useState(false);
@@ -67,7 +69,7 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
     setError("");
     startSending(async () => {
       try {
-        const result = await sendAddPasswordCodeAction();
+        const result = await sendAddPasswordCodeAction(account);
         setCodeSent(result.codeSent);
         setError(result.error ?? "");
       } catch (error) {
@@ -82,6 +84,7 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
   return (
     <form
       className="max-w-md space-y-5"
+      method="post"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -94,7 +97,11 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
         setError("");
         startAdding(async () => {
           try {
-            const result = await addAccountPassword(next, code || undefined);
+            const result = await addAccountPassword(
+              next,
+              code || undefined,
+              account
+            );
             if (result.status === "added") {
               setAdded(true);
             } else if (result.status === "needs_code") {

@@ -26,6 +26,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
 import { useAccountChange, useAccountClient } from "@/lib/page-account-client";
 import { useEregisterCan, useRegisterAccess } from "./eregister-access";
+import { useTypingCounts } from "./eregister-activity";
 import type { StationSettings } from "./eregister-derived";
 import { withDerived } from "./eregister-derived";
 import { holdsValues, sameBody } from "./eregister-held";
@@ -392,6 +393,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   const [saving, setSaving] = useState(false);
   const unfinished = holdsReadings(structuredValues) && keptValues !== formKey;
   // Kept in this browser until the register holds it.
+  const typingCounts = useTypingCounts();
   const typed = useTypedEntry(
     sessionUser.id,
     unfinished
@@ -1483,6 +1485,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         onValueChange={(key, value) => {
           if (approvingRef.current) return;
           editRef.current += 1;
+          typingCounts();
           typed.touch();
           // The checked METAR belongs to the values it was built from: editing
           // them falls back to the local preview until the next check.

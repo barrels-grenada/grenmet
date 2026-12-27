@@ -9,10 +9,12 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
 import {
+  isWarningNote,
   NOT_DONE_COOKIE,
   NOT_DONE_OPTIONS,
   NOT_DONE_SECONDS,
   notDoneNote,
+  readNotDoneNote,
 } from "@/lib/desk/not-done";
 import {
   PAGE_ACCOUNT_HEADER,
@@ -63,11 +65,16 @@ function refuseOtherPage(
     headers: { "Cache-Control": NO_STORE },
     status: refusal.status,
   });
+  const now = new Date();
+  const kept = request.cookies.get(NOT_DONE_COOKIE)?.value ?? "";
   const note =
-    refusal.data.code === PAGE_OUT_OF_DATE
-      ? notDoneNote(template, new Date())
-      : null;
-  if (note) {
+    refusal.data.code === PAGE_OUT_OF_DATE ? notDoneNote(template, now) : null;
+  // A refused save does not take the place of a note about a step on a warning.
+  const outranked =
+    isWarningNote(kept) &&
+    readNotDoneNote(kept, now) !== null &&
+    !isWarningNote(note ?? "");
+  if (note && !outranked) {
     response.cookies.set(NOT_DONE_COOKIE, note, {
       ...NOT_DONE_OPTIONS,
       maxAge: NOT_DONE_SECONDS,
@@ -76,14 +83,19 @@ function refuseOtherPage(
   return response;
 }
 
-/** A change was sent on, whatever came of it: "nothing was sent" is no longer true. */
+/**
+ * A change was sent on, whatever came of it, so the notice of an earlier refusal goes.
+ * One about a step on a warning stays until such a step was sent on, not only a save.
+ */
 function clearNote(
   request: NextRequest,
   template: string,
   response: NextResponse
 ) {
-  if (request.method === "GET" || !request.cookies.has(NOT_DONE_COOKIE)) return;
-  if (!notDoneNote(template, new Date())) return;
+  const kept = request.cookies.get(NOT_DONE_COOKIE)?.value;
+  if (request.method === "GET" || !kept) return;
+  const sent = notDoneNote(template, new Date());
+  if (!sent || (isWarningNote(kept) && !isWarningNote(sent))) return;
   response.cookies.set(NOT_DONE_COOKIE, "", { ...NOT_DONE_OPTIONS, maxAge: 0 });
 }
 

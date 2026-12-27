@@ -71,6 +71,9 @@ describe("POST /auth/logout", () => {
     );
     expect(response.status).toBe(303);
     expect(auth.logoutSession).toHaveBeenCalled();
+    const cleared = response.headers.get("set-cookie");
+    expect(cleared).toContain("__Host-cap_desk_not_done=; ");
+    expect(cleared).toContain("Secure");
   });
 });
 
@@ -145,6 +148,27 @@ describe("POST /desk/api", () => {
     it("is not left for the page's own check, or for another account", async () => {
       expect(note(await call("validate", ""))).toBeNull();
       expect(note(await call("publish", ID))).toBeNull();
+    });
+
+    it.each(["submit", "approve", "publish", "expire"])(
+      "stays after a refused %s until a step on a warning was sent on",
+      async (step) => {
+        const left = note(await call(step, "")) ?? "";
+        expect(left).toContain(`__Host-cap_desk_not_done=${step}.`);
+        const kept = left.split(";")[0];
+        expect(note(await call("reviews", STAFF_ID, kept))).toBeNull();
+        expect(note(await call("submit", STAFF_ID, kept))).toContain(
+          "__Host-cap_desk_not_done=; "
+        );
+      }
+    );
+
+    it("is not replaced by a refused save while it is fresh", async () => {
+      const at = (ms: number) =>
+        `__Host-cap_desk_not_done=publish.${Date.now() - ms}`;
+      expect(note(await call("reviews", "", at(1000)))).toBeNull();
+      expect(note(await call("cancel", "", at(1000)))).toContain("=cancel.");
+      expect(note(await call("reviews", "", at(121_000)))).toContain("=other.");
     });
 
     it("goes when the next change was sent on, whatever came of it", async () => {

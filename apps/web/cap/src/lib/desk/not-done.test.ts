@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { notDoneNote, readNotDoneNote } from "./not-done";
+import { isWarningNote, notDoneNote, readNotDoneNote } from "./not-done";
 
 const NOW = new Date("2026-12-27T09:00:00Z");
 const ALERT = "/api/v1/cap/alerts/{id}";
@@ -8,13 +8,19 @@ describe("the note about a refused action", () => {
   it.each([
     [`${ALERT}/emergency-publish`, "The emergency publish was not done"],
     [`${ALERT}/cancel`, "The cancellation was not done"],
-    [`${ALERT}/publish`, "Your last action was not done"],
+    [`${ALERT}/submit`, "The submission was not done"],
+    [`${ALERT}/approve`, "The approval was not done"],
+    [`${ALERT}/expire`, "The expiry was not done"],
+    [`${ALERT}/publish`, "The publish was not done"],
+    [`${ALERT}/reviews`, "Your last action was not done"],
     [ALERT, "Your last action was not done"],
   ])("comes back in words for %s", (template, title) => {
-    expect(readNotDoneNote(notDoneNote(template, NOW) ?? "", NOW)).toEqual({
+    const note = notDoneNote(template, NOW) ?? "";
+    expect(readNotDoneNote(note, NOW)).toEqual({
       at: NOW.toISOString(),
       title,
     });
+    expect(isWarningNote(note)).toBe(!title.startsWith("Your last"));
   });
 
   it("is ignored after two minutes, and when it is from well after now", () => {

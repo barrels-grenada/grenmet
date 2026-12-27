@@ -20,6 +20,7 @@ import {
   vi,
 } from "vitest";
 import { AccountChanged } from "@/components/account-changed/account-changed";
+import { waitForAccount, waitsForItsAccount } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { sendNotice } from "./actions";
 import SendNoticePage from "./page";
@@ -37,7 +38,7 @@ vi.mock("@/lib/auth-config", () => ({
 vi.mock("@/lib/passkey-step-up", () => ({
   sessionAccess: async () => ({
     access_token: "test-token",
-    user: signedIn.user,
+    user: await signedIn.user,
   }),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
@@ -500,6 +501,36 @@ it("sends nothing when another person is signed in by then, and keeps the text",
   expect(screen.getByText("Not done: Ben is signed in now")).toBeVisible();
   expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
   expect(post).not.toHaveBeenCalled();
+});
+
+it("makes the page of a refused notice wait, not the one that is open by then", async () => {
+  const start = window.location.pathname;
+  const access = Promise.withResolvers<typeof BEN>();
+  await renderPage();
+  signedIn.user = access.promise;
+  fireEvent.click(review());
+  window.history.pushState(null, "", "/hr");
+  access.resolve(BEN);
+  expect(await screen.findByText(BEN_NOW)).toBeVisible();
+  expect(waitsForItsAccount()).toBe(false);
+  window.history.pushState(null, "", start);
+  expect(waitsForItsAccount()).toBe(true);
+  waitForAccount(false);
+});
+
+it("does not end a wait that began after the notice went out", async () => {
+  const start = window.location.pathname;
+  const answer = Promise.withResolvers<Response>();
+  server.use(http.post(NOTICES, () => answer.promise));
+  await renderPage();
+  fireEvent.click(review());
+  window.history.pushState(null, "", "/hr");
+  waitForAccount(true);
+  answer.resolve(HttpResponse.json({ recipients: 1 }, { status: 201 }));
+  expect(await screen.findByText("The notice reached 1 person.")).toBeVisible();
+  expect(waitsForItsAccount()).toBe(true);
+  window.history.pushState(null, "", start);
+  waitForAccount(false);
 });
 
 it("asks for a reload when the page does not name its account", async () => {

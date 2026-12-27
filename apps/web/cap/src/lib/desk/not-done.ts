@@ -20,12 +20,26 @@ export const NOT_DONE_OPTIONS = {
 } as const;
 
 const TITLES = {
+  approve: "The approval was not done",
   cancel: "The cancellation was not done",
   emergency: "The emergency publish was not done",
+  expire: "The expiry was not done",
   other: "Your last action was not done",
+  publish: "The publish was not done",
+  submit: "The submission was not done",
 } as const;
 
 type Kind = keyof typeof TITLES;
+
+/** The steps on a warning, by the end of their address; anything else is "other". */
+const STEPS: readonly (readonly [string, Kind])[] = [
+  ["/approve", "approve"],
+  ["/cancel", "cancel"],
+  ["/emergency-publish", "emergency"],
+  ["/expire", "expire"],
+  ["/publish", "publish"],
+  ["/submit", "submit"],
+];
 
 const SEPARATOR = ".";
 
@@ -33,13 +47,12 @@ const SEPARATOR = ".";
 export function notDoneNote(template: string, now: Date): string | null {
   // The page runs this check by itself; nobody asked for anything.
   if (template.endsWith("/validate")) return null;
-  let kind: Kind = "other";
-  if (template.endsWith("/emergency-publish")) kind = "emergency";
-  if (template.endsWith("/cancel")) kind = "cancel";
+  const step = STEPS.find(([end]) => template.endsWith(end));
+  const kind = step?.[1] ?? "other";
   return `${kind}${SEPARATOR}${now.getTime()}`;
 }
 
-/** Whether the note is about an emergency publish or a cancellation. */
+/** Whether the note is about a step on a warning, so that it may not stand where it should. */
 export const isWarningNote = (note: string) =>
   !note.startsWith(`other${SEPARATOR}`);
 

@@ -72,9 +72,17 @@ describe("runDeskAction", () => {
       expect.objectContaining({ maxAge: 0, path: "/", secure: true })
     );
     jar.set.mockClear();
-    jar.get.mockReturnValue({ value: "emergency.1" });
-    await runDeskAction("settingsManage", STAFF_ID, async () => "saved");
-    expect(jar.set).not.toHaveBeenCalled();
+    for (const value of [
+      "emergency.1",
+      "submit.1",
+      "approve.1",
+      "publish.1",
+      "expire.1",
+    ]) {
+      jar.get.mockReturnValue({ value });
+      await runDeskAction("settingsManage", STAFF_ID, async () => "saved");
+      expect(jar.set).not.toHaveBeenCalled();
+    }
   });
 
   it("turns an expected API refusal into a readable error without reporting it", async () => {

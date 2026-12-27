@@ -27,7 +27,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
-import { showAccountChange, waitForAccount } from "@/lib/page-account-client";
+import {
+  beforeWrite,
+  showAccountChange,
+  writeWentThrough,
+} from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { sendNotice } from "./actions";
 import { MESSAGE_LIMIT } from "./notice-limits";
@@ -155,6 +159,7 @@ export function NoticeForm({
     if (!review || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
+    const sent = beforeWrite();
     try {
       const result = await sendNotice(
         organisation.id,
@@ -168,7 +173,7 @@ export function NoticeForm({
         user.id
       );
       if (result.sent) {
-        waitForAccount(false);
+        writeWentThrough(sent);
         setReached(result.sent.recipients);
       } else if (result.stepUp) {
         if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
@@ -176,7 +181,8 @@ export function NoticeForm({
       } else if (result.uncertain) {
         setUnconfirmed((count) => count + 1);
       } else {
-        if (result.signedIn) showAccountChange(user, result.signedIn);
+        if (result.signedIn)
+          showAccountChange(user, result.signedIn, sent.path);
         setError(result.error);
       }
     } catch (cause) {

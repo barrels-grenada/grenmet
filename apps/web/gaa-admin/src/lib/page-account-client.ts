@@ -18,8 +18,8 @@ export interface AccountChange {
 }
 
 let change: AccountChange | null = null;
-/** From a refusal until a write of this page goes through again. */
-let waiting = false;
+/** The path that waits: from a refusal until a write goes through again. */
+let waitingAt: string | null = null;
 const listeners = new Set<() => void>();
 
 function setChange(next: AccountChange | null) {
@@ -35,12 +35,14 @@ function subscribe(listener: () => void) {
 /**
  * Whether this page waits for its own person to sign in again in another tab. Until
  * then it must not go to the sign-in page by itself: what was typed is only here.
+ * Any other page of the tab holds nothing typed and goes there as always.
  */
-export const waitsForItsAccount = () => waiting;
+export const waitsForItsAccount = () =>
+  waitingAt !== null && waitingAt === window.location.pathname;
 
 /** For a page that learns by itself that its person is away, or back. */
 export function waitForAccount(waits: boolean) {
-  waiting = waits;
+  waitingAt = waits ? window.location.pathname : null;
 }
 
 export const closeAccountChange = () => setChange(null);
@@ -75,12 +77,12 @@ export function accountClient(user: SessionUserPublic) {
     headers: { ...request.headers, [PAGE_ACCOUNT_HEADER]: user.id },
   }));
   client.interceptors.response.use((answer) => {
-    if (answer.response.ok) waiting = false;
+    if (answer.response.ok) waitForAccount(false);
     if (
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)
     ) {
-      waiting = true;
+      waitForAccount(true);
       setChange({
         page: { email: user.email, name: user.full_name || user.email },
         signedIn: answer.data.signed_in,

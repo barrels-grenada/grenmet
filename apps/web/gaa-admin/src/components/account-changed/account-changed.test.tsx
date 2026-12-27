@@ -125,3 +125,15 @@ it("keeps the page where it is until a write goes through again", async () => {
   await save(Response.json({}, { status: 201 }));
   expect(waitsForItsAccount()).toBe(false);
 });
+
+it("lets any other page of the tab go to the sign-in page", async () => {
+  await save(Response.json(REFUSED, { status: 412 }));
+  expect(waitsForItsAccount()).toBe(true);
+
+  window.history.pushState(null, "", "/hr");
+  expect(waitsForItsAccount()).toBe(false);
+
+  window.history.pushState(null, "", "/");
+  await save(Response.json({}, { status: 201 }));
+  expect(waitsForItsAccount()).toBe(false);
+});

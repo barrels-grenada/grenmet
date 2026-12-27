@@ -1189,14 +1189,14 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 62 hosts (27 Dec 2026).** The live rule admits 60 of them:
-  `hr.barrels.gd` and `ops.barrels.gd` are left out until their go-live. Production (30): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 63 hosts (27 Dec 2026).** The live rule admits 60 of them:
+  `hr.barrels.gd`, `ops.barrels.gd` and `learn.staging.barrels.gd` are left out until each is set up. Production (30): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (32, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (33, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `learn`, `surface`, `wis2box`,
   `barrels`, `commit`, `elections`, `hr`, `ops`, `bishop` (27 Dec 2026, staging only; signed out, it answers with the Cloudflare Access sign-in). `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
@@ -1209,7 +1209,7 @@ those files (the test pins the list). Re-run the script only under the condition
   `commit` and `elections` staging are Pages projects `barrels-site-staging`,
   `commit-site-staging` and `elections-site-staging` (production branch `staging`,
   branch previews off), each behind Cloudflare Access. The staging list also includes
-  `games`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
+  `games`, `learn`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
   Tunnel. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py` and reads the plan. **Use `--apply`
   only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers:** it admits
@@ -1219,6 +1219,8 @@ those files (the test pins the list). Re-run the script only under the condition
   `barrels-games` builds `main` and has the domain attached; the staging project is
   `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.
   Only this host was added, by hand.
+- **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list. Its Pages project, Access
+  and DNS do not exist yet. `learn.barrels.gd` is not on the list and joins it at its go-live.
 - **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
   `cloudflare-hosts.json`. Follow the full production go-live checklist in the
   [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).

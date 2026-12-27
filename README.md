@@ -34,6 +34,7 @@ barrelsgd/
 │   │   ├── gms/                # Public GMS weather website (design system reference app)
 │   │   ├── gmsdash/            # GMS Pro client service
 │   │   ├── hr/                 # Barrels HR (multi-organisation; scaffold)
+│   │   ├── learn/              # Barrels Learn: free short courses (static)
 │   │   ├── mbia/               # Maurice Bishop International Airport public site
 │   │   ├── ops/                # Operations Center: one organisation's operations picture
 │   │   └── signal/             # Grenada Signal news and entertainment (MDX)
@@ -140,7 +141,7 @@ From repo root, `pnpm dev:web:<app>` starts one web app and
 `gms`, `gmsdash`, `mbia`, `signal`; phone apps `janitor`, `printix`,
 `salesbus`, `shopkeeper`. Each app's rules and commands are in its
 `AGENTS.md` (for example [apps/web/gms/AGENTS.md](apps/web/gms/AGENTS.md)).
-`games`, `hr` and `ops` have no root script yet; run
+`games`, `hr`, `learn` and `ops` have no root script yet; run
 `pnpm --filter @barrelsgd/web-<app> dev`.
 
 The [Barrels hub](apps/web/barrels/README.md) is a separate static site:

@@ -555,7 +555,9 @@ shopkeeper, salesbus and janitor), all built from `${BASE_DOMAIN}`. A leading-do
 entry such as `.${BASE_DOMAIN}` is ignored by the code and reaches no app.
 `EXTRA_RETURN_HOSTS`, if set, is appended as it is and must start with a comma.
 `scripts/production/auth-return-origins.test.mjs` fails when an app in the API
-registry is neither honoured nor named. Babydoll does not sign in through the auth
+registry is neither honoured nor named. `learn` is named as well: it is a static site
+with a sign-in link and no API registry entry, so that test lists it as its one
+exception. In development `return-to.ts` also accepts Learn's port, 3046. Babydoll does not sign in through the auth
 app, so it is not listed. Current production configuration does not add `.weather.gd`. Production CORS origins are the
 frontend hosts listed in `infra/docker/production.env` (`BACKEND_CORS_ORIGINS`);
 staging lists the staging equivalents of the apps it serves.
@@ -784,6 +786,15 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 | `GAMES_SITE_URL` | Public origin for metadata, the sitemap and the sign-in return address (default `https://games.barrels.gd`; only the origin of the value is kept) |
 | `NEXT_PUBLIC_AUTH_APP_URL` | Shared sign-in origin the header's Sign in link goes to (default `https://auth.barrels.gd`; build time) |
 
+### Learn web (`apps/web/learn`, Cloudflare Pages)
+
+Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production; each value falls back to its default when unset or invalid. The staging Pages project must set both, or its pages point at production.
+
+| Variable | Purpose |
+|---|---|
+| `LEARN_SITE_URL` | Public origin for metadata, the sitemap, `llms.txt` and the sign-in return address (default `https://learn.barrels.gd`; only the origin of the value is kept) |
+| `NEXT_PUBLIC_AUTH_APP_URL` | Shared sign-in origin the header's Sign in link goes to (default `https://auth.barrels.gd`; build time) |
+
 ### Elections web (`apps/web/elections`, Cloudflare Pages)
 
 Static, no sign-in, not part of the shared images. `NEXT_PUBLIC_SITE_URL` is its public address (build time; default `http://localhost:3007`); `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` and `NEXT_PUBLIC_RELEASE` are optional build-time reporting settings. No committed example.
@@ -895,6 +906,7 @@ example files.
 | `CMS_TEST_DATABASE_URL` | `apps/web/cms` tests | Isolated database for the CMS test suite; unset skips those tests |
 | `COMMIT_SITE_URL` | `apps/web/commit` | See the Commit section |
 | `GAMES_SITE_URL` | `apps/web/games` | See the Games section |
+| `LEARN_SITE_URL` | `apps/web/learn` | See the Learn section |
 
 ## Turbo cache and env vars
 

@@ -714,6 +714,7 @@ const STAGING_ALLOWLIST = [
   "salesbus",
   "janitor",
   "games",
+  "learn",
   "surface",
   "wis2box",
   "barrels",
@@ -786,7 +787,7 @@ test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in t
   );
 });
 
-test("the unknown-hosts allowlist is generated from the one host list: 30 production, 32 staging, janitor, games, hr and ops on both", () => {
+test("the unknown-hosts allowlist is generated from the one host list: 30 production, 33 staging, janitor, games, hr and ops on both", () => {
   const unknown = redirectRules()[2].expression;
   const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
   const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
@@ -795,7 +796,7 @@ test("the unknown-hosts allowlist is generated from the one host list: 30 produc
     ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
   ];
   assert.deepEqual([...hosts].sort(), [...expected].sort());
-  assert.equal(new Set(hosts).size, 62);
+  assert.equal(new Set(hosts).size, 63);
   assert.ok(hosts.includes("janitor.staging.barrels.gd"));
   assert.ok(hosts.includes("janitor.barrels.gd"));
   for (const name of ["games", "hr", "ops"]) {
@@ -1058,6 +1059,6 @@ test("the hosts file names the test that keeps it and the docs agreeing", () => 
     readFileSync("scripts/production/cloudflare-hosts.json", "utf8")
   )._comment;
   assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
-  // The allowlist test above pins the 62 hosts; changing the list means changing it and docs/deployment.md together.
+  // The allowlist test above pins the 63 hosts; changing the list means changing it and docs/deployment.md together.
   assert.ok(comment.includes("pins"));
 });

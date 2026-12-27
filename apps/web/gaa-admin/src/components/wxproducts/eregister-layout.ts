@@ -51,7 +51,7 @@ export interface FieldColumn {
   /** Header name of the upper layer when it differs (Wet Bulb over Dew Point). */
   upperLabel?: string;
   wide?: boolean;
-  /** Holds words, so spaces belong in it. */
+  /** Holds words or several groups, so spaces belong in its lower box. */
   words?: boolean;
 }
 
@@ -268,6 +268,7 @@ export const SECTION_3: RegisterGroup = {
     field("s3_special_phenomena", "Special Phenomena", "9SpSpspsp", {
       no: 63,
       size: "md",
+      words: true,
       upperLabel: "Rain timing",
       upper: {
         key: "s3_group_909",

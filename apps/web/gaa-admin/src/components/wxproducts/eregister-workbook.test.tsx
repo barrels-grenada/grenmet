@@ -613,6 +613,20 @@ it("refuses a pasted group with a space inside it, but not words", () => {
   expect(paste("Observer (Initial)", "A B")).toBe(true);
 });
 
+it("takes several groups in Special Phenomena, but one group 909 above it", () => {
+  renderWorkbook([], { values: {} });
+  const several = input("Special Phenomena (9SpSpspsp)");
+  const timing = input("Precipitation Timing & Duration (909Rtdc)");
+  const paste = (box: HTMLElement, text: string) =>
+    fireEvent.paste(box, { clipboardData: { getData: () => text } });
+  const drop = (box: HTMLElement, text: string) =>
+    fireEvent.drop(box, { dataTransfer: { getData: () => text } });
+  for (const put of [paste, drop]) {
+    expect(put(several, "90403 93205")).toBe(true);
+    expect(put(timing, "909 12")).toBe(false);
+  }
+});
+
 it("leaves the full keyboard for the wind direction, which can be //", () => {
   renderWorkbook([]);
   expect(input("Wind Direction ((ddd) dd)").inputMode).toBe("");

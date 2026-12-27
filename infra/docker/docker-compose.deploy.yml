@@ -491,10 +491,11 @@ services:
       WXWATCH_DATABASE_MAX_OVERFLOW: "2"
       # The WIS2 publisher reads each station's sending switch in the register (#4261).
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
-      # Staff bus: a deleted account's saved stop and check-ins, and the nightly deletion
-      # of old check-ins, which stays off until the environment sets the switch.
+      # Staff bus: a deleted account's saved stop and check-ins, and the nightly removal of
+      # people from old runs, which stays off until the environment sets the switch.
       TRANSPORT_DATABASE_URL: ${TRANSPORT_DB_URL:?TRANSPORT_DB_URL required}
-      TRANSPORT_CHECK_IN_PURGE_ENABLED: ${TRANSPORT_CHECK_IN_PURGE_ENABLED:-false}
+      TRANSPORT_PEOPLE_REMOVAL_ENABLED: ${TRANSPORT_PEOPLE_REMOVAL_ENABLED:-false}
+      TRANSPORT_PEOPLE_RETENTION_DAYS: ${TRANSPORT_PEOPLE_RETENTION_DAYS:-90}
       # Main pool per worker process (docs/env.md connection budget).
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
@@ -572,6 +573,7 @@ services:
       # (notifications/dispatch.py link_url); without this, an HR app link (flag
       # hr-app-notification-links) is dropped from the email (#4265).
       HR_APP_URL: https://hr.${BASE_DOMAIN}
+      OPS_APP_URL: https://ops.${BASE_DOMAIN}
       NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS: ${NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS?Render notification policy before deployment}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}

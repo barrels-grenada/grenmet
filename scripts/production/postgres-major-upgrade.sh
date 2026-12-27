@@ -19,6 +19,9 @@
 #   <env>.verified     the restored data matched the old server; a rerun then only
 #                      restarts the services and runs the smoke checks.
 #   <env>.completed    everything passed; a rerun does nothing.
+#   <env>.restored-volume  only there after restore-live.sh: core.sh deploys on no other
+#                      volume. It gets the new volume when the upgrade completes, and its
+#                      old text back when a completed upgrade is rolled back.
 #
 # The old volume is never written or deleted. Until the services reopen, rollback is
 # setting both variables back, --clear-marker, and Deploy.
@@ -74,6 +77,7 @@ work_root=${PG_UPGRADE_DIR:-/var/backups/grenmet/pg-major-upgrade}
 in_progress="$work_root/$environment.in-progress"
 verified_marker="$work_root/$environment.verified"
 completed_marker="$work_root/$environment.completed"
+restored_pin="$work_root/$environment.restored-volume"
 
 cd "$(dirname "$0")/../../infra/docker"
 config_file="$environment.env"
@@ -140,7 +144,7 @@ rollback_steps() {
   echo "Deploys and backups of $environment are refused while $in_progress exists."
   echo "Roll back (the old volume $source_volume was never written by PostgreSQL $target_major):"
   echo "  1. In the GitHub environment '$environment', set CORE_POSTGRES_IMAGE back to $source_image"
-  echo "     and delete CORE_PGDATA_VOLUME (or set it to $source_volume)."
+  echo "     and CORE_PGDATA_VOLUME to $source_volume."
   echo "  2. Run the PostgreSQL major upgrade workflow for $environment with mode clear-marker"
   echo "     (it checks step 1, restores the services' restart policies and removes the marker)."
   echo "  3. Run Deploy for $environment. It recreates db on the old volume and starts the services."
@@ -156,6 +160,32 @@ remove_role_dumps() {
 write_marker() {
   printf 'phase=%s\nvolume=%s\nrun=%s\nsource_image=%s\nsource_volume=%s\nstarted=%s\n' \
     "$1" "$target_volume" "$run_dir" "$source_image" "$source_volume" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$in_progress"
+}
+
+# move_pin <run directory> <old volume>: after a restore core.sh deploys only on the volume
+# in this file, which is $target_volume from now on. The old text stays in the run directory.
+# "upgraded" also tells restore-live.sh that it has nothing to go back from.
+move_pin() {
+  [[ -e "$restored_pin" && "$(marker_value "$restored_pin" volume)" != "$target_volume" ]] || return 0
+  cp "$restored_pin" "$1/restored-volume.before"
+  printf 'volume=%s\nprevious=%s\nstate=upgraded\nrun=%s\n' "$target_volume" "$2" "$1" > "$restored_pin.new"
+  chmod 644 "$restored_pin.new"
+  mv -f "$restored_pin.new" "$restored_pin"
+  echo "Deploys run only on $target_volume from now on ($restored_pin)."
+}
+
+# saved_pin <run directory>: true when that run moved the name, and the text from before it
+# names the volume that the variables name again. put_pin_back then restores that text.
+saved_pin() {
+  [[ -f "$restored_pin" && -f "$1/restored-volume.before" ]] &&
+    [[ "$(marker_value "$restored_pin" state)" == upgraded && "$(marker_value "$restored_pin" run)" == "$1" ]] &&
+    [[ "$(marker_value "$1/restored-volume.before" volume)" == "$target_volume" ]]
+}
+put_pin_back() {
+  cp "$1/restored-volume.before" "$restored_pin.new"
+  chmod 644 "$restored_pin.new"
+  mv -f "$restored_pin.new" "$restored_pin"
+  echo "Deploys run only on $target_volume again ($restored_pin)."
 }
 
 # Dumps are staged in the database containers' /tmp (never in a data volume); remove any
@@ -317,6 +347,8 @@ reopen_and_smoke() {
   else
     node ../../scripts/production/smoke.mjs "$(config_value BASE_DOMAIN)"
   fi
+  # Before the marker goes: until then no deploy runs.
+  move_pin "$run_dir" "$source_volume"
   printf 'volume=%s\nimage=%s\nrun=%s\ncompleted=%s\n' "$target_volume" "$target_image" "$run_dir" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$completed_marker"
   rm -f "$in_progress"
   # The dumps stay as a second copy for the rollback window (no off-host write key on
@@ -341,6 +373,9 @@ target_mount=$(rendered_value CORE_POSTGRES_DATA_MOUNT)
 target_major=$(major_of_image "$target_image") || fail "Cannot read the PostgreSQL major of the target image"
 compose config --quiet || fail "docker compose rejected the deployment model (message above)"
 
+if [[ "$(marker_value "$in_progress" kind)" == live-restore ]]; then
+  fail "A backup is being put into the live database ($in_progress). Finish it or go back first (docs/operations/restore-live.md)."
+fi
 marked_volume="" marked_run="" marked_phase="" marked_reopened="" verified_volume=""
 if [[ -f "$in_progress" ]]; then
   marked_volume=$(marker_value "$in_progress" volume)
@@ -352,6 +387,16 @@ fi
 
 # ── Clear the in-progress marker (after a rollback, or to accept verified data) ─────
 if [[ "$mode" == clear-marker ]]; then
+  pin_run=$marked_run
+  [[ -n "$marked_volume" || ! -e "$restored_pin" ]] || pin_run=$(marker_value "$restored_pin" run)
+  if [[ -z "$marked_volume" ]] && saved_pin "$pin_run"; then
+    # A finished upgrade of a restored database, and the variables name the old volume again.
+    $accept_data_loss ||
+      fail "The upgrade to $(marker_value "$restored_pin" volume) finished, so that volume may hold writes that $target_volume does not have. Going back drops them. Ask the owner and run clear-marker with --accept-data-loss (workflow mode clear-marker-accept-data-loss)."
+    put_pin_back "$pin_run"
+    echo "Next: run Deploy for $environment."
+    exit 0
+  fi
   if [[ -z "$marked_volume" ]]; then
     echo "No unfinished upgrade is recorded for $environment ($in_progress): nothing to clear."
     exit 0
@@ -360,7 +405,7 @@ if [[ "$mode" == clear-marker ]]; then
     echo "The run stopped before the database switch: $(marker_value "$in_progress" source_volume) was never left."
   elif [[ "$target_volume" == "$marked_volume" ]]; then
     [[ "$verified_volume" == "$marked_volume" ]] ||
-      fail "CORE_PGDATA_VOLUME still names $marked_volume, whose data was never verified. Roll back first: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image) and delete CORE_PGDATA_VOLUME, then clear the marker."
+      fail "CORE_PGDATA_VOLUME still names $marked_volume, whose data was never verified. Roll back first: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image) and put CORE_PGDATA_VOLUME back to what it was before the upgrade, then clear the marker."
     echo "The data on $marked_volume passed every check ($verified_marker); deploys may use it again."
   elif [[ "$marked_reopened" == 1 ]] && ! $accept_data_loss; then
     fail "The services already ran on $marked_volume, so it may hold writes the old volume does not have. Going back to $target_volume drops them. Fix forward (set the variables back to $marked_volume and run upgrade again), or ask the owner and run clear-marker with --accept-data-loss (workflow mode clear-marker-accept-data-loss)."
@@ -371,6 +416,12 @@ if [[ "$mode" == clear-marker ]]; then
   writers_file="$marked_run/stopped-containers"
   restore_policies || fail "Restoring the restart policies of the stopped services failed; the marker was kept"
   remove_role_dumps "$marked_run"
+  if [[ "$marked_phase" != writers-stopped && "$target_volume" == "$marked_volume" ]]; then
+    move_pin "$marked_run" "$(marker_value "$in_progress" source_volume)"
+  elif saved_pin "$pin_run"; then
+    # Killed after the name had moved, before the marker went.
+    put_pin_back "$pin_run"
+  fi
   rm -f "$in_progress"
   echo "Cleared $in_progress. Next: run Deploy for $environment; it starts the services on $target_volume (PostgreSQL $target_major)."
   exit 0
@@ -379,7 +430,7 @@ fi
 source_db=$(db_container)
 if [[ -z "$source_db" || "$source_db" == *$'\n'* ]]; then
   [[ -z "$marked_volume" ]] ||
-    fail "No single running db container, and an unfinished upgrade is recorded ($in_progress): the new database may not have started. Roll back: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image), delete CORE_PGDATA_VOLUME, run clear-marker, then Deploy (docs/operations/postgres-18-upgrade.md, Rollback)."
+    fail "No single running db container, and an unfinished upgrade is recorded ($in_progress): the new database may not have started. Roll back: set CORE_POSTGRES_IMAGE back to $(marker_value "$in_progress" source_image), put CORE_PGDATA_VOLUME back to what it was before the upgrade, run clear-marker, then Deploy (docs/operations/postgres-18-upgrade.md, Rollback)."
   fail "Expected exactly one running db container in project $COMPOSE_PROJECT; found ${source_db:-none}. Deploy $environment first."
 fi
 source_image=$(docker inspect --format '{{.Config.Image}}' "$source_db")
@@ -506,7 +557,7 @@ Dry run: an upgrade of $environment would
   8. restore the restart policies, start the stopped services, wait until they are healthy and run the smoke checks,
      then remove the marker and the roles dump ($completed_marker).
 A failure before step 4 restarts the services and removes the marker. From step 4 until step 8 the rollback is:
-set CORE_POSTGRES_IMAGE back to $source_image, delete CORE_PGDATA_VOLUME, run this workflow with mode
+set CORE_POSTGRES_IMAGE back to $source_image, CORE_PGDATA_VOLUME to $source_volume, run this workflow with mode
 clear-marker, then run Deploy. Once step 8 has started the services, rolling back needs clear-marker-accept-data-loss.
 Dry run: nothing was changed.
 PLAN

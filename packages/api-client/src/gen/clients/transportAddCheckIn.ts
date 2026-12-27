@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { CheckInInput } from "../models/CheckInInput.js";
 import type { CheckInView } from "../models/CheckInView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TransportAddCheckInResponses = {
@@ -22,12 +23,13 @@ type TransportAddCheckInResponses = {
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
   "503": ApiError;
 };
 
 /**
  * `POST /api/v1/transport/me/check-ins`
- * @description Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's.
+ * @description Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's. At most 5 check-ins, undos and saved stops in 10 seconds per person.
  * @summary Check in on boarding
  */
 export function transportAddCheckIn<ThrowOnError extends boolean = true>(

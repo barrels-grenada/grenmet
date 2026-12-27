@@ -39,7 +39,12 @@ export function authDeleteUserMutationOptions<TContext = unknown>(
   return mutationOptions<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthDeleteUserOptions,
     TContext
@@ -61,7 +66,12 @@ export function useAuthDeleteUser<TContext>(
     mutation?: UseMutationOptions<
       Message,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | ApiError
       >,
       AuthDeleteUserOptions,
       TContext
@@ -90,7 +100,12 @@ export function useAuthDeleteUser<TContext>(
   ) as UseMutationOptions<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthDeleteUserOptions,
     TContext
@@ -99,7 +114,12 @@ export function useAuthDeleteUser<TContext>(
   return useMutation<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthDeleteUserOptions,
     TContext
@@ -113,7 +133,12 @@ export function useAuthDeleteUser<TContext>(
   ) as UseMutationResult<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthDeleteUserOptions,
     TContext

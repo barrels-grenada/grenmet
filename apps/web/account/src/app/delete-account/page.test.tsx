@@ -29,6 +29,7 @@ import DeleteAccountPage from "./page";
 const EVERY_SIGN_IN = /Every sign-in on every device/u;
 const ANONYMOUS_RECORD = /anonymous record/u;
 const UNLESS_ERASED = /unless you ask below/u;
+const OFFERS_COPY = /Want a copy first\?/u;
 
 describe("DeleteAccountPage", () => {
   it("explains what is removed and what is kept before the form", async () => {
@@ -80,5 +81,13 @@ describe("DeleteAccountPage", () => {
       })
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers a copy first, from above the form (#2921)", async () => {
+    render(await DeleteAccountPage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.getByRole("link", { name: "Download your data" })
+    ).toHaveAttribute("href", "/your-data");
+    expect(screen.getByText(OFFERS_COPY)).toBeInTheDocument();
   });
 });

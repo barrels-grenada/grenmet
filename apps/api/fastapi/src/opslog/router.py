@@ -4,7 +4,7 @@ Acts for the organisation named in ``X-Barrels-Organisation``; the organisation
 needs the ``opslog`` entitlement and the caller the key each route names:
 
 - ``opslog.entries.read``: list logs, categories and entries, read an entry or a
-  shift handover;
+  shift handover, follow categories and subscribe to daily summaries;
 - ``opslog.entries.write``: write an entry, add a comment or a photo, mark or
   close an open item, make or acknowledge a shift handover;
 - ``opslog.entries.edit``: edit your own entry (its own key since #3424);
@@ -29,13 +29,14 @@ from src.organisations import grants, record_links
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.utils.pdf_response import pdf_response
 
-from . import attachments, handover, handover_pdf, service, summary
+from . import attachments, category_follow, handover, handover_pdf, service, summary
 from .models import OpsLogEntry, OpsLogEntrySource
 from .schemas import (
     OpsLogActionConflict,
     OpsLogAttachmentCreate,
     OpsLogAttachmentPublic,
     OpsLogCategoryCreate,
+    OpsLogCategoryFollow,
     OpsLogCategoryList,
     OpsLogCategoryPublic,
     OpsLogCategoryUpdate,
@@ -262,10 +263,14 @@ async def list_categories(
         log_id=log_id,
         include_archived=include_archived,
     )
+    followed = await category_follow.followed(
+        session, category_ids=[row.id for row in rows], user_id=org.user.id
+    )
     return OpsLogCategoryList(
         data=[
             OpsLogCategoryPublic.model_validate(r, from_attributes=True) for r in rows
-        ]
+        ],
+        following=[row.id for row in rows if row.id in followed],
     )
 
 
@@ -315,6 +320,57 @@ async def update_category(
     )
     await session.commit()
     return OpsLogCategoryPublic.model_validate(category, from_attributes=True)
+
+
+@router.get(
+    "/org/categories/{category_id}/follow",
+    response_model=OpsLogCategoryFollow,
+    summary="Whether I follow this category",
+    description="Shows your choice for this category alone. Following a parent does not change it.",
+    operation_id="opslogGetCategoryFollow",
+    responses=READ_ERRORS,
+)
+async def get_category_follow(
+    *, session: SessionDep, org: OpsLogReader, category_id: str
+) -> object:
+    category = await service.get_category(
+        session, organisation_id=org.organisation_id, category_id=category_id
+    )
+    return OpsLogCategoryFollow(
+        following=await category_follow.is_following(
+            session, category_id=category.id, user_id=org.user.id
+        )
+    )
+
+
+@router.put(
+    "/org/categories/{category_id}/follow",
+    response_model=OpsLogCategoryFollow,
+    summary="Follow or stop following a category",
+    description=(
+        "Follow new entries in this category and its subcategories by bell and "
+        "email. Your own entries and private entries are left out. Repeating "
+        "the same choice changes nothing."
+    ),
+    operation_id="opslogSetCategoryFollow",
+    responses=WRITE_ERRORS,
+)
+async def set_category_follow(
+    *,
+    session: SessionDep,
+    org: OpsLogReader,
+    category_id: str,
+    payload: OpsLogCategoryFollow,
+) -> object:
+    await category_follow.set_following(
+        session,
+        organisation_id=org.organisation_id,
+        category_id=category_id,
+        user_id=org.user.id,
+        following=payload.following,
+    )
+    await session.commit()
+    return payload
 
 
 # --- entries ----------------------------------------------------------------------

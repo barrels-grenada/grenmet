@@ -149,8 +149,9 @@ src/app/
   (`components/with-alerts.tsx`) shows a warning at once and awaits the outlook
   only when no warning is in effect. `fetchGreenStatus` / `fetchGreenAlerts`
   (`lib/green-status.ts`) never reject; an unread or incomplete outlook is never
-  "No active alerts". The outlook call is cached per request; a short revalidate
-  is a possible later improvement.
+  "No active alerts". CAP must answer HTTP 200 to count as a complete feed.
+  Other responses put the alerts in the unavailable state. The outlook call is
+  cached per request; a short revalidate is a possible later improvement.
 - **Canonical and Open Graph:** root metadata (`lib/site-metadata.ts`) sets
   `alternates.canonical: "./"`, which Next resolves against each page's own
   path. Share titles for pages without their own `openGraph` use the site name.
@@ -389,3 +390,5 @@ Every form route reads its body through `src/lib/read-json-body.ts` (`applicatio
 ## Cloudflare Workers (ADR-0073, #2653)
 
 Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gms-workers.yml`; Docker `web-gms` stays the live service until the owner cuts the domain over. The Workers build turns image optimisation off (`BARRELS_WORKERS_BUILD=1`). Runbook: `docs/operations/gms-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
+
+Public weather reads use manual redirect mode for compatibility with the pinned Worker date. The JSON readers treat a redirect as unavailable. The product PDF proxy returns its existing 503 for an upstream redirect. The local Workerd test checks that the API redirect destination receives no request. [Cloudflare Worker redirect handling](https://developers.cloudflare.com/workers/runtime-apis/request/#redirect-handling).

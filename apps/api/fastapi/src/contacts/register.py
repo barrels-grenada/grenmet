@@ -7,6 +7,7 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="contacts",
+    personal_data="src.contacts.personal_data:about",
     mounts=(Mount("contacts.contacts", "src.contacts.router:router"),),
     schemas=("org",),
     model_modules=("src.contacts.models",),

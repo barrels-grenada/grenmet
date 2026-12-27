@@ -22,6 +22,7 @@ from src.dependencies import (
     require_live_token_session,
 )
 from src.models import TokenPayload
+from src.rate_limit import remember_account
 from src.transport.exceptions import TimetableUnavailableError
 
 from . import database
@@ -81,3 +82,13 @@ async def get_bus_user(
 
 
 BusUser = Annotated[User, Depends(get_bus_user)]
+
+
+async def remember_rider_limit(request: Request, user: BusUser) -> User:
+    """``BusUser`` that also keys the route's rate limit on the account
+    (``rate_limit.account_address``)."""
+    remember_account(request, user.id)
+    return user
+
+
+RateLimitedBusUser = Annotated[User, Depends(remember_rider_limit)]

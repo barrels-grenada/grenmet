@@ -696,3 +696,24 @@ async def test_backfill_refuses_an_account_unverified_after_the_page_was_loaded(
         .where(Contact.organisation_id == shop.organisation_id)
     )
     assert count == 0
+
+
+@pytest.mark.asyncio
+async def test_an_old_order_gets_a_contact_of_the_buyers_own(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db, linked=True)
+    buyer = await make_verified_user(db_async)
+    earlier = await contacts_service.upsert_contact(
+        db_async, shop.organisation_id, email=buyer.email, source="bookings"
+    )
+    earlier.former_user_id = uuid.uuid4()
+    await db_async.commit()
+    order = await _order(events_db, shop, channel="online", user_id=buyer.id)
+
+    assert await _run_backfill(events_db) == 1
+
+    contact_id = await _contact_id_of(events_db, order)
+    assert contact_id not in (None, earlier.id)
+    own = await db_async.get_one(Contact, contact_id)
+    assert (own.user_id, own.mail_address) == (buyer.id, buyer.email)

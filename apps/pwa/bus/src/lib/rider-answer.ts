@@ -175,18 +175,19 @@ function firstTomorrow(
   return planned[0] ? own(planned[0]) : null;
 }
 
-/** Whether Transport cancelled the bus of this check-in, by all this phone has heard. */
+/**
+ * Whether Transport cancelled the bus of this check-in, by all this phone has heard.
+ * The run names the bus: two can leave together, and a new timetable gives the same
+ * run another trip. Before the server has taken the check-in only the trip is known.
+ */
 export function cancellationOf(
   checkIn: KeptCheckIn,
   known: readonly KnownCancellation[]
 ): CancelledBus | null {
-  const named = known.find(
-    ({ bus }) =>
-      bus.serviceDate === checkIn.day &&
-      bus.direction === directionOf(checkIn.way) &&
-      (bus.tripId === checkIn.tripId ||
-        (bus.routeNumber === checkIn.routeNumber &&
-          Date.parse(bus.departsAt) === Date.parse(checkIn.departsAt)))
+  const named = known.find(({ bus }) =>
+    checkIn.runId === null
+      ? bus.tripId === checkIn.tripId && bus.serviceDate === checkIn.day
+      : bus.runId === checkIn.runId
   );
   return named?.bus ?? null;
 }

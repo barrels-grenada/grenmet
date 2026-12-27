@@ -112,6 +112,10 @@ export function RunScreen({ driver, onBack, run, work }: RunScreenProps) {
     <UnderWay
       onBack={onBack}
       onEnd={() => mark("end")}
+      onSheet={() => {
+        // A press in a sheet that was opened since is no double tap of the last mark.
+        pressedAt.current = Number.NEGATIVE_INFINITY;
+      }}
       onStop={(stop) => mark("stop", stop.sequence)}
       onUndo={(stop) => mark("undo", stop.sequence)}
       run={run}
@@ -128,9 +132,7 @@ function BeforeStart({
   work,
 }: RunScreenProps & { readonly onStart: () => void }) {
   const first = nextRun(driver.runs);
-  const notFirst =
-    first !== null &&
-    (first.tripId !== run.tripId || first.serviceDate !== run.serviceDate);
+  const notFirst = first !== null && first.runId !== run.runId;
   const more = run.stops.length - STOPS_BEFORE_START;
   // One stop too many is shown rather than called "1 more".
   const shown = more > 1 ? run.stops.slice(0, STOPS_BEFORE_START) : run.stops;
@@ -211,6 +213,7 @@ function Progress({ run }: { readonly run: RunView }) {
 function UnderWay({
   onBack,
   onEnd,
+  onSheet,
   onStop,
   onUndo,
   run,
@@ -218,6 +221,8 @@ function UnderWay({
 }: {
   readonly onBack: () => void;
   readonly onEnd: () => void;
+  /** The driver opened a sheet with choices. */
+  readonly onSheet: () => void;
   readonly onStop: (stop: RunStopView) => void;
   readonly onUndo: (stop: RunStopView) => void;
   readonly run: RunView;
@@ -227,6 +232,10 @@ function UnderWay({
   const online = useOnline();
   const [sheet, setSheet] = useState<"later" | "end" | null>(null);
   const [goneOn, setGoneOn] = useState<number | null>(null);
+  const openSheet = (which: "later" | "end") => {
+    onSheet();
+    setSheet(which);
+  };
   const last = lastMarked(run);
   const ahead = stopsAhead(run);
   const next = ahead[0];
@@ -302,7 +311,7 @@ function UnderWay({
         {refused ? null : waits}
         <button
           className="text-pwa-muted focus-visible:outline-pwa-accent mt-auto min-h-12 self-start rounded-lg text-left font-semibold underline underline-offset-4 focus-visible:outline-3"
-          onClick={() => setSheet("end")}
+          onClick={() => openSheet("end")}
           type="button"
         >
           The bus cannot go on
@@ -321,7 +330,7 @@ function UnderWay({
               At this stop
             </StepButton>
             {ahead.length > 1 ? (
-              <Button onPress={() => setSheet("later")}>
+              <Button onPress={() => openSheet("later")}>
                 I am at a later stop
               </Button>
             ) : null}

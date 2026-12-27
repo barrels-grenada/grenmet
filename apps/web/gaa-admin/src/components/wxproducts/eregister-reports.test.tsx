@@ -13,8 +13,11 @@ const synop: ReportRow[] = [
 function renderReports(state: LiveState = "ready") {
   render(
     <LatestReports
-      reports={{ SYNOP: synop, METAR: [], SPECI: [] }}
-      state={state}
+      reports={{
+        SYNOP: { rows: synop, state },
+        METAR: { rows: [], state },
+        SPECI: { rows: [], state },
+      }}
     />
   );
 }

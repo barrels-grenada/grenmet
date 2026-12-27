@@ -23,6 +23,11 @@ export const contactDetailPublicSchema = z.object({
    */
   email: z.union([z.string(), z.null().nullable()]),
   /**
+   * Gets Mail
+   * False when there is no address to write to. If `email` is set, it is an earlier address that is not in use any more: show it, never write to it.
+   */
+  gets_mail: z.boolean(),
+  /**
    * Name
    */
   name: z.union([z.string(), z.null().nullable()]),

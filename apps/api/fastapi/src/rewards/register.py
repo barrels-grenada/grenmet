@@ -9,6 +9,7 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 DOMAIN = Domain(
     name="rewards",
     registrations=("src.rewards.audit",),
+    personal_data="src.rewards.personal_data:about",
     mounts=(
         Mount("rewards.rewards", "src.rewards.router:router"),
         Mount("rewards.programs", "src.rewards.router:programs_router"),

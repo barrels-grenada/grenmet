@@ -43,6 +43,14 @@ function markLabel(run: RunView, step: RunStepKind, stopName: string): string {
   return labels[step];
 }
 
+/** The key of the mark that this press takes back; other presses take none back. */
+function correctedKey(run: RunView, step: RunStepKind): string | undefined {
+  if (step === "undo") {
+    return run.undoStopKey ?? undefined;
+  }
+  return step === "reopen" ? (run.reopenKey ?? undefined) : undefined;
+}
+
 /** The runs with one of them as it stands now. */
 function withRun(old: Kept<DriverRuns>, run: RunView): Kept<DriverRuns> {
   const runs = old.value.runs.map((item) =>
@@ -71,7 +79,8 @@ export function useSentMarks(ownerId: string | null) {
       onCheckIn(confirmed) {
         const kept = ownerId && readKept("check-in", ownerId);
         if (kept && kept.value.madeAt === confirmed.madeAt) {
-          const value = { ...kept.value, undoUntil: confirmed.undoUntil };
+          const { runId, undoUntil } = confirmed;
+          const value = { ...kept.value, runId, undoUntil };
           keep("check-in", ownerId, value, kept.savedAt);
         }
         setCheckIn(confirmed);
@@ -167,7 +176,7 @@ export function useDriver(options: {
 
   const waiting = work.jobs.flatMap((job) =>
     job.status === "pending" && job.payload.type === "mark"
-      ? [job.payload.mark]
+      ? [{ ...job.payload.mark, key: job.key }]
       : []
   );
   const today = dayOf(timeNow());
@@ -183,6 +192,7 @@ export function useDriver(options: {
       type: "mark",
       label: markLabel(run, step, stop?.stopName ?? ""),
       mark: {
+        corrects: correctedKey(run, step),
         madeAt: timeNow().toISOString(),
         runId: run.runId,
         step,

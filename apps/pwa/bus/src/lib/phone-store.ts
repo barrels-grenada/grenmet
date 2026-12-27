@@ -36,6 +36,8 @@ export interface KeptCheckIn {
   readonly departsAt: string;
   readonly madeAt: string;
   readonly routeNumber: number;
+  /** The run the server put it on; null until the server has taken it. */
+  readonly runId: number | null;
   readonly tripId: number;
   /**
    * Until when the server takes it back. The server gives it with its answer, so
@@ -74,6 +76,7 @@ const READ: { [K in keyof Shapes]: (value: unknown) => Shapes[K] | null } = {
       typeof v.day === "string" &&
       typeof v.departsAt === "string" &&
       typeof v.routeNumber === "number" &&
+      (v.runId === null || typeof v.runId === "number") &&
       typeof v.tripId === "number" &&
       (v.arrivesAt === null || typeof v.arrivesAt === "string") &&
       (v.undoUntil === null || typeof v.undoUntil === "string") &&

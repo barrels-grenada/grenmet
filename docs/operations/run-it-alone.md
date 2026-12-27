@@ -208,6 +208,10 @@ checks"). A real recovery has no recorded time.
    (`restore-drill.md`). It restores into a new isolated database, never into
    production.
 
+**Put a backup in the place of the live database ([computer], the site is down
+meanwhile).** Follow [restore-live.md](restore-live.md) from top to bottom. It
+has every command, what a good answer looks like, and the way back.
+
 **Good looks like.** The drill run is green; the manual test ends with
 `PASSED: <n> tables, <n> rows`; the restored database shows the expected tables.
 
@@ -222,16 +226,13 @@ manual decrypt test.
 
 **Gap.**
 
-- No runbook turns a restored copy into the live database: `restore-core.sh`
-  stops at an isolated copy "for a person to inspect". Putting restored data back
-  into production is not written down.
+- [restore-live.md](restore-live.md) has never been done on staging or
+  production, and its time there is unknown.
 - The application check of the drill (`api_check`) has never run, so recovery
   time of the running application is unverified.
 - Point-in-time recovery has a test procedure on staging only
   (`pitr.md`, "Restore to a timestamp (staging test procedure)"); no production
   procedure.
-- The exact `postgres` image and `docker run` line for the restore container are
-  not written in one place.
 - The key is held offline by the owner. Nothing in the docs says where the two
   copies are or how to fetch one at night.
 
@@ -494,6 +495,7 @@ the scheduled restore drills in section 3, which are not the owner's unaided run
 | Roll back production | | |
 | Open a production backup with the private key | | |
 | Restore a backup, with the manual decrypt test | | |
+| Put a backup in the place of the live database (`restore-live.md`) | | |
 | Rotate a secret | | |
 | Add a permission key | | |
 | Issue and cancel a warning | | |

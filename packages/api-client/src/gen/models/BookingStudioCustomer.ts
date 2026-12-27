@@ -11,4 +11,8 @@ export type BookingStudioCustomer = {
   name: string;
   email: string | null;
   phone: string | null;
+  /**
+   * @description False when there is no address to write to. If `email` is set, it is an earlier address that is not in use any more: show it, never write to it.
+   */
+  gets_mail: boolean;
 };

@@ -1932,6 +1932,10 @@ describe("another person signed in after the page was opened", () => {
   it("says so when the check was the first to find it", async () => {
     api.capValidateAlert.mockReturnValue(accountChanged());
     show(deskAlert());
-    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(
+      await screen.findByText(
+        "The check was not made: Ben Next is signed in now."
+      )
+    ).toBeVisible();
   });
 });

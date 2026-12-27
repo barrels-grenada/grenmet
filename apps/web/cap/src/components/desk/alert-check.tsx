@@ -84,7 +84,14 @@ export function useAlertCheck(
 
 /** A check that did not run is not a statement about the warning. */
 function notRun(error: DeskError): DeskError {
-  return error.kind === "session" || error.kind === "account"
+  // The check runs by itself after a step that was done: "Not done" would then be
+  // read as that step.
+  if (error.kind === "account")
+    return {
+      ...error,
+      title: error.title.replace("Not done", "The check was not made"),
+    };
+  return error.kind === "session"
     ? error
     : {
         ...error,

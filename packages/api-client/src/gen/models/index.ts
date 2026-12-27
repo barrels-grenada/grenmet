@@ -1483,6 +1483,7 @@ export type { PassReviewReason } from "./PassReviewReason.js";
 export type { PassSearch } from "./PassSearch.js";
 export type { PassStatus } from "./PassStatus.js";
 export { passStatus } from "./PassStatus.js";
+export type { PasswordResetResponse } from "./PasswordResetResponse.js";
 export type { PasswordResetSignIn } from "./PasswordResetSignIn.js";
 export type { PasswordResetSignInResponse } from "./PasswordResetSignInResponse.js";
 export type { PauseChange } from "./PauseChange.js";

@@ -314,7 +314,8 @@ depend on what an app opens, never on one organisation's working hours.
    its other apps. Amends ADR-0017 decision 5 for staff apps. Other devices keep theirs.
    A new sign-in in the same browser ends the one it replaces, with its staff apps. The
    name of the person is on every page with "Not you?".
-8. **A password reset link lasts 1 hour** at most and works once.
+8. **A password reset link lasts 1 hour** at most and works once. It signs nobody in:
+   the person goes on to the normal sign-in, with any second step.
 
 Rejected: a longer time without activity (outside AAL2); a PIN for the unlock (a new
 secret to keep and to forget, where a passkey already opens with the device's own PIN or

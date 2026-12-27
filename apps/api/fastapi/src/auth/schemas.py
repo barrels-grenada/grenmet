@@ -12,7 +12,7 @@ from pydantic import (
     model_validator,
 )
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, Message, UtcDateTime
 from src.utils.phone import normalise_phone
 from src.utils.text import bounded_text, clean_reason
 
@@ -734,6 +734,11 @@ class PasswordResetSignIn(NewPassword):
     totp_code: str | None = Field(default=None, max_length=64)
     client_type: str = Field(default="web", min_length=1, max_length=50)
     app_name: str | None = Field(default=None, max_length=100)
+
+
+class PasswordResetResponse(Message):
+    # For the sign-in form that follows. The link went to this address.
+    email: str
 
 
 class PasswordResetSignInResponse(BaseModel):

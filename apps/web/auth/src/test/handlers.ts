@@ -104,31 +104,13 @@ export const signOutAllFailure = http.post(LOGOUT_ALL, () =>
   HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
 );
 
-export const resetSignInSuccess = http.post(
-  `${BASE}/auth/password/reset/sign-in`,
-  () =>
-    HttpResponse.json({ message: "Password updated", session: SESSION_SUCCESS })
+export const resetSuccess = http.post(`${BASE}/auth/password/reset`, () =>
+  HttpResponse.json({ email: "jane@example.com", message: "Password updated" })
 );
 
-export const resetSignInMfaRequired = http.post(
-  `${BASE}/auth/password/reset/sign-in`,
-  () =>
-    HttpResponse.json(
-      { detail: "Two-factor authentication code required or invalid" },
-      { status: 400 }
-    )
-);
-
-export const resetSignInWithoutSession = http.post(
-  `${BASE}/auth/password/reset/sign-in`,
-  () => HttpResponse.json({ message: "Password updated", session: null })
-);
-
-export const resetSignInBadLink = http.post(
-  `${BASE}/auth/password/reset/sign-in`,
-  () =>
-    HttpResponse.json(
-      { detail: "Link expired or already used. Request a new link." },
-      { status: 400 }
-    )
+export const resetBadLink = http.post(`${BASE}/auth/password/reset`, () =>
+  HttpResponse.json(
+    { detail: "Link expired or already used. Request a new link." },
+    { status: 400 }
+  )
 );

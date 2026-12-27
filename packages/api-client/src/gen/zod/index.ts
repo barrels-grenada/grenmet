@@ -14890,6 +14890,7 @@ export { passReasonSchema } from "./passReasonSchema.js";
 export { passReviewReasonSchema } from "./passReviewReasonSchema.js";
 export { passSearchSchema } from "./passSearchSchema.js";
 export { passStatusSchema } from "./passStatusSchema.js";
+export { passwordResetResponseSchema } from "./passwordResetResponseSchema.js";
 export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";
 export { passwordResetSignInSchema } from "./passwordResetSignInSchema.js";
 export { pauseChangeSchema } from "./pauseChangeSchema.js";

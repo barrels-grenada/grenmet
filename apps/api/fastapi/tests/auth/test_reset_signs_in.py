@@ -12,10 +12,12 @@ import httpx
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import modern_service, service
 from src.auth.config import auth_settings
+from src.auth.models import Session as AuthSession
 from src.auth.models import User
 from src.auth.utils import verify_password
 from tests.factories import make_user
@@ -226,3 +228,25 @@ async def test_the_old_reset_route_still_returns_no_session(
     )
     assert response.status_code == 200
     assert "session" not in response.json()
+
+
+async def test_the_plain_reset_opens_no_session_and_names_the_address(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    await service.create_session(session=db_async, user=user, enforce_approval=False)
+
+    response = await async_client.post(
+        "/api/v1/auth/password/reset",
+        json={"token": await _link(db_async, user), "new_password": NEW_PASSWORD},
+    )
+
+    assert response.status_code == 200
+    assert set(response.json()) == {"message", "email"}
+    assert response.json()["email"] == user.email
+    rows = await db_async.scalars(
+        select(AuthSession)
+        .where(AuthSession.user_id == user.id)
+        .execution_options(populate_existing=True)
+    )
+    assert all(row.revoked_at for row in rows.all())

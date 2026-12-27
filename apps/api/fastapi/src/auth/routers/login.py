@@ -66,6 +66,7 @@ from src.auth.modern_models import AuthChallenge
 from src.auth.modern_schemas import EmailRequest
 from src.auth.schemas import (
     NewPassword,
+    PasswordResetResponse,
     PasswordResetSignIn,
     PasswordResetSignInResponse,
     SessionAccessTokenResponse,
@@ -719,10 +720,10 @@ async def _deliver_reset_email(*, email_to: str, email: str, token: str) -> None
 @limiter.limit("5/minute")
 async def reset_password(
     request: Request, session: SessionDep, body: NewPassword
-) -> Message:
-    """
-    Reset password.
-    """
+) -> PasswordResetResponse:
+    """Reset the password with the emailed link. Every session ends and none opens:
+    the person signs in with the new password, and with a second step where one is set
+    (OWASP, Forgot Password)."""
     _ = request
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await modern_service.peek(session, body.token, "password-reset")
@@ -737,13 +738,14 @@ async def reset_password(
         new_password=body.new_password,
         audit_action=PASSWORD_RESET,
     )
-    return Message(message=SUCCESS_PASSWORD_UPDATED)
+    return PasswordResetResponse(message=SUCCESS_PASSWORD_UPDATED, email=user.email)
 
 
 @router.post(
     "/password/reset/sign-in",
     response_model=PasswordResetSignInResponse,
     summary="Reset the password and sign in",
+    deprecated=True,
     description=(
         "Same link and password rules as /auth/password/reset, then opens a "
         "session so the person is signed in. Every other session ends. An account "

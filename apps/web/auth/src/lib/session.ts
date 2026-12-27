@@ -1,4 +1,4 @@
-export type { PasswordResetSignInResponse } from "@barrelsgd/api-client";
+export type { PasswordResetResponse } from "@barrelsgd/api-client";
 export type {
   MessageResponse,
   SessionAccessTokenResponse,
@@ -8,8 +8,8 @@ export type {
 } from "@barrelsgd/auth";
 export { AuthApiError, isAuthApiError } from "@barrelsgd/auth";
 
-import type { PasswordResetSignInResponse } from "@barrelsgd/api-client";
-import { passwordResetSignInResponseSchema } from "@barrelsgd/api-client";
+import type { PasswordResetResponse } from "@barrelsgd/api-client";
+import { passwordResetResponseSchema } from "@barrelsgd/api-client";
 import type {
   MessageResponse,
   SessionAccessTokenResponse,
@@ -26,7 +26,6 @@ import {
   readSessionCookie as _readSessionCookie,
   refreshSession as _refreshSession,
   requestPasswordRecovery as _requestPasswordRecovery,
-  resetPassword as _resetPassword,
   writeSessionCookie as _writeSessionCookie,
   authApiFetch,
 } from "@barrelsgd/auth/server";
@@ -107,35 +106,20 @@ export function requestPasswordRecovery(
   return _requestPasswordRecovery(getAuthConfig(), email);
 }
 
-/** Reset the password and open a session in one step (#3085). */
-export async function resetPasswordAndSignIn(input: {
+/** Set a new password with the emailed link. It signs nobody in. */
+export async function resetPassword(input: {
   token: string;
   newPassword: string;
-  totpCode?: string;
-  appName?: string | null;
-}): Promise<PasswordResetSignInResponse> {
+}): Promise<PasswordResetResponse> {
   return await authApiFetch(
     getAuthConfig(),
-    "/auth/password/reset/sign-in",
-    passwordResetSignInResponseSchema,
+    "/auth/password/reset",
+    passwordResetResponseSchema,
     {
-      body: {
-        token: input.token,
-        new_password: input.newPassword,
-        totp_code: input.totpCode || null,
-        client_type: "web",
-        app_name: input.appName ?? null,
-      },
+      body: { new_password: input.newPassword, token: input.token },
       method: "POST",
     }
   );
-}
-
-export function resetPassword(input: {
-  token: string;
-  newPassword: string;
-}): Promise<MessageResponse> {
-  return _resetPassword(getAuthConfig(), input);
 }
 
 // ---------------------------------------------------------------------------

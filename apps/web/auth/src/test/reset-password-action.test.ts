@@ -23,18 +23,11 @@ vi.mock("posthog-node", () => ({
 
 import { HttpResponse, http } from "msw";
 import { forgotPasswordAction, resetPasswordAction } from "@/app/actions";
-import {
-  resetSignInBadLink,
-  resetSignInMfaRequired,
-  resetSignInSuccess,
-  resetSignInWithoutSession,
-} from "./handlers";
+import { resetBadLink, resetSuccess } from "./handlers";
 import { server } from "./msw-server";
 
-const NOT_ACCEPTED = /not accepted/iu;
-const START = { error: null, next: null, success: false } as const;
+const START = { error: null };
 const RETURN_COOKIE = "auth_reset_return";
-const ACCOUNT = "00000000-0000-4000-8000-000000000002";
 const SESSION_COOKIE = "auth_session";
 
 function form(fields: Record<string, string>): FormData {
@@ -54,92 +47,39 @@ describe("resetPasswordAction (#3085)", () => {
     mockCookiesGet.mockReset();
   });
 
-  it("signs the person in and sends them home with one password field", async () => {
-    server.use(resetSignInSuccess);
-    await resetPasswordAction(
+  const reset = () =>
+    resetPasswordAction(
       START,
       form({ token: "link", new_password: "a-fresh-unlisted-phrase-7" })
     );
-    expect(cookiesSetWith(SESSION_COOKIE)).toHaveLength(1);
-    expect(mockRedirect).toHaveBeenCalledWith("/");
-  });
 
-  it("sends them back to where they started", async () => {
-    server.use(resetSignInSuccess);
-    mockCookiesGet.mockImplementation((name) =>
-      name === RETURN_COOKIE ? { value: "/continue?app=gaa-admin" } : undefined
-    );
-    await resetPasswordAction(
-      START,
-      form({ token: "link", new_password: "a-fresh-unlisted-phrase-7" })
-    );
-    expect(mockRedirect).toHaveBeenCalledWith(
-      `/continue?app=gaa-admin&account=${ACCOUNT}`
-    );
-    // The remembered address is used once.
-    expect(cookiesSetWith(RETURN_COOKIE).at(-1)?.[1]).toBe("");
-  });
+  it.each([
+    [undefined, null],
+    ["/continue?app=gaa-admin", "/continue?app=gaa-admin"],
+    ["https://evil.example.com/", null],
+  ])(
+    "saves the password, signs nobody in, and leads on from %s",
+    async (kept, returnTo) => {
+      server.use(resetSuccess);
+      mockCookiesGet.mockImplementation((name) =>
+        kept && name === RETURN_COOKIE ? { value: kept } : undefined
+      );
+      expect(await reset()).toEqual({
+        done: { email: "jane@example.com", returnTo },
+        error: null,
+      });
+      expect(cookiesSetWith(SESSION_COOKIE)).toHaveLength(0);
+      expect(mockRedirect).not.toHaveBeenCalled();
+      // The remembered address is used once.
+      if (kept) expect(cookiesSetWith(RETURN_COOKIE).at(-1)?.[1]).toBe("");
+    }
+  );
 
-  it("never follows an off-site address left in the cookie", async () => {
-    server.use(resetSignInSuccess);
-    mockCookiesGet.mockImplementation((name) =>
-      name === RETURN_COOKIE
-        ? { value: "https://evil.example.com/" }
-        : undefined
-    );
-    await resetPasswordAction(
-      START,
-      form({ token: "link", new_password: "a-fresh-unlisted-phrase-7" })
-    );
-    expect(mockRedirect).toHaveBeenCalledWith("/");
-  });
-
-  it("asks for the authenticator code and changes nothing yet", async () => {
-    server.use(resetSignInMfaRequired);
-    const result = await resetPasswordAction(
-      START,
-      form({ token: "link", new_password: "a-fresh-unlisted-phrase-7" })
-    );
-    expect(result).toEqual({ error: null, next: "mfa", success: false });
-    expect(mockRedirect).not.toHaveBeenCalled();
-    expect(cookiesSetWith(SESSION_COOKIE)).toHaveLength(0);
-  });
-
-  it("says when the authenticator code was not accepted", async () => {
-    server.use(resetSignInMfaRequired);
-    const result = await resetPasswordAction(
-      { ...START, next: "mfa" },
-      form({
-        token: "link",
-        new_password: "a-fresh-unlisted-phrase-7",
-        totp_code: "000000",
-      })
-    );
-    expect(result.next).toBe("mfa");
-    expect(result.error).toMatch(NOT_ACCEPTED);
-  });
-
-  it("shows the refusal of a spent link and stays signed out", async () => {
-    server.use(resetSignInBadLink);
-    const result = await resetPasswordAction(
-      START,
-      form({ token: "link", new_password: "a-fresh-unlisted-phrase-7" })
-    );
-    expect(result.error).toBe(
-      "Link expired or already used. Request a new link."
-    );
-    expect(result.next).toBeNull();
-    expect(mockRedirect).not.toHaveBeenCalled();
-  });
-
-  it("reports success without a session for an account that cannot use a password yet", async () => {
-    server.use(resetSignInWithoutSession);
-    const result = await resetPasswordAction(
-      START,
-      form({ token: "link", new_password: "a-fresh-unlisted-phrase-7" })
-    );
-    expect(result).toEqual({ error: null, next: null, success: true });
-    expect(mockRedirect).not.toHaveBeenCalled();
+  it("shows the refusal of a spent link", async () => {
+    server.use(resetBadLink);
+    expect(await reset()).toEqual({
+      error: "Link expired or already used. Request a new link.",
+    });
   });
 
   it("needs only the one password field", async () => {

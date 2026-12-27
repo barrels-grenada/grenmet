@@ -7,10 +7,7 @@ import { reportError } from "@/lib/report-error";
 import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
 import { returnForAccount } from "@/lib/return-for-account";
 import { getRequestedAppName, getSafeReturnTo } from "@/lib/return-to";
-import type {
-  PasswordResetSignInResponse,
-  SessionLoginResponse,
-} from "@/lib/session";
+import type { SessionLoginResponse } from "@/lib/session";
 import {
   clearSessionCookie,
   createSession,
@@ -19,7 +16,7 @@ import {
   logoutSession,
   readSessionCookie,
   requestPasswordRecovery,
-  resetPasswordAndSignIn,
+  resetPassword,
   writeSessionCookie,
 } from "@/lib/session";
 import type { SignedInPerson } from "@/lib/signed-in-person";
@@ -247,68 +244,32 @@ export async function forgotPasswordAction(
   }
 }
 
+/** The person signs in next, with the new password: the link alone opens nothing. */
 export async function resetPasswordAction(
   _previousState: ResetPasswordState,
   formData: FormData
 ): Promise<ResetPasswordState> {
   const token = readString(formData, "token");
   const newPassword = readString(formData, "new_password");
-  const totpCode = readString(formData, "totp_code");
 
   if (!token) {
-    return {
-      error: "Reset token is missing. Request a new link.",
-      next: null,
-      success: false,
-    };
+    return { error: "Reset token is missing. Request a new link." };
   }
 
   if (!newPassword) {
-    return { error: "New password is required.", next: null, success: false };
+    return { error: "New password is required." };
   }
 
-  let response: PasswordResetSignInResponse;
+  let email: string;
   try {
-    response = await resetPasswordAndSignIn({ token, newPassword, totpCode });
+    ({ email } = await resetPassword({ token, newPassword }));
   } catch (error) {
     reportError(error, "auth-reset-password");
-    if (isAuthApiError(error) && error.detail === MFA_REQUIRED_DETAIL) {
-      // The first attempt without a code is the prompt, not a failure. Nothing
-      // has changed yet and the link still works.
-      return {
-        error: totpCode
-          ? "That code was not accepted. Try the current code from your authenticator."
-          : null,
-        next: "mfa",
-        success: false,
-      };
-    }
     return {
       error: isAuthApiError(error)
         ? error.detail
         : "Unable to reach the auth service.",
-      next: null,
-      success: false,
     };
   }
-
-  const session = response.session;
-  if (!session) {
-    // Saved, but this account has to sign in with an emailed code.
-    return { error: null, next: null, success: true };
-  }
-
-  try {
-    await writeSessionCookie(session.session_token, session.session_expires_at);
-  } catch (error) {
-    reportError(error, "auth-session");
-    return {
-      error:
-        "Your password was changed, but we could not sign you in. Sign in with your new password.",
-      next: null,
-      success: false,
-    };
-  }
-
-  redirect(returnForAccount(await takeResetReturn(), session.user.id) ?? "/");
+  return { done: { email, returnTo: await takeResetReturn() }, error: null };
 }

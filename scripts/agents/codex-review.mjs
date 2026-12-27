@@ -276,7 +276,7 @@ export function reviewConfig({
   ].join("\n");
 }
 
-function systemdClientEnv(source = process.env) {
+export function systemdClientEnv(source = process.env) {
   const env = {};
   for (const key of [
     "DBUS_SESSION_BUS_ADDRESS",
@@ -390,7 +390,7 @@ export function probeCapabilityProperties({
   return selection.supported;
 }
 
-function stopReviewUnit(unitName, spawn, cwd) {
+export function stopReviewUnit(unitName, spawn, cwd) {
   try {
     spawn(SYSTEMCTL, ["--user", "stop", unitName], {
       cwd,
@@ -425,6 +425,7 @@ export function buildIsolatedCodexArgs({
   resolverPath = "/etc/resolv.conf",
   platform = process.platform,
   capabilityProperties = CAPABILITY_PROPERTIES,
+  timeoutMs = CODEX_TIMEOUT_MS,
 } = {}) {
   if (platform !== "linux") {
     throw new Error(
@@ -476,7 +477,7 @@ export function buildIsolatedCodexArgs({
     // RestrictRealtime=yes breaks Codex workspace routing under WSL systemd.
     // Keep RT scheduling unavailable through its per-user resource limit.
     "--property=LimitRTPRIO=0",
-    `--property=RuntimeMaxSec=${CODEX_TIMEOUT_MS / 1000}s`,
+    `--property=RuntimeMaxSec=${timeoutMs / 1000}s`,
     "--property=TimeoutStopSec=5s",
     ...capabilityProperties.map((property) => `--property=${property}`),
   ];

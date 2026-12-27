@@ -700,11 +700,11 @@ pull request's file list (never from the artifact), allows only the projects `ba
 `commit`, refuses an artifact with `_worker.js`, `_routes.json`, a `functions` folder,
 `wrangler.*` files or symlinks (`scripts/ci/pages-preview/check-artifact.mjs`), installs a
 pinned wrangler with `npm install --ignore-scripts`, and deploys with `--branch
-pr-<number>`: a branch preview at `https://pr-<number>.<project>.pages.dev`, never
+pr-<number>`: a branch preview at `https://pr-<number>.<subdomain>.pages.dev`, never
 production (the production branch is `main`). Fork and Dependabot pull requests are skipped.
 One comment per pull request carries the address and the result of the UI smoke, which runs
 against the preview (`UI_SMOKE_BASE_URL`). The deploy workflow is on `main`, so previews work. To add an app, add it to `PREVIEW_APPS` in `scripts/ci/pages-preview/plan.mjs`, to the
-allowlist in the deploy workflow and to the build workflow's artifacts, once its Pages
+allowlist and download steps in the deploy workflow and to the build workflow's artifacts, once its Pages
 project name and build variables are checked. Docs, Elections, Babydoll, Shop Keeper and
 Salesbus are listed there as not yet.
 Cleanup: nothing needs to run for previews to work. Pages keeps every preview deployment;

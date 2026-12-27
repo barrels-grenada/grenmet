@@ -17,7 +17,7 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
+import type { ClipboardEvent, DragEvent, FormEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { RegisterReference } from "./eregister-reference";
@@ -37,6 +37,8 @@ function pastWeatherHint(hour: string) {
 }
 
 const COPY_FEEDBACK_MS = 2000;
+/** Pasted or dropped text that an entry box would have cut. */
+const NOT_TAKEN = "not_taken";
 const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
 
 interface Station {
@@ -88,6 +90,7 @@ import {
   cellValue,
   columnKeys,
   FIELD_LABELS,
+  fitsEntry,
   REGISTER_SECTIONS,
   signDigit,
 } from "./eregister-layout";
@@ -377,6 +380,28 @@ export function ERegisterWorkbook({
     );
     onValidationStateChange("idle");
   };
+  const refuseCut = (
+    event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
+    text: string,
+    field = "",
+    taken = true
+  ) => {
+    const box = event.currentTarget;
+    if (taken && fitsEntry(box, text)) return;
+    event.preventDefault();
+    onValidationIssuesChange((current) => [
+      ...current.filter(
+        (issue) => issue.field !== field || issue.code !== NOT_TAKEN
+      ),
+      {
+        code: NOT_TAKEN,
+        field,
+        message:
+          "The pasted text does not fit in this box, so it was not used. Type the value.",
+        severity: "warning",
+      },
+    ]);
+  };
   const renderTable = (section: (typeof REGISTER_SECTIONS)[number]) => (
     <RegisterTable
       context={{ station: stationSettings }}
@@ -421,7 +446,8 @@ export function ERegisterWorkbook({
         else if (upper) maxLength = upper.maxLength ?? 4;
         else if (column.parts) maxLength = column.parts.length;
         else if (column.signed) {
-          maxLength = column.signed.role === "sign" ? 2 : 3;
+          // One digit more than a group has, so that "0284" is refused and not cut to "028".
+          maxLength = column.signed.role === "sign" ? 2 : 4;
         }
         const sign = !upper && column.signed?.role === "sign";
         let width = "w-12";
@@ -431,6 +457,16 @@ export function ERegisterWorkbook({
         let value = cellValue(column, values);
         if (upper) value = values[upper.key] ?? "";
         else if (sign) value = signDigit(column, values);
+        // What a box takes besides its length: iR one digit, a keyed sign with no
+        // other indicator before it.
+        const takes = (text: string) => {
+          if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
+          return (
+            !sign ||
+            text.length < 2 ||
+            text.startsWith(column.signed?.prefix ?? "")
+          );
+        };
         const entry = (
           <Input
             aria-describedby={
@@ -478,19 +514,14 @@ export function ERegisterWorkbook({
                 weatherIndicatorInput.current?.focus();
               }
             }}
-            onPaste={
-              precipIndicator
-                ? (event) => {
-                    if (
-                      !PRECIP_INDICATOR_DIGIT.test(
-                        event.clipboardData.getData("text")
-                      )
-                    ) {
-                      event.preventDefault();
-                    }
-                  }
-                : undefined
-            }
+            onDrop={(event) => {
+              const text = event.dataTransfer.getData("text");
+              refuseCut(event, text, keys[0], takes(text));
+            }}
+            onPaste={(event) => {
+              const text = event.clipboardData.getData("text");
+              refuseCut(event, text, keys[0], takes(text));
+            }}
             placeholder={placeholderFor(column, upper !== undefined, shown)}
             ref={weatherIndicator ? weatherIndicatorInput : undefined}
             value={value}
@@ -606,6 +637,12 @@ export function ERegisterWorkbook({
                       onValueChange(key, event.target.value);
                       changed([key]);
                     }}
+                    onDrop={(event) =>
+                      refuseCut(event, event.dataTransfer.getData("text"), key)
+                    }
+                    onPaste={(event) =>
+                      refuseCut(event, event.clipboardData.getData("text"), key)
+                    }
                     value={values[key] ?? ""}
                   />
                 )}

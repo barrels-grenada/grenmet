@@ -47,6 +47,9 @@ function reference(field: string, code?: string) {
       "https://www.wxdata.metoffice.gov.ag/Training/Guide%20to%20Surface%20Weather%20Observations.pdf#page=82",
       "Caribbean guide · 909",
     ] as const;
+  // iR against the rain group, or ix against the weather group.
+  if (code === "indicator_conflict" && field === "present_wx")
+    return [`${MANUAL}i1`, "WMO table 1860"] as const;
   if (code === "indicator_conflict" || code === "dual_rainfall_unverified")
     return [`${MANUAL}i1`, "WMO 1819 · FM 12 §§12.2.5, 12.4.8"] as const;
   if (code === "missing_station_pressure" || code === "missing_24h_rainfall")

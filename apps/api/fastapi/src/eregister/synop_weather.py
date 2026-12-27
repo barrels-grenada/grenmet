@@ -4,6 +4,8 @@ Split out of ``rules``, which applies them (docs/api/eregister-reference.md).
 Pure: no I/O.
 """
 
+import re
+
 from . import derive, value_limits
 from .code_tables import FOUR_DIGIT_GROUP, THREE_DIGIT_GROUP
 from .synop_checker import (
@@ -28,6 +30,9 @@ from .synop_checker import (
     _to_int,
     _visibility_metres,
 )
+
+# The group 909Rtdc (timing and duration of rain) among other groups.
+_GROUP_909 = re.compile(r"(?<!\S)909[0-9]{2}(?!\S)")
 
 
 def _check_pressure_and_weather(
@@ -224,9 +229,13 @@ def _check_rain_groups(c: _Checker) -> None:
             "The period tR has no RRR amount and will be omitted. Check columns 23 and 24.",
             "warning",
         )
-    if c.raw("precip_amount") == "000" and c.present("s3_group_909"):
+    # 909 has its own cell, and older entries hold it among the special phenomena.
+    timing = "s3_group_909"
+    if not c.present(timing) and _GROUP_909.search(c.raw("s3_special_phenomena")):
+        timing = "s3_special_phenomena"
+    if c.raw("precip_amount") == "000" and c.present(timing):
         c.add(
-            "s3_group_909",
+            timing,
             "timing_with_zero_rain",
             "909 gives precipitation timing but RRR is zero. Check the period "
             "and whether trace (990) was observed.",

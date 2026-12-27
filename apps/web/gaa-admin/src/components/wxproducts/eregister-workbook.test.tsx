@@ -16,12 +16,20 @@ const TRACE_GUIDANCE = /990 means trace/u;
 const WARNING_TEXT = /Q1014 differs/u;
 
 function renderWorkbook(
-  issues: { field: string; message: string; severity?: "error" | "warning" }[],
+  issues: {
+    code?: string;
+    field: string;
+    message: string;
+    severity?: "error" | "warning";
+  }[],
   extra: {
     onSaveStationSettings?: ComponentProps<
       typeof ERegisterWorkbook
     >["onSaveStationSettings"];
     onSubmit?: () => void;
+    onValidationIssuesChange?: ComponentProps<
+      typeof ERegisterWorkbook
+    >["onValidationIssuesChange"];
     onValueChange?: (key: string, value: string) => void;
     expectedMetar?: string | null;
     stationSettings?: StationSettings | null;
@@ -38,7 +46,7 @@ function renderWorkbook(
       onSaveStationSettings={extra.onSaveStationSettings}
       onSubmit={extra.onSubmit ?? vi.fn()}
       onValidate={vi.fn()}
-      onValidationIssuesChange={vi.fn()}
+      onValidationIssuesChange={extra.onValidationIssuesChange ?? vi.fn()}
       onValidationStateChange={vi.fn()}
       onValueChange={extra.onValueChange ?? vi.fn()}
       saveStatus="idle"
@@ -461,4 +469,98 @@ it("leaves room for a wind direction in whole degrees, so that it is refused", (
 it("shows no past weather hint while the hour is incomplete", () => {
   renderWorkbook([], { values: { time_utc: "1" } });
   expect(screen.queryByText(PAST_WEATHER)).toBeNull();
+});
+
+/** Every entry box of the form with a limit: its label and how much it takes. */
+function limitedBoxes() {
+  return screen
+    .getAllByRole<HTMLInputElement>("textbox")
+    .filter((box) => !box.readOnly && box.maxLength > 0)
+    .filter((box) => box.closest("table") ?? box.ariaLabel?.startsWith("Time"));
+}
+
+it("refuses a paste that does not fit in any box, and never cuts it", () => {
+  const onValueChange = vi.fn();
+  const onValidationIssuesChange = vi.fn();
+  renderWorkbook([], { onValidationIssuesChange, onValueChange });
+  const boxes = limitedBoxes();
+  expect(boxes.length).toBeGreaterThan(15);
+  for (const box of boxes) {
+    onValidationIssuesChange.mockClear();
+    const tooLong = "5".repeat(box.maxLength + 1);
+    const taken = fireEvent.paste(box, {
+      clipboardData: { getData: () => tooLong },
+    });
+    expect(taken, box.ariaLabel ?? "").toBe(false);
+    const update = onValidationIssuesChange.mock.calls[0]?.[0];
+    expect(update([]), box.ariaLabel ?? "").toMatchObject([
+      { code: "not_taken", severity: "warning" },
+    ]);
+  }
+  expect(onValueChange).not.toHaveBeenCalled();
+});
+
+it("leaves room for a rain timing group with a digit too many", () => {
+  renderWorkbook([]);
+  const timing = input("Precipitation Timing & Duration (909Rtdc)");
+  expect(timing).toHaveAttribute("maxlength", "8");
+  expect(
+    fireEvent.paste(timing, { clipboardData: { getData: () => "909123" } })
+  ).toBe(true);
+});
+
+it("takes a paste over the text that it replaces", () => {
+  renderWorkbook([], { values: { air_temp: "0271" } });
+  const box = input("Air Temperature (TTT)") as HTMLInputElement;
+  box.setSelectionRange(0, 3);
+  const clipboardData = { getData: () => "284\n" };
+  expect(fireEvent.paste(box, { clipboardData })).toBe(true);
+  box.setSelectionRange(2, 3);
+  expect(fireEvent.paste(box, { clipboardData })).toBe(false);
+});
+
+it("clears a recovered temperature together with its printed sign", () => {
+  const onValueChange = vi.fn();
+  renderWorkbook([], {
+    onValueChange,
+    values: { s3_baro_change_24h: "8012", s3_max_temp: "0295" },
+  });
+  fireEvent.change(input("Maximum Temperature (TxTxTx)"), {
+    target: { value: "" },
+  });
+  expect(onValueChange).toHaveBeenLastCalledWith("s3_max_temp", "");
+  // The sign of group 5 is keyed, and has its own box to clear it.
+  fireEvent.change(input("24-hour Barometric Change (P24P24P24)"), {
+    target: { value: "" },
+  });
+  expect(onValueChange).toHaveBeenLastCalledWith("s3_baro_change_24h", "8 ");
+});
+
+it("names the table of the indicator that conflicts", () => {
+  renderWorkbook([
+    { code: "indicator_conflict", field: "present_wx", message: "ix is 2" },
+  ]);
+  expect(
+    screen.getByRole("link", { name: "WMO table 1860" })
+  ).toBeInTheDocument();
+});
+
+it.each([
+  ["", "00284"],
+  ["0271", "00284"],
+])(
+  "keeps a digit too many in a temperature, so that it is refused (%s)",
+  (held, stored) => {
+    const onValueChange = vi.fn();
+    renderWorkbook([], { onValueChange, values: { air_temp: held } });
+    fireEvent.change(input("Air Temperature (TTT)"), {
+      target: { value: "0284" },
+    });
+    expect(onValueChange).toHaveBeenLastCalledWith("air_temp", stored);
+  }
+);
+
+it("shows every digit of a temperature with one too many", () => {
+  renderWorkbook([], { values: { air_temp: "00284" } });
+  expect(input("Air Temperature (TTT)")).toHaveValue("0284");
 });

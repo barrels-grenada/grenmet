@@ -111,6 +111,11 @@ const signedPair = (
   }),
 ];
 
+/** The sign of a temperature is printed (10, 20); that of group 5 is keyed. */
+function printedSign(column: FieldColumn): boolean {
+  return column.signed !== undefined && column.signed.prefix !== "5";
+}
+
 const layer = (n: number, first: number): RegisterColumn[] => [
   fixed("8", first),
   field(`s3_layer${n}_amount`, "Amt of Layer", "Ns", { no: first + 1 }),
@@ -263,7 +268,8 @@ export const SECTION_3: RegisterGroup = {
         key: "s3_group_909",
         label: "Precipitation Timing & Duration",
         code: "909Rtdc",
-        maxLength: 5,
+        // As long as the register takes: a group with a digit too many is refused.
+        maxLength: 8,
       },
     }),
     field("s3_remarks", "Remarks", "plain language, regional and national", {
@@ -339,15 +345,19 @@ export function columnKeys(column: FieldColumn): readonly string[] {
   return column.parts ? column.parts.keys : [column.key];
 }
 
+const LINE_BREAK = /[\r\n]/gu;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
 
 /**
  * A sign and its digits as one stored value. Until the digits are complete a gap
  * keeps them apart: sign 1 with "05" is "1 05", never "105", which is a
- * temperature without a sign. The register refuses a value with a gap.
+ * temperature without a sign. The register refuses a value with a gap. A digit too
+ * many stays visible and is refused as well: without a sign it goes behind a 0, or its
+ * first digit would be read as the sign.
  */
-function joinSigned(lead: string, digits: string): string {
+function joinSigned(sign: string, digits: string): string {
+  const lead = sign || (digits.length > SIGNED_DIGITS ? "0" : "");
   const gap = lead && digits.length < SIGNED_DIGITS ? SIGN_GAP : "";
   return `${lead}${gap}${digits}`;
 }
@@ -405,5 +415,25 @@ export function cellUpdates(
     // paper, both work, one character at a time too.
     return [[column.key, joinSigned(keyed.slice(-1), digits)]];
   }
+  // A printed sign cannot be cleared by hand, so it goes with its last digit.
+  if (!keyed && printedSign(column)) return [[column.key, ""]];
   return [[column.key, joinSigned(lead, keyed)]];
+}
+
+/**
+ * Whether text put into an entry box at once (pasted or dropped) fits as a whole. A
+ * box with a limit would cut it, and a cut group can be a valid one of another
+ * observation.
+ */
+export function fitsEntry(
+  box: Pick<
+    HTMLInputElement,
+    "maxLength" | "selectionEnd" | "selectionStart" | "value"
+  >,
+  text: string
+): boolean {
+  if (box.maxLength < 0) return true;
+  const replaced = (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
+  const added = text.replaceAll(LINE_BREAK, "").length;
+  return box.value.length - replaced + added <= box.maxLength;
 }

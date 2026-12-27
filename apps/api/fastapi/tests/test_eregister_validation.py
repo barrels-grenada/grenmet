@@ -879,6 +879,15 @@ def test_non_ascii_decimal_digit_is_a_validation_error(char: str) -> None:
             },
             "timing_with_zero_rain",
         ),
+        (
+            {
+                "precip_indicator": "1",
+                "precip_amount": "000",
+                "precip_period": "1",
+                "s3_special_phenomena": "90710 90912",
+            },
+            "timing_with_zero_rain",
+        ),
     ],
 )
 def test_rainfall_review(fields: dict[str, str], code: str) -> None:
@@ -886,6 +895,13 @@ def test_rainfall_review(fields: dict[str, str], code: str) -> None:
         SynopWorkbook.model_validate({**PAPER_ROW, **fields})
     )
     assert any(i.code == code and i.severity == "warning" for i in issues)
+
+
+@pytest.mark.parametrize("field", ["air_temp", "s3_max_temp", "s3_min_temp"])
+def test_a_temperature_with_a_digit_too_many_is_refused(field: str) -> None:
+    """What the form stores for "0284" typed behind the printed sign."""
+    issues, _ = check(**{field: "00284"})
+    assert f"error:{field}" in issues
 
 
 def test_trace_can_have_timing() -> None:

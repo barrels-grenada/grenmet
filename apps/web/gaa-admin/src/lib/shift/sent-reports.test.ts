@@ -13,7 +13,7 @@ const NOTHING: ShiftReportsPage = {
   can_record: true,
   found: [],
   metar_answered: [
-    { first: "2026-12-24T18:46:00Z", last: "2026-12-24T18:46:00Z" },
+    { first: "2026-12-24T00:00:00Z", last: "2026-12-24T18:46:00Z" },
   ],
   sent: [],
   taf_answered: [],
@@ -66,12 +66,21 @@ describe("where a report stands", () => {
     expect(
       metar({
         metar_answered: [
-          { first: "2026-12-24T18:16:00Z", last: "2026-12-24T18:16:00Z" },
+          { first: "2026-12-24T00:00:00Z", last: "2026-12-24T18:16:00Z" },
         ],
       }).state
     ).toBe("unknown");
     expect(metar({ metar_answered: [] }).state).toBe("unknown");
     expect(metar({ metar_answered: [] }, "18:10").state).toBe("not-started");
+  });
+
+  it("says nothing of a METAR that no answer reaches back to", () => {
+    const answered = (first: string) => ({
+      metar_answered: [{ first, last: "2026-12-27T00:00:00Z" }],
+    });
+    // An answer lists a day, so the first one after a silence decides.
+    expect(metar(answered("2026-12-25T17:50:00Z")).state).toBe("late");
+    expect(metar(answered("2026-12-25T18:10:00Z")).state).toBe("unknown");
   });
 
   it("asks to check what was recorded as sent and never arrived", () => {
@@ -81,7 +90,7 @@ describe("where a report stands", () => {
     });
     const early = metar({
       metar_answered: [
-        { first: "2026-12-24T18:26:00Z", last: "2026-12-24T18:26:00Z" },
+        { first: "2026-12-24T00:00:00Z", last: "2026-12-24T18:26:00Z" },
       ],
       sent: [entry({})],
     });
@@ -204,7 +213,11 @@ it("gives a SPECI half an hour to arrive", () => {
       "SPECI",
       at,
       at,
-      { ...NOTHING, metar_answered: [{ first: last, last }], sent },
+      {
+        ...NOTHING,
+        metar_answered: [{ first: "2026-12-24T00:00:00Z", last }],
+        sent,
+      },
       new Date(last)
     ).state;
   expect(state("2026-12-24T18:46:00Z")).toBe("not-started");

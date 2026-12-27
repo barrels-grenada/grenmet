@@ -24,4 +24,11 @@ export const aviationSettingsUpdateSchema = z.object({
   shift_duties: z
     .union([z.array(shiftDutySchema).max(20), z.null().nullable()])
     .optional(),
+  /**
+   * Shift Duties Before
+   * With `shift_duties`: what the writer saw, null for the usual ones. When it is given and somebody changed the list meanwhile, the answer is a 409.
+   */
+  shift_duties_before: z
+    .union([z.array(shiftDutySchema).max(20), z.null().nullable()])
+    .optional(),
 });

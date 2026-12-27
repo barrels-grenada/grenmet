@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
-import { grenadaClock } from "@/lib/shift/clock";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
 import {
   carriedItems,
@@ -25,9 +24,9 @@ import {
 } from "../_components/shift-loaders";
 import { AcceptForm } from "./accept-form";
 import { fillIn } from "./fill-in";
-import type { HandoverFormProps } from "./handover-form";
-import { HandoverForm } from "./handover-form";
-import { HandoverView, when } from "./handover-view";
+import type { HandoverOffer } from "./handover-panel";
+import { HandoverPanel } from "./handover-panel";
+import { HandoverView, heading } from "./handover-view";
 import { RemoveForm } from "./remove-form";
 
 export const dynamic = "force-dynamic";
@@ -51,16 +50,13 @@ interface Search {
 /** More than a century of shifts. */
 const MAX_PAGE = 10_000;
 
-const heading = (title: string, from: string, to: string) =>
-  `${title}, ${when(from)} to ${grenadaClock(new Date(to))}`;
-
 /** What the form starts from: a correction of the newest, or the next shift. */
 async function formOf(
   newest: HandoverPublic | null,
   correcting: boolean,
   shift: ShiftWindow | undefined,
   now: Date
-): Promise<HandoverFormProps | null> {
+): Promise<HandoverOffer | null> {
   if (correcting && newest) {
     return {
       carried: carriedItems(newest, true),
@@ -111,6 +107,7 @@ function NewestPanel({
   newest: HandoverPublic;
 }) {
   const waiting = newest.accepted_at === null;
+  const correctable = canWrite && newest.created_by_me;
   return (
     <Panel
       description={
@@ -121,8 +118,8 @@ function NewestPanel({
       title={heading(newest.shift_title, newest.period_from, newest.period_to)}
     >
       <div className="space-y-4">
-        <HandoverView handover={newest} />
-        {canWrite && newest.created_by_me ? (
+        <HandoverView correctable={correctable} handover={newest} />
+        {correctable ? (
           <Button
             className="min-h-11"
             render={<a href="/handover?correct=1" />}
@@ -188,28 +185,6 @@ function Earlier({
         ))}
       </ul>
     </Panel>
-  );
-}
-
-/**
- * The other shifts that still have no handover, for a writer who means one.
- * Plain links: the browser then asks before it drops what was typed.
- */
-function OtherShifts({ shifts }: { shifts: readonly ShiftWindow[] }) {
-  if (shifts.length === 0) return null;
-  return (
-    <p className="text-muted-foreground mb-4 text-sm">
-      Another shift?{" "}
-      {shifts.map((shift) => (
-        <a
-          className="text-foreground mr-3 underline underline-offset-4"
-          href={`/handover?shift=${encodeURIComponent(shift.start.toISOString())}`}
-          key={shift.start.toISOString()}
-        >
-          {shift.title}, {when(shift.start.toISOString())}
-        </a>
-      ))}
-    </p>
   );
 }
 
@@ -302,20 +277,19 @@ async function handoverPanels(
           message={`No handover can be written now. ${catalogue.ok ? NO_SHIFT_HOURS : catalogue.message}`}
         />
       )}
-      {form ? (
-        <Panel
-          description="For the person who is leaving. Filled in from the saved records; add what the next shift needs to know."
-          title={`${form.correction ? "Correct" : "Hand over"}: ${heading(form.shift.title, form.shift.from, form.shift.to)}`}
-        >
-          {form.correction ? null : (
-            <OtherShifts shifts={open.filter((shift) => shift !== next)} />
-          )}
-          <HandoverForm
-            {...form}
-            key={`${form.shift.from}-${form.correction}`}
-          />
-        </Panel>
-      ) : null}
+      <HandoverPanel
+        offered={
+          form && {
+            form,
+            others: open
+              .filter((shift) => shift !== next)
+              .map(({ start, title }) => ({
+                start: start.toISOString(),
+                title,
+              })),
+          }
+        }
+      />
       {newest || form ? null : (
         <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
       )}

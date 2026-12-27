@@ -17,7 +17,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import and_, func, or_, select, text, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +61,8 @@ MAX_PLACES = 50
 FUTURE_TOLERANCE = timedelta(minutes=5)
 MAX_BACKDATE = timedelta(days=7)
 MAX_SHIFT = timedelta(hours=16)
+#: Two periods of one shift code with more than this in common are the same shift.
+SAME_SHIFT = timedelta(hours=1)
 
 
 async def _one_at_a_time(session: AsyncSession, organisation_id: str) -> None:
@@ -176,7 +178,15 @@ async def create_handover(
     )
     same_shift = select(ShiftHandover.id).where(
         ShiftHandover.organisation_id == organisation_id,
-        ShiftHandover.period_from == start,
+        or_(
+            ShiftHandover.period_from == start,
+            # The roster can move the start of a shift that is handed over already.
+            and_(
+                ShiftHandover.shift_code == payload.shift_code,
+                ShiftHandover.period_from < end - SAME_SHIFT,
+                ShiftHandover.period_to > start + SAME_SHIFT,
+            ),
+        ),
         ShiftHandover.id.not_in(corrected),
     )
     if corrects_id is not None:

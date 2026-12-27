@@ -69,6 +69,8 @@ const ANN = "account-ann";
 
 const SIGN = "Sign and hand over";
 const ACCEPT = "Sign and take over";
+const MAY_CORRECT = /Correct it if it now says/u;
+const TELL_THE_SHIFT = /tell the shift that is on duty/u;
 const HAND_OVER = /^Hand over: Evening shift/u;
 const HAND_OVER_MORNING = /^Hand over: Morning shift/u;
 const EVENING_LINK = /^Evening shift/u;
@@ -263,6 +265,46 @@ it("keeps what was typed when the connection drops", async () => {
   expect(note.value).toBe("Showers");
 });
 
+it("keeps the shift and the text when the page would offer another shift", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([]));
+  const page = () => Page({ searchParams: Promise.resolve({}) });
+  const { rerender } = render(await page());
+  expect(screen.getByRole("heading", { name: HAND_OVER_MORNING })).toBeTruthy();
+  // Nothing typed: it follows the page.
+  vi.setSystemTime(new Date("2026-12-24T23:30:00Z"));
+  rerender(await page());
+  expect(screen.getByRole("heading", { name: HAND_OVER })).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: "Showers" },
+  });
+  vi.setSystemTime(new Date("2026-12-25T07:30:00Z"));
+  rerender(await page());
+  expect(screen.getByRole("heading", { name: HAND_OVER })).toBeTruthy();
+  expect(screen.getByLabelText<HTMLTextAreaElement>(WEATHER).value).toBe(
+    "Showers"
+  );
+  // Also when the page has no shift to offer any more.
+  mocks.catalogue.mockResolvedValue({ data: [], ok: true });
+  rerender(await page());
+  fireEvent.click(screen.getByRole("button", { name: SIGN }));
+  mocks.refill.mockResolvedValue({ lines: [] });
+  await screen.findByText(NOT_READ);
+  fireEvent.click(await screen.findByRole("button", { name: SIGN }));
+  await screen.findByText(OLD_LINES);
+  fireEvent.click(await screen.findByRole("button", { name: SIGN }));
+  await waitFor(() =>
+    expect(mocks.write).toHaveBeenCalledWith(
+      ANN,
+      expect.objectContaining({ shift_code: "E" })
+    )
+  );
+  // Saved: it follows the page again.
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: SIGN })).toBeNull()
+  );
+});
+
 const OTHER = "Somebody else is signed in.";
 const BEN = { email: "ben@example.com", name: "Ben Example" };
 
@@ -427,6 +469,31 @@ it("sends with a correction which removals its texts already had", async () => {
       expect.objectContaining({ previous_removals: 1 })
     )
   );
+});
+
+it("asks a signer to correct removed words only where a correction is offered", async () => {
+  const signed = {
+    ...NEWEST,
+    created_by_me: true,
+    removals: [
+      {
+        places: 1,
+        reason: "requested" as const,
+        removed_at: "2026-12-24T19:00:00Z",
+        removed_by_name: null,
+      },
+    ],
+  };
+  mocks.handovers.mockResolvedValue(pageOf([signed]));
+  await open();
+  expect(screen.getByText(MAY_CORRECT)).toBeTruthy();
+  cleanup();
+
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...NEWEST, id: "avh_2" }, signed])
+  );
+  await open();
+  expect(screen.getByText(TELL_THE_SHIFT)).toBeTruthy();
 });
 
 it("shows older pages without a form, for a removal long afterwards", async () => {

@@ -393,7 +393,9 @@ describe("shiftStatus for SPECIs", () => {
             unreadable: null,
           },
         ],
-        metar_answered: [{ first: seen, last: seen }],
+        metar_answered: seen
+          ? [{ first: "2026-12-24T00:00:00Z", last: seen }]
+          : [],
         sent: [],
         taf_answered: [],
       },
@@ -435,13 +437,13 @@ describe("shiftStatus for TAFs", () => {
 
   it("does not call a TAF late while they are issued elsewhere", () => {
     expect(state(NONE, false)).toBe("elsewhere");
-    expect(state(taf("issued"), false)).toBe("issued");
+    expect(state(taf("issued"), false)).toBe("elsewhere");
   });
 
   it("follows the TAF of the same start once they are issued here", () => {
     expect(state(NONE, true)).toBe("late");
     // A practice draft hides neither a sending nor a late one.
-    expect(state(taf("draft"), false)).toBe("draft");
+    expect(state(taf("draft"), false)).toBe("elsewhere");
     const outside = (found: ShiftReportsPage["found"]): ShiftRecords => ({
       ...taf("draft"),
       reports: {

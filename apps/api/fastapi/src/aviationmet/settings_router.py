@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 
 from src.dependencies import SessionDep
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_permission
 
 from . import service
@@ -55,7 +55,7 @@ async def get_settings(*, session: SessionDep, org: Reader) -> Any:
         "`aviationmet.settings.manage`; the change is in the organisation history."
     ),
     operation_id="aviationmetUpdateSettings",
-    responses=ERRORS,
+    responses={**ERRORS, **CONFLICT},
 )
 async def update_settings(
     *, session: SessionDep, org: SettingsManager, payload: AviationSettingsUpdate

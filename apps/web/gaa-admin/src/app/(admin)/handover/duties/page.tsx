@@ -41,7 +41,7 @@ export default async function ShiftDutiesPage() {
           title="Forecasts"
         >
           {mayChange ? (
-            <DutiesForm duties={duties} hours={hours} usual={saved === null} />
+            <DutiesForm hours={hours} saved={saved} />
           ) : (
             <DutiesTable duties={duties} />
           )}

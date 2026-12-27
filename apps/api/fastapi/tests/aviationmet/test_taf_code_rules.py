@@ -123,6 +123,23 @@ def test_the_desk_refuses_what_its_text_could_not_say(base: dict[str, Any]) -> N
         _text(base)
 
 
+@pytest.mark.parametrize("extra", [{"wind_direction_deg": 80}, {"gust_kt": 20}])
+def test_a_calm_wind_with_a_direction_or_a_gust_is_refused_not_left_out(
+    extra: dict[str, int],
+) -> None:
+    calm = {"wind_direction_deg": None, "wind_speed_kt": 0, **extra}
+    with pytest.raises(ValidationError, match="A calm wind"):
+        _text(calm)
+    with pytest.raises(ValidationError, match="A calm wind"):
+        _text({}, {"indicator": "TEMPO", **_hours(2, 4), **calm})
+
+
+@pytest.mark.parametrize("direction", [None, 0])
+def test_a_calm_wind_is_written_as_zeros(direction: int | None) -> None:
+    text = _text({"wind_direction_deg": direction, "wind_speed_kt": 0})
+    assert " 00000KT " in f" {text} "
+
+
 def test_a_gust_without_a_wind_in_a_change_is_refused_not_left_out() -> None:
     with pytest.raises(ValidationError, match="A gust needs a wind speed"):
         _text({}, {"indicator": "TEMPO", **_hours(2, 4), "gust_kt": 30})
@@ -282,19 +299,19 @@ async def test_switched_off_the_findings_are_advice_as_before(
 
 
 @pytest.mark.parametrize(
-    ("office", "opens", "rule"),
+    ("office", "opens"),
     [
-        (TafIssueTime.UNDECIDED, "16:00", "issue times of the Met Office"),
-        (TafIssueTime.TWO_HOURS, "16:00", "issue times of the Met Office"),
-        (TafIssueTime.ONE_HOUR, "17:00", "issue times of the Met Office"),
+        (TafIssueTime.UNDECIDED, "16:00"),
+        (TafIssueTime.TWO_HOURS, "16:00"),
+        (TafIssueTime.ONE_HOUR, "17:00"),
     ],
 )
 def test_a_routine_taf_is_not_issued_before_its_time(
-    office: TafIssueTime, opens: str, rule: str
+    office: TafIssueTime, opens: str
 ) -> None:
     first = datetime.fromisoformat(f"2026-12-24T{opens}")
     begins = START.replace(tzinfo=None)
-    with pytest.raises(AppValidationError, match=f"from {opens}Z on 24.*{rule}"):
+    with pytest.raises(AppValidationError, match=f"from {opens}Z on 24"):
         taf_schedule.require_issue_time(begins, first - timedelta(minutes=1), office)
     taf_schedule.require_issue_time(begins, first, office)
     # Late is late, and still better than none.
@@ -397,7 +414,7 @@ async def test_too_early_the_issue_is_refused_and_later_it_goes_out(
     assert (await _check(async_client, world, draft["id"])).status_code == 200
     refused = await _issue(async_client, world, draft["id"])
     assert refused.status_code == 422, refused.text
-    assert "issue times of the Met Office" in refused.json()["detail"]
+    assert "issue time set on this desk" in refused.json()["detail"]
     _opens(monkeypatch, timedelta(hours=24))
     issued = await _issue(async_client, world, draft["id"])
     assert issued.status_code == 200, issued.text

@@ -34,7 +34,7 @@ const REPORTS: ShiftReportsPage = {
     seen("SPECI", "2026-12-24T15:23:00Z"),
   ],
   metar_answered: [
-    { first: "2026-12-24T16:46:00Z", last: "2026-12-24T16:46:00Z" },
+    { first: "2026-12-24T00:00:00Z", last: "2026-12-24T16:46:00Z" },
   ],
 };
 
@@ -127,7 +127,7 @@ it("names the METARs that came late or that nobody could check", () => {
       },
     ],
     metar_answered: [
-      { first: "2026-12-24T11:06:00Z", last: "2026-12-24T11:06:00Z" },
+      { first: "2026-12-24T00:00:00Z", last: "2026-12-24T11:06:00Z" },
     ],
     sent: [
       {
@@ -227,8 +227,19 @@ it("offers the shift that ends now, and none before the last one", () => {
   // 05:45: the night shift has 15 minutes left and the morning shift is in.
   const early = "2026-12-24T09:45:00Z";
   expect(keysAt(early, [])[0]).toBe("night");
-  const night = handover({ period_from: "2026-12-24T02:30:00Z" });
+  const night = handover({
+    period_from: "2026-12-24T02:30:00Z",
+    period_to: "2026-12-24T10:00:00Z",
+    shift_code: "N",
+  });
   expect(keysAt(early, [night])).toEqual(["morning"]);
+  // The roster moved the start of the shift after it was handed over.
+  const moved = handover({
+    period_from: "2026-12-24T01:30:00Z",
+    period_to: "2026-12-24T10:00:00Z",
+    shift_code: "N",
+  });
+  expect(keysAt(early, [moved])).toEqual(["morning"]);
   // A corrected handover no longer counts; the correction does.
   expect(keysAt(early, [{ ...night, corrected_by_id: "avh_2" }])).toHaveLength(
     3

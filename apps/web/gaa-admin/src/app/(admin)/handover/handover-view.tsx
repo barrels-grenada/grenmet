@@ -26,6 +26,10 @@ export function when(iso: string): string {
   return `${day} ${grenadaClock(at)}`;
 }
 
+/** A shift with its day and times, as the title of its handover. */
+export const heading = (title: string, from: string, to: string) =>
+  `${title}, ${when(from)} to ${grenadaClock(new Date(to))}`;
+
 /** What the system filled in under one heading, each with its source and time. */
 export function FilledLines({ lines }: { lines: readonly HandoverLine[] }) {
   if (lines.length === 0) return null;
@@ -89,7 +93,13 @@ function Signatures({ handover }: { handover: HandoverPublic }) {
 }
 
 /** What an administrator took out: "[…]" stands in its place. */
-function Removals({ handover }: { handover: HandoverPublic }) {
+function Removals({
+  correctable,
+  handover,
+}: {
+  correctable: boolean;
+  handover: HandoverPublic;
+}) {
   if (handover.removals.length === 0) return null;
   return (
     <ul className="text-muted-foreground space-y-1 text-xs">
@@ -101,12 +111,27 @@ function Removals({ handover }: { handover: HandoverPublic }) {
           {when(removal.removed_at)}. {REASONS[removal.reason]}.
         </li>
       ))}
+      {handover.created_by_me && !handover.corrected_by_id ? (
+        <li className="text-foreground">
+          You signed this before the words were removed. Read it again.{" "}
+          {correctable
+            ? "Correct it if it now says something else."
+            : "If it now says something else, tell the shift that is on duty."}
+        </li>
+      ) : null}
     </ul>
   );
 }
 
 /** One handover as it was signed: faults and actions first, then the headings. */
-export function HandoverView({ handover }: { handover: HandoverPublic }) {
+export function HandoverView({
+  correctable = false,
+  handover,
+}: {
+  /** Whether this page offers its signer to correct it: only the newest one. */
+  correctable?: boolean;
+  handover: HandoverPublic;
+}) {
   return (
     <div className="space-y-4">
       {handover.items.length > 0 ? (
@@ -145,7 +170,7 @@ export function HandoverView({ handover }: { handover: HandoverPublic }) {
         );
       })}
       <Signatures handover={handover} />
-      <Removals handover={handover} />
+      <Removals correctable={correctable} handover={handover} />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 """What left the office: looked up outside, and recorded by hand."""
 
+import asyncio
 import json
+from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -53,6 +55,11 @@ async def world(db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> Worl
         notification_settings, "NOTIFICATIONS_GMS_ORGANISATION_ID", made.org_id
     )
     return made
+
+
+#: What the site always has: reports of others, or of ours that were not sent.
+QUIET_METAR = [{"rawOb": "METAR TGPY 241400Z NIL"}]
+QUIET_TAF = [{"rawTAF": "TAF TGPY 241000Z 2412/2512 CNL"}]
 
 
 def _site(metar: object, taf: object) -> httpx.AsyncClient:
@@ -224,6 +231,9 @@ async def test_the_lookup_keeps_each_report_once(db_async: AsyncSession) -> None
     [
         500,
         302,
+        # Nothing at all: reports go out every hour.
+        204,
+        [],
         b"<html>",
         b'{"error": 1}',
         b"[" * 100_000,
@@ -235,11 +245,28 @@ async def test_no_answer_is_not_an_answer(
     db_async: AsyncSession, answer: object
 ) -> None:
     later = NOW + timedelta(minutes=10)
-    await report_lookup.run(db_async, now=NOW, client=_site([], []))
-    await report_lookup.run(db_async, now=later, client=_site(answer, []))
+    await report_lookup.run(db_async, now=NOW, client=_site(QUIET_METAR, QUIET_TAF))
+    await report_lookup.run(db_async, now=later, client=_site(answer, QUIET_TAF))
     await db_async.commit()
     rows = (await db_async.scalars(select(ReportLookup))).all()
     assert {row.list: row.answered_at for row in rows} == {"metar": NOW, "taf": later}
+
+
+async def test_an_answer_that_never_ends_is_given_up(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Drip(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            while True:
+                yield b" "
+                await asyncio.sleep(0.01)
+
+    monkeypatch.setattr(report_lookup, "TOTAL_SECONDS", 0.05)
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, stream=Drip()))
+    )
+    assert await report_lookup.run(db_async, now=NOW, client=client) == 0
+    assert (await db_async.scalars(select(ReportLookup))).all() == []
 
 
 async def test_a_silence_ends_the_time_that_was_watched(
@@ -248,7 +275,7 @@ async def test_a_silence_ends_the_time_that_was_watched(
     # Two missed runs are none; a longer pause can hide a TAF.
     for minutes in (0, 30, 70, 80):
         now = NOW + timedelta(minutes=minutes)
-        await report_lookup.run(db_async, now=now, client=_site([], []))
+        await report_lookup.run(db_async, now=now, client=_site(QUIET_METAR, QUIET_TAF))
         await db_async.commit()
     rows = await db_async.execute(
         select(ReportLookup.answered_since, ReportLookup.answered_at)

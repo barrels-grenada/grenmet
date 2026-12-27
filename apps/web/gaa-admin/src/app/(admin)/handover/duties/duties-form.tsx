@@ -289,18 +289,17 @@ function DutyFields({
 
 /** For an administrator: change what the shifts owe. Nothing counts until it is saved. */
 export function DutiesForm({
-  duties,
   hours,
-  usual,
+  saved: opened,
 }: {
-  duties: readonly ShiftDuty[];
   /** From the roster; null when it did not give them all. */
   hours: Record<ShiftDuty["shift"], ShiftHours> | null;
-  /** True while nothing was ever changed. */
-  usual: boolean;
+  /** What was saved when the page was read; null: the usual ones. */
+  saved: ShiftDuty[] | null;
 }) {
+  const [before, setBefore] = useState(opened);
   const [rows, setRows] = useState<Row[]>(() =>
-    duties.map((duty, id) => ({ ...duty, id }))
+    (opened ?? USUAL_SETTING).map((duty, id) => ({ ...duty, id }))
   );
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -322,16 +321,17 @@ export function DutiesForm({
   function save(next: ShiftDuty[] | null) {
     setError(null);
     start(async () => {
-      const outcome = await named((account) => saveDuties(account, next)).catch(
-        () => ({
-          error:
-            "The connection dropped. Reload the page and look before you try again.",
-        })
-      );
+      const outcome = await named((account) =>
+        saveDuties(account, next, before)
+      ).catch(() => ({
+        error:
+          "The connection dropped. Reload the page and look before you try again.",
+      }));
       if ("error" in outcome) {
         setError(outcome.error);
         return;
       }
+      setBefore(next);
       // The list keeps its place, so that "Saved." stays to be read.
       if (next === null) {
         setRows(USUAL_SETTING.map((duty, id) => ({ ...duty, id })));
@@ -418,7 +418,7 @@ export function DutiesForm({
         <Button className={TOUCH} disabled={pending || !changed} type="submit">
           Save
         </Button>
-        {usual ? null : (
+        {before === null ? null : (
           <Button
             className={TOUCH}
             disabled={pending}

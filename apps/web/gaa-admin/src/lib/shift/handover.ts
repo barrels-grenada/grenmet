@@ -80,6 +80,8 @@ const HOUR = 3_600_000;
 const MAX_TEXT = 500;
 /** A shift that ended longer ago is handed over no more. */
 const RECENT = 12 * HOUR;
+/** Two periods of a shift with more than this in common are the same one. */
+const SAME_SHIFT = HOUR;
 
 export interface HandoverSources {
   /** Issued here: in force, still to begin, or just ended. */
@@ -308,12 +310,20 @@ export function standing(rows: readonly HandoverPublic[]): HandoverPublic[] {
  * The shifts that still need a handover, the one that ends nearest to now on
  * top: while two overlap, the outgoing one hands over. A shift before the last
  * one handed over stays without: its news would come after what followed it.
+ * A shift whose start the roster moved since is still the one handed over.
  */
 export function shiftsToHandOver(
   shifts: readonly ShiftWindow[],
   rows: readonly HandoverPublic[],
   now: Date
 ): ShiftWindow[] {
+  const handedOver = (shift: ShiftWindow) =>
+    standing(rows).some(
+      (row) =>
+        row.shift_code === shiftCode(shift) &&
+        Date.parse(row.period_from) < shift.end.getTime() - SAME_SHIFT &&
+        Date.parse(row.period_to) > shift.start.getTime() + SAME_SHIFT
+    );
   const last = Math.max(
     ...standing(rows).map((row) => Date.parse(row.period_from))
   );
@@ -321,6 +331,7 @@ export function shiftsToHandOver(
     .filter(
       (shift) =>
         shift.start.getTime() > last &&
+        !handedOver(shift) &&
         now.getTime() - shift.end.getTime() < RECENT
     )
     .sort(

@@ -18,7 +18,7 @@ from src.notifications import gms
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
-from . import rendering, service
+from . import rendering, service, service_taf
 from .models import AviationWarning, Taf, TafMessageType, WarningStatus
 from .schemas import ShiftDuty
 from .schemas_handover import (
@@ -31,7 +31,6 @@ from .schemas_handover import (
     ShiftTimes,
     ShiftWarning,
 )
-from .taf_schedule import TafIssueTime
 
 #: The shift before the one at work began less than two days ago, and the one at work
 #: ends tomorrow at the latest.
@@ -110,7 +109,7 @@ async def shift_records(session: AsyncSession, *, organisation_id: str) -> Shift
             ShiftTimes(code=s.code, start_time=s.start, end_time=s.end) for s in shifts
         ],
         tafs=[ShiftTaf.model_validate(taf, from_attributes=True) for taf in tafs],
-        taf_issue_time=TafIssueTime(settings.taf_issue_time),
+        taf_issue_time=await service_taf.issue_time_in_use(session, organisation_id),
         shift_duties=None
         if settings.shift_duties is None
         else [ShiftDuty.model_validate(duty) for duty in settings.shift_duties],

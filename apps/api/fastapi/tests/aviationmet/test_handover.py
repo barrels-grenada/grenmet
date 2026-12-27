@@ -191,6 +191,11 @@ async def test_a_handover_follows_the_newest_one(
     same_shift = {**body, "previous_id": first["id"]}
     text_ = await _refused(async_client, world, forecaster, same_shift, 409)
     assert "already has a handover" in text_
+    # Nor when the roster moved its start meanwhile; the same shift a day later may.
+    moved = _body(first["id"], 7)
+    text_ = await _refused(async_client, world, forecaster, moved, 409)
+    assert "already has a handover" in text_
+    await _write(async_client, world, forecaster, {**moved, "shift_code": "E"})
 
 
 async def test_a_correction_is_a_new_entry_and_is_accepted_again(

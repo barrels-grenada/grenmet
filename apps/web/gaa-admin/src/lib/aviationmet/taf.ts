@@ -246,6 +246,10 @@ function windErrors(
   if (gust.value !== undefined && speed.value === undefined && !speed.error) {
     errors.speed ??= "A gust needs a wind speed";
   }
+  // Its text would be 00000KT, without either.
+  if (speed.value === 0 && (direction.value || gust.value)) {
+    errors.speed = "A calm wind (0 kt) has no direction and no gust";
+  }
   if (
     !gust.error &&
     gust.value !== undefined &&

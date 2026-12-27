@@ -16,19 +16,22 @@ export type Saved = NotSent | { ok: true };
 const REFUSED: Partial<Record<number, string>> = {
   401: "Sign in again, then save once more.",
   403: "Your account cannot change what the shifts owe.",
+  409: "Not saved. Somebody else changed this list after you opened it. Reload the page and look before you change it.",
   422: "Not saved. Each forecast is owed once a day, outlooks are at least six hours apart, and a season has a first and a last day that exist.",
 };
 
 /**
  * Saves the forecasts the shifts owe; null goes back to the usual ones. `account`
- * opened the page.
+ * opened the page, and `before` is what it showed.
  */
 export async function saveDuties(
   account: string,
-  duties: ShiftDuty[] | null
+  duties: ShiftDuty[] | null,
+  before: ShiftDuty[] | null
 ): Promise<Saved> {
   const parsed = aviationSettingsUpdateSchema.safeParse({
     shift_duties: duties,
+    shift_duties_before: before,
   });
   if (!parsed.success) {
     return { error: "Fill in every time, such as 07:00." };

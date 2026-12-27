@@ -95,10 +95,11 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
             value={words}
           />
           <FieldDescription id={`${id}-hint`}>
-            A name or a phone number, as it is written above. It is also removed
-            from corrections of this handover, and wherever its faults and
-            actions were carried over. Other handovers stay as they are; you see
-            afterwards which of them hold the same words.
+            Only a name or a phone number, as it is written above: without
+            another word, a signed sentence can mean something else. It is also
+            removed from corrections of this handover, and wherever its faults
+            and actions were carried over. Other handovers stay as they are; you
+            see afterwards which of them hold the same words.
           </FieldDescription>
         </Field>
         <Field>

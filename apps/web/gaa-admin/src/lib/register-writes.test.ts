@@ -36,6 +36,9 @@ const files = readdirSync(SOURCE, { encoding: "utf8", recursive: true })
 /** The whole name: `…MutationKey` only holds the address of the call. */
 const CALL = new RegExp(`\\b(?:${writes.join("|")})\\b`, "u");
 
+/** The checked client, or the options of `actions.ts` that hold it. */
+const NAMES_SIGNER = /\bclient: signer\.client,|\.\.\.request,/u;
+
 /** Calls whose options, written there or as `const options`, have no `client`. */
 function callsWithoutClient(text: string): string[] {
   const shared = text.split("const options = {")[1]?.split("};")[0] ?? "";
@@ -119,7 +122,14 @@ it("sends every aviation met write under the account of its page", () => {
         !(
           text.startsWith('"use server"') &&
           text.includes("clientForAccount(") &&
-          !text.includes("signedInClient")
+          !text.includes("signedInClient") &&
+          text.includes("client: signer.client") &&
+          met.every((write) =>
+            text
+              .split(`${write}(`)
+              .slice(1)
+              .every((rest) => NAMES_SIGNER.test(rest.split("});")[0] ?? ""))
+          )
         )
     )
   ).toEqual([]);

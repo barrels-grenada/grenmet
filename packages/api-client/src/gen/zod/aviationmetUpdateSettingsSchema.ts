@@ -49,6 +49,12 @@ export const aviationmetUpdateSettingsStatus403Schema = apiErrorSchema;
 export const aviationmetUpdateSettingsStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetUpdateSettingsStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -63,6 +69,7 @@ export const aviationmetUpdateSettingsErrorSchema = z.union([
   aviationmetUpdateSettingsStatus401Schema,
   aviationmetUpdateSettingsStatus403Schema,
   aviationmetUpdateSettingsStatus404Schema,
+  aviationmetUpdateSettingsStatus409Schema,
   aviationmetUpdateSettingsStatus422Schema,
 ]);
 

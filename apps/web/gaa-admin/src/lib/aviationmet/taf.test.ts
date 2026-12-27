@@ -224,6 +224,27 @@ describe("validateTafForm", () => {
     expect(r.errors.base?.speed).toBe("A gust needs a wind speed");
   });
 
+  it.each([
+    ["080", ""],
+    ["", "20"],
+    ["360", ""],
+  ])(
+    "refuses a calm wind with direction %j and gust %j: the text would leave it out",
+    (direction, gust) => {
+      const base = { ...GOOD.base, direction, gust, speed: "0" };
+      const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW);
+      expect(r.errors.base?.speed).toBe(
+        "A calm wind (0 kt) has no direction and no gust"
+      );
+    }
+  );
+
+  it.each(["", "000"])("takes a calm wind with direction %j", (direction) => {
+    const base = { ...GOOD.base, direction, gust: "", speed: "0" };
+    const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW);
+    expect(r.errors.base).toBeUndefined();
+  });
+
   it("accepts and refuses the weather groups the API does", () => {
     const weatherError = (weather: string) =>
       validateTafForm(

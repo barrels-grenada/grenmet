@@ -344,7 +344,7 @@ function find(
   return findSentTaf(from, due, records.reports, found, now);
 }
 
-/** A TAF of the other system. One in the desk here is practice and hides no answer. */
+/** A TAF of the other system. One in the desk here is practice: said, never counted. */
 function findSentTaf(
   from: Date,
   due: Date,
@@ -352,11 +352,14 @@ function findSentTaf(
   desk: Found | null,
   now: Date
 ): Found {
-  const practice = desk && desk.state !== "not-started" ? desk : null;
-  if (!reports.ok) return practice ?? { state: "elsewhere" };
+  const note =
+    desk && desk.state !== "not-started"
+      ? "Only a practice TAF is on the desk here"
+      : undefined;
+  if (!reports.ok) return { note, state: "elsewhere" };
   const sent = sendingOf("TAF", from, due, reports.data, now);
-  if (sent.state === "unknown") return practice ?? { state: "elsewhere" };
-  if (sent.state === "not-started" && practice) return practice;
+  if (sent.state === "unknown") return { note, state: "elsewhere" };
+  if (sent.state === "not-started") return { note, state: "not-started" };
   return { ...sent, fromReports: true };
 }
 

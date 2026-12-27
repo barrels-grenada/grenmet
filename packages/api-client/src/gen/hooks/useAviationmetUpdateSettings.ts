@@ -40,7 +40,12 @@ export function aviationmetUpdateSettingsMutationOptions<TContext = unknown>(
   return mutationOptions<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext
@@ -67,7 +72,12 @@ export function useAviationmetUpdateSettings<TContext>(
     mutation?: UseMutationOptions<
       AviationSettingsPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       AviationmetUpdateSettingsOptions,
       TContext
@@ -96,7 +106,12 @@ export function useAviationmetUpdateSettings<TContext>(
   ) as UseMutationOptions<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext
@@ -105,7 +120,12 @@ export function useAviationmetUpdateSettings<TContext>(
   return useMutation<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext
@@ -119,7 +139,12 @@ export function useAviationmetUpdateSettings<TContext>(
   ) as UseMutationResult<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext

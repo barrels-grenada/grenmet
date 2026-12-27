@@ -306,6 +306,13 @@ class AviationSettingsUpdate(BaseModel):
     shift_duties: ShiftDuties | None = Field(
         default=None, description="Null goes back to the usual ones."
     )
+    shift_duties_before: ShiftDuties | None = Field(
+        default=None,
+        description=(
+            "With `shift_duties`: what the writer saw, null for the usual ones. When "
+            "it is given and somebody changed the list meanwhile, the answer is a 409."
+        ),
+    )
 
     @model_validator(mode="after")
     def _changes_something(self) -> Self:

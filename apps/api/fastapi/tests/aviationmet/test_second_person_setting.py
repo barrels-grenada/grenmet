@@ -209,6 +209,29 @@ async def test_the_forecasts_a_shift_owes_are_saved_and_go_back_to_the_usual(
     assert (await _duties(async_client, world, None)).json()["shift_duties"] is None
 
 
+async def test_a_list_changed_meanwhile_is_not_written_over(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+
+    async def save(duties: Any, before: Any) -> int:
+        answer = await async_client.put(
+            SETTINGS,
+            headers=world.h(world.owner),
+            json={"shift_duties": duties, "shift_duties_before": before},
+        )
+        return answer.status_code
+
+    assert await save([DUTY], None) == 200
+    assert await save([OUTLOOK], None) == 409
+    assert await save(None, [OUTLOOK]) == 409
+    # Another setting is no change of the list, and a default left out is none either.
+    await _set(async_client, world, True)
+    assert await save([OUTLOOK], [DUTY]) == 200
+    shown = await async_client.get(SETTINGS, headers=world.h(world.checker))
+    assert [duty["kind"] for duty in shown.json()["shift_duties"]] == ["outlook"]
+
+
 @pytest.mark.parametrize(
     "duties",
     [

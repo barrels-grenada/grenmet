@@ -374,8 +374,7 @@ def _weather_fault(match: re.Match[str]) -> str | None:
     if desc == "FZ" and ph not in ("DZ", "RA", "FG", "UP"):
         return "FZ goes with DZ, RA or FG."
     if intensity == "VC" and (
-        precip
-        or ph in ("BR", "HZ", "FU", "DU", "SA", "SQ")
+        (desc != "BL" and (precip or ph in ("BR", "HZ", "FU", "DU", "SA", "SQ")))
         or (ph is None and desc not in ("TS", "SH"))
     ):
         return "VC goes with TS, SH, FG, FC, PO, VA, DS, SS, BLDU, BLSA or BLSN."

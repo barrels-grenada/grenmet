@@ -7,6 +7,7 @@ together.
 
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +33,7 @@ from .schemas import (
     MAX_LEAD,
     PAST_TOLERANCE,
     AviationSettingsUpdate,
+    ShiftDuty,
     WarningCreate,
     WarningUpdate,
     zoned,
@@ -247,6 +249,10 @@ async def get_settings(session: AsyncSession, organisation_id: str) -> AviationS
     )
 
 
+def _duties(duties: list[ShiftDuty] | None) -> list[dict[str, Any]] | None:
+    return None if duties is None else [duty.model_dump() for duty in duties]
+
+
 async def update_settings(
     session: AsyncSession,
     *,
@@ -269,11 +275,11 @@ async def update_settings(
     if changes.taf_issue_time is not None:
         row.taf_issue_time = changes.taf_issue_time.value
     if "shift_duties" in changes.model_fields_set:
-        row.shift_duties = (
-            None
-            if changes.shift_duties is None
-            else [duty.model_dump() for duty in changes.shift_duties]
-        )
+        if "shift_duties_before" in changes.model_fields_set and (
+            _duties(changes.shift_duties_before) != row.shift_duties
+        ):
+            raise WarningConflictError("Somebody changed what the shifts owe meanwhile")
+        row.shift_duties = _duties(changes.shift_duties)
     row.updated_by = actor.id
     row.updated_at = utc_now()
     await session.flush()

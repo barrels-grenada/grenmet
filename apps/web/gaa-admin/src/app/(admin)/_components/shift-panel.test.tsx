@@ -161,7 +161,7 @@ it("shows which reports were sent, and offers to record one", async () => {
           },
         ],
         metar_answered: [
-          { first: "2026-12-24T19:26:00Z", last: "2026-12-24T19:26:00Z" },
+          { first: "2026-12-24T00:00:00Z", last: "2026-12-24T19:26:00Z" },
         ],
         sent: [],
         taf_answered: [

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ownPage } from "@/components/account-changed/own-page";
 import { PageHeader } from "@/components/layout/page-header";
 import { PasskeyStepUpReturn } from "@/components/passkey-step-up-return";
+import { switchedOn } from "@/lib/switched-on";
 import { AlertsPanel } from "./_components/alerts-panel";
 import { ApprovalsPanel } from "./_components/approvals-panel";
 import { DutyPanel } from "./_components/duty-panel";
@@ -22,6 +23,17 @@ export const metadata: Metadata = {
   description: "Grenada Meteorological Service — operations dashboard",
 };
 
+/** Nothing takes the place of the panel while its switch is read, or when it is off. */
+async function ShiftWhenOn() {
+  if (!(await switchedOn(["met-shift-page"])).has("met-shift-page"))
+    return null;
+  return (
+    <Suspense fallback={<PanelSkeleton rows={4} />}>
+      <ShiftPanel />
+    </Suspense>
+  );
+}
+
 export default async function Page() {
   return ownPage(
     <div className="@container/main flex flex-col gap-4 md:gap-6">
@@ -36,8 +48,8 @@ export default async function Page() {
         <NextIssuesPanel />
       </Suspense>
 
-      <Suspense fallback={<PanelSkeleton rows={4} />}>
-        <ShiftPanel />
+      <Suspense fallback={null}>
+        <ShiftWhenOn />
       </Suspense>
 
       <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">

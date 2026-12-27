@@ -46,6 +46,8 @@ async def look_for_reports(_ctx: dict[str, Any]) -> int:
     async with async_session_factory() as session:
         if not await is_enabled(session, MET_SHIFT_PAGE.key):
             return 0
+        # Nothing waits in the database while the site is asked.
+        await session.commit()
         found = await report_lookup.run(session, now=utc_now())
         await session.commit()
         return found

@@ -36,6 +36,8 @@ export interface HandoverFormProps {
   correction: boolean;
   lines: HandoverLine[];
   notes: HandoverNote[];
+  /** True when something is typed, false when it is saved. */
+  onTyped: (typed: boolean) => void;
   previousId: string | null;
   /** How many removals the handover to correct had when it was read. */
   previousRemovals: number;
@@ -91,6 +93,7 @@ export function HandoverForm({
   correction,
   lines: filled,
   notes: written,
+  onTyped,
   previousId,
   previousRemovals,
   readAt: filledAt,
@@ -118,7 +121,7 @@ export function HandoverForm({
   );
   const [items, setItems] = useState<NewItem[]>([]);
   const [nextId, setNextId] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setTyped] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const named = useNamedAction();
@@ -131,6 +134,11 @@ export function HandoverForm({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  function setDirty(typed: boolean) {
+    setTyped(typed);
+    onTyped(typed);
+  }
 
   function answer(key: string, change: Partial<CarriedAnswer>) {
     setDirty(true);
@@ -370,7 +378,8 @@ export function HandoverForm({
         <p className="text-muted-foreground text-sm">
           The system filled in the lines with a source. Look through them before
           you sign. A signed handover cannot be edited; you can correct it with
-          a new one.
+          a new one, and the first one stays readable. Everybody who can open
+          this page reads both.
         </p>
         {error ? <FieldError>{error}</FieldError> : null}
         <Button className="min-h-11" disabled={pending} type="submit">

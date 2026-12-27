@@ -32,11 +32,6 @@ _LEADS = {
     TafIssueTime.TWO_HOURS: (2 * _HOUR, 2 * _HOUR),
     TafIssueTime.ONE_HOUR: (_HOUR, _HOUR),
 }
-_RULES = {
-    TafIssueTime.UNDECIDED: "issue times of the Met Office",
-    TafIssueTime.TWO_HOURS: "issue times of the Met Office",
-    TafIssueTime.ONE_HOUR: "issue times of the Met Office",
-}
 
 
 def require_routine_validity(valid_from: datetime, valid_to: datetime) -> None:
@@ -71,7 +66,7 @@ def require_issue_time(
     if now < opens:
         raise AppValidationError(
             f"This TAF can be issued from {opens:%H:%MZ} on {opens:%d}, not earlier: "
-            f"its validity begins at {valid_from:%H:%MZ} ({_RULES[issue_time]})."
+            f"its validity begins at {valid_from:%H:%MZ} (issue time set on this desk)."
         )
 
 

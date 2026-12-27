@@ -9,6 +9,7 @@ What a report is comes from its own text, not from the fields beside it. Nothing
 sends a report, and an answer that cannot be read changes nothing.
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -34,6 +35,8 @@ AERODROME = "TGPY"
 BASE_URL = "https://aviationweather.gov/api/data"
 USER_AGENT = "barrels-grenada-verification"
 TIMEOUT_SECONDS = 10.0
+#: For a whole answer: the one above starts again with every part of it.
+TOTAL_SECONDS = 20.0
 MAX_BYTES = 1_000_000
 #: Reports of a full day, so that a pause of the job leaves no gap.
 HOURS = 24
@@ -87,9 +90,10 @@ async def _fetch(client: httpx.AsyncClient, which: List) -> list[Any]:
         params["hours"] = HOURS
     body = bytearray()
     try:
-        async with client.stream("GET", f"{BASE_URL}/{which}", params=params) as answer:
-            if answer.status_code == 204:
-                return []
+        async with (
+            asyncio.timeout(TOTAL_SECONDS),
+            client.stream("GET", f"{BASE_URL}/{which}", params=params) as answer,
+        ):
             if answer.status_code != 200:
                 raise LookupFailedError(f"HTTP {answer.status_code}")
             async for chunk in answer.aiter_bytes():
@@ -97,10 +101,13 @@ async def _fetch(client: httpx.AsyncClient, which: List) -> list[Any]:
                 if len(body) > MAX_BYTES:
                     raise LookupFailedError("too large")
         found = json.loads(body)
-    except (httpx.HTTPError, ValueError, RecursionError) as exc:
+    except (httpx.HTTPError, TimeoutError, ValueError, RecursionError) as exc:
         raise LookupFailedError(type(exc).__name__) from exc
     if not isinstance(found, list):
         raise LookupFailedError("not a list")
+    if not found:
+        # Reports go out every hour, so nothing at all is a fault of the site.
+        raise LookupFailedError("empty")
     return found
 
 
@@ -189,13 +196,9 @@ def _read_all(which: List, items: list[Any], now: datetime) -> list[Found]:
     taken for one, it would call every report late."""
     found = [report for item in items if (report := read(which, item, now))]
     field = _TEXT_FIELD[which]
-    if (
-        items
-        and not found
-        and not any(
-            isinstance(item, dict) and _NOTHING_SENT.search(str(item.get(field)))
-            for item in items
-        )
+    if not found and not any(
+        isinstance(item, dict) and _NOTHING_SENT.search(str(item.get(field)))
+        for item in items
     ):
         raise LookupFailedError("nothing readable")
     return found

@@ -135385,6 +135385,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -150672,6 +150682,22 @@
             ],
             "title": "Shift Duties",
             "description": "Null goes back to the usual ones."
+          },
+          "shift_duties_before": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShiftDuty"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Duties Before",
+            "description": "With `shift_duties`: what the writer saw, null for the usual ones. When it is given and somebody changed the list meanwhile, the answer is a 409."
           }
         },
         "type": "object",

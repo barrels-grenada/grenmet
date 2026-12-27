@@ -171,6 +171,16 @@ async def code_rules_on(session: AsyncSession) -> bool:
     return await is_enabled(session, MET_TAF_CODE_RULES.key)
 
 
+async def issue_time_in_use(
+    session: AsyncSession, organisation_id: str
+) -> TafIssueTime:
+    """The setting counts once the rules are on; until then a TAF goes out at two hours.
+    One answer for the TAF desk and for the shift, which would else call another TAF late."""
+    if not await code_rules_on(session):
+        return TafIssueTime.TWO_HOURS
+    return await taf_issue_time(session, organisation_id)
+
+
 def errors_of(findings: list[AviationIssue] | None) -> list[AviationIssue]:
     """What a computer that receives the TAF cannot read, or reads as something else."""
     return [issue for issue in findings or [] if issue.severity == "error"]

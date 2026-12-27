@@ -31,7 +31,6 @@ from .schemas_taf import (
     TafUpdate,
 )
 from .signers import names_of_signers
-from .taf_schedule import TafIssueTime
 
 router = APIRouter()
 
@@ -159,11 +158,7 @@ async def list_tafs(
     responses=READ_ERRORS,
 )
 async def next_taf_window(*, session: SessionDep, org: Reader) -> Any:
-    issue_time = (
-        await service.taf_issue_time(session, org.organisation_id)
-        if await service_taf.code_rules_on(session)
-        else TafIssueTime.TWO_HOURS
-    )
+    issue_time = await service_taf.issue_time_in_use(session, org.organisation_id)
     return TafNextWindow.model_validate(taf_schedule.next_window(utc_now(), issue_time))
 
 

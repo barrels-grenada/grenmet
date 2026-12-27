@@ -46,7 +46,8 @@ export function AcceptForm({ handoverId }: { handoverId: string }) {
         />
         <FieldDescription>
           Talk it through with the outgoing person first. Write roles, not
-          names. You sign with your own account.
+          names. You sign with your own account, and everybody who can open this
+          page reads what you write.
         </FieldDescription>
       </Field>
       {error ? <FieldError>{error}</FieldError> : null}

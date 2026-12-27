@@ -32,8 +32,7 @@ const DUTY = {
   shift: "morning" as const,
   time: "07:00",
 };
-const form = (usual = true) =>
-  render(<DutiesForm duties={[DUTY]} hours={TEST_HOURS} usual={usual} />);
+const form = () => render(<DutiesForm hours={TEST_HOURS} saved={[DUTY]} />);
 const time = (value: string) =>
   fireEvent.change(screen.getByLabelText("Due at"), { target: { value } });
 const press = (name: string) =>
@@ -52,9 +51,18 @@ it("saves the changed list, without what is only of the page", async () => {
   time("08:00");
   press("Save");
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
-  expect(mocks.save).toHaveBeenCalledWith("account-ann", [
-    { ...DUTY, time: "08:00" },
-  ]);
+  const saved = [{ ...DUTY, time: "08:00" }];
+  expect(mocks.save).toHaveBeenCalledWith("account-ann", saved, [DUTY]);
+  // The next change starts from what was saved now.
+  time("09:00");
+  press("Save");
+  await waitFor(() =>
+    expect(mocks.save).toHaveBeenLastCalledWith(
+      "account-ann",
+      [{ ...DUTY, time: "09:00" }],
+      saved
+    )
+  );
 });
 
 it("does not save a time outside the shift, which would count for the next day", () => {
@@ -66,7 +74,7 @@ it("does not save a time outside the shift, which would count for the next day",
 });
 
 it("says that nothing checks the times while the roster has no shift hours", async () => {
-  render(<DutiesForm duties={[DUTY]} hours={null} usual />);
+  render(<DutiesForm hours={null} saved={[DUTY]} />);
   expect(screen.getByText(UNCHECKED)).toBeTruthy();
   time("15:00");
   press("Save");
@@ -88,14 +96,14 @@ it("adds and removes a forecast, and says when it was not saved", async () => {
 });
 
 it("goes back to the usual list only when it was changed", async () => {
-  form();
+  render(<DutiesForm hours={TEST_HOURS} saved={null} />);
   expect(
     screen.queryByRole("button", { name: "Go back to the usual list" })
   ).toBeNull();
   cleanup();
-  form(false);
+  form();
   press("Go back to the usual list");
-  expect(mocks.save).toHaveBeenCalledWith("account-ann", null);
+  expect(mocks.save).toHaveBeenCalledWith("account-ann", null, [DUTY]);
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
   expect(screen.getAllByLabelText("Due at")).toHaveLength(8);
 });
@@ -162,7 +170,7 @@ it.each([
 ])(
   "says at the row itself what is wrong with %s, and saves nothing",
   (_, duties, text) => {
-    render(<DutiesForm duties={duties} hours={TEST_HOURS} usual={false} />);
+    render(<DutiesForm hours={TEST_HOURS} saved={duties} />);
     fireEvent.change(
       screen.getAllByLabelText("Late after (minutes)")[0] as HTMLElement,
       {
@@ -182,7 +190,8 @@ it.each([
 it("takes outlooks six hours apart and 29 February", async () => {
   render(
     <DutiesForm
-      duties={[
+      hours={TEST_HOURS}
+      saved={[
         { ...DUTY, kind: "outlook", time: "07:00" },
         {
           ...DUTY,
@@ -192,8 +201,6 @@ it("takes outlooks six hours apart and 29 February", async () => {
           time: "13:00",
         },
       ]}
-      hours={TEST_HOURS}
-      usual={false}
     />
   );
   fireEvent.change(

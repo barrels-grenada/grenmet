@@ -1,0 +1,130 @@
+import { SessionUserProvider } from "@barrelsgd/auth";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { renderWithGmsCatalogue } from "@/test/with-gms-catalogue";
+import { ProductDesk } from "./product-desk";
+
+const REASON = /Reason for choosing/u;
+const NOT_RAISED = /another person is signed in now/u;
+const TYPED = "The river gauge at Balthazar rises fast.";
+const REFUSED = "You may not see these products.";
+
+const ANN = {
+  id: "u-1",
+  email: "ann@example.test",
+  full_name: "Ann",
+  is_active: true,
+  is_superuser: false,
+};
+
+const actions = vi.hoisted(() => ({
+  loadProductsAction: vi.fn(),
+  loadProductHistoryAction: vi.fn(),
+  previewProductAction: vi.fn(),
+  saveProductAction: vi.fn(),
+  previewProductPdfAction: vi.fn(),
+  downloadProductPdfAction: vi.fn(),
+}));
+vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
+vi.mock("./eregister-access", () => ({ useEregisterCan: () => () => true }));
+vi.mock("./raise-access", () => ({ useCanRaiseToWarning: () => true }));
+vi.mock("./warning-raised-note", () => ({ WarningRaisedNote: () => null }));
+vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));
+vi.mock("./use-ibf-suggestion", () => ({
+  useIbfSuggestion: () => ({ status: "failed" }),
+}));
+vi.mock("@/navigation/cap-desk-navigation", () => ({
+  useCapDeskUrl: () => null,
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+const escalate = vi.hoisted(() => vi.fn());
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  capCreateEscalation: () => ({ unwrap: escalate }),
+}));
+
+const later = () => {
+  let answer: (value?: unknown) => void = () => undefined;
+  const promise = new Promise((resolve) => {
+    answer = resolve;
+  });
+  return { answer, promise };
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  URL.createObjectURL = vi.fn(() => "blob:preview");
+  URL.revokeObjectURL = vi.fn();
+  actions.previewProductPdfAction.mockResolvedValue({
+    ok: true,
+    blob: new Blob(["%PDF"]),
+  });
+  actions.saveProductAction.mockImplementation(async (input) => ({
+    ok: true,
+    product: {
+      id: input.id,
+      kind: input.kind,
+      values: { ...input.values, synopsis: "Saved alert" },
+      revision: input.expectedRevision + 1,
+      publishedRevision: null,
+      updatedAt: "2026-10-07T12:00:00Z",
+    },
+  }));
+});
+
+it.each(["the list", "the warning"])(
+  "a refused warning keeps its question open when %s is answered first",
+  async (first) => {
+    const list = later();
+    const warning = later();
+    actions.loadProductsAction
+      .mockResolvedValueOnce({ ok: true, products: [] })
+      .mockImplementationOnce(async () => {
+        await list.promise;
+        return { ok: false, refused: true, error: REFUSED };
+      });
+    escalate.mockImplementationOnce(async () => {
+      await warning.promise;
+      throw Object.assign(new Error("refused"), { status: 412 });
+    });
+    renderWithGmsCatalogue(
+      <SessionUserProvider user={ANN}>
+        <ProductDesk description="Test." kinds={["marine"]} title="Bulletins" />
+      </SessionUserProvider>
+    );
+    const raise = await screen.findByRole("button", {
+      name: "Raise to warning",
+    });
+    await waitFor(() => expect(raise).toBeEnabled());
+    fireEvent.click(raise);
+    fireEvent.click(await screen.findByLabelText("orange"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: TYPED },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Raise to warning" }));
+    await waitFor(() => expect(escalate).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(actions.loadProductsAction).toHaveBeenCalledTimes(2)
+    );
+    const order = first === "the list" ? [list, warning] : [warning, list];
+    for (const { answer } of order) {
+      await act(async () => answer());
+    }
+
+    expect(await screen.findByText(NOT_RAISED)).toBeInTheDocument();
+    expect(screen.getByText(REFUSED)).toBeInTheDocument();
+    expect(screen.getByLabelText(REASON)).toHaveValue(TYPED);
+    expect(screen.getByLabelText("orange")).toBeChecked();
+
+    // Closed, the saved alert leaves the screen as after any refusal.
+    expect(screen.getByDisplayValue("Saved alert")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByDisplayValue("Saved alert")).not.toBeInTheDocument()
+    );
+    expect(screen.queryByLabelText(REASON)).not.toBeInTheDocument();
+  }
+);

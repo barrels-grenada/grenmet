@@ -1,4 +1,7 @@
-import { eregisterValidateSynopObservationMutationKey } from "@barrelsgd/api-client";
+import {
+  capCreateEscalationMutationKey,
+  eregisterValidateSynopObservationMutationKey,
+} from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import type { AccountChangedBody } from "./page-account";
@@ -22,11 +25,11 @@ export function isWriteMethod(method: string): boolean {
   return !SAFE_METHODS.has(method.toUpperCase());
 }
 
+/** Where a forecaster asks for a warning from an alert. */
+const [{ url: ESCALATIONS_PATH }] = capCreateEscalationMutationKey();
+
 /** API paths whose writes put the account's name on a record. */
-const NAMED_WRITE_PATHS = [
-  "/api/v1/eregister/",
-  "/api/v1/cap/escalations",
-] as const;
+const NAMED_WRITE_PATHS = ["/api/v1/eregister/", ESCALATIONS_PATH] as const;
 
 /** What a page that does not name its account is told to do. */
 export const PAGE_OUT_OF_DATE =

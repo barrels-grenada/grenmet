@@ -46,7 +46,7 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { format, isValid, parseISO } from "date-fns";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   loadProductHistoryAction,
   loadProductsAction,
@@ -344,6 +344,7 @@ function ProductEditor({
   existingSystems,
   issuedProducts,
   lastIssued,
+  onRaising,
   refusals,
 }: {
   /** The newest products, for proposing the next bulletin number; null until loaded. */
@@ -359,6 +360,8 @@ function ProductEditor({
   onSaved: (product: StoredProduct) => void;
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
+  /** Whether the question about raising a warning is open, with what is typed in it. */
+  onRaising: (open: boolean) => void;
   disabled: boolean;
   /** How often the desk was refused its products since it was opened. */
   refusals: number;
@@ -830,6 +833,10 @@ function ProductEditor({
           : "The alert was saved, but the warning draft could not be created. Check your CAP permissions and try again.",
       };
     }
+  }
+  function askToRaise(open: boolean) {
+    setRaiseOpen(open);
+    onRaising(open);
   }
   function submit(
     values: ProductValues,
@@ -1517,7 +1524,7 @@ function ProductEditor({
                           <>
                             <Button
                               disabled={!can("wxproducts.products.draft")}
-                              onClick={() => setRaiseOpen(true)}
+                              onClick={() => askToRaise(true)}
                               type="button"
                               variant="outline"
                             >
@@ -1528,7 +1535,7 @@ function ProductEditor({
                                 impact={values.impact}
                                 kind={kind}
                                 likelihood={values.likelihood}
-                                onOpenChange={setRaiseOpen}
+                                onOpenChange={askToRaise}
                                 onRaise={(level, overrideReason) =>
                                   raiseToWarning(values, level, overrideReason)
                                 }
@@ -1739,6 +1746,11 @@ export function ProductDesk({
   useEffect(() => {
     unsaved.current = dirty;
   }, [dirty]);
+  // The question about raising a warning saves the alert first. A refusal of the
+  // products that arrives while it is open waits until it is closed: the colour and
+  // the reason typed in it are in no record.
+  const raising = useRef(false);
+  const clearWhenRaised = useRef(false);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1747,6 +1759,17 @@ export function ProductDesk({
   const [archivePage, setArchivePage] = useState(0);
   const deskKinds = kinds.includes(kind) ? kinds : [...kinds, kind];
   const hasAlertTabs = deskKinds.some((value) => !isForecastKind(value));
+  const clearEditor = useCallback(() => {
+    if (unsaved.current) return;
+    setSelected(null);
+    setEditorKey((key) => key + 1);
+  }, []);
+  function onRaising(open: boolean) {
+    raising.current = open;
+    if (open || !clearWhenRaised.current) return;
+    clearWhenRaised.current = false;
+    clearEditor();
+  }
   useEffect(() => {
     if (reload < 0) return;
     let active = true;
@@ -1756,6 +1779,7 @@ export function ProductDesk({
       .then((result) => {
         if (!active) return;
         if (result.ok) {
+          clearWhenRaised.current = false;
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
         } else if (result.refused) {
@@ -1765,10 +1789,8 @@ export function ProductDesk({
           setProducts([]);
           setNewest(null);
           setRefusals((count) => count + 1);
-          if (!unsaved.current) {
-            setSelected(null);
-            setEditorKey((key) => key + 1);
-          }
+          if (raising.current) clearWhenRaised.current = true;
+          else clearEditor();
           setLoadError(result.error);
         } else {
           // Any other failure keeps what was read, with the warning.
@@ -1785,7 +1807,7 @@ export function ProductDesk({
     return () => {
       active = false;
     };
-  }, [archivePage, reload]);
+  }, [archivePage, clearEditor, reload]);
   function leave(action: () => void) {
     if (saving) return;
     if (dirty) setDiscard(() => action);
@@ -1888,6 +1910,7 @@ export function ProductDesk({
         lastIssued={lastIssuedForecast(newest ?? [], kind)}
         onBusy={setSaving}
         onDirty={setDirty}
+        onRaising={onRaising}
         onSaved={() => {
           // Out of date until the reload answers, and unknown if it fails.
           setNewest(null);

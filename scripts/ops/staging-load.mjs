@@ -76,6 +76,9 @@ export function plan() {
   ].join("\n");
 }
 
+/** A page with status 200 that says it can't read the warnings, or lacks a part. */
+const FALLBACK = /Alerts unavailable|<template data-dgst="(?!BAILOUT)/u;
+
 async function timed(url, { fetcher, headers = {}, signal }) {
   const started = performance.now();
   try {
@@ -87,11 +90,12 @@ async function timed(url, { fetcher, headers = {}, signal }) {
         [AbortSignal.timeout(LIMITS.requestMs), signal].filter(Boolean)
       ),
     });
-    await response.arrayBuffer();
+    const fallback = FALLBACK.test(await response.text());
+    const page = response.status === 200;
     return {
       ms: Math.round(performance.now() - started),
-      ok: response.status === 200,
-      status: response.status,
+      ok: page && !fallback,
+      status: page && fallback ? "200 without its content" : response.status,
     };
   } catch (error) {
     return {

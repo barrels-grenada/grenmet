@@ -107,6 +107,27 @@ describe("KeepCurrent", () => {
     }
   );
 
+  it("reads the page at the answer of a slow check, not at the one after it", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    let asked = 0;
+    vi.stubGlobal("fetch", async () => {
+      asked += 1;
+      if (asked > 1) await new Promise((resolve) => setTimeout(resolve, 5000));
+      return Response.json({ version: warningVersion(shown("a")) });
+    });
+    render(
+      <>
+        <KeepCurrent alerts={shown("a")} readAt={Date.now()} />
+        <ReadOften />
+      </>
+    );
+    // Asked after 24 s, before the reading is due, and answered after 29 s.
+    await pass(28_999);
+    expect(refresh).not.toHaveBeenCalled();
+    await pass(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("says at once that the warnings can't be read when the site says so", async () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({ version: null }, { status: 503 })

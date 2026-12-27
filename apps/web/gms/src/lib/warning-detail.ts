@@ -223,10 +223,11 @@ export function toWarningDetail(
 /**
  * What the page of a warning says after each of its parts has ended. An open page that
  * gets no answer goes on with these (`AsPartsEnd`), so it shows no part that is over.
+ * `now` is the time that the page's own text was made for.
  */
 export function detailsAfterEachEnd(
   alert: CapAlertPublicView,
-  now = new Date()
+  now: Date
 ): { detail: WarningDetail; from: number }[] {
   if (alert.lifecycle_state !== "PUBLISHED") return [];
   const ends = (alert.info ?? [])

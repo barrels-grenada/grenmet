@@ -46,7 +46,7 @@ If Redis fails in that moment, the copies live on for the 5 seconds that they ha
 | Where | The API does not answer | The whole server, or the reader's connection, does not answer | Before |
 | --- | --- | --- | --- |
 | Weather site, a page that is opened | "can't be retrieved", never an old warning | no page | the same |
-| Weather site, an open page | the same words within 30 s on the pages that show warnings, 15 s in the masthead of any other | it keeps what it shows. After 30 seconds without an answer it says that it stopped updating, since when, and whether a warning on it has started or ended since. A warning whose own end has passed is marked as ended | API: the same within 30 s. Server: the browser's error page within 30 s |
+| Weather site, an open page | the same words within 30 s on the pages that show warnings, 15 s in the masthead of any other | it keeps what it shows. After 30 seconds without an answer it says that it stopped updating, since when, and whether a warning on it has started or ended since. A warning whose own end has passed is marked as ended. Once a planned one was due to start, the page no longer says "later" or "not yet" | API: the same within 30 s. Server: the browser's error page within 30 s |
 | Alert site, a page that is opened | the last good answer, six hours old at most, marked as not live and with its time; parts that are over are left out. It can hold a cancelled warning or lack a newer one | no page | the same |
 | Alert site, an open page | after 5 minutes it says that it may be out of date | the same | the same |
 | All feeds | an error, no old copy | an error, no old copy | the same: the outage copy that was meant never worked (below) |
@@ -83,8 +83,9 @@ Each time counts from the start of the read, and ends at a fixed moment. 5 + 8 s
 longest for a feed, with two left for the way. Tests fail when a sum passes 15. The first two rows are in
 `apps/api/fastapi`.
 
-**What this saves in a storm:** the API builds each list of warnings once in five seconds,
-however many people read, and the forecast, readings and homepage content are read once in
+**What this saves in a storm:** the API keeps each list of warnings for five seconds, so
+most readers get a kept one. Readers who come at the moment that none is kept each have it
+built, until the first is ready. The forecast, readings and homepage content are read once in
 eight seconds for all visitors. It does not save page views: an open weather page is drawn
 again every half minute, as before.
 
@@ -203,7 +204,9 @@ the browser's error page. The page then keeps its last warnings, on three condit
    (`apps/web/gms/src/components/in-force.tsx`): its card says "Ended", and the page of one
    warning goes on with the parts that are left. When none is left, the status says "Alerts
    unavailable", never "No active alerts". The page counts by the site's clock, because a
-   phone's own can be wrong. Not covered: Green alerts and bulletins, which show their times.
+   phone's own can be wrong. After the start of a planned warning nothing says "later" or
+   "not yet": the status is "Alerts unavailable", unless a warning at least as severe is in
+   effect. Not covered: Green alerts and bulletins, which show their times.
 
 ## Static last-known-good snapshot (no origin needed)
 

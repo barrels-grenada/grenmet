@@ -8,6 +8,7 @@ import {
   knownInForce,
   latestPassed,
   onStoppedClock,
+  startsOf,
   withoutEnded,
 } from "@/lib/stopped-clock";
 
@@ -27,7 +28,10 @@ export const usePassed = (times: readonly number[]) =>
 
 /** The warnings as a status in words may name them; see `knownInForce`. */
 export function useInForce(alerts: AlertsResult): AlertsResult {
-  return knownInForce(alerts, usePassed(endsOf(alerts)));
+  return knownInForce(
+    alerts,
+    usePassed([...endsOf(alerts), ...startsOf(alerts)])
+  );
 }
 
 /** The warnings without those that are over. An empty answer is no all-clear. */
@@ -35,17 +39,34 @@ export function useWithoutEnded(alerts: AlertsResult): AlertsResult {
   return withoutEnded(alerts, usePassed(endsOf(alerts)));
 }
 
-/** `children` until the end of a warning, then `over`. */
-export function UntilEnd({
+/** `children` until the start or the end of a warning, then `over`. */
+export function Until({
   children,
-  ends,
   over,
+  time,
 }: {
   children: ReactNode;
-  ends: string | null | undefined;
   over: ReactNode;
+  time: string | null | undefined;
 }) {
-  return usePassed(ends ? [Date.parse(ends)] : []) > 0 ? over : children;
+  return usePassed(time ? [Date.parse(time)] : []) > 0 ? over : children;
+}
+
+/** The names of these warnings after `words`, each until its own time. */
+export function NamesUntil({
+  list,
+  words,
+}: {
+  list: readonly { event: string; until: string | null | undefined }[];
+  words: string;
+}) {
+  const timeOf = ({ until }: { until: string | null | undefined }) =>
+    until ? Date.parse(until) : Number.NaN;
+  const passed = usePassed(list.map(timeOf));
+  const left = list.filter((warning) => !(timeOf(warning) <= passed));
+  if (left.length === 0) return null;
+  const names = new Set(left.map(({ event }) => event));
+  return `${words}: ${[...names].join(", ")}. `;
 }
 
 /** `children` now, and what the server prepared for each moment at which a part ends. */

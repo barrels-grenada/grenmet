@@ -358,7 +358,9 @@ export default async function WarningPage({ params, searchParams }: Props) {
     );
   }
 
-  const detail = toWarningDetail(result.alert);
+  // One time for the text and for what ends later: else an end in between is in neither.
+  const now = new Date();
+  const detail = toWarningDetail(result.alert, now);
   if (!detail) {
     // A Cancel message without a text of its own: the cancelled warning says why.
     const cancelled = cancelledWarning(result.alert);
@@ -381,7 +383,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
   );
   return (
     <AsPartsEnd
-      later={detailsAfterEachEnd(result.alert).map((next) => ({
+      later={detailsAfterEachEnd(result.alert, now).map((next) => ({
         from: next.from,
         shown: text(next.detail),
       }))}

@@ -13,6 +13,7 @@ import time
 from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import Any
+from uuid import uuid4
 
 from redis.asyncio import Redis
 
@@ -95,18 +96,19 @@ async def invalidate(*keys: str) -> None:
     client = _get_client()
     if client is None or not keys:
         return
+    # Not a count: that would start again once the mark is gone, and meet an old answer.
+    generation = uuid4().hex
     try:
         async with client.pipeline(transaction=True) as pipe:
             for key in keys:
-                pipe.incr(_generation_key(key))
-                pipe.expire(_generation_key(key), GENERATION_SECONDS)
+                pipe.set(_generation_key(key), generation, ex=GENERATION_SECONDS)
             await pipe.execute()
     except Exception:
         logger.warning("cache invalidate failed", exc_info=True)
 
 
 # Names no release before this one used, so during a deploy or a way back neither reads
-# the other's answers. The number stands before the key: an identifier can hold a colon,
+# the other's answers. The generation stands before the key: an identifier can hold a colon,
 # so behind the key it could read as part of another warning's name. Count the version
 # up when a kept answer changes its form.
 _KEYS = "cap:v2"

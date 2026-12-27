@@ -1,6 +1,6 @@
 "use client";
 
-import { useWithoutEnded } from "@/components/in-force";
+import { usePassed, useWithoutEnded } from "@/components/in-force";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import {
   alertsLevel,
@@ -8,6 +8,7 @@ import {
   laterWarnings,
   onlyGroups,
 } from "@/lib/cap-alerts";
+import { startsOf } from "@/lib/stopped-clock";
 
 /**
  * Shown when a message on the page carries a status other than `Actual`. `only`
@@ -29,6 +30,7 @@ export function ExerciseBanner({
 }) {
   const shown = onlyGroups(useWithoutEnded(result), only);
   const statuses = exerciseStatuses(shown);
+  const started = usePassed(startsOf(shown)) > 0;
 
   if (statuses.length === 0) {
     return null;
@@ -37,11 +39,12 @@ export function ExerciseBanner({
   const marked = <span className="font-bold">{statuses.join(" / ")}</span>;
   const inEffect = alertsLevel(shown) !== "none";
   if (inEffect || laterWarnings(shown).length > 0) {
+    let state = started ? "was due to start" : "starts later";
+    if (inEffect) state = "is in effect";
     return (
       <div className="ui-note mb-6 border-2 p-4 lg:p-5" role="status">
         <p className="text-gm-text-primary text-heading-sm leading-heading-sm font-bold">
-          A real warning {inEffect ? "is in effect" : "starts later"}. An
-          exercise is also running.
+          A real warning {state}. An exercise is also running.
         </p>
         <p className="text-body-base text-gm-text-primary leading-body-base mt-1">
           Only the messages marked {marked} below are a test. Follow the advice

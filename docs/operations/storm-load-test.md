@@ -38,7 +38,7 @@ monitors do, and stops when two answers in a row are slow or fail. Live gets no 
    limit first is the bottleneck.
 5. Let staging updates run again.
 
-Ctrl+C ends it at once. It stops by itself after 20 failures, with 60 requests waiting, when
+Ctrl+C ends it at once. It stops by itself after 20 failures (a page that says "Alerts unavailable" is one), with 60 requests waiting, when
 95 of 100 answers are not under 4 seconds, when the staff side or live is slow twice in a row,
 or after 13 minutes.
 

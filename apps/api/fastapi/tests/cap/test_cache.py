@@ -127,6 +127,26 @@ async def test_a_late_write_never_comes_back_when_the_generation_is_gone(
     assert await cache.cached_text("k4", 5, cancelled) == "cancelled"
 
 
+async def test_no_answer_comes_back_at_the_change_after_the_generation_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(cache, "_get_client", lambda: fake)
+
+    async def in_effect() -> str:
+        return "in effect"
+
+    async def cancelled() -> str:
+        return "cancelled"
+
+    await cache.invalidate("k5")
+    assert await cache.cached_text("k5", 5, in_effect) == "in effect"
+    # The mark of the first change runs out just before the next one.
+    await fake.delete(cache._generation_key("k5"))
+    await cache.invalidate("k5")
+    assert await cache.cached_text("k5", 5, cancelled) == "cancelled"
+
+
 @pytest.mark.parametrize("name", ["ABC", "ABC:0", "ABC:generation", "0:ABC"])
 async def test_a_release_never_reads_the_answers_of_the_one_before_or_after(
     monkeypatch: pytest.MonkeyPatch, name: str

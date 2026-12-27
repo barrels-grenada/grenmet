@@ -85,6 +85,22 @@ test("an older release is tested without the address it lacks", async () => {
   assert.equal(seen.filter((url) => url.endsWith("/version")).length, 1);
 });
 
+test("a page that can't read the warnings is a failure, also with status 200", async () => {
+  const PART = '<!--$!--><template data-dgst="';
+  for (const [body, stopped] of [
+    ["<span>Alerts unavailable</span>", true],
+    [`${PART}123"></template>`, true],
+    [`${PART}BAILOUT_TO_CLIENT_SIDE_RENDERING"></template>`, false],
+  ]) {
+    const result = await run({
+      fetcher: async () => new Response(body),
+      log: silent,
+      steps: STEP,
+    });
+    assert.equal(Boolean(result.stopped), stopped, body);
+  }
+});
+
 test("it stops soon after the site starts to fail", async () => {
   let calls = 0;
   const result = await run({

@@ -39,7 +39,8 @@ export async function LinkedAlert({
       </p>
     );
   }
-  const detail = toWarningDetail(result.alert);
+  const now = new Date();
+  const detail = toWarningDetail(result.alert, now);
   if (!detail) return null;
   const box = (shown: WarningDetail) => (
     <LinkedBox
@@ -50,7 +51,7 @@ export async function LinkedAlert({
   );
   return (
     <AsPartsEnd
-      later={detailsAfterEachEnd(result.alert).map((next) => ({
+      later={detailsAfterEachEnd(result.alert, now).map((next) => ({
         from: next.from,
         shown: box(next.detail),
       }))}

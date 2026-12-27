@@ -135,8 +135,6 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   /** Asks, reads the page again when it must, and says how long to wait. */
   const check = useEffectEvent(async (): Promise<number> => {
     const seen = times.current;
-    const readEvery = showingWarnings > 0 ? READ_OFTEN_MS : READ_EVERY_MS;
-    const due = siteTime() >= seen.read + readEvery;
     if (seen.failed) sayIfSilent();
     // A check that hangs must not hold the notice back.
     const speak = seen.failed
@@ -161,6 +159,9 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     seen.answer = now;
     seen.failed = false;
     setSilence(null);
+    // By the time of the answer: a slow one must not put the next reading off.
+    const readEvery = showingWarnings > 0 ? READ_OFTEN_MS : READ_EVERY_MS;
+    const due = now >= seen.read + readEvery;
     if (due || wasSilent || version !== warningVersion(alerts)) {
       seen.read = now;
       router.refresh();

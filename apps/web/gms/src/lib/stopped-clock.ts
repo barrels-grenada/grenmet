@@ -1,4 +1,6 @@
+import { WARNING_SEVERITY_RANK } from "@barrelsgd/gms/warning-levels";
 import type { AlertsResult } from "@/lib/cap-alerts";
+import { laterWarnings } from "@/lib/cap-alerts";
 
 /**
  * The time by the site's clock while an open page gets no answer; null while it does.
@@ -38,6 +40,10 @@ export function endsOf(result: AlertsResult): number[] {
   ].map(endOf);
 }
 
+/** When each warning that was still to come starts. */
+export const startsOf = (result: AlertsResult): number[] =>
+  laterWarnings(result).map(({ starts }) => Date.parse(starts));
+
 /** The warnings without those that were over at `time`. */
 export function withoutEnded(result: AlertsResult, time: number): AlertsResult {
   if (result.status !== "ok" || time === 0) return result;
@@ -58,14 +64,26 @@ export function withoutEnded(result: AlertsResult, time: number): AlertsResult {
 
 /**
  * The same for a status in words. When the last warning is over, nobody knows what
- * holds now: that is "unavailable", never "No active alerts".
+ * holds now: that is "unavailable", never "No active alerts". The same when a warning
+ * was due to start, unless one at least as severe is in effect: "starts later" is over.
  */
 export function knownInForce(result: AlertsResult, time: number): AlertsResult {
   const left = withoutEnded(result, time);
   if (left === result || left.status !== "ok") return left;
-  const actual = [
-    ...left.groups.flatMap((group) => group.alerts),
-    ...(left.later ?? []),
-  ].some((alert) => alert.status === "Actual");
-  return actual ? left : { status: "unavailable" };
+  const inEffect = left.groups
+    .flatMap((group) => group.alerts)
+    .filter((alert) => alert.status === "Actual");
+  const later = laterWarnings(left);
+  const covered = later
+    .filter(({ starts }) => Date.parse(starts) <= time)
+    .every(({ severity }) =>
+      inEffect.some(
+        (alert) =>
+          WARNING_SEVERITY_RANK[alert.severity] <=
+          WARNING_SEVERITY_RANK[severity]
+      )
+    );
+  return covered && inEffect.length + later.length > 0
+    ? left
+    : { status: "unavailable" };
 }

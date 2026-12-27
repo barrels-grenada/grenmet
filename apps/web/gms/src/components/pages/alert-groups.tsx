@@ -8,7 +8,8 @@ import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { UntilEnd } from "@/components/in-force";
+import { useId } from "react";
+import { NamesUntil, Until } from "@/components/in-force";
 import type {
   AlertsResult,
   HazardGroup,
@@ -49,15 +50,14 @@ function AlertCard({
   // A drill never wears a level colour or heading: it is not a live warning.
   const body = (
     <>
-      <UntilEnd ends={alert.expires} over={<span className="bg-gm-border" />}>
+      <Until over={<span className="bg-gm-border" />} time={alert.expires}>
         <span
           aria-hidden="true"
           className={linked ? WARNING_LEVEL_SWATCH[level] : "bg-gm-border"}
         />
-      </UntilEnd>
+      </Until>
       <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
-        <UntilEnd
-          ends={alert.expires}
+        <Until
           over={
             <span
               className={cn(
@@ -68,6 +68,7 @@ function AlertCard({
               {linked ? "Ended" : `${alert.status}: ended`}
             </span>
           }
+          time={alert.expires}
         >
           <span
             className={cn(
@@ -81,7 +82,7 @@ function AlertCard({
               ? warningLevelHeading(level)
               : `${alert.status}: not a live warning`}
           </span>
-        </UntilEnd>
+        </Until>
         <span
           className={cn(
             "text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold",
@@ -141,12 +142,15 @@ function GroupCard({
   group,
   icons,
 }: {
-  group: HazardGroup;
+  group: Pick<HazardGroup, "alerts"> & { heading?: ReactNode; name: string };
   icons: EventIconCatalogue | null;
 }) {
+  const id = useId();
   return (
-    <section aria-label={group.name}>
-      <h3 className="ui-kicker text-gm-text-secondary mb-2">{group.name}</h3>
+    <section aria-labelledby={id}>
+      <h3 className="ui-kicker text-gm-text-secondary mb-2" id={id}>
+        {group.heading ?? group.name}
+      </h3>
       <ul className="flex flex-col gap-3">
         {group.alerts.map((alert) => (
           <AlertCard alert={alert} icons={icons} key={alert.identifier} />
@@ -156,15 +160,17 @@ function GroupCard({
   );
 }
 
-const firstEnd = (alerts: readonly PublicAlert[]) =>
-  alerts.flatMap(({ expires }) => expires ?? []).sort(byTime)[0];
-const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
+const firstStart = (alerts: readonly LaterWarning[]) =>
+  alerts
+    .map(({ starts }) => starts)
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
 
 /**
  * A page about one hazard never speaks for the others: it names the real warnings
  * that it does not list, also below a list of its own (a drill, or a warning for
  * rough seas while a gale warning stands under Wind). A warning can also stand in a
- * group that the reader does not expect, because its event is free text.
+ * group that the reader does not expect, because its event is free text. Without an
+ * answer each name goes when its own warning ends; after a start, nothing says "later".
  */
 function OtherWarnings({
   alerts,
@@ -173,18 +179,31 @@ function OtherWarnings({
   readonly alerts: readonly PublicAlert[];
   readonly later: readonly LaterWarning[];
 }) {
-  const named = (words: string, list: readonly PublicAlert[]) =>
-    list.length > 0 ? (
-      // Without an answer the sentence goes at the first end of one it names.
-      <UntilEnd ends={firstEnd(list)} over={null}>
-        {`${words}: ${[...new Set(list.map((alert) => alert.event))].join(", ")}. `}
-      </UntilEnd>
-    ) : null;
+  const untilEnd = ({ event, expires }: PublicAlert) => ({
+    event,
+    until: expires,
+  });
   if (alerts.length + later.length === 0) return null;
   return (
     <p className="text-body text-gm-text-primary leading-body font-semibold">
-      {named("Other warnings in effect", alerts)}
-      {named("Other warnings that start later", later)}
+      <NamesUntil
+        list={alerts.map(untilEnd)}
+        words="Other warnings in effect"
+      />
+      <Until
+        over={
+          <NamesUntil
+            list={later.map(untilEnd)}
+            words="Other warnings with a start time"
+          />
+        }
+        time={firstStart(later)}
+      >
+        <NamesUntil
+          list={later.map(untilEnd)}
+          words="Other warnings that start later"
+        />
+      </Until>
       <Link className="text-gm-blue-ink underline" href="/alerts">
         {alerts.length > 0 ? "See all warnings in effect" : "See all warnings"}
       </Link>
@@ -214,8 +233,12 @@ export const NO_SMALL_CRAFT_WARNING = (
  * empty group is no proof that its hazard is absent.
  */
 const NONE_IN_THIS_CATEGORY = "No warnings are listed under this category.";
+const STARTS_LATER = "Alerts that start later";
 /** The same, while the list itself names a warning that starts later. */
 const NONE_YET = "Nothing listed here is in effect yet.";
+/** On a page without an answer, from the start of the first of these. */
+const NOT_KNOWN =
+  "A warning listed here was due to start. This page can't tell what is in effect now.";
 
 /**
  * Renders live CAP groups. When the feed is unavailable the wording matches
@@ -264,11 +287,24 @@ export function AlertGroups({
   const others = <OtherWarnings alerts={otherAlerts} later={otherLater} />;
   const shown = [
     ...groups,
-    { alerts: later, name: "Alerts that start later" },
+    {
+      alerts: later,
+      heading: (
+        <Until over="Alerts with a start time" time={firstStart(later)}>
+          {STARTS_LATER}
+        </Until>
+      ),
+      name: STARTS_LATER,
+    },
   ].filter((group) => group.alerts.length > 0);
-  let empty = emptyLabel;
+  let empty: ReactNode = emptyLabel;
   if (otherAlerts.length + otherLater.length > 0) empty = NONE_IN_THIS_CATEGORY;
-  if (later.length > 0) empty = NONE_YET;
+  if (later.length > 0)
+    empty = (
+      <Until over={NOT_KNOWN} time={firstStart(later)}>
+        {NONE_YET}
+      </Until>
+    );
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">

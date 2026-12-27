@@ -26,6 +26,7 @@ import type { EregisterActionKey } from "./eregister-access";
 import { useEregisterCan } from "./eregister-access";
 import { BufrCheck } from "./eregister-bufr-override";
 import { iwxxmStatus } from "./eregister-iwxxm";
+import { RegisterReference } from "./eregister-reference";
 import { isSynopRefusal } from "./eregister-refusal";
 import { SectionCard } from "./eregister-ui";
 
@@ -279,7 +280,7 @@ function IwxxmLine({ observation }: { observation: RegisterObservationRead }) {
           : "text-foreground text-xs font-medium"
       }
     >
-      {status.text}
+      {status.text} <RegisterReference field="iwxxm" />
     </p>
   );
 }
@@ -313,7 +314,8 @@ function ObservationLine({
         <ul className="text-destructive list-disc pl-5 text-xs">
           {errors.map((issue) => (
             <li key={`${issue.field}-${issue.code}-${issue.message}`}>
-              Error: {issue.message}
+              Error: {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
             </li>
           ))}
         </ul>
@@ -321,7 +323,10 @@ function ObservationLine({
       {warnings.length > 0 ? (
         <ul className="text-foreground marker:text-warning list-disc pl-5 text-xs">
           {warnings.map((issue) => (
-            <li key={`${issue.field}-${issue.code}`}>{issue.message}</li>
+            <li key={`${issue.field}-${issue.code}`}>
+              {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
+            </li>
           ))}
         </ul>
       ) : null}

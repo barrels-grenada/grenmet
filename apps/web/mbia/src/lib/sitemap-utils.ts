@@ -9,7 +9,7 @@ export const STATIC_ROUTES = [
   "/flights",
   "/airports",
   "/airports/mbia",
-  "/airports/lauriston",
+  "/airports/herbert-a-blaize",
   "/airports/pearls",
   "/contact",
   "/requests",

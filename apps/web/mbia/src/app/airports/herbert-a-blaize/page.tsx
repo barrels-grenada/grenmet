@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { AirportPage } from "@/components/airport-page";
 
 export const metadata: Metadata = {
-  title: "Lauriston Airport, Carriacou (CRU)",
+  title: "Herbert A. Blaize Airport, Carriacou (CRU)",
   description:
-    "Lauriston Airport near Hillsborough is Carriacou's aviation hub, linking the island with Grenada and neighbouring destinations.",
+    "Herbert A. Blaize Airport near Hillsborough is Carriacou's aviation hub, linking the island with Grenada and neighbouring destinations.",
 };
 
-export default function LauristonPage() {
+export default function HerbertABlaizePage() {
   return (
     <AirportPage
       eyebrow="Our Airports"
@@ -18,7 +18,7 @@ export default function LauristonPage() {
         { label: "Role", value: "Regional hub" },
       ]}
       image="/images/lauriston.jpg"
-      imageAlt="Lauriston Airport runway beside the sea on Carriacou"
+      imageAlt="Herbert A. Blaize Airport runway beside the sea on Carriacou"
       links={[
         {
           label: "Arrivals & departures",
@@ -26,22 +26,23 @@ export default function LauristonPage() {
         },
         { label: "Airlines serving Grenada", href: "/travel/airlines-serving" },
         {
-          label: "Lauriston development",
-          href: "/development/lauriston-airport-development",
+          label: "Airport development",
+          href: "/development/herbert-a-blaize-airport-development",
         },
         {
-          label: "Lauriston history",
-          href: "/corporate/lauriston-airport-history",
+          label: "Airport history",
+          href: "/corporate/herbert-a-blaize-airport-history",
         },
       ]}
-      name="Lauriston Airport, Carriacou"
+      name="Herbert A. Blaize Airport, Carriacou"
       tagline="Your passage to paradise — linking you to Carriacou and beyond."
     >
       <p>
-        Lauriston Airport (IATA: CRU) is a key regional airport situated near
-        Hillsborough on Carriacou. Operated by the Grenada Airports Authority,
-        it is the island&rsquo;s primary aviation hub, facilitating domestic air
-        travel between Grenada, Carriacou and surrounding destinations.
+        Herbert A. Blaize Airport (IATA: CRU), called Lauriston Airport until 11
+        June 2026, is a key regional airport near Hillsborough on Carriacou.
+        Operated by the Grenada Airports Authority, it is the island&rsquo;s
+        primary aviation hub, facilitating domestic air travel between Grenada,
+        Carriacou and surrounding destinations.
       </p>
       <p>
         The airport features a single asphalt runway and mainly accommodates
@@ -50,7 +51,7 @@ export default function LauristonPage() {
       </p>
       <h2>Strategic upgrades under way</h2>
       <p>
-        Under the CATCOP project, Lauriston is undergoing major upgrades:
+        Under the CATCOP project, the airport is undergoing major upgrades:
         night-landing capability, a runway extension, a new control tower and
         hurricane-resistant infrastructure — positioning the airport for future
         growth and resilience as a critical gateway supporting Carriacou&rsquo;s

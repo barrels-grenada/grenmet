@@ -17,6 +17,7 @@ import { AddStaffForm } from "./add-staff-form";
 import { JobRolesPerson } from "./job-roles-person";
 import { JobRolesSetup } from "./job-roles-setup";
 import { JobRolesSwitch } from "./job-roles-switch";
+import { StaffSetupManager } from "./staff-setup";
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
@@ -87,6 +88,9 @@ const keep = async (request: Request) =>
     path: new URL(request.url).pathname,
   });
 const server = setupServer(
+  http.get(`${BASE}/api/v1/hr/departments`, () =>
+    HttpResponse.json({ data: [{ id: "met", name: "Met Office" }], count: 1 })
+  ),
   http.get(`${BASE}/api/v1/auth/roles`, () =>
     HttpResponse.json({
       data: [
@@ -188,7 +192,13 @@ it("sends what the person decided instead of what the job suggests", async () =>
   await suggestions();
   fireEvent.click(await screen.findByRole("checkbox", { name: "writer" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "approver" }));
+  // A role outside the list of the job is folded away, with a count of the ticks in it.
+  const others = screen.getByText("Other roles (2)").closest("details");
+  if (!others) throw new Error("The other roles are not folded");
+  expect(others.open).toBe(false);
+  others.open = true;
   fireEvent.click(await screen.findByRole("checkbox", { name: "other" }));
+  expect(screen.getByText("Other roles (2, 1 ticked)")).toBeInTheDocument();
   save();
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]?.body).toMatchObject({ role_ids: [id(2), id(4)] });
@@ -225,10 +235,9 @@ it("says what to do when the address is not verified yet", async () => {
   choose("SENIOR");
   await suggestions();
   save();
-  expect(await screen.findByText(VERIFY_FIRST)).toHaveAttribute(
-    "role",
-    "alert"
-  );
+  const text = await screen.findByText(VERIFY_FIRST);
+  expect(text).toHaveAttribute("role", "alert");
+  expect(text).not.toHaveTextContent("email_verification_required");
 });
 
 it.each([
@@ -297,6 +306,65 @@ it("confirms exactly what is ticked and leaves hand-given roles alone", async ()
   });
 });
 
+it("reads the roles again when another job is saved", async () => {
+  let stored = "JUNIOR";
+  server.use(
+    http.get(`${BASE}/api/v1/auth/onboarding/:id`, ({ params }) =>
+      HttpResponse.json({
+        user_id: params.id,
+        email_verified: true,
+        password_setup_pending: false,
+        activation_pending: false,
+        can_issue_activation: false,
+        apps: [],
+      })
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(grades)),
+    http.get(`${BASE}/api/v1/hr/setup/policies`, () => HttpResponse.json([])),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([
+        {
+          user_id: PERSON,
+          name: "Test Staff",
+          email: "staff@example.com",
+          department_id: "met",
+          grade_id: stored,
+          account_active: true,
+          employment_ready: true,
+          email_verified: true,
+          mailbox_ready: true,
+          status: "ready",
+        },
+      ])
+    ),
+    http.put(`${BASE}/api/v1/hr/setup/staff/:id`, () => {
+      stored = "SENIOR";
+      plans.set("SENIOR", plan("SENIOR", { add: [writer] }));
+      return HttpResponse.json({ message: "Staff setup saved" });
+    })
+  );
+  plans.set("SENIOR", plan("SENIOR", { ends_with_move: [held(3, "junior")] }));
+  show(<StaffSetupManager organisationId="gaa" />);
+  const row = (await screen.findByText("Test Staff · ready")).closest(
+    "details"
+  );
+  if (!row) throw new Error("The person is not on the page");
+  row.open = true;
+  fireEvent(row, new Event("toggle"));
+  fireEvent.change(screen.getByLabelText("Grade"), {
+    target: { value: "SENIOR" },
+  });
+  expect(await screen.findByText("Ends with the move")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save staff setup" }));
+  // What was true before the save must not stay on the page.
+  await waitFor(() =>
+    expect(screen.queryByText("Ends with the move")).toBeNull()
+  );
+  expect(
+    await screen.findByRole("button", { name: "Give 1 role" })
+  ).toBeInTheDocument();
+});
+
 it("changes the jobs a list includes and keeps the rest of it", async () => {
   const job = (grade: string, extra: object = {}) => ({
     grade_id: grade,
@@ -327,6 +395,9 @@ it("changes the jobs a list includes and keeps the rest of it", async () => {
     )
   );
   show(<JobRolesSetup organisationId="gaa" />);
+  expect(
+    await screen.findByRole("heading", { name: "Met Office" })
+  ).toBeInTheDocument();
   const senior = (await screen.findByText("SENIOR")).closest("details");
   if (!senior) throw new Error("The job is not on the page");
   senior.open = true;

@@ -1,10 +1,12 @@
 "use client";
 
 import type {
+  JobRole,
   JobRolesList,
   JobRolesPublic,
   ResponseError,
 } from "@barrelsgd/api-client";
+import { useHrListDepartments } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -76,6 +78,12 @@ export function JobRolesSetup({ organisationId }: { organisationId: string }) {
     queryKey: [...JOB_ROLES_KEY, "list", organisationId],
     queryFn: () => readJobRoles(organisationId),
   });
+  const names = useHrListDepartments({
+    query: { organisation_id: organisationId },
+  });
+  // Without the names the page still works, with the short codes.
+  const nameOf = (id: string) =>
+    names.data?.data.find((department) => department.id === id)?.name ?? id;
   useEffect(() => {
     if (query.error) reportError(query.error, "job-roles");
   }, [query.error]);
@@ -101,13 +109,13 @@ export function JobRolesSetup({ organisationId }: { organisationId: string }) {
       </p>
       {departments.map((department) => (
         <section
-          aria-label={department}
+          aria-label={nameOf(department)}
           className="grid gap-3"
           key={department}
         >
-          <h3 className="font-medium">{department}</h3>
+          <h3 className="font-medium">{nameOf(department)}</h3>
           {list.starter_department_ids.includes(department) && (
-            <Starter department={department} />
+            <Starter department={department} name={nameOf(department)} />
           )}
           {list.jobs
             .filter((job) => job.department_id === department)
@@ -125,7 +133,7 @@ export function JobRolesSetup({ organisationId }: { organisationId: string }) {
   );
 }
 
-function Starter({ department }: { department: string }) {
+function Starter({ department, name }: { department: string; name: string }) {
   const change = useListChange();
   return (
     <div className="border-border bg-muted grid justify-items-start gap-2 rounded-lg border p-4 text-sm">
@@ -135,9 +143,7 @@ function Starter({ department }: { department: string }) {
       </p>
       <Button
         disabled={change.locked}
-        onClick={() =>
-          void change.run(() => startJobRoles(department), department)
-        }
+        onClick={() => void change.run(() => startJobRoles(department), name)}
         type="button"
         variant="outline"
       >
@@ -190,6 +196,32 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
       else next.set(id, askFirst);
       return next;
     });
+  // What is stored stays in its place while the reader ticks; the many others are folded.
+  const listed = new Set(job.roles.map((role) => role.role_id));
+  const unlisted = list.choices.filter((role) => !listed.has(role.role_id));
+  const ticked = unlisted.filter((role) => roles.has(role.role_id)).length;
+  const roleBox = (role: JobRole) => {
+    const askFirst = roles.get(role.role_id);
+    return (
+      <>
+        <JobRoleCheckbox
+          checked={askFirst !== undefined}
+          onChange={(on) => setRole(role.role_id, on ? role.high_risk : null)}
+          role={role}
+        />
+        {askFirst !== undefined && !role.high_risk && (
+          <label className="ml-6 flex items-center gap-2 text-sm">
+            <input
+              checked={askFirst}
+              onChange={(event) => setRole(role.role_id, event.target.checked)}
+              type="checkbox"
+            />
+            Decide {role.name} for each person
+          </label>
+        )}
+      </>
+    );
+  };
   return (
     <details
       className="border-border rounded-lg border p-4"
@@ -251,36 +283,27 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
             <MembershipRoleList roles={job.included_membership_roles ?? []} />
             <JobRoleGroup
               hint="High-risk roles are never ticked in advance for a person."
-              roles={list.choices}
+              roles={list.choices.filter((role) => listed.has(role.role_id))}
               title="Roles this job adds"
             >
-              {(role) => {
-                const askFirst = roles.get(role.role_id);
-                return (
-                  <>
-                    <JobRoleCheckbox
-                      checked={askFirst !== undefined}
-                      onChange={(on) =>
-                        setRole(role.role_id, on ? role.high_risk : null)
-                      }
-                      role={role}
-                    />
-                    {askFirst !== undefined && !role.high_risk && (
-                      <label className="ml-6 flex items-center gap-2 text-sm">
-                        <input
-                          checked={askFirst}
-                          onChange={(event) =>
-                            setRole(role.role_id, event.target.checked)
-                          }
-                          type="checkbox"
-                        />
-                        Decide {role.name} for each person
-                      </label>
-                    )}
-                  </>
-                );
-              }}
+              {roleBox}
             </JobRoleGroup>
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                {listed.size > 0 ? "Other roles" : "Roles to choose from"} (
+                {unlisted.length}
+                {ticked > 0 && `, ${ticked} ticked`})
+              </summary>
+              <div className="mt-2">
+                <JobRoleGroup
+                  hint="High-risk roles are never ticked in advance for a person."
+                  roles={unlisted}
+                  title="Not in this list yet"
+                >
+                  {roleBox}
+                </JobRoleGroup>
+              </div>
+            </details>
             <details>
               <summary className="cursor-pointer text-sm font-medium">
                 Roles from the organisation’s member list ({members.length})

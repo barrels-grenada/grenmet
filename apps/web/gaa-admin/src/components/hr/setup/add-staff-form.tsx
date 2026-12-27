@@ -36,7 +36,7 @@ const ROLE_NOT_LOADED =
   "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more.";
 
 const VERIFY_FIRST =
-  "To add them now, untick the roles. When they have signed in once, open them in HR Setup and confirm the roles of their job.";
+  "Nobody was added. This person has not confirmed their email address yet, so they can only get ordinary staff access. To add them now, untick the roles. When they have signed in once, open them in HR Setup and confirm the roles of their job.";
 
 interface AddStaffFormProps {
   /** The name of the list where the reader can look for the person, as the screen calls it. */
@@ -189,7 +189,7 @@ export function AddStaffForm({
           why ?? notKnownMessage("this was saved", `the person in ${checkIn}`);
         fail(
           jobRoles && text.includes("email_verification_required")
-            ? `${text} ${VERIFY_FIRST}`
+            ? VERIFY_FIRST
             : text,
           body.email
         );
@@ -208,6 +208,20 @@ export function AddStaffForm({
       setBusy(false);
     }
   }
+
+  const othersChosen = others.filter((role) =>
+    roleIds.includes(role.id)
+  ).length;
+  const otherBoxes = others.map((role) => (
+    <label className="flex items-center gap-2 text-sm" key={role.id}>
+      <input
+        checked={roleIds.includes(role.id)}
+        onChange={(event) => decide(role.id, event.target.checked)}
+        type="checkbox"
+      />
+      {role.name}
+    </label>
+  ));
 
   // The prompt is a form of its own, so it sits beside this one, not inside it.
   return (
@@ -306,27 +320,30 @@ export function AddStaffForm({
           <MembershipRoleList
             roles={jobRoles ? (plan.data?.membership_roles ?? []) : []}
           />
-          {others.length > 0 && (
+          {others.length > 0 && !plan.data?.configured && (
             <fieldset className="grid gap-1">
               <legend className="text-sm font-medium">
                 {suggested.length > 0 ? "Other roles" : "Roles"} (the staff role
                 is included; other roles apply in the chosen department, or
                 across the organisation where a department cannot limit them)
               </legend>
-              {others.map((role) => (
-                <label
-                  className="flex items-center gap-2 text-sm"
-                  key={role.id}
-                >
-                  <input
-                    checked={roleIds.includes(role.id)}
-                    onChange={(event) => decide(role.id, event.target.checked)}
-                    type="checkbox"
-                  />
-                  {role.name}
-                </label>
-              ))}
+              {otherBoxes}
             </fieldset>
+          )}
+          {others.length > 0 && plan.data?.configured && (
+            // The job has a list, so a role outside it is an exception to look for.
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                Other roles ({others.length}
+                {othersChosen > 0 && `, ${othersChosen} ticked`})
+              </summary>
+              <p className="text-muted-foreground my-2 text-sm">
+                This job does not suggest these. Ordinary staff access is always
+                included. A role applies in the chosen department, or across the
+                organisation where a department cannot limit it.
+              </p>
+              <div className="grid gap-1">{otherBoxes}</div>
+            </details>
           )}
           {rolesGap && (
             <PagesNotice

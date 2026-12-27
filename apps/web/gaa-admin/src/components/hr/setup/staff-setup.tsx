@@ -35,6 +35,7 @@ import { CreateGrade } from "./create-grade";
 import { JobRolesPerson } from "./job-roles-person";
 import { useJobRolesOn } from "./job-roles-switch";
 import {
+  JOB_ROLES_KEY,
   offboardStaff,
   readGrades,
   readPolicies,
@@ -795,7 +796,8 @@ export function StaffSetupManager({
     [queryClient]
   );
   const readAgain = async () => {
-    await invalidateKeys(queryClient, [SETUP_KEY]);
+    // What a job suggests for a person depends on what was saved here.
+    await invalidateKeys(queryClient, [SETUP_KEY, JOB_ROLES_KEY]);
     // A read that the next one cut short keeps the success of the one before, but is out of date.
     return queryClient
       .getQueryCache()

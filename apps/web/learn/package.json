@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --turbopack --port 3046",
     "build": "next build && node scripts/pages-headers.mjs",
-    "start": "next start --port 3046",
+    "start": "node scripts/serve-out.mjs --port 3046",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",

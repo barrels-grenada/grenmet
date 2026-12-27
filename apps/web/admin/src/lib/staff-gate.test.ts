@@ -25,6 +25,7 @@ const { decideGate, getSectionGate, getStaffGate, requireGate } = await import(
 const staffer = {
   email: "owner@barrels.gd",
   full_name: "Owner",
+  id: "a1",
   is_active: true,
   is_superuser: true,
 };
@@ -38,6 +39,7 @@ describe("decideGate", () => {
       name: "Owner",
       isSuperuser: true,
       keys: [],
+      userId: "a1",
     });
   });
 

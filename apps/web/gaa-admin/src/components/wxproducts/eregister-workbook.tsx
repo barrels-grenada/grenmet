@@ -918,8 +918,8 @@ export function ERegisterWorkbook({
             <p className="text-destructive text-xs" role="alert">
               Another account is signed in now, so what is typed here is not
               kept and cannot be saved. Are you {station.observer}? Do not
-              reload. In a new tab, ask the other person first, choose Log out
-              of all apps and sign in as yourself, then come back here. Are you
+              reload. In a new tab, ask the other person first, choose Not you?
+              at the top and sign in as yourself, then come back here. Are you
               somebody else? Reload the page before you type.
             </p>
           )}

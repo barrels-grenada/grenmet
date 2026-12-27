@@ -19,7 +19,10 @@ import { AdminSidebar } from "./admin-sidebar";
 import { AdminTabBar } from "./admin-tab-bar";
 import type { LayoutControlsProps } from "./layout-controls";
 import { LayoutControls } from "./layout-controls";
+import type { NavUserSignOut } from "./nav-user";
+import { SignInWatch } from "./sign-in-watch";
 import { ThemeSwitcher } from "./theme-switcher";
+import { WhoIsSignedIn } from "./who-is-signed-in";
 
 // Keep this string in the server frame. An import from the client tab bar
 // would give cn() a client reference instead of a CSS class.
@@ -40,6 +43,15 @@ export interface AdminShellSlots {
   readonly search?:
     | Pick<AdminSearchProps, "extraEntries" | "fallbackGroup" | "placeholder">
     | boolean;
+  /**
+   * Staff apps: show the person's name with "Not you?" in the top bar, and lock the
+   * page when nothing is done for a while (`SignInWatch`). `account` is whom the page
+   * is for, `signOut` ends the sign-in on this computer. Default: neither.
+   */
+  readonly staffSignIn?: {
+    readonly account: string;
+    readonly signOut: NavUserSignOut;
+  };
   /** Phone bottom tab bar: shown (default) when any item is flagged `tab`. */
   readonly tabBar?: boolean;
   /** Light/dark/system button on (default) or off. */
@@ -84,6 +96,7 @@ export function AdminShellFrame({
   search,
   tabBar = true,
   themeSwitcher = true,
+  staffSignIn,
   user,
   variant,
 }: AdminShellFrameProps) {
@@ -144,12 +157,36 @@ export function AdminShellFrame({
                 ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {staffSignIn ? (
+                  <div className="max-sm:hidden">
+                    <WhoIsSignedIn
+                      name={user.user.name}
+                      signOut={staffSignIn.signOut}
+                    />
+                  </div>
+                ) : null}
                 {notifications}
                 {controlProps ? <LayoutControls {...controlProps} /> : null}
                 {themeSwitcher ? <ThemeSwitcher /> : null}
               </div>
             </div>
           </header>
+          {staffSignIn ? (
+            // On a phone the bar has no room for a name: it gets its own line.
+            <div className="flex justify-end border-b px-2 sm:hidden">
+              <WhoIsSignedIn
+                name={user.user.name}
+                signOut={staffSignIn.signOut}
+              />
+            </div>
+          ) : null}
+          {staffSignIn ? (
+            <SignInWatch
+              account={staffSignIn.account}
+              name={user.user.name}
+              signOut={staffSignIn.signOut}
+            />
+          ) : null}
           <div
             className={cn(
               "min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 outline-none has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0",

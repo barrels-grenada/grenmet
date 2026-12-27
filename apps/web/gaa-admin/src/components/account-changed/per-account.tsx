@@ -23,9 +23,9 @@ export function PerAccount({ children }: { children: ReactNode }) {
       anotherIsSignedIn={anotherIsSignedIn}
       notYou={
         <>
-          Not {name}? Ask {name} first. Then press the button, choose Log out of
-          all apps in the account menu of the portal and sign in as yourself.
-          That signs {name} out everywhere, also on other computers and phones.
+          Not {name}? Ask {name} first. Then press the button, choose Not you?
+          at the top of the portal and sign in as yourself. That signs {name}{" "}
+          out of all staff apps on this computer.
         </>
       }
     >

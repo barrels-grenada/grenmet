@@ -36,5 +36,13 @@ export {
   resetPassword,
   sessionAccountId,
 } from "./session";
+export {
+  isLockedAnswer,
+  isSessionLocked,
+  loadUnlockPage,
+  readSessionState,
+  sessionLockResponse,
+  signInOrUnlock,
+} from "./session-lock";
 export { switchedOn } from "./switched-on";
 export { addressHeaders } from "./visitor-forward";

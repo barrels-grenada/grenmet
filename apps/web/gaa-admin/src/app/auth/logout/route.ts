@@ -7,7 +7,7 @@ import {
   readSessionCookie,
 } from "@/lib/server-session";
 
-/** Ends this app's session only; the account and other apps stay signed in. */
+/** Ends the sign-in of this browser, every staff app included; other devices stay signed in. */
 export async function POST(request: Request): Promise<NextResponse> {
   // A page on another *.barrels.gd host must not be able to sign a user out.
   if (!isSameOrigin(request.headers)) {

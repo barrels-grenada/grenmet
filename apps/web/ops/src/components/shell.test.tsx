@@ -70,7 +70,13 @@ describe("ops shell", () => {
 
   it("draws the admin shell with its main, user and sign-out", () => {
     render(
-      <Shell email="a@b.test" name="Ada" org="gaa" title="GAA, incidents">
+      <Shell
+        account="a1"
+        email="a@b.test"
+        name="Ada"
+        org="gaa"
+        title="GAA, incidents"
+      >
         <p>Page</p>
       </Shell>
     );
@@ -85,7 +91,7 @@ describe("ops shell", () => {
 
   it("keeps the wall screen free of chrome", () => {
     render(
-      <Shell email="a@b.test" org="gaa" title="GAA, now" wall>
+      <Shell account="a1" email="a@b.test" org="gaa" title="GAA, now" wall>
         <p>Picture</p>
       </Shell>
     );

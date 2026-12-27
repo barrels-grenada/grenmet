@@ -77,7 +77,7 @@ function describeAccount(error: unknown): DeskError | null {
   return {
     items: [
       "Somebody else opened this page. What was typed is still here.",
-      `Not ${name}? Keep this page open and tell ${name}. Open the desk in a new tab, choose Sign out in the menu, sign out of Barrels on the page that follows, and sign in as yourself. Then try again here.`,
+      `Not ${name}? Keep this page open and tell ${name}. Open the desk in a new tab, choose Not you? at the top and sign in as yourself. Then try again here.`,
       `Are you ${name}? Reload this page before you go on.`,
     ],
     kind: "account",

@@ -1,0 +1,464 @@
+"""The lock and unlock of a staff app's session (ADR-0086, amended 27 Dec 2026)."""
+
+import uuid
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from fakeredis import FakeAsyncRedis
+from pydantic import SecretStr
+from sqlalchemy import select
+
+from src.audit.models import AuditEntry
+from src.auth import app_service, session_lock, session_policy, sessions
+from src.auth.apps import get_app
+from src.auth.config import auth_settings
+from src.auth.lockout import (
+    factor_lockout,
+    login_address_lockout,
+    login_lockout,
+    passkey_fail_account_limit,
+    passkey_make_limit,
+)
+from src.auth.models import Session as LoginSession
+from src.auth.models import User
+from src.auth.utils import get_password_hash
+from src.exceptions import AppException
+from src.feature_flags import service as flag_service
+from src.feature_flags.models import FeatureFlag
+from src.utils.datetime import utc_now
+from tests.auth.test_passkeys import add_passkey, authenticator, staff_person
+from tests.factories import make_user
+
+SESSIONS = "/api/v1/auth/sessions"
+PASSWORD = "a-long-enough-password"
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = {"at": utc_now()}
+    for module in (sessions, session_policy, session_lock, app_service):
+        monkeypatch.setattr(module, "utc_now", lambda: now["at"])
+    return now
+
+
+@pytest.fixture(autouse=True)
+async def switches(monkeypatch, db_async):
+    for limit in (passkey_fail_account_limit, passkey_make_limit):
+        monkeypatch.setattr(limit, "_enabled", False)
+    for lockout in (factor_lockout, login_lockout, login_address_lockout):
+        monkeypatch.setattr(lockout, "_client", FakeAsyncRedis(decode_responses=True))
+        monkeypatch.setattr(lockout, "_enabled", True)
+    for key in ("GAA_ADMIN_SSO_CLIENT_SECRET", "HR_SSO_CLIENT_SECRET"):
+        if hasattr(auth_settings, key):
+            monkeypatch.setattr(auth_settings, key, SecretStr("test-client-secret-32"))
+    db_async.add(FeatureFlag(key="passkeys", enabled=True, audience={"everyone": True}))
+    await db_async.commit()
+    flag_service.clear_cache()
+    yield
+    flag_service.clear_cache()
+
+
+def advance(clock, **delta) -> None:
+    clock["at"] = clock["at"] + timedelta(**delta)
+
+
+class Browser:
+    """One sign-in: the account session and the staff apps opened from it."""
+
+    def __init__(self, db: Any, user: User) -> None:
+        self.db, self.user = db, user
+        self.signed_in_at = sessions.utc_now()
+
+    async def open(self, app_name: str | None) -> tuple[LoginSession, str]:
+        return await sessions.create_session(
+            session=self.db,
+            user=self.user,
+            app_name=app_name,
+            enforce_approval=False,
+            signed_in_at=self.signed_in_at,
+        )
+
+
+@pytest.fixture
+async def person(db_async) -> User:
+    user = await make_user(db_async)
+    user.hashed_password = get_password_hash(PASSWORD)
+    user.password_setup_pending = False
+    db_async.add(user)
+    await db_async.commit()
+    return user
+
+
+async def call(client, path: str, secret: str, account: Any, **body):
+    return await client.post(
+        f"{SESSIONS}/{path}",
+        json={"session_token": secret, "account": str(account), **body},
+    )
+
+
+async def exchange(client, secret: str):
+    return await client.post(f"{SESSIONS}/access-token", json={"session_token": secret})
+
+
+async def audited(db, user: User) -> list[str]:
+    rows = await db.scalars(
+        select(AuditEntry.action).where(AuditEntry.entity_id == str(user.id))
+    )
+    return list(rows)
+
+
+async def test_the_state_says_when_it_locks_and_reading_it_is_no_activity(
+    async_client, db_async, clock, person
+):
+    row, secret = await Browser(db_async, person).open("hr")
+    opened = row.last_used_at
+    advance(clock, minutes=50)
+
+    body = (await call(async_client, "state", secret, person.id)).json()
+
+    assert body["status"] == "open"
+    assert body["locks_in_seconds"] == 600
+    assert body["ends_in_seconds"] == 11 * 3600 + 600
+    assert (body["password"], body["passkey"]) == (False, False)
+    await db_async.refresh(row)
+    assert row.last_used_at == opened
+
+
+async def test_what_the_person_does_on_the_page_counts_until_it_is_locked(
+    async_client, db_async, clock, person
+):
+    _, secret = await Browser(db_async, person).open("hr")
+    advance(clock, minutes=59)
+    kept = await call(async_client, "state", secret, person.id, active=True)
+    assert kept.json()["locks_in_seconds"] == 3600
+
+    advance(clock, minutes=61)
+    locked = await call(async_client, "state", secret, person.id, active=True)
+
+    assert locked.json()["status"] == "locked"
+    assert locked.json()["password"] is True
+    assert (await exchange(async_client, secret)).json()["code"] == "session_locked"
+
+
+async def test_the_password_unlocks_and_the_absolute_end_stays(
+    async_client, db_async, clock, person
+):
+    row, secret = await Browser(db_async, person).open("hr")
+    end = row.expires_at
+    advance(clock, hours=2)
+    assert (await exchange(async_client, secret)).status_code == 401
+
+    opened = await call(async_client, "unlock", secret, person.id, password=PASSWORD)
+
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["status"] == "open"
+    assert (await exchange(async_client, secret)).status_code == 200
+    await db_async.refresh(row)
+    assert row.expires_at == end
+    # It is no confirmation: a sensitive action still asks for its own proof.
+    assert row.step_up_verified_at is None
+    assert row.identity_confirmed_at is None
+    assert session_lock.AUDIT_UNLOCKED in await audited(db_async, person)
+
+
+async def test_after_the_absolute_end_there_is_no_unlock(
+    async_client, db_async, clock, person
+):
+    _, secret = await Browser(db_async, person).open("hr")
+    advance(clock, hours=12, minutes=1)
+
+    refused = await call(async_client, "unlock", secret, person.id, password=PASSWORD)
+
+    assert refused.status_code == 401
+    assert refused.json()["code"] == "session_expired"
+
+
+async def test_wrong_passwords_lock_the_account_and_never_open_the_session(
+    async_client, db_async, clock, person
+):
+    _, secret = await Browser(db_async, person).open("hr")
+    advance(clock, hours=2)
+    answers = [
+        (
+            await call(async_client, "unlock", secret, person.id, password="wrong one")
+        ).status_code
+        for _ in range(auth_settings.LOGIN_MAX_FAILED_ATTEMPTS)
+    ]
+    assert set(answers) == {400}
+
+    # Even the right one is refused now.
+    right = await call(async_client, "unlock", secret, person.id, password=PASSWORD)
+
+    assert right.status_code == 429
+    assert (await exchange(async_client, secret)).status_code == 401
+    assert session_lock.AUDIT_UNLOCK_FAILED in await audited(db_async, person)
+
+
+async def test_an_account_with_no_password_is_not_unlocked_by_one(
+    async_client, db_async, clock, person
+):
+    person.password_setup_pending = True
+    db_async.add(person)
+    await db_async.commit()
+    _, secret = await Browser(db_async, person).open("hr")
+    advance(clock, hours=2)
+
+    state = (await call(async_client, "state", secret, person.id)).json()
+    refused = await call(async_client, "unlock", secret, person.id, password=PASSWORD)
+
+    assert (state["password"], state["passkey"]) == (False, False)
+    assert refused.status_code == 400
+
+
+async def test_a_page_of_another_account_changes_nothing(
+    async_client, db_async, clock, person
+):
+    row, secret = await Browser(db_async, person).open("hr")
+    opened = row.last_used_at
+    advance(clock, minutes=30)
+    for path, body in (("state", {"active": True}), ("unlock", {"password": PASSWORD})):
+        refused = await call(async_client, path, secret, uuid.uuid4(), **body)
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "other_account"
+    await db_async.refresh(row)
+    assert row.last_used_at == opened
+
+
+async def test_a_page_that_knows_nobody_yet_learns_whose_session_it_is(
+    async_client, db_async, clock, person
+):
+    _, secret = await Browser(db_async, person).open("hr")
+    advance(clock, minutes=61)
+    answer = await async_client.post(
+        f"{SESSIONS}/state", json={"session_token": secret, "active": True}
+    )
+    assert answer.json()["account"] == str(person.id)
+    assert answer.json()["status"] == "locked"
+
+
+@pytest.mark.parametrize("app_name", [None, "account", "events", "cms"])
+async def test_only_a_staff_app_has_a_lock(async_client, db_async, person, app_name):
+    _, secret = await Browser(db_async, person).open(app_name)
+    refused = await call(async_client, "state", secret, person.id)
+    assert refused.status_code == 404
+
+
+async def test_a_signed_out_session_is_not_unlocked(
+    async_client, db_async, clock, person
+):
+    _, secret = await Browser(db_async, person).open("hr")
+    advance(clock, hours=2)
+    await async_client.post(f"{SESSIONS}/logout", json={"session_token": secret})
+    refused = await call(async_client, "unlock", secret, person.id, password=PASSWORD)
+    assert refused.status_code == 401
+
+
+# --- One sign-in, several staff apps ---------------------------------------------
+
+
+async def test_work_in_one_app_keeps_the_others_and_one_unlock_opens_them(
+    async_client, db_async, clock, person
+):
+    browser = Browser(db_async, person)
+    _, hr = await browser.open("hr")
+    _, ops = await browser.open("ops")
+    for _ in range(3):
+        advance(clock, minutes=40)
+        assert (await exchange(async_client, hr)).status_code == 200
+    state = (await call(async_client, "state", ops, person.id)).json()
+    assert state["status"] == "open"
+
+    advance(clock, minutes=61)
+    for secret in (hr, ops):
+        assert (await exchange(async_client, secret)).status_code == 401
+    assert (
+        await call(async_client, "unlock", hr, person.id, password=PASSWORD)
+    ).status_code == 200
+    assert (await exchange(async_client, ops)).status_code == 200
+
+
+async def test_an_unlock_leaves_another_browser_locked(
+    async_client, db_async, clock, person
+):
+    _, here = await Browser(db_async, person).open("hr")
+    advance(clock, seconds=5)
+    _, there = await Browser(db_async, person).open("hr")
+    advance(clock, minutes=61)
+    await call(async_client, "unlock", here, person.id, password=PASSWORD)
+    assert (await exchange(async_client, here)).status_code == 200
+    assert (await exchange(async_client, there)).status_code == 401
+
+
+async def test_a_locked_sign_in_opens_no_other_staff_app(db_async, clock, person):
+    """The account pages stay open for days, and looking at them renews nothing."""
+    browser = Browser(db_async, person)
+    account, _ = await browser.open(None)
+    await browser.open("hr")
+    hr = get_app("hr")
+    advance(clock, minutes=59)
+    await app_service._require_fresh_login(db_async, hr, account)
+
+    advance(clock, minutes=2)
+    await sessions.touch_session(session=db_async, db_session=account)
+
+    with pytest.raises(AppException) as refused:
+        await app_service._require_fresh_login(db_async, hr, account)
+    assert refused.value.extra["code"] == "fresh_login_required"
+
+
+async def test_a_privileged_account_session_comes_back_with_the_unlock(
+    async_client, db_async, clock, person
+):
+    browser = Browser(db_async, person)
+    account, account_secret = await browser.open(None)
+    account.privileged = True
+    db_async.add(account)
+    await db_async.commit()
+    _, hr = await browser.open("hr")
+    advance(clock, minutes=61)
+    idle = await exchange(async_client, account_secret)
+    assert idle.json()["code"] == "session_idle"
+
+    await call(async_client, "unlock", hr, person.id, password=PASSWORD)
+
+    assert (await exchange(async_client, account_secret)).status_code == 200
+
+
+async def test_log_out_of_a_staff_app_ends_this_browsers_sign_in_only(
+    async_client, db_async, clock, person
+):
+    browser = Browser(db_async, person)
+    _, account = await browser.open(None)
+    _, hr = await browser.open("hr")
+    _, ops = await browser.open("ops")
+    advance(clock, seconds=5)
+    _, elsewhere = await Browser(db_async, person).open("hr")
+
+    for _ in range(2):  # pressing it twice is harmless
+        done = await async_client.post(f"{SESSIONS}/logout", json={"session_token": hr})
+        assert done.status_code == 200
+
+    for secret in (account, hr, ops):
+        assert (await exchange(async_client, secret)).status_code == 401
+    assert (await exchange(async_client, elsewhere)).status_code == 200
+
+
+async def test_log_out_of_an_everyday_app_ends_only_that_app(
+    async_client, db_async, person
+):
+    browser = Browser(db_async, person)
+    _, account = await browser.open(None)
+    _, events = await browser.open("events")
+    await async_client.post(f"{SESSIONS}/logout", json={"session_token": events})
+    assert (await exchange(async_client, account)).status_code == 200
+
+
+# --- Passkey ---------------------------------------------------------------------
+
+
+@pytest.fixture
+async def with_passkey(async_client, db_async, monkeypatch):
+    from src.auth import account_notices
+
+    monkeypatch.setattr(account_notices, "notify", lambda *_a, **_k: None)
+    staff = await staff_person(db_async, mailbox=True)
+    device = authenticator()
+    made = await add_passkey(async_client, staff, device)
+    assert made.status_code == 201, made.text
+    return staff.user, device
+
+
+def on_app(app_name: str) -> dict[str, str]:
+    return {"origin": get_app(app_name).url.rstrip("/")}
+
+
+async def test_a_passkey_unlocks_on_the_apps_own_page_and_works_once(
+    async_client, db_async, clock, with_passkey
+):
+    user, device = with_passkey
+    _, secret = await Browser(db_async, user).open("hr")
+    advance(clock, minutes=61)
+    state = (await call(async_client, "state", secret, user.id)).json()
+    assert state["passkey"] is True
+    options = (await call(async_client, "unlock/options", secret, user.id)).json()
+    answer = {
+        "ceremony_token": options["ceremony_token"],
+        "credential": device.get(options["options"], **on_app("hr")),
+    }
+
+    opened = await call(async_client, "unlock", secret, user.id, **answer)
+
+    assert opened.status_code == 200, opened.text
+    advance(clock, minutes=61)
+    again = await call(async_client, "unlock", secret, user.id, **answer)
+    assert again.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"origin": "https://evil.example"},
+        {"origin": None},  # the auth site: right for signing in, not for this
+        {"verified": False},
+        {"cross_origin": True},
+    ],
+)
+async def test_a_passkey_answer_from_another_page_is_refused(
+    async_client, db_async, clock, with_passkey, wrong
+):
+    user, device = with_passkey
+    _, secret = await Browser(db_async, user).open("hr")
+    advance(clock, minutes=61)
+    options = (await call(async_client, "unlock/options", secret, user.id)).json()
+    credential = device.get(options["options"], **{**on_app("hr"), **wrong})
+
+    refused = await call(
+        async_client,
+        "unlock",
+        secret,
+        user.id,
+        ceremony_token=options["ceremony_token"],
+        credential=credential,
+    )
+
+    assert refused.status_code == 400
+    assert (await exchange(async_client, secret)).status_code == 401
+
+
+async def test_a_challenge_belongs_to_the_session_that_asked(
+    async_client, db_async, clock, with_passkey
+):
+    user, device = with_passkey
+    _, here = await Browser(db_async, user).open("hr")
+    advance(clock, seconds=5)
+    _, there = await Browser(db_async, user).open("hr")
+    advance(clock, minutes=61)
+    options = (await call(async_client, "unlock/options", here, user.id)).json()
+
+    refused = await call(
+        async_client,
+        "unlock",
+        there,
+        user.id,
+        ceremony_token=options["ceremony_token"],
+        credential=device.get(options["options"], **on_app("hr")),
+    )
+
+    assert refused.status_code == 400
+
+
+async def test_an_open_session_starts_no_ceremony(async_client, db_async, with_passkey):
+    user, _ = with_passkey
+    _, secret = await Browser(db_async, user).open("hr")
+    refused = await call(async_client, "unlock/options", secret, user.id)
+    assert refused.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"password": "x", "ceremony_token": "t" * 40, "credential": {}}]
+)
+async def test_exactly_one_proof_is_sent(async_client, db_async, person, body):
+    _, secret = await Browser(db_async, person).open("hr")
+    refused = await call(async_client, "unlock", secret, person.id, **body)
+    assert refused.status_code == 422

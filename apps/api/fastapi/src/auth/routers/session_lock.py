@@ -1,0 +1,98 @@
+"""The lock of a staff app's session: where it stands, and how it opens again.
+
+Called by the app's own server with the session secret from its cookie, like the
+access-token exchange. What it means: ``src/auth/session_lock.py``."""
+
+from typing import Any
+
+from fastapi import APIRouter
+from starlette.requests import Request
+
+from src.auth import session_lock
+from src.auth.passkeys.schemas import PasskeyOptionsPublic
+from src.auth.schemas import (
+    SessionLockRequest,
+    SessionStatePublic,
+    SessionStateRequest,
+    SessionUnlockRequest,
+)
+from src.dependencies import SessionDep
+from src.models import ApiError
+from src.openapi_responses import RateLimitedBody
+from src.rate_limit import limiter
+
+router = APIRouter(prefix="/auth/sessions", tags=["login"])
+
+_REFUSED: dict[int | str, dict[str, Any]] = {
+    401: {"model": ApiError, "description": "The session ended: sign in again"},
+    404: {"model": ApiError, "description": "Not a staff app's session"},
+    409: {"model": ApiError, "description": "Another account is signed in now"},
+}
+_LIMITED = {"model": RateLimitedBody, "description": "Too many attempts"}
+
+
+@router.post(
+    "/state",
+    response_model=SessionStatePublic,
+    status_code=200,
+    summary="Where a staff app's session stands",
+    description=(
+        "Says whether the session is open or locked after the idle timeout, how long "
+        "until it locks and until it ends, and what unlocks it. Asking is no activity; "
+        "`active` counts what the person does on the page, such as typing. It never "
+        "opens a locked session."
+    ),
+    responses=_REFUSED,
+)
+async def session_state(
+    session: SessionDep, body: SessionStateRequest
+) -> SessionStatePublic:
+    return await session_lock.state(session, body)
+
+
+@router.post(
+    "/unlock/options",
+    response_model=PasskeyOptionsPublic,
+    status_code=200,
+    summary="Start a passkey unlock",
+    description=(
+        "Returns the options for navigator.credentials.get on the locked app's own "
+        "page and a single-use ceremony token bound to this session."
+    ),
+    responses={
+        400: {"model": ApiError, "description": "Not locked, or no passkey to use"},
+        **_REFUSED,
+        429: _LIMITED,
+    },
+)
+@limiter.limit("30/minute")
+async def session_unlock_options(
+    *, request: Request, session: SessionDep, body: SessionLockRequest
+) -> PasskeyOptionsPublic:
+    _ = request
+    return await session_lock.unlock_options(session, body)
+
+
+@router.post(
+    "/unlock",
+    response_model=SessionStatePublic,
+    status_code=200,
+    summary="Unlock a staff app's session",
+    description=(
+        "Opens a locked session again with the password or a passkey, with every staff "
+        "app of the same sign-in. The absolute lifetime does not move and no "
+        "confirmation is stamped. A wrong password or passkey counts on the account "
+        "lockout (429 when locked) and is audited."
+    ),
+    responses={
+        400: {"model": ApiError, "description": "The password or passkey is wrong"},
+        **_REFUSED,
+        429: _LIMITED,
+    },
+)
+@limiter.limit("30/minute")
+async def session_unlock(
+    *, request: Request, session: SessionDep, body: SessionUnlockRequest
+) -> SessionStatePublic:
+    _ = request
+    return await session_lock.unlock(session, body)

@@ -891,14 +891,15 @@ A later release (#2919) adds a key id, issuer and per-app audience to access tok
 Clients must treat the token as opaque.
 Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
 permission, staff-scope apps, CMS) last 12 hours from sign-in
-with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
+with a 1-hour idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
 shorten the absolute limit, but no registered app sets one (#3757, ADR-0086): every app gets the
 everyday rule (30 days, 14 idle) unless the person is privileged, so clients must not assume
 30 days for every person. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
-`session_idle`, and the session is revoked. The code is on the first refusal only: a repeat
+`session_idle`, and the session is revoked. An idle session of a staff app answers `session_locked`
+instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. The code of a revoked session is on the first refusal only: a repeat
 exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
 validation (plain 401) before the session check, so clients must not rely on the code being
 present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is

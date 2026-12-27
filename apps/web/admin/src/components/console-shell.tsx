@@ -9,11 +9,14 @@ import type { ConsoleHolder } from "@/lib/console-access";
  * controls are off (src/lib/display-defaults.ts).
  */
 export function ConsoleShell({
+  account,
   children,
   email,
   holder,
   name,
 }: Readonly<{
+  /** The signed-in account's id. */
+  account: string;
   children: React.ReactNode;
   email: string;
   holder: ConsoleHolder;
@@ -40,6 +43,10 @@ export function ConsoleShell({
       }
       layoutControls={false}
       navigation={visibleNav(holder)}
+      staffSignIn={{
+        account,
+        signOut: { action: "/auth/logout" },
+      }}
       themeSwitcher={false}
       user={{
         user: { email, name },

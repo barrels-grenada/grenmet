@@ -37,11 +37,13 @@ export type StaffGate =
       /** The console keys a non-superuser holds (`GET /auth/staff/me`). */
       keys: readonly string[];
       name: string;
+      userId: string;
     };
 
 interface ExchangedUser {
   email: string;
   full_name: string;
+  id: string;
   is_active: boolean;
   is_superuser: boolean;
 }
@@ -62,6 +64,7 @@ export function decideGate(
     isSuperuser: user.is_superuser,
     keys: user.is_superuser ? [] : keys,
     name: user.full_name || user.email,
+    userId: user.id,
   };
 }
 

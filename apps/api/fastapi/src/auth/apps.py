@@ -40,7 +40,8 @@ ProfileField = Literal["photo", "phone"]
 PROFILE_FIELD_MENU: tuple[ProfileField, ...] = ("photo", "phone")
 
 
-#: Staff tools and the scanner: a handoff needs a sign-in this recent (10 minutes).
+#: The scanner, and a staff route called with an account session: the sign-in must be
+#: this recent (10 minutes). Staff apps: ``AppDefinition.fresh_login_seconds``.
 FRESH_LOGIN_SECONDS = 600
 FRESH_LOGIN_REQUIRED_CODE = "fresh_login_required"
 
@@ -77,7 +78,7 @@ class AppDefinition:
     #: Step-up (ADR-0086 amendment, item 2, OIDC ``max_age``): the account session that hands
     #: off to this app must have been signed in with a credential this recently
     #: (``auth_time``). None keeps the "Continue as" convenience. Staff-scope apps
-    #: default to ``FRESH_LOGIN_SECONDS``, see ``fresh_login_seconds``.
+    #: default to the length of a work session, see ``fresh_login_seconds``.
     fresh_login_max_age_seconds: int | None = None
 
     #: Longest a session of this app may sit unused before it ends. Only ever
@@ -200,13 +201,16 @@ class AppDefinition:
     def fresh_login_seconds(self) -> int | None:
         """How recent the credential check behind a handoff must be, or None.
 
-        Staff tools and any app that sets ``fresh_login_max_age_seconds`` (the Events
-        Scanner) never open on a long-lived account session: the person signs in
-        again first. This is the app side of the check; the sign-in page only makes
-        it convenient."""
+        One sign-in opens every staff app for as long as a work session lasts, never
+        the 30 days of an ordinary account session; ``_require_fresh_login`` also asks
+        that it was used within the idle timeout. ``fresh_login_max_age_seconds`` (the
+        Events Scanner) asks for a more recent one. This is the app side of the check;
+        the sign-in page only makes it convenient."""
         if self.fresh_login_max_age_seconds is not None:
             return self.fresh_login_max_age_seconds
-        return FRESH_LOGIN_SECONDS if self.scope == "staff" else None
+        if self.scope != "staff":
+            return None
+        return auth_settings.SESSION_PRIVILEGED_ABSOLUTE_HOURS * 3600
 
     @property
     def access_permission(self) -> str:

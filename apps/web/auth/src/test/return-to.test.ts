@@ -92,9 +92,20 @@ describe("getSafeReturnTo: exact registry origins", () => {
     expect(getSafeReturnTo("https://admin.barrels.gd/hr?x=1")).toBe(
       "https://admin.barrels.gd/hr?x=1"
     );
-    expect(getSafeReturnTo("https://auth.barrels.gd/continue")).toBe(
-      "https://auth.barrels.gd/continue"
-    );
+  });
+
+  it.each([
+    ["https://auth.barrels.gd/continue?app=a", "/continue?app=a"],
+    ["https://auth.barrels.gd/continue/?app=a#top", "/continue?app=a#top"],
+    ["https://auth.barrels.gd", "/"],
+    ["https://auth.barrels.gd//evil.com/x", "/evil.com/x"],
+    ["https://auth.barrels.gd/%2F/evil.com", "/%2F/evil.com"],
+    ["/continue/?app=a", "/continue?app=a"],
+    ["/..//evil.com/", "/evil.com"],
+    ["/?app=a", "/?app=a"],
+  ])("reads %s as this app's own path %s", (address, path) => {
+    configure({ apps: DEPLOYED });
+    expect(getSafeReturnTo(address)).toBe(path);
   });
 
   it("allows an exact host listed in AUTH_ALLOWED_RETURN_HOSTS", () => {
@@ -242,7 +253,7 @@ const STAGING = {
     events: "https://events.staging.barrels.gd",
   },
   hosts:
-    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmspro.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd,https://janitor.staging.barrels.gd,https://bus.staging.barrels.gd,https://hr.staging.barrels.gd,https://ops.staging.barrels.gd",
+    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmspro.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd,https://janitor.staging.barrels.gd,https://bus.staging.barrels.gd,https://hr.staging.barrels.gd,https://ops.staging.barrels.gd,https://learn.staging.barrels.gd",
 };
 
 describe("getSafeReturnTo: the staging compose configuration", () => {
@@ -252,17 +263,32 @@ describe("getSafeReturnTo: the staging compose configuration", () => {
       ...Object.values(STAGING.apps),
       ...STAGING.hosts.split(","),
     ];
-    expect(origins).toHaveLength(20);
+    expect(origins).toHaveLength(21);
     // The browser-only till app (ADR-0063) signs in here too; name it so the
     // list cannot lose it without this test noticing.
     expect(origins).toContain("https://shopkeeper.staging.barrels.gd");
     expect(origins).toContain("https://salesbus.staging.barrels.gd");
     expect(origins).toContain("https://janitor.staging.barrels.gd");
     for (const origin of origins) {
+      // An address of this app itself comes back as its path.
+      const own = origin === STAGING.apps.auth;
       expect(getSafeReturnTo(`${origin}/start?x=1`)).toBe(
-        `${origin}/start?x=1`
+        own ? "/start?x=1" : `${origin}/start?x=1`
       );
     }
+  });
+
+  it("returns to the Learn page a sign-in link was opened from", () => {
+    const page = "/math-lab/sets";
+    configure(STAGING);
+    expect(getSafeReturnTo(`https://learn.staging.barrels.gd${page}`)).toBe(
+      `https://learn.staging.barrels.gd${page}`
+    );
+    expect(getSafeReturnTo(`https://learn.barrels.gd${page}`)).toBeNull();
+    configure({ nodeEnv: "development" });
+    expect(getSafeReturnTo(`http://localhost:3046${page}`)).toBe(
+      `http://localhost:3046${page}`
+    );
   });
 
   it("returns to the staff console and studio, which a leading-dot entry never reached", () => {

@@ -93,6 +93,10 @@ it("keys the barometer as read in column 17 and the 909 group and time marks", (
   expect(find("barometer_reading").no).toBe(17);
   expect(REGISTER_KEYS).toContain("barometer_reading");
   expect(REGISTER_KEYS).toContain("s3_group_909");
+  expect(find("s3_special_phenomena")).toMatchObject({
+    no: 63,
+    upper: { key: "s3_group_909" },
+  });
   expect(TIME_MARKS.map((mark) => mark.key)).toEqual([
     "time_mark_anemograph",
     "time_mark_barograph",
@@ -116,9 +120,12 @@ it("calculates dew point (both cells) and relative humidity, never keying them",
   );
   expect(calculated).toEqual([
     "visibility",
+    "air_temp:sign",
     "dew_point:sign",
     "dew_point:digits",
     "relative_humidity",
+    "s3_max_temp:sign",
+    "s3_min_temp:sign",
   ]);
   // The wet bulb stays an entry above the dew point.
   expect(find("dew_point:digits").upper?.key).toBe("wet_bulb");

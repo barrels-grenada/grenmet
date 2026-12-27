@@ -10,9 +10,10 @@ from sqlalchemy import select
 
 from src.auth import app_service, apps, service
 from src.auth.config import auth_settings
-from src.auth.models import User
+from src.auth.models import Session, User
 from src.auth.modern_models import AuthChallenge
 from src.auth.utils import decode_access_token, get_password_hash
+from src.config import settings
 from src.utils.datetime import utc_now
 from tests.factories import make_department, make_employee
 
@@ -548,3 +549,83 @@ def test_the_scanner_and_every_staff_app_carry_the_step_up_window():
             assert app.fresh_login_seconds == apps.FRESH_LOGIN_SECONDS, app.key
     for key in ("events", "salesbus", "janitor", "shopkeeper"):
         assert apps.get_app(key).fresh_login_seconds is None, key
+
+
+# --- The address on the session record of an app that runs on Workers ----------
+
+WEB_SECRET = "w" * 40
+
+
+async def _recorded_address(async_client, db_async, monkeypatch, headers) -> str | None:
+    """Redeem a code as the HR web server would and read the session it made."""
+    monkeypatch.setattr(settings, "TRUSTED_WEB_SECRET", WEB_SECRET)
+    state = _state()
+    started = await _start(
+        async_client, await _account_session(db_async), state, base=HR
+    )
+    assert started.status_code == 200, started.text
+    redeemed = await async_client.post(
+        f"{HR}/handoff/redeem",
+        json={
+            "code": started.json()["code"],
+            "state": state,
+            "client_secret": CLIENT_SECRET,
+        },
+        headers=headers,
+    )
+    assert redeemed.status_code == 200, redeemed.text
+    return (
+        await db_async.execute(
+            select(Session.ip_address).where(Session.app_name == "hr")
+        )
+    ).scalar_one()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("visitor", ["203.0.113.7", "2001:db8::7"])
+async def test_redeem_records_the_visitor_the_web_server_names(
+    async_client, db_async, seeded, monkeypatch, visitor
+):
+    _ = seeded
+    headers = {"X-Visitor-IP": visitor, "X-Visitor-Secret": WEB_SECRET}
+    recorded = await _recorded_address(async_client, db_async, monkeypatch, headers)
+    assert recorded == visitor
+
+
+@pytest.mark.asyncio
+async def test_a_token_exchange_keeps_the_visitor(
+    async_client, db_async, seeded, monkeypatch
+):
+    """Every page of a web app exchanges the session, which writes the address again."""
+    _ = seeded
+    monkeypatch.setattr(settings, "TRUSTED_WEB_SECRET", WEB_SECRET)
+    secret = await _account_session(db_async)
+    visitor = {"X-Visitor-IP": "203.0.113.7", "X-Visitor-Secret": WEB_SECRET}
+    for headers, expected in ((visitor, "203.0.113.7"), ({}, "127.0.0.1")):
+        exchanged = await async_client.post(
+            "/api/v1/auth/sessions/access-token",
+            json={"session_token": secret},
+            headers=headers,
+        )
+        assert exchanged.status_code == 200, exchanged.text
+        recorded = await db_async.execute(
+            select(Session.ip_address).execution_options(populate_existing=True)
+        )
+        assert recorded.scalar_one() == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"X-Visitor-IP": "203.0.113.7"},
+        {"X-Visitor-IP": "203.0.113.7", "X-Visitor-Secret": "x" * 40},
+        {"X-Visitor-IP": "not-an-address", "X-Visitor-Secret": WEB_SECRET},
+    ],
+)
+async def test_redeem_records_the_connection_without_a_valid_pair(
+    async_client, db_async, seeded, monkeypatch, headers
+):
+    _ = seeded
+    recorded = await _recorded_address(async_client, db_async, monkeypatch, headers)
+    assert recorded == "127.0.0.1"

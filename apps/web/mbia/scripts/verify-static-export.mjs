@@ -5,7 +5,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { redirectEntries, resolveStaticFile } from "./serve-out.mjs";
+import {
+  redirectEntries,
+  resolveStaticFile,
+  staysOnSite,
+} from "./serve-out.mjs";
 import { inlinedApiProblem, loadBuildEnv } from "./static-export.mjs";
 
 const REPORT_ADDRESS = /report-uri |report-to |Reporting-Endpoints/iu;
@@ -93,7 +97,10 @@ if (existsSync(out) && statSync(out).isDirectory()) {
   );
   for (const [from, to] of redirects) {
     if (resolveStaticFile(out, from)) problems.push(`${from} is still a page`);
-    if (!resolveStaticFile(out, to)) problems.push(`${from} forwards nowhere`);
+    if (!staysOnSite(to)) problems.push(`${from} forwards to another site`);
+    else if (!resolveStaticFile(out, to)) {
+      problems.push(`${from} forwards nowhere`);
+    }
   }
   // Only a static health document may live under api/ (the container smoke test
   // reads it); no sign-in or runtime-config output.

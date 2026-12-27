@@ -1284,7 +1284,8 @@ it.each(["error", "rejection"])(
     expect(actions.previewProductAction).toHaveBeenCalledWith(
       expect.objectContaining({
         id: actions.saveProductAction.mock.calls[0]?.[0].id,
-      })
+      }),
+      expect.objectContaining({ id: "u-1" })
     );
     fireEvent.click(screen.getByRole("button", { name: NEW_FLOOD }));
     expect(screen.getByLabelText("Bulletin number")).toHaveValue("");

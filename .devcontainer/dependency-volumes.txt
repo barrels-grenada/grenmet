@@ -5,6 +5,7 @@ apps/web/babydoll/node_modules
 apps/web/commit/node_modules
 apps/web/gaa/node_modules
 apps/web/games/node_modules
+apps/web/learn/node_modules
 apps/pwa/printix/node_modules
 apps/pwa/shopkeeper/node_modules
 apps/pwa/salesbus/node_modules
@@ -43,6 +44,7 @@ apps/web/babydoll/.next
 apps/web/commit/.next
 apps/web/gaa/.next
 apps/web/games/.next
+apps/web/learn/.next
 apps/pwa/printix/.next
 apps/pwa/shopkeeper/.next
 apps/pwa/salesbus/.next

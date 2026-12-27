@@ -63,7 +63,7 @@ export function JanitorHeader({
 
 const SITE_NAMES: Record<SiteCode, string> = {
   GND: "MBIA",
-  CRU: "Herbert A. Blaize",
+  CRU: "Lauriston",
 };
 
 /** Airport switcher; keeps the page and swaps only the `site` parameter. */

@@ -502,3 +502,122 @@ describe("API proxy route: policy on files the API sends (#2351)", () => {
     expect(policy).toContain("frame-ancestors 'self'");
   });
 });
+
+describe("API proxy route: the account a page was opened for", () => {
+  const ANN = "11111111-1111-4111-8111-111111111111";
+  const BEN = "22222222-2222-4222-8222-222222222222";
+
+  function benSignedIn() {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+    exchangeSessionForAccessToken.mockResolvedValue({
+      access_token: "access-ben",
+      user: { email: "ben@example.com", full_name: "Ben Baptiste", id: BEN },
+    });
+    return fetcher;
+  }
+
+  const write = (path: string, account?: string, method = "POST") =>
+    request(path, {
+      body: method === "DELETE" ? undefined : "{}",
+      headers: account ? { "x-page-account": account } : {},
+      method,
+    });
+
+  it.each([
+    ["POST", "/api/v1/eregister/observations"],
+    ["POST", "/api/v1/eregister/observations/o1/accept"],
+    ["POST", "/api/v1/eregister/observations/o1/correct"],
+    ["POST", "/api/v1/eregister/org/missing-hours/recover"],
+    // The spelling of the browser does not matter: the validated path is compared.
+    ["POST", "/api/v1/%65register/observations"],
+    ["PATCH", "/api/v1/eregister/stations/78958"],
+    ["DELETE", "/api/v1/eregister/observations/o1"],
+  ])(
+    "refuses %s %s from a page of another account and says who is signed in",
+    async (method, path) => {
+      const fetcher = benSignedIn();
+      const handler = { DELETE, PATCH, POST }[method] ?? POST;
+
+      const response = await handler(write(path, ANN, method));
+
+      expect(response.status).toBe(412);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toMatchObject({
+        code: "account_changed",
+        signed_in: { email: "ben@example.com", name: "Ben Baptiste" },
+      });
+      expect(fetcher).not.toHaveBeenCalled();
+    }
+  );
+
+  it("refuses a register write that names no account: the page is older than the check", async () => {
+    const fetcher = benSignedIn();
+
+    const response = await POST(write("/api/v1/eregister/observations"));
+
+    expect(response.status).toBe(412);
+    expect(await response.json()).toEqual({
+      detail: expect.stringContaining("out of date"),
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("tells a page older than the check to reload, in the answer that it lists", async () => {
+    const fetcher = benSignedIn();
+    const path = "/api/v1/eregister/observations/validate-synop";
+
+    const old = await POST(write(path));
+    expect(old.status).toBe(200);
+    expect(await old.json()).toMatchObject({
+      issues: [
+        {
+          field: "This page",
+          message: expect.stringContaining(
+            "reload the page, and check whose name"
+          ),
+          severity: "error",
+        },
+      ],
+      valid: false,
+    });
+    expect((await POST(write(path, ANN))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+    await POST(write(path, BEN));
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("passes a write from a page of the account that is signed in, without the header", async () => {
+    const fetcher = benSignedIn();
+
+    const response = await POST(write("/api/v1/eregister/observations", BEN));
+
+    expect(response.status).toBe(200);
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    const sent = new Headers(init.headers);
+    expect(sent.get("authorization")).toBe("Bearer access-ben");
+    expect(sent.get("x-page-account")).toBeNull();
+  });
+
+  it("compares only writes, and only under its own paths", async () => {
+    const fetcher = benSignedIn();
+
+    const read = await GET(request("/api/v1/eregister/observations"));
+    const other = await POST(write("/api/v1/example/items"));
+
+    expect([read.status, other.status]).toEqual([200, 200]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("compares the account on a warning raised from an alert", async () => {
+    const fetcher = benSignedIn();
+    const path = "/api/v1/cap/escalations";
+
+    expect((await POST(write(path, ANN))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await POST(write(path, BEN))).status).toBe(200);
+    fetcher.mockClear();
+    expect((await POST(write(path))).status).toBe(412);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

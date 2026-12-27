@@ -17,6 +17,7 @@ const LEADING_SLASHES = /^\/+/u;
 // Tried only where a run of slashes starts, so a long run in an address costs no time.
 const TRAILING_SLASHES = /(?<!\/)\/+$/u;
 const WHITESPACE = /\s+/u;
+const ONE_LEADING_SLASH = /^\/(?![/\\])/u;
 
 const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -88,10 +89,18 @@ export function redirectEntries(text) {
 
 /** Where an old address forwards to, with its query, or null. Like Pages does. */
 export function redirectFor(redirects, url) {
-  const [pathname = "/", query] = (url ?? "/").split("?", 2);
+  const address = url ?? "/";
+  const mark = address.indexOf("?");
+  const pathname = mark < 0 ? address : address.slice(0, mark);
+  const query = mark < 0 ? "" : address.slice(mark + 1);
   const to = redirects.get(pathname.replace(TRAILING_SLASHES, ""));
   if (!to) return null;
   return query ? `${to}?${query}` : to;
+}
+
+/** Whether `to` is a path of this site: browsers read `//name` as another host. */
+export function staysOnSite(to) {
+  return ONE_LEADING_SLASH.test(to ?? "");
 }
 
 /** `Key: value` lines of `_headers` (the indented lines under `/*`). */

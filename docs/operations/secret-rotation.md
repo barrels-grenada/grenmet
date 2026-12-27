@@ -322,8 +322,9 @@ Skipping the overlap makes every site answer 403.
 It is a shared header secret (at least 32 characters) that web hosts send with
 `X-Visitor-IP` and `X-Visitor-Secret`, so rate limits count the real visitor and not a
 shared Cloudflare address (`docs/env.md`). Wrong or missing, the API ignores the headers
-and keys on the connecting address; nothing breaks, limits just get coarser. It must
-differ from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`.
+and keys on the connecting address; nothing breaks, limits just get coarser and session
+records of a Worker app name an address of Cloudflare. It must differ from `SECRET_KEY`
+and every `*_SSO_CLIENT_SECRET`.
 
 It lives in **two places**: the GitHub environment secret (the API and the Docker web
 hosts, which a deploy updates together) and a **Worker secret on
@@ -341,7 +342,8 @@ Worker secrets, so you must check distinctness by hand
    match (see "Not verified").
 
 **Go back:** put the old value back on both sides. A window where the two sides differ
-is safe (coarser limits only).
+is safe: limits are coarser, and session records of a Worker app name an address of
+Cloudflare until the next token exchange.
 
 ## 7. Turnstile keys
 

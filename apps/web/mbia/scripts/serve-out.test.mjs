@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,7 @@ import {
   redirectEntries,
   redirectFor,
   resolveStaticFile,
+  staysOnSite,
 } from "./serve-out.mjs";
 
 test("listens on --port, then PORT, then 3005", () => {
@@ -101,8 +102,32 @@ test("an old address forwards to the new page and keeps its query", () => {
   redirectFor(redirects, `${"/".repeat(200_000)}x`);
   assert.ok(performance.now() - start < 1000);
   assert.equal(redirectFor(redirects, "/old/page?a=1"), "/new/page?a=1");
+  assert.equal(
+    redirectFor(redirects, "/old/page?a=1?b=2&c=/x?"),
+    "/new/page?a=1?b=2&c=/x?"
+  );
   assert.equal(redirectFor(redirects, "/old/pages"), null);
   assert.equal(redirectFor(redirects, "/"), null);
+});
+
+test("the old addresses forward with and without .html, only to this site", () => {
+  const redirects = redirectEntries(
+    readFileSync(new URL("../public/_redirects", import.meta.url), "utf8")
+  );
+  for (const [from, to] of redirects) {
+    assert.ok(staysOnSite(to), from);
+    if (!from.endsWith(".html")) {
+      assert.equal(redirectFor(redirects, `${from}.html`), to);
+    }
+  }
+  assert.equal(
+    redirectFor(redirects, "/airports/lauriston.html?a=1"),
+    "/airports/herbert-a-blaize?a=1"
+  );
+  for (const to of ["//example.com/x", "/\\example.com", "https://x.gd", ""]) {
+    assert.equal(staysOnSite(to), false, to);
+  }
+  assert.equal(staysOnSite(undefined), false);
 });
 
 test("reads the indented header lines of _headers", () => {

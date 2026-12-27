@@ -30,6 +30,7 @@ COPY apps/web/cms/package.json apps/web/cms/
 COPY apps/web/commit/package.json apps/web/commit/
 COPY apps/web/gaa/package.json apps/web/gaa/
 COPY apps/web/games/package.json apps/web/games/
+COPY apps/web/learn/package.json apps/web/learn/
 COPY apps/pwa/printix/package.json apps/pwa/printix/
 COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
 COPY apps/pwa/salesbus/package.json apps/pwa/salesbus/

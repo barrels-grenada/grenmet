@@ -16,7 +16,8 @@ This resolves decision 2 of the [Cloudflare proxy runbook](cloudflare-proxy.md).
 
 1. A new, changed or cancelled warning is readable within **15 seconds**.
 2. A copy served during an outage says when it was written, and never holds a warning
-   that is over.
+   whose time is over. It can hold one that was cancelled, for up to an hour (see "What is
+   left" below).
 3. A copy without a warning is not served during an outage: it would read as an all-clear.
 4. Nothing a signed-in person sees is kept or shared.
 

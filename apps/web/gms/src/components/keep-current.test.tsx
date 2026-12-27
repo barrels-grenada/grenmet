@@ -101,6 +101,10 @@ describe("KeepCurrent", () => {
     ["no connection", () => Promise.reject(new TypeError("down"))],
     ["an error page", async () => new Response("<html>", { status: 502 })],
     ["a page in place of the answer", async () => new Response("<html>")],
+    [
+      "warnings that cannot be read",
+      async () => Response.json({ version: null }, { status: 503 }),
+    ],
   ])(
     "says that it stopped updating after %s, and keeps the page",
     async (_, answer) => {

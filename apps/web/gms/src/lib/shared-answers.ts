@@ -1,6 +1,8 @@
 /** One answer that visitors share, and the moment (epoch ms) it stops being shared. */
 export interface SharedAnswer {
   answer: Promise<unknown>;
+  /** Set when it was not a good answer, for example "not found". */
+  failed?: boolean;
   until: number;
 }
 

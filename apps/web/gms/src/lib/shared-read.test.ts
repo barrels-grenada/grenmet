@@ -101,6 +101,15 @@ describe("sharedRead", () => {
     expect(await sharedRead("cap:warnings", read, good)).toBe(1);
   });
 
+  it("gives up made-up warnings before a real one", async () => {
+    const read = counter();
+    await sharedRead(`${ONE_WARNING}real`, read, good);
+    const missing = { isGood: () => false };
+    for (let index = 0; index < 300; index += 1)
+      await sharedRead(`${ONE_WARNING}made-up-${index}`, async () => 0, missing);
+    expect(await sharedRead(`${ONE_WARNING}real`, read, good)).toBe(1);
+  });
+
   it("shares nothing between requests of a Cloudflare Worker", async () => {
     worker.value = true;
     const read = counter();

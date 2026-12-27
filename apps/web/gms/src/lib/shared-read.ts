@@ -21,6 +21,17 @@ const MAX_ENTRIES = 200;
 /** Answers about one warning go first: made-up identifiers never push out the rest. */
 export const ONE_WARNING = "cap:alert:";
 
+/** What the store gives up first: no real answer, one warning, anything; the oldest of each. */
+function leastNeeded(): string | undefined {
+  const keys = [...sharedAnswers.keys()];
+  const warnings = keys.filter((key) => key.startsWith(ONE_WARNING));
+  return (
+    warnings.find((key) => sharedAnswers.get(key)?.failed) ??
+    warnings[0] ??
+    keys[0]
+  );
+}
+
 interface SharedOptions<T> {
   /** A moment (epoch ms) at which a good answer stops being true, if known. */
   changesAt?: (value: T) => number | undefined;
@@ -62,9 +73,8 @@ export async function sharedRead<T>(
   sharedAnswers.delete(key);
   sharedAnswers.set(key, entry);
   if (sharedAnswers.size > MAX_ENTRIES) {
-    const keys = [...sharedAnswers.keys()];
-    const oldest = keys.find((item) => item.startsWith(ONE_WARNING)) ?? keys[0];
-    if (oldest !== undefined) sharedAnswers.delete(oldest);
+    const key = leastNeeded();
+    if (key !== undefined) sharedAnswers.delete(key);
   }
   const forget = () => {
     if (sharedAnswers.get(key) === entry) sharedAnswers.delete(key);
@@ -77,6 +87,7 @@ export async function sharedRead<T>(
       if (change !== undefined)
         entry.until = Math.min(entry.until, Math.max(change, now + 1000));
     } else {
+      entry.failed = true;
       entry.until = Math.min(entry.until, Date.now() + FAILURE_FOR_MS);
     }
     return value;

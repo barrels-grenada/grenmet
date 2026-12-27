@@ -175,6 +175,7 @@ CurrentDevice = Annotated[PushAgentDevice, Depends(_current_device)]
 @dataclass(frozen=True)
 class UploadDevice:
     id: str
+    organisation_id: str
     purpose: str | None
     binding_id: str | None
 
@@ -185,7 +186,12 @@ async def _upload_device(
     """Release the connection before the product reads the upload stream."""
     try:
         device = await _authenticate(request, session, authorization)
-        agent = UploadDevice(device.id, device.purpose, device.binding_id)
+        agent = UploadDevice(
+            id=device.id,
+            organisation_id=device.organisation_id,
+            purpose=device.purpose,
+            binding_id=device.binding_id,
+        )
         await end_transaction(session)
     except SQLAlchemyError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError:
         raise PushAgentUnavailableError() from None

@@ -182,7 +182,10 @@ async def cancel_pairing_code(
         raise PairingCodeUsedError()
     if row.cancelled_at is None:
         audit_service.set_actor(session, actor.id)
-        row.cancelled_at = utc_now()
+        now = utc_now()
+        row.cancelled_at = now
+        # The release before this one knows no cancellation. It checks the expiry.
+        row.expires_at = min(row.expires_at, now)
         await session.flush()
         logger.info(
             "Push agent pairing code cancelled",

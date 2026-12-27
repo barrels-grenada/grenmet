@@ -1436,7 +1436,8 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
     or hash. Both lists take `organisation_id`, `page` and `size`.
   - `POST /organisations/admin/push-agents/pairing-codes/{code_id}/cancel` needs
     `.revoke` and fresh step-up. It returns `id` and the original `cancelled_at`
-    even on retry (409 used, 404 unknown).
+    even on retry (409 used, 404 unknown). The code's `expires_at` moves to that
+    moment, unless it was earlier.
   - `POST /organisations/public/push-agents/pairings` accepts only `code` and
     optional `agent_version`. It returns the fixed purpose and binding and shows
     the `bdt_<prefix>_<random>` device token once. Only SHA-256 hashes are stored.
@@ -2985,14 +2986,16 @@ earlier issues as Morning / Midday / Evening tabs beside the newest.
 
 `POST /api/v1/eregister/public/station-readings/{binding_id}` requires
 `Authorization: Bearer bdt_…` from a device paired for `station_readings`.
-Use the exact binding from pairing. Send 1 to 500 readings in at most 256 KiB of JSON.
+Use the exact binding from pairing. Two organisations may use the same one: their
+readings are kept apart. Send 1 to 500 readings in at most 256 KiB of JSON.
 
 ```json
 {"readings":[{"observed_at":"2026-12-23T09:00:00Z","tag":"TEMP_1","value":"007.50","status":["OK"],"raw":"TEMP_1 007.50"}]}
 ```
 
 All fields are required. Extra fields are refused. Use a timestamp with a zone
-from 90 days before receipt through 10 minutes ahead. Tags contain 1 to 16
+from 90 days before receipt through 10 minutes ahead and at most six decimals of a
+second. Tags contain 1 to 16
 uppercase ASCII letters, digits or underscores. Send value and raw line as
 text (up to 256 and 2048 characters respectively) and status as an ordered
 list of at most 32 strings of up to 64 characters, possibly empty. Text cannot
@@ -3009,7 +3012,8 @@ contain a null character.
 | 503, other server errors or lost reply | Back off and retry the unchanged batch. Database outages give 503. |
 
 The receipt gives UTC `received_at` and integer counts `stored`, `duplicates`
-and `conflicts`. The first reading for a binding, instant and tag stays stored.
+and `conflicts`. The first reading for an organisation, binding, instant and tag stays
+stored, whichever of its devices sent it.
 An exact match of value, ordered status words and raw line counts as a duplicate.
 Any difference counts as a conflict. This also applies within a batch, in input
 order. The API logs the conflicting tag, time and device id without the value.

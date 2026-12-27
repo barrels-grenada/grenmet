@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 from datetime import date as CalendarDate
 from typing import Annotated, Any, Literal, Self
@@ -40,6 +41,9 @@ class StationReading(BaseModel):
     @classmethod
     def _observed_at(cls, value: object) -> datetime:
         if isinstance(value, str):
+            # Python drops what follows, so two readings would become one.
+            if re.search(r"[.,]\d{7}", value):
+                raise ValueError("At most six decimals of a second")
             value = datetime.fromisoformat(value)
         if not isinstance(value, datetime) or value.tzinfo is None:
             raise ValueError("Expected a timestamp with a time zone")

@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
+from src.organisations.push_agents_router import UploadDevice
 
 from .exceptions import ReadingBatchTooLargeError
 from .schemas import StationReadingBatch, StationReadingReceipt
@@ -19,6 +20,7 @@ MAX_BYTES = 256 * 1024
 
 _readings = sa.table(
     "station_readings",
+    sa.column("organisation_id", sa.Text),
     sa.column("binding_id", sa.Text),
     sa.column("observed_at", sa.DateTime(timezone=True)),
     sa.column("tag", sa.Text),
@@ -48,7 +50,10 @@ async def read_batch(request: Request) -> StationReadingBatch:
 
 
 async def store(
-    register: AsyncSession, binding_id: str, device_id: str, batch: StationReadingBatch
+    register: AsyncSession,
+    device: UploadDevice,
+    binding_id: str,
+    batch: StationReadingBatch,
 ) -> StationReadingReceipt:
     received_at = datetime.now(UTC).replace(microsecond=0)
     # Take keys in a consistent order across overlapping batches. Stable sorting
@@ -57,8 +62,9 @@ async def store(
     rows = [
         {
             **reading.model_dump(),
+            "organisation_id": device.organisation_id,
             "binding_id": binding_id,
-            "device_id": device_id,
+            "device_id": device.id,
             "received_at": received_at,
         }
         for reading in readings
@@ -81,6 +87,7 @@ async def store(
                 columns.status,
                 columns.raw,
             ).where(
+                columns.organisation_id == device.organisation_id,
                 columns.binding_id == binding_id,
                 sa.tuple_(columns.observed_at, columns.tag).in_(keys),
             )
@@ -93,7 +100,7 @@ async def store(
                     "Station reading conflict tag=%s observed_at=%s device_id=%s",
                     r.tag,
                     r.observed_at.isoformat(),
-                    device_id,
+                    device.id,
                 )
     return StationReadingReceipt(
         received_at=received_at,

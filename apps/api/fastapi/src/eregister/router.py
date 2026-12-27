@@ -60,7 +60,7 @@ from .dependencies import (
     QcLimitsSetter,
     QmsReader,
     RegisterSession,
-    StationDeviceId,
+    StationDevice,
 )
 from .gmspro_router import router as gmspro_router
 from .schemas import (
@@ -1492,7 +1492,7 @@ async def put_station_sending(
     summary="Store raw readings from a paired station",
     description=(
         "Send up to 500 readings (256 KiB) with the station's device token. "
-        "Each station, instant and tag keeps its first content. Repeats count as "
+        "Each station of an organisation, instant and tag keeps its first content. Repeats count as "
         "duplicates and changed content counts as a conflict. No register entry "
         "or message is created."
     ),
@@ -1520,21 +1520,21 @@ async def upload_station_readings(
     *,
     request: Request,
     binding_id: str,
-    device_id: StationDeviceId,
+    device: StationDevice,
     register: RegisterSession,
     session: SessionDep,
 ) -> Any:
     batch = await station_readings.read_batch(request)
-    receipt = await station_readings.store(register, binding_id, device_id, batch)
+    receipt = await station_readings.store(register, device, binding_id, batch)
     await register.commit()
     # The device list is best effort. Its database cannot undo this receipt.
     try:
         async with session.begin():
-            await push_agents.record_upload(session, device_id, receipt.received_at)
+            await push_agents.record_upload(session, device.id, receipt.received_at)
     except Exception as exc:
         logger.warning(
             "Could not stamp station upload device_id=%s",
-            device_id,
+            device.id,
             extra={"error_type": type(exc).__name__},
         )
     return receipt

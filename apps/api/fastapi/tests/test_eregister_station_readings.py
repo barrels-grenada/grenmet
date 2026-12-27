@@ -13,7 +13,7 @@ from sqlalchemy import Engine, event, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from alembic import command
-from src.eregister import database
+from src.eregister import database, station_readings
 from src.main import app
 from src.organisations import push_agents
 from src.organisations.config import organisations_settings
@@ -88,8 +88,24 @@ def _receipt(
 
 
 async def test_repeat_stores_once_preserves_text_and_counts_every_reading(
-    upload, device, register_db: AsyncSession, db_async: AsyncSession
+    upload,
+    device,
+    register_db: AsyncSession,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    arrivals = [
+        datetime(2026, 12, 27, 12, 0, tzinfo=UTC),
+        datetime(2026, 12, 27, 12, 5, tzinfo=UTC),
+    ]
+    clock = iter(arrivals)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ARG003
+            return next(clock)
+
+    monkeypatch.setattr(station_readings, "datetime", Clock)
     row = _reading()
     first = _receipt(await upload(row), 1, 0, 0)
     same = datetime.fromisoformat(row["observed_at"]).astimezone(
@@ -97,6 +113,8 @@ async def test_repeat_stores_once_preserves_text_and_counts_every_reading(
     )
     again = _receipt(await upload({**row, "observed_at": same.isoformat()}), 0, 1, 0)
     [stored] = (await register_db.execute(ROWS)).mappings().all()
+    assert [first, again] == arrivals
+    assert stored["organisation_id"] == device["organisation_id"]
     assert stored["binding_id"] == "AWS-1"
     assert stored["device_id"] == device["device_id"]
     assert stored["received_at"] == first
@@ -131,6 +149,54 @@ async def test_conflicts_preserve_first_content_and_log_only_key_and_device(
         assert part in caplog.text
     for secret in ("007.50", "008.50", "different", device["device_token"]):
         assert secret not in caplog.text
+
+
+async def test_two_organisations_may_use_the_same_station_id(
+    upload, device, async_client, register_db, db_async
+) -> None:
+    headers, other = await agents._setup(db_async)
+    issued = await agents._code(
+        async_client, headers, other, purpose="station_readings", binding_id="AWS-1"
+    )
+    paired = (await agents._pair(async_client, issued["code"])).json()
+    ours = _reading()
+    theirs = {**ours, "value": "31.0", "raw": "TEMP_1 31.0"}
+
+    async def upload_theirs() -> httpx.Response:
+        return await async_client.post(
+            URL,
+            headers=agents._bearer(paired["device_token"]),
+            json={"readings": [theirs]},
+        )
+
+    _receipt(await upload(ours), 1, 0, 0)
+    _receipt(await upload_theirs(), 1, 0, 0)
+    _receipt(await upload(ours), 0, 1, 0)
+    _receipt(await upload_theirs(), 0, 1, 0)
+    stored = (await register_db.execute(ROWS)).mappings().all()
+    assert {row["organisation_id"]: row["value"] for row in stored} == {
+        device["organisation_id"]: ours["value"],
+        other.id: theirs["value"],
+    }
+
+
+async def test_a_replacement_device_recognises_what_the_old_one_sent(
+    upload, device, async_client, register_db, db_async
+) -> None:
+    row = _reading()
+    _receipt(await upload(row), 1, 0, 0)
+    headers, _ = await agents._setup(db_async)
+    org = await db_async.get(PlatformOrganisation, device["organisation_id"])
+    issued = await agents._code(
+        async_client, headers, org, purpose="station_readings", binding_id="AWS-1"
+    )
+    paired = (await agents._pair(async_client, issued["code"])).json()
+    repeated = await async_client.post(
+        URL, headers=agents._bearer(paired["device_token"]), json={"readings": [row]}
+    )
+    _receipt(repeated, 0, 1, 0)
+    [stored] = (await register_db.execute(ROWS)).mappings().all()
+    assert stored["device_id"] == device["device_id"]
 
 
 async def test_first_occurrence_wins_within_one_call(upload, register_db) -> None:
@@ -242,6 +308,7 @@ async def test_one_bad_reading_refuses_the_whole_batch_and_can_be_isolated(
         _reading(observed_at=(now - timedelta(days=91)).isoformat()),
         _reading(observed_at=(now + timedelta(minutes=11)).isoformat()),
         _reading(observed_at=int(now.timestamp())),
+        _reading(observed_at=f"{now:%Y-%m-%dT%H:%M:%S}.1234567Z"),
         _reading(tag=""),
         _reading(tag="A" * 17),
         _reading(tag="a-b"),

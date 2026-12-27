@@ -509,6 +509,7 @@ async def test_only_the_issuer_sets_the_device_binding(
         {**binding, "binding_id": "invalid\x00id"},
         {**binding, "binding_id": "station 1"},
         {**binding, "binding_id": "../station"},
+        {**binding, "binding_id": "s" * 65},
     ):
         response = await async_client.post(
             CODES,
@@ -604,6 +605,13 @@ async def test_cancel_once_is_audited_and_prevents_pairing(
     assert (await async_client.get(CODES, headers=headers)).json()["count"] == 0
     refused = await _pair(async_client, created["code"])
     assert refused.status_code == 410
+    # The release before this one refuses a code only when it is used or expired.
+    row = await db_async.get(
+        PushAgentPairingCode, created["id"], populate_existing=True
+    )
+    assert row is not None
+    assert row.used_at is None
+    assert row.expires_at == row.cancelled_at <= utc_now()
     missing = await async_client.post(f"{CODES}/unknown/cancel", headers=headers)
     assert missing.status_code == 404
 
@@ -617,11 +625,38 @@ async def test_cancel_once_is_audited_and_prevents_pairing(
         )
     ).all()
     assert entry.actor_user_id == admin.id
-    assert {change["field"] for change in entry.changes} == {"cancelled_at"}
+    assert {change["field"] for change in entry.changes} == {
+        "cancelled_at",
+        "expires_at",
+    }
     logs = " ".join(str(vars(record)) for record in caplog.records)
     for result in (first.text, refused.text, str(entry.changes), logs):
         assert created["code"] not in result
         assert push_agents.hash_secret(created["code"]) not in result
+
+
+async def test_cancelling_an_expired_code_keeps_its_own_expiry(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    created = await _code(async_client, headers, org)
+    expired = utc_now() - timedelta(minutes=1)
+    await db_async.execute(
+        update(PushAgentPairingCode)
+        .where(PushAgentPairingCode.id == created["id"])
+        .values(expires_at=expired)
+    )
+    await db_async.commit()
+    response = await async_client.post(
+        f"{CODES}/{created['id']}/cancel", headers=headers
+    )
+    assert response.status_code == 200
+    row = await db_async.get(
+        PushAgentPairingCode, created["id"], populate_existing=True
+    )
+    assert row is not None
+    assert row.cancelled_at is not None
+    assert row.expires_at == expired
 
 
 async def test_pair_and_cancel_wait_on_the_same_code_and_only_one_wins(

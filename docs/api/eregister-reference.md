@@ -14,7 +14,9 @@ invariants and says which section to read. Paths without a folder are files in
 
 The [device upload](contracts.md#raw-station-readings) writes only to
 `station_readings` in the eRegister database (migration `eregister_0015`).
-The pairing binding identifies the station independently of the station registry.
+The organisation and the pairing binding identify the station independently of the
+station registry. The device is not part of the key, so a replacement that sends the
+same readings again gets duplicates.
 `station_readings.py` inserts in key order and compares repeats with the committed
 winner. The route commits the batch before updating the device's `last_upload_at`
 in the application database. A failed timestamp update leaves the receipt valid.

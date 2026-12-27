@@ -11,7 +11,7 @@ from src.auth.models import User
 from src.auth.policy import require_permission
 from src.eregister.exceptions import RegisterDatabaseUnavailableError
 from src.exceptions import AuthorizationError, NotFoundError
-from src.organisations.push_agents_router import UploadAgent
+from src.organisations.push_agents_router import UploadAgent, UploadDevice
 
 from . import database
 
@@ -35,15 +35,15 @@ async def get_session() -> AsyncGenerator[AsyncSession]:
 RegisterSession = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def station_device_id(binding_id: str, device: UploadAgent) -> str:
+async def station_device(binding_id: str, device: UploadAgent) -> UploadDevice:
     if device.purpose != "station_readings":
         raise AuthorizationError()
     if device.binding_id != binding_id:
         raise NotFoundError("Not found")
-    return device.id
+    return device
 
 
-StationDeviceId = Annotated[str, Depends(station_device_id)]
+StationDevice = Annotated[UploadDevice, Depends(station_device)]
 
 
 def key_holder(permission_key: str) -> Callable[[User], Awaitable[User]]:

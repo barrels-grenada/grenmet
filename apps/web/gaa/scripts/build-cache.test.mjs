@@ -30,6 +30,11 @@ test("a change of one setting is a new build, no change is the same one", () => 
       name
     );
   }
+  const launch = { CF_PAGES_BRANCH: "main", GAA_LAUNCHED: "true" };
+  assert.notEqual(
+    plannedBuild({ ...launch, CF_PAGES_BRANCH: "staging" }).hash,
+    plannedBuild(launch).hash
+  );
 });
 
 test("the settings files and the finished site belong to the build", () => {

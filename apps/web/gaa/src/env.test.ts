@@ -30,7 +30,15 @@ describe.each([
 ] as const)("%s", (name) => {
   it("is on only for the word true", () => {
     expect(parseEnv({ [name]: "true" })[name]).toBe(true);
-    for (const value of [undefined, "", "false", "1", "yes", "TRUE"]) {
+    for (const value of [
+      undefined,
+      "",
+      "false",
+      "1",
+      "TRUE",
+      " true ",
+      "true\n",
+    ]) {
       expect(parseEnv({ [name]: value })[name]).toBe(false);
     }
   });

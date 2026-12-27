@@ -27,6 +27,13 @@ import {
 } from "./export-rules.mjs";
 import { loadBuildEnv } from "./load-env.mjs";
 
+// Without it an older Node would skip the clean-up below and still end well.
+if (typeof import.meta.main !== "boolean") {
+  throw new Error(
+    `Requires Node.js 24.2 or later; found ${process.version}. Pages builds set NODE_VERSION=24.`
+  );
+}
+
 /** Finishes `<root>/out`. `settings` are the ones `next build` read. */
 export function finishExport(root, settings, articles) {
   const out = path.join(root, "out");

@@ -17,7 +17,7 @@ function originOf(value: string | undefined, fallback: string): string {
 }
 
 /** Off unless the value is exactly "true": a typing error publishes nothing. */
-const isOn = (value: string | undefined) => value?.trim() === "true";
+const isOn = (value: string | undefined) => value === "true";
 
 /** Cloudflare Pages names the branch it builds. Any other build has no branch here. */
 const isLiveBranch = (branch: string | undefined) =>

@@ -6,6 +6,12 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+if (typeof import.meta.main !== "boolean") {
+  throw new Error(
+    `Requires Node.js 24.2 or later; found ${process.version}. Pages builds set NODE_VERSION=24.`
+  );
+}
+
 const EDGE_SLASHES = /^\/+|\/+$/gu;
 const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",

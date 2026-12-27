@@ -3693,6 +3693,45 @@ describe("what was typed and not saved", () => {
     expect(mine()).toBe(true);
   });
 
+  it("keeps the readings when only the answer who typed them cannot be written", async () => {
+    await openEntryForm();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await comeBack();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    const before = { ...localStorage };
+    expect(Object.values(before)[0]).toContain('"284"');
+    // The archive has no place to say that the computer cannot keep it.
+    press("Observation archive");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect({ ...localStorage }).toEqual(before);
+    await openAgain();
+    expect(screen.getByText(DID_YOU)).toBeTruthy();
+  });
+
+  it("keeps no copy that calls them this person's own once that is doubtful", async () => {
+    mocks.list.mockResolvedValue({ data: { observations: [] } });
+    const page = render(<ERegister keepsTyped />);
+    await screen.findByText("No saved observations yet");
+    press("New observation");
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    expect(Object.values({ ...localStorage })[0]).toContain('"mine":true');
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    mocks.change = {};
+    await act(async () => page.rerender(<ERegister keepsTyped />));
+    expect(localStorage).toHaveLength(0);
+    expect(screen.getByText(NOT_KEPT_HERE)).toBeTruthy();
+  });
+
   it("does not say that it is kept once another tab removed the copy", async () => {
     await type();
     localStorage.clear();

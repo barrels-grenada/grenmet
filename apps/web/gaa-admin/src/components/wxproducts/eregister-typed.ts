@@ -108,8 +108,21 @@ function store(name: string, copy: TypedCopyText): boolean {
     localStorage.setItem(name, JSON.stringify(copy));
     return true;
   } catch {
+    if (holds(name, copy)) return true;
     // What was kept before is not what stands in the form: better none than an old one.
     drop(name);
+    return false;
+  }
+}
+
+/** Whether it is there already; at most, the person is asked whether they typed it. */
+function holds(name: string, copy: TypedCopyText): boolean {
+  try {
+    const there = localStorage.getItem(name);
+    return [copy, { ...copy, mine: false }].some(
+      (one) => JSON.stringify(one) === there
+    );
+  } catch {
     return false;
   }
 }

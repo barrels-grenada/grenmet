@@ -283,6 +283,11 @@ class PairingCodeInvalidError(AppException):
         super().__init__("Pairing code not recognised", status.HTTP_401_UNAUTHORIZED)
 
 
+class PairingCodeNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Pairing code not found", status.HTTP_404_NOT_FOUND)
+
+
 class PairingCodeUsedError(AppException):
     def __init__(self) -> None:
         super().__init__(
@@ -298,6 +303,13 @@ class PairingCodeExpiredError(AppException):
         )
 
 
+class PairingCodeCancelledError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "This pairing code was cancelled. Ask for a new code.", status.HTTP_410_GONE
+        )
+
+
 class DeviceTokenInvalidError(AppException):
     """Missing, malformed, unknown, expired or revoked device token: one message.
 
@@ -308,6 +320,13 @@ class DeviceTokenInvalidError(AppException):
             "Invalid, expired or revoked device token",
             status.HTTP_401_UNAUTHORIZED,
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+class PushAgentUnavailableError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "Device check unavailable", status.HTTP_503_SERVICE_UNAVAILABLE
         )
 
 

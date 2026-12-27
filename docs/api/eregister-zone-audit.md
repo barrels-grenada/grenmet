@@ -2,17 +2,17 @@
 
 **Status:** Active reference  
 **Owner:** Barrels platform  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
-**Audited 22 December 2026** against the eRegister routers and their dependencies.
-Of 33 operations, 24 lack a zone immediately after `/api/v1/eregister`.
+**Audited 23 December 2026** against the eRegister routers and their dependencies.
+Of 34 operations, 24 lack a zone immediately after `/api/v1/eregister`.
 The [route catalogue](routes.md#eregister) finds zone words anywhere in the path.
 This audit uses [ADR-0025](../adr/0025-api-conventions.md) and the caller each
 handler admits. It changes no paths or permissions.
 
 ## How to read the inventory
 
-- **Keep** the three anonymous `public` reads.
+- **Keep** the three anonymous `public` reads and the device-authenticated upload.
 - **Migrate** the 23 unzoned staff operations to `admin` in later slices.
   A named permission qualifies for `admin` even when ordinary staff hold it.
   In `src/eregister/router.py`, **Register access** means `BrowserUser` with
@@ -38,6 +38,7 @@ No operation serves only the caller's own records (`me`).
 | `eregisterPublicClimateIndices` | GET | `/api/v1/eregister/public/climate-indices` | public | Anonymous | Keep |
 | `eregisterPublicCurrentConditions` | GET | `/api/v1/eregister/public/current` | public | Anonymous | Keep |
 | `eregisterPublicMonthSummary` | GET | `/api/v1/eregister/public/month-summary` | public | Anonymous | Keep |
+| `eregisterUploadStationReadings` | POST | `/api/v1/eregister/public/station-readings/{binding_id}` | public | Paired device for this station | Keep |
 | `eregisterGmsProLatestMetar` | GET | `/api/v1/eregister/gmspro/metar/latest` | org or admin | `GmsProReader` | Review |
 | `eregisterGetMissingHours` | GET | `/api/v1/eregister/org/missing-hours` | admin | `eregister.missing_hours.read` | Review |
 | `eregisterRecoverMissingHour` | POST | `/api/v1/eregister/org/missing-hours/recover` | admin | `eregister.missing_hours.recover` | Review |

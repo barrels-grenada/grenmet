@@ -710,22 +710,19 @@ def _custom_openapi() -> dict[str, Any]:
     _lift_inline_enums(schema)
     _name_binary_bodies(schema)
     declare_shared_errors(schema)
-    # The phone-app error intake reads its body as a stream, so its schema is
-    # registered here as a named component (see monitoring's router).
-    # Its nested models (the ClientErrorApp enum) become named components too, so
-    # no reference points at a local $defs the client generator cannot resolve.
+    # Streamed bodies have no FastAPI body parameter. Register their schemas and
+    # nested models so the client generator can resolve every reference.
     components = schema.setdefault("components", {}).setdefault("schemas", {})
-    report = ClientErrorReport.model_json_schema(
-        mode="validation", ref_template="#/components/schemas/{model}"
-    )
-    components.update(report.pop("$defs", {}))
-    components["ClientErrorReport"] = report
-    # The report form without sign-in is read by hand as well (cases' public router).
-    form = PublicReportForm.model_json_schema(
-        mode="validation", ref_template="#/components/schemas/{model}"
-    )
-    components.update(form.pop("$defs", {}))
-    components["PublicReportForm"] = form
+    # The second one is the report form without sign-in (cases' public router).
+    streamed = [ClientErrorReport, PublicReportForm]
+    if installed("eregister"):
+        streamed.append(import_module("src.eregister.schemas").StationReadingBatch)
+    for model in streamed:
+        body = model.model_json_schema(
+            mode="validation", ref_template="#/components/schemas/{model}"
+        )
+        components.update(body.pop("$defs", {}))
+        components[model.__name__] = body
     app.openapi_schema = schema
     return schema
 

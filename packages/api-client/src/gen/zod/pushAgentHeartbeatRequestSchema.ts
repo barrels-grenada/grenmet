@@ -22,4 +22,17 @@ export const pushAgentHeartbeatRequestSchema = z.object({
       z.null().nullable(),
     ])
     .optional(),
+  /**
+   * Pending Count
+   */
+  pending_count: z
+    .union([z.int().min(0).max(1000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Oldest Pending At
+   * Time with a zone, at most ten minutes ahead. Send null to clear.
+   */
+  oldest_pending_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

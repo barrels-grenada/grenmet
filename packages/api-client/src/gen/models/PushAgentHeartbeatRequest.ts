@@ -5,4 +5,9 @@
 
 export type PushAgentHeartbeatRequest = {
   agent_version?: string | null;
+  pending_count?: number | null;
+  /**
+   * @description Time with a zone, at most ten minutes ahead. Send null to clear.
+   */
+  oldest_pending_at?: string | null;
 };

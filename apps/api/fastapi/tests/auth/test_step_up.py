@@ -362,6 +362,11 @@ ROUTES = [
         "/api/v1/organisations/admin/push-agents/pairing-codes",
         {"organisation_id": "o", "label": "Terminal"},
     ),
+    (
+        "POST",
+        f"/api/v1/organisations/admin/push-agents/pairing-codes/{ID}/cancel",
+        None,
+    ),
     ("POST", f"/api/v1/organisations/admin/push-agents/{ID}/revoke", None),
     (
         "POST",

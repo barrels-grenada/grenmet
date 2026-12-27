@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -1420,19 +1420,39 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/redemptions/confirm` (`rewards.write`). A key acts on its own
   organisation only (the organisation header is ignored), needs the scope and the
   organisation's entitlement (403), and a revoked or expired key is 401.
-- **On-site push agents** (#1314, slice 1; off until `ORG_PUSH_AGENTS_ENABLED`):
-  admin `POST /organisations/admin/push-agents/pairing-codes` (one-time `bpc_…`
-  code for one organisation, default one hour, at most 48 hours; step-up),
-  `GET /organisations/admin/push-agents` (devices with `last_heartbeat_at`, never
-  the token) and `POST /organisations/admin/push-agents/{device_id}/revoke`
-  (step-up; idempotent). Public `POST /organisations/public/push-agents/pairings`
-  exchanges the code for a device token `bdt_<prefix>_<random>` shown once (only
-  SHA-256 stored; 401 unknown, 409 used, 410 expired, 403 suspended organisation;
-  10 a minute per address) and `POST /organisations/public/push-agents/heartbeats`
-  takes `Authorization: Bearer bdt_…` (one 401 for missing, unknown, expired or
-  revoked, after which the agent stops; 120 a minute per address counted before
-  the token check, 6 a minute per device). While off, everything but list and
-  revoke answers 404.
+- **On-site push agents** (#1314, #4652). With `ORG_PUSH_AGENTS_ENABLED` off,
+  only device listing and revocation remain available. Other push agent routes
+  return 404. Unknown request body fields are ignored, so a device cannot set its
+  own binding.
+  - `POST /organisations/admin/push-agents/pairing-codes` needs
+    `organisations.push_agents.pair` and fresh step-up. It shows a single-use
+    `bpc_…` code once (one hour by default, at most 48 hours). Include both
+    `purpose` (`station_readings`) and `binding_id` (station id) or neither.
+    A station id is a letter or digit followed by up to 63 letters, digits, `.`,
+    `_` or `-`; anything else gives 422.
+  - `GET /organisations/admin/push-agents/pairing-codes` needs `.read`. It lists
+    unused, unexpired, uncancelled codes by id, organisation, label, purpose,
+    binding, `created_by_user_id`, creation and expiry. It never returns a code
+    or hash. Both lists take `organisation_id`, `page` and `size`.
+  - `POST /organisations/admin/push-agents/pairing-codes/{code_id}/cancel` needs
+    `.revoke` and fresh step-up. It returns `id` and the original `cancelled_at`
+    even on retry (409 used, 404 unknown).
+  - `POST /organisations/public/push-agents/pairings` accepts only `code` and
+    optional `agent_version`. It returns the fixed purpose and binding and shows
+    the `bdt_<prefix>_<random>` device token once. Only SHA-256 hashes are stored.
+    Pairing allows 10 attempts a minute per address (401 unknown, 409 used,
+    410 expired or cancelled, 403 suspended organisation).
+  - `POST /organisations/public/push-agents/heartbeats` takes
+    `Authorization: Bearer bdt_…`. An agent may report `pending_count` (0 to
+    1,000,000) and `oldest_pending_at` (zoned timestamp at most ten minutes ahead).
+    Omission preserves each value and explicit null clears it. Missing, unknown,
+    expired or revoked tokens give 401 and the agent stops. Limits are 120 a
+    minute per address before checking the token and 6 a minute per device.
+  - `GET /organisations/admin/push-agents` (`.read`) shows the device's purpose,
+    binding, `last_heartbeat_at`, both backlog fields and `last_upload_at`
+    (updated after a [station upload](#raw-station-readings)). Only the token prefix is visible.
+    `POST /organisations/admin/push-agents/{device_id}/revoke` is idempotent and
+    needs `.revoke` and fresh step-up.
 - **Membership grants** (ADR-0044 S3, `organisations/team.py`): org-zone routes under
   `/organisations/org`: `GET /role-bundles` (entitled products; `grantable` for the
   caller), `GET`/`POST /members/{membership_id}/grants` (live grants; grant with
@@ -2953,6 +2973,38 @@ its source issue timestamp must not be represented as a measured observation tim
 `today_issues` lists every current issue for the base date (newest revision per
 kind, oldest issue first); its last entry is `periods[0]`. weather.gd offers the
 earlier issues as Morning / Midday / Evening tabs beside the newest.
+
+### Raw station readings
+
+`POST /api/v1/eregister/public/station-readings/{binding_id}` requires
+`Authorization: Bearer bdt_…` from a device paired for `station_readings`.
+Use the exact binding from pairing. Send 1 to 500 readings in at most 256 KiB of JSON.
+
+```json
+{"readings":[{"observed_at":"2026-12-23T09:00:00Z","tag":"TEMP_1","value":"007.50","status":["OK"],"raw":"TEMP_1 007.50"}]}
+```
+
+All fields are required. Extra fields are refused. Use a timestamp with a zone
+from 90 days before receipt through 10 minutes ahead. Tags contain 1 to 16
+uppercase ASCII letters, digits or underscores. Send value and raw line as
+text (up to 256 and 2048 characters respectively) and status as an ordered
+list of strings, possibly empty. Text cannot contain a null character.
+
+| Response | Sender action |
+| --- | --- |
+| 200 | Accept the receipt only when the three counts add up to the batch size. |
+| 400, 413, 422 | Content error. Halve the batch and retry each half. Set aside a single failing reading. Size or count over the limit gives 413. Invalid JSON, an empty list or an invalid reading gives 422. |
+| 401 | Stop and keep the queue until paired again. The token is missing, invalid, unknown, expired or revoked. User sessions, API keys and other schemes also fail. |
+| 403 | Keep the queue. Check device purpose and organisation suspension. |
+| 404 | Keep the queue. Check the binding and `ORG_PUSH_AGENTS_ENABLED`. A wrong binding reveals nothing about the station. |
+| 429 | Wait for `Retry-After` seconds. Uploads allow 30 per minute per device and share the 120 per minute address limit with heartbeats. |
+| 503, other server errors or lost reply | Back off and retry the unchanged batch. Database outages give 503. |
+
+The receipt gives UTC `received_at` and integer counts `stored`, `duplicates`
+and `conflicts`. The first reading for a binding, instant and tag stays stored.
+An exact match of value, ordered status words and raw line counts as a duplicate.
+Any difference counts as a conflict. This also applies within a batch, in input
+order. The API logs the conflicting tag, time and device id without the value.
 
 ### Public current conditions
 

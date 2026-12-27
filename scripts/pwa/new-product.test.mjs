@@ -33,6 +33,7 @@ const TEXT = /\.(?:py|md|json|tsx?|mjs|css)$/u;
 const TAKEN = /already used by .*hr\/register\.py/u;
 const BUILT_ON = /builds on the product's first migration/u;
 const UNCOMMITTED = /not committed/u;
+const NO_FETCH = /Could not fetch origin\/dev/u;
 const NO_GIT = /git does not work/u;
 const EDITED = /Nothing was removed[\s\S]*config\.py \(app-setting\)/u;
 const EDITED_LINE = /Nothing was removed[\s\S]*package\.json \(app-line\)/u;
@@ -95,7 +96,9 @@ function fixture(t) {
   git(root, "init", "-q");
   git(root, "add", "-A");
   git(root, "commit", "-qm", "base");
-  git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
+  // Its own origin, so that the removal can fetch dev.
+  git(root, "remote", "add", "origin", root);
+  git(root, "update-ref", "refs/heads/dev", "HEAD");
   return root;
 }
 
@@ -367,17 +370,17 @@ test("removal keeps uncommitted work and anything that reached dev", (t) => {
   const { migration } = removal(root);
   git(root, "add", "-A");
   git(root, "commit", "-qm", "product");
-  git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
+  git(root, "update-ref", "refs/heads/dev", "HEAD");
   assert.throws(() => removeProduct(removal(root)), IN_DEV);
   assert.ok(existsSync(join(root, API, "src/trial")));
   // Merged under another date, and with the folder renamed: still the same revision.
   git(root, "mv", migration, migration.replace("20", "21"));
   git(root, "mv", `${API}/src/trial`, `${API}/src/trial2`);
   git(root, "commit", "-qm", "dated again");
-  git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
+  git(root, "update-ref", "refs/heads/dev", "HEAD");
   git(root, "reset", "-q", "--hard", "HEAD~1");
   assert.throws(() => removeProduct(removal(root)), IN_DEV);
-  git(root, "update-ref", "refs/remotes/origin/dev", "HEAD~1");
+  git(root, "update-ref", "refs/heads/dev", "HEAD~1");
   // The migration counts as the product's own work too.
   writeFileSync(
     join(root, migration),
@@ -416,6 +419,12 @@ test("removal keeps uncommitted work and anything that reached dev", (t) => {
   assert.throws(() => removeProduct(removal(root)), NO_GIT);
   assert.ok(existsSync(join(root, "apps/pwa/trial")));
   writeFileSync(gitHead, pointer);
+  // Nor without a fresh look at dev, also when an older one is still there.
+  git(root, "config", "remote.origin.url", join(root, "gone"));
+  assert.throws(() => removeProduct(removal(root)), NO_FETCH);
+  git(root, "config", "--unset", "remote.origin.url");
+  assert.throws(() => removeProduct(removal(root)), NO_FETCH);
+  git(root, "config", "remote.origin.url", root);
   // Nor in a copy that is no repository at all.
   const away = join(root, "..", `${basename(root)}-git`);
   t.after(() => rmSync(away, { force: true, recursive: true }));

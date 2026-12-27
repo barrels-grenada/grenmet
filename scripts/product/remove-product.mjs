@@ -111,18 +111,10 @@ function assertRemovable(plan) {
     );
   }
   // Only a fresh look says whether it is in dev.
-  if (
-    git(plan.root, "remote", "get-url", "origin").status === 0 &&
-    git(plan.root, "fetch", "--quiet", "origin", DEV_REF).status !== 0
-  ) {
+  if (git(plan.root, "fetch", "--quiet", "origin", DEV_REF).status !== 0) {
     throw new UsageError(
       "Could not fetch origin/dev, so it is not certain that the product never reached it."
     );
-  }
-  if (
-    git(plan.root, "rev-parse", "-q", "--verify", "origin/dev").status !== 0
-  ) {
-    throw new UsageError("There is no origin/dev to compare with.");
   }
   const folder = `origin/dev:apps/api/fastapi/src/${plan.name}`;
   // By revision, not file name: a migration is often dated again before it merges.
@@ -130,6 +122,10 @@ function assertRemovable(plan) {
     plan.root,
     ...["grep", "-qF", plan.revision, "origin/dev", "--", VERSIONS]
   );
+  // 1 is "not found"; anything else is a failure, and then nothing is certain.
+  if (found.status > 1 || found.status === null) {
+    throw new UsageError("git could not search origin/dev for the migration.");
+  }
   if (
     git(plan.root, "cat-file", "-e", folder).status === 0 ||
     found.status === 0

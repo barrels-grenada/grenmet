@@ -351,6 +351,7 @@ export function columnKeys(column: FieldColumn): readonly string[] {
 const LINE_BREAK = /[\r\n]/gu;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
+const ANY_SPACE = /\s/gu;
 /** Slashes alone, of any length: the reading was not made. It has no sign. */
 export const NOT_OBSERVED = /^\/+$/u;
 
@@ -445,7 +446,8 @@ export function cellUpdates(
     ];
   }
   if (!column.signed) return [[column.key, text]];
-  const keyed = text.replaceAll(SIGN_GAP, "");
+  // A pasted tab would fill up half a reading: the register trims it.
+  const keyed = text.replaceAll(ANY_SPACE, "");
   const { digits, lead } = splitSigned(values[column.key] ?? "");
   if (column.signed.role === "sign") {
     // The last digit is the sign, so "0", and "10" keyed with its indicator as on

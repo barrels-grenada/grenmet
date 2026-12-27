@@ -665,6 +665,9 @@ it.each<[string, string[], string, string]>([
   [MINUS_DRAFT, ["clear", "051"], "051", "1051"],
   [MINUS_DRAFT, ["over 051"], "051", "1051"],
   [MINUS_DRAFT, ["paste 051"], "051", "1051"],
+  // A pasted tab or hard space does not complete half a reading.
+  [PLUS_DRAFT, ["paste 28\t"], "28", "0 28"],
+  [MINUS_DRAFT, ["paste 05\u00a0"], "05", "1 05"],
   [MINUS_DRAFT, ["paste 10511"], "050", "1050"],
 ])(
   "keeps sign and digits together: %j then %j shows %j and stores %j",

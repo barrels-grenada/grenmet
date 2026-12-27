@@ -600,8 +600,8 @@ order below.
     and not http.host in {…})
    ```
 
-   `{…}` is the host allowlist. The repository lists 65 hosts (27 Dec 2026, with `games` on
-   production, `bishop` and `learn` on staging, `gaa` on both). The live rule admits 60 of them: `hr`
+   `{…}` is the host allowlist. The repository lists 66 hosts (27 Dec 2026, with `games` on
+   production, `bishop`, `learn` and `park` on staging, `gaa` on both). The live rule admits 61 of them: `hr`
    and `ops` on production, `learn` on staging and `gaa` on both join it when each is set up. Both are in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
    Action: static redirect, **302**, to `https://barrels.gd/`, query string not
    preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
@@ -650,7 +650,7 @@ order below.
   dashboard-made rules of the same description (or a babydoll redirect) in place,
   keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
   is generated: the Traefik routers in `cloudflare_rulesets.py` plus
-  `scripts/production/cloudflare-hosts.json` (65 hosts on 27 Dec 2026, janitor, games, gaa, hr and ops on
+  `scripts/production/cloudflare-hosts.json` (66 hosts on 27 Dec 2026, janitor, games, gaa, hr and ops on
   both; the live rule leaves out `hr` and `ops` on production until their go-live, `learn` on staging and
   `gaa` on both). Add a
   launching host to one of those two places. Until `--apply` may run (Owner run, step 1), also

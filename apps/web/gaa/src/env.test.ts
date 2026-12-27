@@ -53,3 +53,13 @@ describe("GAA_LAUNCHED on Cloudflare Pages", () => {
     expect(launched("pr-1")).toBe(false);
   });
 });
+
+describe("IS_DRAFT_SITE", () => {
+  it("is on for staging and off for the live site and other builds", () => {
+    const draft = (CF_PAGES_BRANCH?: string) =>
+      parseEnv({ CF_PAGES_BRANCH }).IS_DRAFT_SITE;
+    expect(draft("staging")).toBe(true);
+    expect(draft("main")).toBe(false);
+    expect(draft()).toBe(false);
+  });
+});

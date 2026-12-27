@@ -44,3 +44,10 @@ export const env = createEnv({
   },
   skipValidation: process.env.SKIP_ENV_VALIDATION === "true",
 });
+
+/** Cloudflare Pages names the branch it builds. Every branch but main is a draft; any other build has no branch here. */
+export const isDraftBranch = (branch: string | undefined) =>
+  Boolean(branch) && branch !== "main";
+
+/** Read when the site is built, in server components only. */
+export const IS_DRAFT_SITE = isDraftBranch(process.env.CF_PAGES_BRANCH);

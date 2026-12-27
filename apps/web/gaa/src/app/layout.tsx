@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 import { Providers } from "@/app/providers";
+import { DraftNotice } from "@/components/draft-notice";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { env } from "@/env";
@@ -47,6 +48,7 @@ export default function RootLayout({
       <body className="bg-background text-foreground flex min-h-dvh flex-col font-sans antialiased">
         <Providers>
           <SkipLink />
+          {env.IS_DRAFT_SITE ? <DraftNotice /> : null}
           <SiteHeader />
           <main
             className="flex-1 outline-none"

@@ -2,6 +2,7 @@ import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import type { Metadata } from "next";
 import { Overpass } from "next/font/google";
+import { DraftNotice } from "@/components/draft-notice";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
@@ -9,7 +10,7 @@ import {
   MAIN_CONTENT_ID,
   SkipLink,
 } from "@barrelsgd/ui/components/ui/skip-link";
-import { env } from "@/lib/env";
+import { env, IS_DRAFT_SITE } from "@/lib/env";
 
 const overpass = Overpass({
   subsets: ["latin"],
@@ -43,6 +44,7 @@ export default function RootLayout({
         <PublicEnvScript />
         <PostHogProvider app="mbia" privacyHref="/privacy">
           <SkipLink />
+          {IS_DRAFT_SITE ? <DraftNotice /> : null}
           <SiteHeader />
           <main className="outline-none" id={MAIN_CONTENT_ID} tabIndex={-1}>
             {children}

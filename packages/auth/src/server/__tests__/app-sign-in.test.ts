@@ -8,7 +8,11 @@ vi.mock("next/headers", () => ({
     Promise.resolve({ get: () => undefined, set: () => undefined }),
 }));
 
-import { completeAppSignIn, startAppSignIn } from "../app-sign-in";
+import {
+  completeAppSignIn,
+  keepAppSession,
+  startAppSignIn,
+} from "../app-sign-in";
 
 const config = {
   appName: "events",
@@ -71,6 +75,58 @@ function callback(query: string, cookie?: string) {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("keepAppSession", () => {
+  const PERSON = "0b1f7c9e-0000-4000-8000-000000000002";
+  const OTHER = "0b1f7c9e-0000-4000-8000-000000000003";
+  const visit = (query: Record<string, string>, session?: string) =>
+    keepAppSession(
+      config,
+      new NextRequest(
+        `https://events.barrels.test/auth/start?${new URLSearchParams(query)}`,
+        {
+          headers: {
+            host: "events.barrels.test",
+            ...(session ? { cookie: `events_session=${session}` } : {}),
+          },
+        }
+      )
+    );
+
+  it("goes straight on for the person this app is open for", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json(sessionResponse())
+    );
+    const response = await visit(
+      { account: PERSON, returnTo: "/security" },
+      "open"
+    );
+    expect(response?.headers.get("location")).toBe(
+      "https://events.barrels.test/security"
+    );
+    expect(response?.headers.getSetCookie()).toEqual([]);
+    const away = await visit(
+      { account: PERSON, returnTo: "https://evil.test/" },
+      "open"
+    );
+    expect(away?.headers.get("location")).toBe("https://events.barrels.test/");
+  });
+
+  it("leaves everybody else to the sign-in", async () => {
+    const api = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json(sessionResponse()));
+    expect(await visit({ account: OTHER }, "open")).toBeNull();
+    expect(await visit({ account: PERSON })).toBeNull();
+    expect(await visit({}, "open")).toBeNull();
+    api.mockImplementation(async () =>
+      Response.json({ detail: "No" }, { status: 401 })
+    );
+    expect(await visit({ account: PERSON }, "ended")).toBeNull();
+    api.mockRejectedValue(new TypeError("fetch failed"));
+    expect(await visit({ account: PERSON }, "open")).toBeNull();
+  });
+});
 
 describe("startAppSignIn", () => {
   it("sends the browser to auth's /continue with a fresh state", () => {

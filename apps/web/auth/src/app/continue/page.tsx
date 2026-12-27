@@ -10,7 +10,7 @@ import {
   FRONT_DOOR_APPS,
   frontDoorKey,
 } from "@/components/front-door-apps";
-import { accountPageHref } from "@/lib/account-links";
+import { accountPageUrlFor } from "@/lib/account-links";
 import type { HandoffRequest, HandoffResult } from "@/lib/handoff";
 import {
   continuePath,
@@ -186,14 +186,15 @@ function ContinueAsScreen({
   );
 }
 
-function MfaEnrolScreen() {
+function MfaEnrolScreen({ account }: { account: string | null }) {
+  const securityHref = accountPageUrlFor(account, "/security") ?? "/";
   return (
     <AuthShell>
       <AuthHeading title="Set up two-step verification">
         Barrels staff tools need an authenticator. Set it up, save recovery
         codes, then sign in again with your code.
       </AuthHeading>
-      <a className="text-sm underline" href={accountPageHref("/security")}>
+      <a className="text-sm underline" href={securityHref}>
         Open account security
       </a>
     </AuthShell>
@@ -319,13 +320,17 @@ async function handoffResultScreen(
         | "join"
         | "mfa-sign-in";
     }
-  >
+  >,
+  /** Who was already confirmed for this request; null looks it up. */
+  confirmed: { id: string } | null
 ) {
   switch (result.kind) {
-    case "mfa-enrol":
-      return <MfaEnrolScreen />;
+    case "mfa-enrol": {
+      const person = confirmed ?? (await signedInPerson().catch(() => null));
+      return <MfaEnrolScreen account={person?.id ?? null} />;
+    }
     case "unavailable": {
-      const person = await signedInPerson().catch(() => null);
+      const person = confirmed ?? (await signedInPerson().catch(() => null));
       return <UnavailableScreen account={person?.id ?? ""} request={request} />;
     }
     case "pending":
@@ -456,7 +461,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       names
     );
     if (destination) redirect(destination);
-    return await handoffResultScreen(request, { kind: "unavailable" });
+    return await handoffResultScreen(request, { kind: "unavailable" }, person);
   }
   if (result.kind === "join" || result.kind === "mfa-sign-in") {
     const { id, name } = await shownAccount(sessionToken, request, expected);
@@ -471,5 +476,5 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       <MfaSignInScreen account={id} request={request} />
     );
   }
-  return await handoffResultScreen(request, result);
+  return await handoffResultScreen(request, result, person);
 }

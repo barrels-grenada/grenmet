@@ -44,7 +44,7 @@ export default async function SetupHolidaysPage({
   const base = `/${organisation.slug}/setup/holidays`;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

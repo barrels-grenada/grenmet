@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
+import { ACCOUNT_HOME } from "./account-stub";
 import { agreeIfAsked } from "./agree";
 import { requireJourneyApi } from "./journey-guard";
 
@@ -27,7 +28,6 @@ const RE_PASSWORD_MODE = /method=password/u;
 
 // The sign-in page leads with an emailed code; these cases use the password form.
 const PASSWORD_SIGN_IN = "/?method=password";
-const ACCOUNT_HOME = "http://account.e2e.test/";
 
 // By role: the "Show password" button carries the word "password" as well.
 const password = (page: Page) =>

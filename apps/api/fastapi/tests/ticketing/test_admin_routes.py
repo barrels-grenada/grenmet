@@ -17,6 +17,7 @@ from src.utils.datetime import utc_now
 
 from .support import (
     ADMIN,
+    UPCOMING,
     in_hours,
     make_event,
     make_pairing,
@@ -46,8 +47,7 @@ async def admin_headers(mfa_admin: MakeAdmin) -> dict[str, str]:
 def event_body(**overrides: Any) -> dict[str, Any]:
     body: dict[str, Any] = {
         "name": "Boxing Day Gala",
-        "event_date": "2026-12-26",
-        "closes_at": "2026-12-27T18:00:00Z",
+        **UPCOMING,
     }
     body.update(overrides)
     return body
@@ -106,7 +106,7 @@ async def test_a_superuser_with_mfa_creates_an_event(
     body = response.json()
     assert body["name"] == "Boxing Day Gala"
     assert body["status"] == "open"
-    assert body["event_date"] == "2026-12-26"
+    assert body["event_date"] == UPCOMING["event_date"]
     assert body["closes_at"].endswith("Z")
 
 

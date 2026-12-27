@@ -34,7 +34,7 @@ export default async function MyDeductionsPage({ params }: MyDeductionsProps) {
   const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/payroll");
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

@@ -20,7 +20,7 @@ import {
   MoreWaysToSignIn,
 } from "@/components/sign-in-options";
 import { WhoIsSigningIn } from "@/components/who-is-signing-in";
-import { accountPageUrl } from "@/lib/account-links";
+import { accountPageUrlFor } from "@/lib/account-links";
 import { getAppHrefs } from "@/lib/app-links";
 import {
   APP_LABEL_TIMEOUT_MS,
@@ -352,9 +352,12 @@ export default async function Home({ searchParams }: PageProps) {
     if (destination) redirect(destination);
   }
 
-  // The signed-in home is the account app (ADR-0057). Without a known account
-  // host the sign-in form stays, so the visitor is never sent to a guessed URL.
-  const accountHome = sessionData ? accountPageUrl("/") : null;
+  // The signed-in home is the account app (ADR-0057), opened for this account. Without a
+  // known account host the sign-in form stays, so the visitor is never sent to a guessed
+  // URL.
+  const accountHome = sessionData
+    ? accountPageUrlFor(sessionData.user.id, "/")
+    : null;
   if (accountHome) {
     redirect(accountHome as Route);
   }

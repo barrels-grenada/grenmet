@@ -216,6 +216,7 @@ describe("pages", () => {
     "app/page.tsx",
     "app/auth/not-done/page.tsx",
     "app/signin/page.tsx",
+    "app/unlock/page.tsx",
   ];
 
   function resolve(from: string, name: string): string | undefined {

@@ -499,7 +499,7 @@ async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None
     )
     await revoke_session(session=session, db_session=db_session, commit=False)
     if can_unlock(db_session):
-        opened = true()
+        opened: ColumnElement[bool] = true()
     elif not is_registered(db_session.app_name):
         opened = or_(_account_session(), AuthSession.app_name.in_(_staff_app_keys()))
     else:

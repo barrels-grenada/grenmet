@@ -28,6 +28,11 @@ export const heldRoleSchema = z.object({
    */
   reach: roleReachSchema,
   /**
+   * Wider Than Department
+   * Works in the whole organisation although it could be limited to a department. Always shown with `ask_first`.
+   */
+  wider_than_department: z.boolean().optional().default(false),
+  /**
    * High Risk
    * Holds a permission that the catalogue marks elevated or privileged.
    */

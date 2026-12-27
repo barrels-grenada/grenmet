@@ -134,6 +134,12 @@ export function AddStaffForm({
       .filter(([id, on]) => on && !usual.some((role) => role.role_id === id))
       .map(([id]) => id),
   ];
+  // Said back to the server: the reader saw that these are not limited to the department.
+  const wide = suggested
+    .filter(
+      (role) => role.wider_than_department && roleIds.includes(role.role_id)
+    )
+    .map((role) => role.role_id);
   const decide = (id: string, on: boolean) =>
     setDecided((current) => {
       const next = new Map(current);
@@ -168,7 +174,13 @@ export function AddStaffForm({
   async function send(input: StaffAddInput, afterCode = false) {
     const known = new Set(visible.current.roles.map((role) => role.id));
     const wanted = input.role_ids ?? [];
-    const body = { ...input, role_ids: wanted.filter((id) => known.has(id)) };
+    const body = {
+      ...input,
+      role_ids: wanted.filter((id) => known.has(id)),
+      organisation_wide_role_ids: input.organisation_wide_role_ids?.filter(
+        (id) => known.has(id)
+      ),
+    };
     // In a whole list a missing role is gone. In a part of it, nobody knows.
     if (visible.current.incomplete && body.role_ids.length < wanted.length) {
       fail(ROLE_NOT_LOADED, body.email);
@@ -242,6 +254,7 @@ export function AddStaffForm({
             department_id: grade.department_id,
             grade_id: grade.id,
             role_ids: roleIds,
+            organisation_wide_role_ids: wide.length > 0 ? wide : undefined,
           });
         }}
       >

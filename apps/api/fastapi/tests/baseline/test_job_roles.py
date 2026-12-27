@@ -13,9 +13,10 @@ from src.auth import assignments
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.permissions import DEFAULT_ROLES
 from src.auth.utils import create_access_token
-from src.baseline import job_roles
+from src.baseline import add_staff, job_roles
 from src.baseline.models import GradeRoleTemplate
 from src.baseline.organisation import CATALOGUE
+from src.baseline.schemas import StaffAddInput
 from src.exceptions import AppException
 from src.feature_flags import service as flags
 from src.organisations import role_bundles
@@ -695,6 +696,213 @@ async def test_the_ready_made_list_leaves_a_chosen_job_alone(
     assert "gms" not in listed.json()["starter_department_ids"]
     after = await db_async.scalar(select(func.count()).select_from(UserRoleAssignment))
     assert after == before
+
+
+#: Duties of two people. The products do not compare who did the first step with who
+#: does the second, so no ready-made list may give both to one job.
+TWO_PEOPLE = [
+    ("tenancies-drafter", "tenancies-decider"),
+    ("tenancies-handovers", "tenancies-handover-confirmer"),
+    ("passes-security-manager", "passes-security-desk"),
+    ("stores-keeper", "stores-approver"),
+]
+
+
+@pytest.mark.parametrize("pair", TWO_PEOPLE, ids=lambda pair: "+".join(pair))
+def test_no_ready_made_job_does_both_steps_of_two_people(pair: tuple[str, str]) -> None:
+    both = [
+        (unit, code)
+        for unit, jobs in job_roles.STARTERS.items()
+        for code in jobs
+        if set(pair) <= _everything(unit, code)
+    ]
+    assert both == []
+
+
+def test_drafting_and_starting_a_tenancy_are_two_jobs() -> None:
+    drafts, starts = (
+        {code for code in job_roles.STARTERS["bdc"] if role in _everything("bdc", code)}
+        for role in ("tenancies-drafter", "tenancies-decider")
+    )
+    assert drafts == {"PROPERTIES_CONCESSIONS_OFFICER"}
+    assert starts == {"PROPERTIES_CONCESSIONS_MANAGER"}
+
+
+def test_only_the_storekeeper_is_marked_for_the_whole_organisation() -> None:
+    marked = {
+        (unit, code, line.get("role"))
+        for unit, jobs in job_roles.STARTERS.items()
+        for code, job in jobs.items()
+        for line in job["lines"]
+        if line.get("organisation_wide")
+    }
+    assert marked == {("fin", "STORES_ASSISTANT", "stores-keeper")}
+
+
+KEEPER = "JOB_STORES_ASSISTANT"
+CLERK = "JOB_ACCOUNTS_OFFICER"
+
+
+@pytest.fixture
+async def keeper(db_async: AsyncSession, admin: dict[str, str]) -> Role:
+    """Finance with a stores job that the ready-made list marks and one it does not."""
+    _ = admin
+    await make_department(db_async, "fin")
+    for grade, code in ((KEEPER, "STORES_ASSISTANT"), (CLERK, "ACCOUNTS_OFFICER")):
+        db_async.add(
+            Grade(id=grade, department_id="fin", code=code, label=code, rank=1)
+        )
+    role = await db_async.scalar(select(Role).where(Role.name == "stores-keeper"))
+    if role is None:
+        _, keys = DEFAULT_ROLES["stores-keeper"]
+        role, _ = await make_role_with_permission(
+            db_async, *keys, role_name="stores-keeper"
+        )
+    await db_async.commit()
+    return role
+
+
+async def _finance_person(db: AsyncSession, grade_id: str) -> User:
+    user = await make_user(db)
+    record = await make_employee(db, user=user, department_id="fin", position="Clerk")
+    record.grade_id = grade_id
+    await db.commit()
+    return user
+
+
+@pytest.mark.parametrize(
+    ("grade_id", "scope"),
+    [(KEEPER, RoleAssignmentScope.ALL), (CLERK, RoleAssignmentScope.DEPARTMENT)],
+)
+async def test_only_the_marked_job_gives_a_department_role_everywhere(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    keeper: Role,
+    grade_id: str,
+    scope: RoleAssignmentScope,
+) -> None:
+    await _save(async_client, admin, grade_id, keeper)
+    person = await _finance_person(db_async, grade_id)
+    wide = scope == RoleAssignmentScope.ALL
+
+    [shown] = (await _plan(async_client, admin, grade_id, person))["add"]
+    response = await _confirm(async_client, admin, person, grade_id, add=(keeper.id,))
+
+    assert shown["reach"] == ("organisation" if wide else "department")
+    assert shown["wider_than_department"] is wide
+    # It is said, and never ticked in advance.
+    assert shown["ask_first"] or not wide
+    assert response.status_code == 200, response.text
+    [given] = await _live(db_async, person)
+    assert given.scope == scope
+    assert given.department_id == (None if wide else "fin")
+
+
+async def test_the_mark_belongs_to_the_department_and_the_role(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    keeper: Role,
+) -> None:
+    other = await _role(db_async, "stores.approve")
+    await _save(async_client, admin, KEEPER, keeper, other)
+    grade = await db_async.get(Grade, SENIOR)
+    assert grade is not None
+    grade.code = "STORES_ASSISTANT"  # the same code in another department
+    await db_async.commit()
+    await _save(async_client, admin, SENIOR, keeper)
+
+    here = (await _plan(async_client, admin, KEEPER))["add"]
+    there = (await _plan(async_client, admin, SENIOR))["add"]
+
+    assert {r["name"]: r["reach"] for r in here} == {
+        keeper.name: "organisation",
+        other.name: "department",
+    }
+    assert [r["reach"] for r in there] == ["department"]
+
+
+@pytest.mark.parametrize(
+    ("grade_id", "asked", "status", "scope"),
+    [
+        (KEEPER, True, 200, RoleAssignmentScope.ALL),
+        # Not named as shown for the whole organisation: the department, as today.
+        (KEEPER, False, 200, RoleAssignmentScope.DEPARTMENT),
+        (CLERK, True, 409, None),
+    ],
+)
+async def test_add_staff_gives_the_whole_organisation_only_when_it_was_shown(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    keeper: Role,
+    grade_id: str,
+    asked: bool,
+    status: int,
+    scope: RoleAssignmentScope | None,
+) -> None:
+    if not await db_async.scalar(select(Role).where(Role.name == "staff")):
+        await make_role_with_permission(db_async, "profile.read", role_name="staff")
+    await _save(async_client, admin, grade_id, keeper)
+    account = await make_user(db_async)
+
+    response = await _add_keeper(async_client, admin, account, grade_id, keeper, asked)
+
+    assert response.status_code == status, response.text
+    rows = [a for a in await _live(db_async, account) if a.role_id == keeper.id]
+    assert [a.scope for a in rows] == ([scope] if scope else [])
+
+
+async def _add_keeper(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    account: User,
+    grade_id: str,
+    role: Role,
+    asked: bool,
+) -> httpx.Response:
+    return await client.post(
+        "/api/v1/hr/org/staff",
+        headers=headers,
+        json={
+            "email": account.email,
+            "department_id": "fin",
+            "grade_id": grade_id,
+            "role_ids": [str(role.id)],
+            "organisation_wide_role_ids": [str(role.id)] if asked else [],
+        },
+    )
+
+
+async def test_the_whole_organisation_needs_the_switch_and_a_superuser(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    admin: dict[str, str],
+    keeper: Role,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _save(async_client, admin, KEEPER, keeper)
+    body = StaffAddInput(
+        email="new.keeper@example.com",
+        department_id="fin",
+        grade_id=KEEPER,
+        role_ids=[keeper.id],
+        organisation_wide_role_ids=[keeper.id],
+    )
+    superuser = await make_user(db_async, superuser=True)
+    manager = await make_user(db_async)
+
+    await add_staff._require_organisation_wide(db_async, superuser, body)
+    with pytest.raises(AppException):
+        await add_staff._require_organisation_wide(db_async, manager, body)
+
+    async def off(*_args: object, **_kwargs: object) -> bool:
+        return False
+
+    monkeypatch.setattr(flags, "is_enabled", off)
+    with pytest.raises(AppException):
+        await add_staff._require_organisation_wide(db_async, superuser, body)
 
 
 async def test_add_staff_records_which_roles_came_with_the_job(

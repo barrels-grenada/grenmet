@@ -3979,6 +3979,11 @@ person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` co
 in its own department: the employment's grade when it belongs to the employment's department,
 else the credential's when it belongs to it, else empty.
 
+`StaffAddInput.organisation_wide_role_ids` (optional, ADR-0055) names the `role_ids` that the
+page showed with `wider_than_department` for the chosen job. A superuser only, with the
+`job-roles` switch on; a role that the ready-made list of that job does not mark is a 409 and
+nothing is written. Left out, each role works in the department, as before.
+
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning
 such an account requires an explicitly chosen department; email domains and

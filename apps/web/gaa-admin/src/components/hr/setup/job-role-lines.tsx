@@ -23,8 +23,14 @@ export function JobRoleFacts({ role }: { role: HeldRole | JobRole }) {
     <>
       <span className="text-muted-foreground block">
         {role.description ? `${role.description}. ` : ""}
-        {REACH[role.reach]}.
-        {role.from_job ? ` Comes from ${role.from_job}.` : ""}
+        {role.wider_than_department ? (
+          <span className="text-foreground font-medium">
+            The whole organisation, not only this department
+          </span>
+        ) : (
+          REACH[role.reach]
+        )}
+        .{role.from_job ? ` Comes from ${role.from_job}.` : ""}
       </span>
       {covered.length > 0 && (
         <span className="text-muted-foreground block">

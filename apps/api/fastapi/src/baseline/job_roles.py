@@ -59,6 +59,7 @@ class _StarterLine(TypedDict, total=False):
     role: str
     membership_role: str
     ask_first: bool
+    organisation_wide: bool
 
 
 class _StarterJob(TypedDict):
@@ -89,7 +90,9 @@ NEVER_SUGGESTED_MEMBERSHIP_ROLES = frozenset(
 )
 #: Ready-made lists by unit of ``gaa-organisation.json`` and grade code. Each level of a
 #: line of work includes the one below and adds its own. A job that is missing does not
-#: belong to a ladder (ADR-0055, "Where a ladder does not fit").
+#: belong to a ladder (ADR-0055, "Where a ladder does not fit"). ``organisation_wide`` is
+#: the only way a job suggests more than its department: the storekeeper's stock serves
+#: every department. No screen and no request can set it.
 STARTERS: dict[str, dict[str, _StarterJob]] = json.loads(
     Path(__file__).with_name("gaa-job-roles.json").read_text()
 )
@@ -107,6 +110,8 @@ class _Lists:
 
     own: dict[str, list[GradeRoleTemplate]]
     labels: dict[str, str]
+    #: Job and role name: what the ready-made list gives for the whole organisation.
+    organisation_wide: frozenset[tuple[str, str]]
 
     def includes(self, grade_id: str) -> list[str]:
         return [
@@ -144,6 +149,19 @@ class _Lists:
     def source(self, line: GradeRoleTemplate, grade_id: str) -> str | None:
         return None if line.grade_id == grade_id else self.labels[line.grade_id]
 
+    def scope_of(
+        self, line: GradeRoleTemplate, role: Role, bounded: frozenset[uuid.UUID]
+    ) -> RoleAssignmentScope:
+        """Where the role works when this line gives it: its department, unless the
+        ready-made list says otherwise for the very job that names it."""
+        scope = role_scope.scope_for(role, bounded)
+        if (
+            scope == RoleAssignmentScope.DEPARTMENT
+            and (line.grade_id, role.name) in self.organisation_wide
+        ):
+            return RoleAssignmentScope.ALL
+        return scope
+
 
 @dataclass(frozen=True)
 class _Job:
@@ -154,8 +172,8 @@ class _Job:
     roles: dict[uuid.UUID, Role]
     workflow_role_ids: frozenset[uuid.UUID]
 
-    def scope_of(self, role: Role) -> RoleAssignmentScope:
-        return role_scope.scope_for(role, self.workflow_role_ids)
+    def scope_of(self, line: GradeRoleTemplate, role: Role) -> RoleAssignmentScope:
+        return self.lists.scope_of(line, role, self.workflow_role_ids)
 
 
 def _high_risk_keys(role: Role) -> list[str]:
@@ -188,20 +206,26 @@ def _shown(
     scope: RoleAssignmentScope,
     *,
     ask_first: bool,
+    bounded: frozenset[uuid.UUID],
     from_job: str | None = None,
 ) -> JobRole:
     risky = _high_risk_keys(role)
+    wider = (
+        scope == RoleAssignmentScope.ALL
+        and role_scope.scope_for(role, bounded) != RoleAssignmentScope.ALL
+    )
     return JobRole(
         role_id=role.id,
         name=role.name,
         description=role.description,
         reach=_REACH[scope],
+        wider_than_department=wider,
         high_risk=bool(risky),
         high_risk_permissions=[
             _PERMISSIONS[key].description if key in _PERMISSIONS else key
             for key in risky
         ],
-        ask_first=ask_first or bool(risky),
+        ask_first=ask_first or bool(risky) or wider,
         from_job=from_job,
     )
 
@@ -265,14 +289,28 @@ async def _lines(
 
 
 async def _lists(session: AsyncSession, department_ids: Collection[str]) -> _Lists:
-    grades = await session.execute(
-        select(Grade.id, Grade.label).where(Grade.department_id.in_(department_ids))
+    grades = list(
+        await session.execute(
+            select(Grade.id, Grade.label, Grade.code, Department)
+            .join(Department, Department.id == Grade.department_id)
+            .where(Department.id.in_(department_ids))
+        )
     )
     labels = {row.id: row.label for row in grades}
     own: dict[str, list[GradeRoleTemplate]] = {}
     for line in await _lines(session, labels):
         own.setdefault(line.grade_id, []).append(line)
-    return _Lists(own=own, labels=labels)
+    return _Lists(
+        own=own,
+        labels=labels,
+        organisation_wide=frozenset(
+            (row.id, line["role"])
+            for row in grades
+            if (job := starter(row.Department).get(row.code)) is not None
+            for line in job["lines"]
+            if "role" in line and line.get("organisation_wide")
+        ),
+    )
 
 
 async def line_ids(session: AsyncSession, grade_id: str) -> dict[uuid.UUID, uuid.UUID]:
@@ -286,6 +324,22 @@ async def line_ids(session: AsyncSession, grade_id: str) -> dict[uuid.UUID, uuid
         line.role_id: line.id
         for line in lists.full(grade_id)
         if line.role_id is not None
+    }
+
+
+async def organisation_wide_role_ids(
+    session: AsyncSession, grade_id: str
+) -> set[uuid.UUID]:
+    """The roles that this job suggests for the whole organisation although they could
+    be limited to its department."""
+    job = await _job(session, grade_id)
+    return {
+        role.id
+        for line in job.lines
+        if line.role_id is not None
+        and _may_be_suggested(role := job.roles[line.role_id])
+        and job.scope_of(line, role) == RoleAssignmentScope.ALL
+        and role_scope.scope_for(role, job.workflow_role_ids) != RoleAssignmentScope.ALL
     }
 
 
@@ -348,7 +402,7 @@ async def read(session: AsyncSession, organisation_id: str) -> JobRolesList:
         )
         lines = lists.full(grade.id)
         reached = [
-            (role, role_scope.scope_for(role, bounded))
+            (role, lists.scope_of(line, role, bounded))
             for line in lines
             if line.role_id is not None
             and _may_be_suggested(role := every[line.role_id])
@@ -365,7 +419,11 @@ async def read(session: AsyncSession, organisation_id: str) -> JobRolesList:
             elif line.role_id in scopes:
                 role = every[line.role_id]
                 shown = _shown(
-                    role, scopes[role.id], ask_first=line.ask_first, from_job=source
+                    role,
+                    scopes[role.id],
+                    ask_first=line.ask_first,
+                    bounded=bounded,
+                    from_job=source,
                 )
                 shown.covered_by = _covered_by(role, scopes[role.id], reached)
                 (result.included_roles if source else result.roles).append(shown)
@@ -374,7 +432,12 @@ async def read(session: AsyncSession, organisation_id: str) -> JobRolesList:
     return JobRolesList(
         jobs=[job(grade) for grade in grades],
         choices=[
-            _shown(role, role_scope.scope_for(role, bounded), ask_first=False)
+            _shown(
+                role,
+                role_scope.scope_for(role, bounded),
+                ask_first=False,
+                bounded=bounded,
+            )
             for role in every.values()
             if _may_be_suggested(role)
         ],
@@ -574,7 +637,7 @@ async def plan(
     seen before it is saved. Reads only."""
     job = await _job(session, grade_id)
     suggested = [
-        (role, job.scope_of(role), line)
+        (role, job.scope_of(line, role), line)
         for line in job.lines
         if line.role_id is not None
         and _may_be_suggested(role := job.roles[line.role_id])
@@ -607,6 +670,9 @@ async def plan(
         ]
         held_roles = await _roles(session, [a.role_id for a in live])
         live = [a for a in live if held_roles[a.role_id].name != STAFF_ROLE]
+        held_bounded = await setup_hooks.scope_bound_role_ids(
+            session, list(held_roles.values())
+        )
         ask = {line.role_id: line.ask_first for line in job.lines}
 
         def held(assignment: UserRoleAssignment) -> HeldRole:
@@ -614,6 +680,7 @@ async def plan(
                 held_roles[assignment.role_id],
                 assignment.scope,
                 ask_first=ask.get(assignment.role_id, False),
+                bounded=held_bounded,
             )
             return HeldRole(assignment_id=assignment.id, **shown.model_dump())
 
@@ -638,6 +705,7 @@ async def plan(
             role,
             scope,
             ask_first=line.ask_first,
+            bounded=job.workflow_role_ids,
             from_job=job.lists.source(line, grade_id),
         ).model_copy(update={"covered_by": _covered_by(role, scope, reached)})
         for role, scope, line in suggested
@@ -752,6 +820,9 @@ async def confirm(
             "grade_id": body.grade_id,
             # The keys of that moment: a role can be widened later.
             "added": {r.name: sorted(permission_keys(r)) for r in given.values()},
+            "organisation_wide": sorted(
+                role.name for role in added if role.wider_than_department
+            ),
             "removed": [role.name for role in removed],
         },
     )

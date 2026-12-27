@@ -20,6 +20,11 @@ export type JobRole = {
    */
   reach: RoleReach;
   /**
+   * @description Works in the whole organisation although it could be limited to a department. Always shown with `ask_first`.
+   * @default false
+   */
+  wider_than_department?: boolean;
+  /**
    * @description Holds a permission that the catalogue marks elevated or privileged.
    */
   high_risk: boolean;

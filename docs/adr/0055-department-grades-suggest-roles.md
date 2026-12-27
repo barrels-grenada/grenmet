@@ -259,11 +259,24 @@ each level has what the level below has, plus its own.
 | Car park attendants | The department is not settled | Own list; it moves with the grade |
 | Lauriston (Carriacou) | Many trades at one place, few levels | By duty; the officer in charge gets overview roles. Needs the place limit first |
 | Stores and accounts | Who orders, approves, keeps stock and pays must stay apart | Two ladders that do not meet in the manager |
+| Tenancies | Who drafts one and who starts it are two people, and the product does not compare them | Two lists beside each other; the department manager only reads |
+| Pass cards | Who approves an application and who issues the card are two people; the product refuses only your own pass | The Security managers do not include the pass control officer |
 | Human resources | Private records | By name; no ladder |
 | Information systems | Access to systems is a duty, not a level | By name |
 | Administrative assistants, drivers, attendants | They support every level | Own list, included by nobody |
 | Designated examiner, planner, technical officer | A special duty beside the ladder | Own list |
 | General office and directors | Oversight across departments | Read-only overview roles, by name |
+
+### A role for the whole organisation
+
+A role that can be limited to a department is suggested for that department. The
+storekeeper is the exception: stock serves every department, and the stock routes need an
+organisation-wide grant. A line of `gaa-job-roles.json` can therefore say
+`organisation_wide`. It counts only for that job of that department and that role; no
+screen and no request can set it, and a list typed by hand never has it. Such a role is
+never ticked in advance and says "The whole organisation, not only this department".
+**Add staff** gives it that way only to a superuser who sends back that it was shown;
+otherwise it works in the department, as before. The setup history names it.
 
 ### Jobs from the airport structure
 

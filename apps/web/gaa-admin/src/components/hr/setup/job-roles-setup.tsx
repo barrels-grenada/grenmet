@@ -130,6 +130,11 @@ function summary(job: JobRolesPublic): string {
   return all === 1 ? "1 role" : `${all} roles`;
 }
 
+/** Never ticked in advance for a person, whatever the list says. */
+function alwaysAsked(role: JobRole): boolean {
+  return role.high_risk || Boolean(role.wider_than_department);
+}
+
 function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
   const change = useListChange();
   const [includes, setIncludes] = useState(job.includes_grade_ids);
@@ -151,7 +156,8 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
       return next;
     });
   // What is stored stays in its place while the reader ticks; the many others are folded.
-  const listed = new Set(job.roles.map((role) => role.role_id));
+  // They are shown as this job gives them: a choice elsewhere can work less widely.
+  const listed = new Map(job.roles.map((role) => [role.role_id, role]));
   const unlisted = list.choices.filter((role) => !listed.has(role.role_id));
   const ticked = unlisted.filter((role) => roles.has(role.role_id)).length;
   const roleBox = (role: JobRole) => {
@@ -160,10 +166,12 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
       <>
         <JobRoleCheckbox
           checked={askFirst !== undefined}
-          onChange={(on) => setRole(role.role_id, on ? role.high_risk : null)}
+          onChange={(on) =>
+            setRole(role.role_id, on ? alwaysAsked(role) : null)
+          }
           role={role}
         />
-        {askFirst !== undefined && !role.high_risk && (
+        {askFirst !== undefined && !alwaysAsked(role) && (
           <label className="ml-6 flex items-center gap-2 text-sm">
             <input
               checked={askFirst}
@@ -237,7 +245,9 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
             <MembershipRoleList roles={job.included_membership_roles ?? []} />
             <JobRoleGroup
               hint="High-risk roles are never ticked in advance for a person."
-              roles={list.choices.filter((role) => listed.has(role.role_id))}
+              roles={list.choices.flatMap(
+                (role) => listed.get(role.role_id) ?? []
+              )}
               title="Roles this job adds"
             >
               {roleBox}

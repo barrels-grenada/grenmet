@@ -28,6 +28,8 @@ from src.baseline import job_roles, role_scope, service, setup_hooks
 from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
+from src.feature_flags import service as flags
+from src.feature_flags.releases import JOB_ROLES
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 from src.staff.service import employment_for
 from src.utils.datetime import utc_now
@@ -202,6 +204,8 @@ async def add_staff(
         for role in await _roles(session, body.role_ids)
         if role.name != STAFF_ROLE  # approval grants the ordinary staff role
     ]
+    if body.organisation_wide_role_ids:
+        await _require_organisation_wide(session, actor, body)
     try:
         result = await _add(session, actor, body, department.name, roles, console_guard)
         await session.commit()
@@ -214,6 +218,25 @@ async def add_staff(
         await session.rollback()
         raise
     return result
+
+
+async def _require_organisation_wide(
+    session: AsyncSession, actor: User, body: StaffAddInput
+) -> None:
+    """Only a superuser may give a role for the whole organisation, and only one that
+    the ready-made list of this job marks that way (ADR-0055)."""
+    asked = set(body.organisation_wide_role_ids)
+    if not (
+        actor.is_superuser
+        and asked <= set(body.role_ids)
+        and await flags.is_enabled(session, JOB_ROLES.key)
+        and asked <= await job_roles.organisation_wide_role_ids(session, body.grade_id)
+    ):
+        raise AppException(
+            "This job does not suggest these roles for the whole organisation. "
+            "Reload and check again.",
+            409,
+        )
 
 
 async def _add(
@@ -268,7 +291,11 @@ async def _add(
     workflow_role_ids = await setup_hooks.scope_bound_role_ids(session, roles)
     job_lines = await job_roles.line_ids(session, body.grade_id)
     for role in roles:
-        scope = role_scope.scope_for(role, workflow_role_ids)
+        scope = (
+            RoleAssignmentScope.ALL  # checked by ``_require_organisation_wide``
+            if role.id in body.organisation_wide_role_ids
+            else role_scope.scope_for(role, workflow_role_ids)
+        )
         department_scoped = scope == RoleAssignmentScope.DEPARTMENT
         if await _holds_live(
             session,
@@ -320,6 +347,11 @@ async def _add(
             "staff_access_restored": access_restored,
             "roles_granted": granted,
             "roles_already_held": held,
+            "organisation_wide": [
+                role.name
+                for role in roles
+                if role.id in body.organisation_wide_role_ids
+            ],
         },
     )
     if changed:

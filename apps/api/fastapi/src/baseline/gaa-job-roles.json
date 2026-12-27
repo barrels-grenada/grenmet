@@ -207,8 +207,7 @@
   "sec": {
     "MANAGER": {
       "includes": [
-        "SENIOR_SUPERVISOR",
-        "PASS_CONTROL_OFFICER"
+        "SENIOR_SUPERVISOR"
       ],
       "lines": [
         {
@@ -228,8 +227,7 @@
     },
     "ASSISTANT_MANAGER": {
       "includes": [
-        "SENIOR_SUPERVISOR",
-        "PASS_CONTROL_OFFICER"
+        "SENIOR_SUPERVISOR"
       ],
       "lines": [
         {
@@ -644,6 +642,22 @@
         {
           "role": "department-manager",
           "ask_first": true
+        },
+        {
+          "role": "stores-approver"
+        }
+      ]
+    },
+    "STORES_ASSISTANT": {
+      "includes": [],
+      "lines": [
+        {
+          "role": "stores-keeper",
+          "ask_first": true,
+          "organisation_wide": true
+        },
+        {
+          "membership_role": "workorders-reporter"
         }
       ]
     }
@@ -651,21 +665,36 @@
   "bdc": {
     "MANAGER": {
       "includes": [
-        "PROPERTIES_CONCESSIONS_MANAGER",
         "BUSINESS_DEVELOPMENT_OFFICER"
       ],
       "lines": [
         {
           "role": "department-manager",
           "ask_first": true
+        },
+        {
+          "membership_role": "tenancies-viewer"
         }
       ]
     },
     "PROPERTIES_CONCESSIONS_MANAGER": {
-      "includes": [
-        "PROPERTIES_CONCESSIONS_OFFICER"
-      ],
-      "lines": []
+      "includes": [],
+      "lines": [
+        {
+          "membership_role": "tenancies-decider"
+        }
+      ]
+    },
+    "PROPERTIES_CONCESSIONS_OFFICER": {
+      "includes": [],
+      "lines": [
+        {
+          "membership_role": "tenancies-register"
+        },
+        {
+          "membership_role": "tenancies-drafter"
+        }
+      ]
     }
   },
   "qac": {

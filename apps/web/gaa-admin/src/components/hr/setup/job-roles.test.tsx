@@ -35,6 +35,7 @@ const PERSON = id(99);
 const HIGH_RISK = /High risk: Approve an alert/u;
 const PREVIEW = /This is a preview/u;
 const COVERED = /Adds nothing for someone with approver/u;
+const WHOLE = /The whole organisation, not only this department/u;
 const VERIFY_FIRST = /untick the roles/u;
 
 const role = (n: number, name: string, extra: object = {}) => ({
@@ -209,6 +210,28 @@ it("sends what the person decided instead of what the job suggests", async () =>
   save();
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]?.body).toMatchObject({ role_ids: [id(2), id(4)] });
+});
+
+it("says when a role is for the whole organisation, and sends that it was shown", async () => {
+  const keeper = role(4, "other", {
+    ask_first: true,
+    reach: "organisation",
+    wider_than_department: true,
+  });
+  plans.set("SENIOR", plan("SENIOR", { add: [writer, keeper] }));
+  show(addStaff());
+  choose("SENIOR");
+  await suggestions();
+  const box = await screen.findByRole("checkbox", { name: "other" });
+  expect(box).not.toBeChecked();
+  expect(box).toHaveAccessibleDescription(WHOLE);
+  fireEvent.click(box);
+  save();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]?.body).toMatchObject({
+    role_ids: [id(1), id(4)],
+    organisation_wide_role_ids: [id(4)],
+  });
 });
 
 it("drops the ticks of the last job when another one is chosen", async () => {

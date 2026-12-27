@@ -131,6 +131,15 @@ class StaffAddInput(BaseModel):
     department_id: str
     grade_id: str
     role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+    organisation_wide_role_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        max_length=10,
+        description=(
+            "Those of `role_ids` that the page showed with `wider_than_department` for "
+            "this job. Superuser only, and refused with a 409 when the job does not "
+            "suggest them that way. Left out, such a role works in the department."
+        ),
+    )
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     expected_version: str | None = Field(
@@ -248,6 +257,10 @@ class JobRole(BaseModel):
             "it cannot be limited to a department. No role can be limited to one airport "
             "or other place yet."
         )
+    )
+    wider_than_department: bool = Field(
+        default=False,
+        description="Works in the whole organisation although it could be limited to a department. Always shown with `ask_first`.",
     )
     high_risk: bool = Field(
         description="Holds a permission that the catalogue marks elevated or privileged."

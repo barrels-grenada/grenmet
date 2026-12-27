@@ -37,6 +37,11 @@ export const staffAddInputSchema = z.object({
    */
   role_ids: z.array(z.uuid()).max(10).optional(),
   /**
+   * Organisation Wide Role Ids
+   * Those of `role_ids` that the page showed with `wider_than_department` for this job. Superuser only, and refused with a 409 when the job does not suggest them that way. Left out, such a role works in the department.
+   */
+  organisation_wide_role_ids: z.array(z.uuid()).max(10).optional(),
+  /**
    * First Name
    */
   first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),

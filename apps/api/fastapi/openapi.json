@@ -179110,6 +179110,12 @@
             "$ref": "#/components/schemas/RoleReach",
             "description": "Where the role works when it is given with a job. `organisation` means that it cannot be limited to a department. No role can be limited to one airport or other place yet."
           },
+          "wider_than_department": {
+            "type": "boolean",
+            "title": "Wider Than Department",
+            "description": "Works in the whole organisation although it could be limited to a department. Always shown with `ask_first`.",
+            "default": false
+          },
           "high_risk": {
             "type": "boolean",
             "title": "High Risk",
@@ -185648,6 +185654,12 @@
           "reach": {
             "$ref": "#/components/schemas/RoleReach",
             "description": "Where the role works when it is given with a job. `organisation` means that it cannot be limited to a department. No role can be limited to one airport or other place yet."
+          },
+          "wider_than_department": {
+            "type": "boolean",
+            "title": "Wider Than Department",
+            "description": "Works in the whole organisation although it could be limited to a department. Always shown with `ask_first`.",
+            "default": false
           },
           "high_risk": {
             "type": "boolean",
@@ -222592,6 +222604,16 @@
             "type": "array",
             "maxItems": 10,
             "title": "Role Ids"
+          },
+          "organisation_wide_role_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Organisation Wide Role Ids",
+            "description": "Those of `role_ids` that the page showed with `wider_than_department` for this job. Superuser only, and refused with a 409 when the job does not suggest them that way. Left out, such a role works in the department."
           },
           "first_name": {
             "anyOf": [

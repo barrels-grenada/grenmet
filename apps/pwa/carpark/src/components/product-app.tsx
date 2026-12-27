@@ -265,6 +265,11 @@ export function ProductApp({
           </div>
         ) : null}
       </header>
+      {signedIn && session?.person() ? (
+        <p className="text-pwa-muted -mt-3 break-words">
+          Signed in as {session.person()?.email}
+        </p>
+      ) : null}
 
       {online ? null : (
         <p

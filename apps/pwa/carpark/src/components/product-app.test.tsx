@@ -24,6 +24,7 @@ const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const ORGS = "GET /api/v1/carpark/me/organisations";
 const LIST = "GET /api/v1/carpark/org/car-parks";
 const RE_BUSINESS = /Harbour Business/u;
+const RE_SIGNED_IN_AS = /^Signed in as \S+@\S+$/u;
 const RE_ENDED = /session has ended/u;
 const BUSINESS = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
@@ -86,6 +87,7 @@ describe("Barrels Parking", () => {
       await screen.findByRole("heading", { level: 1, name: BUSINESS.name })
     ).toBeInTheDocument();
     expect(asked).toEqual([BUSINESS.id]);
+    expect(screen.getByText(RE_SIGNED_IN_AS)).toBeInTheDocument();
   });
 
   it("offers another try when the first screen does not load", async () => {

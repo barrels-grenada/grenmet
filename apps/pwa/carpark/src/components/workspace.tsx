@@ -90,6 +90,8 @@ export function Workspace({
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") {
+        // Before the answer: a level that grew too old meanwhile goes at once.
+        setNow(Date.now());
         void load();
       }
     };
@@ -127,6 +129,7 @@ export function Workspace({
         kind: "failed",
         problem: outcome.problem,
         recordedAt: park.recorded_at,
+        revision: park.revision,
       });
       // The answer may have been lost after it was saved, or the car park changed.
       failedTap.current = true;

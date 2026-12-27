@@ -13,6 +13,7 @@ export {
 /** Used when the server gives no usable Retry-After. */
 const DEFAULT_RETRY_SECONDS = 60;
 const MAX_RETRY_SECONDS = 3600;
+const SENTENCE_END = /[.?!]$/u;
 
 /** Every way a call can fail, as the screens need to tell them apart. */
 export type Problem =
@@ -139,6 +140,11 @@ export function failed(
   return { ok: false, problem: problemOf(error, area, context) };
 }
 
+/** The server's words often come without a full stop. */
+function sentence(words: string): string {
+  return SENTENCE_END.test(words) ? words : `${words}.`;
+}
+
 /** The sentence a person reads for a problem. */
 export function problemMessage(problem: Problem): string {
   switch (problem.kind) {
@@ -157,10 +163,9 @@ export function problemMessage(problem: Problem): string {
     case "not-found":
       return "That car park or business is not available any more.";
     case "conflict":
-      return (
-        problem.detail ||
-        "That was already saved by someone else. Reload to see it."
-      );
+      return problem.detail
+        ? sentence(problem.detail)
+        : "That was already saved by someone else. Reload to see it.";
     case "invalid":
       return "The app could not accept that entry. Check the numbers and try again.";
     case "session-ended":

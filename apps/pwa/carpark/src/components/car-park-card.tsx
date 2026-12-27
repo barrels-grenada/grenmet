@@ -14,6 +14,8 @@ export type CardState =
       readonly problem: Problem;
       /** The last record at that moment: a newer one ends the message. */
       readonly recordedAt: string | null;
+      /** The car park as it was tapped: put in use again, it ends a refusal. */
+      readonly revision: number;
     };
 
 /** The answer got lost, so the server may have saved it all the same. */
@@ -21,6 +23,18 @@ const MAYBE_SAVED: ReadonlySet<Problem["kind"]> = new Set([
   "no-signal",
   "failed",
 ]);
+
+/** Whether a failed tap still says something about the car park as it is now. */
+function stillFailed(
+  state: CardState | null,
+  park: HeardCarPark
+): state is Extract<CardState, { kind: "failed" }> {
+  if (state?.kind !== "failed" || state.recordedAt !== park.recorded_at) {
+    return false;
+  }
+  const changedSince = state.revision !== park.revision;
+  return !(state.problem.kind === "conflict" && park.in_use && changedSince);
+}
 
 /** One car park: the current answer is the pressed button, and a tap changes it. */
 export function CarParkCard({
@@ -114,7 +128,7 @@ export function CarParkCard({
         <p>Not in use.</p>
       )}
 
-      {state?.kind === "failed" && state.recordedAt === park.recorded_at ? (
+      {stillFailed(state, park) ? (
         <p className="text-pwa-bad font-semibold" role="alert">
           {MAYBE_SAVED.has(state.problem.kind)
             ? "This may not be saved."

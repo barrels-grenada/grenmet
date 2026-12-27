@@ -119,7 +119,7 @@ describe("the car parks", () => {
     });
     fireEvent.click(await level("Full"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Not saved. This car park is not in use"
+      "Not saved. This car park is not in use."
     );
     expect(await level("Spaces")).toHaveAttribute("aria-pressed", "true");
     expect(await level("Full")).toHaveAttribute("aria-pressed", "false");
@@ -240,6 +240,42 @@ describe("when a tap or a signal is lost", () => {
     finish?.(json(201, second));
     expect(await screen.findByText("Not in use.")).toBeInTheDocument();
     expect(asked).toBe(2);
+  });
+
+  it("ends the refusal once the car park is in use again", async () => {
+    let held = park({ revision: 1 });
+    open({
+      [LIST]: () => json(200, list([held])),
+      [RECORD]: () => {
+        held = park({ in_use: false, revision: 2 });
+        return json(409, { detail: "This car park is not in use" });
+      },
+    });
+    fireEvent.click(await level("Full"));
+    expect(await screen.findByText("Not in use.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    held = park({ revision: 3 });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await level("Full")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("lets a level of hours ago go before the new answer is there", async () => {
+    let asked = 0;
+    open({
+      [LIST]: () => {
+        asked += 1;
+        return asked === 1
+          ? json(200, list([park()]))
+          : new Promise<Response>(() => undefined);
+      },
+    });
+    expect(await level("Spaces")).toHaveAttribute("aria-pressed", "true");
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5 * HOUR_S * 1000);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(await level("Spaces")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("does not trust the phone's own clock", async () => {

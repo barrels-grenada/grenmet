@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -16,8 +16,9 @@ vi.mock("@/components/desk/api-client", () => client);
 vi.mock("@/components/desk/not-done-notice", () => ({
   NotDoneNotice: () => <p>Notice about a refused action</p>,
 }));
+const route = vi.hoisted(() => ({ path: "/desk/new" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/desk/new",
+  usePathname: () => route.path,
   useRouter: () => ({
     push: vi.fn(),
     refresh: vi.fn(),
@@ -96,6 +97,20 @@ describe("desk shell", () => {
       .map((link) => link.textContent);
     expect(current.some((text) => text?.includes("New warning"))).toBe(true);
     expect(screen.getByText("Page body")).toBeInTheDocument();
+  });
+
+  it("asks who is signed in after a link inside the desk", async () => {
+    gate.getDeskGate.mockResolvedValue(staffGate());
+    const ask = vi.fn(async () => Response.json({ id: STAFF_ID }));
+    vi.stubGlobal("fetch", ask);
+    const { rerender } = render(await DeskLayout({ children: null }));
+    route.path = "/desk/audit";
+    rerender(await DeskLayout({ children: null }));
+    await waitFor(() =>
+      expect(ask).toHaveBeenCalledWith("/desk/api/account", expect.anything())
+    );
+    route.path = "/desk/new";
+    vi.unstubAllGlobals();
   });
 
   it("filters the menu by the account's permissions", async () => {

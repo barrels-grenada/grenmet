@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
 import {
   NOT_DONE_COOKIE,
+  NOT_DONE_OPTIONS,
   NOT_DONE_SECONDS,
   notDoneNote,
 } from "@/lib/desk/not-done";
@@ -38,13 +39,6 @@ import { reportError } from "@/lib/report-error";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = "private, no-store";
-
-const NOTE_OPTIONS = {
-  httpOnly: true,
-  path: "/desk",
-  sameSite: "lax",
-  secure: true,
-} as const;
 
 function refuse(status: number, detail: string): NextResponse {
   return NextResponse.json(
@@ -75,7 +69,7 @@ function refuseOtherPage(
       : null;
   if (note) {
     response.cookies.set(NOT_DONE_COOKIE, note, {
-      ...NOTE_OPTIONS,
+      ...NOT_DONE_OPTIONS,
       maxAge: NOT_DONE_SECONDS,
     });
   }
@@ -90,7 +84,7 @@ function clearNote(
 ) {
   if (request.method === "GET" || !request.cookies.has(NOT_DONE_COOKIE)) return;
   if (!notDoneNote(template, new Date())) return;
-  response.cookies.set(NOT_DONE_COOKIE, "", { ...NOTE_OPTIONS, maxAge: 0 });
+  response.cookies.set(NOT_DONE_COOKIE, "", { ...NOT_DONE_OPTIONS, maxAge: 0 });
 }
 
 /** Built new: nothing else that the browser sent goes to FastAPI. */

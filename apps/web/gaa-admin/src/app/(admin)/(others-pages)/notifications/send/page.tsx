@@ -5,15 +5,16 @@ import {
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { noticeClient, noticeFailure, SIGN_IN } from "./notice-api";
+import { noticeFailure, noticeSession, SIGN_IN } from "./notice-api";
 import { NoticeForm, NoticeHeader } from "./notice-form";
 
 export const metadata: Metadata = { title: "Send a notice" };
 
 async function recipients(org?: string) {
   try {
-    const client = await noticeClient();
-    if (!client) return { error: SIGN_IN };
+    const session = await noticeSession();
+    if (!session) return { error: SIGN_IN };
+    const { client } = session;
     const organisations = await hrGetOrganisations({ client }).unwrap();
     const organisation = organisations.find((item) =>
       org ? item.id === org : organisations.length === 1

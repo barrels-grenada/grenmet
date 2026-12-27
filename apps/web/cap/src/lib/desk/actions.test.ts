@@ -5,6 +5,8 @@ const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock("@/lib/desk/gate", () => gate);
 vi.mock("@/lib/report-error", () => report);
+const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies: async () => jar }));
 vi.mock("@barrelsgd/auth", () => ({
   isAuthApiError: (error: unknown) =>
     error instanceof Error && error.name === "AuthApiError",
@@ -54,6 +56,25 @@ describe("runDeskAction", () => {
     const result = await runDeskAction("settingsManage", STAFF_ID, work);
     expect(result).toEqual({ data: { saved: true }, ok: true });
     expect(work).toHaveBeenCalledWith("token-test");
+  });
+
+  it("takes the notice of an earlier refusal away once an action was done", async () => {
+    gate.getDeskGate.mockResolvedValue(staffGate());
+    jar.get.mockReturnValue({ value: "other.1" });
+    await runDeskAction("settingsManage", STAFF_ID, () =>
+      Promise.reject(apiError(422, "Sender is required."))
+    );
+    expect(jar.set).not.toHaveBeenCalled();
+    await runDeskAction("settingsManage", STAFF_ID, async () => "saved");
+    expect(jar.set).toHaveBeenCalledWith(
+      "__Host-cap_desk_not_done",
+      "",
+      expect.objectContaining({ maxAge: 0, path: "/", secure: true })
+    );
+    jar.set.mockClear();
+    jar.get.mockReturnValue({ value: "emergency.1" });
+    await runDeskAction("settingsManage", STAFF_ID, async () => "saved");
+    expect(jar.set).not.toHaveBeenCalled();
   });
 
   it("turns an expected API refusal into a readable error without reporting it", async () => {
@@ -143,7 +164,7 @@ describe("runDeskAction", () => {
     const work = vi.fn();
     const result = await runDeskAction("settingsManage", null, work);
     expect(result).toMatchObject({
-      error: { kind: "account", status: 409 },
+      error: { kind: "account", status: 422 },
       ok: false,
     });
     expect(work).not.toHaveBeenCalled();

@@ -37,12 +37,12 @@ export function pageAccountRefusal(
         status: 412,
       }
     : {
-        // 409, because a desk page of any age shows the reason of a 409.
+        // 422, because an older page lists the reason of a 422 under "could not be saved".
         data: {
           code: PAGE_OUT_OF_DATE,
           detail:
             "Not done: this page is older than the last update of the desk. Write down what you typed, reload the page, then try again.",
         },
-        status: 409,
+        status: 422,
       };
 }

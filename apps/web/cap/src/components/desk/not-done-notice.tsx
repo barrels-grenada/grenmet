@@ -5,7 +5,8 @@ import { NOT_DONE_COOKIE, readNotDoneNote } from "@/lib/desk/not-done";
 /**
  * Says on the first page after an update of the desk that the last action on the page
  * before it was refused: that page may have loaded itself again with the answer. The
- * next change that is sent on takes the note away, whatever comes of it.
+ * next step on a warning takes the note away, and so does another action that was done
+ * when the note is not about a warning.
  */
 export async function NotDoneNotice() {
   const value = (await cookies()).get(NOT_DONE_COOKIE)?.value;

@@ -2,6 +2,7 @@ import "server-only";
 
 import { isAuthApiError } from "@barrelsgd/auth";
 import { reportError } from "@/lib/report-error";
+import { clearNotDone } from "./clear-not-done";
 import type { DeskError } from "./errors";
 import { describeDeskError } from "./errors";
 import type { DeskGate } from "./gate";
@@ -86,7 +87,9 @@ export async function runDeskAction<T>(
     return failedAction(NOT_ALLOWED);
   }
   try {
-    return { data: await work(gate.accessToken), ok: true };
+    const data = await work(gate.accessToken);
+    await clearNotDone();
+    return { data, ok: true };
   } catch (error) {
     if (isAuthApiError(error) && error.status >= 400 && error.status < 500) {
       return failedAction(

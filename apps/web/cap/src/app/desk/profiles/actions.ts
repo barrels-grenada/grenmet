@@ -14,6 +14,7 @@ import {
   draftAlertFromHazardProfile,
   saveHazardProfileVersion,
 } from "@/lib/desk/api";
+import { clearNotDone } from "@/lib/desk/clear-not-done";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
 import { getDeskGate } from "@/lib/desk/gate";
@@ -92,6 +93,7 @@ export async function approveHazardProfileAction(
       gate.accessToken,
       parsed.data.profileId
     );
+    await clearNotDone();
     return { ok: true, profile };
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
@@ -167,6 +169,7 @@ export async function saveHazardProfileVersionAction(
       key.data,
       body.data
     );
+    await clearNotDone();
     return { ok: true, profile };
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
@@ -237,6 +240,7 @@ export async function startAlertDraftFromProfileAction(
       parsed.data.profileId,
       body.data
     );
+    await clearNotDone();
     return { ok: true, alertId: alert.id };
   } catch (error) {
     if (!isAuthApiError(error)) throw error;

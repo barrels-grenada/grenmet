@@ -6,6 +6,7 @@ import { z } from "zod";
 import { refusedAccount } from "@/lib/desk/actions";
 import { isEditable } from "@/lib/desk/allowed-actions";
 import { getAlert, raiseEscalation } from "@/lib/desk/api";
+import { clearNotDone } from "@/lib/desk/clear-not-done";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
 import { WARNING_COLOURS } from "@/lib/desk/escalations";
@@ -96,6 +97,7 @@ export async function raiseToWarningAction(
   }
   try {
     const result = await raiseEscalation(gate.accessToken, body.data);
+    await clearNotDone();
     return {
       alertId: result.alert_id,
       editable: await editableAfterRaise(gate.accessToken, result),

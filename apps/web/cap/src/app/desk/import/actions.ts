@@ -3,6 +3,7 @@
 import { isAuthApiError } from "@barrelsgd/auth";
 import { refusedAccount } from "@/lib/desk/actions";
 import { importAlert } from "@/lib/desk/api";
+import { clearNotDone } from "@/lib/desk/clear-not-done";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
 import { getDeskGate } from "@/lib/desk/gate";
@@ -56,6 +57,7 @@ export async function importAlertAction(
       source: parsed.data.source,
       value: parsed.data.value,
     });
+    await clearNotDone();
     return outcomeFromAlert(alert);
   } catch (error) {
     if (!isAuthApiError(error)) throw error;

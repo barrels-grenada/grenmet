@@ -158,9 +158,9 @@ describe("describeDeskError", () => {
   it("asks for a reload when the page is older than the desk", () => {
     const error = describeDeskError({
       data: { code: "page_out_of_date", detail: "Reload the page." },
-      status: 409,
+      status: 422,
     });
-    expect(error).toMatchObject({ kind: "account", status: 409 });
+    expect(error).toMatchObject({ kind: "account", status: 422 });
     expect(error.items.join(" ")).toContain("reload the page");
   });
 });

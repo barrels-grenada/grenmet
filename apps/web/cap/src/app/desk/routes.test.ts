@@ -112,11 +112,11 @@ describe("POST /desk/api", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("answers 409 and asks for a reload when the page names no account", async () => {
+  it("answers 422 and asks for a reload when the page names no account", async () => {
     const response = await proxyPost(
       proxyRequest("{}", { "x-page-account": "" })
     );
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ code: "page_out_of_date" });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -137,8 +137,8 @@ describe("POST /desk/api", () => {
 
     it("is left when a page from before the last update asks for a change", async () => {
       const left = note(await call("emergency-publish", ""));
-      expect(left).toContain("cap_desk_not_done=emergency.");
-      expect(left).toContain("Path=/desk");
+      expect(left).toContain("__Host-cap_desk_not_done=emergency.");
+      expect(left).toContain("Path=/;");
       expect(left).toContain("HttpOnly");
     });
 
@@ -148,21 +148,21 @@ describe("POST /desk/api", () => {
     });
 
     it("goes when the next change was sent on, whatever came of it", async () => {
-      const kept = "cap_desk_not_done=emergency.1";
+      const kept = "__Host-cap_desk_not_done=emergency.1";
       expect(note(await call("validate", STAFF_ID, kept))).toBeNull();
       expect(note(await call("emergency-publish", STAFF_ID, kept))).toContain(
-        "cap_desk_not_done=; "
+        "__Host-cap_desk_not_done=; "
       );
       vi.mocked(fetch).mockResolvedValueOnce(
         new Response("{}", { status: 422 })
       );
       expect(note(await call("emergency-publish", STAFF_ID, kept))).toContain(
-        "cap_desk_not_done=; "
+        "__Host-cap_desk_not_done=; "
       );
       vi.mocked(fetch).mockRejectedValueOnce(new TypeError("fetch failed"));
       const unanswered = await call("emergency-publish", STAFF_ID, kept);
       expect(unanswered.status).toBe(502);
-      expect(note(unanswered)).toContain("cap_desk_not_done=; ");
+      expect(note(unanswered)).toContain("__Host-cap_desk_not_done=; ");
     });
   });
 

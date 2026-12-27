@@ -10,11 +10,24 @@ import {
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { AccountChanged } from "@/components/account-changed/account-changed";
 import { reportError } from "@/lib/report-error";
 import { sendNotice } from "./actions";
 import SendNoticePage from "./page";
 
+const ANN = { email: "ann@example.com", full_name: "Ann", id: "account-ann" };
+const BEN = { email: "ben@example.com", full_name: "Ben", id: "account-ben" };
+const signedIn = vi.hoisted(() => ({ user: {} }));
+vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => ANN }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/auth-config", () => ({
@@ -22,7 +35,10 @@ vi.mock("@/lib/auth-config", () => ({
   getAuthApiPrefix: () => "/api/v1",
 }));
 vi.mock("@/lib/passkey-step-up", () => ({
-  sessionAccessToken: async () => "test-token",
+  sessionAccess: async () => ({
+    access_token: "test-token",
+    user: signedIn.user,
+  }),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
@@ -43,6 +59,9 @@ const server = setupServer(
   http.get(OPTIONS, () => HttpResponse.json(targets))
 );
 
+beforeEach(() => {
+  signedIn.user = ANN;
+});
 beforeAll(() => {
   configureApiClient({ baseURL: window.location.origin });
   server.listen({ onUnhandledRequest: "error" });
@@ -54,6 +73,8 @@ async function renderPage(org?: string) {
   render(await SendNoticePage({ searchParams: Promise.resolve({ org }) }));
 }
 
+const BEN_NOW =
+  "Not done: Ben is signed in now, and somebody else opened this page.";
 const REVIEW = { name: "Review notice" };
 const SEND = { name: "Send notice" };
 const MESSAGE = "Meet at the gate.";
@@ -466,6 +487,30 @@ it("announces a fresh warning after a second unconfirmed send", async () => {
   );
 });
 
+it("sends nothing when another person is signed in by then, and keeps the text", async () => {
+  const post = vi.fn(() => HttpResponse.json({ recipients: 1 }));
+  server.use(http.post(NOTICES, post));
+  await renderPage();
+  const { rerender } = render(<AccountChanged />);
+  const send = review();
+  signedIn.user = BEN;
+  fireEvent.click(send);
+  expect(await screen.findByText(BEN_NOW)).toBeVisible();
+  rerender(<AccountChanged />);
+  expect(screen.getByText("Not done: Ben is signed in now")).toBeVisible();
+  expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("asks for a reload when the page does not name its account", async () => {
+  const post = vi.fn(() => HttpResponse.json({ recipients: 1 }));
+  server.use(http.post(NOTICES, post));
+  const draft = { title: TITLE, message: MESSAGE, role: "shift_lead" };
+  const result = await sendNotice("org", draft, undefined as never);
+  expect(result.error).toContain("out of date");
+  expect(post).not.toHaveBeenCalled();
+});
+
 it("rejects blank, oversized or combined notices before posting", async () => {
   const post = vi.fn(() => HttpResponse.json({ recipients: 1 }));
   server.use(http.post(NOTICES, post));
@@ -476,7 +521,7 @@ it("rejects blank, oversized or combined notices before posting", async () => {
     { message: "a".repeat(793) },
     { department_id: "ops" },
   ]) {
-    const result = await sendNotice("org", { ...draft, ...change });
+    const result = await sendNotice("org", { ...draft, ...change }, ANN.id);
     expect(result.error).toBeTruthy();
   }
   expect(post).not.toHaveBeenCalled();

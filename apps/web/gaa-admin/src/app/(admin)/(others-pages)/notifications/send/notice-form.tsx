@@ -6,6 +6,7 @@ import type {
   NoticeTargetsPublic,
   OrganisationPublic,
 } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +27,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { showAccountChange, waitForAccount } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { sendNotice } from "./actions";
 import { MESSAGE_LIMIT } from "./notice-limits";
@@ -119,6 +121,7 @@ export function NoticeForm({
   targets: NoticeTargetsPublic;
 }) {
   const id = useId();
+  const user = useSessionUser();
   const groups = [...targets.departments, ...targets.roles];
   const [selection, setSelection] = useState("");
   const target = groups.find((group) => targetKey(group) === selection);
@@ -153,14 +156,19 @@ export function NoticeForm({
     inFlight.current = true;
     setSending(true);
     try {
-      const result = await sendNotice(organisation.id, {
-        title: title.trim(),
-        message: message.trim(),
-        ...("id" in review
-          ? { department_id: review.id }
-          : { role: review.key }),
-      });
+      const result = await sendNotice(
+        organisation.id,
+        {
+          title: title.trim(),
+          message: message.trim(),
+          ...("id" in review
+            ? { department_id: review.id }
+            : { role: review.key }),
+        },
+        user.id
+      );
       if (result.sent) {
+        waitForAccount(false);
         setReached(result.sent.recipients);
       } else if (result.stepUp) {
         if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
@@ -168,6 +176,7 @@ export function NoticeForm({
       } else if (result.uncertain) {
         setUnconfirmed((count) => count + 1);
       } else {
+        if (result.signedIn) showAccountChange(user, result.signedIn);
         setError(result.error);
       }
     } catch (cause) {

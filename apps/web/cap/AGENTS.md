@@ -35,7 +35,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   `account: string | null` as its last argument (`runDeskAction` or
   `refusedAccount` checks it) and its button passes `pageAccount()`. The server
   compares it with the account of the same session exchange as the token: another
-  account answers 412 `account_changed`, none answers 409 `page_out_of_date`, and
+  account answers 412 `account_changed`, none answers 422 `page_out_of_date`, and
   nothing is sent on. After such an answer the page is not refreshed, so what was
   typed stays. After a `page_out_of_date` the next page also says that nothing was
   sent (`NotDoneNotice`, a short-lived cookie), because an older page may load

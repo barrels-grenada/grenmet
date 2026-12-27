@@ -3,13 +3,21 @@
  * may load itself again before anybody has read the answer, so the answer also leaves
  * this short-lived note for the next page (`NotDoneNotice`).
  */
-export const NOT_DONE_COOKIE = "cap_desk_not_done";
+export const NOT_DONE_COOKIE = "__Host-cap_desk_not_done";
 
 /** Long enough for a page to load again on a slow line. */
 export const NOT_DONE_SECONDS = 120;
 
 /** Two servers of the desk may differ by this much. */
 const CLOCK_SLACK_MS = 5000;
+
+/** What the `__Host-` prefix asks for: Secure, path / and no Domain. */
+export const NOT_DONE_OPTIONS = {
+  httpOnly: true,
+  path: "/",
+  sameSite: "lax",
+  secure: true,
+} as const;
 
 const TITLES = {
   cancel: "The cancellation was not done",
@@ -30,6 +38,10 @@ export function notDoneNote(template: string, now: Date): string | null {
   if (template.endsWith("/cancel")) kind = "cancel";
   return `${kind}${SEPARATOR}${now.getTime()}`;
 }
+
+/** Whether the note is about an emergency publish or a cancellation. */
+export const isWarningNote = (note: string) =>
+  !note.startsWith(`other${SEPARATOR}`);
 
 /** The note in words, or null when it is none of ours or too old. */
 export function readNotDoneNote(

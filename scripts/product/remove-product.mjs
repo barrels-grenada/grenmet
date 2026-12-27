@@ -54,17 +54,18 @@ export function readOptions(argv) {
   }
   const record = JSON.parse(readFileSync(join(root, RECORD(name)), "utf8"));
   // The record decides what is deleted, so it is not taken on trust.
-  const known = migrations(root).some(
+  const migration = migrations(root).find(
     ({ path, revision }) =>
       path === record.migration && revision === record.revision
   );
-  if (!known) {
+  if (!migration) {
     throw new UsageError(
       `${RECORD(name)} names the migration ${record.migration} (${record.revision}), which is not there. Correct it first.`
     );
   }
   return {
     ...record,
+    downRevision: migration.downs[0],
     name,
     root,
     discard: values.discard,
@@ -203,6 +204,16 @@ export function removeProduct(plan) {
   }
 }
 
+/**
+ * How a local database lets go of the product. In SQL, because the migration that
+ * "alembic downgrade" needs is gone, and perhaps never was in a commit.
+ */
+export function databaseSteps({ downRevision, name, revision }) {
+  return `A local database that ran with it still names its migration, and the API will not start on it. If yours did, run this in it. It deletes the product's records there:
+  DROP SCHEMA IF EXISTS ${name} CASCADE;
+  UPDATE alembic_version SET version_num = '${downRevision}' WHERE version_num = '${revision}';`;
+}
+
 /** Tracked files that still say the name, outside the generated ones. */
 function mentions(plan) {
   return git(plan.root, "grep", "--untracked", "-lwi", plan.name)
@@ -215,9 +226,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const plan = readOptions(process.argv.slice(2));
     removeProduct(plan);
     console.log(`Took out ${plan.title}.`);
-    console.log(
-      `A local database that ran with it still names its migration, and the API will not start on it. If so: put ${plan.migration} back, run "alembic downgrade -1", and delete it again.`
-    );
+    console.log(databaseSteps(plan));
     if (plan.generate) {
       console.log("Rebuilding generated files:");
       try {

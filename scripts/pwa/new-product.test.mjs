@@ -22,6 +22,7 @@ import { createProduct, head, readOptions } from "../product/new-product.mjs";
 import { renamed } from "../product/phone-app.mjs";
 import { added, blocks } from "../product/registrations.mjs";
 import {
+  databaseSteps,
   readOptions as readRemoval,
   removeProduct,
 } from "../product/remove-product.mjs";
@@ -230,6 +231,10 @@ test("the migration follows the last one in the tree", (t) => {
   const next = plan(root);
   assert.equal(next.downRevision, last.revision);
   createProduct(next);
+  // A local database goes back to the same one.
+  const steps = databaseSteps(careful(root));
+  assert.ok(steps.includes(`version_num = '${last.revision}' WHERE`), steps);
+  assert.ok(steps.includes(`version_num = '${next.revision}';`), steps);
   assert.equal(head(root).revision, next.revision);
   assert.ok(next.revision.length <= 32);
 });

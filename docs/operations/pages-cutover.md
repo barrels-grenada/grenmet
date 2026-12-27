@@ -6,8 +6,16 @@
 
 ADR-0073 phase 1 ([#2658](https://github.com/barrels-grenada/grenmet/issues/2658)): the docs,
 Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are static exports
-(`output: "export"`, no sign-in: owner decision, 30 Nov 2026). The repository side is done;
-the Cloudflare dashboard and DNS steps below are the owner's.
+(`output: "export"`, no sign-in: owner decision, 30 Nov 2026). The Cloudflare and DNS steps
+below need the owner's approval.
+
+| Site | Staging | Production | Left to do |
+| --- | --- | --- | --- |
+| Signal | on Pages | on Pages since 27 Dec 2026 | one real newsletter sign-up (step 3), then steps 4 and 5 |
+| MBIA | on Pages | on Pages since 27 Dec 2026 | one real contact message (step 3), then steps 4 and 5 |
+| Docs | on Pages | droplet | the condition for Docs, then steps 1 to 5 |
+
+**Next action:** cut over Docs after the release that carries its opener header.
 
 **State, 27 Dec 2026:** the three staging projects exist, build `staging`, and serve
 `docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access.
@@ -44,18 +52,19 @@ because `CF_PAGES_BRANCH` is not `main`.
 | `barrels-signal-staging` | `signal.staging.barrels.gd` | `https://signal.staging.barrels.gd` | `staging` |
 | `barrels-mbia-staging` | `mbia.staging.barrels.gd` | `https://mbia.staging.barrels.gd` | `staging` |
 
-Also set `NEXT_PUBLIC_ENVIRONMENT=staging`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging` (without it
+The three projects, their Access applications and their DNS records are in place. Still to
+set on each: `NEXT_PUBLIC_ENVIRONMENT=staging`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging` (without it
 errors are reported as `development`), the staging Sentry address
 (`SENTRY_DSN_STAGING`), `SENTRY_PROJECT=grenmet-staging` and the staging Turnstile key; no PostHog key.
-`NODE_VERSION` and `SKIP_DEPENDENCY_INSTALL` are as in production. Add a Cloudflare Access application for each
-staging host. The API CORS list already names the three staging origins
-(`infra/docker/staging.env`). The staging DNS records move from the droplet to the Pages target
-only after the `<project>.pages.dev` build is checked; the staging containers keep running
-(`rollback` profile) until the retirement change below.
+`NODE_VERSION` and `SKIP_DEPENDENCY_INSTALL` are as in production. The API CORS list already
+names the three staging origins (`infra/docker/staging.env`). The staging containers keep
+running (`rollback` profile) until the retirement change below.
 
 ## Pages projects
 
-Create each from the Git integration on `barrels-grenada/grenmet` (the same way as `commit`,
+`barrels-signal` and `barrels-mbia` exist with these settings; only `barrels-docs` is still to be
+created. The rows of the other two are their record. Create it from the
+Git integration on `barrels-grenada/grenmet` (the same way as `commit`,
 `babydoll`, `barrels` and `elections`): production branch `main`, branch previews off,
 root directory the repository root, `NODE_VERSION=24` (the build scripts use
 `import.meta.main`, Node 24.2 or later, and fail loudly on older Node).
@@ -91,6 +100,9 @@ and copy the Sentry address, the Turnstile key and the PostHog key (all three si
 Sentry address and Turnstile key). Copy them before the switch. `NEXT_PUBLIC_POSTHOG_HOST` is
 empty there on 27 Dec 2026, which means PostHog's US host; set it only if the live value changes.
 Branch previews stay off: they would publish any branch at an open address.
+`main` and `staging` accept only pull requests with passing required checks, and no direct or
+forced push (`infra/github/rulesets.json`). That is the same gate as for a droplet deploy; keep it
+in place, because these projects publish whatever reaches the two branches.
 
 Details per site: `docs/deployment.md` ("Docs static export", "Signal static export",
 "MBIA static export").
@@ -123,10 +135,12 @@ What the switch itself changes:
 
 ## Cutover, per site (one at a time)
 
+Steps 1 to 3 remain for Docs only. Signal and MBIA have done them, except the real form message.
+
 **Condition for Docs:** `apps/web/docs/public/_headers` on `main` has
 `Cross-Origin-Opener-Policy`. The live projects build `main`, so before the release that carries
-that line, the switch would drop a header visitors get today. Signal and MBIA have it already and
-can go first.
+that line, the switch would drop a header visitors get today. Signal and MBIA had it already and
+went first.
 
 1. Create the Pages project with the settings above and wait for its first build of `main`.
    Open the `<project>.pages.dev` build. Confirm: pages render, `/runtime-env.js` names
@@ -156,10 +170,8 @@ can go first.
    record pointing at Pages and each live host checked, retire the three services in one change.
    Staging shares that change: the staging deploy runs the same `up --remove-orphans` path
    (`scripts/production/core.sh`), so merging it removes the staging containers of the three
-   services too, and the staging hosts stop serving. Before it merges, either cut each staging
-   host over to a staging Pages project (steps 1 to 4), or retire the staging hosts' DNS and
-   Traefik routes first, as a separate step. Until one of these is true, keep the three services
-   and their image builds.
+   services too. The three staging hosts are already on their staging Pages projects, so they
+   keep serving. Until Docs has finished, keep the three services and their image builds.
    Retiring them earlier makes the next deploy remove the containers of a site that has not cut
    over yet (`--remove-orphans`, `scripts/production/core.sh`), and the release-scope check does
    not catch it because the services leave the registry in the same change. In this order: remove

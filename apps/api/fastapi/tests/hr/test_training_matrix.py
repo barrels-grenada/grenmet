@@ -747,3 +747,63 @@ async def test_a_role_given_between_two_notices_does_not_bring_the_owners_notice
         team.staff.id: "/me/training" if own_pages else "/hr/training",
         administrator.id: "/hr/training",
     }
+
+
+@pytest.mark.parametrize(
+    ("supervises", "told"),
+    [
+        pytest.param(False, 0, id="only-the-role"),
+        pytest.param(True, 1, id="also-the-supervisor"),
+    ],
+)
+async def test_a_role_taken_away_between_two_notices_ends_the_officers_notice(
+    db_async: AsyncSession,
+    team: Team,
+    monkeypatch: pytest.MonkeyPatch,
+    supervises: bool,
+    told: int,
+) -> None:
+    hr_role, _ = await make_role_with_permission(db_async, role_name="hr-admin")
+    administrator = await make_user(db_async)
+    await assign_role(
+        db_async, user=administrator, role=hr_role, scope=RoleAssignmentScope.ALL
+    )
+    officer = await make_user(db_async)
+    await make_employee(db_async, user=officer, department_id=team.department.id)
+    grant = await assign_role(
+        db_async, user=officer, role=hr_role, scope=RoleAssignmentScope.ALL
+    )
+    if supervises:
+        employment = await db_async.scalar(
+            select(EmploymentRecord).where(EmploymentRecord.user_id == team.staff.id)
+        )
+        assert employment is not None
+        employment.supervisor_id = officer.id
+    await completed(
+        db_async,
+        team.staff,
+        team.department,
+        expires_on=local_today() + timedelta(days=10),
+    )
+    await db_async.commit()
+    real_notify = hr_notifications.notification_service.notify
+    calls = 0
+
+    async def notify(db: AsyncSession, **kwargs: Any) -> int:
+        nonlocal calls
+        calls += 1
+        queued = await real_notify(db, **kwargs)
+        if calls == 1:
+            await db.delete(grant)
+            await db.flush()
+        return queued
+
+    async def link(_db: Any, _org: Any, path: str, *, page: str | None = None) -> str:
+        return page or path
+
+    monkeypatch.setattr(hr_notifications.notification_service, "notify", notify)
+    monkeypatch.setattr(hr_notifications, "hr_link", link)
+    await sweep(db_async)
+    assert await reminders(db_async, officer) == told
+    assert await reminders(db_async, administrator) == 1
+    assert await reminders(db_async, team.staff) == 1

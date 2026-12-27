@@ -928,20 +928,25 @@ async def _notify_owner_and_officers(
     officer, and an officer's page may be refused to the owner, so the two get
     separate notifications. Equal links need only one. With ``from_first_day``
     nobody is told before their own first day, whichever way they are reached: the
-    start dates are read after the list of people is complete, and nobody joins that
-    list later."""
+    start dates are read after the list of people is complete. Nobody joins that list
+    later, and a role holder who loses the role before the officers' notice drops out."""
     owner = {owner_id}
-    others = set(also or ()) - owner
-    if from_first_day:
+    named = set(also or ())
+    others = named - owner
+
+    async def role_holders() -> set[uuid.UUID]:
         setting = await notification_service.effective_setting(
             session, organisation_id, event_key
         )
-        others |= await notification_service.users_with_roles(
+        return await notification_service.users_with_roles(
             session,
             setting.roles,
             organisation_id=organisation_id,
             department_id=department_id,
         )
+
+    if from_first_day:
+        others |= await role_holders()
         waiting = await _not_started(session, owner | others, organisation_id)
         owner -= waiting
         others -= waiting
@@ -966,6 +971,8 @@ async def _notify_owner_and_officers(
         recipients_only=True,
         **kwargs,
     )
+    if from_first_day:
+        others &= named | await role_holders()
     return notified + await notification_service.notify(
         session,
         event_key=event_key,

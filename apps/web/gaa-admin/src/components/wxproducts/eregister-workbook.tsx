@@ -41,6 +41,7 @@ const COPY_FEEDBACK_MS = 2000;
 export const NOT_TAKEN = "not_taken";
 const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
 const INNER_SPACE = /\s/u;
+const LEADING_SPACE = /^\s/u;
 
 interface Station {
   icao: string;
@@ -493,6 +494,8 @@ export function ERegisterWorkbook({
         // keyed sign with no other indicator before it.
         const takes = (text: string) => {
           if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
+          // Its two values are told apart by their place, so a blank would move them.
+          if (column.parts && LEADING_SPACE.test(text)) return false;
           const spaced = column.words && !upper;
           if (!spaced && INNER_SPACE.test(text.trim())) return false;
           return (

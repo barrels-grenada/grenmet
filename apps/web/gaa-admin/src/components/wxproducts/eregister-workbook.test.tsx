@@ -613,6 +613,22 @@ it("refuses a pasted group with a space inside it, but not words", () => {
   expect(paste("Observer (Initial)", "A B")).toBe(true);
 });
 
+it("refuses a blank before a pasted digit in a box that holds two values", () => {
+  renderWorkbook([], { values: {} });
+  const past = input("Past Weather (W1W2)");
+  for (const [text, taken] of [
+    [" 5", false],
+    ["\n5", false],
+    ["\t52", false],
+    ["52", true],
+    ["5\n", true],
+  ] as const) {
+    const data = { getData: () => text };
+    expect(fireEvent.paste(past, { clipboardData: data })).toBe(taken);
+    expect(fireEvent.drop(past, { dataTransfer: data })).toBe(taken);
+  }
+});
+
 it("takes several groups in Special Phenomena, but one group 909 above it", () => {
   renderWorkbook([], { values: {} });
   const several = input("Special Phenomena (9SpSpspsp)");

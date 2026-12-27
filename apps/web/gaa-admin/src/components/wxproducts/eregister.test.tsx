@@ -4269,6 +4269,35 @@ describe("what was put into a box and not used", () => {
   });
 
   it.each(Object.keys(QUESTIONS))(
+    "closes the question about %s when the station amounts arrive",
+    async (question) => {
+      let load: (value: unknown) => void = () => undefined;
+      mocks.settings.mockReturnValue(
+        new Promise((resolve) => {
+          load = resolve;
+        })
+      );
+      await QUESTIONS[question]?.();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      act(() =>
+        load({
+          data: {
+            pending: [],
+            qfe_offset_hpa: 0.3,
+            qnh_offset_hpa: 0.1,
+            sea_level_offset_hpa: 1,
+            station_id: "78958",
+            total_correction_hpa: 0,
+          },
+        })
+      );
+      await waitFor(() => expect(openQuestions()).toHaveLength(0));
+      expect(mocks.email).not.toHaveBeenCalled();
+      expect(mocks.publish).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(Object.keys(QUESTIONS))(
     "does not find the question about %s open after a look at the archive",
     async (question) => {
       await QUESTIONS[question]?.();

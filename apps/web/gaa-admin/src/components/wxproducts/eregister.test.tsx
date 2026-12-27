@@ -623,6 +623,9 @@ const SEND_FAILED =
 const CHECKS_FAILED = /the checks could not run/u;
 const NOT_SAVED = /the observation was not saved/u;
 const UNCONFIRMED = /Could not confirm whether it was approved/u;
+const CHECK_SAVED_HOUR =
+  /Could not confirm.*Check the saved hour before pressing again/u;
+const NOT_APPROVED = /Not approved/u;
 const SAVED_AS_DRAFT = /Not approved\. It is saved as a draft/u;
 
 async function openEntryForm(held: object[] = []) {
@@ -778,6 +781,49 @@ it("asks the observer to confirm when the checks have notes, and waits", async (
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
   expect(mocks.accept).toHaveBeenCalledTimes(1);
 });
+
+it.each([false, true])(
+  "shows notes first returned by the approval recheck (initial notes: %s)",
+  async (initialNotes) => {
+    const initialMessage = "Read the original gust note";
+    const note = {
+      code: "gust",
+      field: "wind_gust",
+      message: "Read the new gust note",
+      severity: "warning",
+    };
+    checked([note]);
+    mocks.validate.mockResolvedValueOnce({
+      data: {
+        valid: true,
+        issues: initialNotes ? [{ ...note, message: initialMessage }] : [],
+      },
+    });
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockResolvedValue({ data: ACCEPTED });
+    await openEntryForm();
+
+    approve();
+    if (initialNotes) {
+      await screen.findByText(initialMessage, { exact: false });
+      clickButton("Approve anyway");
+    }
+
+    await screen.findByText(note.message, { exact: false });
+    expect(
+      screen.queryByRole("alertdialog", { name: "Confirm approval" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Approve anyway" })
+    ).toBeEnabled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.accept).not.toHaveBeenCalled();
+
+    clickButton("Approve anyway");
+    await screen.findByText(APPROVED_TEXT);
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+  }
+);
 
 it("going back from the confirmation approves nothing", async () => {
   checked([
@@ -1402,6 +1448,37 @@ function editAirTemperature() {
     target: { value: "5" },
   });
 }
+
+it.each([false, true])(
+  "keeps an unclear approval unconfirmed when the next check fails (answered: %s)",
+  async (answered) => {
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockRejectedValue(new Error("network"));
+    await openEntryForm();
+    approve();
+    await screen.findByText(UNCONFIRMED);
+    if (answered)
+      checked(
+        [
+          {
+            code: "bad",
+            field: "wind_dir",
+            message: "Bad wind direction",
+            severity: "error",
+          },
+        ],
+        false
+      );
+    else mocks.validate.mockResolvedValue({ error: { detail: "unavailable" } });
+
+    await act(async () => approve());
+
+    expect(screen.queryByText(NOT_APPROVED)).toBeNull();
+    expect(screen.getByText(CHECK_SAVED_HOUR)).toBeInTheDocument();
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+  }
+);
 
 it("Save draft after an unclear accept refuses to save while the register cannot say", async () => {
   checked([]);

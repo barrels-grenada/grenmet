@@ -3,6 +3,7 @@ import type { FieldColumn } from "./eregister-layout";
 import {
   cellUpdates,
   cellValue,
+  entryEdit,
   FIELD_LABELS,
   REGISTER_FIELDS,
   REGISTER_KEYS,
@@ -58,14 +59,26 @@ it("keeps a sign apart from its digits until they are complete", () => {
   // The same on the way back, and when the sign goes.
   expect(key(digits, "05")).toBe("1 05");
   expect(key(sign, "")).toBe("05");
-  // A space that somebody keys is no gap.
-  expect(key(digits, "2 8")).toBe("28");
+  // Only the layout can make a sign gap. An entered space leaves the reading alone.
+  expect(key(digits, "2 8")).toBe("05");
 });
 
 it("leaves the sign open until it is keyed, storing plain TTT", () => {
   const digits = find("air_temp:digits");
   expect(cellUpdates(digits, "280", {})).toEqual([["air_temp", "280"]]);
   expect(cellValue(find("air_temp:sign"), { air_temp: "280" })).toBe("");
+});
+
+it("repairs legacy blanks without splitting Past Weather at a new digit", () => {
+  const past = find("past_wx_1");
+  const values = { past_wx_1: "5", past_wx_2: "5  " };
+  expect(cellUpdates(past, "5  ", values, entryEdit("55  ", "5  ", 0))).toEqual(
+    [
+      ["past_wx_1", ""],
+      ["past_wx_2", "5  "],
+    ]
+  );
+  expect(cellUpdates(past, " 55 ", values)).toEqual([]);
 });
 
 it("stores only real fields and names issues by paper column", () => {

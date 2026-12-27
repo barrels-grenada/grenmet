@@ -2,8 +2,8 @@
 
 **Status:** Cycle run on staging, sheet not signed off. The owner ran the whole cycle once by hand on 22 December 2026 with an Exercise ([Run record](#run-record)). The rows below were not ticked, Run 2 (Actual) has not been recorded, and GMS has not signed off (#918). Written 2026-12-20 from the code on `dev`; the steps were last changed on 2026-12-22, after that run.  
 **Owner:** GMS (sign-off); maintained by Barrels Grenada engineering  
-**Last updated:** 2026-12-23  
-**Applies to:** staging only (`https://cap.staging.barrels.gd`)
+**Last updated:** 2026-12-27  
+**Applies to:** staging (`https://cap.staging.barrels.gd`); Run 2 on a closed copy
 
 **Sprint 4 goal this sheet proves:** on staging, a GMS forecaster runs a whole
 warning cycle on the warning desk: draft, approve, publish, cancel.
@@ -23,7 +23,10 @@ You run the cycle **twice**:
   warning list `/api/cap/warnings` includes the alert, labelled as an Exercise,
   so anyone can read it through `api.staging.barrels.gd`, as well as on the
   staging weather site. **Run 1 alone proves the Sprint 4 goal.**
-- **Run 2, Actual.** Needed only to see the alert on the public feed and in the
+- **Run 2, Actual. On a closed copy, not on staging.** Staging refuses to publish
+  an Actual alert (`validate_cap_alert` in `src/cap/validation.py`). Engineering
+  starts a local copy with invented people, and you use its addresses where a
+  step names staging. Needed only to see the alert on the public feed and in the
   public CAP XML, because the public CAP feeds carry only `Actual` alerts with
   scope `Public` (`apps/api/fastapi/src/cap/public_queries.py`). Read the
   next section first and give the alert an obviously fake
@@ -33,9 +36,11 @@ Finish Run 1 before starting Run 2.
 
 ## Who an Actual test alert reaches
 
-**Do not start Run 2 until the owner has checked the list below and agreed.**
-The same applies to **every Actual publish anywhere on this sheet**, including
-the [Later](#later-not-part-of-the-goal-cycle) items: use Exercise there.
+**Staging refuses to publish a new one.** Set Status to Exercise there, also for
+the [Later](#later-not-part-of-the-goal-cycle) items. An Actual test alert that
+staging published before this rule stays visible until it ends: cancel it. The list below is
+for Run 2 on a closed copy, and shows what a test environment holds back. Start
+Run 2 only when the owner has agreed.
 Check the expected reach of an `Actual`, `Public` test alert.
 
 | Channel | Who receives it |
@@ -45,7 +50,7 @@ Check the expected reach of an `Actual`, `Public` test alert.
 | Newsletter | Only listed, confirmed and unsuppressed subscribers if the digest includes the warning. |
 | Duty staff and the author | A notification within an hour of the warning's expiry, if it is still published (`src/cap/gms_sweeps.py`). |
 | GMS staff | The bell in the portal rings for all GMS staff except the person who published. Check that the email reaches listed staff only. **Request review** also notifies approvers. |
-| Anyone with the address | `api.staging.barrels.gd` is open without the Cloudflare Access sign-in (`docs/deployment.md`), so the public CAP endpoints under `/api/cap/` can be read by anyone. |
+| Anyone with the address | Keep the copy on the local machine, so that nobody outside can read its public CAP endpoints under `/api/cap/`. |
 
 Check the same limits for cancellations and updates.
 
@@ -99,7 +104,8 @@ in HR Setup, approving your own alert is refused (step 7c).
 
 ## Run the cycle
 
-Status for the **Run 1** column is `Exercise`; for **Run 2** it is `Actual`.
+Status for the **Run 1** column is `Exercise`, on staging; for **Run 2** it is
+`Actual`, on the closed copy, with the copy's addresses in place of the staging ones.
 Tick one box per run.
 
 The page checks the warning by itself when it opens and after every change of
@@ -111,7 +117,7 @@ and one button; a button that is off says why next to it.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ----- | ----- |
 | 1   | Open `https://cap.staging.barrels.gd/desk`. Sign in if asked. Look at the sidebar.                                                                                                                                                                                                                                                                                                                                                         | You land on **Warning board**. Sidebar group **Warnings** shows **Board** and **New warning** (needs `cap.alert.create`). Your name is at the bottom of the sidebar.                                                                                                                                                                                                     | [ ] P / [ ] F | [ ] P / [ ] F |       |
 | 2 | Read the board. | Five columns always show, even empty: **Drafts**, **Awaiting approval**, **Approved**, **In effect**, **Ended**. Each says "No drafts." and so on when empty. Channel chips show only with `cap.integrations.read` (`cap-author`, `cap-approver` and `cap-publisher` do not hold it), and cover webhooks and failed delivery jobs only: they cannot show whether email or push is on. Before Run 2, use [Who an Actual test alert reaches](#who-an-actual-test-alert-reaches). | [ ] P / [ ] F | [ ] P / [ ] F | |
-| 3 | **Draft.** Press **New warning**. In **Message** type a headline (Run 1: `EXERCISE staging acceptance`; Run 2: `TEST ONLY staging acceptance`), set **Status** (Run 1 `Exercise`, Run 2 `Actual`) and keep **Scope** `Public`. In **Hazard** pick an event from the list. In **Level and risk** first choose the **Product** `Warning` (the **Colour** choice then appears), then pick Yellow. In **Affected areas** pick at least one parish. In **Timing and sender** set **Expires** to a time later today. Write a **Description**. Press **Save draft**. | The page leaves the editor for the alert page. A red "Status: Exercise. This is not a live warning" box shows in the editor for Exercise. The alert shows state **DRAFT**, type **Alert**, a long identifier (copy it into Notes), your headline, **Severity Moderate** (from Yellow), **Expires** in Grenada time ("AST"), and the parish under **Areas**. It is under **Drafts** on the board. A missing headline, event, description, CAP category, product or colour is named and nothing is saved. A draft without **Expires** or an area does save; for an `Actual` alert the alert page then says **Validation failed** and names what is missing. **Note:** on staging a new warning starts as **Exercise** (Run 2 needs you to change it to **Actual**); on production it starts as Actual. Check the status before saving. | [ ] P / [ ] F | [ ] P / [ ] F | |
+| 3 | **Draft.** Press **New warning**. In **Message** type a headline (Run 1: `EXERCISE staging acceptance`; Run 2: `TEST ONLY staging acceptance`), set **Status** (Run 1 `Exercise`, Run 2 `Actual`) and keep **Scope** `Public`. In **Hazard** pick an event from the list. In **Level and risk** first choose the **Product** `Warning` (the **Colour** choice then appears), then pick Yellow. In **Affected areas** pick at least one parish. In **Timing and sender** set **Expires** to a time later today. Write a **Description**. Press **Save draft**. | The page leaves the editor for the alert page. A red "Status: Exercise. This is not a live warning" box shows in the editor for Exercise. The alert shows state **DRAFT**, type **Alert**, a long identifier (copy it into Notes), your headline, **Severity Moderate** (from Yellow), **Expires** in Grenada time ("AST"), and the parish under **Areas**. It is under **Drafts** on the board. A missing headline, event, description, CAP category, product or colour is named and nothing is saved. A draft without **Expires** or an area does save; for an `Actual` alert the alert page then says **Validation failed** and names what is missing. **Note:** on staging a new warning starts as **Exercise** (Run 2, on the closed copy, uses **Actual**); on production it starts as Actual. Check the status before saving. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | 4 | On the alert page, look at **Review and publish**. Press nothing. | "Validation passed." shows by itself, with any warnings listed. **Approve and publish** and **Request review** are on. If the check fails, they are off with "Fix the problems above first" next to them. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | 5 | (Optional) Press **Edit draft**, change the headline, **Save draft**, return. | The new headline shows; state still DRAFT. The check has run again by itself. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | 6 | **One button.** Press **Approve and publish** and read the dialog; do not confirm yet. | The dialog says in large words, Run 1: "Practice: nobody is notified"; Run 2: "This goes to the public now". Under it: status, level and colour, areas, expiry and who will get it. Run 1: no tick, and the last button is **Publish practice warning**. Run 2: **Publish real warning** stays off until the sentence **This is real. The public gets: …** (level, areas, end) is ticked. **Go back** changes nothing. | [ ] P / [ ] F | [ ] P / [ ] F | |
@@ -120,7 +126,7 @@ and one button; a button that is off says why next to it.
 | 7b | **Review by a colleague.** Do this **after** publishing (after step 8, before step 10). Sign in as the second account (`cap-approver` only). Open the alert, or press **Review pending** on the board. Press **Mark reviewed**, then sign back in as the author. | The button shows only for someone who is not the author. The badge changes to "Self-approved, then reviewed by a colleague on <time>", the board's **Review pending** count drops by one, and the audit history lists a `reviewed` event with Actor **Staff member**. Publishing does not wait for this review. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | 7c | **Policy off (optional; Run 1 only, with a new Exercise draft).** Only if you or a named colleague can turn it back on: that needs `hr.approval_policy.weaken` (no default role holds it) and a fresh confirmation of your sign-in. In HR Setup turn **Allow self-approval** off for the `cap` policy, then reload the draft as its author. | **Approve and publish** is gone; **Request review** is the only step, and the page says "You wrote or edited this warning, so a colleague must approve it." The API refuses it too (`CAP_SELF_APPROVAL_NOT_ALLOWED`, 403). A colleague holding `cap.alert.approve` can still approve it. Turn the policy back on afterwards. | [ ] P / [ ] F | n/a | |
 | 8 | **Publish.** Press **Approve and publish**. **Before the last press**, Run 1: the dialog must say "Practice: nobody is notified"; Run 2: check that the owner has agreed to [Who an Actual test alert reaches](#who-an-actual-test-alert-reaches). Run 1: press **Publish practice warning**. Run 2: tick **This is real. …** and press **Publish real warning**. | Message "Published." State **PUBLISHED**; the alert is under **In effect**. The **CAP XML for this alert** link is there (it has been since the draft). No red "Published with a CAP format problem" box (if it shows, copy the text into Notes and mark Fail). **Delivery by channel** lists the channels. The audit history lists `submit`, `approve` and `publish`, each with Actor **Staff member** (it does not show names), and the page shows **Self-approved — review pending**. If a step fails, the page says which one and what state the warning is in; the main button then takes the steps that are left. Run 1: **Public feed** reads "On the website, marked as a drill"; Email, Browser push, Webhooks and Social image read "Not sent", and nothing is sent to subscribers or webhooks. | [ ] P / [ ] F | [ ] P / [ ] F | |
-| 9 | **Verify the public CAP.** Type `https://cap.staging.barrels.gd/feeds/alerts/<identifier>.xml` with the identifier from step 3 (this is not the desk's XML link). Also open `https://cap.staging.barrels.gd/feeds/rss.xml` and `https://cap.staging.barrels.gd/` (active alerts page). | **Run 1 (Exercise): the typed XML address is "Not found" and the alert is on neither the RSS nor the home page. That is correct**, because the public CAP feeds carry Actual only; mark Pass when it is absent. The desk's **CAP XML for this alert** link still opens for signed-in staff, and `/api/cap/warnings` lists the alert, labelled as an Exercise, to anyone through `api.staging.barrels.gd`; the staging weather site can show it too. **Run 2 (Actual):** the XML opens and the alert is in the RSS and on the home page. Check the XML fields in the table below. | [ ] P / [ ] F | [ ] P / [ ] F | |
+| 9 | **Verify the public CAP.** Type `https://cap.staging.barrels.gd/feeds/alerts/<identifier>.xml` with the identifier from step 3 (this is not the desk's XML link). Also open `https://cap.staging.barrels.gd/feeds/rss.xml` and `https://cap.staging.barrels.gd/` (active alerts page). | **Run 1 (Exercise): the typed XML address is "Not found" and the alert is on neither the RSS nor the home page. That is correct**, because the public CAP feeds carry Actual only; mark Pass when it is absent. The desk's **CAP XML for this alert** link still opens for signed-in staff, and `/api/cap/warnings` lists the alert, labelled as an Exercise, to anyone through `api.staging.barrels.gd`; the staging weather site can show it too. **Run 2 (Actual), at the closed copy's own addresses:** the XML opens and the alert is in the RSS and on the home page. Check the XML fields in the table below. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | 10  | **Cancel.** Back on the alert page, under **Change or withdraw** type a reason in **Cancellation reason** (for example `Exercise ended`). Press **Cancel alert**, then **Confirm cancellation** in "Cancel this alert?".                                                                                                                                                                                                                    | **Cancel alert** stays off until a reason is typed. Message, Run 1: "Cancelled. A CAP Cancel message was issued for this alert. It does not go to the public."; Run 2: "Cancelled. A public CAP Cancel message was issued for this alert." Once the page reloads, the original is state **CANCELLED** and sits under **Ended**. If the page shows a CAP format problem, duty staff are notified, in Run 1 too.                                                                                                                                                                              | [ ] P / [ ] F | [ ] P / [ ] F |       |
 | 11 | **Verify the Cancel message.** On the cancelled alert, follow **Cancelled by**. Also look at the board's **In effect** column (the Cancel message is titled with its identifier, as it has no headline). Run 2: open the RSS and type `/feeds/alerts/<cancel identifier>.xml`. Reload the home page. | The Cancel message has type **Cancel**, the same **Status** and **Scope** as the original, your reason under **Public note**, and under **Replaces** the **original identifier**. It sits under **In effect** and stays there until someone presses **Mark expired** on it (optional, to clear the board). Run 2: the RSS lists it as "Cancelled: <original identifier>" (for 24 hours); the XML has `<msgType>Cancel</msgType>` and `<references>` = `sender,original identifier,original sent` (same instant as the original's `<sent>`). The home page no longer shows the original. Run 1: the typed Cancel XML address is "Not found", as in step 9. | [ ] P / [ ] F | [ ] P / [ ] F | |
 
@@ -151,8 +157,8 @@ them after the goal cycle passes; each is short. Their old-desk comparison
 columns are dropped. The old steps 11, 13 to 16 and 18 to 24 are kept in this
 shorter form; the old steps 1 to 10 and 17 are now the cycle above.
 
-**Use Exercise for every item here.** Publishing an Actual alert, by any route,
-reaches the people in [Who an Actual test alert reaches](#who-an-actual-test-alert-reaches).
+**Use Exercise for every item here.** Staging refuses to publish an Actual alert,
+by any route.
 Check **Status** on the alert page before every publish. Run 1's alert is
 cancelled, so make a new Exercise alert where one is needed.
 
@@ -185,8 +191,8 @@ describe how things are. Checked against `dev` on 21 December 2026.
    "Not found", which is correct.
 2. **A new warning defaults to Actual and Public on production.** On staging it
    starts as Exercise (#4536; `defaultAlertStatus` in `apps/web/cap/src/lib/desk/alert-form.ts`,
-   driven by the deployment's `NEXT_PUBLIC_SENTRY_ENVIRONMENT`); Actual stays
-   selectable there. Scope is still Public everywhere.
+   driven by the deployment's `NEXT_PUBLIC_SENTRY_ENVIRONMENT`); Actual can be
+   chosen and saved there, but not published. Scope is still Public everywhere.
 3. **Self-approval follows the policy now.** The board no longer says a second
    forecaster signs, and `service.approve_alert` reads `ApprovalPolicy.allow_self_approval`
    for the `cap` key (default on for GMS): an author approving their own warning
@@ -252,6 +258,6 @@ That run proves the Sprint 4 goal. It does not complete this sheet:
   was used, so step 7b is open.
 - **No result per row.** The checks on the public feed, the Cancel message and
   caching were not recorded.
-- **Run 2 (Actual) is not recorded.** It needs the owner's agreement first
+- **Run 2 (Actual) is not recorded.** It runs on a closed copy, with the owner's agreement
   ([Who an Actual test alert reaches](#who-an-actual-test-alert-reaches)).
 - **No GMS sign-off.** #918 stays open until it is given.

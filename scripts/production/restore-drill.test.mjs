@@ -2166,6 +2166,21 @@ assert drill.signal.getsignal(drill.signal.SIGTERM) != drill.signal.SIG_DFL
 `);
 });
 
+test("no command of the drill may write a core file on the host", () => {
+  python(`
+import resource, subprocess
+hard = resource.getrlimit(resource.RLIMIT_CORE)[1]
+resource.setrlimit(resource.RLIMIT_CORE, (hard, hard))
+def limits():
+    return subprocess.check_output(["sh", "-c", "ulimit -Sc; ulimit -Hc"], text=True).split()
+if hard:
+    assert limits() != ["0", "0"], limits()
+drill.drill = lambda args: limits()
+found = drill.main(["production", "--heads", "{}"])
+assert found == ["0", "0"], found
+`);
+});
+
 test("SIGQUIT follows the normal reported stop path", () => {
   python(`
 drill.clean_up_when_stopped()

@@ -312,6 +312,8 @@ really grew, then:
 At a limit the drill stops, cleans up and says which limit it was. The time limits are
 `DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
 `SIGQUIT` also requests an orderly stop through the usual cleanup and failure report.
+The script, its commands (`aws`, `age`, `docker`) and its containers may not write core
+files, which could hold a key or restored data.
 
 It also cleans up when it is told to stop: by a cancelled job, Ctrl+C, SIGTERM or a closed
 terminal. The summary and result file report a failure if a stop arrives during cleanup.

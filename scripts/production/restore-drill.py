@@ -1962,6 +1962,8 @@ def main(argv=None):
     if args.api_check and args.pick == "oldest":
         # The release's API needs its own schema; an old copy is behind it.
         parser.error("--api-check needs --pick newest")
+    # A core file of the drill, aws, age or docker could hold a key or restored data.
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     return drill(args)
 
 

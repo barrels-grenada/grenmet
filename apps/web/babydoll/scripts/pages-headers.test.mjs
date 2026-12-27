@@ -61,7 +61,7 @@ function builtSite(t) {
 test("a test copy books at the demo studio, on pages and at /book", (t) => {
   for (const branch of ["staging", "dev"]) {
     const site = builtSite(t);
-    assert.equal(rewriteTestCopy(site.directory, branch), 2);
+    rewriteTestCopy(site.directory, branch);
     assert.deepEqual(site.read(), {
       page: `<a href="${TEST_BOOKING_URL}">Book</a><a href="https://barrels.staging.barrels.gd/">Barrels</a>`,
       redirects: `/book ${TEST_BOOKING_URL} 302\n/booking/* /contact 302\n`,
@@ -73,7 +73,7 @@ test("the live build and a local build keep the real address", (t) => {
   for (const branch of ["main", "", undefined]) {
     const site = builtSite(t);
     const before = site.read();
-    assert.equal(rewriteTestCopy(site.directory, branch), 0);
+    rewriteTestCopy(site.directory, branch);
     assert.deepEqual(site.read(), before);
   }
 });
@@ -86,8 +86,16 @@ test("every address the site may book at is replaced", () => {
     assert.equal(withTestBooking(`"${real}"`), `"${TEST_BOOKING_URL}"`);
 });
 
-test("a build with an unknown booking address stops", (t) => {
-  const site = builtSite(t);
-  rewriteTestCopy(site.directory, "staging");
-  assert.throws(() => rewriteTestCopy(site.directory, "staging"));
+test("an unknown booking address in one place stops the build", (t) => {
+  for (const [file, place] of [
+    ["contact/index.html", "in the pages"],
+    ["_redirects", "in _redirects"],
+  ]) {
+    const site = builtSite(t);
+    writeFileSync(join(site.directory, file), "/book https://new.example 302");
+    assert.throws(
+      () => rewriteTestCopy(site.directory, "staging"),
+      (error) => error.message.endsWith(place)
+    );
+  }
 });

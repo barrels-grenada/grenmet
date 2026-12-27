@@ -20,13 +20,10 @@ const TEXT_FILES = new Set([".html", ".js", ".json", ".txt", ".xml", ""]);
 export const withTestBooking = (text) =>
   text.replace(REAL_BOOKING, TEST_BOOKING_URL);
 
-/**
- * Rewrites the built site in `directory`, its link to barrels.gd included;
- * returns how many files held a booking address.
- */
+/** Rewrites the built site in `directory`, its link to barrels.gd included. */
 export function rewriteTestCopy(directory, branch) {
-  if (!isTestCopy(branch)) return 0;
-  let booking = 0;
+  if (!isTestCopy(branch)) return;
+  const replaced = [];
   const files = readdirSync(directory, {
     recursive: true,
     withFileTypes: true,
@@ -36,11 +33,17 @@ export function rewriteTestCopy(directory, branch) {
     const path = join(file.parentPath, file.name);
     const text = readFileSync(path, "utf8");
     const next = withTestBooking(text);
-    if (next !== text) booking += 1;
+    if (next !== text) replaced.push(file.name);
     writeFileSync(path, withStagingAddresses(next));
   }
-  // Nothing found means the real address changed and this file did not follow.
-  if (booking === 0)
-    throw new Error("Test copy: no booking address found to replace");
-  return booking;
+  // The pages and the /book redirect each hold the address. One without it means
+  // that its address changed and this file did not follow.
+  const missing = [
+    replaced.some((name) => name.endsWith(".html")) ? "" : "the pages",
+    replaced.includes("_redirects") ? "" : "_redirects",
+  ].filter(Boolean);
+  if (missing.length > 0)
+    throw new Error(
+      `Test copy: no booking address found to replace in ${missing.join(" and ")}`
+    );
 }

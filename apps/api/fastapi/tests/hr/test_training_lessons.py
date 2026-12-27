@@ -19,6 +19,7 @@ from src.config import settings
 from src.feature_flags import service as flags
 from src.hr.models import Department, EmploymentRecord, EmploymentStatus
 from src.hr.training.lesson_router import router
+from src.hr.training.lessons import _free_number
 from src.hr.training.models import TrainingLevelEntry
 from src.utils.timezones import local_today
 from tests.factories import (
@@ -259,6 +260,13 @@ async def test_a_lesson_changes_and_ends_and_keeps_its_number(
         params={"organisation_id": "gaa"},
     )
     assert (course["lessons"], course["next_number"]) == ([], 2)
+
+
+@pytest.mark.parametrize(
+    ("used", "free"), [(set(), 1), ({1, 7}, 8), ({1, 999}, 2), (set(range(1000)), None)]
+)
+def test_the_next_number_was_never_used(used: set[int], free: int | None) -> None:
+    assert _free_number(used) == free
 
 
 @pytest.mark.parametrize(

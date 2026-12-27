@@ -107,7 +107,7 @@ async def test_what_a_file_leaves_out_stays(office: Office) -> None:
         1, minutes=5, recording_url="https://recordings.example.org/1"
     )
     other = await office.lesson(7)
-    await load(office, FILE)
+    await load(office, {**FILE, "new_titles": True})
     lessons = {item["id"]: item for item in (await course(office))["lessons"]}
     assert set(lessons) == {kept["id"], other["id"]}
     assert lessons[kept["id"]]["title"] == "Made-up one"
@@ -208,6 +208,11 @@ async def test_a_result_says_when_the_questions_changed_since(office: Office) ->
     content["questions"][0]["why"] = "It is still made up."
     await load(office, content)
     assert await changed() is False
+    # Neither is another order.
+    content["questions"].reverse()
+    await load(office, content)
+    assert await changed() is False
+    content["questions"].reverse()
     # The page looks the same, but the result was marked against another answer.
     content["questions"][0]["correct_index"] = 2
     await load(office, content)
@@ -238,6 +243,31 @@ async def test_an_old_file_never_reaches_another_lesson(office: Office) -> None:
     assert (await load(office, content))["saved"] is True
     [left] = (await course(office))["lessons"]
     assert (left["number"], left["title"]) == (5, "Another lesson")
+
+
+async def test_a_file_takes_another_title_only_when_told_to(office: Office) -> None:
+    # Added by hand under the number that the file has for something else.
+    kept = await office.lesson(1, title="Another lesson")
+    for save in (False, True):
+        report = await load(office, FILE, save=save)
+        assert (report["saved"], len(report["problems"])) == (False, 1)
+        assert 'called "Another lesson" here and "Made-up one"' in report["problems"][0]
+    [lesson] = (await course(office))["lessons"]
+    assert (lesson["title"], lesson["has_text"]) == ("Another lesson", False)
+    assert (await load(office, {**FILE, "new_titles": True}))["saved"] is True
+    [lesson] = (await course(office))["lessons"]
+    assert (lesson["id"], lesson["title"]) == (kept["id"], "Made-up one")
+
+
+async def test_a_problem_later_in_the_file_saves_nothing_before_it(
+    office: Office,
+) -> None:
+    await office.lesson(2, title="Another lesson")
+    content = copy.deepcopy(FILE)
+    content["lessons"][1]["draft"] = False
+    assert (await load(office, content))["saved"] is False
+    [lesson] = (await course(office))["lessons"]
+    assert (lesson["number"], lesson["title"]) == (2, "Another lesson")
 
 
 async def test_a_lesson_opens_only_in_its_own_organisation(office: Office) -> None:

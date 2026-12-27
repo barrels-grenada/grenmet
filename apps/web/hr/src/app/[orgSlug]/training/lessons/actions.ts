@@ -261,6 +261,7 @@ export async function loadCourseFileAction(
   const outcome = await loadCourseFile(open.accessToken, {
     department_id: formText(data, "department_id"),
     lessons: file.content.lessons,
+    new_titles: formText(data, "new_titles") === "on",
     organisation_id: open.organisation.id,
     questions: file.content.questions,
     save: formText(data, "intent") === "save",

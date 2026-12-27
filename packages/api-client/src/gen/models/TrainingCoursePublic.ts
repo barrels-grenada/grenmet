@@ -23,7 +23,7 @@ export type TrainingCoursePublic = {
   can_set: boolean;
   can_remove: boolean;
   /**
-   * @description The first number after every lesson, ended ones included.
+   * @description A number that no lesson here ever had, after the last one while there is room. Null: all 999 are used.
    */
-  next_number: number;
+  next_number: number | null;
 };

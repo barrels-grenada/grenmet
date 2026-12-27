@@ -35765,16 +35765,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "Number or name already used",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       },
@@ -170159,6 +170149,12 @@
             "title": "Save",
             "description": "False only reports what would change.",
             "default": false
+          },
+          "new_titles": {
+            "type": "boolean",
+            "title": "New Titles",
+            "description": "Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.",
+            "default": false
           }
         },
         "type": "object",
@@ -236810,9 +236806,16 @@
             "title": "Can Remove"
           },
           "next_number": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Next Number",
-            "description": "The first number after every lesson, ended ones included."
+            "description": "A number that no lesson here ever had, after the last one while there is room. Null: all 999 are used."
           }
         },
         "type": "object",

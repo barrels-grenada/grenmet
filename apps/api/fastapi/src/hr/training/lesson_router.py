@@ -131,7 +131,7 @@ async def create_training_lesson(
     status_code=200,
     summary="Change a lesson",
     description="Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay.",
-    responses={**AUTHENTICATED, **NOT_FOUND, **TAKEN},
+    responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def update_training_lesson(
     *,

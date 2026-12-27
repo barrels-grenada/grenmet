@@ -24,4 +24,9 @@ export type CourseFileInput = {
    * @default false
    */
   save?: boolean;
+  /**
+   * @description Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.
+   * @default false
+   */
+  new_titles?: boolean;
 };

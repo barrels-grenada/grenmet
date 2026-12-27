@@ -39,9 +39,9 @@ def questions_version(questions: Iterable[dict[str, Any]]) -> str:
 
 def marked_version(questions: Iterable[dict[str, Any]]) -> str:
     """Kept with a result: changes with everything the marking depends on. It covers the
-    answers too, so it stays inside the API."""
+    answers too, so it stays inside the API. The order of the questions is no change."""
     keys = ("id", "question", "options", "correct_index")
-    marked = [[item[key] for key in keys] for item in questions]
+    marked = sorted([item[key] for key in keys] for item in questions)
     return hashlib.sha256(json.dumps(marked).encode()).hexdigest()
 
 

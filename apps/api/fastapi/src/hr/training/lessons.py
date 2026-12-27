@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +52,7 @@ logger = logging.getLogger(__name__)
 
 COURSE_SET_KEY = "hr.training_course.set"
 COURSE_REMOVE_KEY = "hr.training_course.remove"
+LAST_NUMBER = 999
 #: Either one lets its holder read a department's training (``service.resolve_access``).
 READ_KEYS = ("hr.training.read.department", "hr.training.manage")
 
@@ -170,6 +171,13 @@ def lesson_public(lesson: TrainingLesson) -> TrainingLessonPublic:
     return TrainingLessonPublic.model_validate(lesson, from_attributes=True)
 
 
+def _free_number(used: set[int]) -> int | None:
+    after = max(used, default=0) + 1
+    if after <= LAST_NUMBER:
+        return after
+    return next((n for n in range(1, LAST_NUMBER) if n not in used), None)
+
+
 async def read_course(
     *,
     session: AsyncSession,
@@ -204,9 +212,11 @@ async def read_course(
     can_set = department.id in may_set
     people = await people_of(session, department.id) if can_set else []
     here = {person.id for person in people}
-    last = await session.scalar(
-        select(func.max(TrainingLesson.number)).where(
-            TrainingLesson.department_id == department.id
+    used = set(
+        await session.scalars(
+            select(TrainingLesson.number).where(
+                TrainingLesson.department_id == department.id
+            )
         )
     )
     return TrainingCoursePublic(
@@ -230,7 +240,7 @@ async def read_course(
         ],
         can_set=can_set,
         can_remove=department.id in may_remove,
-        next_number=(last or 0) + 1,
+        next_number=_free_number(used),
     )
 
 
@@ -310,7 +320,7 @@ async def change_lesson(
     for name, value in payload.model_dump().items():
         setattr(lesson, name, value)
     lesson.updated_at = utc_now()
-    await flush_or_conflict(session, NUMBER_TAKEN)
+    await session.flush()
     _log("Training lesson changed", actor, lesson.id)
     return lesson_public(lesson)
 

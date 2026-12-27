@@ -32,4 +32,9 @@ export const courseFileInputSchema = z.object({
    * False only reports what would change.
    */
   save: z.boolean().optional().default(false),
+  /**
+   * New Titles
+   * Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.
+   */
+  new_titles: z.boolean().optional().default(false),
 });

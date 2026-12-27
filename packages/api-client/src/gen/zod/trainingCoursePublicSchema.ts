@@ -42,7 +42,7 @@ export const trainingCoursePublicSchema = z.object({
   can_remove: z.boolean(),
   /**
    * Next Number
-   * The first number after every lesson, ended ones included.
+   * A number that no lesson here ever had, after the last one while there is room. Null: all 999 are used.
    */
-  next_number: z.int(),
+  next_number: z.union([z.int(), z.null().nullable()]),
 });

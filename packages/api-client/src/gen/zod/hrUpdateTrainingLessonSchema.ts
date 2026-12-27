@@ -38,12 +38,6 @@ export const hrUpdateTrainingLessonStatus403Schema = apiErrorSchema;
 export const hrUpdateTrainingLessonStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
- */
-export const hrUpdateTrainingLessonStatus409Schema = apiErrorSchema;
-
-/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -57,7 +51,6 @@ export const hrUpdateTrainingLessonErrorSchema = z.union([
   hrUpdateTrainingLessonStatus401Schema,
   hrUpdateTrainingLessonStatus403Schema,
   hrUpdateTrainingLessonStatus404Schema,
-  hrUpdateTrainingLessonStatus409Schema,
   hrUpdateTrainingLessonStatus422Schema,
 ]);
 

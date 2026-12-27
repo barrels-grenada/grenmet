@@ -1,7 +1,7 @@
 """Load lessons and their check questions from one file (#1890).
 
 Lessons are matched by number, which never changes and is never given to another
-lesson, so an old file cannot reach a different one. A lesson that is not in the file is
+lesson; a file with another title for one asks first whether it is the same. A lesson that is not in the file is
 left alone, and so is everything the file does not say about one that is. The questions
 of a lesson are replaced as a whole when the file has some for it. The same call first
 only reports what would change, and saves nothing while there is a problem.
@@ -116,6 +116,16 @@ async def load(
     )
     asked_anew: list[tuple[TrainingLesson, list[str]]] = []
     by_number = {lesson.number: lesson for lesson in course.lessons}
+    if not payload.new_titles:
+        report.problems += [
+            f'Lesson {item.number} is called "{lesson.title}" here and "{item.title}" '
+            "in the file. Allow new titles if it is still the same lesson; people keep "
+            "the levels they have in it."
+            for item in payload.lessons
+            if not item.draft
+            and (lesson := by_number.get(item.number))
+            and lesson.title != item.title
+        ]
     for item in sorted(payload.lessons, key=lambda lesson: lesson.number):
         name = f"{item.number}. {item.title}"
         if item.draft:

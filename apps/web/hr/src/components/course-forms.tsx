@@ -64,7 +64,7 @@ export function LessonForm({
   place,
 }: {
   lesson?: TrainingLessonPublic;
-  nextNumber?: number;
+  nextNumber?: number | null;
   place: Place;
 }) {
   const id = useId();
@@ -89,7 +89,7 @@ export function LessonForm({
         >
           <Input
             className="min-h-11"
-            defaultValue={nextNumber}
+            defaultValue={nextNumber ?? undefined}
             id={`${id}-number`}
             max={999}
             min={1}

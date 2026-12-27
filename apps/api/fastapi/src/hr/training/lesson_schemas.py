@@ -179,8 +179,8 @@ class TrainingCoursePublic(BaseModel):
     )
     can_set: bool
     can_remove: bool
-    next_number: int = Field(
-        description="The first number after every lesson, ended ones included."
+    next_number: int | None = Field(
+        description="A number that no lesson here ever had, after the last one while there is room. Null: all 999 are used."
     )
 
 
@@ -274,6 +274,10 @@ class CourseFileInput(BaseModel):
     questions: list[CourseFileQuestion] = Field(default_factory=list, max_length=1000)
     save: bool = Field(
         default=False, description="False only reports what would change."
+    )
+    new_titles: bool = Field(
+        default=False,
+        description="Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.",
     )
 
 

@@ -206,11 +206,24 @@ async def test_the_list_leads_to_a_check_result_only_in_its_department(
     assert office.learner.id not in await listed(office, unrelated)
 
 
+@pytest.mark.parametrize("only_a_check", [False, True])
 async def test_somebody_who_changed_organisation_opens_their_own_record(
-    office: Office, db_async: AsyncSession
+    office: Office, db_async: AsyncSession, only_a_check: bool
 ) -> None:
     lesson = (await office.lesson())["id"]
-    await office.level(office.manager, office.learner, lesson, "alone")
+    if only_a_check:
+        db_async.add(
+            TrainingCheckResult(
+                organisation_id="gaa",
+                lesson_id=uuid.UUID(lesson),
+                user_id=office.learner.id,
+                correct=1,
+                total=2,
+                questions_version="0" * 64,
+            )
+        )
+    else:
+        await office.level(office.manager, office.learner, lesson, "alone")
     db_async.add(Organisation(id="other", code="OTHER", name="Other organisation"))
     await db_async.flush()
     department = await make_department(db_async, organisation_id="other")
@@ -224,7 +237,9 @@ async def test_somebody_who_changed_organisation_opens_their_own_record(
     await db_async.commit()
 
     mine = await record(office, office.learner)
-    assert [item["level"] for item in mine["lessons"]] == ["alone"]
+    assert [item["level"] for item in mine["lessons"]] == [
+        None if only_a_check else "alone"
+    ]
     assert (mine["works_here"], mine["department_name"]) == (False, None)
     # Only that: nobody else's record, and nothing for who learned nothing there.
     await record(office, office.learner, office.trainer, expect=403)

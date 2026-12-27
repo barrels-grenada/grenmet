@@ -293,8 +293,12 @@ describe("loading a course file", () => {
     unchanged: 0,
   };
   const file = (text: string) => new File([text], "course.json");
-  const send = (content: File, intent: string) => {
-    const data = form({ intent });
+  const send = (
+    content: File,
+    intent: string,
+    more: Record<string, string> = {}
+  ) => {
+    const data = form({ intent, ...more });
     data.set("file", content);
     return loadCourseFileAction(SETUP_FORM_IDLE, data);
   };
@@ -307,6 +311,7 @@ describe("loading a course file", () => {
     expect(loadCourseFile).toHaveBeenLastCalledWith("tok-1", {
       department_id: "met",
       lessons,
+      new_titles: false,
       organisation_id: "gaa",
       questions: undefined,
       save: false,
@@ -317,10 +322,11 @@ describe("loading a course file", () => {
       ok: true,
       value: { ...REPORT, saved: true },
     });
-    expect((await send(file(content), "save")).status).toBe("done");
+    const saved = await send(file(content), "save", { new_titles: "on" });
+    expect(saved.status).toBe("done");
     expect(loadCourseFile).toHaveBeenLastCalledWith(
       "tok-1",
-      expect.objectContaining({ save: true })
+      expect.objectContaining({ new_titles: true, save: true })
     );
   });
 

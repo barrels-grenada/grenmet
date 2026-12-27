@@ -40,7 +40,7 @@ export function hrUpdateTrainingLessonMutationOptions<TContext = unknown>(
   return mutationOptions<
     TrainingLessonPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateTrainingLessonOptions,
     TContext
@@ -67,7 +67,7 @@ export function useHrUpdateTrainingLesson<TContext>(
     mutation?: UseMutationOptions<
       TrainingLessonPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateTrainingLessonOptions,
       TContext
@@ -96,7 +96,7 @@ export function useHrUpdateTrainingLesson<TContext>(
   ) as UseMutationOptions<
     TrainingLessonPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateTrainingLessonOptions,
     TContext
@@ -105,7 +105,7 @@ export function useHrUpdateTrainingLesson<TContext>(
   return useMutation<
     TrainingLessonPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateTrainingLessonOptions,
     TContext
@@ -119,7 +119,7 @@ export function useHrUpdateTrainingLesson<TContext>(
   ) as UseMutationResult<
     TrainingLessonPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateTrainingLessonOptions,
     TContext

@@ -5,7 +5,11 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId } from "react";
 import { loadCourseFileAction } from "@/app/[orgSlug]/training/lessons/actions";
-import { HiddenFields, SetupMessage } from "@/components/setup-field";
+import {
+  CheckboxField,
+  HiddenFields,
+  SetupMessage,
+} from "@/components/setup-field";
 import { COURSE_FILE_IDLE } from "@/lib/lesson-check-state";
 import { useKeptForm } from "@/lib/use-kept-form";
 
@@ -46,6 +50,9 @@ export function CourseFileForm({
           file leaves out stays as it is.
         </span>
       </label>
+      <CheckboxField id={`${id}-titles`} name="new_titles">
+        The file may give a lesson a new title. It is still the same lesson.
+      </CheckboxField>
       <div className="flex flex-wrap gap-2">
         <Button
           className="min-h-11 aria-disabled:opacity-50"

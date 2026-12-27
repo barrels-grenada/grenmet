@@ -91,7 +91,8 @@ is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses 
   colleagues in a text, because it is not cleared when somebody leaves. A **path** is a list of lessons in order, for everybody in the department or for
   chosen people. HR or the manager sets both.
 - The **number** of a lesson never changes, and an ended lesson keeps it: a course file
-  finds a lesson by its number, so an old file cannot overwrite a different one.
+  finds a lesson by its number. When the file has another title for that number, nothing
+  is loaded until somebody ticks that new titles are allowed: it can be another lesson.
 - **Check questions** belong to a lesson. Somebody of the department answers all of them
   and then sees the right answers with the reason. Only how many were right is kept, for
   the person, the trainers of the lesson and whoever may read the training. A result

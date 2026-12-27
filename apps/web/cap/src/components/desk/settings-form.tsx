@@ -21,6 +21,7 @@ import { useId, useState, useTransition } from "react";
 import { saveCapSettings } from "@/app/desk/settings/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 /** Text fields in the order they appear on the form. */
 const TEXT_FIELDS = [
@@ -79,7 +80,7 @@ export function SettingsForm({ initial }: { initial: CapSettingsPublic }) {
     setMessage("");
     setError(null);
     startTransition(async () => {
-      const result = await saveCapSettings(body);
+      const result = await saveCapSettings(body, pageAccount());
       if (result.ok) {
         setMessage("CAP settings saved.");
         router.refresh();

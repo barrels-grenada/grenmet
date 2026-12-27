@@ -12,6 +12,7 @@ import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
 import type { ImportOutcome } from "@/lib/desk/import";
 import { importInputSchema } from "@/lib/desk/import-input";
+import { pageAccount } from "@/lib/desk/page-account";
 
 type Source = "url" | "xml";
 
@@ -73,7 +74,10 @@ export function ImportForm() {
       return;
     }
     startTransition(async () => {
-      const outcome: ImportOutcome = await importAlertAction(checked.data);
+      const outcome: ImportOutcome = await importAlertAction(
+        checked.data,
+        pageAccount()
+      );
       if (!outcome.ok) {
         setError(outcome.error);
         return;

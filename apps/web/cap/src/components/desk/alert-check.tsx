@@ -84,7 +84,7 @@ export function useAlertCheck(
 
 /** A check that did not run is not a statement about the warning. */
 function notRun(error: DeskError): DeskError {
-  return error.kind === "session"
+  return error.kind === "session" || error.kind === "account"
     ? error
     : {
         ...error,

@@ -1,0 +1,45 @@
+/**
+ * What the desk refused because the page was older than its last update. Such a page
+ * may load itself again before anybody has read the answer, so the answer also leaves
+ * this short-lived note for the next page (`NotDoneNotice`).
+ */
+export const NOT_DONE_COOKIE = "cap_desk_not_done";
+
+/** Long enough for a page to load again on a slow line. */
+export const NOT_DONE_SECONDS = 120;
+
+/** Two servers of the desk may differ by this much. */
+const CLOCK_SLACK_MS = 5000;
+
+const TITLES = {
+  cancel: "The cancellation was not done",
+  emergency: "The emergency publish was not done",
+  other: "Your last action was not done",
+} as const;
+
+type Kind = keyof typeof TITLES;
+
+const SEPARATOR = ".";
+
+/** The note for a refused call, or null for a call that changes nothing. */
+export function notDoneNote(template: string, now: Date): string | null {
+  // The page runs this check by itself; nobody asked for anything.
+  if (template.endsWith("/validate")) return null;
+  let kind: Kind = "other";
+  if (template.endsWith("/emergency-publish")) kind = "emergency";
+  if (template.endsWith("/cancel")) kind = "cancel";
+  return `${kind}${SEPARATOR}${now.getTime()}`;
+}
+
+/** The note in words, or null when it is none of ours or too old. */
+export function readNotDoneNote(
+  note: string,
+  now: Date
+): { at: string; title: string } | null {
+  const [kind = "", time = ""] = note.split(SEPARATOR);
+  const at = new Date(Number(time));
+  const age = now.getTime() - at.getTime();
+  if (!(Object.hasOwn(TITLES, kind) && time)) return null;
+  if (!(age >= -CLOCK_SLACK_MS && age <= NOT_DONE_SECONDS * 1000)) return null;
+  return { at: at.toISOString(), title: TITLES[kind as Kind] };
+}

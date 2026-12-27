@@ -141,4 +141,26 @@ describe("describeDeskError", () => {
     expect(outage.kind).toBe("unavailable");
     expect(outage.title).toMatch(PATTERN_2);
   });
+
+  it("names who is signed in and says what each of the two does next", () => {
+    const error = describeDeskError({
+      data: { code: "account_changed", signed_in: "Ben Next" },
+      status: 412,
+    });
+    expect(error.kind).toBe("account");
+    expect(error.title).toBe("Not done: Ben Next is signed in now.");
+    const text = error.items.join(" ");
+    expect(text).toContain("What was typed is still here");
+    expect(text).toContain("Not Ben Next? Keep this page open");
+    expect(text).toContain("Are you Ben Next? Reload this page");
+  });
+
+  it("asks for a reload when the page is older than the desk", () => {
+    const error = describeDeskError({
+      data: { code: "page_out_of_date", detail: "Reload the page." },
+      status: 409,
+    });
+    expect(error).toMatchObject({ kind: "account", status: 409 });
+    expect(error.items.join(" ")).toContain("reload the page");
+  });
 });

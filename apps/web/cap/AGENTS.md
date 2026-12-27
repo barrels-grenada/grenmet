@@ -30,6 +30,18 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (`lib/desk/proxy-rules.ts`), a same-origin check for changes, minimal
   headers, the token added server-side. Add a rule there before using a new
   endpoint from the desk. Server reads live in `lib/desk/`.
+- **Every desk change names the account of its page** (`lib/desk/page-account.ts`).
+  The generated client sends it in `x-page-account`; a server action takes
+  `account: string | null` as its last argument (`runDeskAction` or
+  `refusedAccount` checks it) and its button passes `pageAccount()`. The server
+  compares it with the account of the same session exchange as the token: another
+  account answers 412 `account_changed`, none answers 409 `page_out_of_date`, and
+  nothing is sent on. After such an answer the page is not refreshed, so what was
+  typed stays. After a `page_out_of_date` the next page also says that nothing was
+  sent (`NotDoneNotice`, a short-lived cookie), because an older page may load
+  itself again. A page opened for one person asks before it shows another person's
+  desk, also after a link (`PerDesk`, `PerAccount` of the admin kit). `src/app/desk/page-account.test.ts` finds an
+  action without the check.
 - **Desk scope.** Board (`app/desk/page.tsx`: outbound channel chips from `GET /cap/integrations` when the account holds `cap.integrations.read`, then columns Drafts, Awaiting approval, Approved, In effect and Ended; mapping in `lib/desk/board.ts`), new warning, edit draft (PATCH), an automatic check,
   "Approve and publish" (submit, approve, publish in one go; `lib/desk/publish-steps.ts`) or each step alone, review, emergency publish, cancel, expire and Issue update
   (`POST /cap/alerts/{id}/updates`). Imported alerts are flagged and need the

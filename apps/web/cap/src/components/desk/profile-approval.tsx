@@ -15,6 +15,7 @@ import { useState, useTransition } from "react";
 import { approveHazardProfileAction } from "@/app/desk/profiles/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 import { approvalCheck } from "@/lib/desk/profiles";
 
 export interface ProfileApprovalProps {
@@ -42,9 +43,12 @@ export function ProfileApproval({
   function confirm() {
     setError(null);
     startTransition(async () => {
-      const outcome = await approveHazardProfileAction({
-        profileId: profile.id,
-      });
+      const outcome = await approveHazardProfileAction(
+        {
+          profileId: profile.id,
+        },
+        pageAccount()
+      );
       if (!outcome.ok) {
         setError(outcome.error);
         return;

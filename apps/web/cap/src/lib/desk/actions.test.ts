@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { REFUSED_GATE, STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
@@ -33,7 +33,7 @@ describe("runDeskAction", () => {
   it("asks the user to sign in and does not call the API when signed out", async () => {
     gate.getDeskGate.mockResolvedValue({ status: "signed-out" });
     const work = vi.fn();
-    const result = await runDeskAction("settingsManage", work);
+    const result = await runDeskAction("settingsManage", STAFF_ID, work);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.kind).toBe("session");
     expect(work).not.toHaveBeenCalled();
@@ -42,7 +42,7 @@ describe("runDeskAction", () => {
   it("refuses without the permission and never calls the API", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ settingsManage: false }));
     const work = vi.fn();
-    const result = await runDeskAction("settingsManage", work);
+    const result = await runDeskAction("settingsManage", STAFF_ID, work);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.kind).toBe("not-allowed");
     expect(work).not.toHaveBeenCalled();
@@ -51,14 +51,14 @@ describe("runDeskAction", () => {
   it("returns the data with the staff token on success", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
     const work = vi.fn().mockResolvedValue({ saved: true });
-    const result = await runDeskAction("settingsManage", work);
+    const result = await runDeskAction("settingsManage", STAFF_ID, work);
     expect(result).toEqual({ data: { saved: true }, ok: true });
     expect(work).toHaveBeenCalledWith("token-test");
   });
 
   it("turns an expected API refusal into a readable error without reporting it", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
-    const result = await runDeskAction("settingsManage", () =>
+    const result = await runDeskAction("settingsManage", STAFF_ID, () =>
       Promise.reject(apiError(422, "Sender is required."))
     );
     expect(result.ok).toBe(false);
@@ -71,7 +71,7 @@ describe("runDeskAction", () => {
 
   it("shows the field-level problems of a 422 with its generic detail", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
-    const result = await runDeskAction("settingsManage", () =>
+    const result = await runDeskAction("settingsManage", STAFF_ID, () =>
       Promise.reject(
         apiError(422, "Validation error", [
           {
@@ -95,7 +95,7 @@ describe("runDeskAction", () => {
 
   it("keeps the detail string when a 422 carries an empty errors list", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
-    const result = await runDeskAction("settingsManage", () =>
+    const result = await runDeskAction("settingsManage", STAFF_ID, () =>
       Promise.reject(apiError(422, "Sender is required.", []))
     );
     expect(result.ok).toBe(false);
@@ -105,11 +105,47 @@ describe("runDeskAction", () => {
   it("reports an unexpected failure and says the service did not answer", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
     const boom = new TypeError("socket closed");
-    const result = await runDeskAction("settingsManage", () =>
+    const result = await runDeskAction("settingsManage", STAFF_ID, () =>
       Promise.reject(boom)
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.kind).toBe("unavailable");
     expect(report.reportError).toHaveBeenCalledWith(boom, "cap-desk-action");
+  });
+
+  it("does nothing for a page that another account opened, and names who is signed in", async () => {
+    gate.getDeskGate.mockResolvedValue(staffGate());
+    const work = vi.fn();
+    const result = await runDeskAction("settingsManage", "somebody-else", work);
+    expect(result).toMatchObject({
+      error: {
+        kind: "account",
+        status: 412,
+        title: "Not done: Forecaster is signed in now.",
+      },
+      ok: false,
+    });
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it("says who is signed in before it says that they lack the permission", async () => {
+    gate.getDeskGate.mockResolvedValue(REFUSED_GATE);
+    const result = await runDeskAction(
+      "settingsManage",
+      "somebody-else",
+      vi.fn()
+    );
+    expect(result).toMatchObject({ error: { kind: "account" }, ok: false });
+  });
+
+  it("asks for a reload when the page names no account", async () => {
+    gate.getDeskGate.mockResolvedValue(staffGate());
+    const work = vi.fn();
+    const result = await runDeskAction("settingsManage", null, work);
+    expect(result).toMatchObject({
+      error: { kind: "account", status: 409 },
+      ok: false,
+    });
+    expect(work).not.toHaveBeenCalled();
   });
 });

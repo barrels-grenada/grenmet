@@ -1,6 +1,7 @@
 "use server";
 
 import { isAuthApiError } from "@barrelsgd/auth";
+import { refusedAccount } from "@/lib/desk/actions";
 import { importAlert } from "@/lib/desk/api";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
@@ -24,12 +25,15 @@ const NOT_ALLOWED: DeskError = describeDeskError({
  * data so the form can list them. Unexpected failures throw to `error.tsx`.
  */
 export async function importAlertAction(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<ImportOutcome> {
   const gate = await getDeskGate();
   if (gate.status === "signed-out") {
     return { ok: false, error: describeDeskError({ status: 401 }) };
   }
+  const refused = refusedAccount(account, gate);
+  if (refused) return { ok: false, error: refused };
   if (gate.status === "refused" || !gate.permissions.importAlert) {
     return { ok: false, error: NOT_ALLOWED };
   }

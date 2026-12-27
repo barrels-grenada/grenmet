@@ -8,7 +8,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const actions = vi.hoisted(() => ({ saveCapSettings: vi.fn() }));
 vi.mock("@/app/desk/settings/actions", () => actions);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { SettingsForm } from "./settings-form";
+
+openDeskFor(STAFF_ID);
 
 const REVIEW_BUTTON = /review and save/iu;
 
@@ -56,7 +60,8 @@ describe("SettingsForm", () => {
         sender: "gms.gd",
         web: "https://gms.example.test",
         wmo_oid: null,
-      })
+      }),
+      STAFF_ID
     );
     expect(router.refresh).toHaveBeenCalled();
   });

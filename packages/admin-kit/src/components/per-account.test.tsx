@@ -1,0 +1,109 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  anotherIsSignedIn: vi.fn(),
+  path: "/one",
+  refresh: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  usePathname: () => mocks.path,
+  useRouter: () => ({ refresh: mocks.refresh }),
+}));
+
+const ANN = { id: "account-ann", name: "Ann" };
+const BEN = { id: "account-ben", name: "Ben" };
+const notes = () => screen.queryByLabelText<HTMLInputElement>("Notes");
+
+/** A tab that was just loaded: nothing is remembered from the one before. */
+async function openTab() {
+  vi.resetModules();
+  const { PerAccount } = await import("./per-account");
+  return (account: typeof ANN) => (
+    <PerAccount
+      account={account}
+      anotherIsSignedIn={mocks.anotherIsSignedIn}
+      notYou="Sign in as yourself."
+    >
+      <input aria-label="Notes" />
+    </PerAccount>
+  );
+}
+
+beforeEach(() => {
+  mocks.path = "/one";
+  mocks.refresh.mockClear();
+  mocks.anotherIsSignedIn.mockReset().mockResolvedValue(false);
+});
+
+it("keeps what was typed while the same person reads the page again", async () => {
+  const page = await openTab();
+  const { rerender } = render(page(ANN));
+  fireEvent.change(notes() as HTMLInputElement, { target: { value: "Haze" } });
+  rerender(page({ ...ANN }));
+  expect(notes()?.value).toBe("Haze");
+});
+
+it("asks who goes on when another person's page arrives, also after leaving the layout", async () => {
+  const page = await openTab();
+  const { unmount } = render(page(ANN));
+  unmount();
+  const { rerender } = render(page(BEN));
+  expect(notes()).toBeNull();
+  const notice = screen.getByRole("alert");
+  expect(notice.textContent).toContain("Ben is signed in now");
+  expect(notice.textContent).toContain("Sign in as yourself.");
+  expect(screen.getByRole("button", { name: "Go on as Ben" })).toBeTruthy();
+
+  // The first person signed in again in another tab and comes back to this one.
+  fireEvent.focus(window);
+  expect(mocks.refresh).toHaveBeenCalledOnce();
+  rerender(page(ANN));
+  expect(notes()).toBeTruthy();
+});
+
+it("asks nothing of the person who loads the page", async () => {
+  render((await openTab())(ANN)).unmount();
+  render((await openTab())(BEN));
+  expect(notes()).toBeTruthy();
+});
+
+describe("a link inside the app, which keeps the layout", () => {
+  /** Ann's tab, on another page after a link. */
+  async function followLink() {
+    const page = await openTab();
+    const { rerender } = render(page(ANN));
+    expect(mocks.anotherIsSignedIn).not.toHaveBeenCalled();
+    mocks.path = "/two";
+    rerender(page(ANN));
+    await waitFor(() =>
+      expect(mocks.anotherIsSignedIn).toHaveBeenCalledExactlyOnceWith(ANN.id)
+    );
+    return { arrive: () => rerender(page(BEN)) };
+  }
+
+  it("reads the layout again when another person is signed in by then, and asks", async () => {
+    mocks.anotherIsSignedIn.mockResolvedValue(true);
+    const { arrive } = await followLink();
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+    arrive();
+    expect(notes()).toBeNull();
+    expect(screen.getByRole("button", { name: "Go on as Ben" })).toBeTruthy();
+    expect(mocks.anotherIsSignedIn).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the page alone for the same person", async () => {
+    await followLink();
+    await Promise.resolve();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(notes()).toBeTruthy();
+  });
+
+  it("leaves the page alone when there is no answer", async () => {
+    mocks.anotherIsSignedIn.mockRejectedValue(new TypeError("fetch failed"));
+    await followLink();
+    await Promise.resolve();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(notes()).toBeTruthy();
+  });
+});

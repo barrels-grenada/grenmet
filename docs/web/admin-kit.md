@@ -83,6 +83,12 @@ blocks. It never redefines the shell. Decision: ADR-0068.
 | `FormSection`   | Label, description and field in a grid. Errors sit next to the field.                                                                                     |
 | `SaveButton`    | Shows its pending state ("Saving…") and never double-submits.                                                                                             |
 
+`PerAccount` goes around `AdminShell` in an app that people use on a shared
+computer. It shows the pages to the person who opened the tab. When the layout is
+read again for another account, a notice asks that person to go on, which loads the
+page again. The app passes `account` (id and name) and `notYou`: how somebody else
+signs in as themselves.
+
 ## Preferences
 
 `@barrelsgd/theme`:

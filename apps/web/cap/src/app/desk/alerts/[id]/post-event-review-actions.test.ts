@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const writes = vi.hoisted(() => ({ recordCapPostEventReview: vi.fn() }));
@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe("recordPostEventReview", () => {
   it("records a valid note with the staff token, the alert id and the body", async () => {
-    const result = await recordPostEventReview(ALERT, { body: BODY });
+    const result = await recordPostEventReview(ALERT, { body: BODY }, STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.recordCapPostEventReview).toHaveBeenCalledWith(
       "token-test",
@@ -54,23 +54,29 @@ describe("recordPostEventReview", () => {
   });
 
   it("accepts a note of exactly 4000 characters", async () => {
-    const result = await recordPostEventReview(ALERT, {
-      body: "n".repeat(4000),
-    });
+    const result = await recordPostEventReview(
+      ALERT,
+      {
+        body: "n".repeat(4000),
+      },
+      STAFF_ID
+    );
     expect(result.ok).toBe(true);
     expect(writes.recordCapPostEventReview).toHaveBeenCalledTimes(1);
   });
 
   it("refuses without cap.postevent.record, before calling FastAPI, even with cap.dissemination.record", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ postEventRecord: false }));
-    const result = await recordPostEventReview(ALERT, { body: BODY });
+    const result = await recordPostEventReview(ALERT, { body: BODY }, STAFF_ID);
     expect(result.ok).toBe(false);
     expect(writes.recordCapPostEventReview).not.toHaveBeenCalled();
   });
 
   it("refuses a bad alert id before calling FastAPI", async () => {
     for (const id of ["../x", "not-a-uuid", 5, null]) {
-      expect((await recordPostEventReview(id, { body: BODY })).ok).toBe(false);
+      expect(
+        (await recordPostEventReview(id, { body: BODY }, STAFF_ID)).ok
+      ).toBe(false);
     }
     expect(writes.recordCapPostEventReview).not.toHaveBeenCalled();
   });
@@ -78,7 +84,9 @@ describe("recordPostEventReview", () => {
   it("refuses an empty note and a missing body before calling FastAPI", async () => {
     const bad: unknown[] = [{ body: "" }, {}];
     for (const input of bad) {
-      expect((await recordPostEventReview(ALERT, input)).ok).toBe(false);
+      expect((await recordPostEventReview(ALERT, input, STAFF_ID)).ok).toBe(
+        false
+      );
     }
     expect(writes.recordCapPostEventReview).not.toHaveBeenCalled();
   });
@@ -93,7 +101,11 @@ describe("recordPostEventReview", () => {
         },
       ])
     );
-    const result = await recordPostEventReview(ALERT, { body: "   " });
+    const result = await recordPostEventReview(
+      ALERT,
+      { body: "   " },
+      STAFF_ID
+    );
     expect(result).toEqual({
       error: {
         items: ["Write the note first."],
@@ -108,7 +120,8 @@ describe("recordPostEventReview", () => {
 
   it("refuses a note of 4001 characters", async () => {
     expect(
-      (await recordPostEventReview(ALERT, { body: "n".repeat(4001) })).ok
+      (await recordPostEventReview(ALERT, { body: "n".repeat(4001) }, STAFF_ID))
+        .ok
     ).toBe(false);
     expect(writes.recordCapPostEventReview).not.toHaveBeenCalled();
   });
@@ -116,7 +129,9 @@ describe("recordPostEventReview", () => {
   it("refuses non-object input and a body that is not text", async () => {
     const bad: unknown[] = [null, "a note", 5, ["a note"], { body: 5 }];
     for (const input of bad) {
-      expect((await recordPostEventReview(ALERT, input)).ok).toBe(false);
+      expect((await recordPostEventReview(ALERT, input, STAFF_ID)).ok).toBe(
+        false
+      );
     }
     expect(writes.recordCapPostEventReview).not.toHaveBeenCalled();
   });
@@ -125,7 +140,7 @@ describe("recordPostEventReview", () => {
     writes.recordCapPostEventReview.mockRejectedValue(
       new auth.FakeApiError(409, "Warning is not closed")
     );
-    const result = await recordPostEventReview(ALERT, { body: BODY });
+    const result = await recordPostEventReview(ALERT, { body: BODY }, STAFF_ID);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.status).toBe(409);
@@ -136,7 +151,7 @@ describe("recordPostEventReview", () => {
   it("reports an unexpected failure and shows a generic error, not the raw cause", async () => {
     const boom = new Error("socket hang up");
     writes.recordCapPostEventReview.mockRejectedValue(boom);
-    const result = await recordPostEventReview(ALERT, { body: BODY });
+    const result = await recordPostEventReview(ALERT, { body: BODY }, STAFF_ID);
     expect(result.ok).toBe(false);
     expect(report.reportError).toHaveBeenCalledWith(boom, "cap-desk-action");
     if (!result.ok) expect(result.error.title).not.toContain("socket");

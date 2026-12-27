@@ -1887,3 +1887,51 @@ describe("a self-approved warning awaiting review", () => {
     expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
   });
 });
+
+describe("another person signed in after the page was opened", () => {
+  const SIGNED_IN_NOW = "Not done: Ben Next is signed in now.";
+
+  function accountChanged() {
+    const error = Object.assign(new Error("failed"), {
+      data: { code: "account_changed", signed_in: "Ben Next" },
+      name: "ResponseError",
+      status: 412,
+    });
+    return { unwrap: () => Promise.reject(error) };
+  }
+
+  it("names them, stops the steps and keeps this page", async () => {
+    acceptAll();
+    api.capApproveAlert.mockReturnValue(accountChanged());
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(api.capPublishAlert).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Approve and publish" })
+    ).toBeEnabled();
+  });
+
+  it("keeps the page and the reason after an emergency publish that was not done", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(accountChanged());
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
+  });
+
+  it("says so when the check was the first to find it", async () => {
+    api.capValidateAlert.mockReturnValue(accountChanged());
+    show(deskAlert());
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+  });
+});

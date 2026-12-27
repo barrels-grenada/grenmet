@@ -1,3 +1,4 @@
+import type { SessionUserPublic } from "@barrelsgd/auth";
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
@@ -7,6 +8,16 @@ import {
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
+import {
+  NOT_DONE_COOKIE,
+  NOT_DONE_SECONDS,
+  notDoneNote,
+} from "@/lib/desk/not-done";
+import {
+  PAGE_ACCOUNT_HEADER,
+  PAGE_OUT_OF_DATE,
+  pageAccountRefusal,
+} from "@/lib/desk/page-account";
 import {
   DESK_API_PREFIX,
   deskUpstreamUrl,
@@ -28,11 +39,71 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = "private, no-store";
 
+const NOTE_OPTIONS = {
+  httpOnly: true,
+  path: "/desk",
+  sameSite: "lax",
+  secure: true,
+} as const;
+
 function refuse(status: number, detail: string): NextResponse {
   return NextResponse.json(
     { detail },
     { status, headers: { "Cache-Control": NO_STORE } }
   );
+}
+
+/** The answer to a change from a page that was opened for another account. */
+function refuseOtherPage(
+  request: NextRequest,
+  user: SessionUserPublic,
+  template: string
+): NextResponse | null {
+  if (request.method === "GET") return null;
+  const refusal = pageAccountRefusal(request.headers.get(PAGE_ACCOUNT_HEADER), {
+    id: user.id,
+    name: user.full_name || user.email,
+  });
+  if (!refusal) return null;
+  const response = NextResponse.json(refusal.data, {
+    headers: { "Cache-Control": NO_STORE },
+    status: refusal.status,
+  });
+  const note =
+    refusal.data.code === PAGE_OUT_OF_DATE
+      ? notDoneNote(template, new Date())
+      : null;
+  if (note) {
+    response.cookies.set(NOT_DONE_COOKIE, note, {
+      ...NOTE_OPTIONS,
+      maxAge: NOT_DONE_SECONDS,
+    });
+  }
+  return response;
+}
+
+/** A change was sent on, whatever came of it: "nothing was sent" is no longer true. */
+function clearNote(
+  request: NextRequest,
+  template: string,
+  response: NextResponse
+) {
+  if (request.method === "GET" || !request.cookies.has(NOT_DONE_COOKIE)) return;
+  if (!notDoneNote(template, new Date())) return;
+  response.cookies.set(NOT_DONE_COOKIE, "", { ...NOTE_OPTIONS, maxAge: 0 });
+}
+
+/** Built new: nothing else that the browser sent goes to FastAPI. */
+function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
+  const headers = new Headers({
+    accept: "application/json",
+    authorization: `Bearer ${accessToken}`,
+  });
+  for (const name of ["content-type", "x-request-id"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return headers;
 }
 
 async function handle(request: NextRequest): Promise<NextResponse> {
@@ -53,10 +124,9 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) return refuse(401, "Sign in to the warning desk.");
 
-  let accessToken: string;
+  let exchange: Awaited<ReturnType<typeof exchangeSessionForAccessToken>>;
   try {
-    accessToken = (await exchangeSessionForAccessToken(config, sessionToken))
-      .access_token;
+    exchange = await exchangeSessionForAccessToken(config, sessionToken);
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
       const response = refuse(401, "Your desk session has ended.");
@@ -67,14 +137,8 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return refuse(503, "The sign-in service did not answer.");
   }
 
-  const headers = new Headers({
-    accept: "application/json",
-    authorization: `Bearer ${accessToken}`,
-  });
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
-  const requestId = request.headers.get("x-request-id");
-  if (requestId) headers.set("x-request-id", requestId);
+  const otherPage = refuseOtherPage(request, exchange.user, call.template);
+  if (otherPage) return otherPage;
 
   let body: Uint8Array | undefined;
   if (request.method !== "GET") {
@@ -87,13 +151,22 @@ async function handle(request: NextRequest): Promise<NextResponse> {
       throw error;
     }
   }
-  const upstream = await fetch(deskUpstreamUrl(call, config.authApiBaseUrl), {
-    body: body && body.byteLength > 0 ? Buffer.from(body) : undefined,
-    cache: "no-store",
-    headers,
-    method: request.method,
-    redirect: "manual",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(deskUpstreamUrl(call, config.authApiBaseUrl), {
+      body: body && body.byteLength > 0 ? Buffer.from(body) : undefined,
+      cache: "no-store",
+      headers: upstreamHeaders(request, exchange.access_token),
+      method: request.method,
+      redirect: "manual",
+    });
+  } catch (error) {
+    // The change may have arrived all the same, so the note goes here too.
+    reportError(error, "cap-desk-proxy");
+    const response = refuse(502, "The warning service did not answer.");
+    clearNote(request, call.template, response);
+    return response;
+  }
 
   const response = new NextResponse(upstream.body, {
     status: upstream.status,
@@ -103,6 +176,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
         upstream.headers.get("content-type") ?? "application/json",
     },
   });
+  clearNote(request, call.template, response);
   if (upstream.status === 401) clearSessionCookieOnResponse(config, response);
   return response;
 }

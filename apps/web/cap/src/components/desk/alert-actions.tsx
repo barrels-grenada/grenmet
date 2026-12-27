@@ -803,6 +803,8 @@ export function AlertActions({
       setError(problem);
       // The reason was written for the older text.
       if (problem.kind === "changed") setEmergencyReason("");
+      // Reading the page again would replace it by the other person's.
+      if (problem.kind === "account") return;
       check.again();
     } finally {
       setBusy(false);
@@ -830,6 +832,10 @@ export function AlertActions({
       setFailure(outcome);
       // The first step took the note with it.
       if (outcome.failedAt > 0) setNote("");
+      if (outcome.error.kind === "account") {
+        setBusy(false);
+        return;
+      }
       check.again();
     }
     setBusy(false);

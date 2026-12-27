@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { passkeyAssertionSchema } from "./passkeyAssertionSchema.js";
 
 /**
  * SessionUnlockRequest
@@ -31,8 +32,5 @@ export const sessionUnlockRequestSchema = z.object({
   ceremony_token: z
     .union([z.string().min(32).max(256), z.null().nullable()])
     .optional(),
-  /**
-   * Credential
-   */
-  credential: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  credential: z.union([passkeyAssertionSchema, z.null().nullable()]).optional(),
 });

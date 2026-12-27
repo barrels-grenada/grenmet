@@ -291,6 +291,8 @@ async def new_recovery_codes(
 async def revoke_owned_session(
     session: AsyncSession, user: User, session_id: uuid.UUID
 ) -> None:
+    # Account before session (src/auth/AGENTS.md, Lock order), as an unlock does.
+    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     target = (
         (
             await session.execute(

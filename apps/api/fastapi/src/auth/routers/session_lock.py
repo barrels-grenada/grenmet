@@ -70,7 +70,9 @@ async def session_unlock_options(
     *, request: Request, session: SessionDep, body: SessionLockRequest
 ) -> PasskeyOptionsPublic:
     _ = request
-    return await session_lock.unlock_options(session, body)
+    options = await session_lock.unlock_options(session, body)
+    await session.commit()
+    return options
 
 
 @router.post(
@@ -95,4 +97,6 @@ async def session_unlock(
     *, request: Request, session: SessionDep, body: SessionUnlockRequest
 ) -> SessionStatePublic:
     _ = request
-    return await session_lock.unlock(session, body)
+    unlocked = await session_lock.unlock(session, body)
+    await session.commit()
+    return unlocked

@@ -10475,6 +10475,8 @@ export type { PassCheckPublic } from "./models/PassCheckPublic.js";
 export type { PassInvalidReason } from "./models/PassInvalidReason.js";
 export { passInvalidReason } from "./models/PassInvalidReason.js";
 export type { PassIssue } from "./models/PassIssue.js";
+export type { PasskeyAssertion } from "./models/PasskeyAssertion.js";
+export type { PasskeyAssertionResponse } from "./models/PasskeyAssertionResponse.js";
 export type { PasskeyCeremonyVerify } from "./models/PasskeyCeremonyVerify.js";
 export type { PasskeyEligibility } from "./models/PasskeyEligibility.js";
 export type { PasskeyOptionsPublic } from "./models/PasskeyOptionsPublic.js";
@@ -26520,6 +26522,8 @@ export {
 } from "./zod/passesSubmitSchema.js";
 export { passInvalidReasonSchema } from "./zod/passInvalidReasonSchema.js";
 export { passIssueSchema } from "./zod/passIssueSchema.js";
+export { passkeyAssertionResponseSchema } from "./zod/passkeyAssertionResponseSchema.js";
+export { passkeyAssertionSchema } from "./zod/passkeyAssertionSchema.js";
 export { passkeyCeremonyVerifySchema } from "./zod/passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./zod/passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./zod/passkeyOptionsPublicSchema.js";

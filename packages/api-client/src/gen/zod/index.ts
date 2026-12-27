@@ -14874,6 +14874,8 @@ export {
 } from "./passesSubmitSchema.js";
 export { passInvalidReasonSchema } from "./passInvalidReasonSchema.js";
 export { passIssueSchema } from "./passIssueSchema.js";
+export { passkeyAssertionResponseSchema } from "./passkeyAssertionResponseSchema.js";
+export { passkeyAssertionSchema } from "./passkeyAssertionSchema.js";
 export { passkeyCeremonyVerifySchema } from "./passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";

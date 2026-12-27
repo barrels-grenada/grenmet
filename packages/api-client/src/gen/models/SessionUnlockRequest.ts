@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { PasskeyAssertion } from "./PasskeyAssertion.js";
+
 /**
  * @description One proof: the password, or the browser's answer to the passkey options.
  */
@@ -20,7 +22,5 @@ export type SessionUnlockRequest = {
   account: string;
   password?: string | null;
   ceremony_token?: string | null;
-  credential?: {
-    [key: string]: unknown;
-  } | null;
+  credential?: PasskeyAssertion | null;
 };

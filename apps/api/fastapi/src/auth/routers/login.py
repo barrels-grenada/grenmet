@@ -564,8 +564,9 @@ async def logout_session(session: SessionDep, body: SessionTokenRequest) -> Mess
                 method="logout",
                 app=db_session.app_name,
                 session_id=db_session.id,
-                commit=True,
+                commit=False,
             )
+        await session.commit()
     return Message(message=SUCCESS_LOGGED_OUT)
 
 

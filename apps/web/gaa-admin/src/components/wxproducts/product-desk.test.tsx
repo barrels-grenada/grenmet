@@ -625,6 +625,35 @@ async function refuseTheNextPage() {
   await screen.findByText("You may not see these products.");
 }
 
+it("a refusal closes the question about the chance of rain for good", async () => {
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-01-01T12:00:00Z" },
+  }));
+  await openSavedMorning();
+  fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+    target: { value: "Typed today" },
+  });
+  const preview = async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and preview" })
+    );
+    return await screen.findByRole("checkbox", {
+      name: PUBLICATION_CONFIRMATION,
+    });
+  };
+  const next = screen.getByRole("button", { name: "Next" });
+  fireEvent.click(await preview());
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+  await screen.findByRole("alertdialog");
+  // The list was asked for before the question opened and is refused after it.
+  fireEvent.click(next);
+  await screen.findByText("You may not see these products.");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await preview();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
 it("a changed product that stays open after a refusal loses its history and previews", async () => {
   const revision = {
     revision: 1,

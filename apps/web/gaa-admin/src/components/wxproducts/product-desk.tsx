@@ -494,6 +494,7 @@ function ProductEditor({
     setPdfRequest(null);
     setPdfExpanded(false);
     setReviewed(false);
+    setRainChanceOpen(false);
   }, [refusals]);
   const [defaultValues, setDefaultValues] = useState(start);
   const [tideRows, setTideRows] = useState<Record<string, number>>(() =>
@@ -1118,7 +1119,14 @@ function ProductEditor({
                   />
                   {preview ? (
                     <RainChanceDialog
-                      empty={emptyRainChances(kind, preview)}
+                      empty={emptyRainChances(kind, preview).map(
+                        ({ date, key, label }) => ({
+                          key,
+                          label: date
+                            ? `${label}, ${format(parseISO(date), "EEE d MMM")}`
+                            : label,
+                        })
+                      )}
                       onConfirm={(answers) => {
                         setRainChanceOpen(false);
                         submit({ ...preview, ...answers }, "publish");

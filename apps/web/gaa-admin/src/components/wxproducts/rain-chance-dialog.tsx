@@ -25,7 +25,7 @@ export function RainChanceDialog({
   open,
   pending,
 }: {
-  /** The periods without a chance of rain. */
+  /** The periods without a chance of rain, named with their date. */
   empty: readonly { key: string; label: string }[];
   onConfirm: (answers: Record<string, string>) => void;
   onOpenChange: (open: boolean) => void;
@@ -34,6 +34,10 @@ export function RainChanceDialog({
 }) {
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const answerOf = (key: string) => chosen[key] ?? RAIN_CHANCE_NOT_GIVEN;
+  // The preview was made before these answers, so they are read back here.
+  const added = empty.filter(
+    ({ key }) => answerOf(key) !== RAIN_CHANCE_NOT_GIVEN
+  );
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent>
@@ -65,6 +69,24 @@ export function RainChanceDialog({
               </NativeSelect>
             </label>
           ))}
+        </div>
+        <div aria-live="polite" className="text-sm">
+          {added.length ? (
+            <>
+              <p>
+                These are not in the preview you checked. The public will read:
+              </p>
+              <ul className="mt-1 list-disc pl-5 font-medium">
+                {added.map(({ key, label }) => (
+                  <li key={key}>
+                    {label}: {answerOf(key)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p>The forecast goes out as in the preview you checked.</p>
+          )}
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>Back to the form</AlertDialogCancel>

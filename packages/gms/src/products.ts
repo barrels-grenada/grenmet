@@ -183,7 +183,7 @@ export const WEATHER_CONDITIONS = [
   "Overcast",
 ] as const;
 export const RAIN_CHANCES = ["Low", "Medium", "High"] as const;
-/** Stored when a forecast goes out without a chance of rain. Staff see it; the public pages leave it out. */
+/** Stored when a forecast goes out without a chance of rain. The form shows it; the preview, the public pages and the PDF leave it out. */
 export const RAIN_CHANCE_NOT_GIVEN = "Not given";
 const RAIN_CHANCE_OPTIONS = [...RAIN_CHANCES, RAIN_CHANCE_NOT_GIVEN] as const;
 const RAIN_CHANCE_KEY = /^(rainChance|day\dRainChance)$/u;
@@ -1121,10 +1121,12 @@ export function forecastSchedule(kind: ProductKind, date: string) {
   };
 }
 
-/** The periods of a land forecast whose chance of rain is still empty. */
+/** The periods of a land forecast whose chance of rain is still empty, with the date each one starts. */
 export function emptyRainChances(kind: ProductKind, values: ProductValues) {
   const keys = new Set(productFields(kind).map((f) => f.key));
+  const schedule = forecastSchedule(kind, values.issuedAt?.slice(0, 10) ?? "");
   return PERIOD_LABELS.map(([prefix, label]) => ({
+    date: schedule?.periods.find((period) => period.prefix === prefix)?.date,
     key: parameterKey(prefix, "rainChance"),
     label: prefix || kind === "evening" ? label : "Chance of rain",
   })).filter(({ key }) => keys.has(key) && !values[key]?.trim());

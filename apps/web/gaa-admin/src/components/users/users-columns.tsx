@@ -33,8 +33,7 @@ const statusMeta: Record<
   { badgeClass: string; dotClass: string }
 > = {
   Active: {
-    badgeClass:
-      "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    badgeClass: "border-emerald-500/20 bg-emerald-500/10 text-foreground",
     dotClass: "bg-emerald-500",
   },
   Deactivated: {

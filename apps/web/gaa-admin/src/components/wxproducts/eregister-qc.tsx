@@ -267,14 +267,16 @@ function DecisionDialog({
   );
 }
 
-/** The IWXXM METAR check in words; the colour only repeats what the text says. */
+/** The IWXXM METAR check in words; the weight only repeats what the text says. */
 function IwxxmLine({ observation }: { observation: RegisterObservationRead }) {
   const status = iwxxmStatus(observation);
   if (!status) return null;
   return (
     <p
       className={
-        status.ok ? "text-muted-foreground text-xs" : "text-warning text-xs"
+        status.ok
+          ? "text-muted-foreground text-xs"
+          : "text-foreground text-xs font-medium"
       }
     >
       {status.text}
@@ -317,7 +319,7 @@ function ObservationLine({
         </ul>
       ) : null}
       {warnings.length > 0 ? (
-        <ul className="text-warning list-disc pl-5 text-xs">
+        <ul className="text-foreground marker:text-warning list-disc pl-5 text-xs">
           {warnings.map((issue) => (
             <li key={`${issue.field}-${issue.code}`}>{issue.message}</li>
           ))}

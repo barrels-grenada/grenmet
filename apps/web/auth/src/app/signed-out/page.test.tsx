@@ -206,7 +206,7 @@ describe("/signed-out", () => {
     ] as HTMLElement[];
     expect(controls.length).toBeGreaterThan(0);
     for (const control of controls) {
-      expect(control.className).toContain("min-h-11");
+      expect(control.className).toContain("min-h-13");
     }
   });
 

@@ -3,6 +3,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { signOutAction, signOutThisDeviceAction } from "@/app/actions";
 import { APP_GROUPS, findRequestedApp } from "@/components/app-directory";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
+import { secondaryButtonClass } from "@/components/form-styles";
 import { getAppHrefs } from "@/lib/app-links";
 import { fetchAppLabel } from "@/lib/handoff";
 import { reportError } from "@/lib/report-error";
@@ -24,8 +25,7 @@ interface PageProps {
 
 const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
 // min-h-11 = 44 px, the tap target in this app's AGENTS.md.
-const BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 py-2 font-medium text-foreground text-sm transition hover:bg-muted";
+const BUTTON = secondaryButtonClass;
 
 function appName(requested: string | null): string {
   const id = findRequestedApp(requested);
@@ -153,7 +153,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
             {account.name}. Sign out of Barrels on this phone too.
           </span>
         </AuthHeading>
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-3">
           <form action={signOutThisDeviceAction}>
             <input name="account" type="hidden" value={account.id} />
             <button className={BUTTON} type="submit">
@@ -238,7 +238,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
           ends every session of that account.
         </span>
       </AuthHeading>
-      <div className="flex flex-wrap gap-3">
+      <div className="grid gap-3">
         {findRequestedApp(requested) && appHref ? (
           <a className={BUTTON} href={appHref}>
             Sign in to {name} again

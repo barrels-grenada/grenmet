@@ -1,6 +1,9 @@
 "use client";
 
 import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
+import type { Route } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import {
   startTransition,
   useActionState,
@@ -15,26 +18,38 @@ import {
   ASK_WHEN_SIGNED_IN,
   AskWhenSignedInField,
 } from "@/components/ask-when-signed-in";
+import { AuthColumns, AuthHeading } from "@/components/auth-columns";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
   inputClass,
   labelClass,
   primaryButtonClass,
-  secondaryButtonClass,
-  textLinkClass,
+  quietActionClass,
 } from "@/components/form-styles";
 import { env } from "@/lib/env";
-import { mailLinksFor } from "@/lib/mail-links";
+import { mailLinkFor } from "@/lib/mail-links";
 import { useHydrated } from "@/lib/use-hydrated";
 
 interface EmailCodeFormProps {
+  /** Under the email step only: the other Barrels apps. */
+  readonly after?: ReactNode;
   /** False when the page shows the one agreement line itself, below both buttons. */
   readonly agreement?: boolean;
   /** Ask who is signing in when a session already exists. */
   readonly askWhenSignedIn?: boolean;
   /** An address to start with (from the newsletter confirmation page). */
   readonly email?: string;
+  /** The app being signed in to; it stays on every step. */
+  readonly identity?: ReactNode;
+  /** The heading of the email step; each later step has its own. */
+  readonly intro?: ReactNode;
+  /** False on a reauthentication step, which asks for a sign-in and nothing else. */
+  readonly newsletter?: boolean;
+  /** The other ways in (Google, a passkey, a password), on the email step only. */
+  readonly options?: ReactNode;
+  /** Where "Use a password instead" on the code step goes. */
+  readonly passwordHref?: Route;
   readonly returnTo: string | null;
 }
 
@@ -46,7 +61,10 @@ interface EmailCodeFormProps {
  * hydration, so the email never travels in a URL. The code step submits itself
  * when the sixth digit is in.
  *
- * "Not you?" remounts the step, so it starts from an empty form,
+ * Each step is a page with one task: once a code is on its way, only the code, the
+ * address, a new code and the password are left.
+ *
+ * "Change" remounts the step, so it starts from an empty form,
  * and focus moves to the email field.
  *
  * Turnstile shows only when the API asks for it (a risk signal it decides, or no
@@ -67,17 +85,189 @@ export function EmailCodeForm(props: EmailCodeFormProps) {
 }
 
 interface EmailCodeStepProps extends EmailCodeFormProps {
-  /** True after "Not you?": move focus to the email field on mount. */
+  /** True after "Change": move focus to the email field on mount. */
   readonly focusEmail: boolean;
   readonly onChangeEmail: () => void;
 }
 
+/** The heading of the steps after the email. */
+function SentHeading({ step }: { step: "code" | "mfa" }) {
+  return step === "mfa" ? (
+    <AuthHeading title="Enter your authenticator code">
+      Two-step verification is on for this account. The code is in your
+      authenticator app.
+    </AuthHeading>
+  ) : (
+    <AuthHeading title="Enter your code">
+      We sent 6 digits to your email. They work for 10 minutes.
+    </AuthHeading>
+  );
+}
+
+function EmailFields({
+  email,
+  emailRef,
+}: {
+  email: string;
+  emailRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  return (
+    <div className="space-y-2">
+      <label className={labelClass} htmlFor="email">
+        Email address
+      </label>
+      <input
+        autoCapitalize="none"
+        autoComplete="username webauthn"
+        className={inputClass}
+        defaultValue={email}
+        id="email"
+        inputMode="email"
+        name="email"
+        placeholder="jane@example.com"
+        ref={emailRef}
+        required
+        spellCheck={false}
+        type="email"
+      />
+    </div>
+  );
+}
+
+/** The address the code went to, and the one code this step asks for. */
+function SentFields({
+  codeRef,
+  email,
+  onChangeEmail,
+  pending,
+  refused,
+  step,
+}: {
+  codeRef: React.RefObject<HTMLDivElement | null>;
+  email: string;
+  onChangeEmail: () => void;
+  pending: boolean;
+  refused: number;
+  step: "code" | "mfa";
+}) {
+  return (
+    <>
+      <input name="email" type="hidden" value={email} />
+      <p className="border-border bg-muted flex w-fit max-w-full items-center rounded-full border pl-4">
+        <span
+          className="text-foreground text-body truncate font-medium"
+          data-testid="account-chip"
+        >
+          {email}
+        </span>
+        <button
+          className={`${quietActionClass} shrink-0 pr-4 pl-3`}
+          disabled={pending}
+          onClick={onChangeEmail}
+          type="button"
+        >
+          Change
+          <span className="sr-only"> email address</span>
+        </button>
+      </p>
+      {/* On the authenticator step the email code rides along hidden, so the page
+          asks one question at a time. */}
+      <div className={step === "mfa" ? "hidden" : "space-y-3"} ref={codeRef}>
+        <CodeField
+          autoFocus
+          id="code"
+          key={refused}
+          label="Email code"
+          name="code"
+          submitOnComplete={step === "code"}
+        />
+        <p className="text-muted-foreground text-body" role="status">
+          It goes on by itself after the last digit. If nothing arrives, look in
+          spam or junk. The Continue button in the email works too, on this
+          device.
+        </p>
+      </div>
+      {step === "mfa" ? (
+        <CodeField
+          allowRecovery
+          autoFocus
+          id="totp_code"
+          label="Authenticator code"
+          name="totp_code"
+          submitOnComplete
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** What to do when the code does not come: quiet links under the one button. */
+function CodeActions({
+  canResend,
+  email,
+  notice,
+  onResend,
+  passwordHref,
+  secondsLeft,
+}: {
+  canResend: boolean;
+  email: string;
+  notice: string;
+  onResend: () => void;
+  passwordHref?: Route;
+  secondsLeft: number;
+}) {
+  const mailLink = mailLinkFor(email);
+  return (
+    <div className="flex flex-col items-center">
+      {mailLink ? (
+        <a
+          className={quietActionClass}
+          href={mailLink.href}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {mailLink.label}
+        </a>
+      ) : null}
+      <button
+        className={`${quietActionClass} tabular-nums`}
+        disabled={!canResend}
+        onClick={onResend}
+        type="button"
+      >
+        {secondsLeft > 0
+          ? `Send a new code in ${secondsLeft} ${secondsLeft === 1 ? "second" : "seconds"}`
+          : "Send a new code"}
+      </button>
+      {passwordHref ? (
+        <Link className={quietActionClass} href={passwordHref}>
+          Use a password instead
+        </Link>
+      ) : null}
+      <p
+        aria-live="polite"
+        className="text-body text-muted-foreground text-center"
+        role="status"
+      >
+        {notice}
+      </p>
+    </div>
+  );
+}
+
 function EmailCodeStep({
+  after,
   agreement = true,
   askWhenSignedIn = false,
   email,
   focusEmail,
+  identity,
+  intro,
+  newsletter = true,
   onChangeEmail,
+  options,
+  passwordHref,
   returnTo,
 }: EmailCodeStepProps) {
   const [state, formAction, pending] = useActionState(
@@ -95,6 +285,9 @@ function EmailCodeStep({
   // quick tap on Continue would otherwise send two requests.
   const inFlight = useRef(false);
   const [notice, setNotice] = useState("");
+  // A refused code is no use: the next try starts with an empty, focused field.
+  const [refused, setRefused] = useState(0);
+  const codeSent = useRef(false);
   const check = useTurnstileCheck(state.needsCheck === true);
 
   useEffect(() => {
@@ -115,8 +308,14 @@ function EmailCodeStep({
   }, [pending, state.error, state.step, state.resendAfterSeconds]);
 
   useEffect(() => {
-    if (!pending) inFlight.current = false;
-  }, [pending]);
+    if (pending) return;
+    inFlight.current = false;
+    if (!codeSent.current) return;
+    codeSent.current = false;
+    if (state.error && state.step === "code") {
+      setRefused((count) => count + 1);
+    }
+  }, [pending, state.error, state.step]);
 
   // React resets an uncontrolled form after its action settles, which would
   // wipe the typed email on a refusal. Passing FormData keeps the values.
@@ -126,6 +325,7 @@ function EmailCodeStep({
     if (pending || inFlight.current) return;
     inFlight.current = true;
     const data = new FormData(event.currentTarget);
+    codeSent.current = sent;
     if (!sent) check.attachToken(data);
     startTransition(() => {
       formAction(data);
@@ -152,148 +352,83 @@ function EmailCodeStep({
   const canResend = hydrated && !pending && secondsLeft === 0 && !check.waiting;
 
   return (
-    <form className="space-y-5" onSubmit={submit}>
-      <input name="returnTo" type="hidden" value={returnTo ?? ""} />
-      <AskWhenSignedInField ask={askWhenSignedIn} />
-      {state.error ? (
-        <div className={errorBoxClass} role="alert">
-          {state.error}
-        </div>
-      ) : null}
-
-      {sent ? (
+    <AuthColumns
+      after={sent ? null : after}
+      intro={
         <>
-          <input name="email" type="hidden" value={state.email} />
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <span
-              className="border-border bg-muted text-foreground max-w-full truncate rounded-full border px-3 py-1 font-medium"
-              data-testid="account-chip"
-            >
-              {state.email}
-            </span>
-            <button
-              className={`${textLinkClass} text-body-sm`}
-              disabled={pending}
-              onClick={onChangeEmail}
-              type="button"
-            >
-              Not you?
-            </button>
-          </p>
-          <p className="text-muted-foreground text-sm" role="status">
-            We sent a 6-digit code to that address. Enter it here, or tap
-            Continue in the email on this device. It expires in 10 minutes.
-            Check your spam or junk folder if it does not arrive.
-          </p>
-          <div ref={codeRef}>
-            <CodeField
-              autoFocus
-              id="code"
-              label="Email code"
-              name="code"
-              submitOnComplete={state.step === "code"}
-            />
+          {identity}
+          {state.step === "email" ? intro : <SentHeading step={state.step} />}
+        </>
+      }
+    >
+      <form className="space-y-5" onSubmit={submit}>
+        <input name="returnTo" type="hidden" value={returnTo ?? ""} />
+        <AskWhenSignedInField ask={askWhenSignedIn} />
+        {state.error ? (
+          <div className={errorBoxClass} role="alert">
+            {state.error}
           </div>
-          {state.step === "mfa" ? (
-            <CodeField
-              allowRecovery
-              id="totp_code"
-              label="Authenticator code"
-              name="totp_code"
-              submitOnComplete
+        ) : null}
+
+        {state.step === "email" ? (
+          <EmailFields email={state.email} emailRef={emailRef} />
+        ) : (
+          <SentFields
+            codeRef={codeRef}
+            email={state.email}
+            onChangeEmail={onChangeEmail}
+            pending={pending}
+            refused={refused}
+            step={state.step}
+          />
+        )}
+
+        {check.active ? (
+          <>
+            <p className="text-muted-foreground text-body" role="status">
+              One more step: confirm you are a person, then ask for the code
+              again.
+            </p>
+            <Turnstile {...check.widget} />
+          </>
+        ) : null}
+
+        {sent || !newsletter ? null : (
+          <label
+            className="text-body text-foreground flex min-h-11 items-center gap-3"
+            htmlFor="newsletter"
+          >
+            <input
+              className="accent-primary size-5 shrink-0"
+              id="newsletter"
+              name="newsletter"
+              type="checkbox"
             />
-          ) : null}
-        </>
-      ) : (
-        <div className="space-y-2">
-          <label className={labelClass} htmlFor="email">
-            Email address
+            <span>Send me the Barrels newsletter</span>
           </label>
-          <input
-            autoCapitalize="none"
-            autoComplete="username webauthn"
-            className={inputClass}
-            defaultValue={state.email}
-            id="email"
-            inputMode="email"
-            name="email"
-            placeholder="jane@example.com"
-            ref={emailRef}
-            required
-            spellCheck={false}
-            type="email"
-          />
-        </div>
-      )}
-
-      {check.active ? (
-        <>
-          <p className="text-muted-foreground text-sm" role="status">
-            One more step: confirm you are a person, then ask for the code
-            again.
-          </p>
-          <Turnstile {...check.widget} />
-        </>
-      ) : null}
-
-      {sent ? null : (
-        <label
-          className="text-body-sm text-foreground flex items-start gap-3"
-          htmlFor="newsletter"
+        )}
+        {sent || !agreement ? null : <AgreementLine />}
+        <button
+          className={primaryButtonClass}
+          disabled={pending || !hydrated || (!sent && check.waiting)}
+          type="submit"
         >
-          <input
-            className="mt-0.5 size-5 shrink-0"
-            id="newsletter"
-            name="newsletter"
-            type="checkbox"
-          />
-          <span>Send me the Barrels newsletter</span>
-        </label>
-      )}
-      {sent || !agreement ? null : <AgreementLine />}
-      <button
-        className={primaryButtonClass}
-        disabled={pending || !hydrated || (!sent && check.waiting)}
-        type="submit"
-      >
-        {pending ? "Please wait…" : "Continue"}
-      </button>
+          {pending ? "Please wait…" : "Continue"}
+        </button>
 
-      {sent ? (
-        <div className="space-y-3">
-          <button
-            className={secondaryButtonClass}
-            disabled={!canResend}
-            onClick={resendCode}
-            type="button"
-          >
-            {secondsLeft > 0
-              ? `Send a new code in ${secondsLeft} ${secondsLeft === 1 ? "second" : "seconds"}`
-              : "Send a new code"}
-          </button>
-          <p
-            aria-live="polite"
-            className="text-body-sm text-muted-foreground text-center"
-            role="status"
-          >
-            {notice}
-          </p>
-          <p className="grid grid-cols-2 gap-3">
-            {mailLinksFor(state.email).map((link) => (
-              <a
-                className={`${secondaryButtonClass} text-center`}
-                href={link.href}
-                key={link.label}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                {link.label}
-              </a>
-            ))}
-          </p>
-        </div>
-      ) : null}
-    </form>
+        {state.step === "code" ? (
+          <CodeActions
+            canResend={canResend}
+            email={state.email}
+            notice={notice}
+            onResend={resendCode}
+            passwordHref={passwordHref}
+            secondsLeft={secondsLeft}
+          />
+        ) : null}
+      </form>
+      {sent ? null : options}
+    </AuthColumns>
   );
 }
 

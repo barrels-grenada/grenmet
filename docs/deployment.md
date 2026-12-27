@@ -841,6 +841,9 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
 
+Bus and Games (`barrels-games`) have no entry in `packages/ui/src/lib/service-catalogue.json` yet,
+so no probe watches them and `scripts/pwa/hosts.test.mjs` does not cover Bus. Adding both is a follow-up.
+
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
 in the same change: the probe runner skips a `pending` host, and
@@ -1101,6 +1104,7 @@ the end of this section after a host change.
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), both projects live ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging (11 Dec 2026) and production (15 Dec 2026; CSP names https://api.barrels.gd) |
+| Barrels Games (`apps/web/games`) | 3045 | https://games.barrels.gd | https://games.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-games`, `barrels-games-staging`) | 200 on production (27 Dec 2026); staging behind Cloudflare Access |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
@@ -1134,7 +1138,7 @@ Re-check every host with:
 ```bash
 for h in barrels.gd www.barrels.gd babydollbeautybar.com www.babydollbeautybar.com \
   auth account admin api bookings events signal elections commit scan gms weather cap gmsdash cms docs mbia \
-  babydoll adminer hr ops shop bus mail shopkeeper salesbus janitor developers; do
+  babydoll adminer hr ops shop bus mail shopkeeper salesbus janitor games developers; do
   case $h in *.*) hosts=$h ;; *) hosts="$h.barrels.gd $h.staging.barrels.gd" ;; esac
   for host in $hosts; do
     printf '%s %s\n' "$host" "$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$host/")"
@@ -1182,7 +1186,8 @@ those files (the test pins the list), then re-run the script.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 61 hosts (27 Dec 2026).** Production (30): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 61 hosts (27 Dec 2026).** The live rule admits 59 of them:
+  `hr.barrels.gd` and `ops.barrels.gd` are left out until their go-live. Production (30): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
@@ -1203,13 +1208,14 @@ those files (the test pins the list), then re-run the script.
   branch previews off), each behind Cloudflare Access. The staging list also includes
   `games`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
   Tunnel. After a change here the owner runs
-  `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
+  `python3 scripts/production/cloudflare-redirect-rules.py` and reads the plan. **Use `--apply`
+  only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers:** it admits
+  both, and before that their visitors get an error instead of the homepage. Until then add a
+  single host to the live rule by hand.
 - **Games (27 Dec 2026).** `games.barrels.gd` is on the production list. Its Pages project
   `barrels-games` builds `main` and has the domain attached; the staging project is
   `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.
-  Only this host was added by hand: until HR and Ops have their production domains, do not
-  use `--apply`, which would admit `hr` and `ops` too and show their visitors an error
-  instead of the homepage.
+  Only this host was added, by hand.
 - **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
   `cloudflare-hosts.json`. Follow the full production go-live checklist in the
   [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).

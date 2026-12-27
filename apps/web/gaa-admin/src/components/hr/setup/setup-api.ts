@@ -9,8 +9,10 @@ import {
   hrGetSetupPolicies,
   hrGetStaffSetup,
   hrImportCatalogue,
+  hrImportJobs,
   hrOffboardStaff,
   hrPreviewCatalogue,
+  hrPreviewJobImport,
   hrSaveJobRoles,
   hrUpdateSetupGrade,
   hrUpdateSetupPolicy,
@@ -87,6 +89,11 @@ export const saveJobRoles = (gradeId: string, body: unknown) =>
   }).unwrap();
 export const startJobRoles = (departmentId: string) =>
   hrUseJobRolesStarter({ body: { department_id: departmentId } }).unwrap();
+/** The jobs of the airport structure that a department does not have yet. */
+export const readJobImport = (organisationId: string) =>
+  hrPreviewJobImport({ query: { organisation_id: organisationId } }).unwrap();
+export const importJobs = (departmentId: string, codes: string[]) =>
+  hrImportJobs({ body: { department_id: departmentId, codes } }).unwrap();
 export const confirmJobRoles = (userId: string, body: unknown) =>
   hrConfirmJobRoles({
     path: { user_id: userId },

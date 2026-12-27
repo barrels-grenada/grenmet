@@ -8,9 +8,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from src.auth import step_up
-from src.baseline import job_roles
+from src.baseline import job_import, job_roles
 from src.baseline.dependencies import AdminUser
 from src.baseline.schemas import (
+    JobImportApply,
+    JobImportPreview,
     JobRolesConfirm,
     JobRolesConfirmed,
     JobRolesInput,
@@ -156,3 +158,42 @@ async def confirm_job_roles(
     result = await job_roles.confirm(session, current_user, user_id, body)
     await session.commit()
     return result
+
+
+@router.get(
+    "/job-import",
+    response_model=JobImportPreview,
+    status_code=200,
+    summary="Show the jobs that an import would add",
+    description="Compares each department with the airport structure: jobs that are missing, typed jobs that may be the same under another code, and jobs that an import leaves alone. No people, roles or post counts. Changes nothing. Superuser only.",
+    responses={**AUTHENTICATED, **_NOT_FOUND, **CONFLICT},
+)
+async def preview_job_import(
+    *,
+    session: SessionDep,
+    current_user: AdminUser,
+    organisation_id: str,
+    _on: JobRolesOn,
+) -> JobImportPreview:
+    _ = current_user
+    return await job_import.preview(session, organisation_id)
+
+
+@router.post(
+    "/job-import",
+    response_model=Message,
+    status_code=200,
+    summary="Add chosen jobs of the structure to a department",
+    description="Adds the chosen jobs in one transaction. Refused as a whole when one of them exists by now (409). Never changes a job that is there, and gives nobody access. Superuser only; audited.",
+    responses={**AUTHENTICATED, **BAD_REQUEST, **_NOT_FOUND, **CONFLICT},
+)
+async def import_jobs(
+    *,
+    session: SessionDep,
+    current_user: AdminUser,
+    body: JobImportApply,
+    _on: JobRolesOn,
+) -> Message:
+    count = await job_import.apply(session, current_user, body)
+    await session.commit()
+    return Message(message=f"{count} {'job' if count == 1 else 'jobs'} added.")

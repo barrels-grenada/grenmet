@@ -329,6 +329,52 @@ class JobRolesStarter(BaseModel):
     department_id: str = Field(min_length=1, max_length=100)
 
 
+class TypedJob(BaseModel):
+    """A job that somebody typed into HR Setup."""
+
+    code: str
+    label: str
+    is_active: bool
+
+
+class JobImportJob(BaseModel):
+    code: str
+    label: str
+    maybe_same: list[TypedJob] = Field(
+        description="Jobs of the department under another code that may be this one. Ask before adding it."
+    )
+
+
+class JobImportDepartment(BaseModel):
+    department_id: str
+    name: str
+    missing: list[JobImportJob]
+    present: int = Field(description="Jobs of the structure that are here already")
+    switched_off: list[TypedJob] = Field(
+        description="Jobs of the structure that are here but not active. An import leaves them so."
+    )
+    not_in_structure: list[TypedJob] = Field(
+        description="Jobs that only this department has. An import leaves them alone."
+    )
+
+
+class JobImportPreview(BaseModel):
+    source_date: str | None = Field(
+        default=None, description="Date of the structure; empty when there is none"
+    )
+    departments: list[JobImportDepartment]
+    missing_departments: list[str] = Field(
+        description="Departments of the structure that do not exist here. An import does not make them."
+    )
+
+
+class JobImportApply(BaseModel):
+    department_id: str = Field(min_length=1, max_length=100)
+    codes: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(
+        min_length=1, max_length=100
+    )
+
+
 class HeldRole(JobRole):
     assignment_id: uuid.UUID
 

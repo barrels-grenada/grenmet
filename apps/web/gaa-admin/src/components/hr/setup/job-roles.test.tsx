@@ -88,6 +88,13 @@ const keep = async (request: Request) =>
     path: new URL(request.url).pathname,
   });
 const server = setupServer(
+  http.get(`${BASE}/api/v1/hr/setup/job-import`, () =>
+    HttpResponse.json({
+      departments: [],
+      missing_departments: [],
+      source_date: null,
+    })
+  ),
   http.get(`${BASE}/api/v1/hr/departments`, () =>
     HttpResponse.json({ data: [{ id: "met", name: "Met Office" }], count: 1 })
   ),

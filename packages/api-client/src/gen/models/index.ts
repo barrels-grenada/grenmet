@@ -1090,6 +1090,10 @@ export { janitorialStaffMemberPropertiesRoleEnum } from "./JanitorialStaffMember
 export type { JanitorialTask } from "./JanitorialTask.js";
 export type { JanitorialZone } from "./JanitorialZone.js";
 export type { JobFreshness } from "./JobFreshness.js";
+export type { JobImportApply } from "./JobImportApply.js";
+export type { JobImportDepartment } from "./JobImportDepartment.js";
+export type { JobImportJob } from "./JobImportJob.js";
+export type { JobImportPreview } from "./JobImportPreview.js";
 export type { JobMembershipRole } from "./JobMembershipRole.js";
 export type { JobRole } from "./JobRole.js";
 export type { JobRoleLine } from "./JobRoleLine.js";
@@ -2478,6 +2482,7 @@ export type { TwoFactorDisableRequest } from "./TwoFactorDisableRequest.js";
 export type { TwoFactorSetupResponse } from "./TwoFactorSetupResponse.js";
 export type { TwoFactorStatusPublic } from "./TwoFactorStatusPublic.js";
 export type { TwoStepPassed } from "./TwoStepPassed.js";
+export type { TypedJob } from "./TypedJob.js";
 export type { UnitSpec } from "./UnitSpec.js";
 export type { UnreachableRecipientPublic } from "./UnreachableRecipientPublic.js";
 export type { UnreadCountPublic } from "./UnreadCountPublic.js";

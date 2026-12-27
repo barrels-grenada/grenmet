@@ -312,6 +312,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
     **dict.fromkeys(
         (
             "action",
+            "job-roles",
             "paused",
             "state",
             "status",

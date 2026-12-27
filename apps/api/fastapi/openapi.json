@@ -96007,6 +96007,189 @@
         }
       }
     },
+    "/api/v1/hr/setup/job-import": {
+      "get": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "Show the jobs that an import would add",
+        "description": "Compares each department with the airport structure: jobs that are missing, typed jobs that may be the same under another code, and jobs that an import leaves alone. No people, roles or post counts. Changes nothing. Superuser only.",
+        "operationId": "hrPreviewJobImport",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobImportPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or job roles are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "Add chosen jobs of the structure to a department",
+        "description": "Adds the chosen jobs in one transaction. Refused as a whole when one of them exists by now (409). Never changes a job that is there, and gives nobody access. Superuser only; audited.",
+        "operationId": "hrImportJobs",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobImportApply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or job roles are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ticketing/admin/events": {
       "post": {
         "tags": [
@@ -185253,6 +185436,147 @@
         "title": "JobFreshness",
         "description": "A scheduled worker job's last success, against the window its schedule allows.\n\nShares ``FeedStatus`` with the feeds above: the five states mean the same thing\nfor a job, and renaming that enum would break the generated client."
       },
+      "JobImportApply": {
+        "properties": {
+          "department_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Department Id"
+          },
+          "codes": {
+            "items": {
+              "type": "string",
+              "maxLength": 50,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "department_id",
+          "codes"
+        ],
+        "title": "JobImportApply"
+      },
+      "JobImportDepartment": {
+        "properties": {
+          "department_id": {
+            "type": "string",
+            "title": "Department Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/JobImportJob"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "present": {
+            "type": "integer",
+            "title": "Present",
+            "description": "Jobs of the structure that are here already"
+          },
+          "switched_off": {
+            "items": {
+              "$ref": "#/components/schemas/TypedJob"
+            },
+            "type": "array",
+            "title": "Switched Off",
+            "description": "Jobs of the structure that are here but not active. An import leaves them so."
+          },
+          "not_in_structure": {
+            "items": {
+              "$ref": "#/components/schemas/TypedJob"
+            },
+            "type": "array",
+            "title": "Not In Structure",
+            "description": "Jobs that only this department has. An import leaves them alone."
+          }
+        },
+        "type": "object",
+        "required": [
+          "department_id",
+          "name",
+          "missing",
+          "present",
+          "switched_off",
+          "not_in_structure"
+        ],
+        "title": "JobImportDepartment"
+      },
+      "JobImportJob": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "maybe_same": {
+            "items": {
+              "$ref": "#/components/schemas/TypedJob"
+            },
+            "type": "array",
+            "title": "Maybe Same",
+            "description": "Jobs of the department under another code that may be this one. Ask before adding it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "maybe_same"
+        ],
+        "title": "JobImportJob"
+      },
+      "JobImportPreview": {
+        "properties": {
+          "source_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Date",
+            "description": "Date of the structure; empty when there is none"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/JobImportDepartment"
+            },
+            "type": "array",
+            "title": "Departments"
+          },
+          "missing_departments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Departments",
+            "description": "Departments of the structure that do not exist here. An import does not make them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "departments",
+          "missing_departments"
+        ],
+        "title": "JobImportPreview"
+      },
       "JobMembershipRole": {
         "properties": {
           "role_key": {
@@ -237744,6 +238068,30 @@
         ],
         "title": "TwoStepPassed",
         "description": "The session now counts as two-step verified."
+      },
+      "TypedJob": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "is_active"
+        ],
+        "title": "TypedJob",
+        "description": "A job that somebody typed into HR Setup."
       },
       "UnitSpec": {
         "properties": {

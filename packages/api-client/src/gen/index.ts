@@ -753,6 +753,7 @@ export { hrGetWorkingDays } from "./clients/hrGetWorkingDays.js";
 export { hrImportCatalogue } from "./clients/hrImportCatalogue.js";
 export { hrImportCsv } from "./clients/hrImportCsv.js";
 export { hrImportGrid } from "./clients/hrImportGrid.js";
+export { hrImportJobs } from "./clients/hrImportJobs.js";
 export { hrImportOrganisation } from "./clients/hrImportOrganisation.js";
 export { hrImportStaffBalances } from "./clients/hrImportStaffBalances.js";
 export { hrImportTerminalPunches } from "./clients/hrImportTerminalPunches.js";
@@ -790,6 +791,7 @@ export { hrOffboardStaff } from "./clients/hrOffboardStaff.js";
 export { hrPatchDocument } from "./clients/hrPatchDocument.js";
 export { hrPreviewAbsenteeReportPdf } from "./clients/hrPreviewAbsenteeReportPdf.js";
 export { hrPreviewCatalogue } from "./clients/hrPreviewCatalogue.js";
+export { hrPreviewJobImport } from "./clients/hrPreviewJobImport.js";
 export { hrPreviewLeaveRequestPdf } from "./clients/hrPreviewLeaveRequestPdf.js";
 export { hrPreviewOrganisation } from "./clients/hrPreviewOrganisation.js";
 export { hrPreviewParkingPermitPdf } from "./clients/hrPreviewParkingPermitPdf.js";
@@ -5441,6 +5443,11 @@ export {
   useHrImportGrid,
 } from "./hooks/useHrImportGrid.js";
 export {
+  hrImportJobsMutationKey,
+  hrImportJobsMutationOptions,
+  useHrImportJobs,
+} from "./hooks/useHrImportJobs.js";
+export {
   hrImportOrganisationMutationKey,
   hrImportOrganisationMutationOptions,
   useHrImportOrganisation,
@@ -5654,6 +5661,12 @@ export {
   hrPreviewCatalogueQueryOptions,
   useHrPreviewCatalogue,
 } from "./hooks/useHrPreviewCatalogue.js";
+export type { HrPreviewJobImportQueryKey } from "./hooks/useHrPreviewJobImport.js";
+export {
+  hrPreviewJobImportQueryKey,
+  hrPreviewJobImportQueryOptions,
+  useHrPreviewJobImport,
+} from "./hooks/useHrPreviewJobImport.js";
 export {
   hrPreviewLeaveRequestPdfMutationKey,
   hrPreviewLeaveRequestPdfMutationOptions,
@@ -10113,6 +10126,10 @@ export { janitorialStaffMemberPropertiesRoleEnum } from "./models/JanitorialStaf
 export type { JanitorialTask } from "./models/JanitorialTask.js";
 export type { JanitorialZone } from "./models/JanitorialZone.js";
 export type { JobFreshness } from "./models/JobFreshness.js";
+export type { JobImportApply } from "./models/JobImportApply.js";
+export type { JobImportDepartment } from "./models/JobImportDepartment.js";
+export type { JobImportJob } from "./models/JobImportJob.js";
+export type { JobImportPreview } from "./models/JobImportPreview.js";
 export type { JobMembershipRole } from "./models/JobMembershipRole.js";
 export type { JobRole } from "./models/JobRole.js";
 export type { JobRoleLine } from "./models/JobRoleLine.js";
@@ -11501,6 +11518,7 @@ export type { TwoFactorDisableRequest } from "./models/TwoFactorDisableRequest.j
 export type { TwoFactorSetupResponse } from "./models/TwoFactorSetupResponse.js";
 export type { TwoFactorStatusPublic } from "./models/TwoFactorStatusPublic.js";
 export type { TwoStepPassed } from "./models/TwoStepPassed.js";
+export type { TypedJob } from "./models/TypedJob.js";
 export type { UnitSpec } from "./models/UnitSpec.js";
 export type { UnreachableRecipientPublic } from "./models/UnreachableRecipientPublic.js";
 export type { UnreadCountPublic } from "./models/UnreadCountPublic.js";
@@ -21810,6 +21828,18 @@ export {
   hrImportGridStatus422Schema,
 } from "./zod/hrImportGridSchema.js";
 export {
+  hrImportJobsBodySchema,
+  hrImportJobsErrorSchema,
+  hrImportJobsResponseSchema,
+  hrImportJobsStatus200Schema,
+  hrImportJobsStatus400Schema,
+  hrImportJobsStatus401Schema,
+  hrImportJobsStatus403Schema,
+  hrImportJobsStatus404Schema,
+  hrImportJobsStatus409Schema,
+  hrImportJobsStatus422Schema,
+} from "./zod/hrImportJobsSchema.js";
+export {
   hrImportOrganisationErrorSchema,
   hrImportOrganisationResponseSchema,
   hrImportOrganisationStatus200Schema,
@@ -22272,6 +22302,18 @@ export {
   hrPreviewCatalogueStatus409Schema,
   hrPreviewCatalogueStatus422Schema,
 } from "./zod/hrPreviewCatalogueSchema.js";
+export {
+  hrPreviewJobImportErrorSchema,
+  hrPreviewJobImportQueryOrganisationIdSchema,
+  hrPreviewJobImportQuerySchema,
+  hrPreviewJobImportResponseSchema,
+  hrPreviewJobImportStatus200Schema,
+  hrPreviewJobImportStatus401Schema,
+  hrPreviewJobImportStatus403Schema,
+  hrPreviewJobImportStatus404Schema,
+  hrPreviewJobImportStatus409Schema,
+  hrPreviewJobImportStatus422Schema,
+} from "./zod/hrPreviewJobImportSchema.js";
 export {
   hrPreviewLeaveRequestPdfBodySchema,
   hrPreviewLeaveRequestPdfErrorSchema,
@@ -24495,6 +24537,10 @@ export {
 } from "./zod/janitorialVisitPhotoLinkSchema.js";
 export { janitorialZoneSchema } from "./zod/janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./zod/jobFreshnessSchema.js";
+export { jobImportApplySchema } from "./zod/jobImportApplySchema.js";
+export { jobImportDepartmentSchema } from "./zod/jobImportDepartmentSchema.js";
+export { jobImportJobSchema } from "./zod/jobImportJobSchema.js";
+export { jobImportPreviewSchema } from "./zod/jobImportPreviewSchema.js";
 export { jobMembershipRoleSchema } from "./zod/jobMembershipRoleSchema.js";
 export { jobRoleLineSchema } from "./zod/jobRoleLineSchema.js";
 export { jobRoleSchema } from "./zod/jobRoleSchema.js";
@@ -30703,6 +30749,7 @@ export { twoFactorDisableRequestSchema } from "./zod/twoFactorDisableRequestSche
 export { twoFactorSetupResponseSchema } from "./zod/twoFactorSetupResponseSchema.js";
 export { twoFactorStatusPublicSchema } from "./zod/twoFactorStatusPublicSchema.js";
 export { twoStepPassedSchema } from "./zod/twoStepPassedSchema.js";
+export { typedJobSchema } from "./zod/typedJobSchema.js";
 export { unitSpecSchema } from "./zod/unitSpecSchema.js";
 export { unreachableRecipientPublicSchema } from "./zod/unreachableRecipientPublicSchema.js";
 export { unreadCountPublicSchema } from "./zod/unreadCountPublicSchema.js";

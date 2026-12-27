@@ -4023,6 +4023,11 @@ export {
   useHrImportGrid,
 } from "./useHrImportGrid.js";
 export {
+  hrImportJobsMutationKey,
+  hrImportJobsMutationOptions,
+  useHrImportJobs,
+} from "./useHrImportJobs.js";
+export {
   hrImportOrganisationMutationKey,
   hrImportOrganisationMutationOptions,
   useHrImportOrganisation,
@@ -4236,6 +4241,12 @@ export {
   hrPreviewCatalogueQueryOptions,
   useHrPreviewCatalogue,
 } from "./useHrPreviewCatalogue.js";
+export type { HrPreviewJobImportQueryKey } from "./useHrPreviewJobImport.js";
+export {
+  hrPreviewJobImportQueryKey,
+  hrPreviewJobImportQueryOptions,
+  useHrPreviewJobImport,
+} from "./useHrPreviewJobImport.js";
 export {
   hrPreviewLeaveRequestPdfMutationKey,
   hrPreviewLeaveRequestPdfMutationOptions,

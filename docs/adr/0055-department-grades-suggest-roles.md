@@ -265,6 +265,17 @@ each level has what the level below has, plus its own.
 | Designated examiner, planner, technical officer | A special duty beside the ladder | Own list |
 | General office and directors | Oversight across departments | Read-only overview roles, by name |
 
+### Jobs from the airport structure
+
+A ready-made list can only fill jobs that exist, and only the Met Office had an import.
+`GET /hr/setup/job-import` compares each department with `gaa-organisation.json`;
+`POST` adds the chosen jobs of one department, all or none, with a setup history row.
+It adds only what is missing. It never edits, activates or removes a job, and makes no
+department, person or role. A typed job under another code whose code or name is much
+alike is shown as a question and starts unticked. The likeness is a heuristic, so the
+person decides. Post counts are not in the answer. The Met Office keeps its own import,
+because its ids are fixed.
+
 ### Not built: supervised recording for cadets
 
 The owner wants cadets to record observations while supervised, once a senior approves

@@ -10142,6 +10142,18 @@ export {
   hrImportGridStatus422Schema,
 } from "./hrImportGridSchema.js";
 export {
+  hrImportJobsBodySchema,
+  hrImportJobsErrorSchema,
+  hrImportJobsResponseSchema,
+  hrImportJobsStatus200Schema,
+  hrImportJobsStatus400Schema,
+  hrImportJobsStatus401Schema,
+  hrImportJobsStatus403Schema,
+  hrImportJobsStatus404Schema,
+  hrImportJobsStatus409Schema,
+  hrImportJobsStatus422Schema,
+} from "./hrImportJobsSchema.js";
+export {
   hrImportOrganisationErrorSchema,
   hrImportOrganisationResponseSchema,
   hrImportOrganisationStatus200Schema,
@@ -10604,6 +10616,18 @@ export {
   hrPreviewCatalogueStatus409Schema,
   hrPreviewCatalogueStatus422Schema,
 } from "./hrPreviewCatalogueSchema.js";
+export {
+  hrPreviewJobImportErrorSchema,
+  hrPreviewJobImportQueryOrganisationIdSchema,
+  hrPreviewJobImportQuerySchema,
+  hrPreviewJobImportResponseSchema,
+  hrPreviewJobImportStatus200Schema,
+  hrPreviewJobImportStatus401Schema,
+  hrPreviewJobImportStatus403Schema,
+  hrPreviewJobImportStatus404Schema,
+  hrPreviewJobImportStatus409Schema,
+  hrPreviewJobImportStatus422Schema,
+} from "./hrPreviewJobImportSchema.js";
 export {
   hrPreviewLeaveRequestPdfBodySchema,
   hrPreviewLeaveRequestPdfErrorSchema,
@@ -12827,6 +12851,10 @@ export {
 } from "./janitorialVisitPhotoLinkSchema.js";
 export { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./jobFreshnessSchema.js";
+export { jobImportApplySchema } from "./jobImportApplySchema.js";
+export { jobImportDepartmentSchema } from "./jobImportDepartmentSchema.js";
+export { jobImportJobSchema } from "./jobImportJobSchema.js";
+export { jobImportPreviewSchema } from "./jobImportPreviewSchema.js";
 export { jobMembershipRoleSchema } from "./jobMembershipRoleSchema.js";
 export { jobRoleLineSchema } from "./jobRoleLineSchema.js";
 export { jobRoleSchema } from "./jobRoleSchema.js";
@@ -19035,6 +19063,7 @@ export { twoFactorDisableRequestSchema } from "./twoFactorDisableRequestSchema.j
 export { twoFactorSetupResponseSchema } from "./twoFactorSetupResponseSchema.js";
 export { twoFactorStatusPublicSchema } from "./twoFactorStatusPublicSchema.js";
 export { twoStepPassedSchema } from "./twoStepPassedSchema.js";
+export { typedJobSchema } from "./typedJobSchema.js";
 export { unitSpecSchema } from "./unitSpecSchema.js";
 export { unreachableRecipientPublicSchema } from "./unreachableRecipientPublicSchema.js";
 export { unreadCountPublicSchema } from "./unreadCountPublicSchema.js";

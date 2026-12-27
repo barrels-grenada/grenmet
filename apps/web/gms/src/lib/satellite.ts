@@ -16,7 +16,7 @@ export async function fetchSatelliteLatest(): Promise<SatelliteResult> {
     const response = await fetch(endpoint("latest", "wxwatch"), {
       cache: "no-store",
       credentials: "omit",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return { status: "unavailable", images: [] };

@@ -40,6 +40,7 @@ const NAMED = /trial/iu;
 const NO_PLACE = /found no place for/u;
 const LEFT_WORD = /still says "van"/u;
 const RESERVED_PORT = /^\| (30\d\d) \|.*\| Reserved \(/mu;
+const IMPORT = /(?:\bfrom|\bimport|\bimport\(|\bmock\()\s*"([^"]+)"/gu;
 const COPIES = /^ {2}apps\/pwa\/.*:$/gmu;
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -92,6 +93,23 @@ function contents(root) {
   );
 }
 
+/** Whether an import of the new app leads to a file, or to a package it lists. */
+function isThere(app, path, name, packages) {
+  const file = (base) =>
+    ["", ".ts", ".tsx", "/index.ts"].some(
+      (end) => existsSync(base + end) && statSync(base + end).isFile()
+    );
+  if (name.startsWith("@/")) return file(join(app, "src", name.slice(2)));
+  if (name.startsWith(".")) return file(join(app, path, "..", name));
+  if (name.startsWith("node:")) return true;
+  const kit = "@barrelsgd/pwa-kit/";
+  if (name.startsWith(kit) && !name.endsWith(".css")) {
+    return file(join(repo, "packages/pwa-kit/src", name.slice(kit.length)));
+  }
+  const parts = name.split("/").slice(0, name.startsWith("@") ? 2 : 1);
+  return parts.join("/") in packages;
+}
+
 const plan = (root, extra = []) =>
   readOptions([...ARGS, "--root", root, ...extra]);
 const removal = (root, extra = []) =>
@@ -127,6 +145,29 @@ test("creates a product, and taking it out restores every file", (t) => {
 
   removeProduct(removal(root));
   assert.deepEqual(contents(root), before);
+});
+
+test("every file and package a new app imports is there", (t) => {
+  const root = fixture(t);
+  createProduct(plan(root));
+  const app = join(root, "apps/pwa/trial");
+  const { dependencies, devDependencies } = JSON.parse(
+    readFileSync(join(app, "package.json"), "utf8")
+  );
+  const packages = { ...dependencies, ...devDependencies };
+  const missing = [];
+  let seen = 0;
+  for (const path of globSync("**/*.{ts,tsx,mts}", { cwd: app })) {
+    const source = readFileSync(join(app, path), "utf8");
+    for (const [, name] of source.matchAll(IMPORT)) {
+      seen += 1;
+      if (!isThere(app, path, name, packages)) {
+        missing.push(`${path}: ${name}`);
+      }
+    }
+  }
+  assert.ok(seen > 50, `only ${seen} imports read`);
+  assert.deepEqual(missing, []);
 });
 
 test("a name and port the platform already reserves stay after removal", (t) => {
@@ -250,6 +291,9 @@ test("removal keeps uncommitted work and anything that reached dev", (t) => {
   git(root, "commit", "-qm", "base");
   git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
   createProduct(plan(root));
+  assert.throws(() => removeProduct(removal(root)), UNCOMMITTED);
+  // Also when somebody told git to leave new files out of its answers.
+  git(root, "config", "status.showUntrackedFiles", "no");
   assert.throws(() => removeProduct(removal(root)), UNCOMMITTED);
   const { migration } = removal(root);
   git(root, "add", "-A");

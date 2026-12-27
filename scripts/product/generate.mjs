@@ -1,11 +1,13 @@
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { REFERENCE } from "./phone-app.mjs";
 
 // Rebuilds the files that are generated from the code, after a product was added or
-// taken out. Generated files are never edited by hand (root AGENTS.md).
+// taken out. Generated files are never edited by hand (root AGENTS.md). Run by itself,
+// it finishes what a removal could not.
 
 const execute = promisify(execFile);
 const OPENAPI =
@@ -68,13 +70,13 @@ export function lockedLike(lockfile, app, reference) {
  */
 export async function generate(plan, own = [], run = runCommand) {
   const cwd = "apps/api/fastapi";
-  const app = `apps/pwa/${plan.name}`;
+  const app = `apps/pwa/${plan.name}`; // no name when run by itself
   const paths = own.map((path) => path.slice(cwd.length + 1));
   const step = async (label, work) => {
     await work();
     console.log(`  ${label}`);
   };
-  const exists = existsSync(join(plan.root, app));
+  const exists = Boolean(plan.name) && existsSync(join(plan.root, app));
   await step("dependencies and lockfile", () => {
     if (exists) {
       const path = join(plan.root, "pnpm-lock.yaml");
@@ -140,5 +142,14 @@ export async function generate(plan, own = [], run = runCommand) {
     await step("app layout", () =>
       run(plan, ["pnpm", "exec", "biome", "check", "--write", app])
     );
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  try {
+    await generate({ root: fileURLToPath(new URL("../..", import.meta.url)) });
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
   }
 }

@@ -79,9 +79,11 @@ function git(root, ...args) {
 
 /** What would be lost: work that is not committed, and settings files git ignores. */
 function unsaved(plan) {
+  // Untracked files are asked for by name: a person's own git settings can hide them.
+  const show = ["--ignored", "--untracked-files=all"];
   const { status, stdout } = git(
     plan.root,
-    ...["status", "--porcelain", "--ignored", "--", ...ownPaths(plan)]
+    ...["status", "--porcelain", ...show, "--", ...ownPaths(plan)]
   );
   if (status !== 0) {
     throw new UsageError("git could not say what is not committed.");
@@ -223,7 +225,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     );
     if (plan.generate) {
       console.log("Rebuilding generated files:");
-      await generate(plan);
+      try {
+        await generate(plan);
+      } catch (error) {
+        console.error(error.message);
+        console.error(
+          `\n${plan.title} is out, but not all generated files are rebuilt. Repair the cause, then run "node scripts/product/generate.mjs". This command cannot run again for it.`
+        );
+        process.exit(1);
+      }
     }
     const left = mentions(plan);
     if (left.length > 0) {

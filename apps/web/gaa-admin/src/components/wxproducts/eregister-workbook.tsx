@@ -402,7 +402,7 @@ export function ERegisterWorkbook({
     taken = true
   ) => {
     const box = event.currentTarget;
-    if (taken && fitsEntry(box, text)) return;
+    if (taken && fitsEntry(box, text, event.type === "drop")) return;
     event.preventDefault();
     notUsed(
       field,

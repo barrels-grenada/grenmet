@@ -158,7 +158,7 @@ export const SECTION_1: RegisterGroup = {
         fallback: true,
         key: "visibility_km",
         label: "Visibility (km)",
-        maxLength: 5,
+        maxLength: 6,
       },
       upperLabel: "Visibility km",
     }),
@@ -463,17 +463,20 @@ export function cellUpdates(
 /**
  * Whether text put into an entry box at once (pasted or dropped) fits as a whole. A
  * box with a limit would cut it, and a cut group can be a valid one of another
- * observation.
+ * observation. A paste replaces the text that is selected; a drop does not.
  */
 export function fitsEntry(
   box: Pick<
     HTMLInputElement,
     "maxLength" | "selectionEnd" | "selectionStart" | "value"
   >,
-  text: string
+  text: string,
+  dropped = false
 ): boolean {
   if (box.maxLength < 0) return true;
-  const replaced = (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
+  const replaced = dropped
+    ? 0
+    : (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
   const added = text.replaceAll(LINE_BREAK, "").length;
   return box.value.length - replaced + added <= box.maxLength;
 }

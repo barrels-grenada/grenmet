@@ -69,19 +69,16 @@ function columnWidth(column: RegisterColumn): string {
  */
 function VerticalName({
   children,
-  half = false,
   muted = false,
 }: {
   children: React.ReactNode;
-  half?: boolean;
   muted?: boolean;
 }) {
   return (
     <div className="flex flex-1 items-end justify-center pt-1 pb-1">
       <span
         className={cn(
-          "text-label block rotate-180 text-center leading-tight whitespace-normal [writing-mode:vertical-rl]",
-          half ? "max-h-14" : "max-h-24",
+          "text-label block max-h-24 rotate-180 text-center leading-tight whitespace-normal [writing-mode:vertical-rl]",
           muted ? "text-muted-foreground" : "text-foreground font-semibold"
         )}
       >
@@ -174,13 +171,13 @@ export function RegisterTable({
                       {column.upperLabel || column.lowerReadingLabel ? (
                         <>
                           <div className="border-border flex flex-1 flex-col border-b">
-                            <VerticalName half>
+                            <VerticalName>
                               {column.lowerReadingLabel
                                 ? column.label
                                 : column.upperLabel}
                             </VerticalName>
                           </div>
-                          <VerticalName half>
+                          <VerticalName>
                             {column.lowerReadingLabel ?? column.label}
                           </VerticalName>
                         </>

@@ -544,6 +544,21 @@ it("takes a paste over the text that it replaces", () => {
   expect(fireEvent.paste(box, { clipboardData })).toBe(false);
 });
 
+it("does not count selected text as replaced when text is dropped", () => {
+  renderWorkbook([], { values: { air_temp: "0271" } });
+  const box = input("Air Temperature (TTT)") as HTMLInputElement;
+  box.setSelectionRange(0, 3);
+  const dataTransfer = { getData: () => "284" };
+  expect(fireEvent.drop(box, { dataTransfer })).toBe(false);
+  dataTransfer.getData = () => "2";
+  expect(fireEvent.drop(box, { dataTransfer })).toBe(true);
+});
+
+it("takes as many characters for the visibility as the register", () => {
+  renderWorkbook([]);
+  expect(input("Visibility (km) (km)")).toHaveAttribute("maxlength", "6");
+});
+
 it("clears a recovered temperature together with its printed sign", () => {
   const onValueChange = vi.fn();
   renderWorkbook([], {

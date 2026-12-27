@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { waitsForItsAccount } from "@/lib/page-account-client";
+import {
+  closeAccountChange,
+  useAccountChange,
+  waitForAccount,
+  waitsForItsAccount,
+} from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import {
   ANSWER_PROBLEM,
@@ -35,6 +41,8 @@ beforeEach(() => {
   fetcher.mockReset();
   vi.mocked(reportError).mockClear();
   vi.stubGlobal("fetch", fetcher);
+  closeAccountChange();
+  waitForAccount(false);
 });
 afterEach(() => vi.unstubAllGlobals());
 it("obtains CSRF proof and sends a cookie-authenticated mutation without actor identity", async () => {
@@ -121,8 +129,7 @@ it("draws a preview in the name of the account of the page only", async () => {
   );
   expect(await previewProductPdfAction(pdfInput, ANN)).toEqual({
     ok: false,
-    error:
-      "Not done: another person is signed in now. What you typed is still here.",
+    error: "The preview was not made: another person is signed in now.",
   });
   expect(fetcher).toHaveBeenCalledTimes(1);
 
@@ -131,6 +138,53 @@ it("draws a preview in the name of the account of the page only", async () => {
     .mockResolvedValueOnce(new Response("", { status: 413 }));
   await previewProductPdfAction(pdfInput, ANN);
   expect(fetcher.mock.calls[2]?.[1]?.headers["x-page-account"]).toBe(ANN.id);
+});
+it("does not call a publication not done when only the preview after it is refused", async () => {
+  const change = renderHook(() => useAccountChange());
+  fetcher
+    .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
+    .mockResolvedValueOnce(
+      Response.json({
+        id,
+        kind: "marine",
+        values: {},
+        revision: 1,
+        publishedRevision: 1,
+        updatedAt: "2026-09-17T12:00:00Z",
+      })
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        userId: "11111111-1111-4111-8111-111111111111",
+        csrfToken: "proof",
+      })
+    );
+  await act(async () => {
+    expect(
+      (await saveProductAction({ ...input, action: "publish" }, ANN)).ok
+    ).toBe(true);
+    expect((await previewProductPdfAction(pdfInput, ANN)).ok).toBe(false);
+  });
+  expect(change.result.current).toBeNull();
+  expect(waitsForItsAccount()).toBe(true);
+});
+it("says nothing about a preview that was given up while the session was read", async () => {
+  const given = new AbortController();
+  fetcher.mockImplementationOnce(() => {
+    given.abort();
+    return Promise.resolve(
+      Response.json({
+        userId: "11111111-1111-4111-8111-111111111111",
+        csrfToken: "proof",
+      })
+    );
+  });
+  expect(await previewProductPdfAction(pdfInput, ANN, given.signal)).toEqual({
+    aborted: true,
+    ok: false,
+  });
+  expect(waitsForItsAccount()).toBe(false);
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });
 it("does not write when session validation fails", async () => {
   fetcher.mockResolvedValue(

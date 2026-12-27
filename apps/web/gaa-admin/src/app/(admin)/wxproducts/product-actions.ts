@@ -295,6 +295,9 @@ export async function previewProductAction(
   }
 }
 
+const PREVIEW_OF_ANOTHER =
+  "The preview was not made: another person is signed in now.";
+
 /** Draft forecast rendered by FastAPI with the issued PDF layout; nothing is saved. */
 export async function previewProductPdfAction(
   raw: unknown,
@@ -308,7 +311,16 @@ export async function previewProductPdfAction(
   }
   try {
     const input = parsed.data;
-    const headers = await namedWriteHeaders(user, readSession);
+    const headers = await namedWriteHeaders(
+      user,
+      async () => {
+        const session = await readSession();
+        // A preview that nobody waits for any more says nothing.
+        signal?.throwIfAborted();
+        return session;
+      },
+      { quiet: true }
+    );
     const timeout = AbortSignal.timeout(30_000);
     const response = await fetch("/_backend/weather/products/preview/pdf", {
       method: "POST",
@@ -349,7 +361,7 @@ export async function previewProductPdfAction(
   } catch (error) {
     if (signal?.aborted) return { ok: false as const, aborted: true as const };
     if (error instanceof AccountChangedError)
-      return { ok: false as const, error: error.message };
+      return { ok: false as const, error: PREVIEW_OF_ANOTHER };
     reportError(error, "wxproducts");
     if (error instanceof z.ZodError)
       return { ok: false as const, error: ANSWER_PROBLEM };

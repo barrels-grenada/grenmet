@@ -70,15 +70,20 @@ export function writeWentThrough(sent: SentWrite) {
 
 export const closeAccountChange = () => setChange(null);
 
+/** A write of the page at `path` was refused: that page waits for its account. */
+function waitAfterRefusal(path?: string) {
+  // A late answer to another page does not end the wait of the one that is open.
+  const late = path !== undefined && path !== window.location.pathname;
+  if (!(late && waitsForItsAccount())) waitForAccount(true, path);
+}
+
 /** Tells the person that a write of the page of `user` was refused, and why. */
 export function showAccountChange(
   user: SessionUserPublic,
   signedIn: AccountChange["signedIn"],
   path?: string
 ) {
-  // A late answer to another page does not end the wait of the one that is open.
-  const late = path !== undefined && path !== window.location.pathname;
-  if (!(late && waitsForItsAccount())) waitForAccount(true, path);
+  waitAfterRefusal(path);
   setChange({ page: pageOf(user), signedIn });
 }
 
@@ -123,18 +128,22 @@ const pageOf = (user: SessionUserPublic) => ({
  * refuses the CSRF token on any other session, so nobody can sign in between this
  * check and the write.
  * Throws, and lets `AccountChanged` tell the person, when the session is another
- * account's.
+ * account's. A call that the page makes by itself, such as the preview after a
+ * publication, is `quiet`: "Not done" would then be read as the publication, so the
+ * caller says itself what was not made.
  */
 export async function namedWriteHeaders(
   user: SessionUserPublic,
-  readSession: () => Promise<BrowserSession>
+  readSession: () => Promise<BrowserSession>,
+  { quiet = false }: { quiet?: boolean } = {}
 ) {
   const sent = beforeWrite();
   const session = await readSession();
   if (session.userId === user.id) {
     writeWentThrough(sent);
   } else {
-    showAccountChange(user, null, sent.path);
+    if (quiet) waitAfterRefusal(sent.path);
+    else showAccountChange(user, null, sent.path);
     throw new AccountChangedError();
   }
   return {

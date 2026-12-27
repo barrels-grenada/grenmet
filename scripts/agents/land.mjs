@@ -4,7 +4,7 @@
 // state, risk label, check counts, the Security review line, inline review
 // comments on the head, owner-merge and agent-rules paths, one verdict line.
 //
-// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>]
+// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge [--no-wait]] [--json] [--head <sha>]
 //          [--repo owner/name]
 //
 // Read-only unless --merge is given (only --merge ever disarms auto-merge). The line after the verdict says what the
@@ -18,7 +18,8 @@
 // re-reads the PR and prints `MERGED <time>`. Where dev has a merge queue that
 // command enqueues the PR; land then waits (up to 9 min, under the
 // 10-minute foreground limit) for the queue to
-// merge it and prints `QUEUED ...` (exit 4) if it is still queued. It never merges a PR that
+// merge it and prints `QUEUED ...` (exit 4) if it is still queued; with --no-wait it
+// stops as soon as GitHub shows the PR in the queue. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
 //
@@ -233,6 +234,7 @@ export function parseArgs(argv) {
     if (arg === "--merge") options.merge = true;
     else if (arg === "--json") options.json = true;
     else if (arg === "--gate") options.gate = true;
+    else if (arg === "--no-wait") options.noWait = true;
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
     else if (arg === "--head") options.head = reviewedHead(argv[++index]);
     else if (number === undefined && PR_NUMBER.test(arg)) number = Number(arg);
@@ -977,7 +979,7 @@ function settleChecks(report, gh, wait) {
  * and head are read again immediately before the merge command; any change
  * since the report stops it.
  */
-export function merge(report, gh = defaultGh, wait = pause) {
+export function merge(report, gh = defaultGh, wait = pause, noWait = false) {
   const target = [String(report.number), "--repo", report.repo];
   const settled = settleChecks(report, gh, wait);
   if (settled !== null) return settled;
@@ -1020,7 +1022,7 @@ export function merge(report, gh = defaultGh, wait = pause) {
       exitCode: EXIT.MERGE_UNCONFIRMED,
       line: `MERGE FAILED: ${firstLine(result.stderr) || "gh pr merge exited non-zero"}`,
     };
-  return confirmMerged(report, gh, wait);
+  return confirmMerged(report, gh, wait, noWait);
 }
 
 /**
@@ -1112,7 +1114,12 @@ function trackQueue(state, gh, report, seen) {
     seen.missing = 0;
     seen.armed = 0;
     seen.unknown = 0;
-    return null;
+    return seen.noWait
+      ? {
+          exitCode: EXIT.WAIT,
+          line: "QUEUED: the PR is in the merge queue; the queue merges it when its checks pass",
+        }
+      : null;
   }
   if (++seen.missing > QUEUE_GRACE_POLLS)
     return {
@@ -1134,10 +1141,10 @@ function droppedLine(sawQueue) {
  * the PRs ahead of it, so wait (bounded) for MERGED, and report QUEUED when
  * the wait ends with the PR still queued.
  */
-function confirmMerged(report, gh, wait) {
+function confirmMerged(report, gh, wait, noWait) {
   const target = [String(report.number), "--repo", report.repo];
   const maxPolls = Math.ceil((QUEUE_WAIT_MINUTES * 60) / QUEUE_POLL_SECONDS);
-  const seen = { armed: 0, missing: 0, queued: false, unknown: 0 };
+  const seen = { armed: 0, missing: 0, noWait, queued: false, unknown: 0 };
   for (let poll = 0; poll <= maxPolls; poll++) {
     let after;
     try {
@@ -1181,7 +1188,7 @@ function confirmMerged(report, gh, wait) {
 }
 
 /** What --merge does: only a READY PR whose review gate passed is merged. */
-function mergeOutcome(report, gateResult, gh, wait) {
+function mergeOutcome(report, gateResult, gh, wait, noWait) {
   if (report.verdictKind !== "READY")
     return {
       exitCode: report.exitCode,
@@ -1192,7 +1199,7 @@ function mergeOutcome(report, gateResult, gh, wait) {
       exitCode: gateResult.exitCode,
       line: "REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed",
     };
-  return merge(report, gh, wait);
+  return merge(report, gh, wait, noWait);
 }
 
 /** MERGED or QUEUED for a PR that needs no merge command, else null. */
@@ -1311,7 +1318,7 @@ export function run(
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
   const outcome = options.merge
-    ? mergeOutcome(report, gateResult, gh, wait)
+    ? mergeOutcome(report, gateResult, gh, wait, options.noWait)
     : null;
   // Tidy the merged PR's local worktree; a failure here never changes the exit.
   let cleanupLine = null;
@@ -1373,7 +1380,7 @@ if (invokedDirectly()) {
   } catch (error) {
     console.error(`land: ${error instanceof Error ? error.message : error}`);
     console.error(
-      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>] [--repo owner/name]"
+      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge [--no-wait]] [--json] [--head <sha>] [--repo owner/name]"
     );
     process.exitCode = EXIT.USAGE;
   }

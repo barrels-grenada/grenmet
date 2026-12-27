@@ -1,0 +1,13 @@
+[Unit]
+Description=Queue reviewed and green Grenmet pull requests into dev
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/grenmet-factory/runner
+ExecStart=/usr/bin/bash -lc 'exec node scripts/agents/land-ready.mjs --apply'
+# 3: paused with ~/.config/grenmet-factory/land-hold
+SuccessExitStatus=3
+TimeoutStartSec=30min
+UMask=0077
+Restart=no

@@ -420,6 +420,13 @@ function latestPerReviewer(data, kind) {
   return [...latest.values()];
 }
 
+/** Reviewers whose latest fresh-context record for the head is clean. */
+export function cleanReviewers(data) {
+  return latestPerReviewer(data, "fresh")
+    .filter((record) => cleanVerdict(record.verdict, record.head))
+    .map((record) => record.reviewer);
+}
+
 function judge(name, records, missing) {
   if (records.length === 0) return result(name, "FAIL", missing);
   const blocking = records.filter(

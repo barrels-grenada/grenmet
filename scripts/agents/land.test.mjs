@@ -759,6 +759,16 @@ test("--merge reports QUEUED (exit 4) while the queue still holds the PR", () =>
   assert.match(text, QUEUED_STILL);
 });
 
+test("--no-wait stops as soon as the PR is in the queue", () => {
+  const queue = { forever: true, polls: 0 };
+  const waited = land(["7", "--merge"], { queue });
+  const short = land(["7", "--merge", "--no-wait"], { queue });
+  assert.equal(short.exitCode, EXIT.WAIT);
+  assert.match(short.text, QUEUED_IN);
+  assert.equal(short.merges.length, 1);
+  assert.ok(short.waits.length < waited.waits.length);
+});
+
 test("--merge reports a PR the queue dropped as not merged", () => {
   const { exitCode, text } = land(["7", "--merge"], {
     queue: { dropped: true, polls: 99 },

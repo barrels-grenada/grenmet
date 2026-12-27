@@ -199,6 +199,15 @@ check run a body edit (such as `attest.mjs`) re-triggers, and re-reads GitHub's
 live required checks; a raw `gh pr merge` has no such wait. The hook allows
 `--disable-auto` only on a PR into dev.
 
+**Finished PRs that nobody lands.** `node scripts/agents/land-ready.mjs` lists the
+open PRs into `dev` and says for each what it waits for; with `--apply` it queues
+the ready ones through `land.mjs`. It is narrower than a person: only low and
+standard risk, no agent-rules path, clean records of both reviewers for the head.
+The timer in `scripts/agents/systemd/grenmet-land-ready.*` runs it every five
+minutes on MARCUS100 once the owner agrees and the lead installs it (as in
+[review-worker.md](review-worker.md), Local scheduling); until then it runs by hand.
+Pause it by writing the reason into `~/.config/grenmet-factory/land-hold`.
+
 **Landing checklist** (lessons from the Sprint 2 framework review):
 
 - Every PR gets a `security-reviewer` pass, not only `risk:high`: see step 2

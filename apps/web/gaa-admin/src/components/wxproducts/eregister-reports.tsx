@@ -36,15 +36,12 @@ const KINDS: readonly ReportKind[] = ["SYNOP", "METAR", "SPECI"];
 /** Only "ready" rows are real records; every other state shows a status line. */
 export type LiveState = "loading" | "ready" | "unavailable" | "forbidden";
 
-function ReportPanel({
-  kind,
-  rows,
-  state,
-}: {
-  kind: ReportKind;
+export interface ReportList {
   rows: readonly ReportRow[];
   state: LiveState;
-}) {
+}
+
+function ReportPanel({ kind, rows, state }: ReportList & { kind: ReportKind }) {
   const [showAll, setShowAll] = useState(false);
   const latest = rows[0];
 
@@ -148,10 +145,8 @@ function ReportPanel({
 
 export function LatestReports({
   reports,
-  state,
 }: {
-  reports: Record<ReportKind, readonly ReportRow[]>;
-  state: LiveState;
+  reports: Record<ReportKind, ReportList>;
 }) {
   return (
     <SectionCard title="Latest Reports">
@@ -165,7 +160,7 @@ export function LatestReports({
         </TabsList>
         {KINDS.map((kind) => (
           <TabsContent key={kind} value={kind}>
-            <ReportPanel kind={kind} rows={reports[kind]} state={state} />
+            <ReportPanel kind={kind} {...reports[kind]} />
           </TabsContent>
         ))}
       </Tabs>

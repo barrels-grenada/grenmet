@@ -69,7 +69,7 @@ const DIALOG_COPY: Record<
 > = {
   accept: {
     confirm: "Accept observation",
-    text: "Accepting sends the observation to WIS2 and email now; nobody else has to approve it first. Add a note if useful.",
+    text: "Accepting records the observation as approved. WIS2 and email require station sending to be on. Add a note if useful.",
     title: "Accept this observation?",
   },
   reject: {

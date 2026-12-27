@@ -279,10 +279,12 @@ async def test_a_request_the_business_has_not_accepted_owes_nothing_yet(
 ) -> None:
     user_id, b = await _account_with_business(db_async)
     await _row(db_async, b, "link_account", LINK_AT)
-    for reference, status, after_acceptance in (
-        ("REF-WAITING", "pending", True),
-        ("REF-ACCEPTED", "pending_payment", True),
-        ("REF-DIRECT", "pending", False),
+    for reference, status, after_acceptance, accepted_at in (
+        ("REF-WAITING", "pending", True, None),
+        ("REF-ACCEPTED", "pending_payment", True, AFTER),
+        ("REF-DIRECT", "pending", False, None),
+        ("REF-DECLINED", "cancelled", True, None),
+        ("REF-CANCELLED", "cancelled", True, AFTER),
     ):
         b.count += 1
         starts = AFTER + timedelta(days=30 + b.count)
@@ -300,6 +302,10 @@ async def test_a_request_the_business_has_not_accepted_owes_nothing_yet(
                 reference=reference,
                 status=status,
                 pay_after_acceptance=after_acceptance,
+                accepted_at=accepted_at,
+                cancelled_at=AFTER + timedelta(minutes=15)
+                if status == "cancelled"
+                else None,
                 price_minor=10000,
                 deposit_minor=2500,
                 created_at=AFTER,
@@ -311,7 +317,10 @@ async def test_a_request_the_business_has_not_accepted_owes_nothing_yet(
     waiting = by_reference["REF-WAITING"]
     assert waiting["deposit_due_online"] is None
     assert waiting["deposit_due_once_accepted"] == "25.00 XCD"
-    for reference in ("REF-ACCEPTED", "REF-DIRECT"):
+    declined = by_reference["REF-DECLINED"]
+    assert declined["deposit_due_online"] is None
+    assert declined["deposit_due_once_accepted"] is None
+    for reference in ("REF-ACCEPTED", "REF-DIRECT", "REF-CANCELLED"):
         row = by_reference[reference]
         assert row["deposit_due_online"] == "25.00 XCD"
         assert row["deposit_due_once_accepted"] is None

@@ -118,6 +118,15 @@ def test_tac_assembles_the_keyed_groups_in_section_order() -> None:
     )
 
 
+def test_tac_places_regional_rain_in_section_three() -> None:
+    book = workbook(time_utc="09", precip_indicator="2", precip_period="7")
+
+    assert encode.synop_tac(book) == (
+        "AAXX 30094 78958 21468 10715 10280 20213 30153 40163 52012 70600 "
+        "81100 333 10310 20240 59015 60047 70123 81810 91025="
+    )
+
+
 def test_tac_nil_report_is_identification_only() -> None:
     assert encode.synop_tac(SynopWorkbook.model_validate(NIL_ROW)) == (
         "AAXX 30124 78958 NIL="

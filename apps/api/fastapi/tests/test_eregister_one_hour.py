@@ -14,7 +14,7 @@ overcast, 080 deg   N 8, dd 08, ff 12     80812        08012G26KT      E, 12 kt,
 air 25.4            0 254                 10254        25/             25.4
 wet bulb 23.4       0 234                 not sent     not shown       not shown
 dew point 22.6      worked out            20226        /23             22.6
-humidity 84 %       worked out            not sent     not shown       85 % (note 1)
+humidity 84 %       worked out            not sent     not shown       84 % (note 1)
 barometer 1014.6    1014.6                30146        not shown       not shown
 sea level 1015.6    worked out (+1.0)     40156        not shown       1015.6
 QNH 1015.7          worked out (+0.1)     not sent     Q1015 (down)    not shown
@@ -44,14 +44,15 @@ BUFR                298.55 K    299.55 K
                     295.75 K    295.35 K
                     84 %        78 %
 public page         25.4, 22.6  26.4, 22.2
-                    85 %        78 %            only once the correction is approved
+                    84 %        78 %            only once the correction is approved
 
 Dew point, by hand: e = ew(23.4) - 0.00066 * (1 + 0.00115 * 23.4) * 1014.6 * (air - 23.4),
 with ew(23.4) = 28.72 hPa. Air 25.4 gives e = 27.35 hPa, dew point 22.59; air 26.4 gives
 e = 26.66 hPa, dew point 22.17. Humidity = e / ew(air): 27.35 / 32.38 and 26.66 / 34.35.
 
-Note 1: the public page works the humidity out again, from the rounded dew point
-(22.6, not 22.59) and slightly different constants: 84.5 instead of 84.46.
+Note 1: the public page keeps the stored humidity. Recalculating from the rounded dew point
+(22.6, not 22.59) would give 85 %. Older workbooks without a valid humidity keep the
+dew-point-group fallback.
 Note 2: the register leaves the weather out of the METAR it proposes; the observer adds
 -SHRA by hand.
 Note 3: with sending off, approving queues nothing at all, and switching sending on later
@@ -157,7 +158,7 @@ PUBLIC = {
     "status": "accepted",
     "temperature_c": 25.4,
     "dew_point_c": 22.6,
-    "relative_humidity": 85,
+    "relative_humidity": 84,
     "wind_calm": False,
     "wind_direction_deg": 80,
     "wind_direction": "E",
@@ -374,16 +375,7 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
     assert (await db_async.scalars(select(ERegisterSend))).all() == []
 
 
-# What the hour should give and does not give yet, each with the expected result. They are
-# strict: the repair of one makes its test pass, which fails the run until its mark goes.
-
-
 @pytest.mark.usefixtures("incoming", "recipients")
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="the public page works the humidity out again from the rounded dew point",
-)
 async def test_the_public_humidity_is_the_one_of_the_register(
     send_client: tuple[httpx.AsyncClient, User],
 ) -> None:
@@ -394,6 +386,8 @@ async def test_the_public_humidity_is_the_one_of_the_register(
     assert seen.relative_humidity == 84
 
 
+# The proposed METAR still omits the observed weather. Repairing it turns this strict
+# expected failure into a pass, which fails the run until the mark goes.
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,

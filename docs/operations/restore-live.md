@@ -221,12 +221,19 @@ command of step 4. That command knows the time of the stop, which the statements
 - **eRegister hours for WIS2** (`eregister_send`): ask the observer on duty whether one of these hours was
   corrected after the backup. If not, leave them: the same file goes out once more. If so, or if
   nobody knows, hold them back. The observer sends them again in step 8.
-  During the [parallel run](eregister-78958-parallel-run-runbook.md) nothing may go out: hold them all back, with
-  the statement below without its last condition (from `AND (next_retry_at`).
+  During the [parallel run](eregister-78958-parallel-run-runbook.md) nothing may go out: hold them all back with
+  the second statement, not the first.
 
   ```sql
   UPDATE public.eregister_send SET status = 'failed', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
     WHERE target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= :'stop_time');
+  ```
+
+  Only during the parallel run:
+
+  ```sql
+  UPDATE public.eregister_send SET status = 'failed', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
+    WHERE target = 'wis2' AND status = 'queued';
   ```
 
 - **Social posts** (`content_distribution_delivery`, and the topics `social.post.…`): look at our

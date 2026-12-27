@@ -68,8 +68,10 @@ test("an observer saves and approves an hour on a phone", {
     const observerId = await accountId(phone, REGISTER_OBSERVER.account.email);
     const page = await phone.newPage();
     await page.goto(HOURLY);
+    const start = page.getByRole("button", { name: "New observation" });
+    await expect(start).toBeVisible();
     await expectNoSidewaysScroll(page);
-    await page.getByRole("button", { name: "New observation" }).tap();
+    await start.tap();
 
     for (const [label, value] of SYNOP_ENTRIES) {
       const box = page.getByLabel(label, { exact: true });

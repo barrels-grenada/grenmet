@@ -22,6 +22,7 @@ import asyncio
 import os
 import stat
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -41,6 +42,8 @@ DROP_NAME = "barrels-e2e-wis2-incoming"
 REGISTER_DATABASE = "barrels_e2e_eregister"
 APP_DATABASE = "grenmet_e2e"
 CI_APP_DATABASE = "app"  # the browser-journeys workflow's own Postgres service
+# Shared with the eRegister Playwright fixtures for the throwaway local database.
+FIXTURE_PASSWORD = "e2e-eregister-pass-123"
 
 
 def check_throwaway(
@@ -128,6 +131,47 @@ def create_database() -> None:
     print(f"eRegister database {name} ready")
 
 
+def seed_accounts() -> None:
+    _refuse_unless_local()
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from src.auth.models import Role, User
+    from src.auth.schemas import UserCreate
+    from src.auth.service import create_user_sync
+    from src.database import engine
+
+    with Session(engine) as session:
+        for name, roles in (
+            ("observer", ("eregister-observer",)),
+            ("reviewer", ("eregister-qc", "gms-lead")),
+        ):
+            email = f"e2e.eregister.{name}@example.com"
+            user = session.scalar(select(User).where(User.email == email))
+            if user is None:
+                user = create_user_sync(
+                    session=session,
+                    user_create=UserCreate(
+                        email=email,
+                        username=f"e2e-eregister-{name}",
+                        first_name="Register",
+                        last_name=name.title(),
+                        password=FIXTURE_PASSWORD,
+                        is_superuser=False,
+                    ),
+                )
+            if user.is_superuser:
+                raise SystemExit("Expected a non-superuser eRegister fixture account")
+            user.email_verified_at = user.email_verified_at or datetime.now(UTC)
+            user.password_setup_pending = False
+            user.registration_pending = False
+            user.roles = [
+                session.scalars(select(Role).where(Role.name == role)).one()
+                for role in roles
+            ]
+        session.commit()
+
+
 def reset() -> None:
     _refuse_unless_local()
     url = make_url(eregister_settings.DATABASE_URL or "")
@@ -170,12 +214,14 @@ def main() -> None:
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "create-database":
         create_database()
+    elif command == "seed-accounts":
+        seed_accounts()
     elif command == "reset":
         reset()
     elif command == "drain":
         asyncio.run(drain())
     else:
-        raise SystemExit("usage: e2e_wis2.py create-database|reset|drain")
+        raise SystemExit("usage: e2e_wis2.py create-database|seed-accounts|reset|drain")
 
 
 if __name__ == "__main__":

@@ -288,21 +288,27 @@ def new_hours(
 ) -> dict[datetime, dict[str, str]]:
     """eRegister's accepted SYNOP rows (the export) by UTC hour.
 
-    A row of another station raises ``ValueError``. An hour with two rows keeps the
-    first and is appended to ``duplicates``. A row that is not accepted does not count.
+    The export must name the station, kind and state for every row. A missing
+    field or a row of another station raises ``ValueError``. An hour with two rows
+    keeps the first and is appended to ``duplicates``. Only accepted SYNOP rows count.
     An accepted row that is not on the hour is no hour's record either; its time is
     appended to ``off_hour`` so that it is still listed.
     """
     hours: dict[datetime, dict[str, str]] = {}
-    for row in rows:
-        if _clean(row.get("station_id", station)) != station:
+    for number, row in enumerate(rows, start=1):
+        missing = [
+            field
+            for field in ("station_id", "kind", "state")
+            if not _clean(row.get(field))
+        ]
+        if missing:
+            raise ValueError(f"Export row {number} is missing {', '.join(missing)}.")
+        if _clean(row["station_id"]) != station:
             raise ValueError(
-                f"The export holds station {row.get('station_id')!r}; "
+                f"The export holds station {row['station_id']!r}; "
                 f"export station_id={station} only."
             )
-        if row.get("kind", "SYNOP") != "SYNOP":
-            continue
-        if row.get("state", "accepted") != "accepted":
+        if row["kind"] != "SYNOP" or row["state"] != "accepted":
             continue
         moment = _moment(row.get("observed_at"))
         if moment != _floor(moment):

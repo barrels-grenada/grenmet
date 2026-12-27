@@ -900,8 +900,24 @@ def test_rainfall_review(fields: dict[str, str], code: str) -> None:
 @pytest.mark.parametrize("field", ["air_temp", "s3_max_temp", "s3_min_temp"])
 def test_a_temperature_with_a_digit_too_many_is_refused(field: str) -> None:
     """What the form stores for "0284" typed behind the printed sign."""
-    issues, _ = check(**{field: "00284"})
-    assert f"error:{field}" in issues
+    for stored in ("00284", "028 4"):
+        issues, _ = check(**{field: stored})
+        assert f"error:{field}" in issues, stored
+
+
+@pytest.mark.parametrize("field", ["air_temp", "s3_max_temp", "s3_min_temp"])
+def test_the_register_takes_what_the_form_stores_for_a_temperature(field: str) -> None:
+    """The same values as in ``eregister-workbook.test.tsx``."""
+    for stored in ("", "/", "///", "////", "284", "0284", "1050", "000", "500", "1099"):
+        issues, _ = check(**{field: stored})
+        assert issues.get(f"error:{field}") not in (
+            "invalid_format",
+            "invalid_sign",
+            "out_of_range",
+        ), stored
+    for stored in ("0////", "1////", "28/ /", "1 05", "1 ", "028 4", "501", "1101"):
+        issues, _ = check(**{field: stored})
+        assert f"error:{field}" in issues, stored
 
 
 def test_trace_can_have_timing() -> None:

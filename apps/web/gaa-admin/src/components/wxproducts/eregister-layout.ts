@@ -351,15 +351,19 @@ export function columnKeys(column: FieldColumn): readonly string[] {
 const LINE_BREAK = /[\r\n]/gu;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
+/** Slashes alone, of any length: the reading was not made. It has no sign. */
+export const NOT_OBSERVED = /^\/+$/u;
 
 /**
  * A sign and its digits as one stored value. Until the digits are complete a gap
  * keeps them apart: sign 1 with "05" is "1 05", never "105", which is a
  * temperature without a sign. The register refuses a value with a gap. A digit too
  * many stays visible and is refused as well: without a sign the gap goes before it
- * ("028 4"), or the first digit would be read as a sign that nobody entered.
+ * ("028 4"), or the first digit would be read as a sign that nobody entered. A
+ * reading that was not made ("////") has no sign and no gap: the register takes it.
  */
 function joinSigned(sign: string, digits: string): string {
+  if (!sign && NOT_OBSERVED.test(digits)) return digits;
   if (!sign && digits.length > SIGNED_DIGITS) {
     return `${digits.slice(0, SIGNED_DIGITS)}${SIGN_GAP}${digits.slice(SIGNED_DIGITS)}`;
   }
@@ -369,6 +373,7 @@ function joinSigned(sign: string, digits: string): string {
 
 /** Split a stored value ("0254", or "0 25" while it is keyed) into sign and digits. */
 export function splitSigned(stored: string): { digits: string; lead: string } {
+  if (NOT_OBSERVED.test(stored)) return { digits: stored, lead: "" };
   if (stored.charAt(SIGNED_DIGITS) === SIGN_GAP) {
     return { digits: stored.replace(SIGN_GAP, ""), lead: "" };
   }
@@ -447,11 +452,12 @@ export function cellUpdates(
     // paper, both work, one character at a time too.
     return [[column.key, joinSigned(keyed.slice(-1), digits)]];
   }
-  // A printed plus cannot be cleared by hand, so it goes with its last digit. A minus
-  // stays in its own box, or the next digits would be above zero without a word.
-  if (!keyed && printedSign(column) && lead !== MINUS)
-    return [[column.key, ""]];
-  return [[column.key, joinSigned(lead, keyed)]];
+  // A printed plus cannot be cleared by hand, so it goes with its last digit, and with
+  // a reading that was not made. A minus stays in its own box, or the next digits would
+  // be above zero without a word.
+  const unread = !keyed || NOT_OBSERVED.test(keyed);
+  const kept = unread && printedSign(column) && lead !== MINUS ? "" : lead;
+  return [[column.key, joinSigned(kept, keyed)]];
 }
 
 /**

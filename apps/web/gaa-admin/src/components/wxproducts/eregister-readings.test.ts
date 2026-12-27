@@ -150,6 +150,13 @@ it("distinguishes unavailable precipitation from zero", () => {
     read("precip_amount", { air_temp: "0280", precip_indicator: "4" })
   ).toBe("Unavailable");
   expect(
+    read("precip_amount", {
+      air_temp: "0280",
+      precip_amount: "///",
+      precip_indicator: "4",
+    })
+  ).toBe("Unavailable");
+  expect(
     read("precip_amount", { air_temp: "0280", precip_indicator: "3" })
   ).toBe("Nil");
 });

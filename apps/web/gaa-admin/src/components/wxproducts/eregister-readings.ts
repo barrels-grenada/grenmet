@@ -12,6 +12,7 @@ import {
   qnh,
   saturationVapourPressure,
 } from "./eregister-derived";
+import { NOT_OBSERVED } from "./eregister-layout";
 
 type Values = Record<string, string>;
 /** What the readings may need besides the keyed values: the station settings. */
@@ -212,7 +213,8 @@ function hasObservation(values: Values): boolean {
 // Column 23: the word "Nil" where nothing is reported (owner decision,
 // 2026-10-23), once the row holds an observation.
 function rainfall(values: Values): string | null {
-  if (values.precip_indicator === "4" && !values.precip_amount?.trim())
+  const amount = values.precip_amount?.trim() ?? "";
+  if (values.precip_indicator === "4" && (!amount || NOT_OBSERVED.test(amount)))
     return "Unavailable";
   const n = digits(values.precip_amount, 3);
   if (n === "") return hasObservation(values) ? "Nil" : "";

@@ -29,6 +29,8 @@ function workbook(
     onSaveStationSettings?: ComponentProps<
       typeof ERegisterWorkbook
     >["onSaveStationSettings"];
+    earlierHour?: string;
+    onStartEmpty?: () => void;
     onSubmit?: () => void;
     onValidationIssuesChange?: ComponentProps<
       typeof ERegisterWorkbook
@@ -41,12 +43,14 @@ function workbook(
 ) {
   return (
     <ERegisterWorkbook
+      earlierHour={extra.earlierHour}
       expectedMetar={extra.expectedMetar}
       issues={issues.map((issue) => ({ code: "test", ...issue }))}
       metarPreview="TGPY"
       observedAt="2026-07-07T23:00"
       onBack={vi.fn()}
       onSaveStationSettings={extra.onSaveStationSettings}
+      onStartEmpty={extra.onStartEmpty}
       onSubmit={extra.onSubmit ?? vi.fn()}
       onValidate={vi.fn()}
       onValidationIssuesChange={extra.onValidationIssuesChange ?? vi.fn()}
@@ -592,6 +596,7 @@ const NEW_HOUR = "";
 const PLUS_DRAFT = "0284";
 const PLAIN_DRAFT = "284";
 const MINUS_DRAFT = "1050";
+const NOT_MADE = "////";
 
 it.each<[string, string[], string, string]>([
   // A new hour: no sign is ever stored that nobody entered.
@@ -606,6 +611,24 @@ it.each<[string, string[], string, string]>([
   [NEW_HOUR, ["paste 0284"], "0284", "028 4"],
   [NEW_HOUR, ["paste 0284", "backspace"], "028", "028"],
   [NEW_HOUR, ["paste 02841"], "", ""],
+  // A reading that was not made is stored as it was put in, and has no sign.
+  [NEW_HOUR, ["/"], "/", "/"],
+  [NEW_HOUR, ["///"], "///", "///"],
+  [NEW_HOUR, ["////"], "////", "////"],
+  [NEW_HOUR, ["paste ////"], "////", "////"],
+  [NEW_HOUR, ["////", "over 284"], "284", "284"],
+  [NOT_MADE, ["backspace"], "///", "///"],
+  [NOT_MADE, ["clear"], "", ""],
+  [PLUS_DRAFT, ["over ////"], "////", "////"],
+  [PLUS_DRAFT, ["paste ///"], "///", "///"],
+  [PLAIN_DRAFT, ["over ////"], "////", "////"],
+  // Slashes with a minus or a digit are refused.
+  [MINUS_DRAFT, ["over ////"], "////", "1////"],
+  [NEW_HOUR, ["28//"], "28//", "28/ /"],
+  // The ends of what the register takes, and zero.
+  [NEW_HOUR, ["500"], "500", "500"],
+  [NEW_HOUR, ["000"], "000", "000"],
+  ["1100", ["over 099"], "099", "1099"],
   // A draft above zero, with its sign and without it.
   [PLUS_DRAFT, ["5"], "2845", "02845"],
   [PLUS_DRAFT, ["5", "backspace"], "284", "0284"],
@@ -649,6 +672,8 @@ it.each<[string, string[], string, string]>([
 it.each<[string, string[], string, string]>([
   ["", ["0123"], "0123", "012 3"],
   ["", ["0123", "backspace"], "012", "012"],
+  ["", ["////"], "////", "////"],
+  ["8012", ["clear", "////"], "////", "8////"],
   ["8012", ["3", "backspace"], "012", "8012"],
   ["8012", ["clear", "015"], "015", "8015"],
 ])(
@@ -678,6 +703,31 @@ it("lets somebody take a minus away, and bring it back", () => {
   step(input("Air Temperature (TTT)") as HTMLInputElement, "clear");
   fireEvent.change(sign, { target: { value: "" } });
   expect(held.values.air_temp).toBe("");
+});
+
+it("closes the box of a minus when an empty hour is started", () => {
+  function Entry() {
+    const [values, setValues] = useState<Record<string, string>>({
+      air_temp: MINUS_DRAFT,
+    });
+    return workbook([], {
+      earlierHour: "2026-07-07T22:00",
+      onStartEmpty: () => setValues({}),
+      onValueChange: (key, value) =>
+        setValues((current) => ({ ...current, [key]: value })),
+      values,
+    });
+  }
+  render(<Entry />);
+  const [sign] = screen.getAllByLabelText("Ind. & Sign (1Sn)");
+  fireEvent.change(sign as HTMLInputElement, { target: { value: "" } });
+  expect(sign).not.toHaveAttribute("readonly");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start 23:00 UTC empty" })
+  );
+  for (const box of screen.getAllByLabelText(SIGN_BOX)) {
+    expect(box).toHaveAttribute("readonly");
+  }
 });
 
 it("keeps the printed sign of a new hour and of the dew point fixed", () => {

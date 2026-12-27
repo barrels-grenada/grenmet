@@ -618,7 +618,10 @@ export function ERegisterWorkbook({
                 </p>
                 <Button
                   disabled={!onStartEmpty}
-                  onClick={onStartEmpty}
+                  onClick={() => {
+                    setOpenSigns([]);
+                    onStartEmpty?.();
+                  }}
                   size="sm"
                   type="button"
                   variant="outline"

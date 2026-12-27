@@ -32,7 +32,7 @@ area you change before editing it, and update it in the same PR.
 - **Lock order (#3357, #3364):** lock the account row first, then credential rows, then session rows; never a session before its account.
 - **Sign-in audit:** Google finish writes `google_sign_in`, handoff redeem `handoff_sign_in` (no secrets); a refusal for a known account writes `sign_in_failed`. A console grant is capped at the person's scheduled end date and audited `CAP_TO_END_DATE` (#3628).
 - **Sign-in links (#3976):** a `code-link` challenge is spent with its code; a `browser_nonce` link finishes only in that browser (403 `other_device`); the newsletter confirmation never creates a session, account or Terms. Phone apps' `/auth/apps/{app}/email-code/*` answer 410 when `PUBLIC_CLIENT_EMAIL_CODE_ENABLED` is false.
-- Lock and unlock of staff apps (`session_lock.py`, ADR-0086 of 27 Dec 2026): an idle session of a staff app is kept and refused with `session_locked`. Only `unlock` may revive an idle session, and an unlock never stamps a step-up. One sign-in is every session with the same `signed_in_at` (`sessions._same_sign_in`): never write that column on a refresh or handoff.
+- Staff-app lock, unlock and "one sign-in": docstring of `session_lock.py`.
 - Activation uses hashed, expiring, one-use challenges; audit events carry no secrets (`docs/operations/staff-onboarding.md`). Step-up and passkeys as two-step (`second_factor.py`, `passkeys/two_step.py`; never for superusers): `docs/security.md`. First password: `password_add.py` docstring.
 
 ## Read before you change

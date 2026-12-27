@@ -95,18 +95,18 @@ function MayStillBeSignedIn({
 function NothingLeft({ requested }: { requested: string | null }) {
   const known = findRequestedApp(requested);
   const knownHref = known ? getAppHrefs()[known] : undefined;
-  const label = appName(requested);
+  const left = appName(requested);
   return (
     <AuthShell>
       <AuthHeading
-        title={known ? `You signed out of ${label}` : "You're signed out"}
+        title={known ? `You signed out of ${left}` : "You're signed out"}
       >
         Your Barrels account is not signed in on this browser. Other devices or
         apps may still be signed in. To end every session, sign in again and
         choose Sign out of all apps.
       </AuthHeading>
       <a className={BUTTON} href={knownHref ?? SIGN_IN_HREF}>
-        {knownHref ? `Sign in to ${label}` : "Sign in"}
+        {knownHref ? `Sign in to ${left}` : "Sign in"}
       </a>
     </AuthShell>
   );

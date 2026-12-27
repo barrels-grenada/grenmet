@@ -9,7 +9,11 @@ only a full sign-in.
 
 A wrong password counts on the sign-in lockout and a wrong passkey on the factor
 lockout, both checked first, as in ``confirm_identity``. An unlock is not a step-up: it
-stamps nothing, so a sensitive action still asks for its own proof.
+stamps nothing, so a sensitive action still asks for its own proof. Nothing else may
+revive an idle session.
+
+One sign-in is every session with the same ``signed_in_at`` (``sessions._same_sign_in``):
+a refresh or a handoff carries that column and never writes a new time to it.
 
 The passkey ceremony runs on the app's own page, because leaving the page would lose
 what was typed. Only here is an origin other than the auth site accepted: the one of the

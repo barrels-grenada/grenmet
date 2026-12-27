@@ -29,6 +29,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { pageAccountReason } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 
 interface HolidayForm {
@@ -121,7 +122,10 @@ export function HolidaysManager({
       await refresh();
     } catch (error) {
       reportError(error, "hr-holiday-save");
-      toast.error("Could not save the holiday. Check the date is not in use.");
+      toast.error(
+        pageAccountReason(error) ??
+          "Could not save the holiday. Check the date is not in use."
+      );
     }
   }
 
@@ -132,7 +136,7 @@ export function HolidaysManager({
       await refresh();
     } catch (error) {
       reportError(error, "hr-holiday-remove");
-      toast.error("Could not remove the holiday");
+      toast.error(pageAccountReason(error) ?? "Could not remove the holiday");
     }
   }
 
@@ -147,7 +151,9 @@ export function HolidaysManager({
       await refresh();
     } catch (error) {
       reportError(error, "hr-holiday-provisional");
-      toast.error("Could not load provisional holidays");
+      toast.error(
+        pageAccountReason(error) ?? "Could not load provisional holidays"
+      );
     }
   }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ownPage } from "@/components/account-changed/own-page";
 import { PageHeader } from "@/components/layout/page-header";
 import { PasskeyStepUpReturn } from "@/components/passkey-step-up-return";
 import { AlertsPanel } from "./_components/alerts-panel";
@@ -20,8 +21,8 @@ export const metadata: Metadata = {
   description: "Grenada Meteorological Service — operations dashboard",
 };
 
-export default function Page() {
-  return (
+export default async function Page() {
+  return ownPage(
     <div className="@container/main flex flex-col gap-4 md:gap-6">
       <PasskeyStepUpReturn />
       <PageHeader

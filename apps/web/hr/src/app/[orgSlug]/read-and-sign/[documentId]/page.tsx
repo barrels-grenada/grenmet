@@ -76,7 +76,7 @@ export default async function DocumentPage({
 
   if (!load.ok) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         <MyScreenHeader
           count={organisations.length}
           organisationName={organisation.name}
@@ -103,7 +103,7 @@ export default async function DocumentPage({
   // The new one can be for people whose answers this person may not see.
   const seesReaders = typeof document.needed === "number";
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

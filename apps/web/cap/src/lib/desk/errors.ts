@@ -176,7 +176,10 @@ export function describeDeskError(error: unknown): DeskError {
       items: [],
       kind: "session",
       status,
-      title: "Your desk session has ended. Sign in again, then retry.",
+      title:
+        readCode(error) === "session_locked"
+          ? "The desk was locked, so this was not done. Unlock it, then retry."
+          : "Your desk session has ended. Sign in again, then retry.",
     };
   }
   if (status === 403 && readCode(error) === SELF_APPROVAL_REFUSED) {

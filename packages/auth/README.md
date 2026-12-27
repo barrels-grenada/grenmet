@@ -306,6 +306,10 @@ export function GET(request: NextRequest) {
 }
 ```
 
+`keepAppSession` can come before it: a link that names its person (`?account=`) goes
+straight on when the app is already open for them, and gets null, so a sign-in, in
+every other case.
+
 `startAppSignIn` stores a random state and the local return path in a
 short-lived `<sessionCookieName>_sso` cookie and redirects to
 `<authAppUrl>/continue`. `completeAppSignIn` checks the state, redeems the

@@ -501,7 +501,7 @@ async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None
     if can_unlock(db_session):
         opened = true()
     elif not is_registered(db_session.app_name):
-        opened = AuthSession.app_name.in_(_staff_app_keys())
+        opened = or_(_account_session(), AuthSession.app_name.in_(_staff_app_keys()))
     else:
         await session.commit()
         return

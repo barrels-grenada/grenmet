@@ -1,6 +1,7 @@
 import {
   capCreateEscalationMutationKey,
   eregisterValidateSynopObservationMutationKey,
+  notificationsGetNotificationPreferencesQueryKey,
 } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { getRequestOrigin } from "@barrelsgd/auth/server";
@@ -28,8 +29,17 @@ export function isWriteMethod(method: string): boolean {
 /** Where a forecaster asks for a warning from an alert. */
 const [{ url: ESCALATIONS_PATH }] = capCreateEscalationMutationKey();
 
-/** API paths whose writes put the account's name on a record. */
-const NAMED_WRITE_PATHS = ["/api/v1/eregister/", ESCALATIONS_PATH] as const;
+/** The switches of the person's own notifications. */
+const [{ url: OWN_NOTIFICATIONS_PATH }] =
+  notificationsGetNotificationPreferencesQueryKey();
+
+/** API paths whose writes put the account's name on a record, or change its own settings. */
+const NAMED_WRITE_PATHS = [
+  "/api/v1/eregister/",
+  "/api/v1/hr/",
+  ESCALATIONS_PATH,
+  OWN_NOTIFICATIONS_PATH,
+] as const;
 
 /** What a page that does not name its account is told to do. */
 export const PAGE_OUT_OF_DATE =
@@ -38,6 +48,17 @@ export const PAGE_OUT_OF_DATE =
 /** Where a register page asks for the checks, before every save and approval. */
 const [{ url: REGISTER_CHECK_PATH }] =
   eregisterValidateSynopObservationMutationKey();
+
+/**
+ * Reads that fill a form or show a person's own record: HR, with the profile, the
+ * address and the timesheet, the history of a record, which shows each reader what their
+ * role allows, and the notification switches. All others go on, such as the bell, the
+ * register and the question who is signed in.
+ */
+const isOwnRead = (pathname: string) =>
+  pathname.startsWith("/api/v1/hr/") ||
+  pathname.startsWith("/api/v1/audit/") ||
+  pathname === OWN_NOTIFICATIONS_PATH;
 
 /** Whether `OLD_REGISTER_PAGE` answers this request, in place of a refusal. */
 export function isOldRegisterCheck(
@@ -54,37 +75,39 @@ export function isOldRegisterCheck(
 /** What tells a page of `account` that somebody else is signed in, or null. */
 export function otherAccount(
   account: string,
-  signedIn: SessionUserPublic
+  signedIn: SessionUserPublic,
+  isWrite = true
 ): AccountChangedBody | null {
   if (account === signedIn.id) return null;
   const name = signedIn.full_name || signedIn.email;
   return {
     code: ACCOUNT_CHANGED,
-    detail: `Not done: ${name} is signed in now, and somebody else opened this page.`,
+    detail: isWrite
+      ? `Not done: ${name} is signed in now, and somebody else opened this page.`
+      : `Not loaded: ${name} is signed in now, and somebody else opened this page. Reload the page to go on as ${name}.`,
     signed_in: { email: signedIn.email, name },
   };
 }
 
 /**
- * The refusal of a write from a page that was opened for another account, or null
- * when the write may go on. `pathname` is the validated upstream path. A write that
- * does not name its account is refused too: the page is older than this check.
+ * The refusal of a call from a page that was opened for another account, or null
+ * when it may go on. `pathname` is the validated upstream path. Under
+ * `NAMED_WRITE_PATHS` a write must name its account: a page that does not is older
+ * than this check. Of the reads, `isOwnRead` says which are compared, when they
+ * name an account.
  */
 export function pageAccountRefusal(
   request: { headers: Headers; method: string },
   pathname: string,
   signedIn: SessionUserPublic
 ): AccountChangedBody | { detail: string } | null {
-  if (
-    !(
-      isWriteMethod(request.method) &&
-      NAMED_WRITE_PATHS.some((prefix) => pathname.startsWith(prefix))
-    )
-  ) {
-    return null;
-  }
   const account = request.headers.get(PAGE_ACCOUNT_HEADER);
-  return account
-    ? otherAccount(account, signedIn)
-    : { detail: PAGE_OUT_OF_DATE };
+  const isWrite = isWriteMethod(request.method);
+  if (!(isWrite || (account && isOwnRead(pathname)))) return null;
+  if (!account) {
+    return NAMED_WRITE_PATHS.some((prefix) => pathname.startsWith(prefix))
+      ? { detail: PAGE_OUT_OF_DATE }
+      : null;
+  }
+  return otherAccount(account, signedIn, isWrite);
 }

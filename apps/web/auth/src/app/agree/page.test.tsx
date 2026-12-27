@@ -22,7 +22,13 @@ vi.mock("@/lib/signed-in-person", () => ({
   whoIsSigningInPath: (returnTo: string) => `/?ask=1&returnTo=${returnTo}`,
 }));
 const accountPageUrl = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/account-links", () => ({ accountPageUrl }));
+vi.mock("@/lib/account-links", () => ({
+  accountPageUrl,
+  accountPageUrlFor: (account: string | null, path: string) => {
+    const url = accountPageUrl(path);
+    return url && `${url}?for=${account}`;
+  },
+}));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("./actions", () => ({ agreeAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
@@ -59,7 +65,10 @@ describe("/agree", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "delete your account" })
-    ).toHaveAttribute("href", "https://account.barrels.gd/delete-account");
+    ).toHaveAttribute(
+      "href",
+      "https://account.barrels.gd/delete-account?for=ann"
+    );
     expect(
       screen.getByRole("button", { name: "Sign out instead" })
     ).toBeInTheDocument();
@@ -110,9 +119,19 @@ describe("/agree", () => {
     readSessionCookie.mockResolvedValue("session");
     agreeDestinationForSession.mockResolvedValue("/agree");
     signedInPerson.mockRejectedValue(new Error("down"));
+    accountPageUrl.mockImplementation(
+      (path: string) => `https://account.barrels.gd${path}`
+    );
     const { container } = render(
       await AgreePage({ searchParams: Promise.resolve({}) })
     );
     expect(container.querySelector('input[name="account"]')).toHaveValue("");
+    // Never the page itself: the account app can still be open for somebody else.
+    expect(
+      screen.getByRole("link", { name: "delete your account" })
+    ).toHaveAttribute(
+      "href",
+      "https://account.barrels.gd/delete-account?for=null"
+    );
   });
 });

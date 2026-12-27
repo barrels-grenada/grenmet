@@ -6,6 +6,7 @@ import {
   loadRosterCover,
 } from "@/lib/hr-dashboard";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
+import { requireSession } from "@/lib/session";
 import OrganisationHomePage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -162,5 +163,28 @@ describe("organisation home (/<orgSlug>)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "We could not load this organisation just now"
     );
+  });
+});
+
+// Last: the tab stays closed for every page after it.
+describe("a tab that another person opened", () => {
+  it("does not show the page", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    render(await OrganisationHomePage(params("gaa"))).unmount();
+    vi.mocked(requireSession).mockResolvedValueOnce({
+      accessToken: "tok-2",
+      email: "ben@example.com",
+      name: "Ben",
+      userId: "44444444-4444-4444-8444-444444444444",
+    });
+    render(await OrganisationHomePage(params("gaa")));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Somebody else is signed in now"
+    );
+    expect(screen.queryByRole("link", { name: "Open the roster" })).toBeNull();
   });
 });

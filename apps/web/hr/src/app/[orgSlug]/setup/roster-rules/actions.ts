@@ -9,7 +9,8 @@ import {
 } from "@/lib/hr-setup-roster-rules";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { isPathSegment } from "@/lib/page-query";
+import { requirePageSession } from "@/lib/page-session";
 import { parseRuleSetForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -34,8 +35,18 @@ type Checked =
  * department id is accepted only if it is one of that organisation's own
  * departments, read from the API now. The form never supplies either.
  */
-async function check(orgSlug: string, departmentId: string): Promise<Checked> {
-  const session = await requireSession(`/${orgSlug}/setup/roster-rules`);
+async function check(
+  orgSlug: string,
+  departmentId: string,
+  data: FormData
+): Promise<Checked> {
+  const list = `/${orgSlug}/setup/roster-rules`;
+  // The id comes from the browser: only a checked one goes into the way back.
+  const back = isPathSegment(departmentId) ? `${list}/${departmentId}` : list;
+  const { refusal, session } = await requirePageSession(back, data);
+  if (refusal) {
+    return { ok: false as const, state: error(refusal) };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { ok: false, state: error(NO_ACCESS) };
@@ -82,7 +93,7 @@ export async function saveRuleSetAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const checked = await check(orgSlug, departmentId);
+  const checked = await check(orgSlug, departmentId, data);
   if (!checked.ok) {
     return checked.state;
   }
@@ -113,12 +124,12 @@ export async function clearDepartmentRulesAction(
   orgSlug: string,
   departmentId: string,
   _previous: SetupFormState,
-  _data: FormData
+  data: FormData
 ): Promise<SetupFormState> {
   if (!departmentId) {
     return error("Choose a department.");
   }
-  const checked = await check(orgSlug, departmentId);
+  const checked = await check(orgSlug, departmentId, data);
   if (!checked.ok) {
     return checked.state;
   }

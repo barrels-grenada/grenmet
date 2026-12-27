@@ -14,7 +14,10 @@ vi.mock("./report-error", () => ({ reportError }));
 
 import { writeSessionCookie } from "./session";
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  server.logoutSession.mockResolvedValue(undefined);
+});
 
 it("ends the sign-in that a new one replaces, once the new one is in", async () => {
   server.readSessionCookie.mockResolvedValue("before");
@@ -37,11 +40,18 @@ it.each([null, "after"])("ends nothing when there was %s", async (before) => {
 });
 
 it.each([
-  [new AuthApiError(401, "over"), 0],
-  [new Error("down"), 1],
-])("lets the person in all the same (%s)", async (error, reports) => {
-  server.readSessionCookie.mockResolvedValue("before");
-  server.logoutSession.mockRejectedValue(error);
-  await writeSessionCookie("after", "2027-01-01T00:00:00Z");
-  expect(reportError).toHaveBeenCalledTimes(reports);
-});
+  [1, 0],
+  [2, 1],
+])(
+  "lets the person in after %i failures and reports %i",
+  async (failures, reports) => {
+    server.readSessionCookie.mockResolvedValue("before");
+    for (let count = 0; count < failures; count += 1) {
+      server.logoutSession.mockRejectedValueOnce(new AuthApiError(503, "down"));
+    }
+    server.logoutSession.mockResolvedValue(undefined);
+    await writeSessionCookie("after", "2027-01-01T00:00:00Z");
+    expect(server.logoutSession).toHaveBeenCalledTimes(2);
+    expect(reportError).toHaveBeenCalledTimes(reports);
+  }
+);

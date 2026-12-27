@@ -183,6 +183,14 @@ export const WEATHER_CONDITIONS = [
   "Overcast",
 ] as const;
 export const RAIN_CHANCES = ["Low", "Medium", "High"] as const;
+/** Stored when a forecast goes out without a chance of rain. The form shows it; the preview, the public pages and the PDF leave it out. */
+export const RAIN_CHANCE_NOT_GIVEN = "Not given";
+const RAIN_CHANCE_OPTIONS = [...RAIN_CHANCES, RAIN_CHANCE_NOT_GIVEN] as const;
+const RAIN_CHANCE_KEY = /^(rainChance|day\dRainChance)$/u;
+/** Whether this value says that the forecast has no chance of rain. */
+export function isRainChanceNotGiven(key: string, value: string | undefined) {
+  return RAIN_CHANCE_KEY.test(key) && value?.trim() === RAIN_CHANCE_NOT_GIVEN;
+}
 
 /**
  * SYNOP links (owner, 23 October 2026) so forecasts can later be verified
@@ -401,7 +409,7 @@ function forecastFields(kind: ProductKind): ProductField[] {
     }),
     ...weatherTypeFields("Weather", ""),
     field("Weather", "rainChance", "Chance of rain", {
-      options: RAIN_CHANCES,
+      options: RAIN_CHANCE_OPTIONS,
     }),
     field("Weather", "weatherAlert", "Weather alert"),
     // Morning and midday print "Today's Max | Tonight's Min"; the evening
@@ -484,7 +492,7 @@ function forecastFields(kind: ProductKind): ProductField[] {
               parameterKey(prefix, "rainChance"),
               "Chance of rain",
               {
-                options: RAIN_CHANCES,
+                options: RAIN_CHANCE_OPTIONS,
               }
             ),
             field(section, `${prefix}Max`, "Maximum temperature (°C)", {
@@ -1112,6 +1120,24 @@ export function forecastSchedule(kind: ProductKind, date: string) {
     periods,
   };
 }
+
+/** The periods of a land forecast whose chance of rain is still empty, with the date each one starts. */
+export function emptyRainChances(kind: ProductKind, values: ProductValues) {
+  const keys = new Set(productFields(kind).map((f) => f.key));
+  const schedule = forecastSchedule(kind, values.issuedAt?.slice(0, 10) ?? "");
+  return PERIOD_LABELS.map(([prefix, label]) => ({
+    date: schedule?.periods.find((period) => period.prefix === prefix)?.date,
+    key: parameterKey(prefix, "rainChance"),
+    label: prefix || kind === "evening" ? label : "Chance of rain",
+  })).filter(({ key }) => keys.has(key) && !values[key]?.trim());
+}
+const PERIOD_LABELS = [
+  ["", "Tonight"],
+  ["day1", "Day 1"],
+  ["day2", "Day 2"],
+  ["day3", "Day 3"],
+  ["day4", "Day 4"],
+] as const;
 
 function forecastValidity(kind: ProductKind) {
   if (kind === "marine-forecast") return MARINE_FORECAST_VALIDITY;

@@ -4,6 +4,7 @@ import type { RosterRuleProfilePublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState, useId } from "react";
 import { saveCoverageAction } from "@/app/[orgSlug]/setup/roster-rules/[departmentId]/union/actions";
+import { AccountForm } from "@/components/account-form";
 import { SELECT_CLASS, SetupMessage } from "@/components/setup-field";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -28,7 +29,7 @@ export function UnionCoverageForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       <input name="user_id" type="hidden" value={profile.user_id} />
       <p className="font-medium">
         {profile.full_name}
@@ -71,6 +72,6 @@ export function UnionCoverageForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

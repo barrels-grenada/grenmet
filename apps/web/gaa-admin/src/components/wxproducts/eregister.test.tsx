@@ -3352,7 +3352,7 @@ describe("what was typed and not saved", () => {
     press("Save draft");
     await screen.findByText(DRAFT_SAVED);
     expect(mocks.create).toHaveBeenCalledTimes(1);
-    expect(localStorage).toHaveLength(0);
+    await waitFor(() => expect(localStorage).toHaveLength(0));
   });
 
   it("asks who typed it when the page had no answer who was signed in", async () => {

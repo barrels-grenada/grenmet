@@ -1,19 +1,26 @@
 import { ResponseError } from "@barrelsgd/api-client";
 import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { MutationObserver, onlineManager } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
-const page = vi.hoisted(() => ({ waits: false }));
-vi.mock("@/lib/page-account-client", () => ({
-  waitsForItsAccount: () => page.waits,
-}));
+const page = vi.hoisted(() => ({ location: { pathname: "/" } }));
 vi.mock("sonner", () => ({ toast: { dismiss: vi.fn(), error: vi.fn() } }));
 
 import { CHECK_SIGN_IN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
+import { waitForAccount } from "./page-account-client";
 import { queryClient } from "./query-client";
+
+beforeEach(() => {
+  page.location.pathname = "/";
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { location: page.location })
+  );
+  waitForAccount(false);
+});
 
 afterEach(() => {
   queryClient.clear();
@@ -44,7 +51,7 @@ it.each([
 });
 
 it("stays on a page that waits for its person to sign in again", async () => {
-  page.waits = true;
+  waitForAccount(true);
   const error = { status: 401 };
   await expect(
     queryClient.fetchQuery({
@@ -53,8 +60,96 @@ it("stays on a page that waits for its person to sign in again", async () => {
       retry: false,
     })
   ).rejects.toBe(error);
-  page.waits = false;
   expect(signOut).not.toHaveBeenCalled();
+});
+
+it("says once why a read of another account's page was refused, and asks once", async () => {
+  const read = vi.fn(() =>
+    Promise.reject({ data: { detail: "Not loaded: Ben" }, status: 412 })
+  );
+  await expect(
+    queryClient.fetchQuery({
+      queryFn: read,
+      queryKey: ["profile"],
+      retry: queryClient.getDefaultOptions().queries?.retry,
+    })
+  ).rejects.toMatchObject({ status: 412 });
+  expect(read).toHaveBeenCalledOnce();
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+    "Not loaded: Ben",
+    expect.objectContaining({ id: "other-account" })
+  );
+  expect(signOut).not.toHaveBeenCalled();
+});
+
+describe("a page of another account", () => {
+  const REFUSED = { data: { detail: "Not done: Ben" }, status: 412 };
+  const change = (answer: () => Promise<unknown>) =>
+    new MutationObserver(queryClient, { mutationFn: answer })
+      .mutate(undefined)
+      .catch(() => undefined);
+  /** What the bell asks by itself while nobody is signed in. */
+  const poll = () =>
+    queryClient
+      .fetchQuery({
+        queryFn: () => Promise.reject({ status: 401 }),
+        queryKey: ["bell"],
+        retry: false,
+      })
+      .catch(() => undefined);
+
+  it("is kept after a refused change until a change goes through", async () => {
+    await change(() => Promise.reject(REFUSED));
+    await poll();
+    expect(signOut).not.toHaveBeenCalled();
+    await change(() => Promise.resolve("saved"));
+    await poll();
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it("is kept after a refused read", async () => {
+    await queryClient
+      .fetchQuery({
+        queryFn: () => Promise.reject(REFUSED),
+        queryKey: ["profile"],
+        retry: false,
+      })
+      .catch(() => undefined);
+    await poll();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("is kept when an older change is answered after the refusal", async () => {
+    let answer: (value: string) => void = () => undefined;
+    const older = change(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    await change(() => Promise.reject(REFUSED));
+    answer("saved");
+    await older;
+    await poll();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("does not hold the page that is open when the answer comes later", async () => {
+    let refuse: (reason: unknown) => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        })
+    );
+    const asked = change(send);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    page.location.pathname = "/elsewhere";
+    refuse(REFUSED);
+    await asked;
+    await poll();
+    expect(signOut).toHaveBeenCalledOnce();
+  });
 });
 
 describe("a press without signal", () => {
@@ -169,16 +264,13 @@ describe("a press without signal", () => {
 
 it("leaves a refused call to the page's own sign-in watch", async () => {
   const looked = vi.fn((event: Event) => event.preventDefault());
-  const browser = new EventTarget();
-  browser.addEventListener(CHECK_SIGN_IN_EVENT, looked);
-  vi.stubGlobal("window", browser);
+  window.addEventListener(CHECK_SIGN_IN_EVENT, looked);
   await queryClient
     .fetchQuery({
       queryFn: () => Promise.reject({ status: 401 }),
       queryKey: ["locked"],
     })
     .catch(() => undefined);
-  vi.unstubAllGlobals();
   expect(looked).toHaveBeenCalledTimes(1);
   expect(signOut).not.toHaveBeenCalled();
 });

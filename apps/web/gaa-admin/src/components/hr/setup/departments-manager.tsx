@@ -35,6 +35,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { failureText } from "@/lib/page-account";
 
 const NON_SLUG = /[^a-z0-9]+/gu;
 const EDGE_UNDERSCORES = /^_+|_+$/gu;
@@ -109,8 +110,7 @@ function DepartmentDialog({
       toast.success(isEdit ? `Renamed to "${name}"` : `Created "${name}"`);
       setOpen(false);
     } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Could not save department: ${detail}`);
     }
   }

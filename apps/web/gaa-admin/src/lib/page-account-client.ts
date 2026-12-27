@@ -70,8 +70,8 @@ export function writeWentThrough(sent: SentWrite) {
 
 export const closeAccountChange = () => setChange(null);
 
-/** A write of the page at `path` was refused: that page waits for its account. */
-function waitAfterRefusal(path?: string) {
+/** A call of the page at `path` was refused: that page waits for its account. */
+export function waitAfterRefusal(path?: string) {
   // A late answer to another page does not end the wait of the one that is open.
   const late = path !== undefined && path !== window.location.pathname;
   if (!(late && waitsForItsAccount())) waitForAccount(true, path);

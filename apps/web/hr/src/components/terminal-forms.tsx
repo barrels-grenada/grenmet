@@ -8,6 +8,7 @@ import {
   linkDeviceAction,
   removeLinkAction,
 } from "@/app/[orgSlug]/terminal/actions";
+import { AccountForm } from "@/components/account-form";
 import type { TerminalState } from "@/lib/terminal-state";
 import { TERMINAL_IDLE } from "@/lib/terminal-state";
 
@@ -27,17 +28,21 @@ export function DecideAgainForm({
   departmentId: string;
   orgSlug: string;
 }) {
-  const [state, action, pending] = useActionState<TerminalState>(
+  const [state, action, pending] = useActionState<TerminalState, FormData>(
     decideAgainAction.bind(null, orgSlug, departmentId),
     TERMINAL_IDLE
   );
   return (
-    <form action={action} aria-label="Decide held punches again">
+    <AccountForm
+      action={action}
+      aria-label="Decide held punches again"
+      state={state}
+    >
       <Button disabled={pending} type="submit" variant="outline">
         {pending ? "Deciding…" : "Decide again"}
       </Button>
       <Notice state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -62,10 +67,11 @@ export function LinkDeviceForm({
     TERMINAL_IDLE
   );
   return (
-    <form
+    <AccountForm
       action={action}
       aria-label="Link a device ID"
       className="grid max-w-md gap-3"
+      state={state}
     >
       <label htmlFor={`${id}-device`}>
         Device user ID
@@ -101,7 +107,7 @@ export function LinkDeviceForm({
         </Button>
       </div>
       <Notice state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -124,7 +130,7 @@ export function RemoveLinkForm({
     TERMINAL_IDLE
   );
   return (
-    <form action={action}>
+    <AccountForm action={action} state={state}>
       <input name="terminal_user_id" type="hidden" value={terminalUserId} />
       <Button
         aria-label={`Remove device ID ${deviceUserId} from ${employeeName}`}
@@ -136,6 +142,6 @@ export function RemoveLinkForm({
         Remove
       </Button>
       <Notice state={state} />
-    </form>
+    </AccountForm>
   );
 }

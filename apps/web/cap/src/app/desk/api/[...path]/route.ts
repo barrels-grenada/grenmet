@@ -128,7 +128,13 @@ function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
 /** A locked session keeps its cookie, for the unlock on the page. */
 function refuseSession(error: unknown, config: AuthConfig): NextResponse {
   if (isSessionLocked(error)) {
-    return refuse(401, "Your desk session is locked. Unlock it to go on.");
+    return NextResponse.json(
+      {
+        code: "session_locked",
+        detail: "Your desk session is locked. Unlock it to go on.",
+      },
+      { headers: { "Cache-Control": NO_STORE }, status: 401 }
+    );
   }
   const response = refuse(401, "Your desk session has ended.");
   clearSessionCookieOnResponse(config, response);

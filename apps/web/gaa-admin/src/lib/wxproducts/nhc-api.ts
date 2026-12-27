@@ -1,6 +1,7 @@
 import { browserSessionSchema } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import type { z } from "zod";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import { namedWriteHeaders } from "@/lib/page-account-client";
 
 export const NHC_FAMILIES = {
@@ -23,13 +24,16 @@ async function readSession() {
   return browserSessionSchema.parse(await response.json());
 }
 
-/** `write` makes it a POST in the name of `user`, the account of the page. */
+/**
+ * `write` makes it a POST in the name of `user`, the account of the page. A read is
+ * made by the clock while a job runs, so it is no activity.
+ */
 export async function nhcRequest<T>(
   path: string,
   schema: z.ZodType<T>,
   write?: { payload: unknown; user: SessionUserPublic }
 ): Promise<T> {
-  let headers: Record<string, string> = {};
+  let headers: Record<string, string> = { ...BACKGROUND_READ };
   if (write) {
     headers = await namedWriteHeaders(write.user, readSession);
   }

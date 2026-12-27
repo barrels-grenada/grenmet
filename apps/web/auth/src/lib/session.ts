@@ -16,7 +16,6 @@ import type {
   SessionLoginResponse,
   Token,
 } from "@barrelsgd/auth";
-import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookie as _clearSessionCookie,
   createSession as _createSession,
@@ -87,12 +86,11 @@ export async function writeSessionCookie(
   const replaced = await readSessionCookie();
   await _writeSessionCookie(getAuthConfig(), sessionToken, sessionExpiresAt);
   if (!replaced || replaced === sessionToken) return;
-  try {
-    await logoutSession(replaced);
-  } catch (error) {
-    // The new sign-in stands. One that is over already needs no end.
-    if (!isAuthApiError(error)) reportError(error, "replaced-sign-in");
-  }
+  // The new sign-in stands whatever comes of this. Its secret is gone from the browser
+  // now, so a failure is tried once more and then reported.
+  await logoutSession(replaced)
+    .catch(() => logoutSession(replaced))
+    .catch((error: unknown) => reportError(error, "replaced-sign-in"));
 }
 
 export function clearSessionCookie(): Promise<void> {

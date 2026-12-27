@@ -61,6 +61,8 @@ const VALIDITY_TEXT = /Validity description/u;
 const ARCHIVE_REFERENCE = /Archive reference/u;
 const ALL_CLEAR_HELP = /All clear: the hazard has ended/u;
 const ISSUE_DATE = /Issue date and time/u;
+const EVENING_TAB = /^(?:Tonight|Day \d)$/u;
+const OPEN_EVENING = /^Open Evening/u;
 const OPEN_FLOOD = /^Open Flood/u;
 const OPEN_MARINE = /^Open Marine/u;
 const NEW_FLOOD = /^New Flood/u;
@@ -1302,4 +1304,75 @@ it("offers no number while the last issues are unknown", async () => {
   );
   await screen.findByText("Could not load products.");
   expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
+});
+
+it("shows the date and the hours each evening tab covers", async () => {
+  await open(["evening"]);
+  const tab = (name: string) => screen.getByRole("tab", { name });
+  await waitFor(() => expect(tab("Tonight")).toBeEnabled());
+  // Issued on Monday 9 November 2026.
+  expect(tab("Tonight")).toHaveAccessibleDescription("6 PM to 7 AM");
+  expect(tab("Day 1")).toHaveAccessibleDescription("Tue 10 Nov 7 AM to 7 AM");
+  expect(tab("Day 4")).toHaveAccessibleDescription("Fri 13 Nov 7 AM to 7 AM");
+  expect(tab("Day 1")).toHaveTextContent("Day 1, Tue 10 Nov7 AM to 7 AM");
+});
+
+it("describes an evening tab only by the date and hours on the page", async () => {
+  const described = () =>
+    screen
+      .getAllByRole("tab", { name: EVENING_TAB })
+      .map((item) => item.getAttribute("aria-describedby"));
+  await open(
+    ["evening"],
+    [
+      {
+        id: "undated",
+        kind: "evening",
+        revision: 1,
+        publishedRevision: null,
+        updatedAt: "2026-11-09T18:00:00-04:00",
+        values: { issuedAt: "", summary: "No issue date." },
+      },
+    ]
+  );
+  const ids = described().flatMap((value) => value?.split(" ") ?? []);
+  expect(ids).toHaveLength(9);
+  for (const id of ids) expect(document.getElementById(id)).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: OPEN_EVENING }));
+  expect(screen.getByRole("tab", { name: "Day 1" }).textContent).toBe("Day 1");
+  expect(described()).toEqual([null, null, null, null, null]);
+});
+
+it("names the next year on the evening tabs of 31 December", async () => {
+  vi.setSystemTime(new Date("2026-12-31T22:00:00Z"));
+  await open(["evening"]);
+  expect(screen.getByRole("tab", { name: "Day 1" })).toHaveTextContent(
+    "Day 1, Fri 1 Jan7 AM to 7 AM"
+  );
+});
+
+it("closes the question about the chance of rain when tides arrive meanwhile", async () => {
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-11-09T16:00:00Z" },
+  }));
+  await open(["morning"]);
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: CONFIRM }));
+  let answer: () => void = () => undefined;
+  actions.tides.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = () => resolve(tideTable("2026-11-09", "04:10"));
+    })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+  await screen.findByRole("alertdialog");
+  answer();
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10")
+  );
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(actions.saveProductAction).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Publish to GMS" })).toBeDisabled();
 });

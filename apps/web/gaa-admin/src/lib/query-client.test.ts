@@ -1,11 +1,14 @@
 import { ResponseError } from "@barrelsgd/api-client";
 import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { MutationObserver, onlineManager } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
-const page = vi.hoisted(() => ({ waits: false }));
+const page = vi.hoisted(() => ({ location: { pathname: "/" }, waits: false }));
 vi.mock("@/lib/page-account-client", () => ({
+  waitForAccount: (away: boolean) => {
+    page.waits = away;
+  },
   waitsForItsAccount: () => page.waits,
 }));
 vi.mock("sonner", () => ({ toast: { dismiss: vi.fn(), error: vi.fn() } }));
@@ -14,7 +17,13 @@ import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { queryClient } from "./query-client";
 
+beforeEach(() => {
+  page.location.pathname = "/";
+  vi.stubGlobal("window", { location: page.location });
+});
+
 afterEach(() => {
+  page.waits = false;
   queryClient.clear();
   onlineManager.setOnline(true);
   vi.unstubAllGlobals();
@@ -73,6 +82,76 @@ it("says once why a read of another account's page was refused, and asks once", 
     expect.objectContaining({ id: "other-account" })
   );
   expect(signOut).not.toHaveBeenCalled();
+});
+
+describe("a page of another account", () => {
+  const REFUSED = { data: { detail: "Not done: Ben" }, status: 412 };
+  const change = (answer: () => Promise<unknown>) =>
+    new MutationObserver(queryClient, { mutationFn: answer })
+      .mutate(undefined)
+      .catch(() => undefined);
+  /** What the bell asks by itself while nobody is signed in. */
+  const poll = () =>
+    queryClient
+      .fetchQuery({
+        queryFn: () => Promise.reject({ status: 401 }),
+        queryKey: ["bell"],
+        retry: false,
+      })
+      .catch(() => undefined);
+
+  it("is kept after a refused change until a change goes through", async () => {
+    await change(() => Promise.reject(REFUSED));
+    await poll();
+    expect(signOut).not.toHaveBeenCalled();
+    await change(() => Promise.resolve("saved"));
+    await poll();
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it("is kept after a refused read", async () => {
+    await queryClient
+      .fetchQuery({
+        queryFn: () => Promise.reject(REFUSED),
+        queryKey: ["profile"],
+        retry: false,
+      })
+      .catch(() => undefined);
+    await poll();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("is kept when an older change is answered after the refusal", async () => {
+    let answer: (value: string) => void = () => undefined;
+    const older = change(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    await change(() => Promise.reject(REFUSED));
+    answer("saved");
+    await older;
+    await poll();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("does not hold the page that is open when the answer comes later", async () => {
+    let refuse: (reason: unknown) => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        })
+    );
+    const asked = change(send);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    page.location.pathname = "/elsewhere";
+    refuse(REFUSED);
+    await asked;
+    await poll();
+    expect(signOut).toHaveBeenCalledOnce();
+  });
 });
 
 describe("a press without signal", () => {

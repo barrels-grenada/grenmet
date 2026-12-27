@@ -8,7 +8,7 @@ import {
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { pageAccountReason } from "@/lib/page-account";
-import { waitsForItsAccount } from "@/lib/page-account-client";
+import { waitForAccount, waitsForItsAccount } from "@/lib/page-account-client";
 
 function getErrorDetail(error: unknown): string | null {
   if (!error || typeof error !== "object") return null;
@@ -61,12 +61,30 @@ function handleAuthFailure(): void {
 
 const OTHER_ACCOUNT_TOAST = "other-account";
 
+/** How often a call was refused because of the account of its page. */
+let refusals = 0;
+/** Where and when a change was sent; its answer can come on another page. */
+const sent = new WeakMap<object, { path: string; refusals: number }>();
+
+/** Has the page wait for its person: what was typed there is nowhere else. */
+function waitAfterRefusal(path = window.location.pathname): void {
+  refusals += 1;
+  if (path === window.location.pathname) waitForAccount(true, path);
+}
+
+/** A change went through, so the person of the page is signed in again. */
+function endWaiting(change: object): void {
+  // An answer to a change from before the refusal says nothing about it.
+  if (sent.get(change)?.refusals === refusals) waitForAccount(false);
+}
+
 const queryCache = new QueryCache({
   onError: (error) => {
     if (isAuthFailure(error)) handleAuthFailure();
     // Said here for every page; one toast also for many reads.
     const reason = pageAccountReason(error);
     if (reason) {
+      waitAfterRefusal();
       toast.error(reason, { duration: 15_000, id: OTHER_ACCOUNT_TOAST });
     }
   },
@@ -76,13 +94,16 @@ const NOT_SENT_TOAST = "not-sent";
 
 const mutationCache = new MutationCache({
   // Runs before the call of every mutation: what it throws ends the press.
-  onMutate: () => {
+  onMutate: (_variables, mutation) => {
     refuseWhenOffline(onlineManager.isOnline());
+    sent.set(mutation, { path: window.location.pathname, refusals });
     // This press goes out: "not sent" would be read as said about it.
     toast.dismiss(NOT_SENT_TOAST);
   },
-  onError: (error) => {
+  onSuccess: (_data, _variables, _result, mutation) => endWaiting(mutation),
+  onError: (error, _variables, _result, mutation) => {
     if (isAuthFailure(error)) handleAuthFailure();
+    if (pageAccountReason(error)) waitAfterRefusal(sent.get(mutation)?.path);
     // Said here for every page; one toast also for many presses.
     const words = notSentMessage(error);
     if (words) toast.error(words, { duration: 15_000, id: NOT_SENT_TOAST });

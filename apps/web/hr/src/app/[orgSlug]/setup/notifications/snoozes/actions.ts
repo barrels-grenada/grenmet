@@ -50,7 +50,7 @@ export async function createSnoozeAction(
   data: FormData
 ): Promise<SetupFormState> {
   const { refusal, session } = await requirePageSession(
-    `/${orgSlug}/setup/notifications`,
+    `/${orgSlug}/setup/notifications/snoozes`,
     data
   );
   if (refusal) {
@@ -121,7 +121,7 @@ export async function endSnoozeAction(
   data: FormData
 ): Promise<SetupFormState> {
   const { refusal, session } = await requirePageSession(
-    `/${orgSlug}/setup/notifications`,
+    `/${orgSlug}/setup/notifications/snoozes`,
     data
   );
   if (refusal) {

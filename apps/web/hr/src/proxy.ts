@@ -111,7 +111,11 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   if (!request.cookies.get(env.HR_SESSION_COOKIE_NAME)?.value) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
-    return NextResponse.redirect(signInUrl);
+    // A plain form post becomes a visit of the sign-in page. Next's own actions keep
+    // the answer that its client code knows.
+    const isPost =
+      request.method === "POST" && !request.headers.has("next-action");
+    return NextResponse.redirect(signInUrl, isPost ? 303 : 307);
   }
   return NextResponse.next({ request: { headers: requestHeaders } });
 }

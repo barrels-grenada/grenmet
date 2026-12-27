@@ -464,6 +464,8 @@ export function buildIsolatedCodexArgs({
     "--property=ProtectSystem=strict",
     "--property=ProtectHome=tmpfs",
     "--property=PrivateTmp=yes",
+    // PrivateTmp leaves the shared-memory folder of the host in view.
+    "--property=TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,size=64M",
     "--property=PrivateUsers=yes",
     "--property=ProtectProc=invisible",
     "--property=ProcSubset=pid",

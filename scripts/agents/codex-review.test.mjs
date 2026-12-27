@@ -142,6 +142,7 @@ test("the model process gets a private systemd filesystem namespace", () => {
       "--property=ProtectSystem=strict",
       "--property=ProtectHome=tmpfs",
       "--property=PrivateTmp=yes",
+      "--property=TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,size=64M",
       "--property=PrivateDevices=yes",
       "--property=PrivateUsers=yes",
       "--property=ProtectProc=invisible",

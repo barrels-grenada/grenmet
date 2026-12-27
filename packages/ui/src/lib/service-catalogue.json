@@ -2847,7 +2847,7 @@
         },
         "staging": {
           "origin": "https://park.staging.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2869,7 +2869,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+            "reason": "On staging behind Cloudflare Access; the probe runner checks this host and no separate monitor exists."
           }
         },
         "production": {

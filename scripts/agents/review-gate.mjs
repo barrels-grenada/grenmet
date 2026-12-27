@@ -42,8 +42,11 @@ export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
 export const EXIT_OWNER_MERGE = 3;
 const LINE_END = /\r\n|\r|\n/u;
-// Quotes and fences may stand inside a list item.
-const QUOTED = /^\s*(?:[-*+]\s+|\d+[.)]\s+)*>/u;
+// Quotes and fences may stand inside a list item. Four spaces make a code block.
+const QUOTED = /^(?: {4}| {0,3}\t|\s*(?:[-*+]\s+|\d+[.)]\s+)*>)/u;
+const TAG = /<\/?[a-z][^<>]*>/giu;
+const COPY_TAG = /<(\/?)(?:pre|blockquote|code|del|s|strike)\b/giu;
+const CODE_SPAN = /(`+)(?!`).*?\1/gu;
 const FENCE = /^\s*(?:[-*+]\s+|\d+[.)]\s+)*(`{3,}(?!.*`)|~{3,})/u;
 const FULL_SHA = /^[0-9a-f]{40}$/iu;
 const GATE_CHECKS = ["CI Success", "Build Web Apps"];
@@ -97,26 +100,61 @@ export function stripComments(text) {
 }
 
 /**
- * What the writer says in a comment: `text` without hidden, quoted or fenced
- * lines. GitHub's "Quote reply" copies a whole review, and an objection above or
- * below it must not count as that review. `unclosed`: a fence without an end
- * hides the rest, so nobody can tell what the last word is.
+ * Splits a comment into what its writer says and what is copied into it: quoted,
+ * fenced and indented lines, and HTML blocks for those. GitHub's "Quote reply"
+ * copies a whole review, and an objection above or below it must not count as
+ * that review. `unclosed`: a fence or block without an end takes the rest, so
+ * nobody can tell what the last word is.
  */
-export function ownWords(text) {
-  const kept = [];
-  let fence = null;
-  for (const line of stripComments(text).split(LINE_END)) {
-    const mark = FENCE.exec(line)?.[1];
-    if (fence) {
-      const closes =
+export function ownWords(body) {
+  const own = [];
+  const copied = [];
+  // Tells whether a line ends the open fence or block; null outside of one.
+  let ends = null;
+  for (const line of stripComments(body).split(LINE_END)) {
+    if (ends) {
+      copied.push(line);
+      if (ends(line)) ends = null;
+      continue;
+    }
+    const quoted = QUOTED.test(line);
+    ends = quoted ? null : opened(line);
+    (quoted || ends || copyTags(line).length > 0 ? copied : own).push(line);
+  }
+  return {
+    // Without its tags, so that a line begins with its first word.
+    copied: copied.join("\n").replace(TAG, ""),
+    text: own.join("\n"),
+    unclosed: ends !== null,
+  };
+}
+
+/** The tags in a line: 1 for each that opens, -1 for each that closes. */
+const copyTags = (line) =>
+  // A tag in a code span is only a word.
+  [...line.replace(CODE_SPAN, "").matchAll(COPY_TAG)].map((match) =>
+    match[1] ? -1 : 1
+  );
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+/** How the fence or HTML block that `line` opens ends, or null for none. */
+function opened(line) {
+  const fence = FENCE.exec(line)?.[1];
+  if (fence)
+    return (next) => {
+      const mark = FENCE.exec(next)?.[1];
+      return (
         mark?.[0] === fence[0] &&
         mark.length >= fence.length &&
-        line.trim() === mark;
-      if (closes) fence = null;
-    } else if (mark) fence = mark;
-    else if (!QUOTED.test(line)) kept.push(line);
-  }
-  return { text: kept.join("\n"), unclosed: fence !== null };
+        next.trim() === mark
+      );
+    };
+  let depth = sum(copyTags(line));
+  if (depth <= 0) return null;
+  return (next) => {
+    depth += sum(copyTags(next));
+    return depth <= 0;
+  };
 }
 
 /** A `gh api` reader. Pages are slurped and flattened; nothing is written. */
@@ -381,14 +419,22 @@ export function checkRiskTier(data) {
   );
 }
 
-/** The last "Verdict:" line of a record, or null. */
-export function lastVerdict(body) {
-  const { text, unclosed } = ownWords(body);
-  if (unclosed) return null;
-  const verdicts = [...text.matchAll(VERDICT_LINE)].map((match) =>
+const verdictsIn = (text) =>
+  [...text.matchAll(VERDICT_LINE)].map((match) =>
     match[1].replace(MARKDOWN, "").trim()
   );
-  return verdicts.at(-1) ?? null;
+const isObjection = (verdict) => !CLEAN_VERDICT.test(verdict);
+
+/**
+ * The last "Verdict:" line in the writer's own words, or null. Also null when it
+ * says clean while a copied verdict in the same body does not.
+ */
+export function lastVerdict(body) {
+  const { copied, text, unclosed } = ownWords(body);
+  if (unclosed) return null;
+  const last = verdictsIn(text).at(-1) ?? null;
+  if (last === null || isObjection(last)) return last;
+  return verdictsIn(copied).some(isObjection) ? null : last;
 }
 
 /** A clean verdict; one that names a sha must name the reviewed head. */
@@ -399,52 +445,100 @@ export function cleanVerdict(verdict, head) {
   return named === undefined || named === (head ?? "").toLowerCase();
 }
 
+const every = (pattern, text) =>
+  [...text.matchAll(new RegExp(pattern, "gimu"))].map((match) => match[1]);
+
 /**
- * A review record: { kind: "fresh" | "cross", reviewer, head, verdict }, or
- * null when the body is not one. Formats: docs/agents/workflow.md → Review layers.
+ * The records that `text` names, with `verdict`. With more than one reviewer or
+ * head nobody can tell which verdict belongs to which, so each reviewer named
+ * there gets a record without a verdict. A second heading alone is often only the
+ * first sentence of the report; it counts when the verdicts differ.
  */
-export function parseRecord(body) {
-  const { text } = ownWords(body);
-  const cross = CROSS_HEADING.exec(text);
-  if (!(cross || FRESH_HEADING.test(text))) return null;
-  const kind = cross ? "cross" : "fresh";
+function namedRecords(text, verdict) {
+  const crosses = every(CROSS_HEADING, text).length;
+  const fresh = every(FRESH_HEADING, text).length;
+  if (crosses + fresh === 0) return [];
   // The format requires its own Reviewer: line; the heading's name alone is
   // not enough for a record to count.
-  const reviewer = REVIEWER_LINE.exec(text)?.[1] ?? null;
-  return {
-    head: HEAD_LINE.exec(text)?.[1]?.toLowerCase() ?? null,
-    kind,
-    reviewer:
-      reviewer && ROLE_NAME.test(reviewer) ? reviewer.toLowerCase() : null,
-    verdict: lastVerdict(body),
-  };
+  const names = every(REVIEWER_LINE, text).map((name) =>
+    ROLE_NAME.test(name) ? name.toLowerCase() : null
+  );
+  const heads = new Set(
+    every(HEAD_LINE, text).map((head) => head.toLowerCase())
+  );
+  const kinds = [...(crosses ? ["cross"] : []), ...(fresh ? ["fresh"] : [])];
+  const mixed =
+    crosses + fresh > 1 &&
+    verdictsIn(text).some(isObjection) &&
+    !isObjection(verdict ?? "");
+  const several =
+    names.length > 1 || heads.size > 1 || kinds.length > 1 || mixed;
+  const orNone = (values) => (values.size > 0 ? [...values] : [null]);
+  return kinds.flatMap((kind) =>
+    orNone(new Set(names)).flatMap((reviewer) =>
+      orNone(heads).map((head) => ({
+        head,
+        kind,
+        reviewer,
+        verdict: several ? null : verdict,
+      }))
+    )
+  );
+}
+
+/**
+ * The review records of one comment: { kind: "fresh" | "cross", reviewer, head,
+ * verdict }. Formats: docs/agents/workflow.md → Review layers. A copied record
+ * never approves, but one with an objection still counts as that objection.
+ */
+export function recordsIn(body) {
+  const { copied, text } = ownWords(body);
+  const own = namedRecords(text, lastVerdict(body));
+  const objection = verdictsIn(copied).find(isObjection);
+  if (objection === undefined) return own;
+  const known = new Set(own.map(({ head, reviewer }) => `${head} ${reviewer}`));
+  return [
+    ...own,
+    ...namedRecords(copied, objection).filter(
+      ({ head, reviewer }) => !known.has(`${head} ${reviewer}`)
+    ),
+  ];
+}
+
+/** The first record of a comment, or null when it is not a review record. */
+export function parseRecord(body) {
+  return recordsIn(body)[0] ?? null;
+}
+
+/**
+ * When an entry counts as said. An edit can turn old words into an objection, so
+ * those move to the edit; an edited approval keeps its first place.
+ */
+export function saidAt(entry) {
+  const first = entry.created_at ?? entry.submitted_at ?? "";
+  const records = recordsIn(entry.body);
+  const approves =
+    records.length > 0 &&
+    records.every((record) => cleanVerdict(record.verdict, record.head));
+  return approves ? first : (entry.updated_at ?? first);
 }
 
 /** Member-written comments and review bodies, oldest first. */
 function memberRecords(data) {
-  return [
-    ...data.issueComments.map((comment) => ({
-      ...comment,
-      at: comment.created_at,
-    })),
-    ...data.reviews.map((review) => ({ ...review, at: review.submitted_at })),
-  ]
+  return [...data.issueComments, ...data.reviews]
     .filter(trusted)
+    .map((entry) => ({ ...entry, at: saidAt(entry) }))
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
 /** The latest record of `kind` for the head, one per reviewer. */
 function latestPerReviewer(data, kind) {
   const latest = new Map();
-  for (const record of memberRecords(data)) {
-    const parsed = parseRecord(record.body);
-    if (
-      parsed?.kind === kind &&
-      parsed.reviewer &&
-      parsed.head === data.head.toLowerCase()
-    )
-      latest.set(parsed.reviewer, { ...parsed, url: record.html_url });
-  }
+  const head = data.head.toLowerCase();
+  for (const { body, html_url: url } of memberRecords(data))
+    for (const record of recordsIn(body))
+      if (record.kind === kind && record.reviewer && record.head === head)
+        latest.set(record.reviewer, { ...record, url });
   return [...latest.values()];
 }
 

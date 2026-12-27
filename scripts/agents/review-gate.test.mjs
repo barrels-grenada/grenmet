@@ -32,6 +32,7 @@ import {
   makeApi,
   parseArgs,
   parseRecord,
+  recordsIn,
   render,
   reviewerFamily,
   runGate,
@@ -342,6 +343,90 @@ test("a quoted or fenced review is not a review by the one who copied it", () =>
     parseRecord(`${own}\n\n${quote(clean)}`).verdict,
     "blocking: see below"
   );
+});
+
+test("two reviews in one comment approve nothing", () => {
+  const code = record("Fresh-context review", "code-reviewer");
+  const security = record("Fresh-context review", "security-reviewer");
+  const blocked = code.replace("no blocking findings", "blocking findings");
+  for (const both of [
+    `${blocked}\n\n${security}`,
+    `${code}\n\n${security}`,
+    // A second review without its own Reviewer line.
+    `${blocked}\n\n**Review record**\nVerdict: clean`,
+    `${blocked}\n\n${code}`,
+    `${code}\n\n${record("Cross-family review: codex", "codex")}`,
+    `${code}\n\nHead: ${"b".repeat(40)}`,
+  ]) {
+    const found = recordsIn(both);
+    assert.ok(found.length > 0);
+    for (const { verdict } of found) assert.equal(verdict, null, both);
+  }
+  // Each reviewer named there loses an earlier approval.
+  const comments = [comment(code), comment(security)];
+  const after = data({
+    issueComments: [...comments, comment(`${blocked}\n\n${security}`)],
+  });
+  assert.equal(checkFreshReview(after).status, "FAIL");
+  // The first sentence of a report may repeat the heading or the head.
+  const wordy = `${code.replace("Verdict", `Delta review since ${"c".repeat(9)}.\nHead: ${HEAD}\nVerdict`)}`;
+  assert.equal(recordsIn(wordy).length, 1);
+  assert.equal(parseRecord(wordy).verdict, "no blocking findings");
+});
+
+test("a copied review never approves, but its objection counts", () => {
+  const clean = record("Fresh-context review", "code-reviewer");
+  const blocked = clean.replace("no blocking findings", "blocking findings");
+  const each = (text, mark) => text.replaceAll(/^/gmu, mark);
+  for (const copy of [
+    (text) => each(text, "> "),
+    (text) => each(text, "    "),
+    (text) => each(text, "\t"),
+    (text) => `\`\`\`\n${text}\n\`\`\``,
+    (text) => `<pre>\n${text}\n</pre>`,
+    (text) => `<PRE>${text}</PRE>`,
+    (text) => `See:\n<blockquote>\n\n${text}\n\n</blockquote>`,
+    (text) => `<code>x</code> <pre>\n${text}\n</pre>`,
+    (text) =>
+      `<blockquote>\n<blockquote>x</blockquote>\n${text}\n</blockquote>`,
+    (text) => `<pre>\n${text}`,
+  ]) {
+    assert.deepEqual(recordsIn(copy(clean)), [], copy(clean));
+    assert.equal(parseRecord(copy(blocked)).verdict, "blocking findings");
+    const after = data({
+      issueComments: [comment(clean), comment(copy(blocked))],
+    });
+    assert.equal(checkFreshReview(after).status, "FAIL", copy(blocked));
+    // Under an approval of the same or of another reviewer it counts as well.
+    assert.equal(parseRecord(`${clean}\n\n${copy(blocked)}`).verdict, null);
+    const other = copy(blocked.replace("code-reviewer", "security-reviewer"));
+    const names = recordsIn(`${clean}\n\n${other}`).map((r) => r.reviewer);
+    if (!other.startsWith("<pre>\n") || other.endsWith("</pre>"))
+      assert.deepEqual(names, ["code-reviewer", "security-reviewer"]);
+  }
+  // A quoted or indented line opens nothing for the lines after it.
+  for (const line of ["> wrapped in <pre>", "    <code>", "> ```"])
+    assert.equal(
+      parseRecord(`${line}\n\n${clean}`).verdict,
+      "no blocking findings"
+    );
+  // A tag that is only named in a code span copies nothing.
+  const named = clean.replace("Verdict", "The `<pre>` tag is closed.\nVerdict");
+  assert.equal(parseRecord(named).verdict, "no blocking findings");
+});
+
+test("a comment edited into an objection counts from the edit, an edited approval does not", () => {
+  const clean = record("Fresh-context review", "code-reviewer");
+  const blocked = clean.replace("no blocking findings", "blocking findings");
+  const at = (body, created, updated = created) =>
+    comment(body, {
+      created_at: `2026-12-27T0${created}:00:00Z`,
+      updated_at: `2026-12-27T0${updated}:00:00Z`,
+    });
+  const edited = data({ issueComments: [at(blocked, 1, 3), at(clean, 2)] });
+  assert.equal(checkFreshReview(edited).status, "FAIL");
+  const typo = data({ issueComments: [at(clean, 1, 3), at(blocked, 2)] });
+  assert.equal(checkFreshReview(typo).status, "FAIL");
 });
 
 test("the last line-anchored Verdict wins; a clean verdict is required", () => {

@@ -332,7 +332,6 @@ async def test_log_out_of_a_staff_app_ends_this_browsers_sign_in_only(
 ):
     browser = Browser(db_async, person)
     _, account = await browser.open(None)
-    _, second_account = await browser.open(None)
     _, hr = await browser.open("hr")
     _, ops = await browser.open("ops")
     advance(clock, seconds=5)
@@ -342,7 +341,7 @@ async def test_log_out_of_a_staff_app_ends_this_browsers_sign_in_only(
         done = await async_client.post(f"{SESSIONS}/logout", json={"session_token": hr})
         assert done.status_code == 200
 
-    for secret in (account, second_account, hr, ops):
+    for secret in (account, hr, ops):
         assert (await exchange(async_client, secret)).status_code == 401
     assert (await exchange(async_client, elsewhere)).status_code == 200
 
@@ -353,6 +352,7 @@ async def test_a_sign_in_that_is_replaced_takes_its_staff_apps_with_it(
     before, after = Browser(db_async, person), Browser(db_async, person)
     after.signed_in_at = before.signed_in_at + timedelta(minutes=5)
     _, replaced = await before.open(None)
+    _, beside = await before.open(None)
     _, gms = await before.open("gaa-admin")
     events, _ = await before.open("events")
     _, account = await after.open(None)
@@ -361,7 +361,7 @@ async def test_a_sign_in_that_is_replaced_takes_its_staff_apps_with_it(
     # What auth.barrels.gd does with the session its cookie held before.
     await async_client.post(f"{SESSIONS}/logout", json={"session_token": replaced})
 
-    for secret in (replaced, gms):
+    for secret in (replaced, beside, gms):
         assert (await exchange(async_client, secret)).status_code == 401
     for secret in (account, hr):
         assert (await exchange(async_client, secret)).status_code == 200

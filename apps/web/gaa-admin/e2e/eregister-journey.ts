@@ -1,6 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import type { RegisterObservationRead } from "@barrelsgd/api-client";
+import {
+  authGetUserMe,
+  createFetch,
+  eregisterListRegisterObservations,
+} from "@barrelsgd/api-client";
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { processEnv } from "../../../../tests/kit";
@@ -72,18 +77,29 @@ export async function saveAndApprove(
   await expect(approved).toBeVisible();
 }
 
+/** The generated client, sending with the cookies of the pages in `context`. */
+function clientOf(context: BrowserContext) {
+  return createFetch({
+    transport: async ({ headers, method, url }) => {
+      const answer = await context.request.fetch(url, { headers, method });
+      return new Response(await answer.text(), {
+        headers: { "content-type": answer.headers()["content-type"] ?? "" },
+        status: answer.status(),
+      });
+    },
+    baseURL: ORIGIN,
+  });
+}
+
 /** What the register holds for the station, newest first. */
 export async function registerEntries(
   context: BrowserContext
 ): Promise<RegisterObservationRead[]> {
-  const response = await context.request.get(
-    "/api/v1/eregister/observations?kind=SYNOP&station_id=78958&limit=5"
-  );
-  expect(response.status()).toBe(200);
-  const { observations } = (await response.json()) as {
-    observations: RegisterObservationRead[];
-  };
-  return observations;
+  const { data } = await eregisterListRegisterObservations({
+    client: clientOf(context),
+    query: { kind: "SYNOP", limit: 5, station_id: "78958" },
+  });
+  return data.observations;
 }
 
 /** The id of the account that is signed in, which has to be `email`. */
@@ -91,13 +107,7 @@ export async function accountId(
   context: BrowserContext,
   email: string
 ): Promise<string> {
-  const response = await context.request.get("/api/v1/auth/users/me");
-  expect(response.status()).toBe(200);
-  const user = (await response.json()) as {
-    id: string;
-    email: string;
-    is_superuser: boolean;
-  };
+  const { data: user } = await authGetUserMe({ client: clientOf(context) });
   expect(user.email).toBe(email);
   expect(user.is_superuser).toBe(false);
   return user.id;

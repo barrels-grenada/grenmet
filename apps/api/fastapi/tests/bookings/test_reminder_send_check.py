@@ -152,6 +152,33 @@ async def test_a_moved_booking_is_reminded_once_and_of_its_last_time(
     assert await reminders.enqueue_due_reminders(db_async, now=due, **once) == 0
 
 
+@pytest.mark.parametrize("status", ["pending", "dead"])
+async def test_the_new_time_does_not_wait_for_the_next_try_of_the_old_mail(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    subjects: Callable[[], list[str]],
+    status: str,
+) -> None:
+    """The old mail failed and is tried again in hours, or was given up. The booking is
+    then moved, and moved back after the new reminder was queued."""
+    studio, receipt, slots = await _waiting_reminder(db_async, async_client)
+    once = {"organisation_id": studio.org_id}
+    [old] = await _reminders(db_async, studio)
+    old.status, old.next_attempt_at = status, utc_now() + timedelta(hours=3)
+    await db_async.commit()
+
+    for target in (slots[-1], slots[0]):
+        start = await _move(db_async, async_client, receipt, target)
+        due = start - timedelta(hours=1)
+        assert await reminders.enqueue_due_reminders(db_async, now=due, **once) == 1
+        assert await reminders.enqueue_due_reminders(db_async, now=due, **once) == 0
+        await db_async.commit()
+
+    await _send(db_async)
+    await _send(db_async, now=utc_now() + timedelta(hours=4))
+    assert len(subjects()) == 1
+
+
 async def test_a_check_that_fails_is_a_failed_try(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,

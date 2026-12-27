@@ -14,7 +14,8 @@ manage link (``manage_link``, minted now) and, for a guest, the account invitati
 
 Mail can wait for hours when the provider is down, so each reminder is checked right
 before it is sent (``send_check``). One for a booking that was cancelled or moved is
-dropped, and its key is free again: the next run queues a moved booking for its new time.
+dropped. The next run queues a moved booking for its new time, and does not wait for the
+old mail's next try (``_set_moved_aside``).
 
 The same job queues reminders to book again (``enqueue_due_rebook_reminders``):
 one email, once, for a customer who ticked the box when booking a service that
@@ -24,7 +25,18 @@ offers it (``Service.rebook_after_days``).
 import uuid
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import Exists, String, and_, cast, exists, func, literal, select
+from sqlalchemy import (
+    DateTime,
+    Exists,
+    String,
+    and_,
+    cast,
+    exists,
+    func,
+    literal,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -35,7 +47,7 @@ from src.config import settings
 from src.contacts.models import Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
-from src.outbox import Outbox, OutboxMessage
+from src.outbox import Outbox, OutboxMessage, OutboxStatus
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
@@ -110,6 +122,7 @@ async def _enqueue_due_reminders(
     Returns how many reminders were newly queued. ``organisation_id`` limits the run
     to one organisation (tests, backfills)."""
     moment = now or utc_now()
+    await _set_moved_aside(session, organisation_id)
     lead = func.make_interval(0, 0, 0, 0, BookingProfile.reminder_lead_hours)
     # Already queued (once per booking, whatever the lead time was then): left out
     # in SQL, so a lead-time change never reminds a booking twice and sent
@@ -182,12 +195,41 @@ async def _enqueue_due_reminders(
     return queued
 
 
+async def _set_moved_aside(session: AsyncSession, organisation_id: str | None) -> None:
+    """Free the key of a reminder that was not sent before its booking moved. Its next try
+    can be hours away, or it was given up, and the new time needs a reminder now. The
+    longer key makes ``_reminder_not_to_send`` drop it. One being sent is left alone."""
+    booking_key = literal(REMINDER_DEDUPE_PREFIX) + cast(Booking.id, String)
+    moved = (
+        select(Outbox.id)
+        .join(Booking, Outbox.dedupe_key == booking_key)
+        .where(
+            Outbox.topic == outbox_handlers.EMAIL_SEND,
+            Outbox.status.in_((OutboxStatus.PENDING.value, OutboxStatus.DEAD.value)),
+            cast(Outbox.payload["written_for"].astext, DateTime) != Booking.starts_at,
+        )
+        .with_for_update(of=Outbox, skip_locked=True)
+    )
+    if organisation_id is not None:
+        moved = moved.where(Booking.organisation_id == organisation_id)
+    await session.execute(
+        update(Outbox)
+        .where(Outbox.id.in_(moved))
+        .values(dedupe_key=Outbox.dedupe_key + ":" + cast(Outbox.id, String))
+        .execution_options(synchronize_session=False)
+    )
+
+
 @outbox_handlers.send_check(REMINDER_DEDUPE_PREFIX)
 async def _reminder_not_to_send(
     session: AsyncSession, message: OutboxMessage
 ) -> str | None:
     """A reminder that waited: its booking is not on any more, or was moved."""
-    booking_id = message.dedupe_key.removeprefix(REMINDER_DEDUPE_PREFIX)
+    booking_id, _, set_aside = message.dedupe_key.removeprefix(
+        REMINDER_DEDUPE_PREFIX
+    ).partition(":")
+    if set_aside:
+        return "The booking was moved to another time"
     booking = (
         await session.execute(
             select(Booking.status, Booking.starts_at).where(

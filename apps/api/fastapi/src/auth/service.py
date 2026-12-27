@@ -333,6 +333,8 @@ async def update_user(
     return db_user
 
 
+#: How long the last notice to a deleted account is tried.
+ACCOUNT_DELETED_NOTICE_USEFUL = timedelta(hours=1)
 PROFILE_AUDIT_FIELDS = (
     "first_name",
     "middle_name",
@@ -341,8 +343,6 @@ PROFILE_AUDIT_FIELDS = (
     "preferred_name",
 )
 #: The person's own postal address columns (#3427). Audited with the profile edit.
-#: How long the last notice to a deleted account is tried.
-ACCOUNT_DELETED_NOTICE_USEFUL = timedelta(hours=1)
 ADDRESS_FIELDS = ("address_line_1", "address_line_2", "address_town", "address_parish")
 
 

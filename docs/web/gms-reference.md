@@ -364,7 +364,8 @@ src/app/
   in any case, because it shows more of a warning than the version tells.
   `warning-age.test.tsx` plays the promised times through. It never refreshes without an
   answer, because Next.js would then replace the page with the browser's error page; after 30
-  seconds of silence it says that the page stopped updating.
+  seconds of silence it says that the page stopped updating, and a warning past its own end is
+  marked as ended (`in-force.tsx`; use `useInForce`, `UntilEnd` or `AsPartsEnd` on a new surface).
 
 ## Forms
 

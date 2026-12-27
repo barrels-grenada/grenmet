@@ -220,6 +220,24 @@ export function toWarningDetail(
   };
 }
 
+/**
+ * What the page of a warning says after each of its parts has ended. An open page that
+ * gets no answer goes on with these (`AsPartsEnd`), so it shows no part that is over.
+ */
+export function detailsAfterEachEnd(
+  alert: CapAlertPublicView,
+  now = new Date()
+): { detail: WarningDetail; from: number }[] {
+  if (alert.lifecycle_state !== "PUBLISHED") return [];
+  const ends = (alert.info ?? [])
+    .map(({ expires }) => Date.parse(expires ?? ""))
+    .filter((end) => end > now.getTime());
+  return [...new Set(ends)].flatMap((from) => {
+    const detail = toWarningDetail(alert, new Date(from));
+    return detail ? { detail, from } : [];
+  });
+}
+
 export interface EndedWarning {
   endedAt: string;
   event: string;

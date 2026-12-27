@@ -1,10 +1,16 @@
 import { warningLevelHeading } from "@barrelsgd/gms/warning-levels";
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
+import { AsPartsEnd } from "@/components/in-force";
 import { ReadOften } from "@/components/keep-current";
 import { fetchPublicAlert } from "@/lib/cap";
 import { cn } from "@/lib/utils";
-import { toWarningDetail, warningHref } from "@/lib/warning-detail";
+import type { WarningDetail } from "@/lib/warning-detail";
+import {
+  detailsAfterEachEnd,
+  toWarningDetail,
+  warningHref,
+} from "@/lib/warning-detail";
 
 const FRAME = "ui-card flex flex-col gap-2 p-4";
 
@@ -35,7 +41,34 @@ export async function LinkedAlert({
   }
   const detail = toWarningDetail(result.alert);
   if (!detail) return null;
-  const replaced = Boolean(result.alert.replaced_by_identifier);
+  const box = (shown: WarningDetail) => (
+    <LinkedBox
+      className={className}
+      detail={shown}
+      replaced={Boolean(result.alert.replaced_by_identifier)}
+    />
+  );
+  return (
+    <AsPartsEnd
+      later={detailsAfterEachEnd(result.alert).map((next) => ({
+        from: next.from,
+        shown: box(next.detail),
+      }))}
+    >
+      {box(detail)}
+    </AsPartsEnd>
+  );
+}
+
+function LinkedBox({
+  className,
+  detail,
+  replaced,
+}: {
+  className?: string;
+  detail: WarningDetail;
+  replaced: boolean;
+}) {
   // An All Clear warns of nothing: no word here may read as a warning in effect.
   const allClear = detail.level === "all-clear";
   const [now, later] = allClear
@@ -94,7 +127,7 @@ export async function LinkedAlert({
       )}
       <Link
         className="text-body text-gm-blue-ink leading-body w-fit font-semibold underline"
-        href={warningHref(identifier) as never}
+        href={warningHref(detail.identifier) as never}
       >
         Read the {what}
       </Link>

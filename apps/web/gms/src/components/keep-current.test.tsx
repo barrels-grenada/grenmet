@@ -60,7 +60,7 @@ describe("KeepCurrent", () => {
   it("reads the page again at the first check after a warning changed", async () => {
     const fetchMock = answers(shown("a"));
     vi.stubGlobal("fetch", fetchMock);
-    render(<KeepCurrent alerts={shown("a")} />);
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
     await pass(CHECK_EVERY_MS);
     // Without the cookie the gate before staging answers in place of the site.
     expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe("same-origin");
@@ -76,7 +76,7 @@ describe("KeepCurrent", () => {
 
   it("reads everything again every two minutes without a change", async () => {
     vi.stubGlobal("fetch", answers(shown("a")));
-    render(<KeepCurrent alerts={shown("a")} />);
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
     await pass(READ_EVERY_MS - 1);
     expect(refresh).not.toHaveBeenCalled();
     await pass(1);
@@ -90,7 +90,7 @@ describe("KeepCurrent", () => {
       vi.stubGlobal("fetch", answers(shown("a")));
       const often = render(
         <>
-          <KeepCurrent alerts={shown("a")} />
+          <KeepCurrent alerts={shown("a")} readAt={Date.now()} />
           <ReadOften />
         </>
       );
@@ -99,7 +99,7 @@ describe("KeepCurrent", () => {
         expect(refresh).toHaveBeenCalledTimes(times);
       }
       // Another page without them: back to two minutes.
-      often.rerender(<KeepCurrent alerts={shown("a")} />);
+      often.rerender(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
       await pass(CHECK_EVERY_MS);
       refresh.mockReset();
       await pass(READ_EVERY_MS - 2 * CHECK_EVERY_MS);
@@ -111,11 +111,15 @@ describe("KeepCurrent", () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({ version: null }, { status: 503 })
     );
-    const { rerender } = render(<KeepCurrent alerts={shown("a")} />);
+    const { rerender } = render(
+      <KeepCurrent alerts={shown("a")} readAt={Date.now()} />
+    );
     await pass(CHECK_EVERY_MS);
     expect(refresh).toHaveBeenCalledTimes(1);
     // The page now says it itself, and there was an answer: no notice, no more reads.
-    rerender(<KeepCurrent alerts={{ status: "unavailable" }} />);
+    rerender(
+      <KeepCurrent alerts={{ status: "unavailable" }} readAt={Date.now()} />
+    );
     await pass(4 * CHECK_EVERY_MS);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("status")).toBeNull();
@@ -127,7 +131,7 @@ describe("KeepCurrent", () => {
     const state = vi
       .spyOn(document, "visibilityState", "get")
       .mockReturnValue("hidden");
-    render(<KeepCurrent alerts={shown("a")} />);
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
     await pass(10 * CHECK_EVERY_MS);
     expect(fetchMock).not.toHaveBeenCalled();
     state.mockReturnValue("visible");
@@ -150,7 +154,7 @@ describe("KeepCurrent", () => {
     "says that it stopped updating after %s, and keeps the page",
     async (_, answer) => {
       vi.stubGlobal("fetch", answer);
-      render(<KeepCurrent alerts={shown("a")} />);
+      render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
       await pass(SILENT_AFTER_MS - 1);
       expect(screen.queryByRole("status")).toBeNull();
       await pass(1);
@@ -170,7 +174,9 @@ describe("KeepCurrent", () => {
 
   it("does not claim an earlier update when it was opened in an outage", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
-    render(<KeepCurrent alerts={{ status: "unavailable" }} />);
+    render(
+      <KeepCurrent alerts={{ status: "unavailable" }} readAt={Date.now()} />
+    );
     await pass(4 * CHECK_EVERY_MS);
     const notice = screen.getByRole("status");
     expect(notice).toHaveTextContent("still can't read the warnings");
@@ -196,14 +202,19 @@ describe("KeepCurrent", () => {
       setTimeout(() => stop.abort(new Error("timeout")), ms);
       return stop.signal;
     });
-    render(<KeepCurrent alerts={shown("a")} />);
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
     await pass(SILENT_AFTER_MS);
     expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
   });
 
   it("says when a warning on a page without updates is over", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
-    render(<KeepCurrent alerts={shown("a", "2027-02-02T12:00:30Z")} />);
+    render(
+      <KeepCurrent
+        alerts={shown("a", "2027-02-02T12:00:30Z")}
+        readAt={Date.now()}
+      />
+    );
     await pass(4 * CHECK_EVERY_MS);
     expect(screen.getByRole("status")).toHaveTextContent(
       "A warning shown here has started or ended since then."

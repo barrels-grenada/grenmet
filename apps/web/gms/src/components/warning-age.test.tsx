@@ -383,7 +383,7 @@ describe("the age of a warning on the weather site", () => {
           let shown = told(now);
           const open = () => (
             <>
-              <KeepCurrent alerts={now.alerts} />
+              <KeepCurrent alerts={now.alerts} readAt={Date.now()} />
               <ReadOften />
             </>
           );
@@ -416,10 +416,12 @@ describe("the age of a warning on the weather site", () => {
         playApi(all, dropsCopies);
         await pass(opened * 1000);
         let alerts = await fetchActiveAlerts();
-        const view = render(<KeepCurrent alerts={alerts} />);
+        const view = render(
+          <KeepCurrent alerts={alerts} readAt={Date.now()} />
+        );
         refresh.mockImplementation(async () => {
           alerts = await fetchActiveAlerts();
-          view.rerender(<KeepCurrent alerts={alerts} />);
+          view.rerender(<KeepCurrent alerts={alerts} readAt={Date.now()} />);
         });
         while (seconds() < LAST_S - 1) {
           await pass(1000);

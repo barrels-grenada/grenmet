@@ -1,4 +1,7 @@
+"use client";
+
 import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { useInForce } from "@/components/in-force";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
 import { alertsLevel, alertsSummary, laterWarnings } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
@@ -148,7 +151,7 @@ function greenNoteFor(green: GreenStatus | undefined): string {
  * alerts in the wording.
  */
 export function WarningStatusBand({
-  alerts,
+  alerts: read,
   checkedAt,
   green,
 }: {
@@ -156,6 +159,7 @@ export function WarningStatusBand({
   checkedAt: Date;
   green?: GreenStatus;
 }) {
+  const alerts = useInForce(read);
   const copy = bandCopy(alerts, green);
   const StatusIcon = copy.allClear ? ShieldCheckIcon : TriangleAlertIcon;
   const greenNote = greenNoteFor(green);

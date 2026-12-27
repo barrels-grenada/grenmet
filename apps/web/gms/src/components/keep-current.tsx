@@ -3,11 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { FreshnessNotice } from "@/components/freshness-notice";
+import { usePassed } from "@/components/in-force";
 import type { AlertsSource } from "@/components/with-alerts";
-import { WithAlerts } from "@/components/with-alerts";
+import { WithReadAlerts } from "@/components/with-alerts";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { nextWarningChange, warningVersion } from "@/lib/cap-alerts";
 import { postedLabel } from "@/lib/clock";
+import { setStoppedClock } from "@/lib/stopped-clock";
 
 /** How often an open page asks whether the warnings changed, at most. */
 export const CHECK_EVERY_MS = 15_000;
@@ -61,29 +63,73 @@ async function presentVersion(): Promise<string | null> {
   }
 }
 
-function silenceNotice(lastAnswer: number, alerts: AlertsResult): string {
-  // Opened during an outage: there is no last update to name.
-  if (alerts.status !== "ok")
-    return "This page still can't read the warnings, and keeps trying. There may be one in effect, so listen to local radio or call NaDMA.";
+/** What the page says after silence. Both times are by the site's clock. */
+function Silence({
+  alerts,
+  lastAnswer,
+  now,
+}: {
+  alerts: AlertsResult;
+  lastAnswer: number;
+  now: number;
+}) {
   const change = nextWarningChange(alerts);
-  const over =
-    change !== undefined && change <= Date.now()
-      ? " A warning shown here has started or ended since then."
-      : "";
-  return `This page has stopped updating. Last update: ${postedLabel(new Date(lastAnswer).toISOString())}.${over} Warnings may have changed, so listen to local radio or call NaDMA.`;
+  const over = usePassed(change === undefined ? [] : [change]) > 0;
+  let message =
+    // Opened during an outage: there is no last update to name.
+    "This page still can't read the warnings, and keeps trying. There may be one in effect, so listen to local radio or call NaDMA.";
+  if (alerts.status === "ok") {
+    // The time ends in "a.m." or "p.m.", so it closes the sentence itself.
+    const last = postedLabel(new Date(lastAnswer).toISOString(), new Date(now));
+    message = `This page has stopped updating. Last update: ${last}${over ? " A warning shown here has started or ended since then." : ""} Warnings may have changed, so listen to local radio or call NaDMA.`;
+  }
+  return (
+    // Above the warnings and in view while the reader scrolls. The masthead makes way for
+    // it (`header.tsx`), so a phone keeps room for the page.
+    <div
+      className="bg-background border-gm-border sticky top-0 z-50 border-b pb-2"
+      id="stopped-updating"
+    >
+      <div className="ui-column">
+        <FreshnessNotice message={message} />
+      </div>
+    </div>
+  );
 }
 
-function Watch({ alerts }: { alerts: AlertsResult }) {
+function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<string | null>(null);
-  const [startedAt] = useState(() => Date.now());
+  const [silence, setSilence] = useState<{
+    lastAnswer: number;
+    now: number;
+  } | null>(null);
   /** When the last answer came, when the page was read, and whether a check failed since. */
-  const times = useRef({ answer: startedAt, failed: false, read: startedAt });
+  const times = useRef({ answer: readAt, failed: false, read: readAt });
+  /** How far the site's clock is ahead of this device's, which can be wrong. */
+  const ahead = useRef(0);
+  const siteTime = () => Date.now() + ahead.current;
+
+  useEffect(() => {
+    ahead.current = readAt - Date.now();
+    // Read again, so the page no longer has to judge by itself what is over.
+    setStoppedClock(null);
+    return () => setStoppedClock(null);
+  }, [readAt]);
+
+  const silent = silence !== null;
+  const tick = useEffectEvent(() => setStoppedClock(siteTime()));
+  useEffect(() => {
+    if (!silent) return;
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [silent]);
 
   const sayIfSilent = () => {
     const { answer } = times.current;
-    if (Date.now() - answer >= SILENT_AFTER_MS)
-      setNotice(silenceNotice(answer, alerts));
+    const now = siteTime();
+    if (now - answer >= SILENT_AFTER_MS)
+      setSilence({ lastAnswer: answer, now });
   };
 
   /** Asks, reads the page again when it must, and says how long to wait. */
@@ -91,9 +137,9 @@ function Watch({ alerts }: { alerts: AlertsResult }) {
     const seen = times.current;
     if (seen.failed) sayIfSilent();
     const readEvery = showingWarnings > 0 ? READ_OFTEN_MS : READ_EVERY_MS;
-    const due = Date.now() >= seen.read + readEvery;
+    const due = siteTime() >= seen.read + readEvery;
     const version = await presentVersion();
-    const now = Date.now();
+    const now = siteTime();
     if (version === null) {
       // Never refresh now: Next.js would swap the page for the browser's error page.
       seen.failed = true;
@@ -106,7 +152,7 @@ function Watch({ alerts }: { alerts: AlertsResult }) {
     const wasSilent = now - seen.answer >= SILENT_AFTER_MS;
     seen.answer = now;
     seen.failed = false;
-    setNotice(null);
+    setSilence(null);
     if (due || wasSilent || version !== warningVersion(alerts)) {
       seen.read = now;
       router.refresh();
@@ -145,23 +191,26 @@ function Watch({ alerts }: { alerts: AlertsResult }) {
     };
   }, []);
 
-  return notice ? (
-    <div className="ui-column pb-2">
-      <FreshnessNotice message={notice} />
-    </div>
-  ) : null;
+  return silence ? <Silence alerts={alerts} {...silence} /> : null;
 }
 
 /**
  * Keeps an open page true. It asks a few times a minute whether the warnings changed and
  * then reads itself again; a page that shows warnings does so every half minute in any
  * case, any other every two minutes. Without an answer it says so, and doesn't show old
- * warnings as if they were current.
+ * warnings as if they were current: one whose own end has passed is over (`in-force.tsx`).
  */
-export function KeepCurrent({ alerts }: { alerts: AlertsSource }) {
+export function KeepCurrent({
+  alerts,
+  readAt,
+}: {
+  alerts: AlertsSource;
+  /** When the site wrote this page, by its own clock (epoch ms). */
+  readAt: number;
+}) {
   return (
-    <WithAlerts alerts={alerts} fallback={null}>
-      {(value) => <Watch alerts={value} />}
-    </WithAlerts>
+    <WithReadAlerts alerts={alerts} fallback={null}>
+      {(value) => <Watch alerts={value} readAt={readAt} />}
+    </WithReadAlerts>
   );
 }

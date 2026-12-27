@@ -8,12 +8,18 @@ import { TriangleAlertIcon } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { AsPartsEnd } from "@/components/in-force";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { fetchPublicAlert } from "@/lib/cap";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { cn } from "@/lib/utils";
-import { toWarningDetail, warningHref } from "@/lib/warning-detail";
+import type { WarningDetail } from "@/lib/warning-detail";
+import {
+  detailsAfterEachEnd,
+  toWarningDetail,
+  warningHref,
+} from "@/lib/warning-detail";
 import {
   WARNING_LEVEL_SURFACE,
   warningLevelHeading,
@@ -43,11 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * The level strip: the issued colour while in force; grey "Ended" after. A Cancel
  * message has no level to name: its own is not that of the warning it withdrew.
  */
-function WarningStrip({
-  detail,
-}: {
-  detail: NonNullable<ReturnType<typeof toWarningDetail>>;
-}) {
+function WarningStrip({ detail }: { detail: WarningDetail }) {
   const issuedLevel = detail.level;
   const level = detail.ended ? "unknown" : issuedLevel;
   return (
@@ -104,7 +106,7 @@ function CancelledWarning({ identifier }: { identifier: string }) {
  * The words above the text: what an ended warning said is not advice for now, and
  * neither is a Cancel message whose own text is over.
  */
-function headings(detail: NonNullable<ReturnType<typeof toWarningDetail>>) {
+function headings(detail: WarningDetail) {
   return detail.adviceForNow
     ? { advice: "What to do", expect: "What to expect" }
     : {
@@ -117,9 +119,7 @@ function headings(detail: NonNullable<ReturnType<typeof toWarningDetail>>) {
  * When it counts. A Cancel message calls the hazard off, so its own end is only that
  * of its advice. An ended warning gives its times and claims nothing about now.
  */
-function whenItCounts(
-  detail: NonNullable<ReturnType<typeof toWarningDetail>>
-): [string, string | null][] {
+function whenItCounts(detail: WarningDetail): [string, string | null][] {
   if (detail.cancels) {
     return [["Advice valid until", detail.expires]];
   }
@@ -142,11 +142,7 @@ function whenItCounts(
 }
 
 /** The other parts of the warning, each with its own level, times and advice. */
-function OtherAreas({
-  detail,
-}: {
-  detail: NonNullable<ReturnType<typeof toWarningDetail>>;
-}) {
+function OtherAreas({ detail }: { detail: WarningDetail }) {
   if (detail.others.length === 0) return null;
   return (
     <div className="scroll-mt-24" id="other-areas">
@@ -200,11 +196,7 @@ function OtherAreas({
 }
 
 /** Where, when and how likely. */
-function WarningFacts({
-  detail,
-}: {
-  detail: NonNullable<ReturnType<typeof toWarningDetail>>;
-}) {
+function WarningFacts({ detail }: { detail: WarningDetail }) {
   return (
     <dl className="ui-note grid gap-4 p-4 lg:p-5">
       {[
@@ -229,64 +221,18 @@ function WarningFacts({
   );
 }
 
-/**
- * One warning in the shape of the GMS content contract
- * (docs/operations/warning-ibf-framework.md §6): what is expected, what to do,
- * where, when, how likely — the Met Office / NWS "what, where, when, impacts"
- * structure, read from the public CAP feed.
- */
-export default async function WarningPage({ params, searchParams }: Props) {
-  // Started now so the icon request runs beside the warning request.
-  const iconsRequest = fetchEventIcons();
-  const result = await load(params);
-
-  if (result.status === "not-found") {
-    notFound();
-  }
-  if (result.status === "unavailable") {
-    return (
-      <>
-        <PageHeader title="Warning" />
-        <p className="ui-note border-gm-risk-amber text-body text-gm-text-secondary leading-body p-4 lg:p-5">
-          This warning cannot be retrieved right now. This does not mean it has
-          ended — check{" "}
-          <Link className="text-gm-blue-ink underline" href="/alerts">
-            warnings in effect
-          </Link>{" "}
-          or contact the Grenada Meteorological Service directly.
-        </p>
-      </>
-    );
-  }
-
-  if (result.alert.replaced_by_identifier) {
-    const from = encodeURIComponent(result.alert.identifier);
-    redirect(
-      `${warningHref(result.alert.replaced_by_identifier)}?updatedFrom=${from}` as Route
-    );
-  }
-
-  const detail = toWarningDetail(result.alert);
-  if (!detail) {
-    // A Cancel message without a text of its own: the cancelled warning says why.
-    const cancelled = cancelledWarning(result.alert);
-    if (cancelled) {
-      redirect(warningHref(cancelled) as Route);
-    }
-    notFound();
-  }
+/** The whole text of the page, as it stands at one moment. */
+function WarningText({
+  detail,
+  icons,
+  previous,
+}: {
+  detail: WarningDetail;
+  icons: Awaited<ReturnType<typeof fetchEventIcons>>;
+  previous: WarningDetail | null;
+}) {
   const heading = headings(detail);
-
-  const { updatedFrom } = await searchParams;
-  const icons = await iconsRequest;
   const eventIcon = eventIconFor(icons, detail.event);
-  const previous = updatedFrom ? await fetchPublicAlert(updatedFrom) : null;
-  const previousDetail =
-    previous?.status === "ok" &&
-    previous.alert.replaced_by_identifier === result.alert.identifier
-      ? toWarningDetail(previous.alert)
-      : null;
-
   return (
     <>
       <PageHeader
@@ -295,10 +241,10 @@ export default async function WarningPage({ params, searchParams }: Props) {
         title={detail.event}
       />
 
-      {previousDetail && (
+      {previous && (
         <p className="ui-note text-body text-gm-text-secondary leading-body mb-6 p-4 lg:p-5">
-          Updated from {previousDetail.event}
-          {previousDetail.issued ? `, issued ${previousDetail.issued}` : ""}.
+          Updated from {previous.event}
+          {previous.issued ? `, issued ${previous.issued}` : ""}.
         </p>
       )}
 
@@ -372,5 +318,75 @@ export default async function WarningPage({ params, searchParams }: Props) {
         className="text-body-sm text-gm-text-secondary leading-body-sm mt-8"
       />
     </>
+  );
+}
+
+/**
+ * One warning in the shape of the GMS content contract
+ * (docs/operations/warning-ibf-framework.md §6): what is expected, what to do,
+ * where, when, how likely — the Met Office / NWS "what, where, when, impacts"
+ * structure, read from the public CAP feed.
+ */
+export default async function WarningPage({ params, searchParams }: Props) {
+  // Started now so the icon request runs beside the warning request.
+  const iconsRequest = fetchEventIcons();
+  const result = await load(params);
+
+  if (result.status === "not-found") {
+    notFound();
+  }
+  if (result.status === "unavailable") {
+    return (
+      <>
+        <PageHeader title="Warning" />
+        <p className="ui-note border-gm-risk-amber text-body text-gm-text-secondary leading-body p-4 lg:p-5">
+          This warning cannot be retrieved right now. This does not mean it has
+          ended — check{" "}
+          <Link className="text-gm-blue-ink underline" href="/alerts">
+            warnings in effect
+          </Link>{" "}
+          or contact the Grenada Meteorological Service directly.
+        </p>
+      </>
+    );
+  }
+
+  if (result.alert.replaced_by_identifier) {
+    const from = encodeURIComponent(result.alert.identifier);
+    redirect(
+      `${warningHref(result.alert.replaced_by_identifier)}?updatedFrom=${from}` as Route
+    );
+  }
+
+  const detail = toWarningDetail(result.alert);
+  if (!detail) {
+    // A Cancel message without a text of its own: the cancelled warning says why.
+    const cancelled = cancelledWarning(result.alert);
+    if (cancelled) {
+      redirect(warningHref(cancelled) as Route);
+    }
+    notFound();
+  }
+  const { updatedFrom } = await searchParams;
+  const icons = await iconsRequest;
+  const previous = updatedFrom ? await fetchPublicAlert(updatedFrom) : null;
+  const previousDetail =
+    previous?.status === "ok" &&
+    previous.alert.replaced_by_identifier === result.alert.identifier
+      ? toWarningDetail(previous.alert)
+      : null;
+
+  const text = (shown: WarningDetail) => (
+    <WarningText detail={shown} icons={icons} previous={previousDetail} />
+  );
+  return (
+    <AsPartsEnd
+      later={detailsAfterEachEnd(result.alert).map((next) => ({
+        from: next.from,
+        shown: text(next.detail),
+      }))}
+    >
+      {text(detail)}
+    </AsPartsEnd>
   );
 }

@@ -8,6 +8,7 @@ import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { UntilEnd } from "@/components/in-force";
 import type {
   AlertsResult,
   HazardGroup,
@@ -48,23 +49,39 @@ function AlertCard({
   // A drill never wears a level colour or heading: it is not a live warning.
   const body = (
     <>
-      <span
-        aria-hidden="true"
-        className={linked ? WARNING_LEVEL_SWATCH[level] : "bg-gm-border"}
-      />
-      <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+      <UntilEnd ends={alert.expires} over={<span className="bg-gm-border" />}>
         <span
-          className={cn(
-            "ui-kicker w-fit rounded px-2 py-0.5",
-            linked
-              ? WARNING_LEVEL_SURFACE[level]
-              : "border-gm-border text-gm-text-secondary border"
-          )}
+          aria-hidden="true"
+          className={linked ? WARNING_LEVEL_SWATCH[level] : "bg-gm-border"}
+        />
+      </UntilEnd>
+      <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+        <UntilEnd
+          ends={alert.expires}
+          over={
+            <span
+              className={cn(
+                "ui-kicker w-fit rounded px-2 py-0.5",
+                WARNING_LEVEL_SURFACE.unknown
+              )}
+            >
+              {linked ? "Ended" : `${alert.status}: ended`}
+            </span>
+          }
         >
-          {linked
-            ? warningLevelHeading(level)
-            : `${alert.status}: not a live warning`}
-        </span>
+          <span
+            className={cn(
+              "ui-kicker w-fit rounded px-2 py-0.5",
+              linked
+                ? WARNING_LEVEL_SURFACE[level]
+                : "border-gm-border text-gm-text-secondary border"
+            )}
+          >
+            {linked
+              ? warningLevelHeading(level)
+              : `${alert.status}: not a live warning`}
+          </span>
+        </UntilEnd>
         <span
           className={cn(
             "text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold",
@@ -139,6 +156,10 @@ function GroupCard({
   );
 }
 
+const firstEnd = (alerts: readonly PublicAlert[]) =>
+  alerts.flatMap(({ expires }) => expires ?? []).sort(byTime)[0];
+const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
+
 /**
  * A page about one hazard never speaks for the others: it names the real warnings
  * that it does not list, also below a list of its own (a drill, or a warning for
@@ -153,9 +174,12 @@ function OtherWarnings({
   readonly later: readonly LaterWarning[];
 }) {
   const named = (words: string, list: readonly PublicAlert[]) =>
-    list.length > 0
-      ? `${words}: ${[...new Set(list.map((alert) => alert.event))].join(", ")}. `
-      : "";
+    list.length > 0 ? (
+      // Without an answer the sentence goes at the first end of one it names.
+      <UntilEnd ends={firstEnd(list)} over={null}>
+        {`${words}: ${[...new Set(list.map((alert) => alert.event))].join(", ")}. `}
+      </UntilEnd>
+    ) : null;
   if (alerts.length + later.length === 0) return null;
   return (
     <p className="text-body text-gm-text-primary leading-body font-semibold">

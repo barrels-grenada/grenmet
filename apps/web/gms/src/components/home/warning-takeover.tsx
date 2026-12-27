@@ -1,6 +1,9 @@
+"use client";
+
 import { TriangleAlertIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useInForce } from "@/components/in-force";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { alertsLevel, severityLevel } from "@/lib/cap-alerts";
 import { formatWarningTime, warningHref } from "@/lib/warning-detail";
@@ -10,7 +13,8 @@ import { formatWarningTime, warningHref } from "@/lib/warning-detail";
  * CAP alert (status Actual) is at the take-action level, and shows exactly
  * what the alert says — never a sample. Lower levels stay in the ribbon.
  */
-export function WarningTakeover({ alerts }: { alerts: AlertsResult }) {
+export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
+  const alerts = useInForce(read);
   if (alerts.status !== "ok" || alertsLevel(alerts) !== "take-action") {
     return null;
   }

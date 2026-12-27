@@ -46,19 +46,20 @@ If Redis fails in that moment, the copies live on for the 5 seconds that they ha
 | Where | The API does not answer | The whole server, or the reader's connection, does not answer | Before |
 | --- | --- | --- | --- |
 | Weather site, a page that is opened | "can't be retrieved", never an old warning | no page | the same |
-| Weather site, an open page | the same words within 30 s on the pages that show warnings, 15 s in the masthead of any other | it keeps what it shows. After 30 seconds without an answer it says that it stopped updating, since when, and whether a warning on it has started or ended since | API: the same within 30 s. Server: the browser's error page within 30 s |
+| Weather site, an open page | the same words within 30 s on the pages that show warnings, 15 s in the masthead of any other | it keeps what it shows. After 30 seconds without an answer it says that it stopped updating, since when, and whether a warning on it has started or ended since. A warning whose own end has passed is marked as ended | API: the same within 30 s. Server: the browser's error page within 30 s |
 | Alert site, a page that is opened | the last good answer, six hours old at most, marked as not live and with its time; parts that are over are left out. It can hold a cancelled warning or lack a newer one | no page | the same |
 | Alert site, an open page | after 5 minutes it says that it may be out of date | the same | the same |
 | All feeds | an error, no old copy | an error, no old copy | the same: the outage copy that was meant never worked (below) |
 
 The open page of the weather site in an outage of the server is the one place where a
-warning stays longer than before: it stays under a notice, where the reader had an error page.
+warning stays longer than before: it stays under a notice, where the reader had an error page
+(see "An open page").
 
 Tests: `apps/web/gms/src/components/warning-age.test.tsx` plays the rows of the weather
 site in normal use through with the real reads and the real open page: every second, for
 pages opened at many moments, with the longest and the shortest random waits, also for
 warnings that are cancelled seconds after publication and for a warning of which one area
-ends first. `keep-current.test.tsx` has the outage rows.
+ends first. `keep-current.test.tsx` and `in-force.test.tsx` have the outage rows.
 `apps/api/fastapi/tests/cap/test_public_cache_headers.py` publishes,
 updates and cancels a warning, and reads every feed and its header. What Cloudflare does
 with the headers is not tested.
@@ -193,7 +194,16 @@ again
 - every two minutes on any other page.
 
 It never reads the page again without an answer, because Next.js would then replace it with
-the browser's error page.
+the browser's error page. The page then keeps its last warnings, on three conditions:
+
+1. The notice stands above every warning and stays in view while the reader scrolls; the
+   masthead makes way for it.
+2. It gives the time of the last update and says that warnings may have changed.
+3. A warning whose own end has passed is not shown as in force
+   (`apps/web/gms/src/components/in-force.tsx`): its card says "Ended", and the page of one
+   warning goes on with the parts that are left. When none is left, the status says "Alerts
+   unavailable", never "No active alerts". The page counts by the site's clock, because a
+   phone's own can be wrong. Not covered: Green alerts and bulletins, which show their times.
 
 ## Static last-known-good snapshot (no origin needed)
 

@@ -69,6 +69,7 @@ export default function RootLayout({
   // outlook never holds back the warnings, which show as soon as they arrive.
   const alerts = fetchActiveAlerts();
   const green = fetchGreenStatus();
+  const readAt = Date.now();
 
   return (
     // gm-site scopes the GMS dark palette (packages/gms foundation) to this
@@ -94,8 +95,8 @@ export default function RootLayout({
             themeMode={THEME_DEFAULTS.theme_mode}
             themePreset={PREFERENCE_DEFAULTS.theme_preset}
           >
+            <KeepCurrent alerts={alerts} readAt={readAt} />
             <Header alerts={alerts} green={green} />
-            <KeepCurrent alerts={alerts} />
             <main
               className="flex-1 outline-none"
               id={MAIN_CONTENT_ID}

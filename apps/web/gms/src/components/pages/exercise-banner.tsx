@@ -1,3 +1,6 @@
+"use client";
+
+import { useWithoutEnded } from "@/components/in-force";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import {
   alertsLevel,
@@ -24,7 +27,7 @@ export function ExerciseBanner({
   only?: readonly string[];
   result: AlertsResult;
 }) {
-  const shown = onlyGroups(result, only);
+  const shown = onlyGroups(useWithoutEnded(result), only);
   const statuses = exerciseStatuses(shown);
 
   if (statuses.length === 0) {

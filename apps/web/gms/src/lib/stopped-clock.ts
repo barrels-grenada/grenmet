@@ -1,0 +1,71 @@
+import type { AlertsResult } from "@/lib/cap-alerts";
+
+/**
+ * The time by the site's clock while an open page gets no answer; null while it does.
+ * `KeepCurrent` sets it. Only then a page judges by itself that a warning is over: with
+ * an answer the site does, and a phone's own clock can be wrong.
+ */
+let stoppedAt: number | null = null;
+const listeners = new Set<() => void>();
+
+export function setStoppedClock(time: number | null): void {
+  stoppedAt = time;
+  for (const listener of listeners) listener();
+}
+
+export function onStoppedClock(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The latest of these times that the stopped page has passed; 0 for none. */
+export function latestPassed(times: readonly number[]): number {
+  if (stoppedAt === null) return 0;
+  const now = stoppedAt;
+  return Math.max(0, ...times.filter((time) => time <= now));
+}
+
+const endOf = ({ expires }: { expires?: string | null }) =>
+  expires ? Date.parse(expires) : Number.NaN;
+
+export function endsOf(result: AlertsResult): number[] {
+  if (result.status !== "ok") return [];
+  return [
+    ...result.groups.flatMap((group) => group.alerts),
+    ...(result.later ?? []),
+  ].map(endOf);
+}
+
+/** The warnings without those that were over at `time`. */
+export function withoutEnded(result: AlertsResult, time: number): AlertsResult {
+  if (result.status !== "ok" || time === 0) return result;
+  const runs = (alert: { expires?: string | null }) => !(endOf(alert) <= time);
+  const over = result.groups
+    .flatMap((group) => group.alerts)
+    .filter((alert) => alert.status === "Actual" && !runs(alert));
+  return {
+    ...result,
+    activeCount: Math.max(0, result.activeCount - over.length),
+    groups: result.groups.map((group) => ({
+      ...group,
+      alerts: group.alerts.filter(runs),
+    })),
+    later: result.later?.filter(runs),
+  };
+}
+
+/**
+ * The same for a status in words. When the last warning is over, nobody knows what
+ * holds now: that is "unavailable", never "No active alerts".
+ */
+export function knownInForce(result: AlertsResult, time: number): AlertsResult {
+  const left = withoutEnded(result, time);
+  if (left === result || left.status !== "ok") return left;
+  const actual = [
+    ...left.groups.flatMap((group) => group.alerts),
+    ...(left.later ?? []),
+  ].some((alert) => alert.status === "Actual");
+  return actual ? left : { status: "unavailable" };
+}

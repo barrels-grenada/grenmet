@@ -79,17 +79,40 @@ const OTHER_PERSON: ActionResult = {
     "Somebody else signed in on this browser after you opened this page, so nothing was saved. Sign in again as yourself in a new tab, then send this again.",
 };
 
-/** Whether the form was opened by somebody else (`WriterField`). */
-function openedByAnother(raw: unknown, userId: string): boolean {
+const NO_WRITER: ActionResult = {
+  kind: "failed",
+  message:
+    "The page did not say who opened it, so nothing was saved. Read the page again, then send this again.",
+};
+
+interface Outcome {
+  invalid: boolean;
+  result: ActionResult;
+  status: number;
+}
+
+/**
+ * The refusal of a form that the signed-in person did not open
+ * (`WriterField`), or of one that does not say who did.
+ */
+function notOpenedBy(raw: unknown, userId: string): Outcome | null {
   const { writer } = (raw ?? {}) as { writer?: unknown };
-  return writer !== undefined && writer !== userId;
+  if (typeof writer !== "string" || writer === "") {
+    return { invalid: true, result: NO_WRITER, status: 422 };
+  }
+  if (writer === userId) return null;
+  return {
+    invalid: false,
+    result: OTHER_PERSON,
+    status: STATUS[OTHER_PERSON.kind],
+  };
 }
 
 async function validateAndRun<S extends z.ZodType>(
   schema: S,
   raw: unknown,
   run: (input: z.output<S>) => Promise<ActionResult>
-): Promise<{ invalid: boolean; result: ActionResult; status: number }> {
+): Promise<Outcome> {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? "Check the form.";
@@ -132,7 +155,7 @@ function answerJson(
 
 /**
  * The shared shape of the write routes: same-origin only, a signed-in
- * person, a size-capped validated body. A script answers JSON; a plain form
+ * person who opened the form themselves, a size-capped validated body. A script answers JSON; a plain form
  * post (scripts off) gets a redirect back to its page and a short-lived
  * flash cookie with the outcome, so a link alone can never show a notice.
  */
@@ -171,15 +194,12 @@ export async function handleAction<S extends z.ZodType>(
     }
     return tooLarge(request, org, form, json, back);
   }
-  const { invalid, result, status } = openedByAnother(raw, session.userId)
-    ? {
-        invalid: false,
-        result: OTHER_PERSON,
-        status: STATUS[OTHER_PERSON.kind],
-      }
-    : await validateAndRun(schema, raw, (input) =>
-        run(session.accessToken, org, input)
-      );
+  const refusal = notOpenedBy(raw, session.userId);
+  const { invalid, result, status } =
+    refusal ??
+    (await validateAndRun(schema, raw, (input) =>
+      run(session.accessToken, org, input)
+    ));
   const page =
     (result.kind === "ok" && result.to) ||
     back ||
@@ -203,7 +223,7 @@ export async function handleAction<S extends z.ZodType>(
     page
   );
   // Never keep one person's words for another.
-  if (keep !== undefined && result.kind !== "other-person") {
+  if (keep !== undefined && !refusal) {
     keepDraft(response, request, raw, {
       about: keep,
       by: session.userId,

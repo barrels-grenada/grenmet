@@ -77,6 +77,9 @@ async function shownNote(
 describe("the handover list page", () => {
   it("fills the form from this log's refused post", async () => {
     expect(await shownNote("olg_1")).toBe("Kept note");
+    expect(
+      document.querySelector('form[method="post"] [name="writer"]')
+    ).toHaveValue("user-a");
     expect(screen.getByRole("alert").textContent).toContain(
       "Not handed over. This log is archived"
     );

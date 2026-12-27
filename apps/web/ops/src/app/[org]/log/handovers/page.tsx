@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
+import { WriterField, WriterProvider } from "@/components/writer";
 import type { Draft } from "@/lib/draft";
 import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
@@ -94,6 +95,7 @@ function HandoverForm({
       className="bg-card max-w-xl space-y-3 rounded-md border p-4"
       method="post"
     >
+      <WriterField />
       <h2 className="font-semibold">Hand over {logName}</h2>
       <p className="text-muted-foreground text-sm">
         Every open item is included, and the items closed during your shift.
@@ -267,6 +269,8 @@ export default async function HandoverListPage({
     entry: {
       ok: "Handover made. The next shift can now acknowledge it.",
       conflict: HANDOVER_CONFLICTS.create,
+      "other-person":
+        "Somebody else signed in on this browser after the page was opened, so nothing was handed over. The note was not kept.",
     },
   });
   // The kept fields last five minutes; the refusal is announced only once.
@@ -303,7 +307,9 @@ export default async function HandoverListPage({
         </p>
       ) : null}
       {result.kind === "ok" ? (
-        <Loaded draft={draft} org={org} result={result} />
+        <WriterProvider id={session.userId}>
+          <Loaded draft={draft} org={org} result={result} />
+        </WriterProvider>
       ) : (
         <p role="alert">
           {result.kind === "no-access"

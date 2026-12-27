@@ -29,7 +29,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
     asked = await read_pages(
         session,
         select(
-            JoinRequest.asked_for,
+            JoinRequest.typed_name,
             JoinRequest.status,
             JoinRequest.created_at,
             JoinRequest.updated_at,
@@ -57,7 +57,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
             "Organisations you asked to join",
             [
                 {
-                    "asked_for": r.asked_for,
+                    "typed_name": r.typed_name,
                     "status": r.status,
                     "asked_at": utc_text(r.created_at),
                     "changed_at": utc_text(r.updated_at),

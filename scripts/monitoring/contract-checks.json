@@ -313,7 +313,6 @@
       "/api/v1/organisations/mine",
       "/api/v1/organisations/org/api-key-scopes",
       "/api/v1/organisations/org/api-keys",
-      "/api/v1/organisations/org/join-requests",
       "/api/v1/organisations/org/role-bundles",
       "/api/v1/organisations/org/sites",
       "/api/v1/organisations/org/team/me",

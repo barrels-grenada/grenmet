@@ -22,7 +22,7 @@ def upgrade() -> None:
         sa.Column("id", sa.String(100), primary_key=True),
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("organisation_id", sa.String(100), nullable=True),
-        sa.Column("asked_for", sa.String(120), nullable=False),
+        sa.Column("typed_name", sa.String(120), nullable=False),
         sa.Column("app_key", sa.String(50), nullable=True),
         sa.Column("status", sa.String(20), nullable=False),
         sa.Column("decided_by_user_id", sa.Uuid(), nullable=True),
@@ -49,6 +49,12 @@ def upgrade() -> None:
     )
     op.create_index(
         "ix_org_join_request_user", "join_request", ["user_id"], schema="org"
+    )
+    op.create_index(
+        "ix_org_join_request_decided_by",
+        "join_request",
+        ["decided_by_user_id"],
+        schema="org",
     )
 
 

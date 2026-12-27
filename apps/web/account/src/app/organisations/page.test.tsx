@@ -259,7 +259,7 @@ describe("/organisations", () => {
     listMyJoinRequests.mockResolvedValue([
       {
         app_label: null,
-        asked_for: "spice shop",
+        typed_name: "spice shop",
         created_at: "2027-01-05T12:00:00Z",
         id: "jreq_0123456789abcdef01234567",
         status: "pending",

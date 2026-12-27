@@ -9,6 +9,12 @@ import { joinRequestPublicSchema } from "./joinRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Organisation Id
+ */
+export const organisationsListOrgJoinRequestsPathOrganisationIdSchema =
+  z.string();
+
+/**
  * X-Barrels-Organisation
  * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
  */
@@ -63,6 +69,10 @@ export const organisationsListOrgJoinRequestsErrorSchema = z.union([
   organisationsListOrgJoinRequestsStatus404Schema,
   organisationsListOrgJoinRequestsStatus422Schema,
 ]);
+
+export const organisationsListOrgJoinRequestsPathSchema = z.object({
+  organisation_id: organisationsListOrgJoinRequestsPathOrganisationIdSchema,
+});
 
 export const organisationsListOrgJoinRequestsHeadersSchema = z.object({
   "X-Barrels-Organisation":

@@ -17,9 +17,9 @@ export const myJoinRequestPublicSchema = z.object({
    */
   id: z.string(),
   /**
-   * Asked For
+   * Typed Name
    */
-  asked_for: z.string(),
+  typed_name: z.string(),
   /**
    * App Label
    */

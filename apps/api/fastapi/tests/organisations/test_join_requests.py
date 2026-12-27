@@ -32,7 +32,6 @@ from tests.organisations.test_superuser_admin_powers import _mfa_superuser
 
 API = "/api/v1/organisations"
 MINE = f"{API}/me/join-requests"
-ORG = f"{API}/org/join-requests"
 ADMIN = f"{API}/admin/join-requests"
 
 
@@ -41,6 +40,10 @@ def _totp_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
     )
+
+
+def _to(org_id: str) -> str:
+    return f"{API}/{org_id}/join-requests"
 
 
 async def _ask(
@@ -55,7 +58,7 @@ async def _decide(
     client: httpx.AsyncClient, user: User, org_id: str, request_id: str, accept: bool
 ) -> httpx.Response:
     return await client.post(
-        f"{ORG}/{request_id}/decision",
+        f"{API}/{org_id}/join-requests/{request_id}/decision",
         json={"accept": accept},
         headers=headers_for(user, org_id),
     )
@@ -91,7 +94,7 @@ async def test_ask_and_accept_makes_a_plain_member(
 
     asked = await _ask(async_client, guest, typed, "shopkeeper")
     assert asked.status_code == 200, asked.text
-    assert asked.json()["asked_for"] == typed.strip()
+    assert asked.json()["typed_name"] == typed.strip()
     assert asked.json()["status"] == "pending"
     assert await _role(db_async, org.id, guest) is None
 
@@ -99,7 +102,7 @@ async def test_ask_and_accept_makes_a_plain_member(
     assert mail.subject == "Test User asks to join Spice Isle Bakery"
     assert mail.organisation_id == org.id
 
-    listed = await async_client.get(ORG, headers=headers_for(owner, org.id))
+    listed = await async_client.get(_to(org.id), headers=headers_for(owner, org.id))
     (row,) = listed.json()
     assert row["email"] == guest.email
     assert row["already_member"] is False
@@ -134,7 +137,7 @@ async def test_the_answer_never_says_whether_the_organisation_exists(
     assert len({tuple(sorted(a.json())) for a in answers}) == 1
     assert {a.json()["status"] for a in answers} == {"pending"}
     mine = (await async_client.get(MINE, headers=headers_for(guest))).json()
-    assert {m["asked_for"] for m in mine} == {"Real Co", "Closed Co", "No Such Co"}
+    assert {m["typed_name"] for m in mine} == {"Real Co", "Closed Co", "No Such Co"}
     # Only the real one reached anybody.
     assert len(await _mails(db_async, owner)) == 1
 
@@ -237,7 +240,7 @@ async def test_a_no_never_says_whether_the_organisation_exists(
     assert "Hidden Name" not in str(real.props)
     assert str(real.props).replace(org.slug, "made-up") == str(made_up.props)
     mine = (await async_client.get(MINE, headers=headers_for(guest))).json()
-    assert {m["asked_for"]: m["status"] for m in mine} == {
+    assert {m["typed_name"]: m["status"] for m in mine} == {
         org.slug: "declined",
         "Hidden Name Limited": "pending",
         "made-up": "declined",
@@ -257,7 +260,9 @@ async def test_many_accounts_cannot_flood_one_organisation(
         assert (await _ask(async_client, guest, "Busy Co")).status_code == 200
     assert len(await _mails(db_async, owner)) == 2
     # The third one is not lost: it waits in the list.
-    rows = (await async_client.get(ORG, headers=headers_for(owner, org.id))).json()
+    rows = (
+        await async_client.get(_to(org.id), headers=headers_for(owner, org.id))
+    ).json()
     assert len(rows) == 3
     await db_async.execute(
         update(JoinRequest)
@@ -295,7 +300,9 @@ async def test_a_member_may_ask_for_an_app_only(
     assert (await _ask(async_client, guest, "App Co")).status_code == 409
     asked = await _ask(async_client, guest, "App Co", "bus")
     assert asked.status_code == 200
-    (row,) = (await async_client.get(ORG, headers=headers_for(owner, org.id))).json()
+    (row,) = (
+        await async_client.get(_to(org.id), headers=headers_for(owner, org.id))
+    ).json()
     assert row["already_member"] is True
     assert row["app_label"]
     done = await _decide(async_client, owner, org.id, row["id"], True)
@@ -318,7 +325,7 @@ async def test_only_owners_and_admins_of_that_organisation_answer(
     )
     request_id = (await _ask(async_client, guest, "Gate Co")).json()["id"]
 
-    assert (await async_client.get(ORG)).status_code == 401
+    assert (await async_client.get(_to("org_x"))).status_code == 401
     for actor, org_id, expected in (
         (member, org.id, 403),
         (guest, org.id, 404),
@@ -327,7 +334,16 @@ async def test_only_owners_and_admins_of_that_organisation_answer(
     ):
         answer = await _decide(async_client, actor, org_id, request_id, True)
         assert answer.status_code == expected
-    listed = await async_client.get(ORG, headers=headers_for(stranger, other.id))
+    # The path and the header must name the same organisation.
+    mixed = await async_client.post(
+        f"{_to(org.id)}/{request_id}/decision",
+        json={"accept": True},
+        headers=headers_for(stranger, other.id),
+    )
+    assert mixed.status_code == 404
+    listed = await async_client.get(
+        _to(other.id), headers=headers_for(stranger, other.id)
+    )
     assert listed.json() == []
     assert await _role(db_async, org.id, guest) is None
     # Somebody else's request cannot be cancelled either.
@@ -401,7 +417,7 @@ async def test_barrels_answers_where_nobody_else_can(
     }
     assert rows[asked]["organisation"]["id"] == org.id
     assert rows[lost]["organisation"] is None
-    assert rows[lost]["asked_for"] == "Nobody Knows It"
+    assert rows[lost]["typed_name"] == "Nobody Knows It"
 
     async def answer(request_id: str, accept: bool) -> int:
         url = f"{ADMIN}/{request_id}/decision"
@@ -456,11 +472,11 @@ async def test_the_account_app_asks_and_answers_and_another_app_cannot(
         **await session_headers(owner, "account"),
         "X-Barrels-Organisation": org.id,
     }
-    assert len((await async_client.get(ORG, headers=answering)).json()) == 1
+    assert len((await async_client.get(_to(org.id), headers=answering)).json()) == 1
 
     other = await session_headers(owner, "events")
     other["X-Barrels-Organisation"] = org.id
-    assert (await async_client.get(ORG, headers=other)).status_code == 401
+    assert (await async_client.get(_to(org.id), headers=other)).status_code == 401
     assert (await async_client.get(MINE, headers=other)).status_code == 401
 
 

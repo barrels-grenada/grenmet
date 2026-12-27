@@ -22,6 +22,6 @@ export type JoinRequestAdminPublic = {
    * Format: `date-time`
    */
   created_at: string;
-  asked_for: string;
+  typed_name: string;
   organisation?: OrganisationSummary | null;
 };

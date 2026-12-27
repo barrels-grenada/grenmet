@@ -22,7 +22,7 @@ PERSON = re.compile(
     r"|postal|birth|gender|nationality|ip|user_agent|recipient|sender|contact|whatsapp|handle|bio"
     r"|headline|photo|avatar|signature|signed|emergency|plate|badge|passport|username|display"
     r"|alias|title|image|interests|nickname|subject|visitor|host|escort|officer|representative"
-    r"|contacts|asked_for)(_|$)",
+    r"|contacts|typed_name)(_|$)",
     re.I,
 )
 FREE = re.compile(

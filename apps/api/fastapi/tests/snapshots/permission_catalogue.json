@@ -40,6 +40,14 @@
       "audit_reads": false,
       "description": "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key"
     },
+    "app.bookings.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to Barrels Bookings"
+    },
     "app.bus.access": {
       "binding": "global",
       "entitlement": "app",
@@ -55,14 +63,6 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Sign in to the Barrels Parking app"
-    },
-    "app.bookings.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Sign in to Barrels Bookings"
     },
     "app.docs.access": {
       "binding": "global",
@@ -2712,6 +2712,14 @@
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
     },
+    "organisations.join_requests.decide": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Answer any person's request to join an organisation in the admin console; needs two-step sign-in and a fresh step-up"
+    },
     "organisations.people_report.read": {
       "binding": "global",
       "entitlement": "organisations",
@@ -4662,6 +4670,12 @@
         "app.bookings.access"
       ]
     },
+    "bus-member": {
+      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
+      "keys": [
+        "app.bus.access"
+      ]
+    },
     "cap-admin": {
       "description": "CAP administrator: full alert lifecycle + settings",
       "keys": [
@@ -5155,12 +5169,6 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
-      ]
-    },
-    "bus-member": {
-      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
-      "keys": [
-        "app.bus.access"
       ]
     },
     "janitor-member": {

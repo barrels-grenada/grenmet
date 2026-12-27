@@ -25,12 +25,9 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
     `src/lib/report-error.ts`.
   - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
-  - `install-hint.tsx`: the offer to install, shown only after the app has
-    been useful (see "Install hint" below).
-  - `ask-to-join.tsx`: the "Ask to join" link of every screen that refuses an
-    account (sign-in, and the business picker when it is empty).
-  - `sheet.tsx`: the draggable bottom sheet (Vaul). Contents are created
-    afresh on each opening.
+  - `install-hint.tsx`: the offer to install (see "Install hint" below).
+  - `ask-to-join.tsx`: the link on every screen that refuses an account.
+  - `sheet.tsx`: the draggable bottom sheet (Vaul), created afresh on opening.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
     loop. It reports cleaned reads and never decides what they mean. Words
     come from the app (`text`), with neutral defaults. `screen` makes it fill

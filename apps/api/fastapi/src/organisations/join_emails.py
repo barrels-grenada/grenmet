@@ -43,7 +43,7 @@ def accepted(*, organisation: str, url: str) -> layout.EmailCard:
     return layout.with_subject(subject, card)
 
 
-def declined(*, asked_for: str) -> layout.EmailCard:
+def declined(*, typed_name: str) -> layout.EmailCard:
     """To the person who asked. It repeats their own words and names no organisation:
     a "no" must not tell a stranger that the organisation exists."""
     subject = "Your request to join was not accepted"
@@ -53,7 +53,7 @@ def declined(*, asked_for: str) -> layout.EmailCard:
             "If you think this is a mistake, check the name with the organisation, or "
             "ask it for its code.",
         ),
-        rows=(layout.Row("You asked for", asked_for),),
+        rows=(layout.Row("You asked for", typed_name),),
         footer=_FOOTER,
     )
     return layout.with_subject(subject, card)

@@ -264,7 +264,7 @@ class JoinRequest(Base):
     """A person asks to join an organisation they name themselves.
 
     ``organisation_id`` is empty when no active organisation has that name or code.
-    The person is never told: their own list shows ``asked_for`` either way, so asking
+    The person is never told: their own list shows ``typed_name`` either way, so asking
     cannot be used to find out who is a customer. A request gives no access.
     """
 
@@ -273,6 +273,7 @@ class JoinRequest(Base):
         sa.CheckConstraint(f"status IN ({_values(JoinRequestStatus)})", name="status"),
         sa.Index("ix_org_join_request_org_status", "organisation_id", "status"),
         sa.Index("ix_org_join_request_user", "user_id"),
+        sa.Index("ix_org_join_request_decided_by", "decided_by_user_id"),
         {"schema": "org"},
     )
 
@@ -283,7 +284,7 @@ class JoinRequest(Base):
     organisation_id: Mapped[str | None] = mapped_column(
         ForeignKey("org.organisation.id", ondelete="CASCADE"), nullable=True
     )
-    asked_for: Mapped[str] = mapped_column(String(120))
+    typed_name: Mapped[str] = mapped_column(String(120))
     app_key: Mapped[str | None] = mapped_column(String(50), nullable=True)
     status: Mapped[str] = mapped_column(
         String(20), default=JoinRequestStatus.PENDING.value

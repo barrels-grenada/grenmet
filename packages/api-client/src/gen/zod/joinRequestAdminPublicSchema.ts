@@ -40,9 +40,9 @@ export const joinRequestAdminPublicSchema = z.object({
    */
   created_at: z.iso.datetime(),
   /**
-   * Asked For
+   * Typed Name
    */
-  asked_for: z.string(),
+  typed_name: z.string(),
   organisation: z
     .union([organisationSummarySchema, z.null().nullable()])
     .optional(),

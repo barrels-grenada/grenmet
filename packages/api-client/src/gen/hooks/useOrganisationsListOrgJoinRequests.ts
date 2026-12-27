@@ -19,7 +19,9 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 
 type OrganisationsListOrgJoinRequestsOptions = {
   body?: never;
-  path?: never;
+  path: {
+    organisation_id: string;
+  };
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
@@ -29,17 +31,24 @@ type OrganisationsListOrgJoinRequestsOptions = {
 type OrganisationsListOrgJoinRequestsStatus200 = JoinRequestPublic[];
 
 export const organisationsListOrgJoinRequestsQueryKey = ({
+  path,
   headers,
 }: Omit<OrganisationsListOrgJoinRequestsOptions, "headers"> & {
   headers?: OrganisationsListOrgJoinRequestsOptions["headers"];
-} = {}) => [{ url: "/api/v1/organisations/org/join-requests" }] as const;
+}) =>
+  [
+    {
+      url: "/api/v1/organisations/:organisation_id/join-requests",
+      params: path,
+    },
+  ] as const;
 
 export type OrganisationsListOrgJoinRequestsQueryKey = ReturnType<
   typeof organisationsListOrgJoinRequestsQueryKey
 >;
 
 export function organisationsListOrgJoinRequestsQueryOptions(
-  { headers }: OrganisationsListOrgJoinRequestsOptions = {},
+  { path, headers }: OrganisationsListOrgJoinRequestsOptions,
   config: Partial<
     Omit<
       RequestConfig,
@@ -47,7 +56,7 @@ export function organisationsListOrgJoinRequestsQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = organisationsListOrgJoinRequestsQueryKey({ headers });
+  const queryKey = organisationsListOrgJoinRequestsQueryKey({ path, headers });
   return queryOptions<
     OrganisationsListOrgJoinRequestsStatus200,
     ResponseErrorConfig<
@@ -60,6 +69,7 @@ export function organisationsListOrgJoinRequestsQueryOptions(
     queryFn: async ({ signal }) => {
       return organisationsListOrgJoinRequests({
         ...config,
+        path,
         headers,
         signal: config.signal ?? signal,
         throwOnError: true,
@@ -69,7 +79,7 @@ export function organisationsListOrgJoinRequestsQueryOptions(
 }
 
 /**
- * `GET /api/v1/organisations/org/join-requests`
+ * `GET /api/v1/organisations/{organisation_id}/join-requests`
  * @description Owners and admins only, from an account or account-app session.
  * @summary List open requests to join this organisation
  */
@@ -79,12 +89,16 @@ export function useOrganisationsListOrgJoinRequests<
   TQueryKey extends QueryKey = OrganisationsListOrgJoinRequestsQueryKey,
 >(
   {
+    path,
     headers,
   }: {
+    path:
+      | OrganisationsListOrgJoinRequestsOptions["path"]
+      | (() => OrganisationsListOrgJoinRequestsOptions["path"]);
     headers?:
       | OrganisationsListOrgJoinRequestsOptions["headers"]
       | (() => OrganisationsListOrgJoinRequestsOptions["headers"]);
-  } = {},
+  },
   options: {
     query?: Partial<
       QueryObserverOptions<
@@ -114,6 +128,7 @@ export function useOrganisationsListOrgJoinRequests<
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
   const resolvedParams = {
+    path: typeof path === "function" ? path() : path,
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =

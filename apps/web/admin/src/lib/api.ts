@@ -11,19 +11,24 @@ import type {
 import {
   apiKeyListPublicSchema,
   apiKeyPublicSchema,
-  joinRequestAdminPublicSchema,
   memberListPublicSchema,
   memberPublicSchema,
   organisationAdminDetailSchema,
   organisationAdminListPublicSchema,
+  organisationsDecideJoinRequestAdmin,
+  organisationsListJoinRequestsAdmin,
+  organisationsListJoinRequestsAdminResponseSchema,
   paginatedResponseAuditEntryPublicSchema,
   publicSiteAdminSchema,
   publicSiteListPublicSchema,
   ticketingMemberAccessPageSchema,
   ticketingMemberAccessSchema,
 } from "@barrelsgd/api-client";
-import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
-import { z } from "zod";
+import {
+  authApiFetch,
+  authApiFetchResponse,
+  requestApiClient,
+} from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 
 export const ORGANISATIONS_PAGE_SIZE = 25;
@@ -56,13 +61,12 @@ export function listOrganisations(
 }
 
 /** Every open request to join (`organisations.platform.read`). */
-export function listJoinRequests(accessToken: string) {
-  return authApiFetch(
-    getAuthConfig(),
-    "/organisations/admin/join-requests",
-    z.array(joinRequestAdminPublicSchema),
-    { accessToken }
-  );
+export async function listJoinRequests(accessToken: string) {
+  const { data } = await organisationsListJoinRequestsAdmin({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    validator: { response: organisationsListJoinRequestsAdminResponseSchema },
+  });
+  return data;
 }
 
 /** Answer a request to join; needs a step-up, and accepting an authenticator. */
@@ -71,11 +75,11 @@ export async function decideJoinRequest(
   requestId: string,
   accept: boolean
 ): Promise<void> {
-  await authApiFetchResponse(
-    getAuthConfig(),
-    `/organisations/admin/join-requests/${encodeURIComponent(requestId)}/decision`,
-    { accessToken, method: "POST", body: { accept } }
-  );
+  await organisationsDecideJoinRequestAdmin({
+    body: { accept },
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { request_id: requestId },
+  });
 }
 
 /** Superuser-only `GET /organisations/{id}`. */

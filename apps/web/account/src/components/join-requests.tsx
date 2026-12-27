@@ -34,7 +34,7 @@ export function MyJoinRequests({
                   <SmallPendingButton pendingLabel="Cancelling…">
                     Cancel{" "}
                     <span className="sr-only">
-                      the request to {request.asked_for}
+                      the request to {request.typed_name}
                     </span>
                   </SmallPendingButton>
                 </form>
@@ -42,7 +42,7 @@ export function MyJoinRequests({
             }
             description={`${request.app_label ? `For ${request.app_label}. ` : ""}Asked ${formatDate(request.created_at)}`}
             key={request.id}
-            title={request.asked_for}
+            title={request.typed_name}
           >
             <StatusBadge tone={waiting ? "neutral" : "off"}>
               {waiting ? "Waiting for an answer" : "Not accepted"}

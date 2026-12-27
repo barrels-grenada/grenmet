@@ -25,7 +25,7 @@ type OrganisationsDecideJoinRequestAdminResponses = {
 
 /**
  * `POST /api/v1/organisations/admin/join-requests/{request_id}/decision`
- * @description Needs `organisations.platform.manage` and a fresh step-up; accepting adds a member, so it also needs a superuser with an enrolled authenticator. A request that matched no organisation can only be declined (409).
+ * @description Needs `organisations.join_requests.decide` and a fresh step-up; accepting adds a member, so it also needs a superuser with an enrolled authenticator. A request that matched no organisation can only be declined (409).
  * @summary Answer any request to join (audited)
  */
 export function organisationsDecideJoinRequestAdmin<

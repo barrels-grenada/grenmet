@@ -61,6 +61,7 @@ from src.organisations.models import (
     PlatformOrganisation,
     new_join_request_id,
 )
+from src.recipients import EmailKind
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -99,10 +100,10 @@ def _plain(value: str) -> str:
     return re.sub(r"[\W_]+", "", value).casefold()
 
 
-async def _match(session: AsyncSession, asked_for: str) -> PlatformOrganisation | None:
+async def _match(session: AsyncSession, typed_name: str) -> PlatformOrganisation | None:
     """The one active organisation with this name or code. Two with one name: none,
     because guessing would show the person's address to the wrong business."""
-    plain = _plain(asked_for)
+    plain = _plain(typed_name)
     if not plain:
         return None
     name = func.lower(
@@ -174,11 +175,12 @@ def _send(
     to: User,
     card: email_layout.EmailCard,
     organisation_id: str | None,
+    kind: EmailKind,
 ) -> None:
     notification_service.enqueue_email(
         session=session,
         to_email=to.email,
-        kind="requested",
+        kind=kind,
         subject=card.subject,
         transactional=True,
         organisation_id=organisation_id,
@@ -201,7 +203,8 @@ async def _tell_the_people_who_answer(
         url=_account_url("/organisations"),
     )
     for person in await _who_answers(session, organisation.id):
-        _send(session, person, card, organisation.id)
+        # They did not ask for it, so outside production it follows the test list.
+        _send(session, person, card, organisation.id, kind="broadcast")
 
 
 async def _may_send(
@@ -243,7 +246,7 @@ async def ask(
     for existing in open_requests:
         # The same words again are the same request, whoever they matched.
         if (
-            _plain(existing.asked_for) == _plain(organisation)
+            _plain(existing.typed_name) == _plain(organisation)
             and existing.app_key == app_key
         ):
             return existing
@@ -259,7 +262,7 @@ async def ask(
         id=new_join_request_id(),
         user_id=user.id,
         organisation_id=match.id if match else None,
-        asked_for=organisation,
+        typed_name=organisation,
         app_key=app_key,
         status=_PENDING,
     )
@@ -417,13 +420,13 @@ def _say_yes(
     card = join_emails.accepted(
         organisation=organisation.name, url=_account_url("/organisations")
     )
-    _send(session, user, card, organisation.id)
+    _send(session, user, card, organisation.id, kind="requested")
 
 
 def _say_no(session: AsyncSession, user: User, request: JoinRequest) -> None:
     """The same email whether the words matched an organisation or not."""
-    card = join_emails.declined(asked_for=request.asked_for)
-    _send(session, user, card, request.organisation_id)
+    card = join_emails.declined(typed_name=request.typed_name)
+    _send(session, user, card, request.organisation_id, kind="requested")
 
 
 async def _add_member(session: AsyncSession, context: OrgContext, user: User) -> None:

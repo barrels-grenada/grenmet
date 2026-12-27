@@ -26,7 +26,7 @@ type OrganisationsDecideOrgJoinRequestResponses = {
 };
 
 /**
- * `POST /api/v1/organisations/org/join-requests/{request_id}/decision`
+ * `POST /api/v1/organisations/{organisation_id}/join-requests/{request_id}/decision`
  * @description Owners and admins only. Accepting makes the person a plain member; app access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.
  * @summary Accept or decline a request to join
  */
@@ -37,6 +37,7 @@ export function organisationsDecideOrgJoinRequest<
     {
       body: JoinRequestDecide;
       path: {
+        organisation_id: string;
         request_id: string;
       };
       query?: never;
@@ -56,7 +57,7 @@ export function organisationsDecideOrgJoinRequest<
   >(
     apiClient<OrganisationsDecideOrgJoinRequestResponses, ThrowOnError>({
       method: "POST",
-      url: "/api/v1/organisations/org/join-requests/{request_id}/decision",
+      url: "/api/v1/organisations/{organisation_id}/join-requests/{request_id}/decision",
       security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,

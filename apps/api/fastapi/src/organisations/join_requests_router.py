@@ -25,6 +25,7 @@ from src.rate_limit import account_address, limiter
 
 from . import join_requests
 from .dependencies import OrgContext, require_org_role_session
+from .exceptions import OrganisationNotFoundError
 from .models import JoinRequest, JoinRequestStatus, MembershipRole
 from .schemas import (
     JoinRequestAdminPublic,
@@ -45,15 +46,22 @@ AccountOrgAdmin = Annotated[
 PlatformReader = Annotated[
     User, Depends(require_global_permission("organisations.platform.read"))
 ]
-PlatformManagerStepUp = Annotated[
-    User, Depends(require_global_permission_step_up("organisations.platform.manage"))
+JoinRequestDeciderStepUp = Annotated[
+    User,
+    Depends(require_global_permission_step_up("organisations.join_requests.decide")),
 ]
+
+
+def _require_path_match(context: OrgContext, organisation_id: str) -> None:
+    """The path must name the organisation the header resolved (no existence leak)."""
+    if organisation_id != context.organisation_id:
+        raise OrganisationNotFoundError()
 
 
 def _mine(request: JoinRequest) -> MyJoinRequestPublic:
     return MyJoinRequestPublic(
         id=request.id,
-        asked_for=request.asked_for,
+        typed_name=request.typed_name,
         app_label=join_requests.app_label(request.app_key),
         status=JoinRequestStatus(request.status),
         created_at=request.created_at,
@@ -137,21 +145,74 @@ async def withdraw_join_request(
 
 
 @router.get(
-    "/org/join-requests",
+    "/admin/join-requests",
+    response_model=list[JoinRequestAdminPublic],
+    summary="List every open request to join",
+    description=(
+        "Needs `organisations.platform.read`. Also shows requests whose name matched no "
+        "organisation, and requests to an organisation without an administrator."
+    ),
+    responses=AUTHENTICATED,
+)
+async def list_join_requests_admin(
+    *, session: SessionDep, _admin: PlatformReader
+) -> Any:
+    return [
+        JoinRequestAdminPublic(
+            **_asked(row),
+            typed_name=row.request.typed_name,
+            organisation=(
+                OrganisationSummary.model_validate(
+                    row.organisation, from_attributes=True
+                )
+                if row.organisation
+                else None
+            ),
+        )
+        for row in await join_requests.list_all(session)
+    ]
+
+
+@router.post(
+    "/admin/join-requests/{request_id}/decision",
+    status_code=204,
+    summary="Answer any request to join (audited)",
+    description=(
+        "Needs `organisations.join_requests.decide` and a fresh step-up; accepting adds a "
+        "member, so it also needs a superuser with an enrolled authenticator. A "
+        "request that matched no organisation can only be declined (409)."
+    ),
+    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
+)
+async def decide_join_request_admin(
+    *,
+    session: SessionDep,
+    admin: JoinRequestDeciderStepUp,
+    request_id: str,
+    payload: JoinRequestDecide,
+) -> None:
+    await join_requests.admin_decide(session, admin, request_id, accept=payload.accept)
+    await session.commit()
+
+
+# Last on purpose: "/me/…" and "/admin/…" above also fit this path.
+@router.get(
+    "/{organisation_id}/join-requests",
     response_model=list[JoinRequestPublic],
     summary="List open requests to join this organisation",
     description="Owners and admins only, from an account or account-app session.",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
 async def list_org_join_requests(
-    *, session: SessionDep, context: AccountOrgAdmin
+    *, session: SessionDep, context: AccountOrgAdmin, organisation_id: str
 ) -> Any:
+    _require_path_match(context, organisation_id)
     rows = await join_requests.list_for_organisation(session, context.organisation_id)
     return [JoinRequestPublic(**_asked(row)) for row in rows]
 
 
 @router.post(
-    "/org/join-requests/{request_id}/decision",
+    "/{organisation_id}/join-requests/{request_id}/decision",
     status_code=204,
     summary="Accept or decline a request to join",
     description=(
@@ -172,59 +233,10 @@ async def decide_org_join_request(
     *,
     session: SessionDep,
     context: AccountOrgAdmin,
+    organisation_id: str,
     request_id: str,
     payload: JoinRequestDecide,
 ) -> None:
+    _require_path_match(context, organisation_id)
     await join_requests.decide(session, context, request_id, accept=payload.accept)
-    await session.commit()
-
-
-@router.get(
-    "/admin/join-requests",
-    response_model=list[JoinRequestAdminPublic],
-    summary="List every open request to join",
-    description=(
-        "Needs `organisations.platform.read`. Also shows requests whose name matched no "
-        "organisation, and requests to an organisation without an administrator."
-    ),
-    responses=AUTHENTICATED,
-)
-async def list_join_requests_admin(
-    *, session: SessionDep, _admin: PlatformReader
-) -> Any:
-    return [
-        JoinRequestAdminPublic(
-            **_asked(row),
-            asked_for=row.request.asked_for,
-            organisation=(
-                OrganisationSummary.model_validate(
-                    row.organisation, from_attributes=True
-                )
-                if row.organisation
-                else None
-            ),
-        )
-        for row in await join_requests.list_all(session)
-    ]
-
-
-@router.post(
-    "/admin/join-requests/{request_id}/decision",
-    status_code=204,
-    summary="Answer any request to join (audited)",
-    description=(
-        "Needs `organisations.platform.manage` and a fresh step-up; accepting adds a "
-        "member, so it also needs a superuser with an enrolled authenticator. A "
-        "request that matched no organisation can only be declined (409)."
-    ),
-    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
-)
-async def decide_join_request_admin(
-    *,
-    session: SessionDep,
-    admin: PlatformManagerStepUp,
-    request_id: str,
-    payload: JoinRequestDecide,
-) -> None:
-    await join_requests.admin_decide(session, admin, request_id, accept=payload.accept)
     await session.commit()

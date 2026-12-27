@@ -73,7 +73,7 @@ function AskedFor({
 }) {
   const { organisation } = request;
   if (!organisation) {
-    return `Typed “${request.asked_for}”, which matches no organisation, or more than one`;
+    return `Typed “${request.typed_name}”, which matches no organisation, or more than one`;
   }
   const href = `/organisations/${encodeURIComponent(organisation.id)}` as Route;
   return (

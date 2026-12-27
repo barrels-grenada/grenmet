@@ -11,7 +11,7 @@ import type { JoinRequestStatus } from "./JoinRequestStatus.js";
  */
 export type MyJoinRequestPublic = {
   id: string;
-  asked_for: string;
+  typed_name: string;
   app_label?: string | null;
   status: JoinRequestStatus;
   /**

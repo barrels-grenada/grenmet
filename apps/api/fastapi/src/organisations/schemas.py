@@ -141,7 +141,7 @@ class MyJoinRequestPublic(BaseModel):
     organisation was found."""
 
     id: str
-    asked_for: str
+    typed_name: str
     app_label: str | None = None
     status: JoinRequestStatus
     created_at: UtcDateTime
@@ -162,7 +162,7 @@ class JoinRequestPublic(BaseModel):
 class JoinRequestAdminPublic(JoinRequestPublic):
     """Control-plane row: also what was typed, and the organisation when one was found."""
 
-    asked_for: str
+    typed_name: str
     organisation: OrganisationSummary | None = None
 
 

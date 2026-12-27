@@ -47,7 +47,7 @@ PERSON: dict[str, tuple[str, ...]] = {
     "held_username": ("username_lower",),
     "superuser_invitation": ("email", "reason"),
     "org.invitation": ("email",),
-    "org.join_request": ("asked_for",),
+    "org.join_request": ("typed_name",),
     "audit_entry": ("changes",),
     "access_review": ("reason", "snapshot"),
     "outbound_email": (

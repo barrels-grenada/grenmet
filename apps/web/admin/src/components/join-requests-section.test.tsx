@@ -19,7 +19,7 @@ const DECLINE = /Decline/u;
 const request = {
   already_member: false,
   app_label: "Shopkeeper",
-  asked_for: "spice shop",
+  typed_name: "spice shop",
   created_at: "2027-01-05T12:00:00Z",
   email: "ana@example.com",
   full_name: "Ana Joseph",

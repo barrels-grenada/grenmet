@@ -61,6 +61,7 @@ ASKED_FOR = {
     "contact_forms/router.py": {"send_my_data_request"},
     "events/notifications.py": {"register"},
     "events/order_fulfilment.py": {"_queue_receipt"},
+    "organisations/join_requests.py": {"_say_no", "_say_yes"},
     "organisations/members.py": {"invite"},
     "subscriptions/service.py": {"subscribe"},
 }

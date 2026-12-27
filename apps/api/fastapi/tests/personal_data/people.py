@@ -540,7 +540,7 @@ async def seed_person(session: AsyncSession) -> Person:
             id=new_join_request_id(),
             user_id=user_id,
             organisation_id=org_id,
-            asked_for=m.text("org.join_request.asked_for", limit=120),
+            typed_name=m.text("org.join_request.typed_name", limit=120),
         )
     )
 

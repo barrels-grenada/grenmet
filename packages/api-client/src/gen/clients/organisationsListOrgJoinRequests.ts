@@ -24,7 +24,7 @@ type OrganisationsListOrgJoinRequestsResponses = {
 };
 
 /**
- * `GET /api/v1/organisations/org/join-requests`
+ * `GET /api/v1/organisations/{organisation_id}/join-requests`
  * @description Owners and admins only, from an account or account-app session.
  * @summary List open requests to join this organisation
  */
@@ -34,14 +34,16 @@ export function organisationsListOrgJoinRequests<
   options: Options<
     {
       body?: never;
-      path?: never;
+      path: {
+        organisation_id: string;
+      };
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
       };
     },
     ThrowOnError
-  > = {}
+  >
 ): Unwrappable<
   RequestResult<OrganisationsListOrgJoinRequestsResponses, ThrowOnError>
 > {
@@ -52,7 +54,7 @@ export function organisationsListOrgJoinRequests<
   >(
     apiClient<OrganisationsListOrgJoinRequestsResponses, ThrowOnError>({
       method: "GET",
-      url: "/api/v1/organisations/org/join-requests",
+      url: "/api/v1/organisations/{organisation_id}/join-requests",
       security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),

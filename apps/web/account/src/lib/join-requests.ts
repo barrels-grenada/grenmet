@@ -43,6 +43,7 @@ export function listJoinRequestsTo(
 ) {
   return organisationsListOrgJoinRequests({
     client: orgClient(accessToken, organisationId),
+    path: { organisation_id: organisationId },
   }).unwrap();
 }
 
@@ -55,7 +56,7 @@ export function decideJoinRequest(
   return organisationsDecideOrgJoinRequest({
     body: { accept },
     client: orgClient(accessToken, organisationId),
-    path: { request_id: requestId },
+    path: { organisation_id: organisationId, request_id: requestId },
   }).unwrap();
 }
 

@@ -9,6 +9,12 @@ import { joinRequestDecideSchema } from "./joinRequestDecideSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Organisation Id
+ */
+export const organisationsDecideOrgJoinRequestPathOrganisationIdSchema =
+  z.string();
+
+/**
  * Request Id
  */
 export const organisationsDecideOrgJoinRequestPathRequestIdSchema = z.string();
@@ -85,6 +91,7 @@ export const organisationsDecideOrgJoinRequestBodySchema =
   joinRequestDecideSchema;
 
 export const organisationsDecideOrgJoinRequestPathSchema = z.object({
+  organisation_id: organisationsDecideOrgJoinRequestPathOrganisationIdSchema,
   request_id: organisationsDecideOrgJoinRequestPathRequestIdSchema,
 });
 

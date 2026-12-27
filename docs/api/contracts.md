@@ -1175,7 +1175,7 @@ All routes below need `OrgContext` with at least the `admin` role, and the path
 
 Asking to join, and answering: `/organisations/me/join-requests` is the person's own
 list (account or account-app session; the answer is the same whether an organisation
-was found or not), `/organisations/org/join-requests` is for its owners and admins,
+was found or not), `/organisations/{id}/join-requests` is for its owners and admins,
 and `/organisations/admin/join-requests` for Barrels. Accepting always makes a plain
 `member`. Rules: `docs/api/organisations-reference.md`, Membership and audit.
 

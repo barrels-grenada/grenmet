@@ -51401,7 +51401,159 @@
         }
       }
     },
-    "/api/v1/organisations/org/join-requests": {
+    "/api/v1/organisations/admin/join-requests": {
+      "get": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "List every open request to join",
+        "description": "Needs `organisations.platform.read`. Also shows requests whose name matched no organisation, and requests to an organisation without an administrator.",
+        "operationId": "organisationsListJoinRequestsAdmin",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JoinRequestAdminPublic"
+                  },
+                  "type": "array",
+                  "title": "Response Organisationslistjoinrequestsadmin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organisations/admin/join-requests/{request_id}/decision": {
+      "post": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "Answer any request to join (audited)",
+        "description": "Needs `organisations.join_requests.decide` and a fresh step-up; accepting adds a member, so it also needs a superuser with an enrolled authenticator. A request that matched no organisation can only be declined (409).",
+        "operationId": "organisationsDecideJoinRequestAdmin",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequestDecide"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/join-requests": {
       "get": {
         "tags": [
           "organisations"
@@ -51415,6 +51567,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
           {
             "name": "X-Barrels-Organisation",
             "in": "header",
@@ -51502,7 +51663,7 @@
         }
       }
     },
-    "/api/v1/organisations/org/join-requests/{request_id}/decision": {
+    "/api/v1/organisations/{organisation_id}/join-requests/{request_id}/decision": {
       "post": {
         "tags": [
           "organisations"
@@ -51516,6 +51677,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
           {
             "name": "request_id",
             "in": "path",
@@ -51620,158 +51790,6 @@
           },
           "402": {
             "description": "No paid login is left",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/organisations/admin/join-requests": {
-      "get": {
-        "tags": [
-          "organisations"
-        ],
-        "summary": "List every open request to join",
-        "description": "Needs `organisations.platform.read`. Also shows requests whose name matched no organisation, and requests to an organisation without an administrator.",
-        "operationId": "organisationsListJoinRequestsAdmin",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/JoinRequestAdminPublic"
-                  },
-                  "type": "array",
-                  "title": "Response Organisationslistjoinrequestsadmin"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/organisations/admin/join-requests/{request_id}/decision": {
-      "post": {
-        "tags": [
-          "organisations"
-        ],
-        "summary": "Answer any request to join (audited)",
-        "description": "Needs `organisations.platform.manage` and a fresh step-up; accepting adds a member, so it also needs a superuser with an enrolled authenticator. A request that matched no organisation can only be declined (409).",
-        "operationId": "organisationsDecideJoinRequestAdmin",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "request_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Request Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JoinRequestDecide"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -186601,9 +186619,9 @@
             "format": "date-time",
             "title": "Created At"
           },
-          "asked_for": {
+          "typed_name": {
             "type": "string",
-            "title": "Asked For"
+            "title": "Typed Name"
           },
           "organisation": {
             "anyOf": [
@@ -186623,7 +186641,7 @@
           "email",
           "already_member",
           "created_at",
-          "asked_for"
+          "typed_name"
         ],
         "title": "JoinRequestAdminPublic",
         "description": "Control-plane row: also what was typed, and the organisation when one was found."
@@ -190916,9 +190934,9 @@
             "type": "string",
             "title": "Id"
           },
-          "asked_for": {
+          "typed_name": {
             "type": "string",
-            "title": "Asked For"
+            "title": "Typed Name"
           },
           "app_label": {
             "anyOf": [
@@ -190943,7 +190961,7 @@
         "type": "object",
         "required": [
           "id",
-          "asked_for",
+          "typed_name",
           "status",
           "created_at"
         ],

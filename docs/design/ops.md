@@ -105,12 +105,13 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
 
-**What a form carries.** Forms on the report, action, project and safety pages send
-back, in hidden fields, what the page put in them; the report routes refuse a form
-without them.
+**What a form carries.** Forms send back, in hidden fields, what the page put in them.
+Every form that writes carries `writer`; the report, action, project and safety pages
+also use the others, and their routes refuse a form without them.
 
 - `writer`: who opened the page. People share computers, so a form is refused when
-  somebody else signed in meanwhile. Pages wrap their forms in `WriterProvider`.
+  somebody else signed in meanwhile, or when the field is missing. Pages wrap their
+  forms in `WriterProvider`.
 - `version`: the `updated_at` of an action or log entry as it was shown. An action form
   also sends only the fields that differ from what it showed.
 - `seen_key`: the gathered part of the report as the sender read it, never from the

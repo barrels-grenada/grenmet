@@ -28,7 +28,7 @@ is allocated by category.
 | --- | --- | --- |
 | `3000–3019` | Legacy, frozen | Arrival-ordered. 3008 shop, 3016 hr, 3017 business, 3018 account, 3019 commit; **3011 was never used and is never assigned** |
 | `3020–3029` | Platform surfaces | 3020 developers, 3021 status |
-| `3030–3059` | Barrels products | 3030 salesbus POS, 3031 tickets, 3032 passport, 3033 pay, 3034 media, 3035-3041 sector products (education, automotive, delivery, bus, park, taxi, homegrown), 3042 health (ADR-0062), 3043 shopkeeper (ADR-0063), 3044 ops, 3045 games |
+| `3030–3059` | Barrels products | 3030 salesbus POS, 3031 tickets, 3032 passport, 3033 pay, 3034 media, 3035-3041 sector products (education, automotive, delivery, bus, park, taxi, homegrown), 3042 health (ADR-0062), 3043 shopkeeper (ADR-0063), 3044 ops, 3045 games, 3046 learn |
 | `3060–3089` | Client-dedicated apps | 3060 gaa corporate, 3061 Janitor PWA and 3062 Bus PWA (Barrels products since ADR-0079, numbers kept), 3063 gms PWA, 3064 Printix scanner PWA (now a Barrels collaboration; kept here, ports are never renumbered) |
 | `3090–3099` | Dev tools | 3090 UI gallery, 3091 email preview |
 | `4000–4099` | Retired (Hono API) | Never reuse |
@@ -58,6 +58,7 @@ is allocated by category.
 | account | `@barrelsgd/web-account` | 3018 |
 | commit | `@barrelsgd/web-commit` | 3019 |
 | games | `@barrelsgd/web-games` | 3045 |
+| learn | `@barrelsgd/web-learn` | 3046 |
 | hr | `@barrelsgd/web-hr` | 3016 |
 | ops | `@barrelsgd/web-ops` | 3044 |
 
@@ -193,6 +194,7 @@ Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging proj
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project | none |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` | `commit.staging.barrels.gd` (`commit-site-staging`) |
 | games (`apps/web/games`, dev port 3045, Barrels Games, Barrels Bingo first, #4336) | `games.barrels.gd` (Pages project `barrels-games`, live 27 Dec 2026) | `games.staging.barrels.gd` (`barrels-games-staging`, behind Cloudflare Access) |
+| learn (`apps/web/learn`, dev port 3046, Barrels Learn: Math Lab, Civic Quest, IT Lab and MYROTE) | `learn.barrels.gd` (planned; no Pages project or DNS yet) | `learn.staging.barrels.gd` (in the host list; Pages project, Access and DNS not created yet) |
 | docs (`apps/web/docs`, dev port 3002) | `docs.barrels.gd` (Pages project `barrels-docs`; not created yet, still served by the droplet container until cutover; `docs/operations/pages-cutover.md`) | `docs.staging.barrels.gd` (`barrels-docs-staging`) |
 | signal (`apps/web/signal`, dev port 3004) | `signal.barrels.gd` (`barrels-signal`, live 27 Dec 2026) | `signal.staging.barrels.gd` (`barrels-signal-staging`) |
 | mbia (`apps/web/mbia`, dev port 3005) | `mbia.barrels.gd` (`barrels-mbia`, live 27 Dec 2026) | `mbia.staging.barrels.gd` (`barrels-mbia-staging`) |
@@ -312,7 +314,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
-- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, gmspro, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, bus, games, surface, wis2box, wis2box-incoming.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, gmspro, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, bus, games, learn, surface, wis2box, wis2box-incoming.
 - **Reserved sector products (not built):** education, automotive, delivery, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.

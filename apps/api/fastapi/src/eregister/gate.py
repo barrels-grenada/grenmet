@@ -94,20 +94,6 @@ async def log_decision(
     )
 
 
-async def hour_holder(
-    register: AsyncSession, *, station_id: str, observed_at: datetime
-) -> UUID | None:
-    """The observation that holds the station-hour, if any."""
-    found: UUID | None = await register.scalar(
-        text(
-            "SELECT observation_id FROM observations.publish_gate"
-            " WHERE station_id = :station AND valid_hour = :hour"
-        ),
-        {"station": station_id, "hour": valid_hour(observed_at)},
-    )
-    return found
-
-
 async def ancestors(register: AsyncSession, observation_id: UUID) -> list[UUID]:
     """Observations this one supersedes, directly or through earlier corrections."""
     result = await register.execute(

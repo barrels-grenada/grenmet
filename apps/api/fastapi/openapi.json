@@ -186470,6 +186470,7 @@
               "format": "uuid"
             },
             "type": "array",
+            "maxItems": 10,
             "title": "Co Approver User Ids"
           },
           "as_draft": {
@@ -186801,6 +186802,7 @@
               "format": "uuid"
             },
             "type": "array",
+            "maxItems": 10,
             "title": "Co Approver User Ids"
           }
         },
@@ -225942,6 +225944,17 @@
               }
             ],
             "title": "Resolutionnote"
+          },
+          "handledByMe": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledbyme"
           },
           "buildingId": {
             "type": "integer",

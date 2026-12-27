@@ -85,6 +85,7 @@ class Trail:
     """What a report's row does not say: from its history and the accounts."""
 
     handled_by: str | None = None
+    handled_by_id: UUID | None = None
     handled_since: datetime | None = None
     resolved_by: str | None = None
     scanned_at: datetime | None = None
@@ -127,6 +128,7 @@ async def _trails(
         trail = found[UUID(event.entity_id)]
         if event.action == "taken":
             trail.handled_by = name(event.actor_id)
+            trail.handled_by_id = event.actor_id
             trail.handled_since = event.recorded_at
         elif event.action == "reported" and "scannedAt" in event.changes:
             trail.scanned_at = datetime.fromisoformat(event.changes["scannedAt"][1])
@@ -167,11 +169,14 @@ def _supervisor_view(
     problem: Problem,
     area: Area,
     photos: list[schemas.ProofPhoto],
-    trail: Trail | None = None,
+    trail: Trail,
+    *,
+    viewer_id: UUID,
 ) -> schemas.SupervisorProblem:
     return schemas.SupervisorProblem(
         **_cleaner_view(problem, area, photos, trail).model_dump(),
         resolutionNote=problem.resolution_note,
+        handledByMe=trail.handled_by_id == viewer_id,
         buildingId=area.building_id,
         source=_SOURCE.validate_python(problem.source),
         reporterStaffId=problem.reported_by_staff_id,
@@ -399,7 +404,10 @@ async def list_problems(
     rows = (await session.execute(statement)).all()
     photos = await _photos(session, [problem.id for problem, _ in rows])
     trails = await _trails(session, main, [problem for problem, _ in rows])
-    return [_supervisor_view(p, a, photos.get(p.id, []), trails[p.id]) for p, a in rows]
+    return [
+        _supervisor_view(p, a, photos.get(p.id, []), trails[p.id], viewer_id=user.id)
+        for p, a in rows
+    ]
 
 
 async def _open_in_scope(
@@ -467,7 +475,7 @@ async def set_handler(
     photos = await _photos(session, [problem.id])
     trails = await _trails(session, main, [problem])
     return _supervisor_view(
-        problem, area, photos.get(problem.id, []), trails[problem.id]
+        problem, area, photos.get(problem.id, []), trails[problem.id], viewer_id=user.id
     )
 
 
@@ -497,7 +505,7 @@ async def resolve(
     photos = await _photos(session, [problem.id])
     trails = await _trails(session, main, [problem])
     return _supervisor_view(
-        problem, area, photos.get(problem.id, []), trails[problem.id]
+        problem, area, photos.get(problem.id, []), trails[problem.id], viewer_id=user.id
     )
 
 

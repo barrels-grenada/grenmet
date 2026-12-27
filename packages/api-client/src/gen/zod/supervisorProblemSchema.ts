@@ -68,6 +68,10 @@ export const supervisorProblemSchema = z.object({
    */
   resolutionNote: z.union([z.string(), z.null().nullable()]),
   /**
+   * Handledbyme
+   */
+  handledByMe: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
    * Buildingid
    */
   buildingId: z.int(),

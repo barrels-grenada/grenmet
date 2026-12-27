@@ -16,6 +16,8 @@ export interface FieldColumn {
   key: string;
   kind: "field";
   label: string;
+  /** Read-only reading below an entry in the upper cell. */
+  lowerReadingLabel?: string;
   /** Paper column number. */
   no?: number;
   /** One cell holding two stored fields: Date-Time "YYGG", Past Weather "W1W2". */
@@ -100,7 +102,7 @@ const signedPair = (
   field(key, "Ind. & Sign", signCode, {
     no: numbers[0],
     signed: { prefix, role: "sign", example },
-    ...(extra.computed ? { computed: true } : {}),
+    computed: prefix !== "5",
   }),
   field(key, label, code, {
     no: numbers[1],
@@ -108,6 +110,14 @@ const signedPair = (
     ...extra,
   }),
 ];
+
+/** The sign of a temperature is printed (10, 20); that of group 5 is keyed. */
+function printedSign(column: FieldColumn): boolean {
+  return column.signed !== undefined && column.signed.prefix !== "5";
+}
+
+const MINUS = "1";
+const CALCULATED_TEMPERATURE = "dew_point";
 
 const layer = (n: number, first: number): RegisterColumn[] => [
   fixed("8", first),
@@ -148,7 +158,7 @@ export const SECTION_1: RegisterGroup = {
         fallback: true,
         key: "visibility_km",
         label: "Visibility (km)",
-        maxLength: 5,
+        maxLength: 6,
       },
       upperLabel: "Visibility km",
     }),
@@ -177,12 +187,11 @@ export const SECTION_1: RegisterGroup = {
       no: 16,
       upperLabel: "V.P.",
     }),
-    // Barometer as read; the cell above shows the total corrections (a station
-    // setting). QFE and QNH over columns 19 and 21 are calculated from them.
+    // QFE and QNH over columns 19 and 21 use the barometer and station settings.
     field("barometer_reading", "Barometer as Read", "Bar.", {
+      lowerReadingLabel: "Total Corr.",
       no: 17,
       size: "md",
-      upperLabel: "Total Corr.",
     }),
     fixed("3", 18),
     field("station_pressure", "Station Pressure", "P0P0P0P0", {
@@ -254,11 +263,17 @@ export const SECTION_3: RegisterGroup = {
     ...layer(2, 51),
     ...layer(3, 55),
     ...layer(4, 59),
-    // Region IV 909Rtdc: time of beginning or end (Rt) and duration (dc) of the
-    // precipitation in 6RRRtR. Format checked only; Rt and dc are not decoded.
-    field("s3_group_909", "Precipitation Timing & Duration", "909Rtdc"),
     field("s3_special_phenomena", "Special Phenomena", "9SpSpspsp", {
       no: 63,
+      size: "md",
+      upperLabel: "Rain timing",
+      upper: {
+        key: "s3_group_909",
+        label: "Precipitation Timing & Duration",
+        code: "909Rtdc",
+        // As long as the register takes: a group with a digit too many is refused.
+        maxLength: 8,
+      },
     }),
     field("s3_remarks", "Remarks", "plain language, regional and national", {
       no: 64,
@@ -324,6 +339,7 @@ export const FIELD_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 FIELD_LABELS.visibility_km = "Visibility in km";
+FIELD_LABELS.metar_text = "METAR or SPECI as sent";
 for (const mark of TIME_MARKS) {
   FIELD_LABELS[mark.key] = `Time mark: ${mark.label}`;
 }
@@ -333,21 +349,36 @@ export function columnKeys(column: FieldColumn): readonly string[] {
   return column.parts ? column.parts.keys : [column.key];
 }
 
+const LINE_BREAK = /[\r\n]/gu;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
+const ANY_SPACE = /\s/gu;
+/** Slashes alone, of any length: the reading was not made. It has no sign. */
+export const NOT_OBSERVED = /^\/+$/u;
 
 /**
  * A sign and its digits as one stored value. Until the digits are complete a gap
  * keeps them apart: sign 1 with "05" is "1 05", never "105", which is a
- * temperature without a sign. The register refuses a value with a gap.
+ * temperature without a sign. The register refuses a value with a gap. A digit too
+ * many stays visible and is refused as well: without a sign the gap goes before it
+ * ("028 4"), or the first digit would be read as a sign that nobody entered. A
+ * reading that was not made ("////") has no sign and no gap: the register takes it.
  */
-function joinSigned(lead: string, digits: string): string {
-  const gap = lead && digits.length < SIGNED_DIGITS ? SIGN_GAP : "";
-  return `${lead}${gap}${digits}`;
+function joinSigned(sign: string, digits: string): string {
+  if (!sign && NOT_OBSERVED.test(digits)) return digits;
+  if (!sign && digits.length > SIGNED_DIGITS) {
+    return `${digits.slice(0, SIGNED_DIGITS)}${SIGN_GAP}${digits.slice(SIGNED_DIGITS)}`;
+  }
+  const gap = sign && digits.length < SIGNED_DIGITS ? SIGN_GAP : "";
+  return `${sign}${gap}${digits}`;
 }
 
 /** Split a stored value ("0254", or "0 25" while it is keyed) into sign and digits. */
 export function splitSigned(stored: string): { digits: string; lead: string } {
+  if (NOT_OBSERVED.test(stored)) return { digits: stored, lead: "" };
+  if (stored.charAt(SIGNED_DIGITS) === SIGN_GAP) {
+    return { digits: stored.replace(SIGN_GAP, ""), lead: "" };
+  }
   const lead = stored.slice(0, 1);
   if (stored.charAt(1) === SIGN_GAP) return { digits: stored.slice(2), lead };
   return stored.length > SIGNED_DIGITS
@@ -361,6 +392,30 @@ export function signDigit(
   values: Record<string, string>
 ): string {
   return splitSigned(values[column.key] ?? "").lead;
+}
+
+/** Whether the cell is the sign of a temperature below zero, which can be changed. */
+export function isMinusSign(
+  column: FieldColumn,
+  values: Record<string, string>
+): boolean {
+  return (
+    column.signed?.role === "sign" &&
+    printedSign(column) &&
+    column.key !== CALCULATED_TEMPERATURE &&
+    signDigit(column, values) === MINUS
+  );
+}
+
+const PLUS_SIGNED = /^0(?=\d{3}$)/u;
+const SIGNED_KEYS = new Set(["air_temp", "s3_max_temp", "s3_min_temp"]);
+
+/** A temperature with sign 0 is the same reading as without a sign. */
+export function sameReading(name: string, a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!SIGNED_KEYS.has(name)) return false;
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  return a.replace(PLUS_SIGNED, "") === b.replace(PLUS_SIGNED, "");
 }
 
 /** What a cell shows: the stored text, or the part of it the cell owns. */
@@ -392,12 +447,39 @@ export function cellUpdates(
     ];
   }
   if (!column.signed) return [[column.key, text]];
-  const keyed = text.replaceAll(SIGN_GAP, "");
+  // A pasted tab would fill up half a reading: the register trims it.
+  const keyed = text.replaceAll(ANY_SPACE, "");
   const { digits, lead } = splitSigned(values[column.key] ?? "");
   if (column.signed.role === "sign") {
     // The last digit is the sign, so "0", and "10" keyed with its indicator as on
     // paper, both work, one character at a time too.
     return [[column.key, joinSigned(keyed.slice(-1), digits)]];
   }
-  return [[column.key, joinSigned(lead, keyed)]];
+  // A printed plus cannot be cleared by hand, so it goes with its last digit, and with
+  // a reading that was not made. A minus stays in its own box, or the next digits would
+  // be above zero without a word.
+  const unread = !keyed || NOT_OBSERVED.test(keyed);
+  const kept = unread && printedSign(column) && lead !== MINUS ? "" : lead;
+  return [[column.key, joinSigned(kept, keyed)]];
+}
+
+/**
+ * Whether text put into an entry box at once (pasted or dropped) fits as a whole. A
+ * box with a limit would cut it, and a cut group can be a valid one of another
+ * observation. A paste replaces the text that is selected; a drop does not.
+ */
+export function fitsEntry(
+  box: Pick<
+    HTMLInputElement,
+    "maxLength" | "selectionEnd" | "selectionStart" | "value"
+  >,
+  text: string,
+  dropped = false
+): boolean {
+  if (box.maxLength < 0) return true;
+  const replaced = dropped
+    ? 0
+    : (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
+  const added = text.replaceAll(LINE_BREAK, "").length;
+  return box.value.length - replaced + added <= box.maxLength;
 }

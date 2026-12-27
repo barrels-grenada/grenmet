@@ -140,6 +140,8 @@ function Harness({
       metarPreview="TGPY"
       observedAt="2026-10-18T12:00"
       onBack={vi.fn()}
+      onCloseQuestions={vi.fn()}
+      onOpenSign={vi.fn()}
       onSubmit={vi.fn()}
       onValidate={vi.fn()}
       onValidationIssuesChange={vi.fn()}

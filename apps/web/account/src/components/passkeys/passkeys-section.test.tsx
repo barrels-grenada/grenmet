@@ -21,6 +21,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { ANN, onAnnsPage } from "@/test/on-page";
 import { PasskeysSection } from "./passkeys-section";
 
 vi.mock("@/components/sign-in-again-form", () => ({
@@ -112,14 +113,17 @@ describe("PasskeysSection", () => {
 
   it("renames a passkey and shows the new name", async () => {
     let body: unknown;
+    let account: string | null = null;
     server.use(
       http.patch(`${BASE}/api/v1/auth/passkeys/${ID}`, async ({ request }) => {
+        account = request.headers.get("x-page-account");
         body = await request.json();
         return HttpResponse.json({ ...PASSKEY, nickname: "Kitchen iPad" });
       })
     );
     render(
-      <PasskeysSection account="ann" addUrl={ADD_URL} initial={[PASSKEY]} />
+      <PasskeysSection account="ann" addUrl={ADD_URL} initial={[PASSKEY]} />,
+      onAnnsPage
     );
 
     fireEvent.click(
@@ -132,6 +136,7 @@ describe("PasskeysSection", () => {
 
     expect(await screen.findByText("Kitchen iPad")).toBeVisible();
     expect(body).toEqual({ nickname: "Kitchen iPad" });
+    expect(account).toBe(ANN);
     expect(screen.getByRole("status")).toHaveTextContent("Renamed");
   });
 

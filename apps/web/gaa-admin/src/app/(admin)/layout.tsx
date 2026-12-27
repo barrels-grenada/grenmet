@@ -11,19 +11,22 @@ export default function AdminLayout({
 }) {
   return admitStaff(
     ({ avatar, menuRights, switchedOn, user }) => (
-      <GmsAdminShell
-        menuRights={menuRights}
-        switchedOn={switchedOn}
-        user={{
-          avatar,
-          email: user.email,
-          id: user.id,
-          name: user.full_name ?? user.email,
-        }}
-      >
-        <PerAccount>{children}</PerAccount>
-        <AccountChanged />
-      </GmsAdminShell>
+      // Around the shell too: its bell holds messages of the person before.
+      <PerAccount>
+        <GmsAdminShell
+          menuRights={menuRights}
+          switchedOn={switchedOn}
+          user={{
+            avatar,
+            email: user.email,
+            id: user.id,
+            name: user.full_name ?? user.email,
+          }}
+        >
+          {children}
+          <AccountChanged />
+        </GmsAdminShell>
+      </PerAccount>
     ),
     { withMenuRights: true }
   );

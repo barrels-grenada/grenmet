@@ -181,6 +181,7 @@ describe("a second step drawn for another account", () => {
       OTHER
     );
     expect(api.authApiFetch).not.toHaveBeenCalled();
-    expect(jar.delete).toHaveBeenCalledTimes(1);
+    // It may be the ceremony of the account that is signed in now.
+    expect(jar.delete).not.toHaveBeenCalled();
   });
 });

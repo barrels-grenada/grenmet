@@ -17,6 +17,9 @@ const writes = readdirSync(CLIENTS)
   .filter((name) => WRITE.test(readFileSync(path.join(CLIENTS, name), "utf8")))
   .map((name) => name.replace(SOURCE_FILE, ""));
 
+/** The whole name: `…MutationKey` only holds the address of the call. */
+const CALL = new RegExp(`\\b(?:${writes.join("|")})\\b`, "u");
+
 /** Calls whose options, written there or as `const options`, have no `client`. */
 function callsWithoutClient(text: string): string[] {
   const shared = text.split("const options = {")[1]?.split("};")[0] ?? "";
@@ -43,9 +46,7 @@ it("sends every register write through the client that names the account", () =>
       name,
       text: readFileSync(path.join(SOURCE, name), "utf8"),
     }));
-  const users = files.filter(({ text }) =>
-    writes.some((write) => text.includes(write))
-  );
+  const users = files.filter(({ text }) => CALL.test(text));
   expect(users.length).toBeGreaterThan(5);
   const forgotten = users.flatMap(({ name, text }) => [
     ...(text.includes("useAccountClient()") ? [] : [name]),

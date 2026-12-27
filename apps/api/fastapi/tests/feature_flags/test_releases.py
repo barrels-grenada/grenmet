@@ -115,6 +115,12 @@ async def test_a_new_row_is_reviewed_on_the_day_of_removal(
     row = created.json()
     assert row["review_by"].startswith(BUILDING.remove_by.isoformat())
 
+    # What is stored is what counts: its screens ask for it, so it cannot be hidden.
+    hidden = await async_client.patch(
+        f"{URL}/admin/{row['id']}", headers=headers, json={"exposed": False}
+    )
+    assert hidden.json()["exposed"] is True
+
     # The live row outlives the switch, and a web app that still asks sees it.
     monkeypatch.setattr(releases, "RELEASE_SWITCHES", ())
     on = {"enabled": True, "audience": {"everyone": True}}

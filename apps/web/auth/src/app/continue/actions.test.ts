@@ -35,6 +35,9 @@ function form(values: Record<string, string>) {
 }
 
 async function run(values: Record<string, string>) {
+  exchangeSessionForAccessToken.mockResolvedValue({
+    user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+  });
   try {
     await signInAgain(form(values));
   } catch (error) {
@@ -52,6 +55,7 @@ describe("signInAgain (prompt=login)", () => {
       app: "salesbus",
       state: STATE,
       prompt: "login",
+      account: "ann",
     });
     expect(logoutSession).toHaveBeenCalledWith("account-session");
     expect(clearSessionCookie).toHaveBeenCalled();
@@ -62,9 +66,31 @@ describe("signInAgain (prompt=login)", () => {
   it("still clears the cookie when the upstream session is already gone", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     logoutSession.mockRejectedValue(new Error("gone"));
-    await run({ app: "salesbus", state: STATE, prompt: "login" });
+    await run({
+      app: "salesbus",
+      state: STATE,
+      prompt: "login",
+      account: "ann",
+    });
     expect(clearSessionCookie).toHaveBeenCalled();
   });
+
+  it.each(["ben", ""])(
+    "ends nothing on a screen drawn for another account (%j) and shows it again",
+    async (account) => {
+      readSessionCookie.mockResolvedValue("account-session");
+      const asked = { app: "salesbus", state: STATE };
+      expect(await run({ ...asked, prompt: "login", account })).toBe(
+        `/continue?app=salesbus&state=${STATE}&prompt=login`
+      );
+      // "Use another account" asks again, for the one signed in now.
+      expect(await run({ ...asked, account })).toBe(
+        `/continue?app=salesbus&state=${STATE}`
+      );
+      expect(logoutSession).not.toHaveBeenCalled();
+      expect(clearSessionCookie).not.toHaveBeenCalled();
+    }
+  );
 
   it("does nothing for a malformed request", async () => {
     expect(await run({ app: "salesbus", state: "short" })).toBe("/");
@@ -177,8 +203,8 @@ describe("joinApp", () => {
     return redirect.mock.calls[0]?.[0];
   }
 
-  it("sends the request for the account the screen was drawn for", async () => {
-    expect(await join("ann")).toBe(back);
+  it("sends the request for the account the screen was drawn for, and goes on for it only", async () => {
+    expect(await join("ann")).toBe(`${back}&account=ann`);
     expect(startHandoff).toHaveBeenCalledWith(request, "account-session", true);
   });
 

@@ -2,7 +2,7 @@ import { eregisterCreateRegisterObservation } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   accountClient,
   closeAccountChange,
@@ -35,8 +35,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function save(answer: Response, user = ANN) {
-  const fetcher = vi.fn().mockResolvedValue(answer);
+function answerWith(fetcher: ReturnType<typeof vi.fn>) {
   vi.stubGlobal("fetch", fetcher);
   // Only a browser gives a request without a host the one of its page.
   vi.stubGlobal(
@@ -47,6 +46,11 @@ async function save(answer: Response, user = ANN) {
       }
     }
   );
+}
+
+async function save(answer: Response, user = ANN) {
+  const fetcher = vi.fn().mockResolvedValue(answer);
+  answerWith(fetcher);
   const result = await act(() =>
     eregisterCreateRegisterObservation({
       body: OBSERVATION,
@@ -124,6 +128,58 @@ it("keeps the page where it is until a write goes through again", async () => {
 
   await save(Response.json({}, { status: 201 }));
   expect(waitsForItsAccount()).toBe(false);
+});
+
+describe("a write that is still on its way", () => {
+  const PLACE = "/";
+  /** Sends a write now; the answer comes when it is called. */
+  function send() {
+    let answer: (response: Response) => void = () => undefined;
+    answerWith(
+      vi.fn().mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      )
+    );
+    const done = eregisterCreateRegisterObservation({
+      body: OBSERVATION,
+      client: accountClient(ANN),
+      throwOnError: false,
+    });
+    return async (response: Response) => {
+      await act(async () => {
+        // The call goes out a moment after it was asked for.
+        await Promise.resolve();
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+        answer(response);
+        await done;
+      });
+    };
+  }
+
+  afterEach(async () => {
+    window.history.pushState(null, "", PLACE);
+    await save(Response.json({}, { status: 201 }));
+  });
+
+  it("makes its own page wait and not the one that is open by then", async () => {
+    const answer = send();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    window.history.pushState(null, "", "/hr");
+    await answer(Response.json(REFUSED, { status: 412 }));
+    expect(waitsForItsAccount()).toBe(false);
+    window.history.pushState(null, "", PLACE);
+    expect(waitsForItsAccount()).toBe(true);
+  });
+
+  it("does not end a wait that began after it went out", async () => {
+    const answer = send();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    await save(Response.json(REFUSED, { status: 412 }));
+    await answer(Response.json({}, { status: 201 }));
+    expect(waitsForItsAccount()).toBe(true);
+  });
 });
 
 it("lets any other page of the tab go to the sign-in page", async () => {

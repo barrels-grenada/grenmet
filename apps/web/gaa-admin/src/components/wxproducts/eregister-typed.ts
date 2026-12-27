@@ -153,7 +153,7 @@ export function useTypedEntry(
     saved: string | null;
   }
 ) {
-  const { doubtful, elsewhere, own, question, settle, touch, unsure } =
+  const { ask, doubtful, elsewhere, own, question, settle, touch, unsure } =
     useWhoTypes(userId, on, refused);
   const [id, setId] = useState(() => crypto.randomUUID() as string);
   const [copy, setCopy] = useState<TypedCopy>(null);
@@ -161,6 +161,9 @@ export function useTypedEntry(
   // Copies that are not offered while it is not `on`.
   const [hidden, setHidden] = useState(false);
   const [gone, setGone] = useState(false);
+  // An offer belongs to one account, so the server is asked at each press.
+  const [asking, setAsking] = useState(false);
+  const [unanswered, setUnanswered] = useState(false);
   const lastTyped = useRef<string | null>(null);
   // The copies as they were before changes that may be of somebody else, the question
   // in which the form left the last of them, and what was saved by then.
@@ -242,6 +245,16 @@ export function useTypedEntry(
     setId(next);
   }
 
+  /** Whether this account is signed in at this moment: no answer is a no. */
+  async function isOwn(): Promise<boolean> {
+    setAsking(true);
+    setUnanswered(false);
+    const who = await ask();
+    setAsking(false);
+    setUnanswered(who === "unknown");
+    return who === "own";
+  }
+
   /**
    * The copy stays as it is, and the form goes on under a new one. Of the copies of
    * before, those go that say no more than this one and are as doubtful, but never the
@@ -278,8 +291,13 @@ export function useTypedEntry(
     /** Something is kept that cannot be offered now. */
     hidden,
     offers,
+    /** It is asked who is signed in, for an entry that was offered. */
+    asking,
+    /** That could not be answered, so nothing was done. */
+    unanswered,
     /** Removes an offered entry for good. */
-    remove(entry: TypedEntry) {
+    async remove(entry: TypedEntry) {
+      if (!(await isOwn())) return;
       drop(nameOf(userId, entry.id));
       setOffers((all) => all.filter((one) => one.id !== entry.id));
     },
@@ -290,8 +308,13 @@ export function useTypedEntry(
     /**
      * The entry as it is now, to go on with; null when it is gone by now. It gets a
      * name of its own: a tab that still has it open then keeps what is typed there.
+     * Nothing happens unless this account is signed in and the form is `still` free.
      */
-    takeUp(entry: TypedEntry): TypedEntry | null {
+    async takeUp(
+      entry: TypedEntry,
+      still: () => boolean
+    ): Promise<TypedEntry | null> {
+      if (!((await isOwn()) && still())) return null;
       const now = readTyped(userId).find((one) => one.id === entry.id);
       if (!now) {
         setOffers((all) => all.filter((one) => one.id !== entry.id));
@@ -300,15 +323,14 @@ export function useTypedEntry(
       }
       const { id: name, lastTyped: typed, observedAt: _, ...copied } = now;
       const next: string = crypto.randomUUID();
-      // The answer "I typed it" counts only from its own account.
-      const sure = now.mine || own;
+      // Its own account says that it typed it.
       const moved = store(nameOf(userId, next), {
         ...copied,
         lastTyped: typed,
-        mine: sure,
+        mine: true,
       });
       if (moved) drop(nameOf(userId, name));
-      start(moved ? next : name, sure, typed);
+      start(moved ? next : name, true, typed);
       return now;
     },
     /** Called for each change that a person makes. */

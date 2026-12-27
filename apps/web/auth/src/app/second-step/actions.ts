@@ -84,9 +84,10 @@ export async function secondStepVerifyAction(
   const store = await cookies();
   const name = ceremonyCookieName(CEREMONY_COOKIE);
   const ceremony = store.get(name)?.value;
-  deleteCeremonyCookie(store, CEREMONY_COOKIE);
   const access = await accessTokenFor(account);
+  // The ceremony in the cookie may be the one of who is signed in now: leave it.
   if (!access.ok) return access;
+  deleteCeremonyCookie(store, CEREMONY_COOKIE);
   if (!ceremony) return { ok: false, reason: "failed" };
   try {
     await authApiFetch(

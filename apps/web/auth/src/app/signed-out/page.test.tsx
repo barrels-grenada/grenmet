@@ -91,8 +91,6 @@ const OPENS_AS_ANN =
   /still signed in to Barrels as Ann Lee, so opening GMS Admin again signs in as Ann Lee/u;
 const YOU_ARE_STILL = /You're still signed in/u;
 const AS_ANN = /signed in (?:to Barrels )?as Ann Lee/u;
-const OPENED_FOR_ANOTHER =
-  /opened for another account than the one that is signed in to GMS Admin now/u;
 const SIGNED_OUT_OF = /^You signed out of /u;
 
 describe("/signed-out", () => {
@@ -248,24 +246,6 @@ describe("/signed-out", () => {
       expect(reportError).toHaveBeenCalledWith(failure, "auth-session");
     }
   );
-
-  it("says that nobody was signed out when the page was of another account", async () => {
-    readSessionCookie.mockResolvedValue("account-session");
-    await show({ app: "gaa-admin", kept: "1" });
-    expect(
-      screen.getByRole("heading", { name: "Nobody was signed out" })
-    ).toBeTruthy();
-    expect(screen.getByText(OPENED_FOR_ANOTHER)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open GMS Admin" })).toHaveProperty(
-      "href",
-      "https://admin.example.test/"
-    );
-    expect(
-      screen.getByRole("link", { name: "Choose an account" })
-    ).toBeTruthy();
-    // It would end the sessions of the person who is signed in now.
-    expect(screen.queryByRole("button")).toBeNull();
-  });
 
   it("still says what ended when it can't check this browser", async () => {
     readSessionCookie.mockResolvedValue("account-session");

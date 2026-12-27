@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { AuthApiError } from "@barrelsgd/auth";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MENU_SWITCHES } from "@/navigation/sidebar-items";
@@ -36,7 +36,12 @@ vi.mock("@/components/layout/gms-admin-shell", () => ({
   }) => {
     shell.menuRights = props.menuRights;
     shell.switchedOn = props.switchedOn;
-    return <div>{props.children}</div>;
+    return (
+      <div>
+        <button type="button">Notifications</button>
+        {props.children}
+      </div>
+    );
   },
 }));
 vi.mock("@/components/account-changed/account-changed", () => ({
@@ -151,6 +156,13 @@ describe("the menu of the signed-in person", () => {
     expect(
       screen.getByRole("region", { name: "per account" })
     ).toHaveTextContent("page");
+    // The bell of the person before is not left beside the question.
+    expect(
+      within(screen.getByRole("region", { name: "per account" })).getByRole(
+        "button",
+        { name: "Notifications" }
+      )
+    ).toBeInTheDocument();
   });
 
   it("gets the release switches that are on", async () => {

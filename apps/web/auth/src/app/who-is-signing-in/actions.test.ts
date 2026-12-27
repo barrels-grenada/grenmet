@@ -286,7 +286,9 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
     signedInAs("ann");
     session.logoutSession.mockRejectedValue(new Error("already gone"));
     expectSignInPage(
-      await destination(signInAsAnotherPerson(form({ returnTo }))),
+      await destination(
+        signInAsAnotherPerson(form({ account: "ann", returnTo }))
+      ),
       returnTo
     );
     expect(session.logoutSession).toHaveBeenCalledWith("anns-session");
@@ -294,13 +296,27 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
   });
 });
 
+it.each(["ann", ""])(
+  "'Use another account' on a question about %j ends nobody else's session",
+  async (account) => {
+    signedInAs("ben");
+    const returnTo = STAFF_APP;
+    expectQuestion(
+      await destination(signInAsAnotherPerson(form({ account, returnTo }))),
+      returnTo
+    );
+    expect(session.logoutSession).not.toHaveBeenCalled();
+    expect(session.clearSessionCookie).not.toHaveBeenCalled();
+  }
+);
+
 it("never returns to an address outside the allowed list", async () => {
   signedInAs("ann");
   const returnTo = "https://evil.example/";
   for (const action of [
     askForCode("ben@example.com", returnTo),
     continueAsSignedIn(form({ account: "ann", returnTo })),
-    signInAsAnotherPerson(form({ returnTo })),
+    signInAsAnotherPerson(form({ account: "ann", returnTo })),
     beginPasskeySignIn({ askWhenSignedIn: true, returnTo }),
   ]) {
     const url = await destination(action);

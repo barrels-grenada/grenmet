@@ -24,5 +24,21 @@ export function accountRefusal(
   return `${outcome}: another account is signed in now than the one this page was opened for. Reload the page to see which one.`;
 }
 
+/** The same after a redirect: the page is then drawn again for who is signed in now. */
+export const OTHER_ACCOUNT = "other-account";
+export const OTHER_ACCOUNT_NOTICE =
+  "Nothing was changed: the page you used was out of date or opened for another account. This page shows the account that is signed in now.";
+
+/** The sentence of the proxy's refusal in an error of the generated client. */
+export function accountChangedMessage(error: unknown): string | null {
+  if (typeof error !== "object" || error === null) return null;
+  const data: unknown = "data" in error ? error.data : undefined;
+  if (typeof data !== "object" || data === null) return null;
+  if (!("code" in data && data.code === ACCOUNT_CHANGED)) return null;
+  return "detail" in data && typeof data.detail === "string"
+    ? data.detail
+    : null;
+}
+
 /** A change that was stopped by `accountRefusal`; its message is that sentence. */
 export class PageAccountError extends Error {}

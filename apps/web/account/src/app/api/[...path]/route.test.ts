@@ -17,7 +17,7 @@ vi.mock("@barrelsgd/auth/server", () => ({
   readSessionCookie: () => readSessionCookie(),
 }));
 
-import { GET, POST } from "./route";
+import { DELETE, GET, PATCH, POST, PUT } from "./route";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -116,17 +116,34 @@ describe("API proxy route: the download of your data", () => {
     expect(refused.headers.get("cache-control")).toBe("private, no-store");
     expect(await refused.json()).toEqual({
       code: "account_changed",
-      detail: expect.stringContaining(`Nothing was downloaded: ${why}`),
+      detail: expect.stringContaining(`Nothing was done: ${why}`),
     });
     expect(upstream).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["an encoded spelling", "%65xport"],
-    ["a slash at the end", "export/"],
-  ])("is refused with %s in its path too", async (_name, path) => {
-    const { response, upstream } = download(BEN, path);
-    expect((await response).status).toBe(412);
+    ["DELETE", DELETE],
+    ["PATCH", PATCH],
+    ["POST", POST],
+    ["PUT", PUT],
+  ])("so is every other change: %s", async (method, handler) => {
+    const { response, upstream } = download(ANN);
+    await response;
+    upstream.mockClear();
+    const change = (account: string) =>
+      handler(
+        new NextRequest("https://account.test/api/v1/profile-images/me", {
+          headers: {
+            host: "account.test",
+            origin: "https://account.test",
+            "x-page-account": account,
+          },
+          method,
+        })
+      );
+    expect((await change(BEN)).status).toBe(412);
     expect(upstream).not.toHaveBeenCalled();
+    expect((await change(ANN)).status).toBe(200);
+    expect(upstream).toHaveBeenCalledOnce();
   });
 });

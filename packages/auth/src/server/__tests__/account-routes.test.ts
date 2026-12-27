@@ -229,10 +229,12 @@ describe("signOutOfAllAppsResponse", () => {
     const calls = api(ANN);
     const response = await press(drawnFor(BEN));
     expect(calls).toEqual([]);
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe(
-      "https://auth.barrels.test/signed-out?kept=1"
-    );
+    // Said here: auth's page may be of a release that would call this a sign-out.
+    expect(response.status).toBe(409);
+    expect(response.headers.has("location")).toBe(false);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.text()).toContain("<h1>Nobody was signed out</h1>");
     expect(response.headers.has("set-cookie")).toBe(false);
   });
 

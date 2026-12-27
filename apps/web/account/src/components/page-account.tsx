@@ -1,8 +1,10 @@
 "use client";
 
+import { createClient, getApiClientConfig } from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
-import { createContext, useContext } from "react";
-import { ACCOUNT_FIELD } from "@/lib/page-account";
+import { createContext, useContext, useMemo } from "react";
+import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
+import { ACCOUNT_FIELD, PAGE_ACCOUNT_HEADER } from "@/lib/page-account";
 
 const PageAccount = createContext("");
 
@@ -24,6 +26,21 @@ export function PageAccountProvider({
 /** Empty outside an account page: the server then refuses the change. */
 export function usePageAccount(): string {
   return useContext(PageAccount);
+}
+
+/**
+ * The client for changes through this app's API proxy, which makes them only for the
+ * account the page was opened for.
+ */
+export function usePageClient() {
+  const account = usePageAccount();
+  return useMemo(() => {
+    ensureSameOriginApiClient();
+    return createClient({
+      baseURL: getApiClientConfig().baseURL,
+      headers: { [PAGE_ACCOUNT_HEADER]: account },
+    });
+  }, [account]);
 }
 
 /** The account of the page as a hidden field. */

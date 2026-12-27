@@ -21,7 +21,7 @@ export function useWhoTypes(userId: string, on: boolean, refused: boolean) {
   const [doubt, setDoubt] = useState<"open" | boolean>(false);
   const latest = useRef(0);
 
-  const ask = useCallback(async () => {
+  const ask = useCallback(async (): Promise<Who> => {
     latest.current += 1;
     const number = latest.current;
     // What the last question left open has no answer of its own.
@@ -35,10 +35,13 @@ export function useWhoTypes(userId: string, on: boolean, refused: boolean) {
     })
       .then(({ data }) => data?.id)
       .catch(() => undefined);
-    if (latest.current !== number) return;
-    if (id) setWho(id === userId ? "own" : "other");
+    let answer: Who = "unknown";
+    if (id) answer = id === userId ? "own" : "other";
+    if (latest.current !== number) return answer;
+    if (id) setWho(answer);
     else setWho((now) => (now === "other" ? now : "unknown"));
     setDoubt((now) => (now === "open" ? id !== userId : now));
+    return answer;
   }, [userId]);
 
   useEffect(() => {
@@ -74,6 +77,8 @@ export function useWhoTypes(userId: string, on: boolean, refused: boolean) {
   }, [on]);
 
   return {
+    /** Asks again who is signed in, for a step that only this account may take. */
+    ask,
     /** Not settled yet counts too: "open" waits for an answer. */
     doubtful: doubt !== false,
     /** It stays so: somebody has to look. */

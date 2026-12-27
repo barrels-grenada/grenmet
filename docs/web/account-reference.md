@@ -17,7 +17,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
-  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and auth's signed-out page says so (`kept=1`); a form that names none ends only this app's session; in an outage only this app's session ends (`signOutOfAllAppsResponse`, `@barrelsgd/auth`). Registry key `account`
+  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none ends only this app's session; in an outage only this app's session ends (`signOutOfAllAppsResponse`, `@barrelsgd/auth`). Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
   (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
@@ -38,10 +38,13 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
   `AccountPage` gives its forms that account (`PageAccountProvider`, `usePageAccount`,
   `PageAccountField` in `components/page-account.tsx`) and draws them afresh for another
   one. The action compares it with the account of the very token it uses
-  (`accountRefusal` in `lib/page-account.ts`) and refuses another or a missing one. The
-  data download names it in `X-Page-Account`, and the proxy answers 412
-  `account_changed` without calling the API. A new form that changes the account sends
-  it and compares it the same way.
+  (`accountRefusal` in `lib/page-account.ts`) and refuses another or a missing one. Every
+  change through the proxy, and the data download, names it in `X-Page-Account`
+  (`usePageClient`), or the proxy answers 412 `account_changed` without calling the API.
+  A new form that changes the account sends it and compares it the same way. The
+  exceptions are actions that the API itself ties to one person or organisation: an
+  invitation, a guest booking to claim, a device to sign out, and an organisation's
+  rewards and analytics.
 - The browser calls `/api/v1/*` on this host. `src/app/api/[...path]/route.ts`
   checks the Origin on writes, exchanges the cookie for a bearer token and
   forwards to FastAPI. Only `/api/v1/` paths are forwarded; the body is read with

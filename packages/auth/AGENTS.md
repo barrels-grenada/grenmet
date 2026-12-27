@@ -50,7 +50,7 @@ Apps registered for single sign-on mount `startAppSignIn` at `GET /auth/start` a
 Every app that uses auth must implement:
 
 - `POST /auth/logout` → calls `logoutSession`, then `clearSessionCookie`
-- `POST /auth/logout-all` → `signOutOfAllAppsResponse(config, request, { signedOutUrl })`. Its form carries a hidden `account`, the id of the person the page was drawn for: sessions of anyone else signed in since are never ended, and auth's signed-out page says so (`kept=1`). Without an `account` only this app's session ends.
+- `POST /auth/logout-all` → `signOutOfAllAppsResponse(config, request, { signedOutUrl })`. Its form carries a hidden `account`, the id of the person the page was drawn for: sessions of anyone else signed in since are never ended, and the app itself answers with a short page that says so (409). Without an `account` only this app's session ends.
 
 The client-side `signOut()` POSTs to `/auth/logout`. If the route is missing, sign-out silently fails.
 

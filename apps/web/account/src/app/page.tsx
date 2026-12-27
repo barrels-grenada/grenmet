@@ -208,6 +208,7 @@ export default async function AccountHomePage({
 
         {reads.newsletter && !reads.emailUnconfirmed ? (
           <NewsletterSwitch
+            account={session.userId}
             message={newsletterMessage}
             newsletter={reads.newsletter}
           />

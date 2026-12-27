@@ -1358,8 +1358,13 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   // What was typed before a reload or in a closed tab, as it was. The observer still
   // checks, saves and approves it.
-  function continueTyped(offer: TypedEntry) {
-    const entry = typed.takeUp(offer);
+  async function continueTyped(offer: TypedEntry) {
+    // Another form may be started while it is asked who is signed in.
+    const [form, edit] = [formRef.current, editRef.current];
+    const entry = await typed.takeUp(
+      offer,
+      () => formRef.current === form && editRef.current === edit
+    );
     if (!entry) return;
     const at = new Date(entry.typedAt);
     resetForm(at);
@@ -1551,6 +1556,12 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           another tab continued, saved or removed it.
         </p>
       ) : null}
+      {typed.unanswered ? (
+        <p className="rounded-lg border px-4 py-3 text-sm" role="alert">
+          Nothing was done: we could not check who is signed in. Check the
+          connection, then press the button again.
+        </p>
+      ) : null}
       {typed.hidden ? (
         <p className="rounded-lg border px-4 py-3 text-sm" role="status">
           An entry that was typed on this computer and not saved cannot be shown
@@ -1559,7 +1570,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       ) : null}
       <TypedOffers
         account={observer}
-        disabled={working}
+        disabled={working || typed.asking}
         heldState={heldState}
         offers={offers}
         onContinue={continueTyped}

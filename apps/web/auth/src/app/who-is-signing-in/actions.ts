@@ -33,9 +33,16 @@ export async function continueAsSignedIn(formData: FormData): Promise<void> {
   redirect(signInPath("/", { account, returnTo }));
 }
 
-/** "Use another account": ends this browser's account session only, then signs in. */
+/**
+ * "Use another account": ends this browser's account session only, then signs in.
+ * Ends only the session of the account the question named; for another one, the
+ * question comes again.
+ */
 export async function signInAsAnotherPerson(formData: FormData): Promise<void> {
   const returnTo = getSafeReturnTo(read(formData, "returnTo"));
+  if (!(await formIsForThisPerson(formData.get("account")))) {
+    redirect(whoIsSigningInPath(returnTo));
+  }
   const sessionToken = await readSessionCookie();
   if (sessionToken) {
     try {

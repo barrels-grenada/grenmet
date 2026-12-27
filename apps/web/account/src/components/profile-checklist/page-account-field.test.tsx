@@ -10,7 +10,13 @@ vi.mock("@/app/profile/actions", () => ({
   saveUsernameAction: vi.fn(),
 }));
 
+vi.mock("@/app/staff-access/actions", () => ({
+  requestStaffAccessAction: vi.fn(),
+}));
+
 import { ANN, onAnnsPage } from "@/test/on-page";
+import { CheckInSection } from "../rewards-panels";
+import { StaffAccess } from "../staff-access";
 import { AddressForm } from "./address-form";
 import { DateOfBirthForm } from "./date-of-birth-form";
 import { NameForm } from "./name-form";
@@ -25,6 +31,8 @@ it.each([
   ["preferred name", <PreferredNameForm key="p" preferredName="" />],
   ["phone", <PhoneForm key="t" phone="" />],
   ["address", <AddressForm address={NO_ADDRESS as never} key="a" />],
+  ["venue check-in", <CheckInSection action={vi.fn()} key="c" />],
+  ["staff access", <StaffAccess key="s" requestedAt={null} />],
   ["birth date", <DateOfBirthForm dateOfBirth="" key="d" locked={false} />],
   [
     "username",

@@ -3240,6 +3240,7 @@ const ELSEWHERE = /Another account is signed in now/u;
 const WHO_TYPED = /cannot tell who typed all of this/u;
 const NO_LONGER_KEPT = /That entry is no longer kept here/u;
 const CANNOT_BE_SHOWN = /cannot be shown now/u;
+const NOTHING_WAS_DONE = /Nothing was done: we could not check/u;
 const CONTINUE_NOON = "Continue 12:00 UTC";
 const KEPT_HERE =
   /is kept in this browser for Test Observer, who opened this page/u;
@@ -3262,6 +3263,12 @@ describe("what was typed and not saved", () => {
   /** Somebody comes back to the tab, and the page has its answer. */
   async function comeBack() {
     fireEvent.focus(window);
+    await act(async () => undefined);
+  }
+
+  /** The page asks who is signed in before it does what an offer says. */
+  async function pressOffer(name: string) {
+    press(name);
     await act(async () => undefined);
   }
 
@@ -3288,7 +3295,7 @@ describe("what was typed and not saved", () => {
     await openAgain("2026-11-08T13:20:00Z");
 
     expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     expect(boxValue(AIR)).toBe("284");
     expect(boxValue(HOUR_BOX)).toBe("0812");
     expect(screen.queryByText(ANY_OTHER_HOUR)).toBeNull();
@@ -3309,7 +3316,7 @@ describe("what was typed and not saved", () => {
   it("keeps the time it was typed when it is only opened again", async () => {
     await type();
     await openAgain("2026-11-08T20:00:00Z");
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     await openAgain("2026-11-09T12:09:00Z");
     expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
     await openAgain("2026-11-09T12:11:00Z");
@@ -3321,7 +3328,7 @@ describe("what was typed and not saved", () => {
     vi.setSystemTime(new Date("2026-11-30T23:58:00Z"));
     await type();
     await openAgain("2026-12-01T00:30:00Z");
-    press("Continue 23:00 UTC");
+    await pressOffer("Continue 23:00 UTC");
     press("Save draft");
     await screen.findByText(DRAFT_SAVED);
     expect(mocks.create.mock.calls[0]?.[0].body.observed_at).toBe(
@@ -3345,7 +3352,7 @@ describe("what was typed and not saved", () => {
     mocks.user = ME;
     checked([]);
     await openAgain();
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     expect(boxValue(AIR)).toBe("284");
     press("Save draft");
     await screen.findByText(DRAFT_SAVED);
@@ -3365,7 +3372,7 @@ describe("what was typed and not saved", () => {
     expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
     expect(screen.getByText(DID_YOU)).toBeTruthy();
 
-    press("I typed it, continue 12:00 UTC");
+    await pressOffer("I typed it, continue 12:00 UTC");
     expect(boxValue(AIR)).toBe("284");
     await openAgain();
     expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
@@ -3377,8 +3384,49 @@ describe("what was typed and not saved", () => {
     await comeBack();
     fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
     await openAgain();
-    press("Remove it");
+    // Without an answer it could be anybody who presses.
+    await pressOffer("Remove it");
+    expect(screen.getByText(NOTHING_WAS_DONE)).toBeTruthy();
+    expect(localStorage).toHaveLength(1);
+
+    signedIn(ME.id);
+    await pressOffer("Remove it");
+    expect(screen.queryByText(NOTHING_WAS_DONE)).toBeNull();
     expect(localStorage).toHaveLength(0);
+  });
+
+  it.each([
+    ["Continue", CONTINUE_NOON],
+    ["Remove", "Remove what I typed"],
+  ])(
+    "opens and removes nothing for another person who came without a sign: %s",
+    async (_, button) => {
+      await type();
+      await openAgain();
+      signedIn("user-next");
+      await pressOffer(button);
+      expect(screen.queryByLabelText(AIR)).toBeNull();
+      expect(screen.queryByRole("button", { name: button })).toBeNull();
+      expect(localStorage).toHaveLength(1);
+      expect(JSON.stringify({ ...localStorage })).toContain("284");
+    }
+  );
+
+  it("does not put an offer over a form that was started while it asked", async () => {
+    await type();
+    await openAgain();
+    let answer: (value: object) => void = () => undefined;
+    mocks.whoIsSignedIn.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    press(CONTINUE_NOON);
+    expect(isDisabled(CONTINUE_NOON)).toBe(true);
+    press("New observation");
+    await act(async () => answer({ data: { id: ME.id } }));
+    expect(boxValue(AIR)).toBe("");
+    expect(localStorage).toHaveLength(1);
   });
 
   it("keeps nothing of what another person types in the page, also when it is never saved", async () => {
@@ -3402,7 +3450,7 @@ describe("what was typed and not saved", () => {
     signedIn(ME.id);
     await openAgain();
     expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     expect(boxValue(AIR)).toBe("284");
   });
 
@@ -3418,7 +3466,7 @@ describe("what was typed and not saved", () => {
     await openAgain();
     expect(screen.getByText(DID_YOU)).toBeTruthy();
     // What its own person typed before is still there, beside it.
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     expect(boxValue(AIR)).toBe("284");
   });
 
@@ -3451,7 +3499,7 @@ describe("what was typed and not saved", () => {
       await openAgain();
       expect(screen.getByText(DID_YOU)).toBeTruthy();
       expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
-      press(CONTINUE_NOON);
+      await pressOffer(CONTINUE_NOON);
       expect(boxValue(AIR)).toBe("284");
     }
   );
@@ -3467,7 +3515,7 @@ describe("what was typed and not saved", () => {
       signedIn(ME.id);
       await openAgain();
       expect(screen.getByText(TYPED_OFFER)).toBeTruthy();
-      press(CONTINUE_NOON);
+      await pressOffer(CONTINUE_NOON);
       mocks.whoIsSignedIn.mockImplementation(answer);
       await comeBack();
       fireEvent.change(screen.getByLabelText(AIR), { target: { value: "" } });
@@ -3496,7 +3544,7 @@ describe("what was typed and not saved", () => {
       press("Observation archive");
       signedIn(ME.id);
       await openAgain();
-      press("I typed it, continue 12:00 UTC");
+      await pressOffer("I typed it, continue 12:00 UTC");
       expect(boxValue(AIR)).toBe("284");
     }
   );
@@ -3530,7 +3578,7 @@ describe("what was typed and not saved", () => {
     await screen.findByText(DRAFT_SAVED);
     signedIn(ME.id);
     await openAgain();
-    press("I typed it, continue 12:00 UTC");
+    await pressOffer("I typed it, continue 12:00 UTC");
     expect(boxValue(AIR)).toBe("284");
   });
 
@@ -3574,8 +3622,9 @@ describe("what was typed and not saved", () => {
     await comeBack();
     fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
     await openAgain();
-    press("I typed it, continue 12:00 UTC");
-    expect(screen.getByText(WHO_TYPED)).toBeTruthy();
+    await pressOffer("I typed it, continue 12:00 UTC");
+    expect(screen.getByText(NOTHING_WAS_DONE)).toBeTruthy();
+    expect(screen.queryByLabelText(AIR)).toBeNull();
     signedIn(ME.id);
     await openAgain();
     expect(screen.getByText(DID_YOU)).toBeTruthy();
@@ -3660,7 +3709,7 @@ describe("what was typed and not saved", () => {
     await type();
     await openAgain();
     registerHolds({ ...ACCEPTED, actor_id: "user-next", body: { a: "1" } });
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     approve();
     expect(await screen.findByText(THEIRS_APPROVED)).toBeTruthy();
     expect(mocks.create).not.toHaveBeenCalled();
@@ -3776,7 +3825,7 @@ describe("what was typed and not saved", () => {
     const [name = ""] = Object.keys(localStorage);
     const first = localStorage.getItem(name) ?? "";
     await openAgain();
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     // The other tab goes on typing under the name it had.
     localStorage.setItem(name, first.replace('"284"', '"290"'));
     press("Save draft");
@@ -3804,7 +3853,7 @@ describe("what was typed and not saved", () => {
   it("goes when the observer removes it, from the offer or from the form", async () => {
     await type();
     await openAgain();
-    press("Remove what I typed");
+    await pressOffer("Remove what I typed");
     expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
     expect(localStorage).toHaveLength(0);
 
@@ -3819,7 +3868,7 @@ describe("what was typed and not saved", () => {
     await type();
     await openAgain();
     localStorage.clear();
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     expect(screen.getByText(NO_LONGER_KEPT)).toBeTruthy();
     expect(screen.queryByLabelText(AIR)).toBeNull();
     expect(screen.queryByRole("button", { name: CONTINUE_NOON })).toBeNull();
@@ -3859,7 +3908,7 @@ describe("what was typed and not saved", () => {
     expect(screen.queryByText(KEPT_HERE)).toBeNull();
     expect(localStorage).toHaveLength(1);
     await openAgain();
-    press(CONTINUE_NOON);
+    await pressOffer(CONTINUE_NOON);
     expect(boxValue(AIR)).toBe("284");
   });
 

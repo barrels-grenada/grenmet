@@ -307,6 +307,9 @@ async def update_flag(
         value = getattr(payload, name)
         if value is not None:
             setattr(flag, name, value)
+    if releases.find(flag.key):
+        # Evaluation gives the switch to its screens whatever the row says.
+        flag.exposed = True
     if payload.audience is not None:
         flag.audience = payload.audience.model_dump(mode="json")
     await session.flush()

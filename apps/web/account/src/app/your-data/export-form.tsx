@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  authDownloadMyData,
-  createClient,
-  getApiClientConfig,
-} from "@barrelsgd/api-client";
+import { authDownloadMyData } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -14,11 +10,10 @@ import {
   noticeBoxClass,
   textLinkClass,
 } from "@/components/form-styles";
-import { usePageAccount } from "@/components/page-account";
+import { usePageAccount, usePageClient } from "@/components/page-account";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
 import type { ConfirmProofNeeds } from "@/lib/account-api-client";
-import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
-import { ACCOUNT_CHANGED, PAGE_ACCOUNT_HEADER } from "@/lib/page-account";
+import { ACCOUNT_CHANGED } from "@/lib/page-account";
 import type { ExportFormat } from "@/lib/personal-export";
 import {
   exportFileName,
@@ -169,6 +164,7 @@ const BUTTON_CLASS =
  */
 export function ExportForm() {
   const account = usePageAccount();
+  const client = usePageClient();
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
   const [checking, setChecking] = useState(false);
@@ -185,14 +181,10 @@ export function ExportForm() {
     setBusy(format);
     setOutcome({ kind: "idle" });
     try {
-      ensureSameOriginApiClient();
       const { data, error, response } = await authDownloadMyData({
         body: { format },
         // The proxy makes the file only for the account the page was opened for.
-        client: createClient({
-          baseURL: getApiClientConfig().baseURL,
-          headers: { [PAGE_ACCOUNT_HEADER]: account },
-        }),
+        client,
         parseAs: "blob",
         throwOnError: false,
       });

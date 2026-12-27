@@ -20,6 +20,10 @@ export interface AccountChange {
 let change: AccountChange | null = null;
 /** The path that waits: from a refusal until a write goes through again. */
 let waitingAt: string | null = null;
+/** How often a page began to wait: an answer to a write from before says nothing. */
+let waits = 0;
+/** Where and when each write went out; its answer can come on another page. */
+const writes = new WeakMap<object, { path: string; waits: number }>();
 const listeners = new Set<() => void>();
 
 function setChange(next: AccountChange | null) {
@@ -41,8 +45,9 @@ export const waitsForItsAccount = () =>
   waitingAt !== null && waitingAt === window.location.pathname;
 
 /** For a page that learns by itself that its person is away, or back. */
-export function waitForAccount(waits: boolean) {
-  waitingAt = waits ? window.location.pathname : null;
+export function waitForAccount(away: boolean, path = window.location.pathname) {
+  if (away) waits += 1;
+  waitingAt = away ? path : null;
 }
 
 export const closeAccountChange = () => setChange(null);
@@ -72,17 +77,21 @@ export function accountClient(user: SessionUserPublic) {
     credentials: "same-origin",
     throwOnError: false,
   });
-  client.interceptors.request.use((request) => ({
-    ...request,
-    headers: { ...request.headers, [PAGE_ACCOUNT_HEADER]: user.id },
-  }));
-  client.interceptors.response.use((answer) => {
-    if (answer.response.ok) waitForAccount(false);
+  client.interceptors.request.use((request, call) => {
+    if (call) writes.set(call, { path: window.location.pathname, waits });
+    return {
+      ...request,
+      headers: { ...request.headers, [PAGE_ACCOUNT_HEADER]: user.id },
+    };
+  });
+  client.interceptors.response.use((answer, call) => {
+    const sent = call && writes.get(call);
+    if (answer.response.ok && sent?.waits === waits) waitForAccount(false);
     if (
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)
     ) {
-      waitForAccount(true);
+      waitForAccount(true, sent?.path);
       setChange({
         page: { email: user.email, name: user.full_name || user.email },
         signedIn: answer.data.signed_in,

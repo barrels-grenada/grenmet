@@ -23,7 +23,8 @@ function useChangedHands(): boolean {
 
 /**
  * Shows the pages of the person who opened the tab. When the layout is read again for
- * another person, a notice takes the page's place until that person goes on.
+ * another person, a notice takes the place of it all until that person goes on: what
+ * was read before is still in memory.
  */
 export function PerAccount({ children }: { children: ReactNode }) {
   return useChangedHands() ? <AskWho /> : children;
@@ -39,16 +40,19 @@ function AskWho() {
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
   return (
-    <div className="space-y-3 rounded-md border p-4 text-sm" role="alert">
+    <div
+      className="m-4 max-w-xl space-y-3 rounded-md border p-4 text-sm"
+      role="alert"
+    >
       <p className="font-medium">{name} is signed in now</p>
       <p>
         Somebody else opened this tab. What was typed here before and not saved
         is no longer on this page.
       </p>
       <p>
-        Not {name}? Ask {name} first, then choose Log out of all apps in the
-        account menu of the portal and sign in as yourself. That signs {name}{" "}
-        out everywhere, also on other computers and phones.
+        Not {name}? Ask {name} first. Then press the button, choose Log out of
+        all apps in the account menu of the portal and sign in as yourself. That
+        signs {name} out everywhere, also on other computers and phones.
       </p>
       <Button
         className="min-h-11"

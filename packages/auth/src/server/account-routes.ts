@@ -130,10 +130,33 @@ async function endAllSessions(
 }
 
 /**
+ * Nothing was ended. Said by the app itself and not by auth's page, so it is also
+ * right while the two run different releases. It names nobody.
+ */
+const NOBODY_SIGNED_OUT = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Nobody was signed out</title>
+</head>
+<body>
+<main>
+<h1>Nobody was signed out</h1>
+<p>The page you used was opened for another account than the one that is signed in to this app now, so we ended nothing.</p>
+<p>Open the app again and check whose name it shows. If it is not yours, ask that person first: signing out there can also end their sessions on other devices.</p>
+<p><a href="/">Open the app again</a></p>
+</main>
+</body>
+</html>
+`;
+
+/**
  * `POST /auth/logout-all` (ADR-0017): ends every session of the account in the
  * form's hidden `account` field, clears this app's cookie and lands on auth's
- * signed-out page. When another account is signed in now, nothing ends, and that
- * page says so (`kept=1`).
+ * signed-out page. When another account is signed in now, nothing ends, and the
+ * answer says so.
  */
 export async function signOutOfAllAppsResponse(
   config: AuthConfig,
@@ -152,9 +175,13 @@ export async function signOutOfAllAppsResponse(
   }
   const ended = await endAllSessions(config, await postedAccount(request));
   if (ended === "kept") {
-    const notice = new URL(input.signedOutUrl({ all: false }));
-    notice.searchParams.set("kept", "1");
-    return NextResponse.redirect(notice, 303);
+    return new NextResponse(NOBODY_SIGNED_OUT, {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Content-Type": "text/html; charset=utf-8",
+      },
+      status: 409,
+    });
   }
   const response = NextResponse.redirect(
     input.signedOutUrl({ all: ended === "everywhere" }),

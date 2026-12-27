@@ -1,3 +1,4 @@
+import { eregisterValidateSynopObservationMutationKey } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import type { AccountChangedBody } from "./page-account";
@@ -25,8 +26,8 @@ export function isWriteMethod(method: string): boolean {
 const NAMED_WRITE_PATHS = ["/api/v1/eregister/"] as const;
 
 /** Where a register page asks for the checks, before every save and approval. */
-const REGISTER_CHECK_PATH =
-  "/api/v1/eregister/observations/validate-synop" as const;
+const [{ url: REGISTER_CHECK_PATH }] =
+  eregisterValidateSynopObservationMutationKey();
 
 /** Whether `OLD_REGISTER_PAGE` answers this request, in place of a refusal. */
 export function isOldRegisterCheck(

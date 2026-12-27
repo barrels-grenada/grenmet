@@ -92,36 +92,6 @@ function MayStillBeSignedIn({
 }
 
 /**
- * An app's "Sign out of all apps" was pressed on a page of another account than the
- * one signed in to it now. No sign-out button: it would end that person's sessions.
- */
-function NobodySignedOut({ requested }: { requested: string | null }) {
-  const id = findRequestedApp(requested);
-  const href = id ? getAppHrefs()[id] : null;
-  const app = appName(requested);
-  return (
-    <AuthShell>
-      <AuthHeading title="Nobody was signed out">
-        The page you used was opened for another account than the one that is
-        signed in to {app} now, so we ended nothing. Open {app} again and check
-        whose name it shows. If it is not yours, ask that person first: signing
-        out there can also end their sessions on other devices.
-      </AuthHeading>
-      <div className="flex flex-wrap gap-3">
-        {href ? (
-          <a className={BUTTON} href={href}>
-            Open {app}
-          </a>
-        ) : null}
-        <a className={BUTTON} href={whoIsSigningInPath(null)}>
-          Choose an account
-        </a>
-      </div>
-    </AuthShell>
-  );
-}
-
-/**
  * Where an app's Log out lands (ADR-0017). Sending the browser straight back to
  * the app would sign it in again through the still-live account session, so say
  * what happened and let the person choose.
@@ -134,9 +104,6 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   // Only the exact value the this-phone action sends; nothing from the query
   // string is rendered.
   const thisPhone = readQueryParam(params.done) === "phone";
-  if (readQueryParam(params.kept) === "1") {
-    return <NobodySignedOut requested={requested} />;
-  }
   // The sign-out buttons below are for this account only.
   const account = await liveAccount();
   if (account === "unknown") {

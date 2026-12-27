@@ -544,12 +544,19 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
 
   it("never asks on prompt=login: that screen stays the only one", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    render(await page({ ...phone, prompt: "login" }));
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+    });
+    const { container } = render(await page({ ...phone, prompt: "login" }));
     expect(
       screen.getByRole("heading", { name: "Sign in again to continue" })
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: CONTINUE_BUTTON })).toBeNull();
-    expect(exchangeSessionForAccessToken).not.toHaveBeenCalled();
+    expect(startHandoff).not.toHaveBeenCalled();
+    // The button may end the session of this account only.
+    expect(
+      container.querySelector<HTMLInputElement>("input[name=account]")?.value
+    ).toBe("ann");
   });
 
   it("leaves the scanner and unlisted apps on their own rules", async () => {

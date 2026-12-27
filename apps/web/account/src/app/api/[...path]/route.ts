@@ -23,10 +23,6 @@ import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
  */
 const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 
-/** Personal data that leaves with the answer: only for the account of the page that asks. */
-const EXPORT_PATH = "/api/v1/auth/users/me/export";
-const TRAILING_SLASH = /\/$/u;
-
 /** The only API zone the browser may reach through this app. */
 const API_PREFIX = "/api/v1/";
 
@@ -165,12 +161,13 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   try {
     const session = await exchangeSessionForAccessToken(config, sessionToken);
     accessToken = session.access_token;
-    // The path that is called, not the browser's spelling of it.
-    if (upstreamUrl.pathname.replace(TRAILING_SLASH, "") === EXPORT_PATH) {
+    // A change, or a download of personal data (a POST), is only for the account of
+    // the page that asks.
+    if (isWriteMethod(request.method)) {
       refusal = accountRefusal(
         request.headers.get(PAGE_ACCOUNT_HEADER),
         session.user.id,
-        "Nothing was downloaded"
+        "Nothing was done"
       );
     }
   } catch (error) {

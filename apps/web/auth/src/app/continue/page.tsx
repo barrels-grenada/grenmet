@@ -75,7 +75,14 @@ function PkceFields({ request }: { request: HandoffRequest }) {
 }
 
 /** `prompt=login`: never issue a code on the live session. No "Continue" button. */
-function SignInAgainScreen({ request }: { request: HandoffRequest }) {
+function SignInAgainScreen({
+  account,
+  request,
+}: {
+  /** Only this account's session may end here; empty when it is not known. */
+  account: string;
+  request: HandoffRequest;
+}) {
   return (
     <AuthShell>
       <AuthHeading title="Sign in again to continue">
@@ -83,6 +90,7 @@ function SignInAgainScreen({ request }: { request: HandoffRequest }) {
         account again to open it.
       </AuthHeading>
       <form action={signInAgain} className="grid gap-3">
+        <input name="account" type="hidden" value={account} />
         <input name="app" type="hidden" value={request.app} />
         <input name="state" type="hidden" value={request.state} />
         <input name="prompt" type="hidden" value="login" />
@@ -147,6 +155,7 @@ function ContinueAsScreen({
         </button>
       </form>
       <form action={signInAgain} className="grid gap-3">
+        <input name="account" type="hidden" value={account} />
         <input name="app" type="hidden" value={request.app} />
         <input name="state" type="hidden" value={request.state} />
         <input
@@ -373,7 +382,10 @@ export default async function ContinuePage({ searchParams }: PageProps) {
 
   // The app asked for a fresh credential (`prompt=login`, after its sign-out on a
   // shared phone): never issue a code on this live session. No "Continue" button.
-  if (request.promptLogin) return <SignInAgainScreen request={request} />;
+  if (request.promptLogin) {
+    const shown = await signedInPerson().catch(() => null);
+    return <SignInAgainScreen account={shown?.id ?? ""} request={request} />;
+  }
 
   // An everyday phone app asks "Continue as <name>" first, so a shared phone
   // never opens the app as the last account by accident (#3755). Staff tools and

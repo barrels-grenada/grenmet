@@ -49,8 +49,6 @@ export interface PartView {
   areas: string[];
   description: string;
   effective: string | null;
-  /** When the weather is expected; null when that is the start of the warning. */
-  expectedFrom: string | null;
   expires: string | null;
   headline: string;
   id: string;
@@ -67,8 +65,6 @@ export interface AlertView {
   /** When it ended, if the record says (cancel or expiry time); else null. */
   endedAt: string | null;
   event: string;
-  /** When the weather is expected; null when that is the start of the warning. */
-  expectedFrom: string | null;
   expires: string | null;
   headline: string;
   identifier: string;
@@ -76,6 +72,7 @@ export interface AlertView {
   level: WarningLevel;
   lifecycle: string;
   msgType: string;
+  onset: string | null;
   /** The other parts that are not over: other areas with their own level. */
   others: PartView[];
   /** Identifier of the warning that replaced this one, if any. */
@@ -108,13 +105,10 @@ function endedAtOf(
 
 function toPartView(info: Info): PartView {
   const areas = (info.areas ?? []).map((area) => area.area_desc.trim());
-  const effective = info.effective ?? info.onset ?? null;
-  const onset = info.onset ?? null;
   return {
     areas: [...new Set(areas)].filter(Boolean),
     description: info.description,
-    effective,
-    expectedFrom: formatWhen(onset) === formatWhen(effective) ? null : onset,
+    effective: info.effective ?? info.onset ?? null,
     expires: info.expires ?? null,
     headline: info.headline,
     id: info.id,
@@ -151,6 +145,7 @@ function viewOf(
     lifecycle: alert.lifecycle_state,
     msgType: alert.msg_type,
     replacedBy: alert.replaced_by_identifier ?? null,
+    onset: info.onset ?? null,
     others: others.map(toPartView),
     sent: alert.sent,
     severity: info.severity ?? "Unknown",

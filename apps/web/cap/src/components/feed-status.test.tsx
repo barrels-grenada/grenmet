@@ -66,7 +66,7 @@ describe("AlertCard", () => {
     lifecycle: "PUBLISHED",
     msgType: "Alert",
     replacedBy: null,
-    expectedFrom: null,
+    onset: null,
     others: [],
     sent: "2026-10-18T12:00:00Z",
     severity: "Severe",

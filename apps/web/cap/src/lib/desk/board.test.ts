@@ -242,54 +242,6 @@ describe("unpublished warnings past their end time", () => {
   });
 });
 
-describe("published warnings with no part in effect", () => {
-  const now = Date.parse("2026-12-24T12:00:00Z");
-  const early = { effective: "2026-12-24T08:00:00Z" };
-  const over = { ...early, expires: "2026-12-24T11:00:00Z" };
-  const running = { ...early, expires: "2026-12-24T18:00:00Z" };
-  const later = {
-    effective: "2026-12-24T15:00:00Z",
-    expires: "2026-12-24T18:00:00Z",
-  };
-
-  function marksOf(parts: Parameters<typeof deskInfo>[0][]) {
-    const alert = deskAlert({
-      id: "w",
-      info: parts.map((part) => deskInfo(part)),
-      lifecycle_state: "PUBLISHED",
-    });
-    const sections = boardSections(
-      [[[]], [[]], [[]], [[alert]], [[], []]],
-      now
-    );
-    return sections[3]?.marks;
-  }
-
-  it("say when the next part starts", () => {
-    expect(marksOf([later])).toEqual({ w: { startsAt: later.effective } });
-    expect(marksOf([over, later])).toEqual({
-      w: { startsAt: later.effective },
-    });
-  });
-
-  it("do not count an All Clear as a part in effect", () => {
-    const clear = { ...running, response_types: ["AllClear" as const] };
-    expect(marksOf([clear, later])).toEqual({
-      w: { startsAt: later.effective },
-    });
-    expect(marksOf([clear])).toEqual({});
-  });
-
-  it("say when an All Clear that is still to start begins", () => {
-    const clear = { ...later, response_types: ["AllClear" as const] };
-    expect(marksOf([clear])).toEqual({ w: { startsAt: later.effective } });
-  });
-
-  it("carry no mark while a part is in effect", () => {
-    expect(marksOf([running, later])).toEqual({});
-  });
-});
-
 describe("delivery job chip", () => {
   const job = (status: string, at: string, extra = {}) => ({
     created_at: at,

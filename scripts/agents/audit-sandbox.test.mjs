@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -13,6 +14,7 @@ import { basename, join } from "node:path";
 import test from "node:test";
 
 const OWN_CHECKOUT = /own checkout/u;
+const STUCK_HOME = /^home: E/u;
 
 import { testExecutor } from "./audit-executor.mjs";
 import { pruneEvidence, removeInstalled } from "./audit-retention.mjs";
@@ -201,6 +203,41 @@ test("installed packages go after a run, and never keep an old run past retentio
     assert.equal(pruneEvidence(root, Date.now()), 2);
     assert.deepEqual(readdirSync(root), [basename(linked)]);
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a folder that cannot be removed fails neither the run nor the retention", (t) => {
+  if (process.getuid?.() === 0) return t.skip("root ignores folder modes");
+  const root = mkdtempSync(join(tmpdir(), "audit-stuck-"));
+  const run = join(
+    root,
+    "2020-01-01T00-00-00.000Z-12345678-1234-1234-1234-123456789012"
+  );
+  const stuck = join(run, "home", "stuck");
+  const outside = join(root, "outside.txt");
+  try {
+    mkdirSync(stuck, { recursive: true });
+    writeFileSync(join(stuck, "file"), "");
+    writeFileSync(outside, "keep");
+    chmodSync(stuck, 0o500);
+    symlinkSync(outside, join(run, "cleanup.log"));
+    removeInstalled(run);
+    assert.equal(readFileSync(outside, "utf8"), "keep");
+    rmSync(join(run, "cleanup.log"));
+    removeInstalled(run);
+    assert.match(readFileSync(join(run, "cleanup.log"), "utf8"), STUCK_HOME);
+    writeFileSync(
+      join(run, "owned-run.json"),
+      JSON.stringify({
+        owner: "grenmet-advisory-audit",
+        version: 1,
+        createdAt: "2020-01-01T00:00:00Z",
+      })
+    );
+    assert.equal(pruneEvidence(root, Date.now()), 0);
+  } finally {
+    chmodSync(stuck, 0o700);
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -6,7 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join, sep } from "node:path";
+import { basename, join, sep } from "node:path";
 
 const RUN_NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z-[a-f0-9-]{36}$/u;
 const OUTPUT =
@@ -27,10 +27,16 @@ export function removeInstalled(logs) {
     } catch (error) {
       failed.push(`${name}: ${error.code ?? "unknown error"}`);
     }
-  if (failed.length)
+  if (!failed.length) return;
+  try {
+    // Exclusive: sandboxed code could have planted a link under this name.
     writeFileSync(join(logs, "cleanup.log"), `${failed.join("\n")}\n`, {
       mode: 0o600,
+      flag: "wx",
     });
+  } catch {
+    // The note is only a courtesy: a full disk must not fail the audit.
+  }
 }
 
 const isRealFolder = (path) => {
@@ -38,14 +44,33 @@ const isRealFolder = (path) => {
   return stat.isDirectory() && !stat.isSymbolicLink();
 };
 
+/** Remove one expired run. A stuck one must not stop this audit or later runs. */
+function removeRun(path) {
+  try {
+    rmSync(path, { recursive: true });
+    return true;
+  } catch (error) {
+    console.error(
+      `could not remove audit run ${basename(path)}: ${error.code ?? "unknown error"}`
+    );
+    return false;
+  }
+}
+
+/** Evidence this audit wrote, or packages it installed: nothing unfamiliar. */
+function isOwnOutput(path, file) {
+  const full = join(path, file);
+  if (INSTALLED.includes(file)) return isRealFolder(full);
+  return OUTPUT.test(file) && lstatSync(full).isFile();
+}
+
 export function pruneEvidence(directory, now = Date.now()) {
   const root = realpathSync(directory);
   const runs = [];
   for (const name of readdirSync(root)) {
     if (!RUN_NAME.test(name)) continue;
     const path = join(root, name);
-    if (!lstatSync(path).isDirectory() || lstatSync(path).isSymbolicLink())
-      continue;
+    if (!isRealFolder(path)) continue;
     try {
       const marker = JSON.parse(
         readFileSync(join(path, "owned-run.json"), "utf8")
@@ -57,15 +82,7 @@ export function pruneEvidence(directory, now = Date.now()) {
       )
         continue;
       const files = readdirSync(path);
-      if (
-        files.some(
-          (file) =>
-            !(INSTALLED.includes(file) && isRealFolder(join(path, file))) &&
-            (!(OUTPUT.test(file) && lstatSync(join(path, file)).isFile()) ||
-              lstatSync(join(path, file)).isSymbolicLink())
-        )
-      )
-        continue;
+      if (!files.every((file) => isOwnOutput(path, file))) continue;
       runs.push({ path, time: Date.parse(marker.createdAt) });
     } catch {
       /* Preserve unrecognized or incomplete directories. */
@@ -77,8 +94,7 @@ export function pruneEvidence(directory, now = Date.now()) {
     if (index < 100 && now - run.time <= 14 * 86_400_000) continue;
     if (!realpathSync(run.path).startsWith(root + sep))
       throw new Error("Evidence path escaped its private directory");
-    rmSync(run.path, { recursive: true });
-    removed.push(run.path);
+    if (removeRun(run.path)) removed.push(run.path);
   }
   return removed.length;
 }

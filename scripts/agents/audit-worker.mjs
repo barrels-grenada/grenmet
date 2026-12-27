@@ -447,7 +447,8 @@ export async function audit({
   writeFileSync(
     join(logs, "observations.json"),
     JSON.stringify({ mode, commit, observations, nowISO }),
-    { mode: 0o600 }
+    // Exclusive: never write through a link that sandboxed code left here.
+    { mode: 0o600, flag: "wx" }
   );
   const publication = await execute(
     [

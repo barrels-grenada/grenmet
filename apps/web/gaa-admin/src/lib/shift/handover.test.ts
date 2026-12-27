@@ -1,13 +1,13 @@
 import type { HandoverPublic, ShiftReportsPage } from "@barrelsgd/api-client";
 import { expect, it } from "vitest";
-import { FALLBACK_HOURS } from "./duties";
 import type { HandoverSources } from "./handover";
 import { carriedItems, handoverLines, shiftsToHandOver } from "./handover";
+import { TEST_HOURS } from "./shift-fixtures";
 import { shiftStatus, shiftsAround } from "./shift-status";
 
 // 13:45 in Grenada, near the end of the morning shift.
 const NOW = new Date("2026-12-24T17:45:00Z");
-const around = shiftsAround(NOW, FALLBACK_HOURS);
+const around = shiftsAround(NOW, TEST_HOURS);
 const [morning] = around.current;
 
 const REPORT_LINE =
@@ -218,7 +218,7 @@ it("never says that no aerodrome warning is in force", () => {
 it("offers the shift that ends now, and none before the last one", () => {
   const keysAt = (time: string, rows: HandoverPublic[]) => {
     const now = new Date(time);
-    const { current, previous } = shiftsAround(now, FALLBACK_HOURS);
+    const { current, previous } = shiftsAround(now, TEST_HOURS);
     const shifts = previous ? [...current, previous] : current;
     return shiftsToHandOver(shifts, rows, now).map((shift) => shift.key);
   };

@@ -106,15 +106,21 @@ it("reads the lines of the form's own shift again", async () => {
   const shift = {
     code: "M",
     from: "2026-12-24T09:30:00Z",
+    owesFrom: "2026-12-24T10:00:00Z",
     to: "2026-12-24T18:00:00Z",
   };
   expect(await refill(ANN, shift)).toEqual({ lines: [] });
   expect(mocks.fillIn).toHaveBeenCalledWith(
-    expect.objectContaining({ key: "morning", start: new Date(shift.from) }),
+    expect.objectContaining({
+      key: "morning",
+      owesFrom: new Date(shift.owesFrom),
+      start: new Date(shift.from),
+    }),
     expect.any(Date)
   );
   expect(await refill(ANN, { ...shift, code: "X" })).toBeNull();
   expect(await refill(ANN, { ...shift, to: "never" })).toBeNull();
+  expect(await refill(ANN, { ...shift, owesFrom: "never" })).toBeNull();
   mocks.fillIn.mockRejectedValue(new Error("down"));
   expect(await refill(ANN, shift)).toBeNull();
 });
@@ -128,6 +134,7 @@ it("reads no lines for another account than the one of the page", async () => {
   const shift = {
     code: "M",
     from: "2026-12-24T09:30:00Z",
+    owesFrom: "2026-12-24T10:00:00Z",
     to: "2026-12-24T18:00:00Z",
   };
   expect(await refill(ANN, shift)).toEqual(other);
@@ -141,7 +148,7 @@ it("removes words, and passes on that they were not found", async () => {
       also_in: [
         {
           id: "avh_9",
-          period_from: "2026-12-10T09:30:00Z",
+          period_from: "2026-12-10T09:45:00Z",
           position: 42,
           shift_title: "Morning shift",
         },
@@ -155,7 +162,7 @@ it("removes words, and passes on that they were not found", async () => {
   expect(
     await removeFromHandover(ANN, "avh_1", "Jo Example", "requested")
   ).toEqual({
-    elsewhere: [{ id: "avh_9", page: 3, title: "Morning shift, 10 Dec 05:30" }],
+    elsewhere: [{ id: "avh_9", page: 3, title: "Morning shift, 10 Dec 05:45" }],
   });
   expect(mocks.remove).toHaveBeenCalledWith(
     expect.objectContaining({

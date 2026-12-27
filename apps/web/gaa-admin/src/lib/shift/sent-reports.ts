@@ -139,10 +139,10 @@ export function sendingOf(
   return { state: now.getTime() < lateFrom ? "not-started" : "unknown" };
 }
 
-/** The SPECIs seen outside or recorded as sent within a time, oldest first. */
+/** The SPECIs seen outside or recorded as sent after `from`, until `end`, oldest first. */
 export function specisBetween(
   reports: ShiftReportsPage,
-  start: Date,
+  from: Date,
   end: Date
 ): Date[] {
   const corrected = new Set(reports.sent.map((entry) => entry.replaces_id));
@@ -153,7 +153,7 @@ export function specisBetween(
   const times = [...reports.found, ...sent]
     .filter((report) => report.kind === "SPECI")
     .map((report) => Date.parse(report.for_at))
-    .filter((at) => start.getTime() <= at && at < end.getTime());
+    .filter((at) => from.getTime() < at && at <= end.getTime());
   return [...new Set(times)].sort((a, b) => a - b).map((at) => new Date(at));
 }
 

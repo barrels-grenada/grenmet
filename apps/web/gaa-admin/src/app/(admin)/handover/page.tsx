@@ -12,7 +12,11 @@ import {
   shiftsToHandOver,
 } from "@/lib/shift/handover";
 import type { ShiftWindow } from "@/lib/shift/shift-status";
-import { shiftHours, shiftsAround } from "@/lib/shift/shift-status";
+import {
+  NO_SHIFT_HOURS,
+  shiftHours,
+  shiftsAround,
+} from "@/lib/shift/shift-status";
 import { switchedOn } from "@/lib/switched-on";
 import { Panel, PanelEmpty, PanelUnavailable } from "../_components/panel";
 import {
@@ -69,6 +73,8 @@ async function formOf(
       shift: {
         code: newest.shift_code,
         from: newest.period_from,
+        // The lines of a correction are not read again.
+        owesFrom: newest.period_from,
         title: newest.shift_title,
         to: newest.period_to,
       },
@@ -86,6 +92,7 @@ async function formOf(
     shift: {
       code: shiftCode(shift),
       from: shift.start.toISOString(),
+      owesFrom: shift.owesFrom.toISOString(),
       title: shift.title,
       to: shift.end.toISOString(),
     },
@@ -264,8 +271,10 @@ async function handoverPanels(
 ) {
   const now = new Date();
   const catalogue = await loadShiftCatalogue();
-  const { complete, hours } = shiftHours(catalogue.ok ? catalogue.data : []);
-  const { current, previous } = shiftsAround(now, hours);
+  const hours = catalogue.ok ? shiftHours(catalogue.data) : null;
+  const { current, previous } = hours
+    ? shiftsAround(now, hours)
+    : { current: [], previous: null };
   const newest = page.data[0] ?? null;
   const open = shiftsToHandOver(
     previous ? [...current, previous] : current,
@@ -288,17 +297,16 @@ async function handoverPanels(
           newest={newest}
         />
       ) : null}
+      {hours || form || !page.can_write ? null : (
+        <PanelUnavailable
+          message={`No handover can be written now. ${catalogue.ok ? NO_SHIFT_HOURS : catalogue.message}`}
+        />
+      )}
       {form ? (
         <Panel
           description="For the person who is leaving. Filled in from the saved records; add what the next shift needs to know."
           title={`${form.correction ? "Correct" : "Hand over"}: ${heading(form.shift.title, form.shift.from, form.shift.to)}`}
         >
-          {complete || form.correction ? null : (
-            <p className="text-muted-foreground mb-4 text-sm">
-              The roster's shift list could not be used, so the usual shift
-              hours are shown.
-            </p>
-          )}
           {form.correction ? null : (
             <OtherShifts shifts={open.filter((shift) => shift !== next)} />
           )}

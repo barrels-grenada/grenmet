@@ -145,7 +145,7 @@ const SUMMARY = {
       revision: 1,
     },
   ],
-  shifts: [{ code: "M", end_time: "14:00", start_time: "05:30" }],
+  shifts: [{ code: "M", end_time: "14:00", start_time: "05:45" }],
   tafs: ["TGPY", "TGPZ"].map((aerodrome) => ({
     aerodrome,
     message_type: "TAF",

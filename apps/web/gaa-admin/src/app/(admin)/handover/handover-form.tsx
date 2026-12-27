@@ -41,7 +41,13 @@ export interface HandoverFormProps {
   previousRemovals: number;
   /** When the server filled in the lines. */
   readAt: string;
-  shift: { code: string; from: string; title: string; to: string };
+  shift: {
+    code: string;
+    from: string;
+    owesFrom: string;
+    title: string;
+    to: string;
+  };
 }
 
 interface CarriedAnswer {

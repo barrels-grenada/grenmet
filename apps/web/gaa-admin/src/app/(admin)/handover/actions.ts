@@ -109,18 +109,22 @@ async function send(
  */
 export async function refill(
   account: string,
-  shift: { code: string; from: string; to: string }
+  shift: { code: string; from: string; owesFrom: string; to: string }
 ): Promise<NotSent | { lines: HandoverLine[] } | null> {
   const setting = SHIFTS.find(({ code }) => code === shift.code);
   const start = new Date(shift.from);
   const end = new Date(shift.to);
+  const owesFrom = new Date(shift.owesFrom);
   const hours = (end.getTime() - start.getTime()) / 3_600_000;
-  if (!(setting && hours > 0 && hours <= 16)) return null;
+  const owed = (end.getTime() - owesFrom.getTime()) / 3_600_000;
+  if (!(setting && hours > 0 && hours <= 16 && owed > 0 && owed <= 24)) {
+    return null;
+  }
   try {
     const signer = await clientForAccount(account);
     if ("error" in signer) return signer;
     const lines = await fillIn(
-      { end, key: setting.key, start, title: setting.title },
+      { end, key: setting.key, owesFrom, start, title: setting.title },
       new Date()
     );
     return { lines };

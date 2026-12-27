@@ -6,7 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FALLBACK_HOURS } from "@/lib/shift/duties";
+import { TEST_HOURS } from "@/lib/shift/shift-fixtures";
 
 const mocks = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("@barrelsgd/auth", () => ({
@@ -20,7 +20,8 @@ vi.mock("./actions", () => ({ saveDuties: mocks.save }));
 
 import { DutiesForm, DutiesTable } from "./duties-form";
 
-const OUTSIDE = /morning shift works from 05:30 to 14:00/u;
+const OUTSIDE = /morning shift works from 05:45 to 14:00/u;
+const UNCHECKED = /nothing checks that a time falls in its shift/u;
 const LATE = /Morning shift, 1 June to 30 November, late after 15 min/u;
 const MARKED = /^Not saved\. Look at/u;
 const DUTY = {
@@ -32,14 +33,7 @@ const DUTY = {
   time: "07:00",
 };
 const form = (usual = true) =>
-  render(
-    <DutiesForm
-      duties={[DUTY]}
-      hours={FALLBACK_HOURS}
-      hoursKnown
-      usual={usual}
-    />
-  );
+  render(<DutiesForm duties={[DUTY]} hours={TEST_HOURS} usual={usual} />);
 const time = (value: string) =>
   fireEvent.change(screen.getByLabelText("Due at"), { target: { value } });
 const press = (name: string) =>
@@ -69,6 +63,14 @@ it("does not save a time outside the shift, which would count for the next day",
   expect(screen.getByText(OUTSIDE)).toBeTruthy();
   press("Save");
   expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it("says that nothing checks the times while the roster has no shift hours", async () => {
+  render(<DutiesForm duties={[DUTY]} hours={null} usual />);
+  expect(screen.getByText(UNCHECKED)).toBeTruthy();
+  time("15:00");
+  press("Save");
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
 });
 
 it("adds and removes a forecast, and says when it was not saved", async () => {
@@ -160,14 +162,7 @@ it.each([
 ])(
   "says at the row itself what is wrong with %s, and saves nothing",
   (_, duties, text) => {
-    render(
-      <DutiesForm
-        duties={duties}
-        hours={FALLBACK_HOURS}
-        hoursKnown
-        usual={false}
-      />
-    );
+    render(<DutiesForm duties={duties} hours={TEST_HOURS} usual={false} />);
     fireEvent.change(
       screen.getAllByLabelText("Late after (minutes)")[0] as HTMLElement,
       {
@@ -197,8 +192,7 @@ it("takes outlooks six hours apart and 29 February", async () => {
           time: "13:00",
         },
       ]}
-      hours={FALLBACK_HOURS}
-      hoursKnown
+      hours={TEST_HOURS}
       usual={false}
     />
   );

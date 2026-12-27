@@ -4,14 +4,12 @@ import type { ProductKind } from "@barrelsgd/gms/products";
 /**
  * What each Met Office shift owes. The forecasts here are the usual ones: they
  * count until an administrator changes them on `/handover/duties` (the setting
- * `shift_duties` of the API). Observations and TAFs follow the clock. The rules
- * that read it are in `shift-status.ts`. The hours of a shift are not here: they
- * come from the roster's shift list (HR Setup), and `FALLBACK_HOURS` counts only
- * while that list cannot be read.
+ * `shift_duties` of the API). Observations and TAFs follow the clock, and belong to
+ * the shift that works then. The rules that read it are in `shift-status.ts`. The
+ * hours of the shifts are a setting: the roster's shift list in HR Setup. Without
+ * it the pages say so, and guess nothing.
  *
- * Every duty names its shift instead of following from the shift hours,
- * because some fall exactly on a change of shift: the 14:00 observation is the
- * morning's, the 14:00 outlook the evening's, and 06:00 the night's.
+ * A forecast names its shift, because one can be due exactly at a change of shift.
  *
  * Times are Grenada time (UTC-4 all year), "HH:MM".
  */
@@ -31,17 +29,9 @@ export const SHIFTS: readonly ShiftSetting[] = [
   { code: "N", key: "night", title: "Night shift" },
 ];
 
-export const FALLBACK_HOURS: Record<ShiftKey, { end: string; start: string }> =
-  {
-    morning: { end: "14:00", start: "05:30" },
-    evening: { end: "22:30", start: "14:00" },
-    night: { end: "06:00", start: "22:30" },
-  };
-
 interface DutyBase {
   /** Minutes after `time` before the duty counts as late. */
   graceMinutes?: number;
-  shift: ShiftKey;
   time: string;
 }
 
@@ -49,6 +39,7 @@ export interface ProductDuty extends DutyBase {
   kind: ProductKind;
   /** First and last day of the year it is owed, "MM-DD", both included. */
   season?: { from: string; to: string };
+  shift: ShiftKey;
   type: "product";
 }
 
@@ -91,16 +82,6 @@ export const REPORT_ARRIVES_MINUTES = 30;
 
 const HURRICANE_SEASON = { from: "06-01", to: "11-30" };
 
-const observations = (
-  shift: ShiftKey,
-  hours: readonly number[]
-): ObservationDuty[] =>
-  hours.map((hour) => ({
-    shift,
-    time: `${String(hour).padStart(2, "0")}:00`,
-    type: "observation",
-  }));
-
 const USUAL_FORECASTS: readonly ProductDuty[] = [
   { kind: "morning", shift: "morning", time: "07:00", type: "product" },
   {
@@ -139,11 +120,13 @@ const USUAL_FORECASTS: readonly ProductDuty[] = [
   { kind: "marine-forecast", shift: "night", time: "05:00", type: "product" },
 ];
 
-const OBSERVATIONS = [
-  ...observations("morning", [7, 8, 9, 10, 11, 12, 13, 14]),
-  ...observations("evening", [15, 16, 17, 18, 19, 20, 21, 22]),
-  ...observations("night", [23, 0, 1, 2, 3, 4, 5, 6]),
-];
+const OBSERVATIONS = Array.from(
+  { length: 24 },
+  (_, hour): ObservationDuty => ({
+    time: `${String(hour).padStart(2, "0")}:00`,
+    type: "observation",
+  })
+);
 
 /** The usual forecasts as the API writes them, to start a change from. */
 export const USUAL_SETTING: readonly ShiftDuty[] = USUAL_FORECASTS.map(
@@ -172,26 +155,16 @@ export function forecastsOf(saved: readonly ShiftDuty[]): ProductDuty[] {
   }));
 }
 
-/** The shift that sends each TAF, for the two times an office can choose. */
-const TWO_HOURS_BEFORE = [
-  { shift: "morning", time: "12:00" },
-  { shift: "evening", time: "18:00" },
-  { shift: "night", time: "00:00" },
-  { shift: "night", time: "06:00" },
-] as const;
-const ONE_HOUR_BEFORE = [
-  { shift: "morning", time: "07:00" },
-  { shift: "morning", time: "13:00" },
-  { shift: "evening", time: "19:00" },
-  { shift: "night", time: "01:00" },
-] as const;
+/** From when each TAF may go out, for the two times an office can choose. */
+const TWO_HOURS_BEFORE = ["12:00", "18:00", "00:00", "06:00"];
+const ONE_HOUR_BEFORE = ["07:00", "13:00", "19:00", "01:00"];
 
 const tafs = (
-  times: readonly DutyBase[],
+  times: readonly string[],
   leadHours: 1 | 2,
   dueHours: 1 | 2
 ): TafDuty[] =>
-  times.map((duty) => ({ ...duty, dueHours, leadHours, type: "taf" }));
+  times.map((time) => ({ dueHours, leadHours, time, type: "taf" }));
 
 /**
  * The TAF setting of the TAF desk. While it is undecided a TAF may go out from two

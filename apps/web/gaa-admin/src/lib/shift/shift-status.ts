@@ -12,7 +12,6 @@ import type { Duty, ProductDuty, ShiftKey, TafDuty } from "./duties";
 import {
   DEFAULT_GRACE_MINUTES,
   dutiesFor,
-  FALLBACK_HOURS,
   SHIFTS,
   TAFS_ARE_ISSUED_HERE,
 } from "./duties";
@@ -47,6 +46,8 @@ export interface CatalogueShift {
 export interface ShiftWindow {
   end: Date;
   key: ShiftKey;
+  /** When the shift before ends. What follows the clock is that shift's until then. */
+  owesFrom: Date;
   start: Date;
   title: string;
 }
@@ -132,25 +133,26 @@ function firstAfter(start: Date, clock: string): Date {
   return at < start ? new Date(at.getTime() + DAY) : at;
 }
 
+/** Said where the shift hours are needed and the roster does not have them. */
+export const NO_SHIFT_HOURS =
+  "The shift hours are not in the roster's shift list. An administrator can fill them in under HR Setup.";
+
 /**
- * The hours of each shift from the roster's shift list. `complete` is false
- * when one is missing there, inactive or without times; its usual hours count
- * then, and the page says so.
+ * The hours of each shift from the roster's shift list; null when one is missing
+ * there, inactive or without times.
  */
-export function shiftHours(catalogue: readonly CatalogueShift[]): {
-  complete: boolean;
-  hours: Record<ShiftKey, ShiftHours>;
-} {
-  const hours = { ...FALLBACK_HOURS };
-  let complete = true;
+export function shiftHours(
+  catalogue: readonly CatalogueShift[]
+): Record<ShiftKey, ShiftHours> | null {
+  const hours: Partial<Record<ShiftKey, ShiftHours>> = {};
   for (const { code, key } of SHIFTS) {
     const found = catalogue.find((row) => row.code === code && row.is_active);
     const start = CLOCK.exec(found?.start_time ?? "")?.[0];
     const end = CLOCK.exec(found?.end_time ?? "")?.[0];
     if (start && end && start !== end) hours[key] = { end, start };
-    else complete = false;
   }
-  return { complete, hours };
+  const { evening, morning, night } = hours;
+  return evening && morning && night ? { evening, morning, night } : null;
 }
 
 /**
@@ -162,14 +164,20 @@ export function shiftsAround(
   hours: Record<ShiftKey, ShiftHours>
 ): { current: ShiftWindow[]; previous: ShiftWindow | null } {
   const windows = SHIFTS.flatMap(({ key, title }) =>
-    [-2, -1, 0].map((offset): ShiftWindow => {
+    [-2, -1, 0].map((offset) => {
       const day = grenadaDay(new Date(now.getTime() + offset * DAY));
       const start = moment(day, hours[key].start);
       return { end: firstAfter(start, hours[key].end), key, start, title };
     })
   )
     .filter((shift) => shift.start <= now)
-    .sort((a, b) => b.start.getTime() - a.start.getTime());
+    .sort((a, b) => b.start.getTime() - a.start.getTime())
+    .map(
+      (shift, index, all): ShiftWindow => ({
+        ...shift,
+        owesFrom: all[index + 1]?.end ?? shift.start,
+      })
+    );
   return {
     current: windows.filter((shift) => now < shift.end),
     previous: windows.find((shift) => shift.end <= now) ?? null,
@@ -209,8 +217,17 @@ export function dutiesOf(
   duties: readonly Duty[] = dutiesFor("undecided")
 ): { at: Date; duty: Duty }[] {
   return duties
-    .filter((duty) => duty.shift === shift.key)
-    .map((duty) => ({ at: dueIn(shift, duty.time), duty }))
+    .flatMap((duty): { at: Date; duty: Duty }[] => {
+      if (duty.type === "product") {
+        return duty.shift === shift.key
+          ? [{ at: dueIn(shift, duty.time), duty }]
+          : [];
+      }
+      // Due at the very end of a shift, it is still that shift's.
+      const after = new Date(shift.owesFrom.getTime() + MINUTE);
+      const at = firstAfter(after, duty.time);
+      return at <= shift.end ? [{ at, duty }] : [];
+    })
     .filter(({ at, duty }) =>
       inSeason(duty.type === "product" ? duty.season : undefined, at)
     )
@@ -436,7 +453,7 @@ function reportsOf(
           at.getTime() - METAR_EARLY <= now.getTime()
       )
       .map(({ at }) => row("METAR", at)),
-    ...specisBetween(reports.data, shift.start, shift.end).map((at) =>
+    ...specisBetween(reports.data, shift.owesFrom, shift.end).map((at) =>
       row("SPECI", at)
     ),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());

@@ -12,6 +12,7 @@ import type {
 } from "@/lib/shift/shift-status";
 import {
   daysToRead,
+  NO_SHIFT_HOURS,
   shiftHours,
   shiftStatus,
   shiftsAround,
@@ -171,19 +172,17 @@ export async function ShiftPanel({ className }: { className?: string }) {
     return null;
   const now = new Date();
   const catalogue = await loadShiftCatalogue();
-  const { complete, hours } = shiftHours(catalogue.ok ? catalogue.data : []);
-  const { current, previous } = shiftsAround(now, hours);
+  const hours = catalogue.ok ? shiftHours(catalogue.data) : null;
+  const { current, previous } = hours
+    ? shiftsAround(now, hours)
+    : { current: [], previous: null };
   const shifts = previous ? [...current, previous] : current;
   const records = await loadShiftRecords(daysToRead(shifts));
   const leftOpen = previous
     ? stillOpen(shiftStatus(previous, records, now))
     : [];
   const notes = problems(records);
-  if (!complete) {
-    notes.push(
-      "The roster's shift list could not be used, so the usual shift hours are shown."
-    );
-  }
+  if (!hours) notes.unshift(catalogue.ok ? NO_SHIFT_HOURS : catalogue.message);
 
   return (
     <Panel
@@ -227,7 +226,7 @@ export async function ShiftPanel({ className }: { className?: string }) {
             sent={records.reports.data.sent}
           />
         ) : null}
-        {current.length === 0 ? (
+        {hours && current.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             No shift is at work now, by the shift hours in the roster.
           </p>

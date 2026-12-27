@@ -111,7 +111,7 @@ interface Problems {
 function problemsOf(
   row: Row,
   rows: readonly Row[],
-  hours: Record<ShiftDuty["shift"], ShiftHours>
+  hours: Record<ShiftDuty["shift"], ShiftHours> | null
 ): Problems {
   const same = rows.filter((one) => one.id !== row.id && one.kind === row.kind);
   const found: Problems = {};
@@ -119,15 +119,15 @@ function problemsOf(
     found.kind = `${productTitle(row.kind)} stands in the list more than once. Only outlooks may repeat.`;
   }
   if (row.time !== "") {
-    const { end, start } = hours[row.shift];
+    const worked = hours?.[row.shift];
     const near =
       row.kind === "outlook"
         ? same.find(
             (one) => one.time !== "" && apart(one.time, row.time) < 6 * 60
           )
         : undefined;
-    if (!inShift(row.time, hours[row.shift])) {
-      found.time = `The ${shiftTitle(row.shift).toLowerCase()} works from ${start} to ${end}.`;
+    if (worked && !inShift(row.time, worked)) {
+      found.time = `The ${shiftTitle(row.shift).toLowerCase()} works from ${worked.start} to ${worked.end}.`;
     } else if (near) {
       found.time = `Another outlook is due at ${near.time}. Outlooks are at least six hours apart.`;
     }
@@ -291,13 +291,11 @@ function DutyFields({
 export function DutiesForm({
   duties,
   hours,
-  hoursKnown,
   usual,
 }: {
   duties: readonly ShiftDuty[];
-  hours: Record<ShiftDuty["shift"], ShiftHours>;
-  /** False: the roster did not give them all, and the usual ones stand in. */
-  hoursKnown: boolean;
+  /** From the roster; null when it did not give them all. */
+  hours: Record<ShiftDuty["shift"], ShiftHours> | null;
   /** True while nothing was ever changed. */
   usual: boolean;
 }) {
@@ -358,10 +356,10 @@ export function DutiesForm({
         save(rows.map(({ id: _, ...duty }) => duty));
       }}
     >
-      {hoursKnown ? null : (
+      {hours ? null : (
         <p className="text-muted-foreground text-sm">
-          The roster did not give the hours of every shift, so the usual hours
-          are used to check the times.
+          The roster did not give the hours of every shift, so nothing checks
+          that a time falls in its shift.
         </p>
       )}
       {/* An edit made while it saves would not be in what is saved. */}

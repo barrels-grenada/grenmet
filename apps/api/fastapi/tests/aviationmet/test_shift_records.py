@@ -49,7 +49,7 @@ def sources(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
         return Report(NOW, "METAR TGPY 241900Z 09012KT")
 
     async def shifts(_session: AsyncSession) -> list[ShiftTimes]:
-        return [ShiftTimes("M", "05:30", "14:00")]
+        return [ShiftTimes("M", "05:45", "14:00")]
 
     for name, source in (
         ("_products", products),
@@ -121,7 +121,7 @@ async def test_the_shift_role_alone_fills_in_every_line(
     assert found["hours"][0]["status"] == "recorded"
     assert found["metar"]["newest"]["text"].startswith("METAR TGPY")
     assert found["shifts"] == [
-        {"code": "M", "start_time": "05:30", "end_time": "14:00"}
+        {"code": "M", "start_time": "05:45", "end_time": "14:00"}
     ]
     assert [warning["text"] for warning in found["warnings"]] == ["TGPY AD WRNG 1"]
     assert [taf["status"] for taf in found["tafs"]] == ["issued"]

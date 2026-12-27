@@ -24,14 +24,15 @@ vi.mock("./sent-actions", () => ({ recordSent: vi.fn() }));
 
 import { ShiftPanel } from "./shift-panel";
 
-const EVENING = /^Evening shift, 14:00 to 22:30$/u;
+const NOBODY = /^No shift is at work now/u;
+const EVENING = /^Evening shift, 14:00 to 22:15$/u;
 const CONTACT = /call an instrument technician/u;
 const LEFT_OPEN = /^Left open by the morning shift$/u;
-const USUAL_HOURS = /usual shift hours are shown/u;
+const NO_HOURS = /^The shift hours are not in the roster/u;
 const CATALOGUE = [
-  ["M", "05:30:00", "14:00:00"],
-  ["E", "14:00:00", "22:30:00"],
-  ["N", "22:30:00", "06:00:00"],
+  ["M", "05:45:00", "14:00:00"],
+  ["E", "14:00:00", "22:15:00"],
+  ["N", "22:15:00", "06:00:00"],
 ].map(([code, start_time, end_time]) => ({
   code,
   end_time,
@@ -119,7 +120,6 @@ it("keeps what the shift before left open", async () => {
 });
 
 it("says which records it could not read, and calls nothing late", async () => {
-  mocks.catalogue.mockResolvedValue({ message: "no", ok: false });
   mocks.records.mockResolvedValue({
     ...RECORDS,
     observations: { message: "Hours unavailable.", ok: false },
@@ -128,9 +128,20 @@ it("says which records it could not read, and calls nothing late", async () => {
   render(await ShiftPanel({}));
   expect(screen.getByText("Hours unavailable.")).toBeTruthy();
   expect(screen.getByText("Forecasts unavailable.")).toBeTruthy();
-  expect(screen.getByText(USUAL_HOURS)).toBeTruthy();
   expect(screen.getAllByText("Cannot tell").length).toBeGreaterThan(0);
   expect(screen.queryByText("Late")).toBeNull();
+});
+
+it.each([
+  [{ message: "No shift list.", ok: false }, "No shift list."],
+  [{ data: CATALOGUE.slice(1), ok: true }, NO_HOURS],
+])("shows no shift without its hours in the roster", async (answer, text) => {
+  mocks.catalogue.mockResolvedValue(answer);
+  render(await ShiftPanel({}));
+  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: EVENING })).toBeNull();
+  expect(screen.queryByText("Late")).toBeNull();
+  expect(screen.queryByText(NOBODY)).toBeNull();
 });
 
 it("shows which reports were sent, and offers to record one", async () => {

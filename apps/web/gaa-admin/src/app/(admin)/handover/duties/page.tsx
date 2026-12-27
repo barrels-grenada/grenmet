@@ -28,7 +28,7 @@ export default async function ShiftDutiesPage() {
   ]);
   const saved = settings.ok ? settings.data.shiftDuties : null;
   const duties = saved ?? USUAL_SETTING;
-  const { complete, hours } = shiftHours(catalogue.ok ? catalogue.data : []);
+  const hours = catalogue.ok ? shiftHours(catalogue.data) : null;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -41,12 +41,7 @@ export default async function ShiftDutiesPage() {
           title="Forecasts"
         >
           {mayChange ? (
-            <DutiesForm
-              duties={duties}
-              hours={hours}
-              hoursKnown={complete}
-              usual={saved === null}
-            />
+            <DutiesForm duties={duties} hours={hours} usual={saved === null} />
           ) : (
             <DutiesTable duties={duties} />
           )}

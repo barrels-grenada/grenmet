@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   on: new Set<string>(),
   accept: vi.fn(),
+  catalogue: vi.fn(),
   handovers: vi.fn(),
   refill: vi.fn(),
   remove: vi.fn(),
@@ -47,7 +48,7 @@ vi.mock("../_components/shift-loaders", () => {
   return {
     loadAerodromeWarnings: unread,
     loadHandovers: mocks.handovers,
-    loadShiftCatalogue: unread,
+    loadShiftCatalogue: mocks.catalogue,
     loadShiftMetar: async () => ({ data: null, ok: true }),
     loadShiftRecords: async () => ({
       observations: { data: [], ok: true },
@@ -61,6 +62,7 @@ vi.mock("../_components/shift-loaders", () => {
 
 import { AccountChanged } from "@/components/account-changed/account-changed";
 import { closeAccountChange } from "@/lib/page-account-client";
+import { TEST_HOURS } from "@/lib/shift/shift-fixtures";
 import Page from "./page";
 
 const ANN = "account-ann";
@@ -70,6 +72,7 @@ const ACCEPT = "Sign and take over";
 const HAND_OVER = /^Hand over: Evening shift/u;
 const HAND_OVER_MORNING = /^Hand over: Morning shift/u;
 const EVENING_LINK = /^Evening shift/u;
+const NO_HOURS = /^No handover can be written now\. The shift hours/u;
 const DROPPED = /^The connection dropped/u;
 const OLD_LINES = /so they were filled in again/u;
 const NOT_READ = /could not be filled in again/u;
@@ -105,13 +108,24 @@ const NEWEST: HandoverPublic = {
   ],
   lines: [],
   notes: [{ heading: "weather", text: "Haze from the east" }],
-  period_from: "2026-12-24T09:30:00Z",
+  period_from: "2026-12-24T09:45:00Z",
   period_to: "2026-12-24T18:00:00Z",
   remark: null,
   removals: [],
   shift_code: "M",
   shift_title: "Morning shift",
 };
+
+const CATALOGUE = [
+  { code: "M", hours: TEST_HOURS.morning },
+  { code: "E", hours: TEST_HOURS.evening },
+  { code: "N", hours: TEST_HOURS.night },
+].map(({ code, hours }) => ({
+  code,
+  end_time: hours.end,
+  is_active: true,
+  start_time: hours.start,
+}));
 
 const pageOf = (
   data: HandoverPublic[],
@@ -146,6 +160,7 @@ beforeEach(() => {
   // 15:30 in Grenada, evening shift.
   vi.setSystemTime(new Date("2026-12-24T19:30:00Z"));
   mocks.handovers.mockResolvedValue(pageOf([NEWEST]));
+  mocks.catalogue.mockResolvedValue({ data: CATALOGUE, ok: true });
   mocks.accept.mockResolvedValue({ ok: true });
   mocks.write.mockResolvedValue({ ok: true });
 });
@@ -284,9 +299,24 @@ it("fills in old lines again before anybody signs them", async () => {
   );
 });
 
+it("offers no handover while the roster has no shift hours, only a correction", async () => {
+  mocks.catalogue.mockResolvedValue({ data: [], ok: true });
+  await open();
+  expect(screen.getByText(NO_HOURS)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: SIGN })).toBeNull();
+  expect(screen.getByRole("button", { name: ACCEPT })).toBeTruthy();
+  cleanup();
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...NEWEST, created_by_me: true }])
+  );
+  await open({ correct: "1" });
+  expect(screen.getByRole("button", { name: SIGN })).toBeTruthy();
+  expect(screen.queryByText(NO_HOURS)).toBeNull();
+});
+
 it("hands over another shift when the writer chooses it", async () => {
   mocks.handovers.mockResolvedValue(pageOf([]));
-  await open({ shift: "2026-12-24T09:30:00.000Z" });
+  await open({ shift: "2026-12-24T09:45:00.000Z" });
   expect(screen.getByRole("heading", { name: HAND_OVER_MORNING })).toBeTruthy();
   expect(screen.getByRole("link", { name: EVENING_LINK })).toBeTruthy();
 });
@@ -350,7 +380,7 @@ it("lets only an administrator remove a person, and shows who did", async () => 
     },
   ];
   mocks.remove.mockResolvedValue({
-    elsewhere: [{ id: "avh_9", page: 3, title: "Night shift, 1 Dec 22:30" }],
+    elsewhere: [{ id: "avh_9", page: 3, title: "Night shift, 1 Dec 22:15" }],
   });
   mocks.handovers.mockResolvedValue(
     pageOf([{ ...NEWEST, removals }], false, true)

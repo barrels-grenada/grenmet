@@ -3,7 +3,8 @@ import { ISSUE_TIMES } from "@barrelsgd/gms/products";
 import { describe, expect, it } from "vitest";
 import { START_HOURS } from "@/lib/aviationmet/taf";
 import { grenadaClock } from "./clock";
-import { dutiesFor, FALLBACK_HOURS, USUAL_SETTING } from "./duties";
+import { dutiesFor, USUAL_SETTING } from "./duties";
+import { TEST_HOURS } from "./shift-fixtures";
 import type {
   DutyStatus,
   ProductRecord,
@@ -49,7 +50,7 @@ const products = (...data: ProductRecord[]): ShiftRecords => ({
 });
 
 function shiftAt(local: string): ShiftWindow {
-  const [shift] = shiftsAround(at(local), FALLBACK_HOURS).current;
+  const [shift] = shiftsAround(at(local), TEST_HOURS).current;
   if (!shift) throw new Error("no shift");
   return shift;
 }
@@ -126,7 +127,7 @@ describe("the forecasts an office saved", () => {
 
   it("stay on the shift's own day when the roster moves its hours", () => {
     const [shift] = shiftsAround(at("2026-12-24T10:00"), {
-      ...FALLBACK_HOURS,
+      ...TEST_HOURS,
       morning: { end: "10:30", start: "06:00" },
     }).current;
     const times = dutiesOf(
@@ -143,7 +144,7 @@ describe("the forecasts an office saved", () => {
 
   it("are looked for on both days of a shift that ends at midnight", () => {
     const { current } = shiftsAround(at("2026-12-24T17:00"), {
-      ...FALLBACK_HOURS,
+      ...TEST_HOURS,
       evening: { end: "00:00", start: "16:00" },
     });
     expect(daysToRead(current).grenada).toEqual(["2026-12-24", "2026-12-25"]);
@@ -156,7 +157,7 @@ describe("the forecasts an office saved", () => {
   });
 
   it("knows whether a time is in the shift, also over midnight", () => {
-    const { morning, night } = FALLBACK_HOURS;
+    const { morning, night } = TEST_HOURS;
     expect(inShift("14:00", morning)).toBe(true);
     expect(inShift("14:01", morning)).toBe(false);
     expect(inShift("00:10", night)).toBe(true);
@@ -179,36 +180,39 @@ describe("shiftHours", () => {
       row("N", "22:00:00", "06:00:00"),
       row("D", "08:00:00", "16:00:00"),
     ]);
-    expect(result.complete).toBe(true);
-    expect(result.hours.night).toEqual({ end: "06:00", start: "22:00" });
+    expect(result?.night).toEqual({ end: "06:00", start: "22:00" });
   });
 
-  it("says so when a shift is missing, inactive or without times", () => {
-    const result = shiftHours([
-      row("M", null, null),
-      { ...row("E", "13:00", "21:00"), is_active: false },
-    ]);
-    expect(result).toEqual({ complete: false, hours: FALLBACK_HOURS });
+  it("guesses nothing when a shift is missing, inactive or without times", () => {
+    const morning = row("M", "06:00", "14:00");
+    const evening = row("E", "14:00", "22:00");
+    const night = row("N", "22:00", "06:00");
+    expect(shiftHours([])).toBeNull();
+    expect(shiftHours([morning, evening])).toBeNull();
+    expect(
+      shiftHours([morning, evening, { ...night, is_active: false }])
+    ).toBeNull();
+    expect(shiftHours([row("M", null, null), evening, night])).toBeNull();
   });
 });
 
 describe("shiftsAround", () => {
   it.each([
-    ["2026-12-24T05:29", ["night"], "evening"],
-    ["2026-12-24T05:30", ["morning", "night"], "evening"],
+    ["2026-12-24T05:44", ["night"], "evening"],
+    ["2026-12-24T05:45", ["morning", "night"], "evening"],
     ["2026-12-24T06:00", ["morning"], "night"],
     ["2026-12-24T14:00", ["evening"], "morning"],
-    ["2026-12-24T22:30", ["night"], "evening"],
+    ["2026-12-24T22:15", ["night"], "evening"],
     ["2026-12-25T00:10", ["night"], "evening"],
   ])("at %s", (now, current, previous) => {
-    const around = shiftsAround(at(now), FALLBACK_HOURS);
+    const around = shiftsAround(at(now), TEST_HOURS);
     expect(around.current.map((shift) => shift.key)).toEqual(current);
     expect(around.previous?.key).toBe(previous);
   });
 
   it("starts a night after midnight on the day before", () => {
     const shift = shiftAt("2026-12-25T00:10");
-    expect(shift.start).toEqual(at("2026-12-24T22:30"));
+    expect(shift.start).toEqual(at("2026-12-24T22:15"));
     expect(shift.end).toEqual(at("2026-12-25T06:00"));
   });
 });
@@ -219,6 +223,47 @@ describe("dutiesOf", () => {
     expect(due[0]?.at).toEqual(at("2026-12-31T23:00"));
     expect(due.at(-1)?.at).toEqual(at("2027-01-01T06:00"));
     expect(due).toHaveLength(8 + 2 + 1);
+  });
+
+  it("gives every hour and TAF of a day to one shift, whatever the hours", () => {
+    for (const hours of [
+      TEST_HOURS,
+      {
+        // An overlap of two hours, and a gap of one.
+        morning: { end: "15:00", start: "07:00" },
+        evening: { end: "22:00", start: "13:00" },
+        night: { end: "07:00", start: "23:00" },
+      },
+    ]) {
+      const { current, previous } = shiftsAround(at("2026-12-25T23:30"), hours);
+      const [night] = current;
+      const before = shiftsAround(at("2026-12-25T13:30"), hours);
+      const shifts = [night, previous, ...before.current, before.previous];
+      const once = new Map(
+        shifts.flatMap((shift) =>
+          shift ? [[shift.start.getTime(), shift] as const] : []
+        )
+      );
+      const times = [...once.values()].flatMap((shift) =>
+        dutiesOf(shift)
+          .filter(({ duty: one }) => one.type !== "product")
+          .map(({ at: due, duty: one }) => `${one.type} ${due.toISOString()}`)
+      );
+      expect(new Set(times).size).toBe(times.length);
+      // Four shifts: from the night of the 24th to that of the 25th.
+      expect(once.size).toBe(4);
+      const covered = times.filter((time) => time.startsWith("observation"));
+      const first = Math.min(
+        ...covered.map((time) => Date.parse(time.slice(12)))
+      );
+      expect(covered).toContain(
+        `observation ${new Date(first + 24 * 3_600_000).toISOString()}`
+      );
+      const day = covered.filter(
+        (time) => Date.parse(time.slice(12)) < first + 24 * 3_600_000
+      );
+      expect(day).toHaveLength(24);
+    }
   });
 
   it("owes the outlook from 1 June to 30 November only", () => {
@@ -236,7 +281,7 @@ describe("dutiesOf", () => {
   it("names every day that must be read", () => {
     const { current, previous } = shiftsAround(
       at("2026-12-25T00:10"),
-      FALLBACK_HOURS
+      TEST_HOURS
     );
     const shifts = previous ? [...current, previous] : current;
     expect(daysToRead(shifts)).toEqual({
@@ -329,6 +374,38 @@ describe("shiftStatus for products", () => {
       ).state;
     expect(outlook("2026-09-10T14:29")).toBe("not-started");
     expect(outlook("2026-09-10T14:30")).toBe("late");
+  });
+});
+
+describe("shiftStatus for SPECIs", () => {
+  it("gives one to the shift that ends, while two overlap", () => {
+    const seen = "2026-12-24T09:50:00Z";
+    const reports: ShiftRecords["reports"] = {
+      data: {
+        can_record: false,
+        found: [
+          {
+            for_at: seen,
+            found_at: seen,
+            kind: "SPECI",
+            received_at: null,
+            text: "SPECI TGPY",
+            unreadable: null,
+          },
+        ],
+        metar_answered: [{ first: seen, last: seen }],
+        sent: [],
+        taf_answered: [],
+      },
+      ok: true,
+    };
+    const now = at("2026-12-24T05:55");
+    const holders = shiftsAround(now, TEST_HOURS).current.filter((shift) =>
+      shiftStatus(shift, { ...NONE, reports }, now).some((one) =>
+        one.title.startsWith("SPECI")
+      )
+    );
+    expect(holders.map((shift) => shift.key)).toEqual(["night"]);
   });
 });
 

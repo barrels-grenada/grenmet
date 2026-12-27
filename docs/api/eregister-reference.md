@@ -99,6 +99,7 @@ The GMS sweep checks failed sends in the main database first. If `EREGISTER_DATA
 
 ## QC (accept, reject, reopen)
 
+- QC decisions and single or whole-day reviews write aware UTC timestamps to the register's `timestamptz` columns.
 - `POST /observations/{id}/accept|reject|reopen` (permissions `eregister.observations.accept`, `.reject`, `.reopen`; held by all three eRegister roles); `qc.py` holds the state machine: accept and reject from `draft`/`qc_pending`, reopen from `accepted`/`rejected` to `qc_pending`. `GET /observations?state=` feeds the QC queue (`draft` + `qc_pending`).
 - **Version check:** accept, reject, reopen, correct and a repeated save take the `updated_at` the caller saw, compared with the row locked (`transitions.check_version`); another version, or an hour whose entry was rejected since, is a 409 and nothing changes. A first save takes `expect_empty`. Both are optional; the forms always send them.
 - The observer accepts their own observation; a review by another person is optional (`qc.review`, below) and never blocks sending. The entry form's "Save and approve" saves and accepts in one step. Reject and reopen need a reason (3+ characters); accept validates the workbook (422 on errors). Reopen is refused once a WIS2 send is queued or sent.

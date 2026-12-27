@@ -508,7 +508,7 @@ describe("home page states", () => {
       run: {
         attribution: "attr",
         label: "ECMWF IFS",
-        pointName: "Lauriston Airport (Carriacou)",
+        pointName: "Herbert A. Blaize Airport (Carriacou)",
         runTime: "2026-12-19T06:00:00Z",
       },
       summary: null,
@@ -517,7 +517,7 @@ describe("home page states", () => {
     });
     render(await Home());
     expect(
-      screen.getByText("Ready Org · Lauriston Airport (Carriacou)")
+      screen.getByText("Ready Org · Herbert A. Blaize Airport (Carriacou)")
     ).toBeInTheDocument();
   });
 });

@@ -308,28 +308,32 @@ async def record_upload(
 
 
 async def record_heartbeat(
-    session: AsyncSession, device: PushAgentDevice, body: PushAgentHeartbeatRequest
-) -> datetime:
+    session: AsyncSession,
+    device: PushAgentDevice,
+    body: PushAgentHeartbeatRequest,
+    received_at: datetime,
+) -> None:
     """Stamp the heartbeat with one conditional ``UPDATE``.
 
     The ``revoked_at IS NULL`` condition means a revocation committed after the
     token was checked still wins: such a heartbeat writes nothing and is refused.
     Overlapping heartbeats may finish out of order: the older one is accepted and
-    leaves the newer one's values, because each value looks at the stored time."""
-    now = utc_now()
+    leaves the newer one's values, because each value looks at the stored time.
+    ``received_at`` is when the request arrived, so one that is held up in the token
+    or limit check stays the older one. The expiry is judged by the time now."""
     values = body.model_dump(
         include={"pending_count", "oldest_pending_at"}, exclude_unset=True
     )
-    values["last_heartbeat_at"] = now
+    values["last_heartbeat_at"] = received_at
     if body.agent_version is not None:
         values["agent_version"] = body.agent_version
-    newer_stored = func.coalesce(PushAgentDevice.last_heartbeat_at > now, False)
+    newer_stored = func.coalesce(PushAgentDevice.last_heartbeat_at > received_at, False)
     result = await session.execute(
         update(PushAgentDevice)
         .where(
             PushAgentDevice.id == device.id,
             PushAgentDevice.revoked_at.is_(None),
-            PushAgentDevice.expires_at > now,
+            PushAgentDevice.expires_at > utc_now(),
         )
         .values(
             {
@@ -343,7 +347,6 @@ async def record_heartbeat(
     )
     if not getattr(result, "rowcount", 0):
         raise DeviceTokenInvalidError()
-    return now
 
 
 async def list_devices(

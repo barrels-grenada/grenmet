@@ -30,7 +30,7 @@ export const pushAgentPairingCodeCreateSchema = z.object({
         .string()
         .min(1)
         .max(64)
-        .regex(/^[^\x00]+$/),
+        .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
       z.null().nullable(),
     ])
     .optional(),

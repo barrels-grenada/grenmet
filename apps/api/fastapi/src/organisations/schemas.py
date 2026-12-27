@@ -1,4 +1,3 @@
-import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, Self
@@ -470,7 +469,11 @@ PushAgentLabel = Annotated[
 PushAgentBindingId = Annotated[
     str,
     StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=64, pattern=r"^[^\x00]+$"
+        strip_whitespace=True,
+        min_length=1,
+        max_length=64,
+        # It goes into the upload address, so it has a station id's form.
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$",
     ),
 ]
 PushAgentVersion = Annotated[
@@ -501,11 +504,6 @@ class PushAgentPairingCodeCreate(BaseModel):
     def _complete_binding(self) -> Self:
         if (self.purpose is None) != (self.binding_id is None):
             raise ValueError("Give purpose and binding_id together")
-        # A station id goes into the upload address, so it has a station id's form.
-        if self.binding_id and not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", self.binding_id
-        ):
-            raise ValueError("binding_id is not a station id")
         return self
 
 

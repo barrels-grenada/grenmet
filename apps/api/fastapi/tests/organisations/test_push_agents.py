@@ -14,12 +14,13 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
+from fastapi import Request
 from sqlalchemy import Connection, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.config import settings
-from src.organisations import push_agents
+from src.organisations import push_agents, push_agents_router
 from src.organisations.config import organisations_settings
 from src.organisations.models import (
     MembershipRole,
@@ -764,29 +765,49 @@ async def test_unbound_device_reports_backlog_and_omitted_fields_stay_put(
     assert row["oldest_pending_at"] is None
 
 
-async def test_an_older_heartbeat_that_finishes_late_is_accepted_and_changes_nothing(
+@pytest.fixture
+def held_heartbeat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[asyncio.Event, asyncio.Event]:
+    """Holds the first heartbeat up in its device limit, after its token was accepted.
+
+    The first event says that it waits there, the second lets it go on."""
+    waiting, go_on = asyncio.Event(), asyncio.Event()
+    within_limit = push_agents_router._within_limit
+
+    async def hold(request: Request, device_id: str | None) -> bool:
+        if device_id is not None and not waiting.is_set():
+            waiting.set()
+            await go_on.wait()
+        return await within_limit(request, device_id)
+
+    monkeypatch.setattr(push_agents_router, "_within_limit", hold)
+    return waiting, go_on
+
+
+async def test_an_older_heartbeat_that_is_held_up_is_accepted_and_changes_nothing(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
+    held_heartbeat: tuple[asyncio.Event, asyncio.Event],
 ) -> None:
+    waiting, go_on = held_heartbeat
     headers, org = await _setup(db_async)
     token = _bearer((await _paired(async_client, headers, org))["device_token"])
-    newer = utc_now() + timedelta(seconds=5)
-    beats = [
-        (newer, {"pending_count": 2, "agent_version": "0.3.0"}),
-        (
-            newer - timedelta(seconds=1),
-            {
-                "pending_count": 9,
-                "oldest_pending_at": "2025-01-01T12:00:00Z",
-                "agent_version": "0.2.0",
-            },
-        ),
-    ]
-    for received, body in beats:
-        monkeypatch.setattr(push_agents, "utc_now", lambda received=received: received)
-        response = await async_client.post(HEARTBEAT, headers=token, json=body)
-        assert response.status_code == 200, response.text
+    old = {
+        "pending_count": 9,
+        "oldest_pending_at": "2025-01-01T12:00:00Z",
+        "agent_version": "0.2.0",
+    }
+    new = {"pending_count": 2, "agent_version": "0.3.0"}
+    async with asyncio.timeout(20), asyncio.TaskGroup() as tasks:
+        older = tasks.create_task(async_client.post(HEARTBEAT, headers=token, json=old))
+        await waiting.wait()
+        older_arrived_before = utc_now()
+        newer = await async_client.post(HEARTBEAT, headers=token, json=new)
+        go_on_at = utc_now()
+        go_on.set()
+    assert newer.status_code == 200, newer.text
+    assert older.result().status_code == 200, older.result().text
     listed = await async_client.get(
         DEVICES, headers=headers, params={"organisation_id": org.id}
     )
@@ -794,11 +815,37 @@ async def test_an_older_heartbeat_that_finishes_late_is_accepted_and_changes_not
     assert row["pending_count"] == 2
     assert row["oldest_pending_at"] is None
     assert row["agent_version"] == "0.3.0"
-    device = await db_async.scalar(
-        select(PushAgentDevice).where(PushAgentDevice.id == row["id"])
-    )
-    assert device is not None
-    assert device.last_heartbeat_at == newer
+    stored = await db_async.scalar(select(PushAgentDevice.last_heartbeat_at))
+    assert stored is not None
+    assert older_arrived_before <= stored <= go_on_at
+
+
+async def test_a_heartbeat_whose_device_expires_while_it_is_held_up_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    held_heartbeat: tuple[asyncio.Event, asyncio.Event],
+) -> None:
+    waiting, go_on = held_heartbeat
+    headers, org = await _setup(db_async)
+    paired = await _paired(async_client, headers, org)
+    async with asyncio.timeout(20), asyncio.TaskGroup() as tasks:
+        beat = tasks.create_task(
+            async_client.post(
+                HEARTBEAT, headers=_bearer(paired["device_token"]), json={}
+            )
+        )
+        await waiting.wait()
+        # After it arrived, before it is stored.
+        await db_async.execute(
+            update(PushAgentDevice)
+            .where(PushAgentDevice.id == paired["device_id"])
+            .values(expires_at=utc_now())
+        )
+        await db_async.commit()
+        go_on.set()
+    assert beat.result().status_code == 401
+    stored = await db_async.scalar(select(PushAgentDevice.last_heartbeat_at))
+    assert stored is None
 
 
 async def test_heartbeat_validates_backlog_and_ignores_upload_time(

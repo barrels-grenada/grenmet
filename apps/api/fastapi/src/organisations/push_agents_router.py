@@ -412,11 +412,13 @@ async def pair_push_agent(
 )
 async def push_agent_heartbeat(
     *,
+    request: Request,
     session: SessionDep,
     device: CurrentDevice,
     body: PushAgentHeartbeatRequest,
 ) -> Any:
-    received_at = await push_agents.record_heartbeat(session, device, body)
+    received_at = request.state.received_at
+    await push_agents.record_heartbeat(session, device, body, received_at)
     await session.commit()
     return PushAgentHeartbeatPublic(
         device_id=device.id,

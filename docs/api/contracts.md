@@ -1448,8 +1448,9 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
     `Authorization: Bearer bdt_…`. An agent may report `pending_count` (0 to
     1,000,000) and `oldest_pending_at` (at most ten minutes ahead, written like the time
     of a [station reading](#raw-station-readings)).
-    Omission preserves each value and explicit null clears it. An older heartbeat
-    that finishes late is accepted and changes nothing. Missing, unknown,
+    Omission preserves each value and explicit null clears it. A heartbeat
+    that arrived before the stored one and finishes later is accepted and changes
+    nothing. Missing, unknown,
     expired or revoked tokens give 401 and the agent stops. Limits are 120 a
     minute per address before checking the token and 6 a minute per device.
   - `GET /organisations/admin/push-agents` (`.read`) shows the device's purpose,

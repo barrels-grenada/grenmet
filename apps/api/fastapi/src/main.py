@@ -56,6 +56,7 @@ from src.request_context import (
     resolve_request_id,
 )
 from src.telemetry import sentry_options
+from src.utils.datetime import utc_now
 
 configure_logging()
 # Outside local, refuse to start with a missing or weak secret (#2369).
@@ -500,10 +501,14 @@ class RequestLoggingMiddleware:
             await self.app(scope, receive, send)
             return
         start = time.perf_counter()
+        received_at = utc_now()
         status = 500
         request_id = resolve_request_id(Headers(scope=scope).get(REQUEST_ID_HEADER))
         # Request.state reads scope["state"]; the 500 handler looks the ID up there.
-        scope.setdefault("state", {})["request_id"] = request_id
+        state = scope.setdefault("state", {})
+        state["request_id"] = request_id
+        # For a route that must know which of two requests came first, whatever held it up.
+        state["received_at"] = received_at
         token = bind_request_id(request_id)
         sentry_sdk.set_tag("request_id", request_id)
 

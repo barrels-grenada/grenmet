@@ -51,7 +51,8 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   is the return value of `createPairingCodeAction` and lives only in
   `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
   server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API
-  has no purpose field: the label says what the device is.
+  can bind a device to a purpose (`purpose` with `binding_id`), but this screen still
+  makes devices without one: there the label says what the device is.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,
   owners, history), linked from the console nav. Reads and decisions proxy

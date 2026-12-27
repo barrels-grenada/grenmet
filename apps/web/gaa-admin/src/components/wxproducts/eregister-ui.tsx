@@ -14,6 +14,7 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { StationSettings } from "./eregister-derived";
 import { settingsPending } from "./eregister-derived";
 import type {
@@ -129,14 +130,45 @@ export function RegisterTable({
   section: RegisterGroup;
   values: Record<string, string>;
 }) {
+  const tableRef = useRef<HTMLTableElement>(null);
+  const hasMoreRef = useRef(false);
+  const [hasMore, setHasMore] = useState(false);
+
+  // Whether columns lie out of sight on the right: a phone shows 8 of the 29.
+  useEffect(() => {
+    const table = tableRef.current;
+    const area = table?.closest<HTMLElement>('[data-slot="table-container"]');
+    if (!(table && area)) return;
+
+    const measure = () => {
+      const more =
+        area.scrollWidth - area.clientWidth > Math.ceil(area.scrollLeft);
+      if (hasMoreRef.current !== more) {
+        hasMoreRef.current = more;
+        setHasMore(more);
+      }
+    };
+
+    measure();
+    area.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    observer.observe(table);
+    return () => {
+      area.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
+
   const cellClass =
     "border-border border-r text-center font-medium font-mono text-body-sm tabular-nums";
   return (
     <Card className="w-fit max-w-full gap-0 overflow-hidden py-0">
-      <CardContent className="overflow-x-auto p-0">
+      <CardContent className="relative overflow-x-auto p-0">
         {/* Only the read-only table is a tab stop: the fields of an entry already are. */}
         <Table
           className="w-max border-collapse"
+          ref={tableRef}
           scrollLabel={renderValue ? undefined : section.title}
         >
           <TableHeader>
@@ -314,6 +346,16 @@ export function RegisterTable({
             </TableRow>
           </TableBody>
         </Table>
+        {hasMore && (
+          <span
+            aria-hidden="true"
+            className="text-caption text-foreground max-[359px]:bg-card pointer-events-none absolute top-0 right-0 flex h-7 items-center pr-3 pl-1 whitespace-pre"
+            data-slot="scroll-hint"
+          >
+            {/* The arrow alone on the narrowest phones: the title needs the room. */}
+            <span className="max-[389px]:hidden">More </span>→
+          </span>
+        )}
       </CardContent>
     </Card>
   );

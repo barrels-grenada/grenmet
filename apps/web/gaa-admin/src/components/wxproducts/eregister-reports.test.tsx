@@ -39,7 +39,10 @@ it("shows an error, not sample rows, when the register is unavailable", () => {
 
 it("shows only the latest report until history is opened", () => {
   renderReports();
-  expect(screen.getByText("AAXX latest")).toBeTruthy();
+  const latest = screen.getByText("AAXX latest");
+  expect(latest).toHaveClass("whitespace-pre-wrap");
+  expect(latest).not.toHaveClass("overflow-x-auto");
+  expect(latest).not.toHaveAttribute("tabindex");
   expect(screen.queryByText("AAXX older")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View all (2)" }));
   expect(screen.getByText("AAXX older")).toBeTruthy();

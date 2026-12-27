@@ -89,7 +89,7 @@ function ReportPanel({ kind, rows, state }: ReportList & { kind: ReportKind }) {
       </div>
       <code
         className={cn(
-          "bg-muted block overflow-x-auto rounded-lg px-3 py-2.5 font-mono text-sm whitespace-nowrap tabular-nums",
+          "bg-muted block rounded-lg px-3 py-2.5 font-mono text-sm wrap-break-word whitespace-pre-wrap tabular-nums",
           latest.state === "superseded" && "text-muted-foreground line-through"
         )}
       >

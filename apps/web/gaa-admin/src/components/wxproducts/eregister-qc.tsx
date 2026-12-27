@@ -306,7 +306,7 @@ function ObservationLine({
         </span>
       </div>
       {observation.coded ? (
-        <code className="bg-muted block overflow-x-auto rounded px-2 py-1 font-mono text-xs whitespace-nowrap tabular-nums">
+        <code className="bg-muted block rounded px-2 py-1 font-mono text-xs wrap-break-word whitespace-pre-wrap tabular-nums">
           {observation.coded}
         </code>
       ) : null}

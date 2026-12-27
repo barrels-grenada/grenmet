@@ -727,7 +727,12 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
               No hours match these filters.
             </p>
           ) : (
-            <div className="max-h-[70vh] overflow-auto rounded-lg border">
+            <section
+              aria-label="Hourly register scroll area"
+              className="focus-visible:ring-ring/50 max-h-[70vh] overflow-auto rounded-lg border outline-none focus-visible:ring-3"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: The table has no controls, and this stop lets the keyboard scroll it.
+              tabIndex={0}
+            >
               <table className="text-body-sm w-max border-collapse">
                 <caption className="sr-only">
                   Hourly register for {day ? dayLabel(day) : monthLabel(month)}
@@ -787,7 +792,7 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </section>
           )}
         </>
       ) : null}

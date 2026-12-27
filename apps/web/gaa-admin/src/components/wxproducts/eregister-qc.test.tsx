@@ -175,9 +175,10 @@ describe("QcQueue", () => {
       ],
     });
     render(<QcQueue onDecided={vi.fn()} userId={ME} />);
-    expect(
-      await screen.findByText("AAXX 18124 78958 11468 10715=")
-    ).toBeTruthy();
+    const coded = await screen.findByText("AAXX 18124 78958 11468 10715=");
+    expect(coded).toHaveClass("whitespace-pre-wrap");
+    expect(coded).not.toHaveClass("overflow-x-auto");
+    expect(coded).not.toHaveAttribute("tabindex");
     expect(screen.getByText(RECORDED_BY)).toBeTruthy();
     expect(screen.getByText(STANDARD_HOURS)).toBeTruthy();
     // A refused entry says so before anybody presses Accept.

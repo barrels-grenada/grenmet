@@ -1132,7 +1132,7 @@ export function ERegisterWorkbook({
           />
         </fieldset>
       ) : null}
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <SectionCard
           action={<Badge variant="secondary">Preview</Badge>}
           title="SYNOP"
@@ -1162,7 +1162,7 @@ export function ERegisterWorkbook({
               elements are checked). Copy it, or type the report you send; each
               element that differs from the observation is flagged.
             </p>
-            <code className="bg-muted block overflow-x-auto rounded-lg px-3 py-3 font-mono text-xs whitespace-nowrap">
+            <code className="bg-muted block rounded-lg px-3 py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap">
               {expectedMetar ?? metarPreview}
             </code>
             {correctionInDoubt && (

@@ -355,3 +355,37 @@ def test_restore_drill_api_environment_passes_the_startup_check(
     settings = Settings(_env_file=None)
     auth = AuthConfig(_env_file=None)
     check_api_secrets(settings, auth)
+
+
+def test_rehearsal_environment_starts_prestart_without_api_secrets(
+    tmp_path: Path,
+) -> None:
+    """A rehearsal gives the image prestart's settings only; its programs must load."""
+    drill = _load_restore_drill()
+    postgres = SimpleNamespace(password="drill-test-database-value-01", owners={})
+    rehearsal = drill.Rehearsal(
+        "unused-image", postgres, list(drill.API_DATABASE_VARIABLES.values()), "app"
+    )
+    plain, secret = rehearsal._environment()
+    environment = {**plain, **secret}
+    assert not [name for name in environment if name.endswith("_CLIENT_SECRET")]
+    keep = ("PATH", "HOME", "LANG", "UV_PROJECT_ENVIRONMENT")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import src.operations.rollback_preflight, src.operations.schema_release\n"
+            "import scripts.seed_auth_catalogue, scripts.check_onboarding\n",
+        ],
+        cwd=tmp_path,
+        env={
+            **{key: os.environ[key] for key in keep if key in os.environ},
+            "PYTHONPATH": str(API_ROOT),
+            **environment,
+        },
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

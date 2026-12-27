@@ -456,7 +456,12 @@ cannot read a dump of 18.
 The logins have production's rights. Each of the five domain databases gets an ordinary owner of
 its own, restores with it and is migrated with it, as `infra/postgres/init-databases.sh` sets them
 up: a migration that needs more fails here first. The main database is restored and migrated as the
-server's administrator, because the deploy's `migrate` service does that too (`POSTGRES_USER`).
+server's administrator, because the `prestart` service of a deploy does that too (`POSTGRES_USER`).
+The image gets the settings of `prestart` and no others, with throwaway secrets.
+
+Before anything is restored, the drill reads from each domain dump who owns what. A table,
+sequence, view or type that does not belong to the owner of its database stops the drill and is
+named: the restore would give it to the right login, and then hide that the deploy fails on it.
 
 After the restore and its checks pass, the drill:
 

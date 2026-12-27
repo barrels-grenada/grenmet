@@ -47,6 +47,13 @@ REVISION = re.compile(r"[0-9A-Za-z_]{1,64}")
 WORK_DIRECTORY_PREFIX = "restore-drill-"
 WORK_DIRECTORY_NAME = re.compile(WORK_DIRECTORY_PREFIX + r"[a-z0-9_]{8}")
 TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
+# Lines of ``pg_restore --list --create``, such as "9; 1262 5 DATABASE - app app_user" and
+# "8; 1259 7 TABLE public staff app_user": the owner is last.
+LISTED_DATABASE = re.compile(r"\d+; 1262 \d+ DATABASE - \S+ (\S+)")
+LISTED_OBJECT = re.compile(
+    r"\d+; (?:1247|1259) \d+ (?:TABLE|FOREIGN TABLE|SEQUENCE|VIEW|MATERIALIZED VIEW"
+    r"|TYPE|DOMAIN) (\S+) (.+) (\S+)"
+)
 # What the log may repeat of an API container that stopped: a kind of error from this
 # list, and a setting that the deploy file, which is public, names as well.
 ERROR_KINDS = {
@@ -1336,6 +1343,49 @@ class ThrowawayPostgres:
         self.owners[database] = owner
         return owner
 
+    def check_owners(self, database, dump):
+        """Refuse a dump in which a table, or a sequence, view or type, has another owner
+        than the database. A restore gives everything to one login, so a migration would
+        pass here and be refused on live. A deploy demands that the login that migrates a
+        domain database owns it (infra/postgres/init-databases.sh)."""
+        with Path(dump).open("rb") as source:
+            listed = run(
+                [
+                    "docker",
+                    "exec",
+                    "-i",
+                    self.name,
+                    "pg_restore",
+                    "--list",
+                    "--create",  # the database itself, with its owner
+                ],
+                stdin=source,
+                capture_output=True,
+                check=False,
+            )
+        if listed.returncode:
+            raise RuntimeError(
+                f"pg_restore --list failed for {database} (exit {listed.returncode})"
+            )
+        lines = listed.stdout.decode(errors="replace").splitlines()
+        owners = [m[1] for line in lines if (m := LISTED_DATABASE.fullmatch(line))]
+        if len(owners) != 1:
+            raise ValueError(f"{database}: the dump does not name one database owner")
+        others = [
+            f"{m[1]}.{m[2]}"
+            for line in lines
+            if (m := LISTED_OBJECT.fullmatch(line)) and m[3] != owners[0]
+        ]
+        if others:
+            # This goes into the log, and the names come from the backup.
+            names = [n if TABLE.fullmatch(n) else "(not a plain name)" for n in others]
+            more = f" and {len(names) - 10} more" if len(names) > 10 else ""
+            raise ValueError(
+                f"{database}: not owned by the login that migrates it: "
+                + ", ".join(names[:10])
+                + more
+            )
+
     def restore(self, database, dump, *, ordinary_owner=False):
         """Restore as the administrator, or as an ordinary owner made for this database:
         its tables then belong to that owner, and its migrations run with that login."""
@@ -1763,6 +1813,22 @@ class Rehearsal(ApiUnderTest):
     memory = REHEARSAL_MEMORY
     cpus = "1"
 
+    def _environment(self):
+        """The settings of the prestart service in docker-compose.deploy.yml, no others: a
+        migration that needs one more must fail here first."""
+        plain, secret = super()._environment()
+        del plain["TELEMETRY_ENABLED"]
+        for name in ("GAA_ADMIN_SSO_CLIENT_SECRET", "CMS_SSO_CLIENT_SECRET"):
+            del secret[name]
+        plain |= {
+            "EREGISTER_DB_NAME": "eregister",
+            "WXPRODUCTS_DB_NAME": "wxproducts",
+            "ORG_SECRET_ENCRYPTION_KEYS": "[]",
+            "MIGRATION_LOCK_TIMEOUT": "10s",
+            "DB_IDLE_IN_TRANSACTION_TIMEOUT": "300",
+        }
+        return plain, secret
+
     def image_command(self):
         return ["sleep", "infinity"]
 
@@ -1782,7 +1848,7 @@ class Rehearsal(ApiUnderTest):
         # Earlier lines and even decoding errors can quote data.
         try:
             return json.loads(result.stdout.rstrip().rpartition(b"\n")[2])
-        except (ValueError, RecursionError):
+        except (ValueError, RecursionError):  # fmt: skip
             raise ValueError(f"{step}: no readable result") from None
 
     def prestart(self):
@@ -2257,15 +2323,15 @@ def drill(args):
         timings["start database"] = time.monotonic() - started
 
         started = time.monotonic()
+        # Like production's prestart service (docker-compose.deploy.yml): each domain
+        # database by its ordinary owner, the main one by the server's administrator, who
+        # may change a table of any owner.
+        ordinary = set(API_DATABASE_VARIABLES.values()) if rehearsal else set()
         for name, dump in dumps.items():
-            # Like production's migrate service (docker-compose.deploy.yml): each domain
-            # database by its ordinary owner, the main one by the server's administrator.
-            postgres.restore(
-                name,
-                dump,
-                ordinary_owner=rehearsal is not None
-                and name in API_DATABASE_VARIABLES.values(),
-            )
+            if name in ordinary:
+                postgres.check_owners(name, dump)
+        for name, dump in dumps.items():
+            postgres.restore(name, dump, ordinary_owner=name in ordinary)
             dump.unlink()
         timings["restore"] = time.monotonic() - started
 

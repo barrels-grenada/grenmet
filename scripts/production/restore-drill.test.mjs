@@ -343,6 +343,11 @@ elif head == "exec" and "pg_isready" in args:
     asked = open(log).read().count("127.0.0.1")
     if "127.0.0.1" in args and asked < 2:
         sys.exit(2)
+elif head == "exec" and "pg_restore" in args and "--list" in args:
+    print("; Archive created at 2026-12-27 01:00:00 UTC")
+    print(os.environ.get("FAKE_DATABASE_LINE", "9; 1262 5 DATABASE - some_db live_login"))
+    print("8; 1259 7 TABLE public staff live_login")
+    print(os.environ.get("FAKE_OWNERS", ""))
 elif head == "exec" and "pg_restore" in args:
     sys.stdin.buffer.read()
     signal_drill()
@@ -2709,6 +2714,16 @@ const migrationCommands = (run) =>
 const PRESTART = "scripts/prestart.sh";
 const LIVE_REHEARSAL_IMAGE =
   /^image=\$\{REHEARSAL_IMAGE:-(postgres:17@sha256:[0-9a-f]{64})\}$/mu;
+const PRESTART_SETTINGS =
+  /^ {2}prestart:\n.*?^ {4}environment:\n(.*?)^ {4}\w/msu;
+const SETTING_LINE = /^ {6}([A-Z_]+): (.*)$/gmu;
+const LIKE_LIVE = [
+  "EREGISTER_DB_NAME",
+  "WXPRODUCTS_DB_NAME",
+  "ORG_SECRET_ENCRYPTION_KEYS",
+  "MIGRATION_LOCK_TIMEOUT",
+  "DB_IDLE_IN_TRANSACTION_TIMEOUT",
+];
 const REHEARSAL_PHASE = /^\| rehearsal \| \d+ \|$/mu;
 
 test("a rehearsal accepts a restored release revision with a newer image", () => {
@@ -3009,7 +3024,7 @@ test("a rehearsal restores and migrates each domain database as its ordinary own
     assert.deepEqual(valuesOf(command("createdb"), "-O"), [owner]);
     assert.deepEqual(valuesOf(command("pg_restore"), "-U"), [owner]);
   }
-  // Production's migrate service uses the administrator for the main database.
+  // Production's prestart service uses the administrator for the main database.
   const plain = valuesOf(rehearsalStart(run), "-e");
   assert.ok(plain.includes("POSTGRES_USER=postgres"));
   for (const domain of DOMAINS) {
@@ -3021,8 +3036,62 @@ test("a rehearsal restores and migrates each domain database as its ordinary own
   }
 });
 
+test("a rehearsal stops before restoring when live has a table of another owner", () => {
+  const lists = (run) => run.argv.filter((a) => a.includes("--list"));
+  const good = rehearse();
+  assert.equal(lists(good).length, DOMAINS.length);
+  assert.ok(
+    good.argv.findLastIndex((a) => a.includes("--list")) <
+      good.argv.findIndex((a) => a.includes("createdb"))
+  );
+  const reason = "not owned by the login that migrates it";
+  for (const [line, name] of [
+    ["7; 1259 9 TABLE public by_hand other", "public.by_hand"],
+    ["7; 1259 9 SEQUENCE public by_hand_seq other", "public.by_hand_seq"],
+    ["7; 1259 9 MATERIALIZED VIEW s totals other", "s.totals"],
+    ["7; 1247 9 TYPE public kind other", "public.kind"],
+    ["7; 1259 9 TABLE public hunter2 table other", "(not a plain name)"],
+  ]) {
+    const run = rehearse({ FAKE_OWNERS: line });
+    assert.equal(run.code, 1);
+    assert.ok(run.stdout.includes(`${reason}: ${name}\n`), run.stdout);
+    assert.ok(!run.argv.some((a) => a.includes("createdb")));
+    assert.ok(removedDatabase(run) && removedNetwork(run));
+  }
+  // Lines that name no object with an owner of its own.
+  const other = rehearse({
+    FAKE_OWNERS: [
+      "2; 3079 9 EXTENSION - citext ",
+      "7; 0 9 TABLE DATA public staff other",
+      "7; 0 0 SEQUENCE SET public staff_seq other",
+    ].join("\n"),
+  });
+  assert.equal(other.code, 0, other.stdout);
+  const unknown = rehearse({ FAKE_DATABASE_LINE: "" });
+  assert.equal(unknown.code, 1);
+  assert.ok(unknown.stdout.includes("does not name one database owner"));
+});
+
+test("the rehearsal has the settings of the prestart service, and no others", () => {
+  const deploy = readFileSync("infra/docker/docker-compose.deploy.yml", "utf8");
+  const [, service] = deploy.match(PRESTART_SETTINGS);
+  const live = new Map(
+    [...service.matchAll(SETTING_LINE)].map(([, name, value]) => [name, value])
+  );
+  const run = rehearse();
+  const given = valuesOf(rehearsalStart(run), "-e").map((x) => x.split("="));
+  assert.deepEqual(given.map(([name]) => name).sort(), [...live.keys()].sort());
+  for (const [name, value] of given) {
+    // These have no value of their own on the closed copy: what a deploy uses by default.
+    if (LIKE_LIVE.includes(name)) {
+      assert.equal(live.get(name), `\${${name}:-${value}}`);
+    }
+  }
+});
+
 test("an ordinary drill restores everything as the administrator", () => {
   const run = drillRun({});
+  assert.ok(!run.argv.some((a) => a.includes("--list")));
   assert.ok(run.argv.some((a) => a.includes("pg_restore")));
   for (const a of run.argv) {
     if (a.includes("createdb"))

@@ -353,7 +353,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      request("/api/v1/hr/documents", {
+      request("/api/v1/example/documents", {
         body: "x".repeat(1024),
         method: "POST",
       })
@@ -369,7 +369,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      request("/api/v1/hr/documents", {
+      request("/api/v1/example/documents", {
         body: "x",
         headers: { "content-length": String(LIMIT_BYTES + 1) },
         method: "POST",
@@ -389,7 +389,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      streamedRequest("/api/v1/hr/documents", 27, 1024 * 1024)
+      streamedRequest("/api/v1/example/documents", 27, 1024 * 1024)
     );
 
     expect(response.status).toBe(413);
@@ -401,7 +401,7 @@ describe("API proxy route: request body limit", () => {
     signedIn(fetcher);
 
     const response = await POST(
-      streamedRequest("/api/v1/hr/documents", 3, 1024 * 1024)
+      streamedRequest("/api/v1/example/documents", 3, 1024 * 1024)
     );
 
     expect(response.status).toBe(200);
@@ -553,17 +553,20 @@ describe("API proxy route: the account a page was opened for", () => {
     }
   );
 
-  it("refuses a register write that names no account: the page is older than the check", async () => {
-    const fetcher = benSignedIn();
+  it.each(["/api/v1/eregister/observations", "/api/v1/hr/leave-requests"])(
+    "asks for a reload when a write to %s names no account",
+    async (path) => {
+      const fetcher = benSignedIn();
 
-    const response = await POST(write("/api/v1/eregister/observations"));
+      const response = await POST(write(path));
 
-    expect(response.status).toBe(412);
-    expect(await response.json()).toEqual({
-      detail: expect.stringContaining("out of date"),
-    });
-    expect(fetcher).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(412);
+      expect(await response.json()).toEqual({
+        detail: expect.stringContaining("out of date"),
+      });
+      expect(fetcher).not.toHaveBeenCalled();
+    }
+  );
 
   it("tells a page older than the check to reload, in the answer that it lists", async () => {
     const fetcher = benSignedIn();

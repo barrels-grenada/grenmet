@@ -11,6 +11,17 @@ export interface AccountChangedBody {
   signed_in: { email: string; name: string };
 }
 
+/** The reason of a write refused because of the account of its page, or null. */
+export function pageAccountReason(error: unknown): string | null {
+  const { data, status } = (error ?? {}) as {
+    data?: unknown;
+    status?: unknown;
+  };
+  if (status !== PAGE_ACCOUNT_STATUS) return null;
+  const { detail } = (data ?? {}) as { detail?: unknown };
+  return typeof detail === "string" ? detail : null;
+}
+
 /**
  * The answer to a register page from before this check when it asks for the
  * checks, which it does before every save and approval. It lists these words above

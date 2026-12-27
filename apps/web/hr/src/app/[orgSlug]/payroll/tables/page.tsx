@@ -7,7 +7,7 @@ import type {
 import type { Metadata } from "next";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { PayStepUpForm } from "@/components/pay-step-up-form";
+import { PayStepUpForm, StepUpNotice } from "@/components/pay-step-up-form";
 import {
   PayrollList,
   PayrollNav,
@@ -130,6 +130,7 @@ export default async function PayTablesPage({
           each one before its figures can be issued.
         </p>
       </MyScreenHeader>
+      <StepUpNotice notice={notice} />
       {[tables, enrolments].some(
         (read) => !read.ok && read.reason === "step-up"
       ) ? (

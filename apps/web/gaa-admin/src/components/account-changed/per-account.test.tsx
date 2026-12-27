@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
   user: {} as object,
 }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => mocks.user }));
-vi.mock("@barrelsgd/api-client", () => ({ authGetStaffMe: mocks.staffMe }));
+vi.mock("@barrelsgd/api-client", () => ({
+  authGetStaffMe: mocks.staffMe,
+  configureApiClient: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.path,
   useRouter: () => ({ refresh: mocks.refresh }),
@@ -86,6 +89,17 @@ it("asks nothing of the person who loads the page", async () => {
   mocks.user = BEN;
   render((await openTab())());
   expect(notes()).toBeTruthy();
+});
+
+it("has the calls of the tab name the account that opened it, also after a refresh", async () => {
+  const page = await openTab();
+  const { accountHeaders } = await import("@/lib/api");
+  expect(accountHeaders()).toEqual({});
+  const { rerender } = render(page());
+  expect(accountHeaders()).toEqual({ "x-page-account": ANN.id });
+  mocks.user = BEN;
+  rerender(page());
+  expect(accountHeaders()).toEqual({ "x-page-account": ANN.id });
 });
 
 describe("a link inside the app, which keeps the layout", () => {

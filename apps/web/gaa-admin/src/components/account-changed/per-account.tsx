@@ -23,18 +23,26 @@ async function anotherIsSignedIn(id: string): Promise<boolean> {
 }
 
 /**
+ * Whether the tab came to `path` from another page. Outside the hook on purpose: the
+ * React Compiler moves the reading of a module variable past the line that sets it.
+ */
+function cameFromAnotherPage(path: string): boolean {
+  const before = shownPath;
+  shownPath = path;
+  return before !== null && before !== path;
+}
+
+/**
  * A link inside the app brings a new page and keeps the layout, with the person it was
  * read for. So each new page asks who is signed in, and has the layout read again when
- * that is another person. Nothing is typed on a page that just opened.
+ * that is another person. On a page that just opened, little is typed that could be lost.
  */
 function useAskAfterLink() {
   const { id } = useSessionUser();
   const path = usePathname();
   const { refresh } = useRouter();
   useEffect(() => {
-    const before = shownPath;
-    shownPath = path;
-    if (before === null || before === path) return;
+    if (!cameFromAnotherPage(path)) return;
     let left = false;
     anotherIsSignedIn(id).then(
       (changed) => {

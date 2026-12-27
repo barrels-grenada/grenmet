@@ -16,6 +16,7 @@ vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-access", () => ({ loadMyPermissionKeys: vi.fn() }));
 
+import { AccountForm } from "@/components/account-form";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { HR_DEFAULTS } from "@/lib/hr-theme-defaults";
@@ -78,6 +79,22 @@ describe("organisation layout (admin shell)", () => {
     ).toBeInTheDocument();
     // One skip link, from the shell.
     expect(screen.getAllByRole("link", { name: SKIP_LINK })).toHaveLength(1);
+  });
+
+  it("has the forms of its pages name the person it was read for", async () => {
+    const { container } = render(
+      await OrganisationLayout({
+        children: (
+          <AccountForm state={{ message: "", status: "idle" }}>
+            Form
+          </AccountForm>
+        ),
+        params: params("gaa"),
+      })
+    );
+    expect(container.querySelector('input[name="page_account"]')).toHaveValue(
+      "22222222-2222-4222-8222-222222222222"
+    );
   });
 
   it("puts the organisation slug in every link", async () => {

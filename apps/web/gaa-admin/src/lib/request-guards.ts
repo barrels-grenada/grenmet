@@ -23,7 +23,7 @@ export function isWriteMethod(method: string): boolean {
 }
 
 /** API paths whose writes put the account's name on a record. */
-const NAMED_WRITE_PATHS = ["/api/v1/eregister/"] as const;
+const NAMED_WRITE_PATHS = ["/api/v1/eregister/", "/api/v1/hr/"] as const;
 
 /** Where a register page asks for the checks, before every save and approval. */
 const [{ url: REGISTER_CHECK_PATH }] =
@@ -64,13 +64,10 @@ export function pageAccountRefusal(
     };
   }
   if (account === signedIn.id) return null;
+  const name = signedIn.full_name || signedIn.email;
   return {
     code: ACCOUNT_CHANGED,
-    detail:
-      "Not done: another account is signed in now than the one this page was opened for.",
-    signed_in: {
-      email: signedIn.email,
-      name: signedIn.full_name || signedIn.email,
-    },
+    detail: `Not done: ${name} is signed in now, and somebody else opened this page.`,
+    signed_in: { email: signedIn.email, name },
   };
 }

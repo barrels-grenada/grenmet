@@ -31,7 +31,11 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
   "/api/health",
 ]);
 
+/** A page among the route handlers under `/auth/`. */
+const NOT_DONE_PATH = "/auth/not-done";
+
 function isHandlerPath(pathname: string): boolean {
+  if (pathname === NOT_DONE_PATH) return false;
   return (
     HANDLER_PATHS.has(pathname) ||
     PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))

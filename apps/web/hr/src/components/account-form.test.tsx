@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageAccountRefusal } from "@/lib/page-account";
 
 const OTHER_RE = /Ben Example is signed in now/u;
-const FORM_RE = /<form\b[^>]*>/gu;
+const FORM_RE = /<form\b(?:=>|[^>])*>/gu;
 
 interface State {
   message: string;

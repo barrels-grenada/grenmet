@@ -38,7 +38,8 @@ function pastWeatherHint(hour: string) {
 
 const COPY_FEEDBACK_MS = 2000;
 /** Pasted or dropped text that an entry box would have cut. */
-const NOT_TAKEN = "not_taken";
+/** What was put into a box and not used: the box holds what it held before. */
+export const NOT_TAKEN = "not_taken";
 const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
 
 interface Station {
@@ -383,6 +384,17 @@ export function ERegisterWorkbook({
   };
   // The boxes of a minus that was in the record, once somebody changed it here.
   const [openSigns, setOpenSigns] = useState<readonly string[]>([]);
+  const notUsed = (field: string, message: string) => {
+    onValidationIssuesChange((current) => [
+      ...current.filter(
+        (issue) => issue.field !== field || issue.code !== NOT_TAKEN
+      ),
+      { code: NOT_TAKEN, field, message, severity: "warning" },
+    ]);
+    // A question that is open was asked before this: its yes would be about less.
+    if (approval?.status === "confirming") approval.cancel();
+    replacement?.cancel();
+  };
   const refuseCut = (
     event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
     text: string,
@@ -392,18 +404,10 @@ export function ERegisterWorkbook({
     const box = event.currentTarget;
     if (taken && fitsEntry(box, text)) return;
     event.preventDefault();
-    onValidationIssuesChange((current) => [
-      ...current.filter(
-        (issue) => issue.field !== field || issue.code !== NOT_TAKEN
-      ),
-      {
-        code: NOT_TAKEN,
-        field,
-        message:
-          "The pasted text does not fit in this box, so it was not used. Type the value.",
-        severity: "warning",
-      },
-    ]);
+    notUsed(
+      field,
+      "The pasted text does not fit in this box, so it was not used. Type the value."
+    );
   };
   const renderTable = (section: (typeof REGISTER_SECTIONS)[number]) => (
     <RegisterTable
@@ -505,6 +509,10 @@ export function ERegisterWorkbook({
                 text &&
                 !PRECIP_INDICATOR_DIGIT.test(text)
               ) {
+                notUsed(
+                  column.key,
+                  "This box takes one digit, 0 to 4, so what was typed was not used."
+                );
                 return;
               }
               if (signIsOpen) {
@@ -634,8 +642,8 @@ export function ERegisterWorkbook({
               className="text-muted-foreground text-xs"
               id={precipIndicatorHint}
             >
-              Enter one digit (0–4) in an empty group 5 (iR) to move to group 6
-              (ix).
+              Enter one digit (0–4) in an empty column 5 (iR) to move to column
+              6 (ix).
             </p>
             {REGISTER_SECTIONS.slice(1).map(renderTable)}
             <div className="flex flex-wrap items-start gap-4">

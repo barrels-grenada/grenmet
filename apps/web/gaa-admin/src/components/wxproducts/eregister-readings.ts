@@ -214,7 +214,10 @@ function hasObservation(values: Values): boolean {
 // 2026-10-23), once the row holds an observation.
 function rainfall(values: Values): string | null {
   const amount = values.precip_amount?.trim() ?? "";
-  if (values.precip_indicator === "4" && (!amount || NOT_OBSERVED.test(amount)))
+  if (
+    values.precip_indicator?.trim() === "4" &&
+    (!amount || NOT_OBSERVED.test(amount))
+  )
     return "Unavailable";
   const n = digits(values.precip_amount, 3);
   if (n === "") return hasObservation(values) ? "Nil" : "";

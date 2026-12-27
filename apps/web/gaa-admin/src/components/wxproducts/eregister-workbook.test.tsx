@@ -146,7 +146,7 @@ it("advances from an empty iR to ix after one valid digit", () => {
   expect(precipIndicator.inputMode).toBe("numeric");
   expect(weatherIndicator.inputMode).toBe("numeric");
   expect(precipIndicator).toHaveAccessibleDescription(
-    "Enter one digit (0–4) in an empty group 5 (iR) to move to group 6 (ix)."
+    "Enter one digit (0–4) in an empty column 5 (iR) to move to column 6 (ix)."
   );
 
   precipIndicator.focus();

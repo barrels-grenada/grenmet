@@ -20,7 +20,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { isOffline } from "@barrelsgd/ui/lib/not-sent";
 import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
-import type { FormEvent } from "react";
+import type { FormEvent, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
@@ -60,7 +60,7 @@ import {
   TimeMarks,
 } from "./eregister-ui";
 import type { ApprovalController, SaveStatus } from "./eregister-workbook";
-import { ERegisterWorkbook } from "./eregister-workbook";
+import { ERegisterWorkbook, NOT_TAKEN } from "./eregister-workbook";
 
 // Modernised Meteorological Observations eRegister (station 78958, MBIA).
 // The register is backed by the dedicated FastAPI eRegister database. Until a
@@ -407,9 +407,23 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // The hour was changed under readings of another one.
   const earlierHour =
     readingsHour && readingsHour !== observedAt ? readingsHour : null;
-  const [validationIssues, setValidationIssues] = useState<
+  const [validationIssues, showValidationIssues] = useState<
     SynopValidationIssue[]
   >([]);
+  // The same list for what still runs: a paste can be refused during a check.
+  const issuesRef = useRef<SynopValidationIssue[]>([]);
+  function setValidationIssues(
+    next: SetStateAction<SynopValidationIssue[]>
+  ): void {
+    issuesRef.current =
+      typeof next === "function" ? next(issuesRef.current) : next;
+    showValidationIssues(issuesRef.current);
+  }
+  /** What the register found, with what this page did not use: only an edit settles that. */
+  const withNotTaken = (found: readonly SynopValidationIssue[]) => [
+    ...issuesRef.current.filter(({ code }) => code === NOT_TAKEN),
+    ...found,
+  ];
   // The METAR of the last check, and whether it was asked for with COR.
   const [checkedMetar, setCheckedMetar] = useState<{
     correction: boolean;
@@ -615,7 +629,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       return null;
     }
     const { normalized, valid } = result.data;
-    const issues = result.data.issues ?? [];
+    const issues = withNotTaken(result.data.issues ?? []);
     if (normalized) storedRef.current.set(formKey, toBody({ ...normalized }));
     // The stored form of the values can show that the register holds them as approved
     // already. Then this is no correction after all, and the check is asked once more.
@@ -923,7 +937,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   function finishSave(result: SaveResult, replacedId?: string): SaveOutcome {
     if (result.error || !result.data) {
       if (result.response?.status === 422 && isSynopRefusal(result.error)) {
-        setValidationIssues(result.error.detail.issues);
+        setValidationIssues(withNotTaken(result.error.detail.issues));
         setValidationState("invalid");
         setSaveState("idle");
         return null;

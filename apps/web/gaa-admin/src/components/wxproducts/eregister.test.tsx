@@ -4127,3 +4127,134 @@ describe("what was typed and not saved", () => {
     expect(screen.queryByText(KEPT_HERE)).toBeNull();
   });
 });
+
+const NOT_USED = /so it was not used/u;
+const NO_VISIBILITY = /Visibility missing/u;
+const CONTINUE = /^Continue \d\d:00 UTC$/u;
+const ONE_DIGIT = /takes one digit, 0 to 4/u;
+
+describe("what was put into a box and not used", () => {
+  const AIR = "Air Temperature (TTT)";
+  const RAIN = "6-Group Indicator (iR)";
+  const box = (label: string) =>
+    screen.getByLabelText(label) as HTMLInputElement;
+  const key = (label: string, value: string) =>
+    fireEvent.change(box(label), { target: { value } });
+  /** The whole reading is selected; the pasted one does not fit. */
+  function pasteTooLong(text = "02841") {
+    box(AIR).setSelectionRange(0, box(AIR).value.length);
+    const clipboardData = { getData: () => text };
+    expect(fireEvent.paste(box(AIR), { clipboardData })).toBe(false);
+  }
+  const nothingWritten = () => {
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.correct).not.toHaveBeenCalled();
+    expect(mocks.accept).not.toHaveBeenCalled();
+  };
+
+  beforeEach(() => {
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  });
+
+  it("asks before it approves the reading that is still in the box", async () => {
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    approve();
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toMatch(ONE_NOTE);
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    nothingWritten();
+    clickButton("Approve anyway");
+    await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+    expect(mocks.create.mock.calls[0]?.[0].body.body.air_temp).toBe("284");
+  });
+
+  it("stays in the list after a check and a save, until the box is changed", async () => {
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    clickButton("Validate observation");
+    await screen.findByText(CHECKS_PASSED);
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    clickButton("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    key(RAIN, "3");
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    key(AIR, "285");
+    expect(screen.queryByText(NOT_USED)).toBeNull();
+    registerHoldsAsSaved(SAVED);
+    approve();
+    await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("stays beside the errors when the register refuses the values", async () => {
+    checked(
+      [
+        {
+          code: "required",
+          field: "visibility",
+          message: "Visibility missing",
+        },
+      ],
+      false
+    );
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    approve();
+    expect(await screen.findByText(NO_VISIBILITY)).toBeTruthy();
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    nothingWritten();
+  });
+
+  it("closes a question about notes that was asked before it", async () => {
+    checked([
+      { code: "c", field: "wind_gust", message: "A note", severity: "warning" },
+    ]);
+    await openEntryForm();
+    key(AIR, "284");
+    approve();
+    await screen.findByRole("alertdialog");
+    pasteTooLong();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    nothingWritten();
+  });
+
+  it("closes a question about replacing an entry that was asked before it", async () => {
+    await openHeldHour(ACCEPTED);
+    key(AIR, "284");
+    approve();
+    await screen.findByRole("alertdialog");
+    pasteTooLong();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    nothingWritten();
+  });
+
+  it("says so for a digit that iR does not take, typed over another one", async () => {
+    await openEntryForm();
+    key(RAIN, "3");
+    key(RAIN, "7");
+    expect(box(RAIN).value).toBe("3");
+    approve();
+    await screen.findByRole("alertdialog");
+    expect(screen.getByText(ONE_DIGIT)).toBeTruthy();
+    nothingWritten();
+  });
+
+  it("goes with the form when an empty one is started", async () => {
+    await openEntryForm();
+    key(AIR, "284");
+    pasteTooLong();
+    clickButton("Observation archive");
+    fireEvent.click(screen.getByRole("button", { name: CONTINUE }));
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    clickButton("Observation archive");
+    clickButton("Remove it and start empty");
+    expect(screen.queryByText(NOT_USED)).toBeNull();
+  });
+});

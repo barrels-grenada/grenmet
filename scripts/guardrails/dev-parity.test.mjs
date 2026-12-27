@@ -57,6 +57,7 @@ const DEPLOY_ONLY_ENV = new Set([
   "BOOKINGS_APP_URL",
   "BUS_APP_URL",
   "CAP_APP_URL",
+  "CARPARK_APP_URL",
   "CMS_APP_URL",
   "DOCS_APP_URL",
   "DOMAIN",

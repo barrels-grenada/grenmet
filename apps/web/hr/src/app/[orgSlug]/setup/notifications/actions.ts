@@ -8,7 +8,7 @@ import {
 } from "@/lib/hr-setup-notifications";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import { parseNotificationForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -37,7 +37,13 @@ export async function saveNotificationAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const session = await requireSession(`/${orgSlug}/setup/notifications`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/notifications`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return error(NO_ACCESS);

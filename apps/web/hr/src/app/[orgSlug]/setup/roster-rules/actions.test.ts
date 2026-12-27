@@ -8,9 +8,18 @@ import {
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { clearDepartmentRulesAction, saveRuleSetAction } from "./actions";
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -53,6 +62,7 @@ const VALUES: Record<string, string> = {
 
 function form(values: Record<string, string> = VALUES) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   for (const [key, value] of Object.entries(values)) {
     data.set(key, value);
   }
@@ -215,5 +225,22 @@ describe("clearDepartmentRulesAction", () => {
     expect(
       await clearDepartmentRulesAction("gaa", "ops", IDLE, form())
     ).toEqual({ status: "error", message: "No" });
+  });
+});
+
+describe("the way back from a refused post", () => {
+  const DEPARTMENT = "0b0f3c52-6c1a-4c43-9a55-1d1f5a3c9f10";
+
+  it.each([
+    [DEPARTMENT, `/gaa/setup/roster-rules/${DEPARTMENT}`],
+    ["gaa-operations", "/gaa/setup/roster-rules/gaa-operations"],
+    ["../../staff", "/gaa/setup/roster-rules"],
+    ["", "/gaa/setup/roster-rules"],
+  ])("from %j leads to %s", async (id, back) => {
+    const data = form();
+    data.set("page_account", "somebody-else");
+    await expect(saveRuleSetAction("gaa", id, IDLE, data)).rejects.toThrow(
+      `redirect /auth/not-done?${new URLSearchParams({ back })}`
+    );
   });
 });

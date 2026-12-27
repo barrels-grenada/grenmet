@@ -15,15 +15,18 @@ vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/account-rewards", () => ({ createCheckIn, startRedemption }));
 vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("@/lib/session", () => ({
-  getSession: vi.fn().mockResolvedValue({ accessToken: "access" }),
+  getSession: vi
+    .fn()
+    .mockResolvedValue({ accessToken: "access", userId: "ann" }),
 }));
 
-import { checkIn } from "./actions";
+import { checkIn, redeemCard } from "./actions";
 
 const TOKEN = "v1.venue.123.abcdef0123456789";
 
-function form(token: string) {
+function form(token: string, account = "ann") {
   const data = new FormData();
+  data.set("account", account);
   data.set("token", token);
   return data;
 }
@@ -39,6 +42,21 @@ async function destination(token = TOKEN): Promise<string> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe.each(["ben", ""])("on a page of another account (%j)", (account) => {
+  it.each([
+    ["redeems no card", redeemCard],
+    ["checks nobody in", checkIn],
+  ])("%s", async (_, action) => {
+    const data = form(TOKEN, account);
+    data.set("program_id", "11111111-1111-4111-8111-111111111111");
+    await expect(action(data)).rejects.toThrow(
+      "REDIRECT:/rewards?notice=other-account"
+    );
+    expect(startRedemption).not.toHaveBeenCalled();
+    expect(createCheckIn).not.toHaveBeenCalled();
+  });
 });
 
 describe("checkIn", () => {

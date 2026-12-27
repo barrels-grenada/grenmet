@@ -4,6 +4,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { addTrainingRecordAction } from "@/app/[orgSlug]/training/actions";
+import { AccountForm } from "@/components/account-form";
 import type { AddTrainingState } from "@/lib/add-training-state";
 import { ADD_TRAINING_IDLE } from "@/lib/add-training-state";
 
@@ -28,10 +29,11 @@ export function AddTrainingRecord({
   );
 
   return (
-    <form
+    <AccountForm
       action={action}
       aria-label="Add training record"
       className="grid max-w-md gap-3"
+      state={state}
     >
       <label htmlFor={`${id}-course`}>
         Course
@@ -87,6 +89,6 @@ export function AddTrainingRecord({
           {state.message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

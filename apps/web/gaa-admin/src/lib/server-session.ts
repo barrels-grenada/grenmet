@@ -8,7 +8,6 @@ import {
   authApiFetch as _authApiFetch,
   clearSessionCookieOnResponse as _clearSessionCookieOnResponse,
   exchangeSessionForAccessToken as _exchangeSessionForAccessToken,
-  logoutAllSessions as _logoutAllSessions,
   logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
   requestApiClient,
@@ -82,8 +81,4 @@ export const exchangeSessionForAccessToken = cache(
 
 export function logoutSession(sessionToken: string): Promise<void> {
   return _logoutSession(getAuthConfig(), sessionToken);
-}
-
-export function logoutAllSessions(sessionToken: string): Promise<void> {
-  return _logoutAllSessions(getAuthConfig(), sessionToken);
 }

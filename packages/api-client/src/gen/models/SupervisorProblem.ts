@@ -30,6 +30,7 @@ export type SupervisorProblem = {
   scannedAt?: string | null;
   photos: ProofPhoto[];
   resolutionNote: string | null;
+  handledByMe?: boolean | null;
   buildingId: number;
   source: SupervisorProblemPropertiesSourceEnum;
   reporterStaffId: string | null;

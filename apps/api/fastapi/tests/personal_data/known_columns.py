@@ -67,6 +67,7 @@ KNOWN_COLUMNS: tuple[str, ...] = (
     "cap.settings.sender_name",
     "cap.snapshot.content_hash",
     "cap.webhook.name",
+    "carpark.car_park.name",
     "cases.action.description",
     "cases.action.progress_note",
     "cases.action.title",

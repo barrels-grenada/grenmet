@@ -13,8 +13,8 @@ import {
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { isUuid } from "@/lib/page-query";
+import { requirePageSession } from "@/lib/page-session";
 import type { PublishState } from "@/lib/read-sign-state";
-import { requireSession } from "@/lib/session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot do this in this organisation.";
@@ -22,12 +22,33 @@ const MAYBE_SENT =
   "We could not tell whether the document was put out. Look for it under All documents to sign before you try again, so that nobody is asked twice.";
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
-async function openOrganisation(orgSlug: string) {
-  const session = await requireSession(`/${orgSlug}/read-and-sign`);
+type Opened =
+  | { ok: false; refusal: string }
+  | {
+      accessToken: string;
+      ok: true;
+      organisation: { id: string; slug: string };
+    };
+
+async function openOrganisation(
+  orgSlug: string,
+  data: FormData
+): Promise<Opened> {
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/read-and-sign`,
+    data
+  );
+  if (refusal) {
+    return { ok: false, refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   return access.state === "granted"
-    ? { accessToken: session.accessToken, organisation: access.organisation }
-    : null;
+    ? {
+        accessToken: session.accessToken,
+        ok: true,
+        organisation: access.organisation,
+      }
+    : { ok: false, refusal: NO_ACCESS };
 }
 
 const DOCUMENT_GONE = "We could not find this document in this organisation.";
@@ -39,7 +60,7 @@ const NOT_CHECKED = "We could not check this document just now. Try again.";
  * organisation of the same person would otherwise be changed there.
  */
 async function problemWithDocument(
-  open: NonNullable<Awaited<ReturnType<typeof openOrganisation>>>,
+  open: { accessToken: string; organisation: { id: string } },
   documentId: string
 ): Promise<string | null> {
   const load = await loadReadSignDocument(open.accessToken, documentId);
@@ -101,8 +122,11 @@ export async function publishReadSignAction(
     status: "error",
     values,
   });
-  const open = await openOrganisation(orgSlug);
-  if (!open || (documentId !== null && !isUuid(documentId))) {
+  const open = await openOrganisation(orgSlug, data);
+  if (!open.ok) {
+    return refuse(open.refusal);
+  }
+  if (documentId !== null && !isUuid(documentId)) {
     return refuse(NO_ACCESS);
   }
   const file = data.get("file");
@@ -154,8 +178,11 @@ export async function remindReadSignAction(
 ): Promise<SetupFormState> {
   const orgSlug = formText(data, "org_slug");
   const documentId = formText(data, "document_id");
-  const open = await openOrganisation(orgSlug);
-  if (!(open && isUuid(documentId))) {
+  const open = await openOrganisation(orgSlug, data);
+  if (!open.ok) {
+    return { status: "error", message: open.refusal };
+  }
+  if (!isUuid(documentId)) {
     return { status: "error", message: NO_ACCESS };
   }
   const foreign = await problemWithDocument(open, documentId);
@@ -175,7 +202,7 @@ export async function remindReadSignAction(
       status: "done",
       message:
         waiting === 0
-          ? "Everybody has confirmed it."
+          ? "Everybody you can remind has confirmed it."
           : "No reminder was sent. A person gets one at most every 20 hours, and none when HR has switched this message off.",
     };
   }
@@ -191,8 +218,11 @@ export async function withdrawReadSignAction(
 ): Promise<SetupFormState> {
   const orgSlug = formText(data, "org_slug");
   const documentId = formText(data, "document_id");
-  const open = await openOrganisation(orgSlug);
-  if (!(open && isUuid(documentId))) {
+  const open = await openOrganisation(orgSlug, data);
+  if (!open.ok) {
+    return { status: "error", message: open.refusal };
+  }
+  if (!isUuid(documentId)) {
     return { status: "error", message: NO_ACCESS };
   }
   if (data.get("sure") !== "on") {

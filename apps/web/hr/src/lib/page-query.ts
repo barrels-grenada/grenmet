@@ -1,10 +1,16 @@
 import type { Route } from "next";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const SEGMENT = /^[\w-]+$/u;
 const MAX_PAGE = 10_000;
 
 export function isUuid(value: string): boolean {
   return UUID.test(value);
+}
+
+/** Whether an id can stand in an address as one part of it; many ids are words. */
+export function isPathSegment(value: string): boolean {
+  return SEGMENT.test(value);
 }
 
 /** One value of the address: a repeated one (`?a=1&a=2`) arrives as a list. */

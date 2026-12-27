@@ -52,6 +52,8 @@ Lists of people, roles and permissions use `src/lib/read-pages.ts` (page 1, then
 
 The staff table and Add staff share the role query in `users/use-all-pages.ts`. An effective assignment without a loaded role name shows as “Unknown role” with the start of its id in the table and with the whole id in Manage, so that two of them can be told apart before one is revoked. Manage and Add staff warn when the role list is incomplete. Add staff sends only checked roles still visible, including after code verification; when the list is incomplete and a checked role is missing in it, nobody is added and the form says why. Role changes in Manage, including those caused by employment changes, refresh both the person's assignments and the table through the shared query key.
 
+Job roles (ADR-0055) show only inside `JobRolesSwitch` (`components/hr/setup/job-roles-switch.tsx`): the page reads the `job-roles` release switch and the reader is a superuser. With it on, Add staff ticks the ordinary roles of the chosen job; another job drops every tick, and saving waits until the new list is read. HR Setup previews the roles of a job that is chosen but not saved, and confirms them for the saved one (`job-roles-person.tsx`).
+
 ## Route groups
 
 ```text

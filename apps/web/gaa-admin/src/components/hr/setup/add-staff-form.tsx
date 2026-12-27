@@ -21,12 +21,22 @@ import {
 import { useAllRoles } from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { reportError } from "@/lib/report-error";
+import {
+  JobRoleCheckbox,
+  JobRoleGroup,
+  MembershipRoleList,
+} from "./job-role-lines";
+import { useJobRolesOn } from "./job-roles-switch";
 import { addStaff } from "./setup-api";
+import { useJobRolesPlan } from "./use-job-roles-plan";
 
 /** The ordinary staff role is always given by approval, so it is not a choice. */
 const STAFF_ROLE = "staff";
 const ROLE_NOT_LOADED =
   "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more.";
+
+const VERIFY_FIRST =
+  "To add them now, untick the roles. When they have signed in once, open them in HR Setup and confirm the roles of their job.";
 
 interface AddStaffFormProps {
   /** The name of the list where the reader can look for the person, as the screen calls it. */
@@ -107,7 +117,33 @@ export function AddStaffForm({
       : (rolesQuery.data?.gap ?? null);
   const active = grades.filter((grade) => grade.is_active);
   const [gradeId, setGradeId] = useState(defaultGradeId);
-  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const jobRoles = useJobRolesOn();
+  const plan = useJobRolesPlan(gradeId, { enabled: jobRoles });
+  const suggested = jobRoles ? (plan.data?.add ?? []) : [];
+  // What the person at the screen decided; every other box follows the job.
+  const [decided, setDecided] = useState<ReadonlyMap<string, boolean>>(
+    () => new Map()
+  );
+  const usual = suggested.filter((role) => !role.ask_first);
+  const separate = suggested.filter((role) => role.ask_first);
+  const roleIds = [
+    ...usual
+      .map((role) => role.role_id)
+      .filter((id) => decided.get(id) ?? true),
+    ...[...decided]
+      .filter(([id, on]) => on && !usual.some((role) => role.role_id === id))
+      .map(([id]) => id),
+  ];
+  const decide = (id: string, on: boolean) =>
+    setDecided((current) => {
+      const next = new Map(current);
+      next.delete(id);
+      return next.set(id, on);
+    });
+  const others = roles.filter(
+    (role) => !suggested.some((line) => line.role_id === role.id)
+  );
+  const suggestionsWait = jobRoles && Boolean(gradeId) && plan.isPending;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -151,7 +187,12 @@ export function AddStaffForm({
         const why = whyNotSaved(error);
         const text =
           why ?? notKnownMessage("this was saved", `the person in ${checkIn}`);
-        fail(text, body.email);
+        fail(
+          jobRoles && text.includes("email_verification_required")
+            ? `${text} ${VERIFY_FIRST}`
+            : text,
+          body.email
+        );
         if (isConflict(error)) onStale?.(`${body.email}: ${text}`);
         if (why === null) {
           reportError(error, "add-staff");
@@ -215,7 +256,11 @@ export function AddStaffForm({
             <select
               className="border-border bg-background block w-full rounded border p-2"
               id={`${fieldId}-grade`}
-              onChange={(event) => setGradeId(event.target.value)}
+              onChange={(event) => {
+                setGradeId(event.target.value);
+                // Another job is another proposal: nothing of the last one stays ticked.
+                if (jobRoles) setDecided(new Map());
+              }}
               required
               value={gradeId}
             >
@@ -227,27 +272,55 @@ export function AddStaffForm({
               ))}
             </select>
           </label>
-          {roles.length > 0 && (
+          {suggestionsWait && (
+            <p role="status">Loading the roles of this job…</p>
+          )}
+          {jobRoles && plan.isError && (
+            <p role="alert">
+              The roles of this job could not be loaded. You can still choose
+              roles yourself.
+            </p>
+          )}
+          <JobRoleGroup roles={usual} title="Suggested for this job">
+            {(role) => (
+              <JobRoleCheckbox
+                checked={roleIds.includes(role.role_id)}
+                onChange={(on) => decide(role.role_id, on)}
+                role={role}
+              />
+            )}
+          </JobRoleGroup>
+          <JobRoleGroup
+            hint="Never ticked for you. Tick one only when this person needs it."
+            roles={separate}
+            title="Decide separately"
+          >
+            {(role) => (
+              <JobRoleCheckbox
+                checked={roleIds.includes(role.role_id)}
+                onChange={(on) => decide(role.role_id, on)}
+                role={role}
+              />
+            )}
+          </JobRoleGroup>
+          <MembershipRoleList
+            roles={jobRoles ? (plan.data?.membership_roles ?? []) : []}
+          />
+          {others.length > 0 && (
             <fieldset className="grid gap-1">
               <legend className="text-sm font-medium">
-                Roles (the staff role is included; other roles apply in the
-                chosen department, or across the organisation where a department
-                cannot limit them)
+                {suggested.length > 0 ? "Other roles" : "Roles"} (the staff role
+                is included; other roles apply in the chosen department, or
+                across the organisation where a department cannot limit them)
               </legend>
-              {roles.map((role) => (
+              {others.map((role) => (
                 <label
                   className="flex items-center gap-2 text-sm"
                   key={role.id}
                 >
                   <input
                     checked={roleIds.includes(role.id)}
-                    onChange={(event) =>
-                      setRoleIds((current) =>
-                        event.target.checked
-                          ? [...current, role.id]
-                          : current.filter((id) => id !== role.id)
-                      )
-                    }
+                    onChange={(event) => decide(role.id, event.target.checked)}
                     type="checkbox"
                   />
                   {role.name}
@@ -270,7 +343,10 @@ export function AddStaffForm({
             </p>
           )}
           <div>
-            <Button disabled={busy || !grade || Boolean(waits)} type="submit">
+            <Button
+              disabled={busy || !grade || Boolean(waits) || suggestionsWait}
+              type="submit"
+            >
               {busy ? "Saving…" : submitLabel}
             </Button>
           </div>

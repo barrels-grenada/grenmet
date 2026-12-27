@@ -32,6 +32,8 @@ import { reportError } from "@/lib/report-error";
 import { AddStaffForm, isConflict } from "./add-staff-form";
 import { CatalogueSetup } from "./catalogue-setup";
 import { CreateGrade } from "./create-grade";
+import { JobRolesPerson } from "./job-roles-person";
+import { useJobRolesOn } from "./job-roles-switch";
 import {
   offboardStaff,
   readGrades,
@@ -93,10 +95,13 @@ function StaffEditor({
   // A grade chosen here decides who can be the supervisor, until another grade is stored.
   const [chosen, setChosen] = useState<{
     department: string;
+    grade: string;
     over: string;
   } | null>(null);
   const selectedDepartment =
     chosen?.over === now.grade ? chosen.department : now.department;
+  const selectedGrade = chosen?.over === now.grade ? chosen.grade : now.grade;
+  const jobRoles = useJobRolesOn();
   const queryClient = useQueryClient();
   // The activation panel has a status of its own, so the person's status is read again too.
   const readPerson = () => {
@@ -245,6 +250,7 @@ function StaffEditor({
                 department:
                   grades.find((grade) => grade.id === event.target.value)
                     ?.department_id ?? "",
+                grade: event.target.value,
                 over: now.grade,
               })
             }
@@ -404,6 +410,15 @@ function StaffEditor({
         <p className="mt-3" role="status">
           {message}
         </p>
+      )}
+      {jobRoles && !staff.registration_pending && (
+        <JobRolesPerson
+          gradeId={selectedGrade}
+          name={staff.name}
+          open={expanded}
+          saved={selectedGrade === now.grade}
+          userId={staff.user_id}
+        />
       )}
       <BalanceEditor userId={staff.user_id} />
       {confirmOffboard && (

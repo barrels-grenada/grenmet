@@ -1,0 +1,456 @@
+{
+  "gms": {
+    "MANAGER": {
+      "includes": [
+        "SENIOR_TECH"
+      ],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        },
+        {
+          "role": "gms-lead",
+          "ask_first": true
+        },
+        {
+          "role": "cap-duty-supervisor",
+          "ask_first": true
+        },
+        {
+          "role": "cap-admin",
+          "ask_first": true
+        },
+        {
+          "membership_role": "aviationmet-checker"
+        }
+      ]
+    },
+    "ASSISTANT_MANAGER": {
+      "includes": [
+        "SENIOR_TECH"
+      ],
+      "lines": [
+        {
+          "role": "department-assistant-manager",
+          "ask_first": true
+        },
+        {
+          "role": "gms-lead",
+          "ask_first": true
+        },
+        {
+          "role": "cap-duty-supervisor",
+          "ask_first": true
+        },
+        {
+          "role": "cap-admin",
+          "ask_first": true
+        },
+        {
+          "membership_role": "aviationmet-checker"
+        }
+      ]
+    },
+    "SENIOR_TECH": {
+      "includes": [
+        "MID_TECH"
+      ],
+      "lines": [
+        {
+          "role": "gms-forecast-author"
+        },
+        {
+          "role": "cap-author"
+        },
+        {
+          "role": "cap-approver",
+          "ask_first": true
+        },
+        {
+          "role": "cap-publisher",
+          "ask_first": true
+        },
+        {
+          "role": "eregister-qc",
+          "ask_first": true
+        },
+        {
+          "membership_role": "aviationmet-forecaster"
+        }
+      ]
+    },
+    "MID_TECH": {
+      "includes": [
+        "ENTRY_TECH"
+      ],
+      "lines": []
+    },
+    "ENTRY_TECH": {
+      "includes": [
+        "CADET"
+      ],
+      "lines": [
+        {
+          "role": "eregister-observer"
+        }
+      ]
+    },
+    "CADET": {
+      "includes": [],
+      "lines": []
+    }
+  },
+  "ats": {
+    "MANAGER": {
+      "includes": [
+        "ATC_CO3",
+        "AIS_SUPERVISOR"
+      ],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        }
+      ]
+    },
+    "ASSISTANT_MANAGER": {
+      "includes": [
+        "ATC_CO3",
+        "AIS_SUPERVISOR"
+      ],
+      "lines": [
+        {
+          "role": "department-assistant-manager",
+          "ask_first": true
+        }
+      ]
+    },
+    "ATC_CO3": {
+      "includes": [
+        "ATC_CO2"
+      ],
+      "lines": []
+    },
+    "ATC_CO2": {
+      "includes": [
+        "ATC_CO1"
+      ],
+      "lines": []
+    },
+    "ATC_CO1": {
+      "includes": [
+        "ATC_CADET"
+      ],
+      "lines": []
+    },
+    "ATC_CADET": {
+      "includes": [],
+      "lines": []
+    },
+    "AIS_SUPERVISOR": {
+      "includes": [
+        "AIS_OFFICER"
+      ],
+      "lines": []
+    },
+    "AIS_OFFICER": {
+      "includes": [
+        "AIS_CADET"
+      ],
+      "lines": []
+    },
+    "AIS_CADET": {
+      "includes": [],
+      "lines": []
+    }
+  },
+  "sec": {
+    "MANAGER": {
+      "includes": [
+        "SENIOR_SUPERVISOR",
+        "PASS_CONTROL_OFFICER"
+      ],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        },
+        {
+          "membership_role": "passes-security-manager"
+        },
+        {
+          "membership_role": "opslog-report-reader"
+        },
+        {
+          "membership_role": "opspicture-reader"
+        }
+      ]
+    },
+    "ASSISTANT_MANAGER": {
+      "includes": [
+        "SENIOR_SUPERVISOR",
+        "PASS_CONTROL_OFFICER"
+      ],
+      "lines": [
+        {
+          "role": "department-assistant-manager",
+          "ask_first": true
+        },
+        {
+          "membership_role": "passes-security-manager"
+        },
+        {
+          "membership_role": "opslog-report-reader"
+        },
+        {
+          "membership_role": "opspicture-reader"
+        }
+      ]
+    },
+    "SENIOR_SUPERVISOR": {
+      "includes": [
+        "SUPERVISOR"
+      ],
+      "lines": []
+    },
+    "SUPERVISOR": {
+      "includes": [
+        "ASSISTANT_SUPERVISOR"
+      ],
+      "lines": [
+        {
+          "membership_role": "incidents-manager"
+        }
+      ]
+    },
+    "ASSISTANT_SUPERVISOR": {
+      "includes": [
+        "OFFICER"
+      ],
+      "lines": [
+        {
+          "membership_role": "opslog-writer"
+        }
+      ]
+    },
+    "PASS_CONTROL_OFFICER": {
+      "includes": [
+        "OFFICER"
+      ],
+      "lines": [
+        {
+          "membership_role": "passes-security-desk"
+        }
+      ]
+    },
+    "OFFICER": {
+      "includes": [
+        "CADET"
+      ],
+      "lines": [
+        {
+          "membership_role": "incidents-responder"
+        }
+      ]
+    },
+    "CADET": {
+      "includes": [],
+      "lines": []
+    }
+  },
+  "maint": {
+    "MANAGER": {
+      "includes": [
+        "PLUMBING_SUPERVISOR",
+        "TRADES_SUPERVISOR",
+        "MECHANIC_SUPERVISOR",
+        "AC_REFRIGERATION_SUPERVISOR",
+        "ELECTRICAL_SUPERVISOR",
+        "FIELDS_GROUNDS_SUPERVISOR",
+        "MAINTENANCE_PLANNER"
+      ],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        }
+      ]
+    },
+    "ASSISTANT_MANAGER": {
+      "includes": [
+        "PLUMBING_SUPERVISOR",
+        "TRADES_SUPERVISOR",
+        "MECHANIC_SUPERVISOR",
+        "AC_REFRIGERATION_SUPERVISOR",
+        "ELECTRICAL_SUPERVISOR",
+        "FIELDS_GROUNDS_SUPERVISOR",
+        "MAINTENANCE_PLANNER"
+      ],
+      "lines": [
+        {
+          "role": "department-assistant-manager",
+          "ask_first": true
+        }
+      ]
+    },
+    "PLUMBING_SUPERVISOR": {
+      "includes": [
+        "PLUMBER"
+      ],
+      "lines": []
+    },
+    "PLUMBER": {
+      "includes": [
+        "PLUMBING_ASSISTANT"
+      ],
+      "lines": []
+    },
+    "TRADES_SUPERVISOR": {
+      "includes": [
+        "ASST_SUPERVISOR_BUILDINGS"
+      ],
+      "lines": []
+    },
+    "ASST_SUPERVISOR_BUILDINGS": {
+      "includes": [
+        "TRADESMAN"
+      ],
+      "lines": []
+    },
+    "TRADESMAN": {
+      "includes": [
+        "TRADES_HELPER"
+      ],
+      "lines": []
+    },
+    "MECHANIC_SUPERVISOR": {
+      "includes": [
+        "MECHANIC",
+        "WELDER"
+      ],
+      "lines": []
+    },
+    "AC_REFRIGERATION_SUPERVISOR": {
+      "includes": [
+        "AIR_CONDITIONING_TECHNICIAN"
+      ],
+      "lines": []
+    },
+    "ELECTRICAL_SUPERVISOR": {
+      "includes": [
+        "ELECTRICIAN"
+      ],
+      "lines": []
+    },
+    "ELECTRICIAN": {
+      "includes": [
+        "ELECTRICAL_ASSISTANT"
+      ],
+      "lines": []
+    },
+    "FIELDS_GROUNDS_SUPERVISOR": {
+      "includes": [
+        "ASST_FIELDS_GROUNDS_SUPERVISOR"
+      ],
+      "lines": []
+    },
+    "ASST_FIELDS_GROUNDS_SUPERVISOR": {
+      "includes": [
+        "FIELDS_GROUNDS_OFFICER"
+      ],
+      "lines": []
+    }
+  },
+  "cfr": {
+    "OFFICER_IN_CHARGE": {
+      "includes": [
+        "CFR_OFFICER"
+      ],
+      "lines": []
+    }
+  },
+  "laur": {
+    "SECURITY_SUPERVISOR": {
+      "includes": [
+        "SECURITY_OFFICER"
+      ],
+      "lines": []
+    }
+  },
+  "fin": {
+    "SENIOR_ACCOUNTS_OFFICER": {
+      "includes": [
+        "ACCOUNTS_OFFICER"
+      ],
+      "lines": []
+    },
+    "STORES_SUPERVISOR": {
+      "includes": [
+        "ASST_STORES_SUPERVISOR"
+      ],
+      "lines": []
+    },
+    "ASST_STORES_SUPERVISOR": {
+      "includes": [
+        "STORES_ASSISTANT"
+      ],
+      "lines": []
+    },
+    "MANAGER": {
+      "includes": [],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        }
+      ]
+    }
+  },
+  "bdc": {
+    "MANAGER": {
+      "includes": [
+        "PROPERTIES_CONCESSIONS_MANAGER",
+        "BUSINESS_DEVELOPMENT_OFFICER"
+      ],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        }
+      ]
+    },
+    "PROPERTIES_CONCESSIONS_MANAGER": {
+      "includes": [
+        "PROPERTIES_CONCESSIONS_OFFICER"
+      ],
+      "lines": []
+    }
+  },
+  "qac": {
+    "MANAGER": {
+      "includes": [
+        "OFFICER"
+      ],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        }
+      ]
+    }
+  },
+  "oshe": {
+    "MANAGER": {
+      "includes": [
+        "OFFICER"
+      ],
+      "lines": [
+        {
+          "role": "department-manager",
+          "ask_first": true
+        }
+      ]
+    }
+  }
+}

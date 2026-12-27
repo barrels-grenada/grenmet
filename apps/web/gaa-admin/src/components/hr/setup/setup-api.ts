@@ -2,16 +2,23 @@ import {
   balanceInputSchema,
   gradeInputSchema,
   hrAddStaffMember,
+  hrConfirmJobRoles,
+  hrGetJobRoles,
+  hrGetJobRolesPlan,
   hrGetSetupGrades,
   hrGetSetupPolicies,
   hrGetStaffSetup,
   hrImportCatalogue,
   hrOffboardStaff,
   hrPreviewCatalogue,
+  hrSaveJobRoles,
   hrUpdateSetupGrade,
   hrUpdateSetupPolicy,
   hrUpdateStaffBalance,
   hrUpdateStaffSetup,
+  hrUseJobRolesStarter,
+  jobRolesConfirmSchema,
+  jobRolesInputSchema,
   policyInputSchema,
   staffAddInputSchema,
   staffInputSchema,
@@ -64,3 +71,24 @@ export const importCatalogue = (departmentId: string) =>
 
 export const addStaff = (body: unknown) =>
   hrAddStaffMember({ body: staffAddInputSchema.parse(body) }).unwrap();
+
+/** Every read of the roles that a job suggests (ADR-0055). */
+export const JOB_ROLES_KEY = ["job-roles"] as const;
+export const readJobRoles = (organisationId: string) =>
+  hrGetJobRoles({ query: { organisation_id: organisationId } }).unwrap();
+export const readJobRolesPlan = (gradeId: string, userId?: string) =>
+  hrGetJobRolesPlan({
+    query: { grade_id: gradeId, user_id: userId },
+  }).unwrap();
+export const saveJobRoles = (gradeId: string, body: unknown) =>
+  hrSaveJobRoles({
+    path: { grade_id: gradeId },
+    body: jobRolesInputSchema.parse(body),
+  }).unwrap();
+export const startJobRoles = (departmentId: string) =>
+  hrUseJobRolesStarter({ body: { department_id: departmentId } }).unwrap();
+export const confirmJobRoles = (userId: string, body: unknown) =>
+  hrConfirmJobRoles({
+    path: { user_id: userId },
+    body: jobRolesConfirmSchema.parse(body),
+  }).unwrap();

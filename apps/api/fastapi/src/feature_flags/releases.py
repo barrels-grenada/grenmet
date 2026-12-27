@@ -46,8 +46,12 @@ EREGISTER_KEEPS_TYPED = ReleaseSwitch(
     screen_only=True,
 )
 
+#: A job suggests roles and a superuser confirms them (ADR-0055). Off on staging too,
+#: until the owner has checked the list of roles for each job.
+JOB_ROLES = ReleaseSwitch(key="job-roles", issue=2914, remove_by=date(2027, 3, 26))
+
 #: Every switch of this file, one a line. Remove its constant with its line.
-RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (EREGISTER_KEEPS_TYPED,)
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (EREGISTER_KEEPS_TYPED, JOB_ROLES)
 
 
 def find(key: str) -> ReleaseSwitch | None:

@@ -16,6 +16,8 @@ import { reportError } from "@/lib/report-error";
 import { BalanceImport } from "./balance-import";
 import { DepartmentsManager } from "./departments-manager";
 import { HolidaysManager } from "./holidays-manager";
+import { JobRolesSetup } from "./job-roles-setup";
+import { useJobRolesOn } from "./job-roles-switch";
 import { NotificationSettings } from "./notification-settings";
 import { OrganisationIdentity } from "./organisation-identity";
 import { RosterRulesManager } from "./roster-rules-manager";
@@ -24,6 +26,7 @@ import { StaffSetupManager } from "./staff-setup";
 
 export function HrSetupTabs() {
   const actor = useSessionUser();
+  const jobRoles = useJobRolesOn();
   const accessQuery = useAuthGetEffectiveAccess({
     query: { enabled: !actor.is_superuser },
   });
@@ -76,6 +79,7 @@ export function HrSetupTabs() {
             {actor.is_superuser && (
               <TabsTrigger value="staff">Staff baseline</TabsTrigger>
             )}
+            {jobRoles && <TabsTrigger value="job-roles">Job roles</TabsTrigger>}
             <TabsTrigger value="shifts">Shift types</TabsTrigger>
             <TabsTrigger value="holidays">Holidays</TabsTrigger>
             <TabsTrigger value="departments">Departments</TabsTrigger>
@@ -90,6 +94,11 @@ export function HrSetupTabs() {
               <div className="mt-8 border-t pt-6">
                 <BalanceImport organisationId={organisationId ?? ""} />
               </div>
+            </TabsContent>
+          )}
+          {jobRoles && (
+            <TabsContent className="w-full min-w-0" value="job-roles">
+              <JobRolesSetup organisationId={organisationId ?? ""} />
             </TabsContent>
           )}
           <TabsContent className="w-full min-w-0" value="shifts">

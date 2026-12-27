@@ -95530,6 +95530,483 @@
         ]
       }
     },
+    "/api/v1/hr/setup/job-roles": {
+      "get": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "List the roles each job suggests",
+        "description": "Every active job (a department's grade) of an organisation with the roles it suggests, and the roles a job may name. Superuser only.",
+        "operationId": "hrGetJobRoles",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRolesList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or job roles are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/setup/job-roles/plan": {
+      "get": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "Show what a job would add and take away",
+        "description": "What a job suggests for a new person, or for `user_id` as they are now: roles to add, roles from an earlier job to take away, and roles that stay. The job may be one the person does not have yet. Changes nothing. Superuser only.",
+        "operationId": "hrGetJobRolesPlan",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "grade_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Grade Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRolesPlan"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or job roles are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/setup/job-roles/{grade_id}": {
+      "put": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "Choose the roles a job suggests",
+        "description": "Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up; audited.",
+        "operationId": "hrSaveJobRoles",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "grade_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Grade Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRolesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, your own access, or `step_up_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or job roles are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/setup/job-roles/starter": {
+      "post": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "Use the ready-made list of a department",
+        "description": "Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up; audited.",
+        "operationId": "hrUseJobRolesStarter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRolesStarter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, your own access, or `step_up_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or job roles are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hr/setup/staff/{user_id}/job-roles": {
+      "post": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "Confirm the roles of a person's job",
+        "description": "Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up; audited.",
+        "operationId": "hrConfirmJobRoles",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRolesConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRolesConfirmed"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, your own access, or `step_up_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or job roles are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ticketing/admin/events": {
       "post": {
         "tags": [
@@ -178424,6 +178901,87 @@
         "title": "HazardUpdate",
         "description": "Only the fields sent change. A retired hazard is locked until it is reopened."
       },
+      "HeldRole": {
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Role Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "reach": {
+            "$ref": "#/components/schemas/RoleReach",
+            "description": "Where the role works when it is given with a job. `organisation` means that it cannot be limited to a department. No role can be limited to one airport or other place yet."
+          },
+          "high_risk": {
+            "type": "boolean",
+            "title": "High Risk",
+            "description": "Holds a permission that the catalogue marks elevated or privileged."
+          },
+          "high_risk_permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "High Risk Permissions",
+            "description": "What those permissions allow, in words."
+          },
+          "ask_first": {
+            "type": "boolean",
+            "title": "Ask First",
+            "description": "Show apart and never tick in advance. Always true for a high-risk role."
+          },
+          "from_job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Job",
+            "description": "The job this role comes from when the list includes another job's."
+          },
+          "covered_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Covered By",
+            "description": "Roles of the same list that already allow all of this. With one of them this role adds nothing."
+          },
+          "assignment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assignment Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_id",
+          "name",
+          "reach",
+          "high_risk",
+          "ask_first",
+          "assignment_id"
+        ],
+        "title": "HeldRole"
+      },
       "HrDashboardPublic": {
         "properties": {
           "date": {
@@ -184694,6 +185252,453 @@
         ],
         "title": "JobFreshness",
         "description": "A scheduled worker job's last success, against the window its schedule allows.\n\nShares ``FeedStatus`` with the feeds above: the five states mean the same thing\nfor a job, and renaming that enum would break the generated client."
+      },
+      "JobMembershipRole": {
+        "properties": {
+          "role_key": {
+            "type": "string",
+            "title": "Role Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "owner_only": {
+            "type": "boolean",
+            "title": "Owner Only",
+            "description": "Only an owner of the organisation with two-step sign-in may give it."
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held",
+            "default": false
+          },
+          "from_job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Job"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_key",
+          "label",
+          "description",
+          "owner_only"
+        ],
+        "title": "JobMembershipRole",
+        "description": "A role of the organisation's member list that a job names. It is given on the\norganisation's own member screen, not here."
+      },
+      "JobRole": {
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Role Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "reach": {
+            "$ref": "#/components/schemas/RoleReach",
+            "description": "Where the role works when it is given with a job. `organisation` means that it cannot be limited to a department. No role can be limited to one airport or other place yet."
+          },
+          "high_risk": {
+            "type": "boolean",
+            "title": "High Risk",
+            "description": "Holds a permission that the catalogue marks elevated or privileged."
+          },
+          "high_risk_permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "High Risk Permissions",
+            "description": "What those permissions allow, in words."
+          },
+          "ask_first": {
+            "type": "boolean",
+            "title": "Ask First",
+            "description": "Show apart and never tick in advance. Always true for a high-risk role."
+          },
+          "from_job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Job",
+            "description": "The job this role comes from when the list includes another job's."
+          },
+          "covered_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Covered By",
+            "description": "Roles of the same list that already allow all of this. With one of them this role adds nothing."
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_id",
+          "name",
+          "reach",
+          "high_risk",
+          "ask_first"
+        ],
+        "title": "JobRole",
+        "description": "A staff role as a job's list or a person's plan shows it."
+      },
+      "JobRoleLine": {
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Role Id"
+          },
+          "ask_first": {
+            "type": "boolean",
+            "title": "Ask First",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_id"
+        ],
+        "title": "JobRoleLine"
+      },
+      "JobRolesBlock": {
+        "type": "string",
+        "enum": [
+          "platform_account",
+          "not_employed",
+          "own_access"
+        ],
+        "title": "JobRolesBlock",
+        "description": "Why nothing is suggested for this person."
+      },
+      "JobRolesConfirm": {
+        "properties": {
+          "grade_id": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Grade Id",
+            "description": "The job the screen showed. Refused with 409 when the person now has another one."
+          },
+          "add_role_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Add Role Ids"
+          },
+          "remove_assignment_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Remove Assignment Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grade_id"
+        ],
+        "title": "JobRolesConfirm"
+      },
+      "JobRolesConfirmed": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "removed"
+        ],
+        "title": "JobRolesConfirmed"
+      },
+      "JobRolesInput": {
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/JobRoleLine"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Roles"
+          },
+          "membership_role_keys": {
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Membership Role Keys"
+          },
+          "includes_grade_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Includes Grade Ids"
+          }
+        },
+        "type": "object",
+        "title": "JobRolesInput"
+      },
+      "JobRolesList": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobRolesPublic"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/JobRole"
+            },
+            "type": "array",
+            "title": "Choices",
+            "description": "The staff roles that a job may name. Roles that give access to private records or to the Barrels console are left out: they are given by name only."
+          },
+          "membership_choices": {
+            "items": {
+              "$ref": "#/components/schemas/JobMembershipRole"
+            },
+            "type": "array",
+            "title": "Membership Choices",
+            "description": "The member roles that a job may name."
+          },
+          "starter_department_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Starter Department Ids",
+            "description": "Departments with a ready-made list and at least one job without roles."
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "choices",
+          "membership_choices",
+          "starter_department_ids"
+        ],
+        "title": "JobRolesList"
+      },
+      "JobRolesPlan": {
+        "properties": {
+          "grade_id": {
+            "type": "string",
+            "title": "Grade Id"
+          },
+          "grade_label": {
+            "type": "string",
+            "title": "Grade Label"
+          },
+          "department_id": {
+            "type": "string",
+            "title": "Department Id"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "False when nobody has chosen roles for this job yet."
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobRolesBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "add": {
+            "items": {
+              "$ref": "#/components/schemas/JobRole"
+            },
+            "type": "array",
+            "title": "Add"
+          },
+          "remove": {
+            "items": {
+              "$ref": "#/components/schemas/HeldRole"
+            },
+            "type": "array",
+            "title": "Remove",
+            "description": "Roles that came from an earlier job and are not in this job's list."
+          },
+          "keep": {
+            "items": {
+              "$ref": "#/components/schemas/HeldRole"
+            },
+            "type": "array",
+            "title": "Keep"
+          },
+          "review": {
+            "items": {
+              "$ref": "#/components/schemas/HeldRole"
+            },
+            "type": "array",
+            "title": "Review",
+            "description": "Roles that were given by hand and are not in this job's list. Never proposed for removal."
+          },
+          "ends_with_move": {
+            "items": {
+              "$ref": "#/components/schemas/HeldRole"
+            },
+            "type": "array",
+            "title": "Ends With Move",
+            "description": "Roles that saving this job ends by itself, because it is in another department."
+          },
+          "membership_roles": {
+            "items": {
+              "$ref": "#/components/schemas/JobMembershipRole"
+            },
+            "type": "array",
+            "title": "Membership Roles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grade_id",
+          "grade_label",
+          "department_id",
+          "configured"
+        ],
+        "title": "JobRolesPlan",
+        "description": "What a job suggests for one person. Reading it changes nothing."
+      },
+      "JobRolesPublic": {
+        "properties": {
+          "grade_id": {
+            "type": "string",
+            "title": "Grade Id"
+          },
+          "grade_label": {
+            "type": "string",
+            "title": "Grade Label"
+          },
+          "department_id": {
+            "type": "string",
+            "title": "Department Id"
+          },
+          "includes_grade_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Includes Grade Ids",
+            "description": "Jobs of the same department whose whole lists this one includes."
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/JobRole"
+            },
+            "type": "array",
+            "title": "Roles",
+            "description": "The roles this job adds itself."
+          },
+          "membership_roles": {
+            "items": {
+              "$ref": "#/components/schemas/JobMembershipRole"
+            },
+            "type": "array",
+            "title": "Membership Roles"
+          },
+          "included_roles": {
+            "items": {
+              "$ref": "#/components/schemas/JobRole"
+            },
+            "type": "array",
+            "title": "Included Roles",
+            "description": "What comes from the included jobs."
+          },
+          "included_membership_roles": {
+            "items": {
+              "$ref": "#/components/schemas/JobMembershipRole"
+            },
+            "type": "array",
+            "title": "Included Membership Roles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grade_id",
+          "grade_label",
+          "department_id",
+          "includes_grade_ids",
+          "roles",
+          "membership_roles"
+        ],
+        "title": "JobRolesPublic"
+      },
+      "JobRolesStarter": {
+        "properties": {
+          "department_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Department Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "department_id"
+        ],
+        "title": "JobRolesStarter"
       },
       "JsonValue": {},
       "KeyChange": {
@@ -213691,6 +214696,16 @@
           "updated_at"
         ],
         "title": "RolePublic"
+      },
+      "RoleReach": {
+        "type": "string",
+        "enum": [
+          "own",
+          "department",
+          "organisation"
+        ],
+        "title": "RoleReach",
+        "description": "How far a role works once it is given with a job."
       },
       "RoleUpdate": {
         "properties": {

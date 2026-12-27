@@ -310,6 +310,10 @@ async def test_one_bad_reading_refuses_the_whole_batch_and_can_be_isolated(
         _reading(observed_at=int(now.timestamp())),
         _reading(observed_at=f"{now:%Y-%m-%dT%H:%M:%S}.1234567Z"),
         _reading(observed_at=f"{now - timedelta(hours=4):%Y-%m-%dT%H:%M:%S}-03:60"),
+        _reading(observed_at=f"{now:%Y-%m-%dT%H%M%S}1234567Z"),
+        _reading(observed_at=f"{now:%Y-%m-%dT%H%M%S}1234568Z"),
+        _reading(observed_at=f"{now:%G-W%V-%uT%H:%M:%S}Z"),
+        _reading(observed_at=f"{now:%Y-%m-%dT%H:%M:%S}+00:00:30"),
         _reading(tag=""),
         _reading(tag="A" * 17),
         _reading(tag="a-b"),
@@ -411,6 +415,28 @@ async def test_device_can_split_a_backlog_before_rate_limit_with_retry_after(
     limited = await upload(row)
     assert limited.status_code == 429
     assert int(limited.headers["Retry-After"]) > 0
+
+
+async def test_each_normal_form_of_a_time_is_stored_as_its_instant(
+    upload, register_db: AsyncSession
+) -> None:
+    now = datetime.now(UTC).replace(microsecond=123456)
+    here = now.astimezone(timezone(timedelta(hours=-4)))
+    forms = {
+        "T1": (f"{now:%Y-%m-%dT%H:%M:%S}Z", now.replace(microsecond=0)),
+        "T2": (f"{now:%Y-%m-%dT%H:%M:%S}.5Z", now.replace(microsecond=500000)),
+        "T3": (f"{now:%Y-%m-%dT%H:%M:%S.%f}Z", now),
+        # What the station program sends.
+        "T4": (now.isoformat(), now),
+        "T5": (here.isoformat(), now),
+        "T6": (here.replace(microsecond=0).isoformat(), now.replace(microsecond=0)),
+    }
+    rows = [_reading(tag=tag, observed_at=text) for tag, (text, _) in forms.items()]
+    _receipt(await upload(*rows), len(forms), 0, 0)
+    stored = (await register_db.execute(ROWS)).mappings().all()
+    assert {row["tag"]: row["observed_at"] for row in stored} == {
+        tag: instant for tag, (_, instant) in forms.items()
+    }
 
 
 async def test_uploads_and_heartbeats_go_on_when_the_counter_is_unreachable(

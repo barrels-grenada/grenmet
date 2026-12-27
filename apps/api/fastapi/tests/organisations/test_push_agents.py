@@ -764,6 +764,43 @@ async def test_unbound_device_reports_backlog_and_omitted_fields_stay_put(
     assert row["oldest_pending_at"] is None
 
 
+async def test_an_older_heartbeat_that_finishes_late_is_accepted_and_changes_nothing(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    headers, org = await _setup(db_async)
+    token = _bearer((await _paired(async_client, headers, org))["device_token"])
+    newer = utc_now() + timedelta(seconds=5)
+    beats = [
+        (newer, {"pending_count": 2, "agent_version": "0.3.0"}),
+        (
+            newer - timedelta(seconds=1),
+            {
+                "pending_count": 9,
+                "oldest_pending_at": "2025-01-01T12:00:00Z",
+                "agent_version": "0.2.0",
+            },
+        ),
+    ]
+    for received, body in beats:
+        monkeypatch.setattr(push_agents, "utc_now", lambda received=received: received)
+        response = await async_client.post(HEARTBEAT, headers=token, json=body)
+        assert response.status_code == 200, response.text
+    listed = await async_client.get(
+        DEVICES, headers=headers, params={"organisation_id": org.id}
+    )
+    [row] = listed.json()["data"]
+    assert row["pending_count"] == 2
+    assert row["oldest_pending_at"] is None
+    assert row["agent_version"] == "0.3.0"
+    device = await db_async.scalar(
+        select(PushAgentDevice).where(PushAgentDevice.id == row["id"])
+    )
+    assert device is not None
+    assert device.last_heartbeat_at == newer
+
+
 async def test_heartbeat_validates_backlog_and_ignores_upload_time(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -776,6 +813,8 @@ async def test_heartbeat_validates_backlog_and_ignores_upload_time(
         {"pending_count": True},
         {"oldest_pending_at": 1},
         {"oldest_pending_at": "2025-01-01T12:00:00"},
+        {"oldest_pending_at": "2025-01-01T1200001234567Z"},
+        {"oldest_pending_at": "2025-01-01T12:00:00-03:60"},
         {"oldest_pending_at": (utc_now() + timedelta(minutes=11)).isoformat() + "Z"},
     ):
         response = await async_client.post(HEARTBEAT, headers=token, json=invalid)

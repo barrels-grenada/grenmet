@@ -27,7 +27,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
@@ -313,7 +313,9 @@ async def record_heartbeat(
     """Stamp the heartbeat with one conditional ``UPDATE``.
 
     The ``revoked_at IS NULL`` condition means a revocation committed after the
-    token was checked still wins: such a heartbeat writes nothing and is refused."""
+    token was checked still wins: such a heartbeat writes nothing and is refused.
+    Overlapping heartbeats may finish out of order: the older one is accepted and
+    leaves the newer one's values, because each value looks at the stored time."""
     now = utc_now()
     values = body.model_dump(
         include={"pending_count", "oldest_pending_at"}, exclude_unset=True
@@ -321,6 +323,7 @@ async def record_heartbeat(
     values["last_heartbeat_at"] = now
     if body.agent_version is not None:
         values["agent_version"] = body.agent_version
+    newer_stored = func.coalesce(PushAgentDevice.last_heartbeat_at > now, False)
     result = await session.execute(
         update(PushAgentDevice)
         .where(
@@ -328,7 +331,15 @@ async def record_heartbeat(
             PushAgentDevice.revoked_at.is_(None),
             PushAgentDevice.expires_at > now,
         )
-        .values(**values)
+        .values(
+            {
+                name: case(
+                    (newer_stored, getattr(PushAgentDevice, name)),
+                    else_=literal(value, getattr(PushAgentDevice, name).type),
+                )
+                for name, value in values.items()
+            }
+        )
     )
     if not getattr(result, "rowcount", 0):
         raise DeviceTokenInvalidError()

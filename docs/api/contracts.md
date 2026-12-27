@@ -1446,8 +1446,10 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
     410 expired or cancelled, 403 suspended organisation).
   - `POST /organisations/public/push-agents/heartbeats` takes
     `Authorization: Bearer bdt_…`. An agent may report `pending_count` (0 to
-    1,000,000) and `oldest_pending_at` (zoned timestamp at most ten minutes ahead).
-    Omission preserves each value and explicit null clears it. Missing, unknown,
+    1,000,000) and `oldest_pending_at` (at most ten minutes ahead, written like the time
+    of a [station reading](#raw-station-readings)).
+    Omission preserves each value and explicit null clears it. An older heartbeat
+    that finishes late is accepted and changes nothing. Missing, unknown,
     expired or revoked tokens give 401 and the agent stops. Limits are 120 a
     minute per address before checking the token and 6 a minute per device.
   - `GET /organisations/admin/push-agents` (`.read`) shows the device's purpose,
@@ -2995,9 +2997,10 @@ readings are kept apart. Send 1 to 500 readings in at most 256 KiB of JSON.
 ```
 
 All fields are required. Extra fields are refused. Use a timestamp from 90 days
-before receipt through 10 minutes ahead, with at most six decimals of a second and
-`Z` or an offset such as `-04:00` at the end (hours to 23, minutes to 59). The
-generated client's own check accepts only `Z`. Tags contain 1 to 16
+before receipt through 10 minutes ahead, written as `YYYY-MM-DDTHH:MM:SS`, optionally
+a dot and one to six decimals, then `Z` or an offset such as `-04:00` (hours to 23,
+minutes to 59). Any other form gives 422. The generated client's own check accepts only
+`Z`. Tags contain 1 to 16
 uppercase ASCII letters, digits or underscores. Send value and raw line as
 text (up to 256 and 2048 characters respectively) and status as an ordered
 list of at most 32 strings of up to 64 characters, possibly empty. Text cannot

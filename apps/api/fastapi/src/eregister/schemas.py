@@ -1,4 +1,3 @@
-import re
 from datetime import UTC, datetime, timedelta
 from datetime import date as CalendarDate
 from typing import Annotated, Any, Literal, Self
@@ -18,6 +17,7 @@ from pydantic import (
 
 from src.auth import shown_names
 from src.models import BaseModel, UtcDateTime, datetime_to_gmt_str
+from src.utils.datetime import device_timestamp
 from src.utils.query_types import SqlText
 
 from . import transitions
@@ -26,7 +26,6 @@ from .transitions import RegisterState
 
 ObservationKind = Literal["SYNOP", "METAR", "SPECI"]
 MAX_STATION_READINGS = 500
-_ZONE_AT_END = re.compile(r"(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])\Z")
 
 
 class StationReading(BaseModel):
@@ -41,20 +40,12 @@ class StationReading(BaseModel):
     @field_validator("observed_at", mode="before")
     @classmethod
     def _observed_at(cls, value: object) -> datetime:
-        if isinstance(value, str):
-            # Python drops what follows, so two readings would become one.
-            if re.search(r"[.,]\d{7}", value):
-                raise ValueError("At most six decimals of a second")
-            # Python turns -03:60 into -04:00, and the wrong time would keep the key.
-            if _ZONE_AT_END.search(value) is None:
-                raise ValueError("Expected Z or an offset such as -04:00 at the end")
-            value = datetime.fromisoformat(value)
-        if not isinstance(value, datetime) or value.tzinfo is None:
-            raise ValueError("Expected a timestamp with a time zone")
+        # The time is part of the reading's permanent key.
+        observed_at = device_timestamp(value)
         now = datetime.now(UTC)
-        if not now - timedelta(days=90) <= value <= now + timedelta(minutes=10):
+        if not now - timedelta(days=90) <= observed_at <= now + timedelta(minutes=10):
             raise ValueError("Reading outside the upload window")
-        return value.astimezone(UTC)
+        return observed_at.astimezone(UTC)
 
 
 class StationReadingBatch(BaseModel):

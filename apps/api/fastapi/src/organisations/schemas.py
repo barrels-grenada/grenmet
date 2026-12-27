@@ -22,7 +22,7 @@ from src.organisations.models import (
     PushAgentPurpose,
     TurnstileMode,
 )
-from src.utils.datetime import utc_now
+from src.utils.datetime import device_timestamp, utc_now
 from src.utils.reserved_names import is_reserved
 
 
@@ -572,15 +572,8 @@ class PushAgentHeartbeatRequest(BaseModel):
     def _pending_time(cls, value: object) -> datetime | None:
         if value is None:
             return None
-        if isinstance(value, str):
-            try:
-                value = datetime.fromisoformat(value)
-            except ValueError:
-                raise ValueError("Expected a timestamp with a time zone") from None
-        if not isinstance(value, datetime) or value.tzinfo is None:
-            raise ValueError("Expected a timestamp with a time zone")
         try:
-            instant = value.astimezone(UTC).replace(tzinfo=None)
+            instant = device_timestamp(value).astimezone(UTC).replace(tzinfo=None)
         except OverflowError:
             raise ValueError("Time outside the supported range") from None
         if instant > utc_now() + timedelta(minutes=10):

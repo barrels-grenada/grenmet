@@ -50,7 +50,7 @@ export default async function PayrollPage({ params }: PayrollProps) {
   const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/payroll");
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

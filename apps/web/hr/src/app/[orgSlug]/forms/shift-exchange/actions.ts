@@ -7,7 +7,7 @@ import type { ShiftExchangeFields } from "@/lib/hr-shift-exchange";
 import { submitShiftExchange } from "@/lib/hr-shift-exchange";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
   checkShiftExchangeFields,
@@ -98,7 +98,13 @@ export async function fileShiftExchangeAction(
   _previous: ShiftExchangeState,
   data: FormData
 ): Promise<ShiftExchangeState> {
-  const session = await requireSession(`/${orgSlug}/forms/shift-exchange`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/forms/shift-exchange`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };

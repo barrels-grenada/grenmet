@@ -12,7 +12,16 @@ import userEvent from "@testing-library/user-event";
 import { format } from "date-fns";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { toast } from "sonner";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { TimesheetEditor } from "./timesheet-editor";
 
 const BASE = "http://localhost";
@@ -300,6 +309,24 @@ describe("TimesheetEditor", () => {
       signature_version: "11111111-1111-4111-8111-111111111111",
       rule_override_reason: "Hurricane watch overtime",
     });
+  });
+
+  it("says why, and adds nothing, when the shifts are another person's", async () => {
+    const detail = "Not done: Ben is signed in now.";
+    server.use(
+      http.get(`${BASE}/api/v1/hr/timesheets/prefill`, () =>
+        HttpResponse.json({ detail }, { status: 412 })
+      )
+    );
+    const said = vi.spyOn(toast, "error");
+    const user = userEvent.setup();
+    renderEditor();
+    const month = await screen.findByLabelText("Roster month");
+    fireEvent.change(month, { target: { value: "2026-07" } });
+    await user.click(screen.getByRole("button", { name: FILL_FROM_ROSTER }));
+    await waitFor(() => expect(said).toHaveBeenCalledWith(detail));
+    expect(screen.queryByText("Entry 1")).not.toBeInTheDocument();
+    said.mockRestore();
   });
 
   it("fills entries from the published roster without duplicating existing dates", async () => {

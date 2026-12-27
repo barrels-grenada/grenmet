@@ -60,14 +60,14 @@ export default async function MyParkingPage({
 
   if (!load.ok && load.reason === "not-granted") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         <NotGrantedOrganisation count={organisations.length} />
       </OrganisationPage>
     );
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

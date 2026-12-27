@@ -603,6 +603,10 @@ it("refuses a pasted group with a space inside it, but not words", () => {
   expect(paste("Visibility (km) (km)", "1 0")).toBe(false);
   expect(paste("Wind Direction ((ddd) dd)", "03\n5")).toBe(false);
   expect(paste("Wind Direction ((ddd) dd)", "03\r\n")).toBe(true);
+  // A line break at the start takes a place, and the last digit would be cut.
+  expect(paste("Wind Direction ((ddd) dd)", "\n035")).toBe(false);
+  expect(paste("Air Temperature (TTT)", "\r\n0284")).toBe(false);
+  expect(paste("Air Temperature (TTT)", "\n284")).toBe(true);
   expect(
     paste("Remarks (plain language, regional and national)", "Haze W")
   ).toBe(true);

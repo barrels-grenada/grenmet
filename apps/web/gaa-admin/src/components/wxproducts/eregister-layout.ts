@@ -356,7 +356,7 @@ export function columnKeys(column: FieldColumn): readonly string[] {
 }
 
 const LINE_BREAK = /\r?\n|\r/gu;
-const OUTER_LINE_BREAKS = /^[\r\n]+|[\r\n]+$/gu;
+const LAST_LINE_BREAKS = /[\r\n]+$/u;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
 const ANY_SPACE = /\s/gu;
@@ -487,9 +487,10 @@ export function fitsEntry(
   const replaced = dropped
     ? 0
     : (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
-  // A browser drops the line breaks around a text and puts a space for one inside it.
+  // A browser drops the line breaks at the end and puts a space for every other one,
+  // also for one at the start: "\n0284" would leave " 028".
   const added = text
-    .replaceAll(OUTER_LINE_BREAKS, "")
+    .replace(LAST_LINE_BREAKS, "")
     .replaceAll(LINE_BREAK, " ").length;
   return box.value.length - replaced + added <= box.maxLength;
 }

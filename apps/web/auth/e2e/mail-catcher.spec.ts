@@ -1,4 +1,5 @@
 import { declinedConsent, expect, test } from "../../../../tests/kit";
+import { authJourney } from "./env";
 import { requireJourneyApi } from "./journey-guard";
 
 // The mail catcher check (#3066): ask for a sign-in code through the page and
@@ -10,7 +11,7 @@ import { requireJourneyApi } from "./journey-guard";
 test.use({
   storageState: {
     cookies: [],
-    origins: [declinedConsent("http://localhost:3000")],
+    origins: [declinedConsent(authJourney.authOrigin)],
   },
 });
 

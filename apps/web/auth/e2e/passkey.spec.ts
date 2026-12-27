@@ -6,6 +6,8 @@ import {
   expect,
   test,
 } from "../../../../tests/kit";
+import { authJourney } from "./env";
+import { requireJourneyApi } from "./journey-guard";
 
 // ADR-0082 and #3096: passkeys work through the real sites. Chromium's virtual
 // authenticator stands in for Face ID or a fingerprint, so the browser runs the
@@ -17,8 +19,7 @@ import {
 // relying party is `localhost`. The 60-second emailed-code cooldown makes the
 // first journey slow, so it is not tagged @smoke.
 
-const ACCOUNT_APP = "http://localhost:3018";
-const AUTH_ORIGIN = "http://localhost:3000";
+const { accountOrigin: ACCOUNT_APP, authOrigin: AUTH_ORIGIN } = authJourney;
 const ACCOUNT_STUB = "http://account.e2e.test/";
 const PASSKEY_PROMPT = `${AUTH_ORIGIN}/passkeys/new`;
 
@@ -56,6 +57,7 @@ async function requestCode(
   email: string,
   again = false
 ): Promise<string> {
+  await requireJourneyApi();
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);

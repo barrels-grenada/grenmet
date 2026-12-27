@@ -32,6 +32,10 @@ export const PHOTO_STAYS =
 export const PHOTO_OTHER_PERSON =
   "Somebody else signed in on this browser after the page was opened, so the photo was not saved. Sign in again as yourself in a new tab, then send it again.";
 
+/** The page did not say who opened it, as one from before an update. */
+export const PHOTO_OUT_OF_DATE =
+  "This page is out of date, so the photo was not saved. Copy your text first, then read the page again and send the photo.";
+
 /** Names who opened the page, as the field `writer` of a form does. */
 export const PHOTO_WRITER_HEADER = "x-ops-writer";
 

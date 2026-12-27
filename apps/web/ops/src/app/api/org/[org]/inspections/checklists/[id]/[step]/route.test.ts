@@ -24,6 +24,7 @@ function send(step: string) {
         request: "00000000-0000-4000-8000-0000000000aa",
         to: "up",
         what: "point",
+        writer: "u-me",
       }),
       headers: {
         "content-type": "application/json",

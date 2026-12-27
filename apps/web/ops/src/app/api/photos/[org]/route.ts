@@ -7,6 +7,7 @@ import {
   PHOTO_MAX_BYTES,
   PHOTO_NO_SESSION,
   PHOTO_OTHER_PERSON,
+  PHOTO_OUT_OF_DATE,
   PHOTO_TOO_LARGE,
   PHOTO_TYPES,
   PHOTO_WRITER_HEADER,
@@ -76,7 +77,8 @@ export async function POST(
   }
   // As `handleAction` does for a form: nothing is saved in another person's name.
   const writer = request.headers.get(PHOTO_WRITER_HEADER);
-  if (writer !== null && writer !== session.userId) {
+  if (!writer) return answer(422, { message: PHOTO_OUT_OF_DATE });
+  if (writer !== session.userId) {
     return answer(403, { message: PHOTO_OTHER_PERSON });
   }
   const product = new URL(request.url).searchParams.get("product") ?? "";

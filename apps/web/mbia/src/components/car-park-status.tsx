@@ -38,17 +38,26 @@ export function CarParkStatus() {
     let cancelled = false;
     let failing = false;
     let turn = 0;
+    let answeredAt = 0;
+    // A page that comes back after hours must not show the old answer meanwhile.
+    const dropOldAnswer = () => {
+      if (Date.now() - answeredAt > 2 * REFRESH_MS) {
+        setCarParks([]);
+      }
+    };
     const refresh = async () => {
       if (document.visibilityState !== "visible") {
         return;
       }
       turn += 1;
       const mine = turn;
+      dropOldAnswer();
       try {
         const answer = await loadCarParks(env.NEXT_PUBLIC_API_URL);
         // A slow answer must not replace a newer one.
         if (!cancelled && mine === turn) {
           failing = false;
+          answeredAt = Date.now();
           setCarParks(answer);
         }
       } catch (error) {

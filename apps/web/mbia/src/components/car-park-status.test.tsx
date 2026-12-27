@@ -83,6 +83,21 @@ describe("CarParkStatus", () => {
     expect(screen.getByText("Full")).toBeInTheDocument();
   });
 
+  it("takes an answer of hours ago away while it asks again", async () => {
+    vi.useFakeTimers();
+    answer(200, { car_parks: [PUBLIC_LOT] });
+    const { container } = render(<CarParkStatus />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Nearly full")).toBeInTheDocument();
+    fetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
+    // A sleeping phone runs no timers; only its clock moves on.
+    vi.setSystemTime(Date.now() + 5 * 60 * REFRESH_MS);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("does not let a slow answer replace a newer one", async () => {
     vi.useFakeTimers();
     let answerOld: ((response: Response) => void) | undefined;

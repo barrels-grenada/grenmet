@@ -928,37 +928,33 @@ async def _notify_owner_and_officers(
     officer, and an officer's page may be refused to the owner, so the two get
     separate notifications. Equal links need only one. With ``from_first_day``
     nobody is told before their own first day, whichever way they are reached: the
-    start dates are read after the list of people is complete. Nobody joins that list
-    later, and a role holder who loses the role before the officers' notice drops out."""
+    people are listed first, then their start dates are read, and that list is the
+    upper limit. ``notify`` still reads the roles itself, so a role given later adds
+    nobody and a role taken away in between counts."""
     owner = {owner_id}
-    named = set(also or ())
-    others = named - owner
-
-    async def role_holders() -> set[uuid.UUID]:
+    supervisors = set(also or ())
+    among: set[uuid.UUID] | None = None
+    if from_first_day:
         setting = await notification_service.effective_setting(
             session, organisation_id, event_key
         )
-        return await notification_service.users_with_roles(
+        officers = await notification_service.users_with_roles(
             session,
             setting.roles,
             organisation_id=organisation_id,
             department_id=department_id,
         )
-
-    if from_first_day:
-        others |= await role_holders()
-        waiting = await _not_started(session, owner | others, organisation_id)
-        owner -= waiting
-        others -= waiting
+        listed = owner | supervisors | officers
+        among = listed - await _not_started(session, listed, organisation_id)
     if owner_link == officer_link:
         return await notification_service.notify(
             session,
             event_key=event_key,
             organisation_id=organisation_id,
             department_id=department_id,
-            recipients=owner | others,
+            recipients=owner | supervisors,
             link_path=owner_link,
-            recipients_only=from_first_day,
+            among=among,
             **kwargs,
         )
     notified = await notification_service.notify(
@@ -969,19 +965,18 @@ async def _notify_owner_and_officers(
         recipients=owner,
         link_path=owner_link,
         recipients_only=True,
+        among=among,
         **kwargs,
     )
-    if from_first_day:
-        others &= named | await role_holders()
     return notified + await notification_service.notify(
         session,
         event_key=event_key,
         organisation_id=organisation_id,
         department_id=department_id,
-        recipients=others,
+        recipients=supervisors,
         link_path=officer_link,
-        exclude={owner_id},
-        recipients_only=from_first_day,
+        exclude=owner,
+        among=among,
         **kwargs,
     )
 

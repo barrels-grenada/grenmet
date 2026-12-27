@@ -749,6 +749,7 @@ async def test_a_role_given_between_two_notices_does_not_bring_the_owners_notice
     }
 
 
+@pytest.mark.parametrize("own_pages", [False, True])
 @pytest.mark.parametrize(
     ("supervises", "told"),
     [
@@ -756,13 +757,15 @@ async def test_a_role_given_between_two_notices_does_not_bring_the_owners_notice
         pytest.param(True, 1, id="also-the-supervisor"),
     ],
 )
-async def test_a_role_taken_away_between_two_notices_ends_the_officers_notice(
+async def test_a_role_taken_away_just_before_the_officers_notice_ends_it(
     db_async: AsyncSession,
     team: Team,
     monkeypatch: pytest.MonkeyPatch,
     supervises: bool,
     told: int,
+    own_pages: bool,
 ) -> None:
+    """With one shared link the officers' notice is the first, otherwise the second."""
     hr_role, _ = await make_role_with_permission(db_async, role_name="hr-admin")
     administrator = await make_user(db_async)
     await assign_role(
@@ -792,14 +795,13 @@ async def test_a_role_taken_away_between_two_notices_ends_the_officers_notice(
     async def notify(db: AsyncSession, **kwargs: Any) -> int:
         nonlocal calls
         calls += 1
-        queued = await real_notify(db, **kwargs)
-        if calls == 1:
+        if calls == (2 if own_pages else 1):
             await db.delete(grant)
             await db.flush()
-        return queued
+        return await real_notify(db, **kwargs)
 
     async def link(_db: Any, _org: Any, path: str, *, page: str | None = None) -> str:
-        return page or path
+        return (page if own_pages else None) or path
 
     monkeypatch.setattr(hr_notifications.notification_service, "notify", notify)
     monkeypatch.setattr(hr_notifications, "hr_link", link)

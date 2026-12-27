@@ -209,8 +209,8 @@ and start the reviewers it names. It only reads and works in a cloud session.
 open PRs into `dev` and says for each what it waits for; with `--apply` it queues
 the ready ones through `land.mjs`. It is narrower than a person: only low and
 standard risk, no agent-rules path, clean records of both reviewers for the head
-(from accounts with write access), every inline conversation resolved, no other
-remark left without an answer, no change to the landing tools, and one PR with
+(from accounts with write access), every inline conversation resolved, no word
+of a person after those records, no change to the landing tools, and one PR with
 migrations or generated files at a time. It stops while Staging Smoke has been red
 for two hours, and when its checkout has other landing tools than `dev`: read what
 changed, then move the checkout by hand. It writes what merged, what the queue

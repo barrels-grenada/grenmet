@@ -401,6 +401,14 @@ test("auto-merge that an earlier run left behind is taken back", () => {
       sweep(["--apply"], [held], { ...mine, ...deps }).asked.at(-1),
       flags
     );
+  // A person armed it later: theirs, also when this tool queued it before.
+  const autoMerge = { enabledBy: { login: "lead" } };
+  const theirs = sweep(
+    ["--apply"],
+    [pull(1, { autoMergeRequest: autoMerge })],
+    mine
+  );
+  assert.ok(theirs.asked.every((args) => !args.includes("--merge")));
   // With a memory that cannot be read, who armed it tells whose it is.
   const broken = { reports: armed, state: { broken: "no JSON" } };
   for (const [login, disarmed] of [

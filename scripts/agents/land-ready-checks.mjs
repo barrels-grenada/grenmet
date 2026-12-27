@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 import {
   cleanVerdict,
   filePaths,
-  memberRecords,
   parseRecord,
   recordsIn,
+  saidAt,
   trusted,
 } from "./review-gate.mjs";
 
@@ -80,30 +80,6 @@ export function smokeProblem(runs, now, jobsOf) {
 const codexRefused = (body, head) =>
   CODEX_COMMENT.exec(body)?.[1] === head && CODEX_REFUSED.test(body);
 
-/**
- * A member's comment that both reviewers of this head have not read yet: plain
- * words, or a review record without a readable reviewer or head. "" when none.
- */
-function unreadComment(entries, head) {
-  const read = Math.min(
-    ...REVIEWERS.map((role) =>
-      entries.findLastIndex(
-        ({ record }) =>
-          record?.kind === "fresh" &&
-          record.head === head &&
-          record.reviewer === role
-      )
-    )
-  );
-  const unread = entries.slice(read + 1).findLast(({ body, record }) =>
-    record
-      ? !(record.head && record.reviewer)
-      : // An approval without words says nothing.
-        body.trim() && !CODEX_COMMENT.test(body)
-  );
-  return unread?.url ?? "";
-}
-
 /** True for a record that says "clean" for the head that it names. */
 const isClean = (record) =>
   record !== null && cleanVerdict(record.verdict, record.head);
@@ -124,42 +100,47 @@ export function onlyWritersApprove(data, mayWrite) {
   };
 }
 
+/** The reviewer whose whole clean record of this head an entry is, or null. */
+function approver(entry, head) {
+  const [record, ...others] = recordsIn(entry.body);
+  const whole =
+    trusted(entry) && others.length === 0 && isClean(record ?? null);
+  return whole && record.head === head ? record.reviewer : null;
+}
+
 /**
- * A remark about this head that a person still has to answer. `data.openThreads`
- * is the number of inline conversations that nobody has resolved: a reply alone
- * can also say "still broken".
+ * Why a person has to look first, or "". It does not judge words: whatever a
+ * member or the factory's App wrote or edited after a reviewer's clean record
+ * waits, unless it is such a record itself. Only the automatic Codex review may
+ * follow, when it does not ask for changes. `data.openThreads` is the number of
+ * inline conversations that nobody has resolved.
  */
 export function openRemark(data) {
   const head = data.head.toLowerCase();
   if (data.openThreads !== 0)
     return `${data.openThreads} inline conversation(s) not resolved`;
 
-  const entries = memberRecords(data).map(({ body, html_url: url }) => ({
-    body: body ?? "",
-    record: parseRecord(body ?? ""),
-    records: recordsIn(body ?? ""),
-    url,
-  }));
-  // Codex's comment is posted by a member or by the factory's own App.
-  const refused = data.issueComments.find(
-    (comment) =>
-      (trusted(comment) || comment.user?.login === FACTORY_LOGIN) &&
-      codexRefused(comment.body ?? "", head)
-  );
+  const said = [...data.issueComments, ...data.reviews]
+    .filter((entry) => trusted(entry) || entry.user?.login === FACTORY_LOGIN)
+    .map((entry) => ({ ...entry, at: saidAt(entry), body: entry.body ?? "" }))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const refused = said.find(({ body }) => codexRefused(body, head));
   if (refused) return `Codex asked for changes: ${refused.html_url}`;
 
-  const latest = new Map(
-    entries
-      .flatMap(({ records }) => records)
-      .filter((record) => record.reviewer && record.head === head)
-      .map((record) => [`${record.kind} ${record.reviewer}`, record])
+  // From the older one of the two approvals on.
+  const read = Math.min(
+    ...REVIEWERS.map((role) =>
+      said.findLastIndex((entry) => approver(entry, head) === role)
+    )
   );
-  for (const record of latest.values())
-    if (!isClean(record))
-      return `the review by ${record.reviewer} is not clean`;
-
-  const unread = unreadComment(entries, head);
-  return unread ? `a comment after the last review: ${unread}` : "";
+  const later = said.slice(read + 1).find(
+    (entry) =>
+      // An approval without words says nothing.
+      entry.body.trim() &&
+      !approver(entry, head) &&
+      !CODEX_COMMENT.test(entry.body)
+  );
+  return later ? `a comment after the last review: ${later.html_url}` : "";
 }
 
 /** The repository files that run when `entry` runs, tests left out. */

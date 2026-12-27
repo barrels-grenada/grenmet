@@ -111,8 +111,10 @@ test("a review record that is not clean or not readable waits", () => {
   const blocking = review("api-reviewer", "1 blocking finding");
   for (const body of [nameless, short, blocking])
     assert.ok(remark([...both, comment("03", body)]), body);
+  // Also with a later clean one: a person reads that story.
   const repaired = comment("04", review("api-reviewer"));
-  assert.equal(remark([...both, comment("03", blocking), repaired]), "");
+  assert.ok(remark([...both, comment("03", blocking), repaired]));
+  assert.equal(remark([...both, repaired]), "");
 });
 
 test("strangers and bots do not hold a PR, an unfinished Codex run neither", () => {
@@ -129,7 +131,7 @@ test("strangers and bots do not hold a PR, an unfinished Codex run neither", () 
   );
 });
 
-test("a refusal that the factory's App posted counts, its other words do not", () => {
+test("what the factory's App posted counts as well", () => {
   const app = {
     author_association: "NONE",
     user: { login: "barrels-factory[bot]", type: "Bot" },
@@ -138,7 +140,10 @@ test("a refusal that the factory's App posted counts, its other words do not", (
     remark([...BOTH, comment("02", body, extra)]);
   assert.ok(post(codex("changes_requested")).includes("Codex"));
   assert.equal(post(codex("approve")), "");
-  assert.equal(post("Landed."), "");
+  assert.ok(post(review("code-reviewer", "blocking findings")));
+  assert.ok(post("Do not merge."));
+  // It is no reviewer.
+  assert.ok(remark([comment("01", CODE), comment("02", SECURITY, app)]));
   const stranger = { user: { login: "other[bot]", type: "Bot" } };
   assert.equal(post(codex("changes_requested"), { ...app, ...stranger }), "");
 });
@@ -146,9 +151,16 @@ test("a refusal that the factory's App posted counts, its other words do not", (
 test("two reviews in one comment, or a copied objection, wait", () => {
   const blocked = review("code-reviewer", "blocking findings");
   const both = comment("03", `${blocked}\n\n${SECURITY}`);
-  assert.ok(remark([...BOTH, both]).includes("code-reviewer"));
+  assert.ok(remark([...BOTH, both]).includes("#03"));
   const copy = blocked.replaceAll(/^/gmu, "> ");
-  assert.ok(remark([...BOTH, comment("03", copy)]).includes("not clean"));
+  // An old blocking record that is quoted under the words, or half in a fence.
+  const old = review("code-reviewer", "blocking findings", OLD);
+  for (const body of [
+    copy,
+    `${old.replaceAll(/^/gmu, "> ")}\n\nStill broken, do not merge`,
+    `**Fresh-context review**\n\`\`\`\n${blocked}\n\`\`\``,
+  ])
+    assert.ok(remark([...BOTH, comment("03", body)]).includes("#03"), body);
 });
 
 test("an old comment that was edited after the reviews waits", () => {
@@ -163,10 +175,7 @@ test("Codex or a cross-family review that is not clean waits", () => {
   const cross = record("Cross-family review: codex", "blocking finding");
   assert.ok(remark([...BOTH, comment("02", cross)]));
   const repaired = record("Cross-family review: codex", "clean");
-  assert.equal(
-    remark([...BOTH, comment("02", cross), comment("03", repaired)]),
-    ""
-  );
+  assert.equal(remark([...BOTH, comment("03", repaired)]), "");
 });
 
 test("an inline conversation waits until somebody resolves it", () => {

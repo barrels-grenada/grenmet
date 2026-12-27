@@ -224,10 +224,13 @@ function readerProblem(pr, asked, loaded, deps) {
 
 const hasGenerated = (data) => filePaths(data.files).some(isGeneratedPath);
 
-/** True for a PR that this tool queued, or that its App armed (without memory). */
-const isMine = (pr, deps) =>
-  deps.state.queued[pr.number] !== undefined ||
-  FACTORY_APP.test(pr.autoMergeRequest?.enabledBy?.login ?? "");
+/** True when its App armed the PR; without a name, when this tool queued it. */
+function isMine(pr, deps) {
+  const armedBy = pr.autoMergeRequest?.enabledBy?.login;
+  return armedBy
+    ? FACTORY_APP.test(armedBy)
+    : deps.state.queued[pr.number] !== undefined;
+}
 
 /** Lets land.mjs turn auto-merge off; it may not merge if that changed. */
 function disarm(pr, deps) {

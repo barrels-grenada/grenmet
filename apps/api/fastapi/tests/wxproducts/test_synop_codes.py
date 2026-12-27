@@ -79,7 +79,7 @@ def test_form_choices_are_the_coded_ones():
     rules = {rule.key: rule for rule in validation.FIELDS["morning"]}
     assert rules["condition"].options == list(synop_codes.CONDITION_OKTAS)
     assert rules["weatherType"].type == "weather"
-    assert rules["rainChance"].options == list(synop_codes.RAIN_CHANCE_BANDS)
+    assert rules["rainChance"].options == [*synop_codes.RAIN_CHANCE_BANDS, "Not given"]
     evening = {rule.key for rule in validation.FIELDS["evening"]}
     assert {f"day{d}WeatherType" for d in range(1, 5)} <= evening
     assert {f"day{d}WeatherTypeText" for d in range(1, 5)} <= evening

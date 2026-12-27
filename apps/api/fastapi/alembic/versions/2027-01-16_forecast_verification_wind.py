@@ -3,7 +3,7 @@
 Additive: nullable columns, and ``method`` with 1 for the rows that are there.
 
 Revision ID: verifwind20270116
-Revises: opslogfollow20270113
+Revises: carparkschema20270115
 """
 
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "verifwind20270116"
-down_revision = "opslogfollow20270113"
+down_revision = "carparkschema20270115"
 branch_labels = None
 depends_on = None
 

@@ -1,5 +1,11 @@
 import type { CapProfilePublic } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -8,7 +14,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const action = vi.hoisted(() => ({ approveHazardProfileAction: vi.fn() }));
 vi.mock("@/app/desk/profiles/actions", () => action);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { ProfileApproval } from "./profile-approval";
+
+openDeskFor(STAFF_ID);
 
 const AUTHOR = "aaaaaaaa-0000-4000-8000-000000000001";
 const REVIEWER = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -78,9 +88,12 @@ describe("ProfileApproval", () => {
       screen.getByRole("button", { name: "Yes, approve version 2" })
     );
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(action.approveHazardProfileAction).toHaveBeenCalledWith({
-      profileId: "11111111-2222-4333-8444-555555555555",
-    });
+    expect(action.approveHazardProfileAction).toHaveBeenCalledWith(
+      {
+        profileId: "11111111-2222-4333-8444-555555555555",
+      },
+      STAFF_ID
+    );
   });
 
   it("shows the server refusal and keeps the dialog open", async () => {
@@ -100,7 +113,11 @@ describe("ProfileApproval", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Yes, approve version 2" })
     );
-    expect(await screen.findByText("The profile changed.")).toBeInTheDocument();
+    expect(
+      await within(screen.getByRole("alertdialog")).findByText(
+        "The profile changed."
+      )
+    ).toBeVisible();
     expect(router.refresh).not.toHaveBeenCalled();
   });
 });

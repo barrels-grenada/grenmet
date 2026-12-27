@@ -21,6 +21,7 @@ import {
   ERASE_FIELD,
   isDeleteConfirmed,
 } from "@/lib/delete-account";
+import { ACCOUNT_FIELD } from "@/lib/page-account";
 import { useHydrated } from "@/lib/use-hydrated";
 import { deleteMyAccountAction } from "./actions";
 
@@ -28,7 +29,14 @@ import { deleteMyAccountAction } from "./actions";
  * The typed confirmation, the opt-in erase of business contact records, and
  * the one destructive button. Success redirects to `/account-deleted`.
  */
-export function DeleteAccountForm() {
+export function DeleteAccountForm({
+  account,
+  email,
+}: {
+  /** The id of the account that the page was opened for: no other is deleted. */
+  readonly account: string;
+  readonly email: string;
+}) {
   const [state, formAction, pending] = useActionState(
     deleteMyAccountAction,
     DELETE_IDLE
@@ -66,6 +74,7 @@ export function DeleteAccountForm() {
             {state.message}
           </div>
         ) : null}
+        <input name={ACCOUNT_FIELD} type="hidden" value={account} />
         <input name={ERASE_FIELD} type="hidden" value={erase ? "on" : ""} />
         <div className="flex items-start gap-3">
           <input
@@ -96,7 +105,8 @@ export function DeleteAccountForm() {
             value={typed}
           />
           <p className="text-muted-foreground text-sm" id={hintId}>
-            This cannot be undone.
+            This deletes the account of{" "}
+            <span className="wrap-anywhere">{email}</span>. It cannot be undone.
           </p>
         </div>
         <Button

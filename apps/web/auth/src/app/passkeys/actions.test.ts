@@ -101,6 +101,7 @@ beforeEach(() => {
   session.readSessionCookie.mockResolvedValue("session-token");
   session.exchangeSessionForAccessToken.mockResolvedValue({
     access_token: "access",
+    user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
   });
 });
 
@@ -145,6 +146,7 @@ describe("finishPasskeySignIn", () => {
     jar.set("__Host-passkey_sign_in", "token-1");
     api.passkeySignInVerify.mockResolvedValue({
       session_token: "account-session",
+      user: { id: "ann" },
       session_expires_at: "2030-01-01T00:00:00Z",
     });
     const result = await outcome(
@@ -159,7 +161,7 @@ describe("finishPasskeySignIn", () => {
       "account-session",
       "2030-01-01T00:00:00Z"
     );
-    expect(result).toBe("redirect:/continue?app=events");
+    expect(result).toBe("redirect:/continue?app=events&account=ann");
     expect(jar.has("__Host-passkey_sign_in")).toBe(false);
   });
 
@@ -192,6 +194,7 @@ describe("finishPasskeySignIn", () => {
     jar.set("__Host-passkey_sign_in", "token-2");
     api.passkeySignInVerify.mockResolvedValue({
       session_token: "account-session",
+      user: { id: "ann" },
       session_expires_at: "2030-01-01T00:00:00Z",
     });
     await outcome(
@@ -231,7 +234,7 @@ describe("finishPasskeySignIn", () => {
 describe("passkey registration", () => {
   it("needs a signed-in session to begin", async () => {
     session.readSessionCookie.mockResolvedValue(null);
-    expect(await beginPasskeyRegistration()).toEqual({
+    expect(await beginPasskeyRegistration("ann")).toEqual({
       ok: false,
       reason: "failed",
     });
@@ -240,7 +243,7 @@ describe("passkey registration", () => {
 
   it("begins with the access token and keeps the ceremony in the cookie", async () => {
     api.passkeyRegisterOptions.mockResolvedValue(OPTIONS);
-    const result = await beginPasskeyRegistration();
+    const result = await beginPasskeyRegistration("ann");
     expect(api.passkeyRegisterOptions).toHaveBeenCalledWith("access");
     expect(result).toEqual({ ok: true, options: OPTIONS.options });
     expect(jar.get("__Host-passkey_register")).toBe("token-1");
@@ -252,7 +255,7 @@ describe("passkey registration", () => {
       passkey: { id: "p1" },
       recovery_codes: ["AAAA-1111", "BBBB-2222"],
     });
-    expect(await finishPasskeyRegistration(ATTESTATION)).toEqual({
+    expect(await finishPasskeyRegistration(ATTESTATION, "ann")).toEqual({
       ok: true,
       recoveryCodes: ["AAAA-1111", "BBBB-2222"],
     });
@@ -266,7 +269,7 @@ describe("passkey registration", () => {
   it("asks for a fresh sign-in when the API refuses the proof (403)", async () => {
     jar.set("__Host-passkey_register", "token-1");
     api.passkeyRegisterVerify.mockRejectedValue(new AuthApiError(403, "Fresh"));
-    expect(await finishPasskeyRegistration(ATTESTATION)).toEqual({
+    expect(await finishPasskeyRegistration(ATTESTATION, "ann")).toEqual({
       ok: false,
       error: PASSKEY_SIGN_IN_AGAIN,
     });
@@ -275,7 +278,7 @@ describe("passkey registration", () => {
   it("says passkeys are unavailable when the flag is off", async () => {
     jar.set("__Host-passkey_register", "token-1");
     api.passkeyRegisterVerify.mockRejectedValue(new AuthApiError(404, "Nope"));
-    expect(await finishPasskeyRegistration(ATTESTATION)).toEqual({
+    expect(await finishPasskeyRegistration(ATTESTATION, "ann")).toEqual({
       ok: false,
       error: PASSKEY_UNAVAILABLE,
     });
@@ -284,16 +287,62 @@ describe("passkey registration", () => {
   it("uses the generic add message for any other refusal", async () => {
     jar.set("__Host-passkey_register", "token-1");
     api.passkeyRegisterVerify.mockRejectedValue(new AuthApiError(400, "Bad"));
-    expect(await finishPasskeyRegistration(ATTESTATION)).toEqual({
+    expect(await finishPasskeyRegistration(ATTESTATION, "ann")).toEqual({
       ok: false,
       error: PASSKEY_ADD_FAILED,
     });
   });
 });
 
+describe("a passkey prompt drawn for another account", () => {
+  it.each(["ben", ""])("adds nothing at the start (%j)", async (account) => {
+    expect(await beginPasskeyRegistration(account)).toEqual({
+      ok: false,
+      reason: "other-account",
+    });
+    expect(api.passkeyRegisterOptions).not.toHaveBeenCalled();
+    expect(jar.size).toBe(0);
+  });
+
+  it.each(["token-1", null])(
+    "adds nothing at the end, and changes no cookie (%j)",
+    async (token) => {
+      if (token) jar.set("__Host-passkey_register", token);
+      expect(await finishPasskeyRegistration(ATTESTATION, "ben")).toEqual({
+        ok: false,
+        error: PASSKEY_ADD_FAILED,
+        otherAccount: true,
+      });
+      expect(api.passkeyRegisterVerify).not.toHaveBeenCalled();
+      expect(jar.size).toBe(token ? 1 : 0);
+    }
+  );
+
+  it("asks on Not now when the auth service can't say who is signed in", async () => {
+    session.exchangeSessionForAccessToken.mockRejectedValue(
+      new AuthApiError(503, "Down")
+    );
+    const data = new FormData();
+    data.set("account", "ann");
+    await expect(dismissPasskeyPrompt(data)).rejects.toThrow(
+      "redirect:/?ask=1"
+    );
+  });
+
+  it("asks who is signing in on Not now", async () => {
+    const data = new FormData();
+    data.set("account", "ben");
+    data.set("returnTo", "/continue?app=events");
+    await expect(dismissPasskeyPrompt(data)).rejects.toThrow(
+      `redirect:/?ask=1&returnTo=${encodeURIComponent("/continue?app=events")}`
+    );
+  });
+});
+
 describe("dismissPasskeyPrompt", () => {
   it("remembers the dismissal and goes to a safe returnTo", async () => {
     const data = new FormData();
+    data.set("account", "ann");
     data.set("returnTo", "/continue?app=events");
     await expect(dismissPasskeyPrompt(data)).rejects.toThrow(
       "redirect:/continue?app=events"
@@ -302,6 +351,7 @@ describe("dismissPasskeyPrompt", () => {
 
   it("falls back to the account home for an unsafe returnTo", async () => {
     const data = new FormData();
+    data.set("account", "ann");
     data.set("returnTo", "https://evil.example");
     await expect(dismissPasskeyPrompt(data)).rejects.toThrow("redirect:/");
   });

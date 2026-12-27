@@ -7,7 +7,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const action = vi.hoisted(() => ({ recordPostEventReview: vi.fn() }));
 vi.mock("@/app/desk/alerts/[id]/post-event-review-actions", () => action);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { PostEventReviewForm } from "./post-event-review-form";
+
+openDeskFor(STAFF_ID);
 
 const ALERT_ID = "11111111-2222-4333-8444-555555555555";
 const FORM = { name: "Add a review note" };
@@ -47,9 +51,13 @@ describe("PostEventReviewForm", () => {
     type("  Rain gauges passed the warning level twice.  ");
     fireEvent.click(screen.getByRole("button", SUBMIT));
     await waitFor(() =>
-      expect(action.recordPostEventReview).toHaveBeenCalledWith(ALERT_ID, {
-        body: "Rain gauges passed the warning level twice.",
-      })
+      expect(action.recordPostEventReview).toHaveBeenCalledWith(
+        ALERT_ID,
+        {
+          body: "Rain gauges passed the warning level twice.",
+        },
+        STAFF_ID
+      )
     );
     expect(action.recordPostEventReview).toHaveBeenCalledTimes(1);
   });

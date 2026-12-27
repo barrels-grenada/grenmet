@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ASK_WHEN_SIGNED_IN } from "@/components/ask-when-signed-in";
 import { reportError } from "@/lib/report-error";
 import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
+import { returnForAccount } from "@/lib/return-for-account";
 import { getRequestedAppName, getSafeReturnTo } from "@/lib/return-to";
 import type {
   PasswordResetSignInResponse,
@@ -21,7 +22,12 @@ import {
   resetPasswordAndSignIn,
   writeSessionCookie,
 } from "@/lib/session";
-import { askWhenSomeoneIsSignedIn } from "@/lib/signed-in-person";
+import type { SignedInPerson } from "@/lib/signed-in-person";
+import {
+  askWhenSomeoneIsSignedIn,
+  signedInPerson,
+  whoIsSigningInPath,
+} from "@/lib/signed-in-person";
 import type {
   ForgotPasswordState,
   ResetPasswordState,
@@ -116,31 +122,62 @@ export async function signInAction(
     };
   }
 
-  redirect(returnTo ?? "/");
+  redirect(returnForAccount(returnTo, response.user.id) ?? "/");
 }
 
 /** Where "Sign out of Barrels on this phone" lands: its own page, never `all=1`. */
 const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone" as Route;
 const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 
-async function endSession({
-  allSessions,
-  returnTo,
-}: {
-  allSessions: boolean;
-  returnTo: Route | null;
-}): Promise<never> {
-  const sessionToken = await readSessionCookie();
-  let ended = false;
+/**
+ * Which sessions a sign-out form may end, by the account it was drawn for:
+ * - that account is still signed in: what the button says;
+ * - another account is signed in now: none, and the person is asked who is
+ *   signing in;
+ * - nobody is: none are left to end;
+ * - unknown (an outage), or the form names no account (a page from before an
+ *   update): this browser's session only, whoever it belongs to, so a sign-out is
+ *   never refused and never reaches another device.
+ */
+async function sessionsToEnd(
+  account: string,
+  wanted: "all" | "one"
+): Promise<"all" | "one" | "none" | "ask"> {
+  if (!account) return "one";
+  let person: SignedInPerson | null;
+  try {
+    person = await signedInPerson();
+  } catch (error) {
+    reportError(error, "auth-session");
+    return "one";
+  }
+  if (!person) return "none";
+  return person.id === account ? wanted : "ask";
+}
 
-  if (sessionToken) {
+async function endSession({
+  account,
+  returnTo,
+  wanted,
+}: {
+  account: string;
+  returnTo: Route | null;
+  wanted: "all" | "one";
+}): Promise<never> {
+  const sessions = await sessionsToEnd(account, wanted);
+  if (sessions === "ask") redirect(whoIsSigningInPath(null));
+
+  const sessionToken = await readSessionCookie();
+  let endedAll = false;
+
+  if (sessionToken && sessions !== "none") {
     try {
-      if (allSessions) {
+      if (sessions === "all") {
         await logoutAllSessions(sessionToken);
+        endedAll = true;
       } else {
         await logoutSession(sessionToken);
       }
-      ended = true;
     } catch {
       // Clearing the local cookie still signs the browser out even if the upstream
       // session is already gone.
@@ -150,18 +187,19 @@ async function endSession({
   await clearSessionCookie();
   // Only a confirmed end of every session may land on the page that says so;
   // otherwise the plain signed-out page tells the truth (this browser only).
-  const claimsAll = allSessions && !ended && returnTo === SIGNED_OUT_ALL_PATH;
-  if (claimsAll) {
-    redirect("/signed-out");
-  }
+  if (returnTo === SIGNED_OUT_ALL_PATH && !endedAll) redirect("/signed-out");
   redirect(returnTo ?? "/");
 }
 
-/** Signing out of the Barrels account signs out of every app (ADR-0017). */
+/**
+ * Signing out of the Barrels account signs out of every app (ADR-0017). Counts
+ * for the account the form was drawn for.
+ */
 export async function signOutAction(formData: FormData): Promise<never> {
   return await endSession({
-    allSessions: true,
+    account: readString(formData, "account"),
     returnTo: getSafeReturnTo(readString(formData, "returnTo")),
+    wanted: "all",
   });
 }
 
@@ -169,12 +207,15 @@ export async function signOutAction(formData: FormData): Promise<never> {
  * "Sign out of Barrels on this phone" (ADR-0086): ends this browser's account
  * session only. Other devices and other sign-ins of the person are untouched.
  */
-export async function signOutThisDeviceAction(): Promise<never> {
+export async function signOutThisDeviceAction(
+  formData: FormData
+): Promise<never> {
   // A fixed target, not the form's: only the all-sessions action may land on the
   // page that says every session ended.
   return await endSession({
-    allSessions: false,
+    account: readString(formData, "account"),
     returnTo: SIGNED_OUT_THIS_DEVICE_PATH,
+    wanted: "one",
   });
 }
 
@@ -269,5 +310,5 @@ export async function resetPasswordAction(
     };
   }
 
-  redirect((await takeResetReturn()) ?? "/");
+  redirect(returnForAccount(await takeResetReturn(), session.user.id) ?? "/");
 }

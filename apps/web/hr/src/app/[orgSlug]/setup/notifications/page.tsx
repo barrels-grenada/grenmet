@@ -30,7 +30,7 @@ export default async function SetupNotificationsPage({
   const load = await loadNotificationSettings(accessToken, organisation.id);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

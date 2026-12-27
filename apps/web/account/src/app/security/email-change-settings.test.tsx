@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmItsYouAction } from "@/app/delete-account/actions";
+import { ANN, onAnnsPage } from "@/test/on-page";
 import { changeEmailAction } from "./actions";
 import { EmailChangeSettings } from "./email-change-settings";
 
@@ -33,6 +34,8 @@ function submitChange() {
 function submittedFields(index = -1): FormData {
   const call = vi.mocked(changeEmailAction).mock.calls.at(index);
   if (!call) throw new Error("changeEmailAction was not called");
+  // Every step says which account the page was opened for.
+  expect(call[1].get("account")).toBe(ANN);
   return call[1];
 }
 
@@ -42,7 +45,8 @@ function renderOpen(props: { hasPassword?: boolean; twoStep?: boolean } = {}) {
       currentEmail={OLD_EMAIL}
       hasPassword={props.hasPassword ?? true}
       twoStep={props.twoStep ?? false}
-    />
+    />,
+    onAnnsPage
   );
   openForm();
 }
@@ -64,6 +68,9 @@ describe("EmailChangeSettings", () => {
     expect(screen.queryByLabelText("New email address")).toBeNull();
     openForm();
     expect(screen.getByLabelText("New email address")).toHaveFocus();
+    expect(
+      screen.getByLabelText("New email address").closest("form")
+    ).toHaveAttribute("method", "post");
   });
 
   it("keeps the change button at a 44px tap target on phones", () => {

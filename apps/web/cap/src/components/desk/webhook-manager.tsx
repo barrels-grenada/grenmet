@@ -11,6 +11,7 @@ import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
 import type { WebhookRow } from "@/lib/desk/integrations";
 import { statusLabel } from "@/lib/desk/integrations";
+import { pageAccount } from "@/lib/desk/page-account";
 
 export const NO_WEBHOOKS = "Not configured: no webhook endpoint is set up.";
 
@@ -54,7 +55,7 @@ function WebhookForm({ row }: { row: WebhookRow }) {
     setError(null);
     setMessage("");
     startTransition(async () => {
-      const result = await updateWebhook(row.id, input);
+      const result = await updateWebhook(row.id, input, pageAccount());
       if (result.ok) {
         setMessage("Webhook saved.");
         router.refresh();
@@ -144,10 +145,13 @@ export function WebhookManager({ webhooks }: { webhooks: WebhookRow[] }) {
     const data = new FormData(form);
     setError(null);
     startTransition(async () => {
-      const result = await createWebhook({
-        name: String(data.get("name") ?? "").trim(),
-        url: String(data.get("url") ?? "").trim(),
-      });
+      const result = await createWebhook(
+        {
+          name: String(data.get("name") ?? "").trim(),
+          url: String(data.get("url") ?? "").trim(),
+        },
+        pageAccount()
+      );
       if (result.ok) {
         setCreated(result.data);
         form.reset();

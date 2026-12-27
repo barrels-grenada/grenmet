@@ -17,6 +17,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { ANN, onAnnsPage } from "@/test/on-page";
 import { NotificationPreferencesPanel } from "./notification-preferences-panel";
 
 const NOTHING_TO_CHOOSE = /There are no notifications to choose from yet/u;
@@ -50,6 +51,7 @@ const URGENT = {
 
 const server = setupServer();
 let sent: unknown[] = [];
+let account: string | null = null;
 let reply: (body: unknown) => Response = () =>
   HttpResponse.json([{ ...TICKETS, email_enabled: false }, URGENT]);
 
@@ -73,11 +75,15 @@ function mount(initial = [TICKETS, URGENT]) {
   server.use(
     http.put(PREFERENCES, async ({ request }) => {
       const body = await request.json();
+      account = request.headers.get("x-page-account");
       sent.push(body);
       return reply(body);
     })
   );
-  return render(<NotificationPreferencesPanel initialPreferences={initial} />);
+  return render(
+    <NotificationPreferencesPanel initialPreferences={initial} />,
+    onAnnsPage
+  );
 }
 
 describe("NotificationPreferencesPanel", () => {
@@ -113,6 +119,7 @@ describe("NotificationPreferencesPanel", () => {
     expect(sent).toEqual([
       [{ event_key: "events.ticket_issued", email_enabled: false }],
     ]);
+    expect(account).toBe(ANN);
     await waitFor(() =>
       expect(
         screen.getByRole("switch", { name: "Email: Tickets issued" })
@@ -131,6 +138,18 @@ describe("NotificationPreferencesPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "That notification cannot be turned off."
     );
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("says that another account is signed in now", async () => {
+    const detail = "Nothing was done: another account is signed in now.";
+    reply = () =>
+      HttpResponse.json({ code: "account_changed", detail }, { status: 412 });
+    mount();
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Bell: Tickets issued" })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
     expect(reportError).not.toHaveBeenCalled();
   });
 

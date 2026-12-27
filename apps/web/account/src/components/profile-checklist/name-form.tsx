@@ -10,6 +10,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { saveNameAction } from "@/app/profile/actions";
+import { PageAccountField } from "@/components/page-account";
 import type { NameFormState } from "@/lib/profile-form";
 
 interface NameFormProps {
@@ -34,6 +35,7 @@ export function NameForm({ firstName, lastName, onboarding }: NameFormProps) {
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      <PageAccountField />
       {onboarding ? <input name="onboarding" type="hidden" value="1" /> : null}
       <Field data-invalid={firstError ? true : undefined}>
         <FieldLabel htmlFor={firstId}>First name</FieldLabel>

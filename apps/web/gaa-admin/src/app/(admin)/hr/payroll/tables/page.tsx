@@ -4,6 +4,7 @@ import {
   hrListStatutoryTables,
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { ownPage } from "@/components/account-changed/own-page";
 import { loadPayroll } from "@/components/hr/payroll/load-payroll";
 import { resolvePayrollScope } from "@/components/hr/payroll/payroll-scope";
 import {
@@ -27,10 +28,10 @@ export default async function TablesPage({ searchParams }: PageProps) {
   const { org } = await searchParams;
   const scope = await resolvePayrollScope(org);
   if (scope.state === "none") {
-    return <PayrollNoOrganisation />;
+    return ownPage(<PayrollNoOrganisation />);
   }
   if (scope.state === "choose") {
-    return (
+    return ownPage(
       <PayrollChooseOrganisation
         basePath="/hr/payroll/tables"
         organisations={scope.organisations}
@@ -60,7 +61,7 @@ export default async function TablesPage({ searchParams }: PageProps) {
       employees.push({ user_id: person.user_id, name: person.employee_name });
     }
   }
-  return (
+  return ownPage(
     <div className="space-y-6">
       <PayrollSectionLinks />
       <PageHeader

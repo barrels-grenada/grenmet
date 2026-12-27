@@ -44,7 +44,7 @@ describe("saved progress", () => {
 describe("saving in the browser", () => {
   /** Shared by every tab, as localStorage is. */
   let stored: string | null;
-  let refuses: "nothing" | "saving" | "everything";
+  let refuses: "nothing" | "reading" | "saving" | "everything";
   const saved = () => JSON.parse(stored ?? "{}");
 
   /** A fresh copy of the module is a new tab, or this one after a reload. */
@@ -59,13 +59,13 @@ describe("saving in the browser", () => {
     vi.stubGlobal("window", {
       localStorage: {
         getItem: () => {
-          if (refuses === "everything") {
+          if (refuses === "reading" || refuses === "everything") {
             throw new Error("blocked");
           }
           return stored;
         },
         setItem: (_key: string, raw: string) => {
-          if (refuses !== "nothing") {
+          if (refuses === "saving" || refuses === "everything") {
             throw new Error("quota");
           }
           stored = raw;
@@ -105,6 +105,19 @@ describe("saving in the browser", () => {
     expect(tab.readProgress()).toEqual({ "math-lab/sets": 100 });
     refuses = "nothing";
     tab.saveResult("myrote/a", 100);
+    expect(saved()).toEqual({ "math-lab/sets": 100, "myrote/a": 100 });
+  });
+
+  it("writes nothing over saved progress it cannot read", async () => {
+    stored = '{"math-lab/sets":100}';
+    refuses = "reading";
+    const tab = await openTab();
+    tab.saveResult("myrote/a", 100);
+    tab.saveResult("myrote/b", 100);
+    expect(saved()).toEqual({ "math-lab/sets": 100 });
+    expect(tab.readProgress()).toEqual({ "myrote/a": 100, "myrote/b": 100 });
+    refuses = "nothing";
+    tab.removeResult("myrote/b");
     expect(saved()).toEqual({ "math-lab/sets": 100, "myrote/a": 100 });
   });
 

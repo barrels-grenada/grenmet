@@ -96,13 +96,17 @@ export function readProgress(): Progress {
   return lastProgress;
 }
 
-/** Applies one change to what is stored now, not to what this tab last saw. */
+/**
+ * Applies one change to what is stored now, not to what this tab last saw.
+ * If that can't be read, nothing is written: it would replace what is there.
+ */
 function save(key: string, change: Change): void {
   unsaved.set(key, change);
   try {
+    const stored = parseProgress(window.localStorage.getItem(STORAGE_KEY));
     window.localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify(withUnsaved(parseProgress(readRaw())))
+      JSON.stringify(withUnsaved(stored))
     );
     unsaved.clear();
   } catch {

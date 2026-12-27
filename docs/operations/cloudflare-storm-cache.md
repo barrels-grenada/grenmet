@@ -96,25 +96,34 @@ everything else under `/api/`, every other host, and router aliases such as
    off, or satellite pictures wait for the origin.
 3. After applying, check a path twice within eight seconds on production (staging sits
    behind Cloudflare Access and may not cache like production):
-   `curl -sI https://weather.barrels.gd/api/alerts/rss | grep -i 'cf-cache-status\|cache-control\|^age'`.
+   `curl -s -o /dev/null -D - https://weather.barrels.gd/api/alerts/rss | grep -i 'cf-cache-status\|cache-control\|^age'`.
    Expect `MISS` then `HIT`, and `BYPASS` or `DYNAMIC` with
    `-H 'Cookie: weather_session=probe'`.
 
-## Outage drill (5 minutes)
+## Outage drill (15 minutes)
 
-Only this proves the outage copy. Do it with a warning in effect (an Exercise is not in
-the feeds), or expect the feeds to fail, as rule 3 says. Write the date and the result here.
+Only this proves the outage copy. It makes one satellite picture unreachable for a few
+minutes and stops no server, so it needs no warning in effect. The feeds use the same
+Cloudflare rule. Do it with Always Online off, and write the date and the result here.
 
-1. Load `/api/alerts/rss`, `/api/alerts/geojson` and a satellite image so they are cached.
-   The copy is kept per Cloudflare location, so use the same connection throughout.
-2. Stop the web container (or block the origin). Wait 15 seconds. Reload the same paths:
-   they still answer, with `cf-cache-status: STALE` and a growing `Age`, and the feed says
-   when it was written.
-3. Load an HTML page: it fails. Pages have no outage copy.
-4. Look at a weather page that was open before step 2: within about a minute it says that it
-   has stopped updating, and since when.
-5. Start the origin again. The next request after eight seconds is a new copy, and the open
-   page updates by itself.
+**Do not stop the web container for it.** Traefik forgets a stopped container and answers
+404, and Cloudflare keeps the outage copy for a 5xx answer or an origin that it cannot
+reach ([Cloudflare: cache-control](https://developers.cloudflare.com/cache/concepts/cache-control/#revalidation)).
+For the same reason there is no outage copy while only the weather container is gone and
+the rest of the server runs.
+
+1. Pick a picture address, `https://weather.<domain>/api/satellite/<id>`. Load it twice with
+   `curl -s -o /dev/null -D -` (not `-I`: the rule is for GET); `cf-cache-status` must be
+   `HIT` the second time. The copy is kept per
+   Cloudflare location, so use the same connection throughout.
+2. In Cloudflare, Rules > Origin Rules, add a rule for exactly this host and path that
+   rewrites the destination port to one that the server keeps closed.
+3. Wait two and a half minutes, so that the copy is older than its 60 seconds and the 60 of
+   background refresh. Load the picture again, and allow it half a minute: it still answers,
+   with `cf-cache-status: STALE` and a growing `age`. An error means that the outage copy
+   does not work.
+4. Delete the rule. Within a few minutes the picture answers `MISS`, `EXPIRED` or `HIT` with a
+   small `age`.
 
 | Date | Result |
 | --- | --- |

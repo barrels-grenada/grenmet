@@ -30,7 +30,7 @@ export function progressWords(
     return "You cannot see who has confirmed it";
   }
   if (needed === 0) {
-    return "Nobody employed now has to confirm it";
+    return "Nobody you can see has to confirm it";
   }
   return `${confirmed} of ${needed} ${needed === 1 ? "person has" : "people have"} confirmed`;
 }

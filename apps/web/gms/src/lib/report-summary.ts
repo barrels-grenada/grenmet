@@ -1,4 +1,5 @@
 import type { ProductKind, ProductValues } from "@barrelsgd/gms/products";
+import { isRainChanceNotGiven } from "@barrelsgd/gms/products";
 import { wallClockLabel } from "@/lib/clock";
 
 export type ReportIcon =
@@ -61,7 +62,14 @@ export function reportSummary(
     candidates = [
       ["maxTemperature", "high", "Maximum", temperature(values.maxTemperature)],
       ["minTemperature", "low", "Minimum", temperature(values.minTemperature)],
-      ["rainChance", "rain", "Chance of rain", values.rainChance],
+      [
+        "rainChance",
+        "rain",
+        "Chance of rain",
+        isRainChanceNotGiven("rainChance", values.rainChance)
+          ? ""
+          : values.rainChance,
+      ],
       ["wind", "wind", "Wind", values.wind],
     ];
     // Tonight has no maximum: the evening paper leaves it out too.

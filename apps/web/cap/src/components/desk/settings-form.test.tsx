@@ -8,7 +8,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const actions = vi.hoisted(() => ({ saveCapSettings: vi.fn() }));
 vi.mock("@/app/desk/settings/actions", () => actions);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { SettingsForm } from "./settings-form";
+
+openDeskFor(STAFF_ID);
 
 const REVIEW_BUTTON = /review and save/iu;
 
@@ -56,9 +60,32 @@ describe("SettingsForm", () => {
         sender: "gms.gd",
         web: "https://gms.example.test",
         wmo_oid: null,
-      })
+      }),
+      STAFF_ID
     );
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("still says so when the saved values are read again", async () => {
+    actions.saveCapSettings.mockResolvedValue({
+      data: deskSettings(),
+      ok: true,
+    });
+    const { rerender } = render(<SettingsForm initial={deskSettings()} />);
+    fireEvent.click(screen.getByRole("button", { name: REVIEW_BUTTON }));
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await screen.findByText("CAP settings saved.");
+    rerender(
+      <SettingsForm
+        initial={{
+          ...deskSettings(),
+          sender_name: "Saved name",
+          updated_at: "2026-12-27T09:00:00Z",
+        }}
+      />
+    );
+    expect(screen.getByText("CAP settings saved.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sender name")).toHaveValue("Saved name");
   });
 
   it("shows a plain error and keeps the values when the save is refused", async () => {

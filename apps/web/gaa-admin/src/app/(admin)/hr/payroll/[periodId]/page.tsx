@@ -1,6 +1,7 @@
 import { hrGetPayPeriod } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ownPage } from "@/components/account-changed/own-page";
 import {
   loadEffectiveAccess,
   loadPayroll,
@@ -30,7 +31,7 @@ export default async function PayPeriodPage({ params }: PageProps) {
   );
   const status = period.state === "ready" ? period.data.period.status : "OPEN";
   const start = period.state === "ready" ? period.data.period.start_date : "";
-  return (
+  return ownPage(
     <div className="space-y-6">
       <Link
         className="text-info text-sm underline-offset-4 hover:underline"

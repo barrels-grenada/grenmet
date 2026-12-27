@@ -4,6 +4,11 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createCheckIn, startRedemption } from "@/lib/account-rewards";
+import {
+  ACCOUNT_FIELD,
+  accountRefusal,
+  OTHER_ACCOUNT,
+} from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 
@@ -20,6 +25,9 @@ export async function redeemCard(formData: FormData): Promise<never> {
   const programId = String(formData.get("program_id") ?? "");
   const session = await getSession();
   if (!session) redirect("/signin?returnTo=%2Frewards");
+  if (accountRefusal(formData.get(ACCOUNT_FIELD), session.userId)) {
+    redirect(`/rewards?notice=${OTHER_ACCOUNT}`);
+  }
   if (!UUID.test(programId)) redirect("/rewards?notice=failed");
 
   let notice: "redeeming" | "not-ready" | "failed";
@@ -51,6 +59,9 @@ export async function checkIn(formData: FormData): Promise<never> {
   const token = String(formData.get("token") ?? "").trim();
   const session = await getSession();
   if (!session) redirect("/signin?returnTo=%2Frewards");
+  if (accountRefusal(formData.get(ACCOUNT_FIELD), session.userId)) {
+    redirect(`/rewards?notice=${OTHER_ACCOUNT}`);
+  }
   // Mirrors the API bound (10 to 200 characters) without a round trip.
   if (token.length < 10 || token.length > 200) {
     redirect("/rewards?notice=invalid-code#check-in");

@@ -57,7 +57,7 @@ export default async function ExportSettingsPage({ params }: ExportProps) {
   const load = await loadExportSettings(accessToken, organisation.id);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

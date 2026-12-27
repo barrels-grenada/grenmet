@@ -30,6 +30,7 @@ import {
   PASSKEY_UNAVAILABLE,
 } from "@/lib/passkey-types";
 import { reportError } from "@/lib/report-error";
+import { returnForAccount } from "@/lib/return-for-account";
 import { getSafeReturnTo } from "@/lib/return-to";
 import {
   exchangeSessionForAccessToken,
@@ -39,6 +40,7 @@ import {
 } from "@/lib/session";
 import {
   askWhenSomeoneIsSignedIn,
+  formIsForThisPerson,
   whoIsSigningInPath,
 } from "@/lib/signed-in-person";
 
@@ -77,13 +79,17 @@ function registerFailure(error: unknown): PasskeyRegisterResult {
   return { ok: false, error: PASSKEY_ADD_FAILED };
 }
 
-/** The signed-in person's access token, or null when there is no live session. */
-async function accessTokenOrNull(): Promise<string | null> {
+/** The signed-in person's id and access token, or null when there is no live session. */
+async function signedInAccount(): Promise<{
+  accessToken: string;
+  id: string;
+} | null> {
   const sessionToken = await readSessionCookie();
   if (!sessionToken) return null;
   try {
-    const { access_token } = await exchangeSessionForAccessToken(sessionToken);
-    return access_token;
+    const { access_token, user } =
+      await exchangeSessionForAccessToken(sessionToken);
+    return { accessToken: access_token, id: user.id };
   } catch (error) {
     if (!isRefusal(error)) reportError(error, "auth-passkey");
     return null;
@@ -117,11 +123,11 @@ export async function beginPasskeySignIn(
   }
 }
 
-/** Verify the passkey and open its session; the refusal, or null when it worked. */
+/** Verify the passkey and open its session; the refusal, or whose session it is. */
 async function passkeySession(
   credential: PasskeyAssertion,
   totpCode: string | undefined
-): Promise<PasskeySignInResult | null> {
+): Promise<PasskeySignInResult | { ok: true; account: string }> {
   const ceremonyToken = await takeCeremonyToken(PASSKEY_SIGN_IN_COOKIE);
   if (!ceremonyToken || typeof credential !== "object" || !credential) {
     return { ok: false, error: PASSKEY_SIGN_IN_FAILED };
@@ -135,7 +141,7 @@ async function passkeySession(
         : undefined
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
-    return null;
+    return { ok: true, account: session.user.id };
   } catch (error) {
     // The passkey was good but the account also needs a code (the API spent the
     // ceremony): ask for it, and the next try starts a fresh ceremony.
@@ -151,21 +157,31 @@ export async function finishPasskeySignIn(
   credential: PasskeyAssertion,
   page: PasskeySignInPage & { totpCode?: string }
 ): Promise<PasskeySignInResult> {
-  const refusal = await passkeySession(credential, page.totpCode);
-  if (refusal) {
-    if (await askOnSignInPage(page)) return refusal;
-    redirect(whoIsSigningInPath(getSafeReturnTo(page.returnTo)));
+  // Asked again here: the prompt can stay open for a long time.
+  if (!(await askOnSignInPage(page))) {
+    return { ok: false, error: PASSKEY_SIGN_IN_FAILED };
+  }
+  const returnTo = getSafeReturnTo(page.returnTo);
+  const result = await passkeySession(credential, page.totpCode);
+  if (!result.ok) {
+    if (await askOnSignInPage(page)) return result;
+    redirect(whoIsSigningInPath(returnTo));
   }
   // Same place a code sign-in returns to; validated before it is used.
-  redirect(getSafeReturnTo(page.returnTo) ?? "/");
+  redirect(returnForAccount(returnTo, result.account) ?? "/");
 }
 
-export async function beginPasskeyRegistration(): Promise<PasskeyStartResult> {
-  const accessToken = await accessTokenOrNull();
-  if (!accessToken) return { ok: false, reason: "failed" };
+/** `account` is the id the prompt was drawn for: a passkey is added to no other. */
+export async function beginPasskeyRegistration(
+  account: string
+): Promise<PasskeyStartResult> {
+  const signedIn = await signedInAccount();
+  if (!signedIn) return { ok: false, reason: "failed" };
+  if (signedIn.id !== account) return { ok: false, reason: "other-account" };
   try {
-    const { options, ceremony_token } =
-      await passkeyRegisterOptions(accessToken);
+    const { options, ceremony_token } = await passkeyRegisterOptions(
+      signedIn.accessToken
+    );
     await setCeremonyToken(PASSKEY_REGISTER_COOKIE, ceremony_token);
     return { ok: true, options };
   } catch (error) {
@@ -174,17 +190,23 @@ export async function beginPasskeyRegistration(): Promise<PasskeyStartResult> {
 }
 
 export async function finishPasskeyRegistration(
-  credential: PasskeyAttestation
+  credential: PasskeyAttestation,
+  account: string
 ): Promise<PasskeyRegisterResult> {
+  // First, and before any cookie changes: a change draws the page again, for
+  // whoever is signed in now.
+  const signedIn = await signedInAccount();
+  if (!signedIn) return { ok: false, error: PASSKEY_SIGN_IN_AGAIN };
+  if (signedIn.id !== account) {
+    return { ok: false, error: PASSKEY_ADD_FAILED, otherAccount: true };
+  }
   const ceremonyToken = await takeCeremonyToken(PASSKEY_REGISTER_COOKIE);
   if (!ceremonyToken || typeof credential !== "object" || !credential) {
     return { ok: false, error: PASSKEY_ADD_FAILED };
   }
-  const accessToken = await accessTokenOrNull();
-  if (!accessToken) return { ok: false, error: PASSKEY_SIGN_IN_AGAIN };
   try {
     const registered = await passkeyRegisterVerify(
-      accessToken,
+      signedIn.accessToken,
       ceremonyToken,
       credential
     );
@@ -195,9 +217,13 @@ export async function finishPasskeyRegistration(
   }
 }
 
-/** "Not now": remembered for the browser, then on to `returnTo`. Works without script. */
+/** "Not now", or done with the recovery codes: remembered for the browser, then on to `returnTo`. Works without script. */
 export async function dismissPasskeyPrompt(formData: FormData): Promise<void> {
   const value = formData.get("returnTo");
+  const returnTo = getSafeReturnTo(typeof value === "string" ? value : null);
+  if (!(await formIsForThisPerson(formData.get("account")))) {
+    redirect(whoIsSigningInPath(returnTo));
+  }
   await rememberPasskeyOffer();
-  redirect(getSafeReturnTo(typeof value === "string" ? value : null) ?? "/");
+  redirect(returnTo ?? "/");
 }

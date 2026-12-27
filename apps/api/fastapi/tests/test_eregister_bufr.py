@@ -328,3 +328,31 @@ def test_an_override_without_a_digest_or_of_the_wrong_type_is_ignored() -> None:
     record = _record()
     assert bufr.override_for({**record, bufr.OVERRIDE_KEY: "yes"}) is None
     assert bufr.override_for({**record, bufr.OVERRIDE_KEY: {"reason": "x"}}) is None
+
+
+def test_wet_bulb_and_correction_are_verified() -> None:
+    workbook, decoded = workbook_and_decoded({**CALM, "wet_bulb": "0230"})
+    row = encode.wis2_row(
+        workbook, decoded, OBSERVED, bufr.wis2box_settings, update_sequence=2
+    )
+    values = bufr.decode(bufr.to_bufr(encode.wis2_csv(row)))
+
+    def failures(sequence: int) -> set[str]:
+        return {
+            c.name
+            for c in bufr.compare(
+                workbook=workbook,
+                decoded=decoded,
+                observed_at=OBSERVED,
+                config=bufr.wis2box_settings,
+                values=values,
+                descriptors=bufr.template_descriptors(),
+                update_sequence=sequence,
+            )
+            if not c.ok
+        }
+
+    assert not failures(2)
+    assert failures(1) == {"update_sequence"}
+    values["wetBulbTemperature"] = None
+    assert failures(2) == {"wet_bulb_k"}

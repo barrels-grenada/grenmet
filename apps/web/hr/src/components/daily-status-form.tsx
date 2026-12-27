@@ -6,6 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { fileDailyStatusAction } from "@/app/[orgSlug]/forms/status/actions";
+import { AccountForm } from "@/components/account-form";
 import type { DailyStatusState } from "@/lib/daily-status-state";
 import {
   DAILY_STATUS_IDLE,
@@ -126,10 +127,11 @@ export function DailyStatusForm({
   }
 
   return (
-    <form
+    <AccountForm
       action={action}
       aria-describedby={state.status === "error" ? `${id}-message` : undefined}
       className="grid max-w-xl gap-4"
+      state={state}
     >
       <input name="report_date" type="hidden" value={date} />
       <input name="shift_code" type="hidden" value={shift} />
@@ -239,6 +241,6 @@ export function DailyStatusForm({
           {state.message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

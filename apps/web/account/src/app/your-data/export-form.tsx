@@ -10,9 +10,10 @@ import {
   noticeBoxClass,
   textLinkClass,
 } from "@/components/form-styles";
+import { usePageAccount, usePageClient } from "@/components/page-account";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
 import type { ConfirmProofNeeds } from "@/lib/account-api-client";
-import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
+import { ACCOUNT_CHANGED } from "@/lib/page-account";
 import type { ExportFormat } from "@/lib/personal-export";
 import {
   exportFileName,
@@ -98,19 +99,27 @@ function twoStepNeed(detail: string): keyof typeof TWO_STEP | null {
 }
 
 /**
- * What a 403 asks of the person: "Confirm it's you" for an old sign-in, or the
- * two-step sign-in that a staff account needs. Null for any other refusal: it is a
+ * What a refusal asks of the person. A 403: "Confirm it's you" for an old sign-in, or
+ * the two-step sign-in that a staff account needs. A 412 of our own proxy: the page
+ * was opened for another account. Null for any other refusal: it is a
  * plain failure, and it is reported.
  */
 async function refusedOutcome(
+  status: number,
   body: unknown,
-  format: ExportFormat
+  format: ExportFormat,
+  account: string
 ): Promise<Outcome | null> {
   const { code, detail } = refusalOf(body);
+  if (status === 412 && code === ACCOUNT_CHANGED) {
+    return { kind: "failed", message: detail || FAILED };
+  }
+  if (status !== 403) return null;
   if (code === RECENT_SIGN_IN_REQUIRED) {
-    const proof = await exportProofAction();
+    const proof = await exportProofAction(account);
     if (proof === "signed-out") return { kind: "failed", message: SIGNED_OUT };
     if (!proof) return { kind: "failed", message: FAILED };
+    if ("refused" in proof) return { kind: "failed", message: proof.refused };
     return {
       format,
       kind: "confirm",
@@ -154,6 +163,8 @@ const BUTTON_CLASS =
  * not `disabled`, so nothing is lost from the page) and no second request goes out.
  */
 export function ExportForm() {
+  const account = usePageAccount();
+  const client = usePageClient();
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
   const [checking, setChecking] = useState(false);
@@ -170,9 +181,10 @@ export function ExportForm() {
     setBusy(format);
     setOutcome({ kind: "idle" });
     try {
-      ensureSameOriginApiClient();
       const { data, error, response } = await authDownloadMyData({
         body: { format },
+        // The proxy makes the file only for the account the page was opened for.
+        client,
         parseAs: "blob",
         throwOnError: false,
       });
@@ -183,8 +195,12 @@ export function ExportForm() {
         setOutcome({ kind: "saved" });
         return;
       }
-      const refused =
-        response.status === 403 ? await refusedOutcome(error, format) : null;
+      const refused = await refusedOutcome(
+        response.status,
+        error,
+        format,
+        account
+      );
       if (refused) {
         setOutcome(refused);
         return;
@@ -259,6 +275,7 @@ export function ExportForm() {
           <p>{TWO_STEP[outcome.need].message}</p>
           {outcome.need === "authenticator" ? (
             <SignInAgainForm
+              account={account}
               label="Sign in again with your code"
               returnTo="/your-data"
             />

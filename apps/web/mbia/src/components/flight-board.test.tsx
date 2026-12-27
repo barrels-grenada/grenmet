@@ -5,7 +5,7 @@ import { FlightBoard } from "@/components/flight-board";
 import type { Flight } from "@/lib/flights";
 
 const DEPARTURES_RE = /departures/iu;
-const LAURISTON_RE = /lauriston/iu;
+const CARRIACOU_RE = /carriacou/iu;
 const SAMPLE_RE = /sample data/iu;
 const RECENT_RE = /recent movements.*not a live board/iu;
 const NO_ARRIVALS_RE = /no arrivals listed/iu;
@@ -59,17 +59,17 @@ describe("FlightBoard", () => {
     expect(screen.queryByText("AA 1509")).not.toBeInTheDocument();
   });
 
-  it("switches airports to Lauriston", async () => {
+  it("switches airports to Carriacou", async () => {
     const user = userEvent.setup();
     render(<FlightBoard flights={FLIGHTS} />);
-    await user.click(screen.getByRole("button", { name: LAURISTON_RE }));
+    await user.click(screen.getByRole("button", { name: CARRIACOU_RE }));
     expect(screen.getByText("SVD 211")).toBeInTheDocument();
   });
 
   it("hides the airport toggle in compact mode", () => {
     render(<FlightBoard compact flights={FLIGHTS} />);
     expect(
-      screen.queryByRole("button", { name: LAURISTON_RE })
+      screen.queryByRole("button", { name: CARRIACOU_RE })
     ).not.toBeInTheDocument();
   });
 

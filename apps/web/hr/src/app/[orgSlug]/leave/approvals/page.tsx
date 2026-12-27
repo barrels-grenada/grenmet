@@ -78,7 +78,7 @@ export default async function LeaveApprovalsPage({
   const access = await loadMyPermissionKeys(accessToken);
   if (access.ok && !access.keys.has(LEAVE_APPROVAL_KEY)) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p className="text-muted-foreground">
           Your Barrels HR access does not include approving leave.
@@ -88,7 +88,7 @@ export default async function LeaveApprovalsPage({
   }
   if (!access.ok) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p className="text-muted-foreground" role="alert">
           We could not check your access just now. Refresh the page to try
@@ -153,7 +153,7 @@ export default async function LeaveApprovalsPage({
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       {header}
       {notice ? <p role="status">{notice}</p> : null}
       {body}

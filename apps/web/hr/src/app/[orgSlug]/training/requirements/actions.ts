@@ -10,18 +10,39 @@ import {
 } from "@/lib/hr-training";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { isUuid } from "@/lib/page-query";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot set training in this organisation.";
 const MAX_MONTHS = 120;
 
-async function openOrganisation(orgSlug: string) {
-  const session = await requireSession(`/${orgSlug}/training/requirements`);
+type Opened =
+  | { ok: false; refusal: string }
+  | {
+      accessToken: string;
+      ok: true;
+      organisation: { id: string; slug: string };
+    };
+
+async function openOrganisation(
+  orgSlug: string,
+  data: FormData
+): Promise<Opened> {
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/training/requirements`,
+    data
+  );
+  if (refusal) {
+    return { ok: false, refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   return access.state === "granted"
-    ? { accessToken: session.accessToken, organisation: access.organisation }
-    : null;
+    ? {
+        accessToken: session.accessToken,
+        ok: true,
+        organisation: access.organisation,
+      }
+    : { ok: false, refusal: NO_ACCESS };
 }
 
 /** The matrix and the records page read the requirements too. */
@@ -38,9 +59,9 @@ export async function saveRequirementAction(
   data: FormData
 ): Promise<SetupFormState> {
   const orgSlug = formText(data, "org_slug");
-  const open = await openOrganisation(orgSlug);
-  if (!open) {
-    return { status: "error", message: NO_ACCESS };
+  const open = await openOrganisation(orgSlug, data);
+  if (!open.ok) {
+    return { status: "error", message: open.refusal };
   }
   const course = formText(data, "course_name");
   const months = formText(data, "valid_months");
@@ -79,8 +100,11 @@ export async function removeRequirementAction(
 ): Promise<SetupFormState> {
   const orgSlug = formText(data, "org_slug");
   const requirementId = formText(data, "requirement_id");
-  const open = await openOrganisation(orgSlug);
-  if (!(open && isUuid(requirementId))) {
+  const open = await openOrganisation(orgSlug, data);
+  if (!open.ok) {
+    return { status: "error", message: open.refusal };
+  }
+  if (!isUuid(requirementId)) {
     return { status: "error", message: NO_ACCESS };
   }
   // The API decides in the requirement's own organisation, so an id from another

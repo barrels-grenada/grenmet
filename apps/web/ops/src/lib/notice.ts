@@ -60,6 +60,7 @@ const SUBJECT = {
   reopen: "Incident reopened.",
   close: "Incident closed.",
   comment: "Update added.",
+  "handover-withdraw": "Handover withdrawn.",
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
   ...INSPECTION_SUBJECT,

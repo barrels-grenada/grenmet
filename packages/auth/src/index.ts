@@ -1,7 +1,6 @@
 export {
   SessionUserProvider,
   signOut,
-  signOutEverywhere,
   useSessionUser,
 } from "./client/index";
 export type {

@@ -20,10 +20,13 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
+import type { AccountClient } from "@/lib/page-account-client";
+import { useAccountClient } from "@/lib/page-account-client";
 import type { EregisterActionKey } from "./eregister-access";
 import { useEregisterCan } from "./eregister-access";
 import { BufrCheck } from "./eregister-bufr-override";
 import { iwxxmStatus } from "./eregister-iwxxm";
+import { RegisterReference } from "./eregister-reference";
 import { isSynopRefusal } from "./eregister-refusal";
 import { SectionCard } from "./eregister-ui";
 
@@ -121,6 +124,7 @@ interface DecisionResult {
 }
 
 function decide(
+  client: AccountClient,
   action: QcAction,
   id: string,
   reason: string,
@@ -132,12 +136,14 @@ function decide(
   if (action === "review") {
     return eregisterReviewRegisterObservation({
       body: { note: text, outcome, updated_at: seenUpdatedAt },
+      client,
       path,
       throwOnError: false as const,
     });
   }
   const options = {
     body: { reason: text, updated_at: seenUpdatedAt },
+    client,
     path,
     throwOnError: false as const,
   };
@@ -167,6 +173,7 @@ function DecisionDialog({
   onRefused: (message: string, typed: TypedDecision) => void;
   typed: TypedDecision | null;
 }) {
+  const client = useAccountClient();
   const [reason, setReason] = useState(typed?.reason ?? "");
   const [outcome, setOutcome] = useState<ReviewOutcome>(
     typed?.outcome ?? "reviewed"
@@ -181,7 +188,14 @@ function DecisionDialog({
   const submit = () => {
     setPending(true);
     setError(null);
-    decide(action, observation.id, reason, outcome, observation.updated_at)
+    decide(
+      client,
+      action,
+      observation.id,
+      reason,
+      outcome,
+      observation.updated_at
+    )
       .then((result) => {
         if (result.error || !result.data) {
           const status = result.response?.status;
@@ -254,17 +268,19 @@ function DecisionDialog({
   );
 }
 
-/** The IWXXM METAR check in words; the colour only repeats what the text says. */
+/** The IWXXM METAR check in words; the weight only repeats what the text says. */
 function IwxxmLine({ observation }: { observation: RegisterObservationRead }) {
   const status = iwxxmStatus(observation);
   if (!status) return null;
   return (
     <p
       className={
-        status.ok ? "text-muted-foreground text-xs" : "text-warning text-xs"
+        status.ok
+          ? "text-muted-foreground text-xs"
+          : "text-foreground text-xs font-medium"
       }
     >
-      {status.text}
+      {status.text} <RegisterReference field="iwxxm" />
     </p>
   );
 }
@@ -298,15 +314,19 @@ function ObservationLine({
         <ul className="text-destructive list-disc pl-5 text-xs">
           {errors.map((issue) => (
             <li key={`${issue.field}-${issue.code}-${issue.message}`}>
-              Error: {issue.message}
+              Error: {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
             </li>
           ))}
         </ul>
       ) : null}
       {warnings.length > 0 ? (
-        <ul className="text-warning list-disc pl-5 text-xs">
+        <ul className="text-foreground marker:text-warning list-disc pl-5 text-xs">
           {warnings.map((issue) => (
-            <li key={`${issue.field}-${issue.code}`}>{issue.message}</li>
+            <li key={`${issue.field}-${issue.code}`}>
+              {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
+            </li>
           ))}
         </ul>
       ) : null}

@@ -8,7 +8,10 @@ import {
   readSessionCookie,
 } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
-import { signedInPerson, whoIsSigningInPath } from "@/lib/signed-in-person";
+import {
+  formIsForThisPerson,
+  whoIsSigningInPath,
+} from "@/lib/signed-in-person";
 
 function read(formData: FormData, key: string): string | null {
   const value = formData.get(key);
@@ -21,18 +24,25 @@ function read(formData: FormData, key: string): string | null {
  */
 export async function continueAsSignedIn(formData: FormData): Promise<void> {
   const returnTo = getSafeReturnTo(read(formData, "returnTo"));
-  const person = await signedInPerson().catch(() => undefined);
   // Nobody signed in: the sign-in page shows its form.
-  if (person !== null && person?.id !== read(formData, "account")) {
+  if (!(await formIsForThisPerson(formData.get("account")))) {
     redirect(whoIsSigningInPath(returnTo));
   }
-  // The sign-in page sends a signed-in visitor on, after the terms check.
-  redirect(signInPath("/", { returnTo }));
+  // The sign-in page sends this account on, after the terms check.
+  const account = read(formData, "account") ?? undefined;
+  redirect(signInPath("/", { account, returnTo }));
 }
 
-/** "Use another account": ends this browser's account session only, then signs in. */
+/**
+ * "Use another account": ends this browser's account session only, then signs in.
+ * Ends only the session of the account the question named; for another one, the
+ * question comes again.
+ */
 export async function signInAsAnotherPerson(formData: FormData): Promise<void> {
   const returnTo = getSafeReturnTo(read(formData, "returnTo"));
+  if (!(await formIsForThisPerson(formData.get("account")))) {
+    redirect(whoIsSigningInPath(returnTo));
+  }
   const sessionToken = await readSessionCookie();
   if (sessionToken) {
     try {

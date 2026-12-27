@@ -14,7 +14,8 @@ import { assertNodeRuntime } from "./static-export.mjs";
 assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
 
 const LEADING_SLASHES = /^\/+/u;
-const TRAILING_SLASHES = /\/+$/u;
+// Tried only where a run of slashes starts, so a long run in an address costs no time.
+const TRAILING_SLASHES = /(?<!\/)\/+$/u;
 const WHITESPACE = /\s+/u;
 
 const CONTENT_TYPES = {

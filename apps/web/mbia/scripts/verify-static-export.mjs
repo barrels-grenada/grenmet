@@ -87,8 +87,9 @@ if (existsSync(out) && statSync(out).isDirectory()) {
     }
   }
   // An old address must forward to a page that is there, and not be a page itself.
+  const redirectsFile = path.join(out, "_redirects");
   const redirects = redirectEntries(
-    readFileSync(path.join(out, "_redirects"), "utf8")
+    existsSync(redirectsFile) ? readFileSync(redirectsFile, "utf8") : ""
   );
   for (const [from, to] of redirects) {
     if (resolveStaticFile(out, from)) problems.push(`${from} is still a page`);

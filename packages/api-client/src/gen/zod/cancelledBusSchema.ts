@@ -11,6 +11,11 @@ import { transportDirectionSchema } from "./transportDirectionSchema.js";
  */
 export const cancelledBusSchema = z.object({
   /**
+   * Runid
+   * The run of a check-in on this bus.
+   */
+  runId: z.int(),
+  /**
    * Tripid
    */
   tripId: z.int(),

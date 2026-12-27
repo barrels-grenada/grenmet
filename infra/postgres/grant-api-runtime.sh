@@ -35,7 +35,8 @@ SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I GRANT USAGE, SELECT ON SEQUE
 SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I GRANT USAGE ON SCHEMAS TO %I', current_user, :'runtime_role') \gexec
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON public.alembic_version FROM %I', :'runtime_role') \gexec
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON %s FROM %I', t, :'runtime_role')
-FROM unnest(ARRAY['public.schema_release_head', 'public.schema_known_revision', 'public.schema_contract_floor']) AS t
+FROM unnest(ARRAY['public.schema_release_head', 'public.schema_known_revision',
+                  'public.schema_contract_floor', 'public.schema_history_release']) AS t
 WHERE to_regclass(t) IS NOT NULL \gexec
 COMMIT;
 SQL

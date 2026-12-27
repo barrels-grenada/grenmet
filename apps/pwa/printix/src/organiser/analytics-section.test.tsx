@@ -84,7 +84,10 @@ describe("the live dashboard", () => {
     open();
 
     await screen.findByRole("heading", { name: "Live at the gates" });
-    expect(screen.getByText("In the last 10 minutes")).toBeInTheDocument();
+    // The heading is there before the numbers.
+    expect(
+      await screen.findByText("In the last 10 minutes")
+    ).toBeInTheDocument();
     expect(screen.getByText("1.5 a minute")).toBeInTheDocument();
     const chart = screen.getByRole("img", { name: BAR_CHART });
     expect(chart).toHaveAccessibleName(CHART_NAME);
@@ -224,7 +227,8 @@ describe("nothing to count yet", () => {
       "Recent scans",
       "After the event",
     ]) {
-      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+      // The first heading is there before the numbers.
+      expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
     }
     expect(
       screen.getAllByText(

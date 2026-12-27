@@ -48,6 +48,11 @@ export const keyPublicSchema = z.object({
    */
   loan_id: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Custody Id
+   * The movement that gave the key to its present holder
+   */
+  custody_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * Offered To
    */
   offered_to: z.union([z.uuid(), z.null().nullable()]),

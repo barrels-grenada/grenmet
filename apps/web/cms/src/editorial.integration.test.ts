@@ -30,7 +30,7 @@ import {
   findQuestions,
   findWeatherNow,
 } from "./lib/public-feed";
-import { publicWhere } from "./lib/publication-window";
+import { isOnSite, publicWhere } from "./lib/publication-window";
 import type { EditorialSlug } from "./lib/reader-fields";
 import { feedRead, READER_FIELDS } from "./lib/reader-fields";
 import { limitSignedOut } from "./lib/signed-out";
@@ -1148,6 +1148,42 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         expect((await read(`/${slug}?${all}`, editor)).json.totalDocs).toBe(4);
       }
     );
+
+    it("agrees with the stored-story query at the exact publication boundaries", async () => {
+      const story = await payload.findByID({
+        collection: "stories",
+        id: ids.stories.live,
+        depth: 0,
+      });
+      if (!(story.publishAt && story.unpublishAt)) {
+        throw new Error("The fixture story needs a start and an end.");
+      }
+      const from = Date.parse(story.publishAt);
+      const until = Date.parse(story.unpublishAt);
+      const checks = [
+        [from - 1, false],
+        [from, true],
+        [until - 1, true],
+        [until, false],
+      ] as const;
+
+      for (const [at, visible] of checks) {
+        const now = new Date(at);
+        const result = await payload.find({
+          collection: "stories",
+          // Evaluate this predicate alone at the fixed time.
+          overrideAccess: true,
+          depth: 0,
+          limit: 1,
+          where: publicWhere("stories", now, { id: { equals: story.id } }),
+        });
+
+        expect(isOnSite(story, now)).toBe(visible);
+        expect(result.docs.map(({ id }) => id)).toEqual(
+          visible ? [story.id] : []
+        );
+      }
+    });
 
     /** One signed-out answer in full, but for the address it was asked at. */
     async function answer(

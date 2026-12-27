@@ -8,6 +8,7 @@ import {
   textLinkClass,
 } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 import { activateAccount } from "./actions";
 
 // The link's fragment says which flow issued it. Staff activation keeps its own wording.
@@ -92,7 +93,7 @@ export function ActivationForm() {
             </button>
           </>
         )}
-        <Link className={textLinkClass} href="/">
+        <Link className={textLinkClass} href={SIGN_IN_HREF}>
           {state.done ? "Sign in" : "Back to sign in"}
         </Link>
       </form>

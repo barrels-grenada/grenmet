@@ -6,6 +6,10 @@
 import type { TransportDirection } from "./TransportDirection.js";
 
 export type CancelledBus = {
+  /**
+   * @description The run of a check-in on this bus.
+   */
+  runId: number;
   tripId: number;
   /**
    * Format: `date`

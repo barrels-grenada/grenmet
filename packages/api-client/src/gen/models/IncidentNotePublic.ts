@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { IncidentNoteKind } from "./IncidentNoteKind.js";
+
 export type IncidentNotePublic = {
   id: string;
   /**
@@ -16,4 +18,10 @@ export type IncidentNotePublic = {
    * Format: `date-time`
    */
   created_at: string;
+  /**
+   * @description ``note`` is any ordinary note; the other two are the two comments of the
+   * report: one of the department and one of the safety office.
+   * @default 'note'
+   */
+  kind?: IncidentNoteKind;
 };

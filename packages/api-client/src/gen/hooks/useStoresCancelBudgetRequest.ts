@@ -12,11 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesCancelBudgetRequest } from "../clients/storesCancelBudgetRequest.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { BudgetCancel } from "../models/BudgetCancel.js";
 import type { BudgetRequestPublic } from "../models/BudgetRequestPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type StoresCancelBudgetRequestOptions = {
-  body?: never;
+  body: BudgetCancel;
   path: {
     request_id: string;
   };
@@ -50,10 +51,11 @@ export function storesCancelBudgetRequestMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path }) => {
+    mutationFn: async ({ path, body }) => {
       return storesCancelBudgetRequest({
         ...config,
         path,
+        body,
         throwOnError: true,
       }).unwrap();
     },
@@ -62,7 +64,7 @@ export function storesCancelBudgetRequestMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/cancel`
- * @description Only the person who asks, until someone has approved it in this round.
+ * @description Only the person who asks, until someone has approved it in this round. The body names the revision and round the caller was looking at: a request that changed since answers 409.
  * @summary Cancel a budget request before its first yes
  */
 export function useStoresCancelBudgetRequest<TContext>(

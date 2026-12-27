@@ -24,6 +24,7 @@ from tests.stores.budget_support import (
     act,
     asked,
     auth,
+    change,
     director,
     general_manager,
     manager,
@@ -118,9 +119,7 @@ async def test_another_organisation_cannot_receive_change_send_or_cancel(
 
     received = await act(async_client, outsider, approved, "receive")
     assert received.status_code == 404, received.text
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{draft}", headers=auth(outsider), json=BODY
-    )
+    changed = await change(async_client, outsider, draft, BODY)
     assert changed.status_code == 404, changed.text
     for verb in ("submit", "cancel"):
         refused = await act(async_client, outsider, draft, verb)

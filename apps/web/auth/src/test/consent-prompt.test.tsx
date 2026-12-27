@@ -533,7 +533,18 @@ describe("what the reopened popup says about a region default (#3995)", () => {
   });
 });
 
-describe("room for form buttons on phones (#3995)", () => {
+describe("room for form buttons by viewport (#3995)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+    }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps any padding the page already had", () => {
     document.body.style.paddingBottom = "10px";
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
@@ -542,18 +553,28 @@ describe("room for form buttons on phones (#3995)", () => {
     expect(document.body.style.paddingBottom).toBe("110px");
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect(document.body.style.paddingBottom).toBe("10px");
-    vi.restoreAllMocks();
   });
 
   it("reserves the popup's height under the page while open, and gives it back", () => {
-    const height = vi
-      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
-      .mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
     show();
     wait(ASK_AFTER_MS);
     expect(document.body.style.paddingBottom).toBe("120px");
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect(document.body.style.paddingBottom).toBe("");
-    height.mockRestore();
+  });
+
+  it("keeps the desktop page padding while the prompt is open", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    document.body.style.paddingBottom = "10px";
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+
+    show();
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeVisible();
+    expect(document.body.style.paddingBottom).toBe("10px");
+
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(document.body.style.paddingBottom).toBe("10px");
   });
 });

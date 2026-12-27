@@ -201,6 +201,13 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
         "a new claim state would need a migration. Goes with the legacy drain once its "
         "backlog count stays 0 (docs/api/worker-reference.md).",
     ),
+    "cases/photo_discard.py::discard": (
+        "cases",
+        "The cases.photo_discard outbox handler deletes one stored photo inside the "
+        "outbox row's transaction, whose row lock is the claim; it touches no other "
+        "row, and deleting twice does no harm. Ending the transaction needs the "
+        "outbox to allow a handler to commit part-way (not built).",
+    ),
     "webhooks_out/delivery.py::deliver": (
         "webhooks_out",
         "The webhook.deliver outbox handler holds the endpoint row lock (FOR UPDATE) and the outbox row's transaction while it sends, as the mail outbox does: the lock is the claim, and the failure record is committed before the handler raises. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).",
@@ -292,7 +299,10 @@ def test_the_photo_copy_is_used_by_its_outbox_handler_only() -> None:
 
 
 #: A domain whose reasons live in a reference document, not its ``AGENTS.md`` (size).
-REASONS_IN = {"notifications": "docs/api/worker-reference.md"}
+REASONS_IN = {
+    "cases": "docs/api/worker-reference.md",
+    "notifications": "docs/api/worker-reference.md",
+}
 
 
 def _reasons_file(domain: str) -> Path:

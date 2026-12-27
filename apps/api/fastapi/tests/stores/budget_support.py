@@ -216,6 +216,21 @@ async def asked(
     return response.json()
 
 
+async def change(
+    client: httpx.AsyncClient, user: User, request_id: str, body: dict[str, Any]
+) -> httpx.Response:
+    """Change the draft as the page shows it now, unless ``body`` names what was seen."""
+    seen = await read(client, user, request_id)
+    shown = (
+        seen_draft(seen.json())
+        if seen.status_code == 200
+        else {"revision": 1, "round": 1}
+    )
+    return await client.patch(
+        f"{API}/budget-requests/{request_id}", headers=auth(user), json=shown | body
+    )
+
+
 async def act(
     client: httpx.AsyncClient,
     user: User,
@@ -224,9 +239,9 @@ async def act(
     **body: Any,
 ) -> httpx.Response:
     """Post a verb. A decision names the step and round the caller is looking at, and a
-    submit the draft: unless the test names them, they are read from the request first,
+    submit or a cancel the request: unless the test names them, they are read from the request first,
     like a screen does."""
-    if verb == "submit" and not body:
+    if verb in ("submit", "cancel") and not body:
         seen = await read(client, user, request_id)
         body = (
             seen_draft(seen.json())

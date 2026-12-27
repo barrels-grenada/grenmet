@@ -202,12 +202,12 @@ describe("work that waited too long", () => {
   const NOT_SENT = `janitor.not-sent.${FIRST.user.id}`;
 
   /** The app opened on this phone by one person, who then closes it. */
-  async function opened(login: typeof FIRST, look: () => void) {
+  async function opened(login: typeof FIRST, look: () => Promise<void> | void) {
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     routes({ [REFRESH]: () => json(200, login) });
     const view = render(<JanitorApp />);
     await screen.findByRole("heading", { name: "Today" });
-    look();
+    await look();
     view.unmount();
   }
   function keepOld() {
@@ -251,10 +251,11 @@ describe("work that waited too long", () => {
     keepOld();
     await opened(FIRST, expectTold);
     expect(JSON.stringify({ ...window.localStorage })).not.toContain("Private");
-    await opened(FIRST, () => {
+    await opened(FIRST, async () => {
       expectTold();
       fireEvent.click(screen.getByRole("button", { name: "OK" }));
-      expect(screen.queryByText("Not sent")).toBeNull();
+      // The screen may start to listen a moment after it is up.
+      await waitFor(() => expect(screen.queryByText("Not sent")).toBeNull());
     });
     expect(window.localStorage.getItem(NOT_SENT)).toBeNull();
     await opened(FIRST, () =>

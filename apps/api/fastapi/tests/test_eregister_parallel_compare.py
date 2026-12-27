@@ -29,7 +29,13 @@ def row(**changes: object) -> list[str]:
 
 
 def export_row(fields: dict[str, str], at: str = "2027-01-04T16:00:00Z") -> dict:
-    return {"kind": "SYNOP", "observed_at": at, "state": "accepted", "fields": fields}
+    return {
+        "station_id": "78958",
+        "kind": "SYNOP",
+        "observed_at": at,
+        "state": "accepted",
+        "fields": fields,
+    }
 
 
 def matching_fields() -> dict[str, str]:
@@ -224,6 +230,54 @@ def _period(start: str, end: str) -> list[str]:
 
 #: The one hour of ``row()``.
 ONE_HOUR = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
+
+
+def test_first_utc_day_compares_both_monthly_workbooks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    start = datetime(2027, 1, 1, tzinfo=UTC)
+    rollover = start + timedelta(hours=4)  # Midnight in Grenada.
+    end = start + timedelta(days=1)
+    fields = matching_fields()
+    observed_at = [(start + timedelta(hours=h)).isoformat() for h in range(24)]
+    export = [export_row(fields, at) for at in observed_at]
+    december = sheet(*(cells(c0=2026, c1=12, c2=31, c3=h) for h in range(20, 24)))
+    january = sheet(*(cells(c0=2027, c1=1, c2=1, c3=h) for h in range(20)))
+
+    args = _files(tmp_path, december, export)
+    assert (
+        compare_parallel_run.main(
+            [*args, *_period(start.isoformat(), rollover.isoformat())]
+        )
+        == 0
+    )
+    assert (
+        "Hours in both records: 4 of 4; identical: 4; differences: 0"
+        in capsys.readouterr().out
+    )
+
+    args = _files(tmp_path, january, export)
+    assert (
+        compare_parallel_run.main(
+            [*args, *_period(rollover.isoformat(), end.isoformat())]
+        )
+        == 0
+    )
+    assert (
+        "Hours in both records: 20 of 20; identical: 20; differences: 0"
+        in capsys.readouterr().out
+    )
+
+    assert (
+        compare_parallel_run.main([*args, *_period(start.isoformat(), end.isoformat())])
+        == 1
+    )
+    summary, *differences = capsys.readouterr().out.splitlines()
+    assert "Hours in both records: 20 of 24; identical: 20; differences: 4" in summary
+    missing = [
+        line.split()[0] for line in differences if parallel_compare.ONLY_NEW in line
+    ]
+    assert missing == [f"2027-01-01T{hour:02d}:00Z" for hour in range(4)]
 
 
 def test_script_fails_a_period_with_an_hour_in_neither_record(
@@ -608,6 +662,22 @@ def test_an_export_of_another_station_is_refused() -> None:
     other = export_row(matching_fields()) | {"station_id": "78954"}
     with pytest.raises(ValueError, match="78954"):
         parallel_compare.new_hours([other])
+
+
+@pytest.mark.parametrize("field", ["station_id", "kind", "state"])
+@pytest.mark.parametrize("blank", [False, True], ids=["omitted", "blank"])
+def test_script_refuses_export_missing_record_fields(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], field: str, blank: bool
+) -> None:
+    incomplete = export_row(matching_fields())
+    if blank:
+        incomplete[field] = " "
+    else:
+        del incomplete[field]
+    args = _files(tmp_path, sheet(row()), [incomplete])
+
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+    assert f"Export row 1 is missing {field}" in capsys.readouterr().out
 
 
 def test_short_sheet_row_exits_with_2(

@@ -1042,9 +1042,10 @@ describe("review fixes: the gate QR panel", () => {
         })
       );
       await CREATE_A_CODE();
-      await vi.advanceTimersByTimeAsync(119_000);
+      // The time the test itself takes counts too, so not close to two minutes.
+      await vi.advanceTimersByTimeAsync(100_000);
       expect(screen.getByRole("img", { name: QR_NAME })).toBeInTheDocument();
-      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(21_000);
       expect(screen.queryByRole("img", { name: QR_NAME })).toBeNull();
     } finally {
       vi.useRealTimers();

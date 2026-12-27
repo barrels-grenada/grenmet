@@ -273,6 +273,13 @@ export function accountGroups(
           title: "Appearance",
           tone: "neutral",
         },
+        {
+          href: "/your-data",
+          icon: ShieldCheck,
+          summary: "A copy of what Barrels holds about you",
+          title: "Download your data",
+          tone: "success",
+        },
       ],
     },
   ];
@@ -371,6 +378,11 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
     href: "/notifications",
     keywords: "notifications preferences emails alerts bell mute",
     title: "Notification preferences",
+  },
+  {
+    href: "/your-data",
+    keywords: "download your data copy export file personal information json",
+    title: "Download your data",
   },
   {
     href: "/delete-account",

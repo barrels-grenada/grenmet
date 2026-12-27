@@ -17,7 +17,9 @@ const staff = staffGate();
 const fetchAlert = vi.fn<(_request: Request) => Promise<Response>>();
 
 function page(identifier = IDENTIFIER) {
-  return DeskAlertByIdentifierPage({ params: Promise.resolve({ identifier }) });
+  return DeskAlertByIdentifierPage({
+    params: Promise.resolve({ identifier: encodeURIComponent(identifier) }),
+  });
 }
 
 function matchingAlert(identifier: string) {
@@ -96,6 +98,20 @@ describe("/desk/alerts/by-identifier/[identifier]", () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ status: 503 }),
       "cap-desk-alert-by-identifier"
+    );
+  });
+
+  it("preserves a literal percent sequence in the identifier", async () => {
+    const identifier = "urn:example:alert%2Fupdate";
+    fetchAlert.mockResolvedValue(matchingAlert(identifier));
+
+    await expect(page(identifier)).rejects.toMatchObject({
+      digest: `NEXT_REDIRECT;replace;/desk/alerts/${ID};307;`,
+    });
+
+    const request = fetchAlert.mock.calls[0]?.[0];
+    expect(request?.url).toBe(
+      `http://localhost:8000${API_PATH}urn%3Aexample%3Aalert%252Fupdate`
     );
   });
 

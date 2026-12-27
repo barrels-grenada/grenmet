@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { BudgetCancel } from "../models/BudgetCancel.js";
 import type { BudgetRequestPublic } from "../models/BudgetRequestPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -26,13 +27,13 @@ type StoresCancelBudgetRequestResponses = {
 
 /**
  * `POST /api/v1/stores/budget-requests/{request_id}/cancel`
- * @description Only the person who asks, until someone has approved it in this round.
+ * @description Only the person who asks, until someone has approved it in this round. The body names the revision and round the caller was looking at: a request that changed since answers 409.
  * @summary Cancel a budget request before its first yes
  */
 export function storesCancelBudgetRequest<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body: BudgetCancel;
       path: {
         request_id: string;
       };
@@ -53,6 +54,7 @@ export function storesCancelBudgetRequest<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/stores/budget-requests/{request_id}/cancel",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

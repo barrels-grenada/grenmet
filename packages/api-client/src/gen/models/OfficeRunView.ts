@@ -45,11 +45,19 @@ export type OfficeRunView = {
    * @description The stop mark that step undo can still take back.
    */
   undoStopSequence: number | null;
+  /**
+   * @description The Idempotency-Key of that stop mark, for correctsKey.
+   */
+  undoStopKey: string | null;
   undoStopUntil: string | null;
   /**
    * @description Until when step reopen can open this ended run again.
    */
   reopenUntil: string | null;
+  /**
+   * @description The Idempotency-Key of the end that reopen would take back.
+   */
+  reopenKey: string | null;
   stops: RunStopView[];
   /**
    * @description How the office reads a run now.

@@ -175,6 +175,7 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
       {canManageBookings(org.value.role) ? (
         <BookingActions
           bookingId={booking.id}
+          customerGetsMail={booking.customer.gets_mail}
           nonRefundable={booking.deposit_non_refundable === true}
           orgSlug={orgSlug}
           paymentKind={kind}
@@ -238,18 +239,7 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
             <Row label="Name" value={booking.customer.name} />
             <Row
               label="Email"
-              value={
-                booking.customer.email ? (
-                  <a
-                    className="text-primary underline underline-offset-4"
-                    href={`mailto:${booking.customer.email}`}
-                  >
-                    {booking.customer.email}
-                  </a>
-                ) : (
-                  "Not given"
-                )
-              }
+              value={<CustomerEmail customer={booking.customer} />}
             />
             <Row
               label="Phone"
@@ -342,6 +332,36 @@ export default async function StudioBookingPage({ params }: BookingPageProps) {
   );
 }
 
+/** The address, as a link only while it is in use. */
+function CustomerEmail({
+  customer,
+}: {
+  customer: BookingStudioDetail["customer"];
+}) {
+  if (!customer.email) {
+    return "Not given";
+  }
+  if (!customer.gets_mail) {
+    return (
+      <>
+        {customer.email}
+        <span className="text-muted-foreground block text-sm">
+          Not in use any more. No mail goes to this address, so tell the
+          customer about changes yourself.
+        </span>
+      </>
+    );
+  }
+  return (
+    <a
+      className="text-primary underline underline-offset-4"
+      href={`mailto:${customer.email}`}
+    >
+      {customer.email}
+    </a>
+  );
+}
+
 /**
  * A request paid by card after acceptance, in words: before you accept nothing
  * has been asked; after, the customer has been emailed to pay.
@@ -358,18 +378,25 @@ function PayAfterAcceptanceNotice({
     return (
       <p className={CARD}>
         <strong>Accepted, awaiting payment.</strong> You accepted this request
-        and the customer was emailed to pay the {word.toLowerCase()} of {amount}
-        . The booking is confirmed when the payment arrives. If it does not
-        arrive in time, the booking is cancelled and the time is released.
+        and{" "}
+        {booking.customer.gets_mail
+          ? "the customer was emailed to pay"
+          : "no mail went to the customer, so tell them to pay"}{" "}
+        the {word.toLowerCase()} of {amount}. The booking is confirmed when the
+        payment arrives. If it does not arrive in time, the booking is cancelled
+        and the time is released.
       </p>
     );
   }
   if (paysAfterYouAccept(booking)) {
     return (
       <p className={CARD}>
-        Nothing has been paid yet. When you confirm this request, the customer
-        is emailed to pay the {word.toLowerCase()} of {amount}, and the booking
-        is confirmed once they have paid.
+        Nothing has been paid yet. When you confirm this request,{" "}
+        {booking.customer.gets_mail
+          ? "the customer is emailed to pay"
+          : "no mail can go to the customer, so tell them to pay"}{" "}
+        the {word.toLowerCase()} of {amount}, and the booking is confirmed once
+        they have paid.
       </p>
     );
   }

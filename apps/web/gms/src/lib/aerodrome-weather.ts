@@ -23,7 +23,7 @@ export async function fetchAerodromeWeather(): Promise<AerodromeWeatherResult> {
     const response = await fetch(endpoint("aerodrome-weather", "aviationmet"), {
       next: { revalidate: AERODROME_WEATHER_REVALIDATE_SECONDS },
       credentials: "omit",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return { status: "unavailable", weather: null };

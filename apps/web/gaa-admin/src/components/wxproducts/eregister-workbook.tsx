@@ -58,6 +58,8 @@ export interface ApprovalController {
   /** Check, save and (after confirming any notes) approve. */
   start: () => void;
   status: "idle" | "confirming" | "working" | "approved" | "error";
+  /** The values on the screen are the ones the register holds approved. */
+  valuesApproved: boolean;
   /** How many notes the confirmation is about. */
   warningCount: number;
 }
@@ -465,7 +467,13 @@ export function ERegisterWorkbook({
             <div className="flex flex-wrap items-stretch gap-4">
               {REGISTER_SECTIONS.slice(0, 1).map(renderTable)}
               <SectionCard
-                action={<Badge variant="light-info">Draft · QC required</Badge>}
+                action={
+                  approval?.valuesApproved ? (
+                    <Badge variant="light-success">Approved</Badge>
+                  ) : (
+                    <Badge variant="light-info">Draft · QC required</Badge>
+                  )
+                }
                 className="w-fit max-w-full"
                 title="Observation"
               >
@@ -659,7 +667,8 @@ export function ERegisterWorkbook({
             >
               This observation has {approval.warningCount}{" "}
               {approval.warningCount === 1 ? "note" : "notes"} (listed above).
-              Approving saves it and queues it for WIS2 and email.
+              Approving saves the observation. WIS2 and email require station
+              sending to be on.
             </SaveConfirm>
           )}
           {approval?.status === "approved" && (
@@ -683,7 +692,8 @@ export function ERegisterWorkbook({
           <SendStatus send={send} />
           {saveStatus === "saved" && approval?.status !== "approved" && (
             <p className="text-muted-foreground text-xs" role="status">
-              Draft saved. Approve it to send it to WIS2 and email.
+              Draft saved. Approve it to mark it as accepted. WIS2 and email
+              require station sending to be on.
             </p>
           )}
           {saveStatus === "unchanged" && approval?.status !== "approved" && (

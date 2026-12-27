@@ -5,13 +5,15 @@
  * - `/delete-account`: only the fallback now; deleting the account, changing the
  *   email or password and the two-step changes use the inline "Confirm it's you"
  *   (#3083) and never sign anyone out.
- * - `/notifications`, `/security`: staff whose session lacks the authenticator
- *   check (#2366). Ending every session makes the next sign-in ask for it.
+ * - `/notifications`, `/security`, `/your-data`: staff whose session lacks the
+ *   authenticator check (#2366). Ending every session makes the next sign-in ask
+ *   for it.
  */
 export const REAUTH_RETURN_PATHS = [
   "/delete-account",
   "/notifications",
   "/security",
+  "/your-data",
 ] as const;
 
 export type ReauthReturnPath = (typeof REAUTH_RETURN_PATHS)[number];

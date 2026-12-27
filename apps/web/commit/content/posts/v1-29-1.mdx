@@ -1,22 +1,16 @@
 ---
-title: Pages that keep to their account, and a clearer observation register
-summary: Version 1.29.1 is a release of repairs. The observation register, the account pages and signing in and out keep to the account that the page was opened for. The register says clearly what was approved and what could not be read. The weather site, warning desk, staff bus and Janitor have smaller repairs, and the restore tools are stricter.
+title: A clearer observation register, and repairs across the airport apps
+summary: Version 1.29.1 is a release of repairs. The observation register says clearly what was approved and what could not be read. The weather site, warning desk, staff bus and Janitor have smaller repairs, and the restore tools are stricter.
 date: 2026-12-27
 release: 1.29.1
-apps: [account, api, bookings, gms]
+apps: [api, bookings, gms]
 highlights:
-  - "On a shared computer, the register saves only for the person who opened the page."
   - "The observation register shows Approved after an hour is approved."
   - "An incomplete warnings feed shows as unavailable, never as no warnings."
   - "A cancelled staff bus shows the time of the current timetable."
 ---
 
-Version 1.29.1 carries more than 50 merges after v1.29.0. It has no database
-migration. Entries marked "Coming soon" are in the release and not switched on yet.
-
-<New>
-<Entry app="gms" status="coming-soon">Prepared the observation register to keep a typed, unsaved hour in the browser for 24 hours and offer it again to its own account. #5064</Entry>
-</New>
+Version 1.29.1 carries more than 50 merges after v1.29.0. It has no database migration.
 
 <Improved>
 <Entry app="gms">Said in the register that approval records the observation, and that sending depends on the station's switch. #5021</Entry>
@@ -28,8 +22,6 @@ migration. Entries marked "Coming soon" are in the release and not switched on y
 </Improved>
 
 <Fixed>
-<Entry app="gms">Kept each register page to the account it was opened for. #5064</Entry>
-<Entry app="account">Kept the profile forms, the data download, account deletion and signing out to the account of the page. #5064</Entry>
 <Entry app="gms">Showed "Approved" at the top of an hour after it is approved. #5060</Entry>
 <Entry app="gms">Kept a late answer for one month out of another month of the register. #5019</Entry>
 <Entry app="gms">Said when METAR or SPECI reports could not be read, in place of an empty list. #5023</Entry>
@@ -48,8 +40,3 @@ migration. Entries marked "Coming soon" are in the release and not switched on y
 <Entry app="api">Recorded the restore cut-off when every service has stopped. #5040</Entry>
 <Entry app="api">Checked SURFACE on the local address, and accepted digits in worker counter names. #5011 #5013</Entry>
 </Fixed>
-
-<Breaking>
-<Notice app="gms" action="Save before the update, then reload every open GMS Admin page once. If an hour is still on an older page, write the values down before you reload.">A register page from before the update cannot save. It says so. #5064</Notice>
-<Notice app="account" action="Reload the page, then press it again.">“Log out of all apps” on a page from before the update ends only that app's session. #5064</Notice>
-</Breaking>

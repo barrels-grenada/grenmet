@@ -31,6 +31,7 @@ const USE_DEVICE = /^use face id or fingerprint$/iu;
 const NOT_NOW = /^not now$/iu;
 const SAVED_CODES = /^i have saved them$/iu;
 const SIGN_IN_WITH_PASSKEY = /^sign in with a passkey$/iu;
+const WAITING_FOR_PASSKEY = /^waiting for your passkey/iu;
 const RENAME = /^rename passkey/iu;
 const REMOVE = /^remove passkey/iu;
 const SAVE_NAME = /^save name$/iu;
@@ -57,15 +58,16 @@ async function requestCode(
   email: string,
   again = false
 ): Promise<string> {
-  await requireJourneyApi();
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);
+  await requireJourneyApi();
   await page.getByRole("button", { name: CONTINUE }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();
   if (again) {
     const resend = page.getByRole("button", { name: RESEND });
     await expect(resend).toBeEnabled({ timeout: COOLDOWN_WAIT_MS });
+    await requireJourneyApi();
     await resend.click();
     await expect(page.getByText(NEW_CODE_SENT)).toBeVisible();
   }
@@ -84,6 +86,7 @@ async function signInWithCode(
   again = false
 ) {
   const code = await requestCode(page, mailbox, email, again);
+  await requireJourneyApi();
   await page.getByLabel("Email code").fill(code);
 }
 
@@ -131,6 +134,9 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     await authenticator.answers(false);
     await page.goto("/");
     await page.getByRole("button", { name: SIGN_IN_WITH_PASSKEY }).click();
+    await expect(
+      page.getByRole("button", { name: WAITING_FOR_PASSKEY })
+    ).toBeVisible();
     await authenticator.answers(true);
     await expect(page).toHaveURL(ACCOUNT_STUB);
 

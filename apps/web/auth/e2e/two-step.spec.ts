@@ -25,7 +25,6 @@ test("a two-step account signs in with its password and an authenticator code", 
     "no account in the pool has a TOTP secret; the staging release gate covers the code step through STAGING_E2E_TOTP_SECRET (#4344, docs/testing.md)"
   );
   if (!twoStepAccount?.totpSecret) return;
-  await requireJourneyApi();
   await page.route("http://account.e2e.test/**", (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -37,12 +36,15 @@ test("a two-step account signs in with its password and an authenticator code", 
   await page
     .getByRole("textbox", { name: "Password" })
     .fill(twoStepAccount.password);
+  await requireJourneyApi();
   await page.getByRole("button", { name: "Sign in" }).click();
 
   const code = await claimTotp(twoStepAccount.totpSecret, {
     // Each wait for an unused step is added to the test's time limit.
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
+  // The claim can wait minutes, so the stack is checked again.
+  await requireJourneyApi();
   await page.getByLabel(AUTHENTICATOR_CODE).fill(code);
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 

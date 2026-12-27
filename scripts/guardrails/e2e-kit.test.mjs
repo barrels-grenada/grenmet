@@ -2,6 +2,7 @@
 // the TypeScript files directly; only the kit files that import nothing at run
 // time are loaded here (totp, accounts, data, storage-state).
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
@@ -383,7 +384,11 @@ const WRONG_PASSWORD = /failed with status 400/u;
 function fakeApi({ title, unreachable = false }) {
   const calls = [];
   const fetchImpl = (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method ?? "GET" });
+    calls.push({
+      url: String(url),
+      method: init.method ?? "GET",
+      ...(init.redirect && { redirect: init.redirect }),
+    });
     if (unreachable) {
       return Promise.reject(new TypeError("fetch failed"));
     }
@@ -429,10 +434,12 @@ test("signInViaApi signs in on the journey stack after the marker check", async 
   assert.equal(session.sessionToken, "session-token");
   assert.deepEqual(
     calls.map((call) => call.method),
-    ["GET", "POST"]
+    ["GET", "GET", "POST"]
   );
-  assert.equal(calls[0].url, SCALAR);
-  assert.equal(calls[1].url, `${SIGN_IN_API}/auth/sessions`);
+  assert.equal(calls[1].url, SCALAR);
+  assert.equal(calls[2].url, `${SIGN_IN_API}/auth/sessions`);
+  // A redirect would carry the password to an API nobody checked.
+  assert.equal(calls[2].redirect, "error");
 });
 
 /**
@@ -508,13 +515,35 @@ test("signInViaApi gives up on a limit that outlasts the minute, and never repea
 
 test("signInViaApi sends nothing more when another API answers after the wait", async () => {
   const { signInViaApi } = await import("../../tests/kit/session.ts");
-  const api = limitedApi([429, 200], { titles: [JOURNEY_TITLE, PLAIN_TITLE] });
+  const api = limitedApi([429, 200], {
+    titles: [JOURNEY_TITLE, JOURNEY_TITLE, PLAIN_TITLE],
+  });
   await assert.rejects(
     signInViaApi(SIGN_IN_API, ACCOUNT, api.fetchImpl, api.wait),
     REFUSED
   );
   assert.equal(api.posts(), 1);
   assert.equal(api.waits.length, 1);
+});
+
+test("signInViaApi sends nothing when another API answers after the code is claimed", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([200], { titles: [JOURNEY_TITLE, PLAIN_TITLE] });
+  // A new secret each run: a step claimed by an earlier run would mean a wait.
+  const totpSecret = Array.from(
+    randomBytes(16),
+    (byte) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[byte % 32]
+  ).join("");
+  await assert.rejects(
+    signInViaApi(
+      SIGN_IN_API,
+      { ...ACCOUNT, totpSecret },
+      api.fetchImpl,
+      api.wait
+    ),
+    REFUSED
+  );
+  assert.equal(api.posts(), 0);
 });
 
 test("signInViaApi does not try a locked account again", async () => {

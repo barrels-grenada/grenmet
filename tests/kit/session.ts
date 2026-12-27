@@ -35,16 +35,20 @@ export async function signInViaApi(
   wait?: (ms: number) => Promise<void>
 ): Promise<ApiSession> {
   // Every credential POST in the kit and the app setups comes through here, so the
-  // journey-stack check guards them all. It runs before each try and before any TOTP
-  // step is claimed: during a wait another API can take over the port.
+  // journey-stack check guards them all. During a wait another API can take over the
+  // port, so it runs at the start of each try, before a TOTP step is claimed, and
+  // again directly before the POST, because the claim can wait too.
   const response = await waitOutTheLimit(async () => {
     await requireJourneyStack(apiUrl, fetchImpl);
     // A new code each time: one claimed before a wait is too old after it.
     const totpCode = account.totpSecret
       ? await claimTotp(account.totpSecret)
       : null;
+    await requireJourneyStack(apiUrl, fetchImpl);
     return fetchImpl(`${apiUrl.replace(TRAILING_SLASH, "")}/auth/sessions`, {
       method: "POST",
+      // A redirect would carry the credentials to an API nobody checked.
+      redirect: "error",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         email: account.email,

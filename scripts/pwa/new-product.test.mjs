@@ -399,6 +399,7 @@ test("removal keeps uncommitted work and anything that reached dev", (t) => {
   for (const path of [
     "apps/pwa/trial/.env.local",
     "apps/pwa/trial/notes/plan.md",
+    "apps/pwa/trial/__pycache__/notes.pyc",
     "apps/pwa/trial/src/out/kept.ts",
     `${API}/src/trial/local.sqlite`,
   ]) {

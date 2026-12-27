@@ -26,8 +26,9 @@ import { removed, write } from "./registrations.mjs";
 const RECORD = (name) => `apps/api/fastapi/src/${name}/product.json`;
 const NAME = /^[a-z][a-z0-9]{2,17}$/u;
 // What the tools make again by themselves. Anything else git ignores stops the removal.
+// macOS writes .DS_Store in any folder it shows; it holds only how the window looked.
 const REBUILT =
-  /^!! "?(?:apps\/pwa\/[^/]+\/(?:node_modules|\.next|out|\.turbo|coverage|next-env\.d\.ts|[^/]+\.tsbuildinfo)\/?|.*\/(?:__pycache__\/(?:[^/]+\.pyc)?|\.DS_Store))"?$/u;
+  /^!! "?(?:apps\/pwa\/[^/]+\/(?:node_modules|\.next|out|\.turbo|coverage|next-env\.d\.ts|[^/]+\.tsbuildinfo)\/?|apps\/api\/fastapi\/.*\/__pycache__\/(?:[^/]+\.pyc)?|.*\/\.DS_Store)"?$/u;
 const DEV_REF = "+refs/heads/dev:refs/remotes/origin/dev";
 const VERSIONS = "apps/api/fastapi/alembic/versions";
 const PWA_ROW = "| `apps/pwa/<app>/AGENTS.md` |";

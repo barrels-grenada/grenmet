@@ -345,6 +345,18 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     summary: "Barrels Bingo, for a room full of people",
     url: "https://games.barrels.gd",
   },
+  // The passenger website of Maurice Bishop International Airport.
+  mbia: {
+    audiences: ["personal"],
+    install: "open",
+    publisher: "barrels",
+    category: "airport",
+    kind: "web",
+    name: "MBIA",
+    summary:
+      "Maurice Bishop International Airport: flights, travel and services",
+    url: "https://mbia.barrels.gd",
+  },
   // The Authority's own public website (ADR-0033: its content, our software).
   gaa: {
     audiences: ["personal"],

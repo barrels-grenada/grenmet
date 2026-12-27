@@ -680,6 +680,23 @@ test("a review that takes too long stops its unit", (t) => {
   assert.equal(`--unit=${stop.args.at(-1)}`, unit);
 });
 
+test("a kept directory holds no login, also when the review stops half way", (t) => {
+  const { deps, leftovers, tempRoot } = harness(t);
+  const spawn = deps.spawn;
+  let copied = false;
+  deps.spawn = (program, args, options) => {
+    if (program !== SYSTEMD_RUN) return spawn(program, args, options);
+    copied = readdirSync(tempRoot, { recursive: true }).some((name) =>
+      name.endsWith("auth.json")
+    );
+    throw new Error("the connection to systemd was lost");
+  };
+  assert.equal(run(["7", "--keep"], deps), EXIT_ERROR);
+  assert.ok(copied, "control: the login was there while codex ran");
+  const kept = readdirSync(join(tempRoot, leftovers()[0]), { recursive: true });
+  assert.ok(!kept.some((name) => name.endsWith("auth.json")), "no login");
+});
+
 test("a failed codex run exits 2 and still removes the temp directory", (t) => {
   const { deps, err, leftovers } = harness(t, { codexStatus: 1 });
   assert.equal(run(["7"], deps), EXIT_ERROR);

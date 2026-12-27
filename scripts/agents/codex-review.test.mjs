@@ -198,6 +198,30 @@ test("the model process gets a private systemd filesystem namespace", () => {
   }
 });
 
+test("the sockets of this host are hidden without being asked for", {
+  skip: !existsSync("/run"),
+}, () => {
+  const root = mkdtempSync(join(tmpdir(), "codex-review-default-test-"));
+  try {
+    for (const name of ["w", "p", "h"]) mkdirSync(join(root, name));
+    const args = buildIsolatedCodexArgs({
+      codexArgs: ["exec"],
+      runtimeRoot: root,
+      workspaceRoot: join(root, "w"),
+      pinnedRoot: join(root, "p"),
+      codexHome: join(root, "h"),
+      platform: "linux",
+    });
+    const run = realpathSync("/run");
+    assert.ok(
+      args.includes(`--property=InaccessiblePaths=${run}`) ||
+        args.includes(`--property=TemporaryFileSystem=${run}:ro`)
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the folder of the runtime directory is emptied, not closed, so the review stays reachable", () => {
   const root = mkdtempSync(join(tmpdir(), "codex-review-runtime-test-"));
   try {

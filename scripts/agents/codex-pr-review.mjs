@@ -689,10 +689,11 @@ function privateOutDir(tempRoot, places) {
 
 function runCodex(ctx, { options, outDir, work, dir, prompt }) {
   const sourceHome = checkLogin(ctx.env);
-  const lastMessageFile = join(work, "last-message.md");
-  const outputFile = join(outDir, "codex-output.log");
   const toolchainRoot = reviewToolchainRoot();
-  if (!toolchainRoot && isWithin(homedir(), process.execPath)) {
+  if (
+    !toolchainRoot &&
+    isWithin(realOrSelf(homedir()), realOrSelf(process.execPath))
+  ) {
     throw new Error(
       `node runs from ${process.execPath}, which the review could not see; use a node from mise, nvm, n, volta or asdf, or one outside the home directory`
     );
@@ -704,6 +705,28 @@ function runCodex(ctx, { options, outDir, work, dir, prompt }) {
     toolchainRoot,
     workspaceRoot: work,
   });
+  try {
+    return reviewWithLogin(ctx, {
+      dir,
+      home,
+      options,
+      outDir,
+      prompt,
+      toolchainRoot,
+      work,
+    });
+  } finally {
+    // Also with --keep and after a failure: a kept directory holds no login.
+    home.release();
+  }
+}
+
+function reviewWithLogin(
+  ctx,
+  { options, outDir, work, dir, prompt, home, toolchainRoot }
+) {
+  const lastMessageFile = join(work, "last-message.md");
+  const outputFile = join(outDir, "codex-output.log");
   const login = { bin: ctx.codexBin, cwd: work, env: home.env };
   if (!hasChatgptLogin(ctx.spawn, login)) {
     throw new Error(
@@ -734,8 +757,6 @@ function runCodex(ctx, { options, outDir, work, dir, prompt }) {
     stopReviewUnit(unitName, ctx.spawn, work);
   }
   const refreshed = readFileSync(join(home.dir, "auth.json"), "utf8");
-  // Also with --keep: the kept directory holds no login.
-  home.release();
   const secrets = [
     ...loginSecrets(refreshed),
     ...loginSecrets(readFileSync(loginFile(ctx.env), "utf8")),

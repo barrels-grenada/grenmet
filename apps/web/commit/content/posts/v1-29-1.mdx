@@ -1,11 +1,11 @@
 ---
 title: Pages that keep to their account, and a clearer observation register
-summary: Version 1.29.1 is a release of repairs. A page works only for the account it was opened for. The observation register says clearly what was approved and what could not be read. The weather site, warning desk, staff bus and Janitor have smaller repairs, and the restore tools are stricter.
+summary: Version 1.29.1 is a release of repairs. The observation register, the account pages and signing in and out keep to the account that the page was opened for. The register says clearly what was approved and what could not be read. The weather site, warning desk, staff bus and Janitor have smaller repairs, and the restore tools are stricter.
 date: 2026-12-27
 release: 1.29.1
 apps: [account, api, bookings, gms]
 highlights:
-  - "On a shared computer, a page works only for the person who opened it."
+  - "On a shared computer, the register saves only for the person who opened the page."
   - "The observation register shows Approved after an hour is approved."
   - "An incomplete warnings feed shows as unavailable, never as no warnings."
   - "A cancelled staff bus shows the time of the current timetable."
@@ -29,7 +29,7 @@ migration. Entries marked "Coming soon" are in the release and not switched on y
 
 <Fixed>
 <Entry app="gms">Kept each register page to the account it was opened for. #5064</Entry>
-<Entry app="account">Kept the forms, the data download, account deletion and signing out to the account of the page. #5064</Entry>
+<Entry app="account">Kept the profile forms, the data download, account deletion and signing out to the account of the page. #5064</Entry>
 <Entry app="gms">Showed "Approved" at the top of an hour after it is approved. #5060</Entry>
 <Entry app="gms">Kept a late answer for one month out of another month of the register. #5019</Entry>
 <Entry app="gms">Said when METAR or SPECI reports could not be read, in place of an empty list. #5023</Entry>
@@ -50,5 +50,6 @@ migration. Entries marked "Coming soon" are in the release and not switched on y
 </Fixed>
 
 <Breaking>
-<Notice app="gms" action="Save, then reload every GMS Admin page that was open before the release, once.">A register page from before the release cannot save. It says so. #5064</Notice>
+<Notice app="gms" action="Save before the update, then reload every open GMS Admin page once. If an hour is still on an older page, write the values down before you reload.">A register page from before the update cannot save. It says so. #5064</Notice>
+<Notice app="account" action="Reload the page, then press it again.">“Log out of all apps” on a page from before the update ends only that app's session. #5064</Notice>
 </Breaking>

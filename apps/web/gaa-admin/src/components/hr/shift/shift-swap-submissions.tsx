@@ -20,6 +20,7 @@ import {
   ReturnedReason,
 } from "@/components/hr/request-status";
 import { formatSubmissionDate } from "@/components/hr/submission-date";
+import { failureText } from "@/lib/page-account";
 import { nameByUserId } from "@/lib/people";
 
 export function ShiftSwapSubmissions() {
@@ -46,8 +47,7 @@ export function ShiftSwapSubmissions() {
       });
       toast.success("Draft deleted");
     } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Delete failed: ${detail}`);
     } finally {
       setPendingId(null);

@@ -20,6 +20,8 @@ interface CoApproverPickerProps {
   disabled?: boolean;
   /** Usually the current user — cannot co-approve their own request. */
   excludeUserId?: string;
+  /** Most colleagues that may be chosen; further members cannot be ticked. */
+  maxSelected?: number;
   onChange: (userIds: string[]) => void;
   /** Currently-selected co-approver user ids. */
   selected: string[];
@@ -35,6 +37,7 @@ export function CoApproverPicker({
   selected,
   onChange,
   excludeUserId,
+  maxSelected,
   disabled = false,
 }: CoApproverPickerProps) {
   const membersQuery = useHrListDepartmentMembers(
@@ -45,12 +48,14 @@ export function CoApproverPicker({
     (member) => member.user_id !== excludeUserId
   );
 
+  const atLimit = maxSelected !== undefined && selected.length >= maxSelected;
+
   const toggle = (userId: string) => {
-    onChange(
-      selected.includes(userId)
-        ? selected.filter((id) => id !== userId)
-        : [...selected, userId]
-    );
+    if (selected.includes(userId)) {
+      onChange(selected.filter((id) => id !== userId));
+    } else if (!atLimit) {
+      onChange([...selected, userId]);
+    }
   };
 
   const nameFor = (userId: string) => {
@@ -74,7 +79,8 @@ export function CoApproverPicker({
   } else {
     listBody = members.map((member) => (
       <button
-        className="hover:bg-muted flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm"
+        className="hover:bg-muted flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm disabled:opacity-50"
+        disabled={atLimit && !selected.includes(member.user_id)}
         key={member.user_id}
         onClick={() => toggle(member.user_id)}
         type="button"
@@ -117,6 +123,11 @@ export function CoApproverPicker({
           }
         />
         <PopoverContent align="start" className="w-72 p-0">
+          {atLimit ? (
+            <p className="text-muted-foreground border-b p-3 text-xs">
+              You can name up to {maxSelected} co-approvers.
+            </p>
+          ) : null}
           <div className="max-h-64 overflow-y-auto p-1">{listBody}</div>
         </PopoverContent>
       </Popover>

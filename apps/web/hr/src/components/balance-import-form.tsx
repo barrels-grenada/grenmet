@@ -4,6 +4,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { importBalancesAction } from "@/app/[orgSlug]/setup/balance-import/actions";
+import { AccountForm } from "@/components/account-form";
 import type { BalanceImportState } from "@/lib/balance-import-state";
 import { BALANCE_IMPORT_IDLE } from "@/lib/balance-import-state";
 
@@ -21,7 +22,11 @@ export function BalanceImportForm({ orgSlug }: { orgSlug: string }) {
   const result = state.result;
   return (
     <div className="space-y-6">
-      <form action={action} className="grid max-w-md gap-3">
+      <AccountForm
+        action={action}
+        className="grid max-w-md gap-3"
+        state={state}
+      >
         <label htmlFor={`${id}-source`}>
           Source of the figures
           <Input
@@ -71,7 +76,7 @@ export function BalanceImportForm({ orgSlug }: { orgSlug: string }) {
             Post balances
           </Button>
         </div>
-      </form>
+      </AccountForm>
       {state.message ? (
         <p role={state.status === "error" ? "alert" : "status"}>
           {state.message}

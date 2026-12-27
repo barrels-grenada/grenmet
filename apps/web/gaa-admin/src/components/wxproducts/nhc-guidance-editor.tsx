@@ -14,6 +14,7 @@ import {
   nhcPrefillSchema,
   nhcSourceCheckSchema,
 } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import type { ProductValues } from "@barrelsgd/gms/products";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
@@ -52,6 +53,7 @@ export function NhcGuidanceEditor({
   disabled: boolean;
   existingSystems: GuidanceSystem[];
 }) {
+  const user = useSessionUser();
   const [proposal, setProposal] = useState<NhcPrefill | null>(null);
   const [replace, setReplace] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -197,17 +199,20 @@ export function NhcGuidanceEditor({
       const [zone_id, period_label] = marinePeriod.split("|");
       setProposal(
         await nhcRequest("prefill", nhcPrefillSchema, {
-          kind,
-          edition_ids: selected,
-          point_job_ids: pointJobs
-            .filter(
-              (job) =>
-                typeof job.result?.edition_id === "string" &&
-                selected.includes(job.result.edition_id)
-            )
-            .map((job) => job.id),
-          zone_id: zone_id || null,
-          period_label: period_label || null,
+          payload: {
+            kind,
+            edition_ids: selected,
+            point_job_ids: pointJobs
+              .filter(
+                (job) =>
+                  typeof job.result?.edition_id === "string" &&
+                  selected.includes(job.result.edition_id)
+              )
+              .map((job) => job.id),
+            zone_id: zone_id || null,
+            period_label: period_label || null,
+          },
+          user,
         })
       );
       setReplace([]);

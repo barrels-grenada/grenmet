@@ -9,6 +9,7 @@ import {
   remindReadSignAction,
   withdrawReadSignAction,
 } from "@/app/[orgSlug]/read-and-sign/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   CheckboxField,
   HiddenFields,
@@ -47,10 +48,11 @@ export function PublishReadSign({
   const { values } = state;
   const isNew = documentId === null;
   return (
-    <form
+    <AccountForm
       action={action}
       aria-label={isNew ? "Put out a document" : "Put out a new version"}
       className="grid max-w-md gap-5 text-sm"
+      state={state}
     >
       <HiddenFields
         values={{ document_id: documentId ?? "", org_slug: orgSlug }}
@@ -148,7 +150,7 @@ export function PublishReadSign({
         </Button>
       </div>
       {state.message ? <p role="alert">{state.message}</p> : null}
-    </form>
+    </AccountForm>
   );
 }
 
@@ -164,13 +166,13 @@ export function RemindReadSign({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="space-y-2 text-sm">
+    <AccountForm action={action} className="space-y-2 text-sm" state={state}>
       <HiddenFields values={{ document_id: documentId, org_slug: orgSlug }} />
       <Button className="min-h-11" disabled={pending} type="submit">
         {pending ? "Sending…" : "Remind who has not confirmed"}
       </Button>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -187,7 +189,11 @@ export function WithdrawReadSign({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="space-y-2 pt-3 text-sm">
+    <AccountForm
+      action={action}
+      className="space-y-2 pt-3 text-sm"
+      state={state}
+    >
       <HiddenFields values={{ document_id: documentId, org_slug: orgSlug }} />
       <p>
         Nobody is asked to read it any more. The confirmations you have stay.
@@ -205,6 +211,6 @@ export function WithdrawReadSign({
         {pending ? "Saving…" : "Withdraw"}
       </Button>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

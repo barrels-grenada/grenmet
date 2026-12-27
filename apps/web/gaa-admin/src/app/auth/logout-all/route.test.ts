@@ -1,88 +1,32 @@
+import { expect, it, vi } from "vitest";
+
+const signOutOfAllAppsResponse = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
-
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const readSessionCookie = vi.hoisted(() => vi.fn());
-const logoutAllSessions = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/server-session", () => ({
-  readSessionCookie,
-  logoutAllSessions,
-  clearSessionCookieOnResponse: vi.fn(),
-}));
+vi.mock("@barrelsgd/auth/server", () => ({ signOutOfAllAppsResponse }));
 vi.mock("@/lib/auth-config", () => ({
+  getAuthConfig: () => ({ authAppUrl: "https://auth.barrels.test" }),
   getSignedOutUrl: ({ all }: { all?: boolean } = {}) =>
-    `https://auth.barrels.test/signed-out?app=gaa-admin${all ? "&all=1" : ""}`,
+    `https://auth.barrels.test/signed-out${all ? "?all=1" : ""}`,
 }));
 
 import { POST } from "./route";
 
-function post(
-  accept: string,
-  origin: string | null = "https://app.barrels.test"
-) {
-  const headers = new Headers({ accept, host: "app.barrels.test" });
-  if (origin) headers.set("origin", origin);
-  return POST(
-    new Request("http://web-admin:3001/auth/logout-all", {
-      method: "POST",
-      headers,
-    })
+// What a press ends is tested in packages/auth (account-routes.test.ts).
+it("uses the shared sign-out with this app's own pages", async () => {
+  const answer = new Response(null, { status: 303 });
+  signOutOfAllAppsResponse.mockResolvedValue(answer);
+  const request = new Request("https://app.barrels.test/auth/logout-all", {
+    method: "POST",
+  });
+  expect(await POST(request)).toBe(answer);
+  const [config, passed, options] =
+    signOutOfAllAppsResponse.mock.calls[0] ?? [];
+  expect(config).toEqual({ authAppUrl: "https://auth.barrels.test" });
+  expect(passed).toBe(request);
+  expect(String(options.signedOutUrl({ all: true }))).toBe(
+    "https://auth.barrels.test/signed-out?all=1"
   );
-}
-
-describe("logout-all", () => {
-  beforeEach(() => {
-    logoutAllSessions.mockReset();
-  });
-
-  it("ends every session and lands on the signed-out-everywhere page", async () => {
-    readSessionCookie.mockResolvedValue("admin-session");
-    const response = await post("text/html");
-    expect(logoutAllSessions).toHaveBeenCalledWith("admin-session");
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe(
-      "https://auth.barrels.test/signed-out?app=gaa-admin&all=1"
-    );
-  });
-
-  it("does not claim every session ended when the API call fails", async () => {
-    readSessionCookie.mockResolvedValue("admin-session");
-    logoutAllSessions.mockRejectedValue(new Error("down"));
-    const response = await post("text/html");
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe(
-      "https://auth.barrels.test/signed-out?app=gaa-admin"
-    );
-  });
-
-  it("does not claim every session ended when there is no session cookie", async () => {
-    readSessionCookie.mockResolvedValue(null);
-    const response = await post("text/html");
-    expect(logoutAllSessions).not.toHaveBeenCalled();
-    expect(response.headers.get("location")).toBe(
-      "https://auth.barrels.test/signed-out?app=gaa-admin"
-    );
-  });
-
-  it("answers fetch callers with JSON", async () => {
-    readSessionCookie.mockResolvedValue(null);
-    const response = await post("application/json");
-    expect(await response.json()).toEqual({ ok: true });
-  });
-
-  it("refuses a POST from another barrels.gd host", async () => {
-    readSessionCookie.mockResolvedValue("admin-session");
-    logoutAllSessions.mockClear();
-    const response = await post("text/html", "https://evil.barrels.test");
-    expect(response.status).toBe(403);
-    expect(logoutAllSessions).not.toHaveBeenCalled();
-  });
-
-  it("refuses a POST with no Origin", async () => {
-    readSessionCookie.mockResolvedValue("admin-session");
-    logoutAllSessions.mockClear();
-    const response = await post("text/html", null);
-    expect(response.status).toBe(403);
-    expect(logoutAllSessions).not.toHaveBeenCalled();
-  });
+  expect(String(options.signedOutUrl({ all: false }))).toBe(
+    "https://auth.barrels.test/signed-out"
+  );
 });

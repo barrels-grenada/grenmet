@@ -16,7 +16,10 @@ import {
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -37,6 +40,7 @@ const IDLE = { status: "idle" as const, message: "" };
 
 function form(values: Record<string, string>) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   for (const [key, value] of Object.entries(values)) {
     data.set(key, value);
   }
@@ -76,13 +80,13 @@ describe("department and slug checks", () => {
       state: "not-granted",
       organisations: [ORG],
     });
-    const state = await decideAgainAction("other", "ops", IDLE);
+    const state = await decideAgainAction("other", "ops", IDLE, form({}));
     expect(state.status).toBe("error");
     expect(reprocessTerminalPunches).not.toHaveBeenCalled();
   });
 
   it("refuses a department outside the organisation", async () => {
-    const state = await decideAgainAction("gaa", "elsewhere", IDLE);
+    const state = await decideAgainAction("gaa", "elsewhere", IDLE, form({}));
     expect(state.status).toBe("error");
     expect(reprocessTerminalPunches).not.toHaveBeenCalled();
   });
@@ -105,7 +109,7 @@ describe("decideAgainAction", () => {
         },
       },
     });
-    const state = await decideAgainAction("gaa", "ops", IDLE);
+    const state = await decideAgainAction("gaa", "ops", IDLE, form({}));
     expect(state.status).toBe("done");
     expect(state.message).toContain("2 recorded");
     expect(state.message).toContain("3 more are waiting: decide again");
@@ -117,7 +121,7 @@ describe("decideAgainAction", () => {
       reason: "refused",
       message: "Not allowed here",
     });
-    const state = await decideAgainAction("gaa", "ops", IDLE);
+    const state = await decideAgainAction("gaa", "ops", IDLE, form({}));
     expect(state).toEqual({ status: "error", message: "Not allowed here" });
   });
 });

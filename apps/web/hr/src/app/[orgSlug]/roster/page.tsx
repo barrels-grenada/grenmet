@@ -83,7 +83,7 @@ export default async function RosterPage({
 
   if (!departments.ok && departments.reason === "unavailable") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p className="text-muted-foreground" role="alert">
           We could not load the roster just now. Refresh the page to try again.
@@ -98,7 +98,7 @@ export default async function RosterPage({
       end: addDays(today, OWN_ROSTER_DAYS - 1),
     });
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p className="text-muted-foreground text-sm">
           {departments.ok
@@ -120,7 +120,7 @@ export default async function RosterPage({
   const periods = await loadRosterPeriods(accessToken, department.id);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       {header}
       <DepartmentLinks
         current={department}

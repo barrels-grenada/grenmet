@@ -55,7 +55,9 @@ The deployed worker is not given `JANITORIAL_DATABASE_URL`, so this job does not
 - A report's text is optional; the category is not. An empty text is returned as `""`.
 - `POST /janitorial/problems/{id}/acknowledge` records who is handling an open report
   (history only, no status of its own): `handledBy` and `handledSince` on both the
-  cleaner's and the supervisor's view.
+  cleaner's and the supervisor's view. Supervisor responses also report `handledByMe`,
+  checked against the signed-in account so supervisors with the same display
+  name can take over from one another.
 - `dueAt` on each area of `GET /janitorial/me/shift-assignments` is the next round
   of that shift from the area's most frequent task; null without a task, or when no
   further round falls inside the shift.

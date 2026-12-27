@@ -2252,6 +2252,190 @@
         }
       },
       "expectedBody": null
+    },
+    {
+      "id": "bus",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-pages",
+      "publicAnalytics": false,
+      "healthPath": "/",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3062",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://bus.staging.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Live on staging since 24 Dec 2026; the probe runner checks this host and no separate monitor exists yet (docs/deployment.md)."
+          }
+        },
+        "production": {
+          "origin": "https://bus.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Live since 27 Dec 2026; the probe runner checks this host and no separate monitor exists yet (docs/deployment.md)."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "games",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-pages",
+      "publicAnalytics": false,
+      "healthPath": "/",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3045",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake. Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://games.staging.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake. Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "On staging behind Cloudflare Access; the probe runner checks this host and no separate monitor exists yet (docs/deployment.md)."
+          }
+        },
+        "production": {
+          "origin": "https://games.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake. Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Live since 27 Dec 2026; the probe runner checks this host and no separate monitor exists yet (docs/deployment.md)."
+          }
+        }
+      },
+      "expectedBody": null
     }
   ],
   "operations": {

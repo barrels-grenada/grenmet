@@ -25,11 +25,16 @@ function post(body: BodyInit, headers: Record<string, string> = {}) {
 }
 
 const json = { "content-type": "application/json" };
-const fields = { airport: "TGPZ", confirmed: "yes", seen: "" };
+const fields = {
+  airport: "TGPZ",
+  confirmed: "yes",
+  seen: "",
+  writer: "user-a",
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
-  getSession.mockResolvedValue({ accessToken: "tok" });
+  getSession.mockResolvedValue({ accessToken: "tok", userId: "user-a" });
 });
 
 describe("POST .../log/<id>/airport", () => {

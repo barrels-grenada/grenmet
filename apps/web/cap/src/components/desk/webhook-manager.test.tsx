@@ -11,7 +11,11 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/desk/integrations/actions", () => actions);
 
 import { describeDeskError } from "@/lib/desk/errors";
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { WebhookManager } from "./webhook-manager";
+
+openDeskFor(STAFF_ID);
 
 const HOOK = {
   id: "11111111-2222-4333-8444-555555555555",
@@ -57,10 +61,13 @@ describe("WebhookManager", () => {
     fireEvent.submit(screen.getByRole("form", { name: "Add a webhook" }));
 
     expect(await screen.findByText(SECRET)).toBeInTheDocument();
-    expect(actions.createWebhook).toHaveBeenCalledWith({
-      name: "Partner",
-      url: HOOK.url,
-    });
+    expect(actions.createWebhook).toHaveBeenCalledWith(
+      {
+        name: "Partner",
+        url: HOOK.url,
+      },
+      STAFF_ID
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "I have copied it" }));
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
@@ -79,9 +86,13 @@ describe("WebhookManager", () => {
     fireEvent.click(screen.getByRole("button", { name: "Disable webhook" }));
 
     await waitFor(() =>
-      expect(actions.updateWebhook).toHaveBeenCalledWith(HOOK.id, {
-        status: "INACTIVE",
-      })
+      expect(actions.updateWebhook).toHaveBeenCalledWith(
+        HOOK.id,
+        {
+          status: "INACTIVE",
+        },
+        STAFF_ID
+      )
     );
     expect(router.refresh).toHaveBeenCalled();
   });

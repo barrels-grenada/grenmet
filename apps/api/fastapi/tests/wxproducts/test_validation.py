@@ -321,3 +321,15 @@ def test_climate_bulletin_month_is_required_to_publish() -> None:
     values["month"] = ""
     errors = validation.validate(body("climate-bulletin", values=values), now=NOW)
     assert any("Month reviewed" in e and "required" in e for e in errors)
+
+
+@pytest.mark.parametrize("kind", ["morning", "midday", "evening"])
+@pytest.mark.parametrize("chance", ["", "Not given", "Low"])
+def test_a_forecast_publishes_with_or_without_a_chance_of_rain(
+    kind: ProductKind, chance: str
+) -> None:
+    values = complete(kind)
+    keys = [f.key for f in validation.FIELDS[kind] if f.label == "Chance of rain"]
+    assert len(keys) == (5 if kind == "evening" else 1)
+    values.update(dict.fromkeys(keys, chance))
+    assert validation.validate(body(kind, values=values), now=NOW) == []

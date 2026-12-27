@@ -13,7 +13,7 @@ import { submitAbsenteeReport } from "@/lib/hr-absentee-report";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 const NO_ACCESS = "You cannot file an absentee report in this organisation.";
 const TRY_AGAIN = "We could not send your absentee report just now. Try again.";
@@ -35,7 +35,13 @@ export async function fileAbsenteeReportAction(
   _previous: AbsenteeReportState,
   data: FormData
 ): Promise<AbsenteeReportState> {
-  const session = await requireSession(`/${orgSlug}/forms/absentee`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/forms/absentee`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };

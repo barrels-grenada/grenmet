@@ -34,6 +34,7 @@ import { server } from "./msw-server";
 const NOT_ACCEPTED = /not accepted/iu;
 const START = { error: null, next: null, success: false } as const;
 const RETURN_COOKIE = "auth_reset_return";
+const ACCOUNT = "00000000-0000-4000-8000-000000000002";
 const SESSION_COOKIE = "auth_session";
 
 function form(fields: Record<string, string>): FormData {
@@ -72,7 +73,9 @@ describe("resetPasswordAction (#3085)", () => {
       START,
       form({ token: "link", new_password: "a-fresh-unlisted-phrase-7" })
     );
-    expect(mockRedirect).toHaveBeenCalledWith("/continue?app=gaa-admin");
+    expect(mockRedirect).toHaveBeenCalledWith(
+      `/continue?app=gaa-admin&account=${ACCOUNT}`
+    );
     // The remembered address is used once.
     expect(cookiesSetWith(RETURN_COOKIE).at(-1)?.[1]).toBe("");
   });

@@ -1,1 +1,1 @@
-export { signOut, signOutEverywhere } from "@barrelsgd/auth";
+export { signOut } from "@barrelsgd/auth";

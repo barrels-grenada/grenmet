@@ -4134,6 +4134,8 @@ const CONTINUE = /^Continue \d\d:00 UTC$/u;
 const CONTINUE_OR_NEW = /^(?:Continue \d\d:00 UTC|New observation)$/u;
 const SIGN_OF_AIR = /^Ind\. & Sign \(1Sn\)/u;
 const ONE_DIGIT = /takes one digit, 0 to 4/u;
+const LEFT = /changed or left during the check/u;
+const DRAFT_NOT_SAVED = /Draft could not be saved/u;
 
 describe("what was put into a box and not used", () => {
   const AIR = "Air Temperature (TTT)";
@@ -4308,6 +4310,85 @@ describe("what was put into a box and not used", () => {
       expect(openQuestions()).toHaveLength(0);
     }
   );
+
+  describe("an answer that comes after the question would be out of date", () => {
+    const NOTE = {
+      code: "c",
+      field: "wind_gust",
+      message: "A",
+      severity: "warning",
+    };
+    const lookAtArchive = () => {
+      clickButton("Observation archive");
+      fireEvent.click(screen.getByRole("button", { name: CONTINUE_OR_NEW }));
+    };
+    /** The next answer of `mock` waits until it is let go. */
+    function holdBack(mock: typeof mocks.validate) {
+      let answer: (value: unknown) => void = () => undefined;
+      mock.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      return (value: unknown) => act(async () => answer(value));
+    }
+
+    it.each([
+      ["a look at the archive", lookAtArchive],
+      ["a digit that was not used", () => key(RAIN, "7")],
+    ])("opens no question about notes after %s", async (_name, meanwhile) => {
+      await openEntryForm();
+      key(AIR, "284");
+      const answer = holdBack(mocks.validate);
+      approve();
+      await waitFor(() => expect(mocks.validate).toHaveBeenCalled());
+      meanwhile();
+      await answer({ data: { issues: [NOTE], valid: true } });
+      expect(await screen.findByText(LEFT)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+      nothingWritten();
+      checked([NOTE]);
+      approve();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      nothingWritten();
+    });
+
+    it.each([
+      ["Save draft", () => clickButton("Save draft")],
+      ["Save and approve", approve],
+    ])("opens no question about an entry after %s", async (_name, save) => {
+      await openHeldHour(ACCEPTED);
+      key(AIR, "284");
+      key(RAIN, "3");
+      const answer = holdBack(mocks.validate);
+      const calls = mocks.validate.mock.calls.length;
+      save();
+      await waitFor(() =>
+        expect(mocks.validate.mock.calls.length).toBeGreaterThan(calls)
+      );
+      lookAtArchive();
+      await answer({ data: { issues: [], valid: true } });
+      expect(await screen.findByText(DRAFT_NOT_SAVED)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+      nothingWritten();
+      save();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      nothingWritten();
+    });
+
+    it("keeps a draft that was saved while the archive was open", async () => {
+      await openEntryForm();
+      key(AIR, "284");
+      const answer = holdBack(mocks.create);
+      clickButton("Save draft");
+      await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+      lookAtArchive();
+      await answer({ data: SAVED });
+      expect(await screen.findByText(DRAFT_SAVED)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+    });
+  });
 
   it("stays when the sign beside the refused digits is typed, and asks", async () => {
     const CHANGE = "24-hour Barometric Change (P24P24P24)";

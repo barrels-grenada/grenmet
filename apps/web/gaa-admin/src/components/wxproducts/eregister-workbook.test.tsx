@@ -593,6 +593,36 @@ it("takes a paste over the text that it replaces", () => {
   expect(fireEvent.paste(box, { clipboardData })).toBe(false);
 });
 
+it("refuses a blank at either end of a paste beside other digits", () => {
+  renderWorkbook([], { values: { air_temp: "0284" } });
+  const air = input("Air Temperature (TTT)") as HTMLInputElement;
+  const put = (from: number, to: number, text: string) => {
+    air.setSelectionRange(from, to);
+    const data = { getData: () => text };
+    return fireEvent.paste(air, { clipboardData: data });
+  };
+  expect(air.value).toBe("284");
+  // It was stored as 205.
+  expect(put(1, 3, " 05")).toBe(false);
+  expect(put(0, 2, "28 ")).toBe(false);
+  expect(put(3, 3, " 5")).toBe(false);
+  expect(put(0, 3, "28 ")).toBe(true);
+  expect(put(0, 3, "285\n")).toBe(true);
+  expect(put(0, 3, "285\r\n")).toBe(true);
+  expect(put(1, 3, "05")).toBe(true);
+  cleanup();
+  renderWorkbook([], { values: { air_temp: "02" } });
+  const short = input("Air Temperature (TTT)");
+  for (const [text, taken] of [
+    [" 5", false],
+    ["5 ", false],
+    ["5", true],
+  ] as const) {
+    const dataTransfer = { getData: () => text };
+    expect(fireEvent.drop(short, { dataTransfer })).toBe(taken);
+  }
+});
+
 it("refuses a pasted group with a space inside it, but not words", () => {
   renderWorkbook([], { values: {} });
   const paste = (name: string, text: string) =>

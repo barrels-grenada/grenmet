@@ -571,19 +571,24 @@ and the two dates stay open: they are filled in only on the day that the GMS lea
 > - Back again? Did you save the draft because the yellow note was missing? Then please don't approve
 >   that hour, also when the note is back, until you've called your GMS lead and heard that you may.
 > - Was it only because you were called away? Your draft stays in the list, but it doesn't open in
->   the form again. Start on the first screen: reload the page and look for the yellow note "Sending
->   is switched off". Not there? Please don't approve anything, and call your GMS lead. Is it there?
->   Press "New observation" and first type the day and hour of your draft under "Date-Time", because
->   the form starts with the hour of now. Does the button say "Continue" with an hour? That hour isn't
->   saved yet: press it and check the day and hour. Then type what is missing from the draft or the
->   paper register, and press "Save and approve".
+>   the form again. Did you sign in 11 hours ago or more? Sign out and in
+>   again first. Then start on the first screen: reload the page, check that it shows your own
+>   name, and look for the yellow note "Sending is switched off". Not there? Please don't approve
+>   anything, and call your GMS lead. Is it there? Then see which button you have:
+>   - "New observation": the form is empty, and what you save replaces the whole draft. First type
+>     the day and hour of your draft under "Date-Time", because the form starts with the hour of now.
+>     Then type the whole hour again, every reading, from the paper register or the draft.
+>   - "Continue" with an hour: that hour isn't saved yet, and what you typed is still there. Press it,
+>     check the day and hour, compare every reading with the paper register, and fill in the rest.
+>
+>   Then press "Save and approve".
 > - eRegister can ask two things then. "This observation has 1 note": read the notes above it, and
 >   press "Approve anyway" only when your values are right. "The entry for ... is ...": check the
 >   hour. Is it a draft of this hour "by you"? Press "Replace it with my values". Another hour? Press
 >   "Go back" and correct the day and hour. Is it a colleague's, approved, or waiting for a check?
 >   Press "Go back" and call your GMS lead first.
-> - Please never press "Accept" in the list, unless your GMS lead asks you to in a call. It approves
->   that entry as it is, and the list doesn't show that somebody is holding it.
+> - Please never press "Accept" in the list, unless you have called your GMS lead yourself and they
+>   ask you to. It approves that entry as it is, and the list doesn't show that somebody is holding it.
 > - eRegister sends nothing to WMO for now, but our public weather pages use your readings. So
 >   please enter only real values, and correct a mistake right away and approve the correction.
 > - Does eRegister show you a mistake after the report has gone out? A correction in eRegister

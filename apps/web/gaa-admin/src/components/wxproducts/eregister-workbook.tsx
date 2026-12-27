@@ -42,6 +42,7 @@ export const NOT_TAKEN = "not_taken";
 const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
 const INNER_SPACE = /\s/u;
 const LEADING_SPACE = /^\s/u;
+const LINE_END = /[\r\n]+$/u;
 
 interface Station {
   icao: string;
@@ -491,13 +492,17 @@ export function ERegisterWorkbook({
         if (upper) value = values[upper.key] ?? "";
         else if (sign) value = signDigit(column, values);
         // What a box takes besides its length: iR one digit, a group in one piece, a
-        // keyed sign with no other indicator before it.
-        const takes = (text: string) => {
+        // keyed sign with no other indicator before it. `beside`: something stays in the
+        // box next to it.
+        const takes = (text: string, beside: boolean) => {
           if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
           // Its two values are told apart by their place, so a blank would move them.
           if (column.parts && LEADING_SPACE.test(text)) return false;
           const spaced = column.words && !upper;
-          if (!spaced && INNER_SPACE.test(text.trim())) return false;
+          // Beside other digits a blank at an end would be inside the group. The line
+          // break that a sheet adds at the end is not inserted.
+          const piece = beside ? text.replace(LINE_END, "") : text.trim();
+          if (!spaced && INNER_SPACE.test(piece)) return false;
           return (
             !sign ||
             text.length < 2 ||
@@ -561,11 +566,15 @@ export function ERegisterWorkbook({
             }}
             onDrop={(event) => {
               const text = event.dataTransfer.getData("text");
-              refuseCut(event, text, target, takes(text));
+              refuseCut(event, text, target, takes(text, value !== ""));
             }}
             onPaste={(event) => {
               const text = event.clipboardData.getData("text");
-              refuseCut(event, text, target, takes(text));
+              const box = event.currentTarget;
+              const selected =
+                (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
+              const beside = selected < box.value.length;
+              refuseCut(event, text, target, takes(text, beside));
             }}
             placeholder={placeholderFor(column, upper !== undefined, shown)}
             ref={weatherIndicator ? weatherIndicatorInput : undefined}

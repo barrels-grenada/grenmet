@@ -22,6 +22,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { latestReleaseTag } from "../ci/next-release-tag.mjs";
+import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
   PARKED_FILE,
@@ -92,19 +93,22 @@ export function checkFiles(version, present) {
   );
 }
 
-// A re-run adds a new check run with the same name: only the latest attempt
-// (highest id) of each name counts.
-export function latestPerName(checkRuns) {
-  const latest = new Map();
-  for (const run of checkRuns ?? []) {
-    const known = latest.get(run.name);
-    if (!known || (run.id ?? 0) > (known.id ?? 0)) latest.set(run.name, run);
-  }
-  return [...latest.values()];
+// Two workflows can have a job with the same name: both Worker deploys call
+// theirs "Deploy staging". So the newest attempt counts per workflow AND name,
+// or a failed deploy hides behind the other one. A check run does not name its
+// workflow, only its suite; `workflows` maps suite id to workflow path. A suite
+// that is not in the map stands alone, so nothing in it can be hidden.
+export function latestPerCheck(checkRuns, workflows = new Map()) {
+  return newestChecks(
+    (checkRuns ?? []).map((run) => {
+      const suite = run.check_suite?.id;
+      return { ...run, workflow: workflows.get(suite) ?? `suite ${suite}` };
+    })
+  );
 }
 
-export function checkCi(checkRuns) {
-  const runs = latestPerName(checkRuns);
+export function checkCi(checkRuns, workflows) {
+  const runs = latestPerCheck(checkRuns, workflows);
   const bad = runs.filter(
     (run) => run.status !== "completed" || !PASSING.has(run.conclusion)
   );
@@ -517,14 +521,23 @@ export function run({
         throw new Error(`could not read ${path} on ${sha}: ${error?.message}`);
     }
   }
-  const checkRuns = [];
-  for (let page = 1; ; page += 1) {
-    const batch = api(
-      `repos/${repo}/commits/${sha}/check-runs?per_page=100&page=${page}`
-    ).check_runs;
-    checkRuns.push(...batch);
-    if (batch.length < 100) break;
-  }
+  const pages = (path, key) => {
+    const items = [];
+    for (let page = 1; ; page += 1) {
+      const batch = api(`${path}per_page=100&page=${page}`)[key];
+      items.push(...batch);
+      if (batch.length < 100) return items;
+    }
+  };
+  const checkRuns = pages(
+    `repos/${repo}/commits/${sha}/check-runs?`,
+    "check_runs"
+  );
+  const workflows = new Map(
+    pages(`repos/${repo}/actions/runs?head_sha=${sha}&`, "workflow_runs").map(
+      (item) => [item.check_suite_id, item.path]
+    )
+  );
   const smokeRuns = JSON.parse(
     gh([
       "run",
@@ -555,7 +568,7 @@ export function run({
   const checks = [
     checkNew(compare, tag),
     checkFiles(version, present),
-    checkCi(checkRuns),
+    checkCi(checkRuns, workflows),
     checkSmoke(sha, smokeRuns, jobsOf),
     ...journeyChecks({
       sha,

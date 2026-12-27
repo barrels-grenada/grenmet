@@ -782,7 +782,7 @@ Read through `src/env.ts` (hand-written, no schema library) when the site is bui
 
 | Variable | Purpose |
 |---|---|
-| `GAA_LAUNCHED` | Lets search engines list the site. Off: noindex in the pages and the response headers, no sitemap. Belongs to the production build only: staging and preview builds never set it and stay noindex |
+| `GAA_LAUNCHED` | Lets search engines list the site. Off: noindex in the pages and the response headers, no sitemap. Belongs to the production build only: staging and preview builds never set it, and a Pages build of another branch than `main` ignores it |
 | `GAA_SHOW_CAREERS` | Publishes the careers page and every link to it. Turn on when GAA confirms which positions are open |
 | `GAA_SHOW_NEWS` | Publishes the news pages and every link to them. Needs at least one article in `content/news/`; without one the section stays hidden |
 | `GAA_SHOW_TENDERS` | Publishes the tenders and notices page, its files in `public/documents/` and every link to them. Turn on when GAA names who posts them |

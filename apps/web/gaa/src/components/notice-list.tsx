@@ -47,8 +47,7 @@ export function NoticeList({
           There are no tenders or notices on this website at the moment
         </h2>
         <p className="mt-3 max-w-prose leading-relaxed">
-          New ones appear here with their opening and closing dates. For
-          questions about doing business with the Authority, email{" "}
+          For questions about doing business with the Authority, email{" "}
           <a
             className="text-gaa-navy font-medium underline underline-offset-4"
             href={`mailto:${contactEmail}`}

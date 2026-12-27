@@ -32,13 +32,16 @@ services stay there, and this site links to it.
 - A tender or notice: `content/notices/<slug>.mdx` with `title`, `summary`,
   `kind` (`tender` or `notice`), `opens`, `closes`, optional `closesTime`
   (Grenada time), `reference` and `document` (a file in `public/documents/`).
+  The page offers the file before the opening day too, and this repository is
+  public: commit a tender's file only when everybody may read it.
   "Open" and "Closed" are worked out in the reader's browser
   (`src/components/notice-status.tsx`), because the page is built once; the word
   changes at the deadline itself.
 
 ## Settings (read at build time, all off by default)
 
-- `GAA_LAUNCHED`: search engines may list the site. Production only.
+- `GAA_LAUNCHED`: search engines may list the site. Production only; a Pages build of
+  another branch than `main` ignores it.
 - `GAA_SHOW_CAREERS`, `GAA_SHOW_NEWS` (also needs an article) and
   `GAA_SHOW_TENDERS` (also `public/documents/`) publish those pages and links.
 - `GAA_SITE_URL`: the public address, http or https.

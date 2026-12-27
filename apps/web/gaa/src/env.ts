@@ -19,8 +19,12 @@ function originOf(value: string | undefined, fallback: string): string {
 /** Off unless the value is exactly "true": a typing error publishes nothing. */
 const isOn = (value: string | undefined) => value?.trim() === "true";
 
+/** Cloudflare Pages names the branch it builds. Any other build has no branch here. */
+const isLiveBranch = (branch: string | undefined) =>
+  !branch || branch === "main";
+
 export interface GaaEnv {
-  /** Search engines may list the site. Off: noindex on every page, no sitemap. */
+  /** Search engines may list the site. Never on Pages from another branch than main. Off: noindex on every page, no sitemap. */
   readonly GAA_LAUNCHED: boolean;
   /** The careers page and every link to it. */
   readonly GAA_SHOW_CAREERS: boolean;
@@ -34,7 +38,8 @@ export interface GaaEnv {
 
 export function parseEnv(source: Record<string, string | undefined>): GaaEnv {
   return {
-    GAA_LAUNCHED: isOn(source.GAA_LAUNCHED),
+    GAA_LAUNCHED:
+      isOn(source.GAA_LAUNCHED) && isLiveBranch(source.CF_PAGES_BRANCH),
     GAA_SHOW_CAREERS: isOn(source.GAA_SHOW_CAREERS),
     GAA_SHOW_NEWS: isOn(source.GAA_SHOW_NEWS),
     GAA_SHOW_TENDERS: isOn(source.GAA_SHOW_TENDERS),
@@ -43,6 +48,7 @@ export function parseEnv(source: Record<string, string | undefined>): GaaEnv {
 }
 
 export const env = parseEnv({
+  CF_PAGES_BRANCH: process.env.CF_PAGES_BRANCH,
   GAA_LAUNCHED: process.env.GAA_LAUNCHED,
   GAA_SHOW_CAREERS: process.env.GAA_SHOW_CAREERS,
   GAA_SHOW_NEWS: process.env.GAA_SHOW_NEWS,

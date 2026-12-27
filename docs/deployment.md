@@ -816,6 +816,33 @@ What changed from the container build, all accepted for Pages:
   fails the build if a page or header is missing, a sign-in, API or runtime-config route was
   produced, or a source map would ship.
 
+## GAA corporate static export (Cloudflare Pages)
+
+`apps/web/gaa`, built and not deployed. A Pages project also answers on
+`<project>.pages.dev`, outside the staging pass and the host list, so whoever knows
+that address reads the site with the Authority's logo. Nothing is published before the
+Authority names who approves the text ([GAA plan](exec-plans/gaa-next-wave.md)). In this
+order:
+
+1. **Staging project.** Create it with production branch `staging` and no preview
+   branches. Put a Cloudflare Access application on its `pages.dev` address and its
+   branch addresses (`*.<project>.pages.dev`) before its first build is finished; cancel
+   that build when the pass is not ready. Then attach `gaa.staging.barrels.gd`, with its
+   own Access application.
+2. **Host list.** Add `gaa` to the staging list in `cloudflare-hosts.json` in the same
+   change, and add that one host to the live redirect rule by hand. Do not use `--apply`
+   for it: see [Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts).
+3. **Production project.** Only after the Authority's written approval. Production branch
+   `main`, no preview branches, then `gaa.barrels.gd` on the host list in the same way.
+   `GAA_LAUNCHED` comes last.
+
+| Setting | Value |
+| --- | --- |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-gaa...' && pnpm --filter '@barrelsgd/web-gaa^...' run --if-present build && pnpm --filter @barrelsgd/web-gaa build` |
+| Output directory | `apps/web/gaa/out` |
+| Watch paths | `apps/web/gaa/**`, `packages/ui/**`, `packages/tsconfig/**`, `scripts/ops/csp-report-headers.mjs`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Variables | `NODE_VERSION=24`; the site's own settings: [env.md](env.md) |
+
 ## Shop Keeper and Salesbus (Cloudflare Pages)
 
 `apps/pwa/shopkeeper` and `apps/pwa/salesbus` are static exports (`output: "export"`):

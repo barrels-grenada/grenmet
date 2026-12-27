@@ -4,13 +4,18 @@
   "tasks": {
     "build": {
       "env": [
+        "CF_PAGES_BRANCH",
         "GAA_LAUNCHED",
         "GAA_SHOW_CAREERS",
         "GAA_SHOW_NEWS",
         "GAA_SHOW_TENDERS",
         "GAA_SITE_URL"
       ],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*",
+        "$TURBO_ROOT$/scripts/ops/csp-report-headers.mjs"
+      ],
       "outputs": [".next/**", "!.next/cache/**", "out/**"]
     }
   }

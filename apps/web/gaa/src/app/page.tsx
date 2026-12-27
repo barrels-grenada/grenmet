@@ -149,7 +149,8 @@ export default function HomePage() {
                   Work with us
                 </h2>
                 <p className="mt-3 max-w-prose leading-relaxed">
-                  Open positions at the airports, with their closing dates.
+                  Careers at the airports. Each position is listed with its
+                  closing date.
                 </p>
                 <Link className={TEXT_LINK} href="/careers">
                   See careers

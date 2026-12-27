@@ -35,3 +35,13 @@ describe.each([
     }
   });
 });
+
+describe("GAA_LAUNCHED on Cloudflare Pages", () => {
+  it("counts on the main branch only", () => {
+    const launched = (CF_PAGES_BRANCH: string) =>
+      parseEnv({ CF_PAGES_BRANCH, GAA_LAUNCHED: "true" }).GAA_LAUNCHED;
+    expect(launched("main")).toBe(true);
+    expect(launched("staging")).toBe(false);
+    expect(launched("pr-1")).toBe(false);
+  });
+});

@@ -470,7 +470,11 @@ export function PointForm({
             busy={sending}
             ids={photos}
             key={emptied}
-            onBusy={setSending}
+            onBusy={(busy) => {
+              // Also when it was opened before the scripts ran.
+              if (busy) setNotesOpen(true);
+              setSending(busy);
+            }}
             onChange={setPhotos}
             onUnsent={setUnsent}
             product="inspections"

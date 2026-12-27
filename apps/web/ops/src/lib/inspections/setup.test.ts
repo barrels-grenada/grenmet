@@ -370,15 +370,25 @@ describe("a plan", () => {
   });
 
   it("is made once, also when it is sent again", async () => {
-    plans = [plan];
+    const free = { ...plan, assignee_user_id: null };
+    plans = [free];
     await expect(makePlan("tok", "gaa", input)).resolves.toMatchObject({
       kind: "ok",
       to: "/gaa/inspections/plans",
     });
+    // FastAPI trims a long name that was cut at a space.
+    const location = `${"a".repeat(105)} side`;
+    const name = `Runway round, ${"a".repeat(105)}`;
+    plans = [{ ...free, location, name }];
+    await expect(
+      makePlan("tok", "gaa", { ...input, plan: { ...input.plan, location } })
+    ).resolves.toMatchObject({ kind: "ok" });
     const taken = { kind: "conflict", message: NAME_TAKEN };
-    plans = [{ ...plan, times: ["07:00"] }];
+    plans = [{ ...free, times: ["07:00"] }];
     await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
-    plans = [{ ...plan, active: false }];
+    plans = [{ ...plan, assignee_user_id: "u2" }];
+    await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
+    plans = [{ ...free, active: false }];
     await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
     expect(written()).toEqual([]);
   });

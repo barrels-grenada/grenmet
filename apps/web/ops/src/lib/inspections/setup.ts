@@ -426,8 +426,15 @@ export function makePlan(token: string, slug: string, input: NewPlan) {
       [checklist?.name ?? "Round", plan.location]
         .filter(Boolean)
         .join(", ")
-        .slice(0, 120);
-    const body = { ...plan, name, template_id: input.template_id };
+        .slice(0, 120)
+        .trim();
+    const body = {
+      ...plan,
+      // Not on the form when the list of people could not be read: nobody then.
+      assignee_user_id: plan.assignee_user_id ?? null,
+      name,
+      template_id: input.template_id,
+    };
     const done: ActionResult = {
       kind: "ok",
       message: INSPECTION_SUBJECT["plan-new"],

@@ -417,9 +417,9 @@ main.home {
 .is-lead .tile > span:not(.picture, .degrees) {
   font-weight: var(--barrels-weight-semibold);
 }
-/* Keeps the line beside the sun, not over it. */
-.is-lead .tile strong {
-  max-width: 18ch;
+/* No sun in the picture when the forecast is not known. */
+[data-forecast="unavailable"] .picture-sun {
+  display: none;
 }
 .degrees {
   font-size: clamp(4.75rem, 10vw, 7.5rem);

@@ -413,6 +413,25 @@ test("a test copy links to no live app; the main build only to live ones", () =>
   }
 });
 
+test("every page of a test copy says it is a draft; the live site never does", () => {
+  const notice = "Draft of the new website, for review only";
+  const count = (page) => read(page).split(notice).length - 1;
+  try {
+    for (const branch of ["staging", "dev", "claude/any-branch"]) {
+      buildEnv({ CF_PAGES_BRANCH: branch });
+      for (const page of PAGES)
+        assert.equal(count(page), 1, `${page} ${branch}`);
+    }
+    buildEnv({ CF_PAGES_BRANCH: "main" });
+    for (const page of PAGES) {
+      assert.equal(count(page), 0, `${page} on main`);
+      assert.ok(!read(page).includes("draft-notice"), `${page} on main`);
+    }
+  } finally {
+    buildEnv({});
+  }
+});
+
 test("forms post JSON to FastAPI with the barrels list, never a native submit", () => {
   const forms = read("forms.mjs");
   assert.ok(forms.includes("/api/v1/subscriptions"));
@@ -2909,8 +2928,9 @@ const forecastPage = async ({ forecast, alerts }) => {
       append: (item) => headlines.push(item.textContent),
     }),
   };
+  const tile = { dataset: {}, querySelector: (name) => tileParts[name] };
   const page = {
-    "[data-forecast]": { querySelector: (name) => tileParts[name] },
+    "[data-forecast]": tile,
     "[data-forecast-alerts-card]": card,
   };
   const stand = {
@@ -2949,6 +2969,7 @@ const forecastPage = async ({ forecast, alerts }) => {
     headlines,
     line: tileParts["[data-forecast-line]"].textContent,
     status: tileParts["[data-forecast-alerts-status]"].textContent,
+    unavailable: tile.dataset.forecast === "unavailable",
   };
 };
 const FORECAST_BODY = {
@@ -2978,6 +2999,8 @@ test("warnings that could not be read are never shown as calm weather", async ()
   assert.match(odd.status, NOT_CHECKED);
   const nothing = await forecastPage({ forecast: null, alerts: null });
   assert.match(nothing.status, NOT_CHECKED);
+  assert.ok(nothing.unavailable, "no sunny picture without a forecast");
+  assert.ok(!failed.unavailable, "the forecast itself was read");
 
   const calm = await forecastPage({
     forecast: FORECAST_BODY,

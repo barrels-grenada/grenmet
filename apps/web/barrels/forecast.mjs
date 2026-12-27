@@ -73,8 +73,10 @@ async function load() {
   ]);
   const forecast = parseForecast(forecastBody);
   if (forecast) renderDay(tile, forecast.days[0]);
-  else
+  else {
+    tile.dataset.forecast = "unavailable";
     tile.querySelector("[data-forecast-line]").textContent = UNAVAILABLE_TEXT;
+  }
   renderAlerts(card, status, parseAlerts(alertsBody));
 }
 

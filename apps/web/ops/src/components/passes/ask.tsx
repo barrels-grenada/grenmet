@@ -3,6 +3,7 @@
 import { CircleCheck, OctagonX } from "lucide-react";
 import { useRef, useState } from "react";
 import { FIELD, LINK } from "@/components/controls";
+import { WriterField } from "@/components/writer";
 import type { Answer } from "@/lib/passes/question";
 
 interface Reply {
@@ -80,6 +81,7 @@ export function Ask({
       method="post"
       onSubmit={send}
     >
+      <WriterField />
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-0 grow">
           {label}

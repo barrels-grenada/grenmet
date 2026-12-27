@@ -34,6 +34,7 @@ vi.mock("@/lib/passes/data", () => loads);
 
 import { Ask } from "@/components/passes/ask";
 import { ReportFrame } from "@/components/report-frame";
+import { WriterProvider } from "@/components/writer";
 import PassPage from "./[id]/page";
 import ApplyPage from "./apply/page";
 import PassesPage from "./page";
@@ -280,19 +281,26 @@ it("never leaves an answer beside another number", async () => {
   const fetched = vi.fn().mockResolvedValue(Response.json(answer));
   vi.stubGlobal("fetch", fetched);
   render(
-    <Ask
-      action="/api"
-      base="/gaa/passes"
-      button="Check it"
-      hint=""
-      label="Number"
-      name="number"
-    />
+    <WriterProvider id="u-me">
+      <Ask
+        action="/api"
+        base="/gaa/passes"
+        button="Check it"
+        hint=""
+        label="Number"
+        name="number"
+      />
+    </WriterProvider>
   );
   const field = screen.getByLabelText("Number");
   fireEvent.change(field, { target: { value: "P1" } });
   fireEvent.click(screen.getByRole("button", { name: "Check it" }));
   expect(await screen.findByText(VALID)).toBeVisible();
+  // The routes refuse a form that does not say who opened it.
+  expect(JSON.parse(fetched.mock.calls[0]?.[1].body)).toEqual({
+    number: "P1",
+    writer: "u-me",
+  });
   fireEvent.change(field, { target: { value: "P2" } });
   expect(screen.queryByText(VALID)).toBeNull();
 

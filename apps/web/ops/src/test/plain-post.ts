@@ -45,9 +45,10 @@ export function stubFastApi(
   return writes;
 }
 
+/** The form says that the signed-in person of these tests (`u-me`) opened it. */
 export const request = (path: string, body: Record<string, string>) =>
   new Request(`${ORIGIN}/api/org/gaa/${path}`, {
-    body: new URLSearchParams(body),
+    body: new URLSearchParams({ writer: "u-me", ...body }),
     headers: { host: "ops.barrels.gd", origin: ORIGIN },
     method: "POST",
   });

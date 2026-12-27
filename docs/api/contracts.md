@@ -899,7 +899,7 @@ everyday rule (30 days, 14 idle) unless the person is privileged, so clients mus
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
 `session_idle`, and the session is revoked. An idle session of a staff app answers `session_locked`
-instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. `POST /auth/sessions/state` allows 300 requests a minute for each session (429 after that). `DELETE /auth/users/me/security/sessions/{session_id}` on a staff app ends the whole sign-in of that browser, on an account session also its staff apps, on any other app that app only. The code of a revoked session is on the first refusal only: a repeat
+instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. `POST /auth/sessions/state` allows 300 requests a minute for each session, `unlock` and `unlock/options` 30 (429 after that). `DELETE /auth/users/me/security/sessions/{session_id}` on a staff app ends the whole sign-in of that browser, on an account session also its staff apps, on any other app that app only. The code of a revoked session is on the first refusal only: a repeat
 exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
 validation (plain 401) before the session check, so clients must not rely on the code being
 present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is

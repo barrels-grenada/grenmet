@@ -31,7 +31,21 @@ _REFUSED: dict[int | str, dict[str, Any]] = {
 _LIMITED = {"model": RateLimitedBody, "description": "Too many attempts"}
 
 
+# An app asks from its own server, so its address is shared by everybody at work: each
+# limit here counts for one session.
 def _state_request(request: Request, body: SessionStateRequest) -> SessionStateRequest:
+    remember_session(request, body.session_token)
+    return body
+
+
+def _lock_request(request: Request, body: SessionLockRequest) -> SessionLockRequest:
+    remember_session(request, body.session_token)
+    return body
+
+
+def _unlock_request(
+    request: Request, body: SessionUnlockRequest
+) -> SessionUnlockRequest:
     remember_session(request, body.session_token)
     return body
 
@@ -76,9 +90,12 @@ async def session_state(
         429: _LIMITED,
     },
 )
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=session_address)
 async def session_unlock_options(
-    *, request: Request, session: SessionDep, body: SessionLockRequest
+    *,
+    request: Request,
+    session: SessionDep,
+    body: Annotated[SessionLockRequest, Depends(_lock_request)],
 ) -> PasskeyOptionsPublic:
     _ = request
     options = await session_lock.unlock_options(session, body)
@@ -103,9 +120,12 @@ async def session_unlock_options(
         429: _LIMITED,
     },
 )
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=session_address)
 async def session_unlock(
-    *, request: Request, session: SessionDep, body: SessionUnlockRequest
+    *,
+    request: Request,
+    session: SessionDep,
+    body: Annotated[SessionUnlockRequest, Depends(_unlock_request)],
 ) -> SessionStatePublic:
     _ = request
     unlocked = await session_lock.unlock(session, body)

@@ -423,6 +423,31 @@ async def test_ending_an_everyday_app_from_another_device_ends_only_that_app(
     assert (await exchange(async_client, hr)).status_code == 200
 
 
+async def test_one_persons_tries_do_not_keep_a_colleague_locked(
+    async_client, db_async, clock, person, monkeypatch
+):
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    colleague = await make_user(db_async)
+    colleague.hashed_password = person.hashed_password
+    colleague.password_setup_pending = False
+    db_async.add(colleague)
+    await db_async.commit()
+    _, tries = await Browser(db_async, person).open("hr")
+    _, waits = await Browser(db_async, colleague).open("hr")
+    advance(clock, minutes=61)
+    for path in ("unlock", "unlock/options"):
+        body = {"password": "not it"} if path == "unlock" else {}
+        answers = [
+            await call(async_client, path, tries, person.id, **body) for _ in range(31)
+        ]
+        assert answers[-1].status_code == 429
+
+    opened = await call(async_client, "unlock", waits, colleague.id, password=PASSWORD)
+
+    assert opened.status_code == 200, opened.text
+
+
 async def test_asking_too_often_stops_that_session_only(
     async_client, db_async, person, monkeypatch
 ):

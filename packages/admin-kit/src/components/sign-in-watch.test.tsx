@@ -176,6 +176,37 @@ describe("once it is locked", () => {
     expect(typed()).toHaveLength(0);
   });
 
+  it("lets no press through to the page behind, nor a key pressed on the cover", async () => {
+    api.mockImplementation(() => locked());
+    const page = vi.fn();
+    const events = ["click", "keydown"] as const;
+    for (const name of events) document.addEventListener(name, page);
+    await show();
+
+    fireEvent.click(screen.getByLabelText("Remarks"));
+    fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "Enter" });
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "k" });
+    fireEvent.keyDown(screen.getByLabelText("Your password"), {
+      key: "Escape",
+    });
+
+    for (const name of events) document.removeEventListener(name, page);
+    expect(page).not.toHaveBeenCalled();
+  });
+
+  it("keeps the first key after the hour from the page", async () => {
+    api.mockImplementationOnce(() => open(60 * MINUTE));
+    api.mockImplementation(() => new Response("", { status: 503 }));
+    await show();
+    vi.setSystemTime(Date.now() + 61 * MINUTE * 1000);
+    const page = vi.fn();
+    document.addEventListener("keydown", page);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    document.removeEventListener("keydown", page);
+    expect(page).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
   it("lets somebody else sign out and in", async () => {
     api.mockImplementation(() => locked());
     await show();

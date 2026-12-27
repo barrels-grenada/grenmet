@@ -31,6 +31,8 @@ const CLOCK = new Intl.DateTimeFormat("en-US", {
 
 /** On the cover, to tell its forms from those behind it. */
 const COVER_MARK = "data-sign-in-cover";
+const isOnCover = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(`[${COVER_MARK}]`) !== null;
 
 /** The app's own sign-in and sign-out routes. */
 const SIGN_IN_PATHS = "/auth/";
@@ -219,13 +221,14 @@ function useWatch(account: string, coverOthers: boolean) {
   }, [ask, take]);
 
   useEffect(() => {
-    const act = () => {
+    const act = (event: Event) => {
       const { cover, locksAt } = latest.current;
       if (cover) return;
       const now = Date.now();
       const due = coverDue(latest.current, lastInput.current, now);
       if (due) {
         // Somebody came back before the next check: this press must not act.
+        event.stopImmediatePropagation();
         take(due);
         ask(false);
         return;
@@ -249,6 +252,23 @@ function useWatch(account: string, coverOthers: boolean) {
   }, [ask, take]);
 
   useEffect(() => {
+    // While the page is covered no press reaches what is behind: the page could be left
+    // for another, and what was typed with it.
+    const stop = (event: Event) => {
+      if (!latest.current.cover || isOnCover(event.target)) return;
+      event.stopImmediatePropagation();
+      // The browser's own keys, such as those for reloading, still work.
+      if (event.type === "click") event.preventDefault();
+    };
+    window.addEventListener("click", stop, { capture: true });
+    window.addEventListener("keydown", stop, { capture: true });
+    return () => {
+      window.removeEventListener("click", stop, { capture: true });
+      window.removeEventListener("keydown", stop, { capture: true });
+    };
+  }, []);
+
+  useEffect(() => {
     const waiting = new WeakSet<HTMLFormElement>();
     const checked = new WeakSet<HTMLFormElement>();
     // Before React and before the browser: a form sent as the page locks would come
@@ -258,7 +278,7 @@ function useWatch(account: string, coverOthers: boolean) {
       if (!(form instanceof HTMLFormElement) || checked.delete(form)) return;
       if (latest.current.cover) {
         // Only the cover's own forms: Enter can still reach a field behind it.
-        if (form.closest(`[${COVER_MARK}]`)) return;
+        if (isOnCover(form)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
@@ -329,6 +349,13 @@ function LockScreen({
 }) {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const shown = dialog.current;
+    // A key pressed here is for the cover only, not for the page's own shortcuts.
+    const keep = (event: Event) => event.stopPropagation();
+    shown?.addEventListener("keydown", keep);
+    return () => shown?.removeEventListener("keydown", keep);
+  }, []);
   useEffect(() => {
     dialog.current?.showModal();
     // Browsers print a page without its backdrop: what is behind stays off the paper.

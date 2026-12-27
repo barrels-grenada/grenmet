@@ -220,7 +220,8 @@ session secret from its cookie (`packages/auth`, `sessionLockResponse`):
   the origin of that session's app only. Each session has its own, so one person can
   unlock two devices at the same time.
 - An unlock and the other apps it opens are one transaction: all of them or none.
-- `state` has a limit of 300 a minute for each session, not for each address: a staff app
+- `state` has a limit of 300 a minute and each unlock route of 30, for each session and
+  not for each address: a staff app
   asks from its own server, so its address is shared by everybody at work.
 - An unlock changes the idle clock only: not `signed_in_at`, not the authenticator or
   "Confirm it's you" stamps. A session revoked or over during the check stays so.

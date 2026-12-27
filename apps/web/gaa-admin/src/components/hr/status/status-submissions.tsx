@@ -18,6 +18,7 @@ import {
   ReturnedReason,
 } from "@/components/hr/request-status";
 import { formatSubmissionDate } from "@/components/hr/submission-date";
+import { failureText } from "@/lib/page-account";
 
 function yesNo(value: boolean | null | undefined) {
   if (value == null) {
@@ -45,8 +46,7 @@ export function StatusSubmissions() {
       });
       toast.success("Draft deleted");
     } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Delete failed: ${detail}`);
     } finally {
       setPendingId(null);

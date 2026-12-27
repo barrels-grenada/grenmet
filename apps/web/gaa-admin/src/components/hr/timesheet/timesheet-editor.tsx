@@ -45,6 +45,7 @@ import {
   useEditorPrefill,
   useProfileReference,
 } from "@/components/hr/use-editor-prefill";
+import { failureText } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { ruleWarningsFrom } from "../roster/rule-codes";
 import { RuleOverrideDialog } from "../roster/rule-override-dialog";
@@ -290,8 +291,7 @@ export function TimesheetEditor() {
       }
       // Any other failure closes the dialog; the typed reason is kept.
       setOverride(null);
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Submission failed: ${detail}`);
       return false;
     }

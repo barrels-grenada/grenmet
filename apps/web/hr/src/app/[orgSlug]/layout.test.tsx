@@ -97,6 +97,23 @@ describe("organisation layout (admin shell)", () => {
     );
   });
 
+  it("has a form in the plain frame name that person too", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({ ok: false });
+    const { container } = render(
+      await OrganisationLayout({
+        children: (
+          <AccountForm state={{ message: "", status: "idle" }}>
+            Form
+          </AccountForm>
+        ),
+        params: params("gaa"),
+      })
+    );
+    expect(container.querySelector('input[name="page_account"]')).toHaveValue(
+      "22222222-2222-4222-8222-222222222222"
+    );
+  });
+
   it("puts the organisation slug in every link", async () => {
     render(
       await OrganisationLayout({

@@ -68,7 +68,11 @@ export async function startPasskeyStepUpAction(
   redirect((target ?? `${back}?step_up=${problem}`) as Route);
 }
 
-/** Redeems the request this browser sent to the auth page; verified, or why not. */
+/**
+ * Redeems the request this browser sent to the auth page; verified, or why not. No
+ * form sends it, so it names no account: the API takes a request only from the
+ * person who started it.
+ */
 export async function redeemPasskeyStepUpAction(): Promise<PasskeyStepUpOutcome> {
   const session = await requireSession("/");
   const store = await cookies();

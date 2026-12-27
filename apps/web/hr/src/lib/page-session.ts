@@ -13,7 +13,7 @@ const ACTION_HEADER = "next-action";
 /**
  * The session for a change, and why the change may not go on: the form names the
  * account of its page (`AccountForm`), and nothing is done for anybody else. Every
- * server action that changes something starts here.
+ * server action that a form sends starts here.
  *
  * A plain post (scripts off) is answered with a whole new page, drawn for the
  * person signed in now. A refusal then goes to `/auth/not-done`, which has no forms and

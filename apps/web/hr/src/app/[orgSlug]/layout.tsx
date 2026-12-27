@@ -78,7 +78,16 @@ export default async function OrganisationLayout({
       </HrShell>
     );
   } else {
-    frame = <PlainFrame>{children}</PlainFrame>;
+    // Next can keep this frame around a later page of the organisation: its forms
+    // name the person as well.
+    const page = session ? (
+      <PageAccountProvider account={session.userId}>
+        {children}
+      </PageAccountProvider>
+    ) : (
+      children
+    );
+    frame = <PlainFrame>{page}</PlainFrame>;
   }
 
   return (

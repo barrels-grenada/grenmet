@@ -22,6 +22,15 @@ export function pageAccountReason(error: unknown): string | null {
   return typeof detail === "string" ? detail : null;
 }
 
+/** What to tell the person about a failed write: the reason above, or the error's own words. */
+export function failureText(
+  error: unknown,
+  fallback = "Something went wrong"
+): string {
+  const own = error instanceof Error ? error.message : fallback;
+  return pageAccountReason(error) ?? own;
+}
+
 /**
  * The answer to a register page from before this check when it asks for the
  * checks, which it does before every save and approval. It lists these words above

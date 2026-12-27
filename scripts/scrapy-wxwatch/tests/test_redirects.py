@@ -1,4 +1,4 @@
-"""The request that stores a satellite picture, made by the real downloader."""
+"""The request that stores a picture of the public site, made by the real downloader."""
 
 import subprocess
 import sys
@@ -7,6 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from threading import Thread
 
+import pytest
 from PIL import Image
 
 PROJECT = Path(__file__).parents[1]
@@ -14,14 +15,18 @@ PROJECT = Path(__file__).parents[1]
 PROGRAM = """
 import sys
 from app.items import ImageItem
+from app.spiders.ecmwf_charts import EcmwfChartsSpider
 from app.spiders.goes19 import Goes19Spider
+from scrapy import Request
 from scrapy.crawler import CrawlerProcess
 from scrapy.utils.project import get_project_settings
 
 
-class OneServer(Goes19Spider):
+class OneServer({"goes19": Goes19Spider, "ecmwf_charts": EcmwfChartsSpider}[sys.argv[2]]):
     allowed_domains = ["127.0.0.1"]
-    start_urls = ["data:,"]
+
+    async def start(self):
+        yield Request("data:,", callback=self.parse, dont_filter=True)
 
     def parse(self, response):
         for name in ("plain.png", "moved.png", "page.png"):
@@ -49,7 +54,8 @@ process.start()
 """
 
 
-def test_a_picture_that_moved_is_not_fetched_from_the_other_place(tmp_path):
+@pytest.mark.parametrize("source", ["ecmwf_charts", "goes19"])
+def test_a_picture_that_moved_is_not_fetched_from_the_other_place(tmp_path, source):
     picture = BytesIO()
     Image.new("RGB", (8, 6), "navy").save(picture, format="PNG")
     asked = []
@@ -84,6 +90,7 @@ def test_a_picture_that_moved_is_not_fetched_from_the_other_place(tmp_path):
                 "-c",
                 PROGRAM,
                 f"http://127.0.0.1:{server.server_port}/",
+                source,
             ],
             cwd=PROJECT,
             env={
@@ -102,6 +109,8 @@ def test_a_picture_that_moved_is_not_fetched_from_the_other_place(tmp_path):
         server.shutdown()
 
     assert result.returncode == 0, result.stderr
+    # The maps' source is asked for its robots.txt first.
+    asked = [path for path in asked if path != "/robots.txt"]
     assert sorted(asked) == ["/moved.png", "/page.png", "/plain.png"], result.stderr
     assert [path.name.rsplit("_", 1)[-1] for path in tmp_path.rglob("*.png")] == [
         "plain.png"

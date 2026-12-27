@@ -7,7 +7,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 from app.api import ArchiveClient
 from app.config import require_reachable_store
@@ -66,11 +65,6 @@ def describe(failure: Failure) -> str:
     return text[:300]
 
 
-def job_of(spider: Any) -> str:
-    """The entry of ``JOBS`` that a running spider belongs to."""
-    return getattr(spider, "job", None) or spider.name
-
-
 class CrawlOutcome:
     """Collect crawl errors so unattended runs return a useful exit code."""
 
@@ -106,7 +100,7 @@ class CrawlOutcome:
         paths = {
             image.get("path") for image in item.get("images", []) if image.get("path")
         }
-        policy = self._policies.get(job_of(spider))
+        policy = self._policies.get(spider.name)
         freshness_fields = (
             policy.freshness_fields
             if policy is not None
@@ -126,7 +120,7 @@ class CrawlOutcome:
             self.failed = True
             return
 
-        policy = self._policies.get(job_of(spider))
+        policy = self._policies.get(spider.name)
         stored_images = self._stored_images.get(spider.name, {})
         usable_images = len(stored_images)
         if policy is not None and policy.max_age is not None:
@@ -161,16 +155,8 @@ class CrawlOutcome:
 
 
 SPIDER_NAMES = ("goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "ecmwf_charts")
-#: What can be started, as (spider, its arguments): every source, and the small GOES run.
-JOBS: dict[str, tuple[str, dict[str, Any]]] = {
-    **{name: (name, {}) for name in SPIDER_NAMES},
-    "goes19-phone": ("goes19", {"phone_only": True}),
-}
 CRAWL_POLICIES = {
     "goes19": CrawlPolicy(required_images=12, max_age=timedelta(hours=3)),
-    "goes19-phone": CrawlPolicy(
-        required_images=4, max_age=timedelta(hours=3), timeout_seconds=5 * 60
-    ),
     "ecmwf_charts": CrawlPolicy(
         required_images=2, max_age=timedelta(hours=9), timeout_seconds=5 * 60
     ),
@@ -219,7 +205,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run one or all wxwatch spiders")
     parser.add_argument(
         "source",
-        choices=("all", *JOBS),
+        choices=("all", *SPIDER_NAMES),
         help="Weather source to crawl; use 'all' only for a manual full run",
     )
     parser.add_argument(
@@ -251,20 +237,19 @@ def main(argv=None):
     process = CrawlerProcess(settings)
     outcome = CrawlOutcome()
     crawlers = []
-    for job in SPIDER_NAMES if args.source == "all" else (args.source,):
-        spider_name, arguments = JOBS[job]
+    for spider_name in SPIDER_NAMES if args.source == "all" else (args.source,):
         crawler = process.create_crawler(spider_name)
         crawlers.append(crawler)
         crawler.settings.set(
             "CLOSESPIDER_TIMEOUT",
-            CRAWL_POLICIES[job].timeout_seconds,
+            CRAWL_POLICIES[spider_name].timeout_seconds,
             priority="cmdline",
         )
         crawler.signals.connect(outcome.record_error, signal=signals.spider_error)
         crawler.signals.connect(outcome.record_error, signal=signals.item_error)
         crawler.signals.connect(outcome.record_item, signal=signals.item_scraped)
         crawler.signals.connect(outcome.record_closed, signal=signals.spider_closed)
-        outcome.watch(process.crawl(crawler, **arguments))
+        outcome.watch(process.crawl(crawler))
     process.start()
     if any(c.stats and c.stats.get_value(FINISH_FAILED_STAT) for c in crawlers):
         outcome.failed = True

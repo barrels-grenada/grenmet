@@ -105,7 +105,7 @@ async def test_latest_is_anonymous_public_sources_only_newest_per_product(
 async def test_twenty_newer_satellite_pictures_leave_room_for_both_maps(
     async_client, public_database, weather_engine
 ):
-    """Desk, phone and older sizes together are twenty products of one source."""
+    """Views and sizes together can be twenty products of one source."""
     assert public_database is None
     with weather_engine.begin() as connection:
         for path, observed, name, spider, key in [

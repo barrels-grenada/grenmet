@@ -4,11 +4,12 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from scrapy.http import HtmlResponse, Request, TextResponse
+
 from app import settings
 from app.spiders.ecmwf_charts import EcmwfChartsSpider
 from app.spiders.goes19 import Goes19Spider
 from app.spiders.trackthetropics import TrackTheTropicsSpider
-from scrapy.http import HtmlResponse, Request, TextResponse
 
 
 class InMemoryStats:
@@ -61,19 +62,32 @@ def _listing(spider, directory, *names):
 
 def test_goes19_keeps_a_phone_size_of_the_views_the_public_site_shows():
     spider = Goes19Spider()
-    desk = "20263571800_GOES19-ABI-taw-13-3600x2160.jpg"
+    large = "20263571800_GOES19-ABI-taw-13-7200x4320.jpg"
     small = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
     newer = "20263571810_GOES19-ABI-taw-13-900x540.jpg"
     other = "20263571810_GOES19-ABI-taw-13-1800x1080.jpg"
-    original = "20263571810_GOES19-ABI-taw-13-7200x4320.jpg"
 
-    listed = _listing(spider, "13", desk, small, newer, other, original)
+    assert _listing(spider, "13", large, small, newer, other) == [large, newer]
 
-    assert listed == [desk, newer]
+
+def test_goes19_true_colour_is_kept_in_the_phone_size_only():
+    spider = Goes19Spider()
+    large = "20263571800_GOES19-ABI-taw-GEOCOLOR-7200x4320.jpg"
+    small = "20263571800_GOES19-ABI-taw-GEOCOLOR-900x540.jpg"
+
+    assert _listing(spider, "GEOCOLOR", large, small) == [small]
+
+
+def test_goes19_other_views_are_kept_in_the_large_size_only():
+    spider = Goes19Spider()
+    large = "20263571800_GOES19-ABI-taw-09-7200x4320.jpg"
+    small = "20263571800_GOES19-ABI-taw-09-900x540.jpg"
+
+    assert _listing(spider, "09", large, small) == [large]
 
 
 def test_goes19_takes_a_picture_from_its_own_host_only():
-    spider = Goes19Spider(phone_only=True)
+    spider = Goes19Spider()
     name = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
 
     for place in (
@@ -86,7 +100,7 @@ def test_goes19_takes_a_picture_from_its_own_host_only():
 
 
 def test_goes19_does_not_follow_a_picture_to_another_place():
-    spider = Goes19Spider(phone_only=True)
+    spider = Goes19Spider()
     url = "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/13/"
     name = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
     line = f'<a href="{name}">{name}</a>  23-Dec-2026 18:00  123456'
@@ -103,38 +117,12 @@ def test_goes19_does_not_follow_a_picture_to_another_place():
     assert request.dont_filter is False
 
 
-def test_goes19_true_colour_is_kept_in_the_phone_size_only():
-    spider = Goes19Spider()
-    desk = "20263571800_GOES19-ABI-taw-GEOCOLOR-3600x2160.jpg"
-    small = "20263571800_GOES19-ABI-taw-GEOCOLOR-900x540.jpg"
-
-    assert _listing(spider, "GEOCOLOR", desk, small) == [small]
-
-
-def test_goes19_other_views_are_kept_in_the_desk_size_only():
-    spider = Goes19Spider()
-    desk = "20263571800_GOES19-ABI-taw-09-3600x2160.jpg"
-    small = "20263571800_GOES19-ABI-taw-09-900x540.jpg"
-
-    assert _listing(spider, "09", desk, small) == [desk]
-
-
-def test_the_small_goes19_run_asks_for_the_four_phone_pictures_only():
-    spider = Goes19Spider(phone_only=True)
-    desk = "20263571800_GOES19-ABI-taw-13-3600x2160.jpg"
-    small = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
-
-    views = [url.rstrip("/").rsplit("/", 1)[-1] for url in spider.start_urls]
-    assert views == ["EXTENT3", "Dust", "13", "GEOCOLOR"]
-    assert _listing(spider, "13", desk, small) == [small]
-    # The full run keeps its nine views: the short list belongs to this run alone.
-    assert len(Goes19Spider().start_urls) == 9
-
-
-def test_no_picture_may_be_larger_than_twenty_megabytes():
-    for spider in (Goes19Spider, EcmwfChartsSpider):
-        limit = spider.custom_settings["DOWNLOAD_MAXSIZE"]
-        assert 0 < limit <= 20 * 1024 * 1024
+def test_a_source_of_the_public_site_has_limits_and_keeps_to_its_own_place():
+    for spider, megabytes in ((Goes19Spider, 40), (EcmwfChartsSpider, 10)):
+        used = spider.custom_settings
+        assert used["DOWNLOAD_MAXSIZE"] == megabytes * 1024 * 1024
+        assert used["MEDIA_ALLOW_REDIRECTS"] is False
+        assert used["METAREFRESH_ENABLED"] is False
 
 
 VALID = datetime(2026, 12, 23, 18, tzinfo=UTC)

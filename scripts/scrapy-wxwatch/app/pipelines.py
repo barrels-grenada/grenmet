@@ -18,7 +18,7 @@ from scrapy.utils.defer import ensure_awaitable
 FINISH_RETRY_SECONDS = (2, 5, 15)
 #: Set when the archive could not be told how a run ended.
 FINISH_FAILED_STAT = "wxwatch/finish_failed"
-#: One run stores at most this much. A full run of ``goes19`` is about 27 MB.
+#: One run stores at most this much. The maps of one run are about 3 MB.
 RUN_MAX_BYTES = 250 * 1024 * 1024
 
 

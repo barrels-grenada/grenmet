@@ -1,42 +1,37 @@
-# Weather pictures for the public site
+# Wind and wave maps for the public site
 
 **Status:** Steps to install and run it. Nothing in the repository installs or starts it.  
 **Owner:** Barrels Grenada (GMS chooses what the desk needs)  
 **Last updated:** 2026-12-27
 
-"Weather now" on the weather site draws satellite pictures from NOAA and wind and wave
-maps from ECMWF. A small program fetches them ([`scripts/scrapy-wxwatch`](../../scripts/scrapy-wxwatch/README.md)),
-puts the pictures into the object storage and their descriptions into the weather archive
-through the API. This page says how to run it on a machine that is always on, without a
-container.
+"Weather now" on the weather site draws wind and wave maps from ECMWF. A small program
+fetches them ([`scripts/scrapy-wxwatch`](../../scripts/scrapy-wxwatch/README.md)), puts the
+pictures into the object storage and their descriptions into the weather archive through
+the API. This page says how to run it on a machine that is always on, without a container.
+
+The satellite pictures of that page come from another source, not from this program's
+timer.
 
 It never touches wis2box or SURFACE, their containers or their data, and it does not use
 `deploy-weather.yml`.
 
 ## What it fetches
 
-| Job | What | How often | One run | A year |
+| Source | What | How often | One run | A year |
 | --- | --- | --- | --- | --- |
-| `goes19-phone` | Four satellite views, 900 x 540, for the public site | Every ten minutes | 1.4 to 1.9 MB | 75 to 100 GB |
-| `goes19` | Eight views, 3600 x 2160, for the desk, and the four small ones | Every three hours | 27 MB | 80 GB |
 | `ecmwf_charts` | A wind map and a wave map | Every hour; a new pair every three hours | 3 MB | 9 GB |
 
-Sizes measured on 24 and 27 December 2026; a picture by day is larger than one at night. The originals (7200 x 4320) are three times as large
-as the desk size and stay at NOAA, which keeps ten days of them.
+Sizes measured in December 2026.
 
 **Nothing is deleted.** The archive keeps every picture it collected
 ([decisions](../exec-plans/wxwatch-archive-model.md#decisions-and-remaining-confirmation)).
-
-**Expected growth:** about 165 to 190 GB a year for one environment when all three jobs run,
-and 75 to 100 GB with `goes19-phone` alone. DigitalOcean's price for its object storage
-includes 250 GB for the whole account, so everything else that is stored there counts
-too; each further GB costs about two US cents a month
+DigitalOcean's price for its object storage includes 250 GB for the whole account; each
+further GB costs about two US cents a month
 ([prices](https://docs.digitalocean.com/products/spaces/details/pricing/)). Look at the
 account's use before you start, and once a year after that.
 
-**Limits.** One satellite picture may have 20 MB, one map 10 MB, and one run stores
-250 MB at most. What a source sends beyond that is not stored, and the run counts as
-failed.
+**Limits.** One map may have 10 MB, and one run stores 250 MB at most. What the source
+sends beyond that is not stored, and the run counts as failed.
 
 ## Before you start
 
@@ -105,36 +100,28 @@ and never belong in the journal.
 sudo cp /opt/wxwatch-collector/scripts/scrapy-wxwatch/deploy/wxwatch-collector@* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start wxwatch-collector@ecmwf_charts.service
-sudo systemctl start wxwatch-collector@goes19-phone.service
-sudo systemctl start wxwatch-collector@goes19.service
 journalctl -u 'wxwatch-collector@*' -n 60 --no-pager
 ```
 
-Each command returns when its run is over. Go on only when all three ended without an
-error.
+The start command returns when the run is over. Go on only when it ended without an error.
 
-## 5. The timers
+## 5. The timer
 
 ```bash
-sudo systemctl enable --now wxwatch-collector@goes19-phone.timer \
-  wxwatch-collector@goes19.timer wxwatch-collector@ecmwf_charts.timer
+sudo systemctl enable --now wxwatch-collector@ecmwf_charts.timer
 ```
 
-The desk run starts at 22 minutes past 00, 03, 06 ... UTC. NOAA's picture of the full hour
-is out about 16 minutes later, and the phone runs start at :07, :17, :27 and so on: the API
-takes one run of a source at a time, so keep the minutes apart when you change one.
+The run starts at 20 minutes past every hour. The same map again is stored once.
 
 ## How to check
 
-- `systemctl list-timers 'wxwatch-collector@*'` names the next run of each.
-- `curl -s https://<API host>/api/v1/wxwatch/public/latest` lists fourteen pictures: eight
-  for the desk, four for the public site and two maps. Sizes that were collected earlier
-  come after them, up to twenty in all; the two maps always keep their places.
-- "Weather now" shows Satellite, Wind and Waves.
+- `systemctl list-timers 'wxwatch-collector@*'` names the next run.
+- `curl -s https://<API host>/api/v1/wxwatch/public/latest` lists the two maps. The list
+  has at most twenty pictures, and each source keeps two places in it, so newer pictures of
+  another source never push the maps out.
+- "Weather now" shows Wind and Waves.
 - When a source has not finished a run for three hours, the roles chosen in the
   notification settings get a notice (`WXWATCH_FEED_STALE_MINUTES`).
-- `goes19` and `goes19-phone` count as one source there. While the small run succeeds, a
-  failing desk run gives no notice: `systemctl --failed 'wxwatch-collector@*'` names it.
 
 ## A new release
 
@@ -150,11 +137,10 @@ Copy the unit files again when they changed (step 4). A release that does not to
 
 ## How to stop it
 
-- **Stop fetching:** `sudo systemctl disable --now` with the three timers of step 5. After
-  30 minutes the site marks the last satellite pictures as old, and after nine hours it
-  no longer draws the maps.
+- **Stop fetching:** `sudo systemctl disable --now` with the timer of step 5. Nine hours
+  after the last map the site no longer draws them.
 - **The notice about it:** three hours after the last good run, and then once a day for up
-  to 14 days, each source raises "Weather image feed stopped". It goes to the people with
+  to 14 days, the source raises "Weather image feed stopped". It goes to the people with
   the roles `cap-admin` and `management`, or the roles chosen in the notification settings.
   `WXWATCH_FEED_IGNORED_SOURCES` of the API and the worker silences a source, but the deploy
   does not set it from GitHub yet.

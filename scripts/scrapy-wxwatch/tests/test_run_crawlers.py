@@ -6,13 +6,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import run_crawlers
-from app.api import ArchiveApiError
-from app.items import ImageItem
 from scrapy import signals
 from scrapy.settings import Settings
 from twisted.internet.defer import succeed
 from twisted.python.failure import Failure
+
+import run_crawlers
+from app.api import ArchiveApiError
+from app.items import ImageItem
 
 
 class FakeSignals:
@@ -40,7 +41,6 @@ def configured_machine(monkeypatch):
 class FakeCrawlerProcess:
     created_spiders: list[str] = []
     configured_timeouts: list[int] = []
-    arguments: list[dict[str, object]] = []
     stats: dict[str, object] = {}
 
     def __init__(self, settings):
@@ -58,20 +58,16 @@ class FakeCrawlerProcess:
         self.crawlers.append(crawler)
         return crawler
 
-    def crawl(self, crawler, **arguments):
+    def crawl(self, crawler):
         self.configured_timeouts.append(crawler.settings.getint("CLOSESPIDER_TIMEOUT"))
-        self.arguments.append(arguments)
-        crawler.job = "goes19-phone" if arguments.get("phone_only") else crawler.name
         return succeed(None)
 
     def start(self):
         for crawler in self.crawlers:
             spider = SimpleNamespace(
-                name=crawler.name,
-                job=crawler.job,
-                logger=logging.getLogger("test"),
+                name=crawler.name, logger=logging.getLogger("test")
             )
-            policy = run_crawlers.CRAWL_POLICIES[crawler.job]
+            policy = run_crawlers.CRAWL_POLICIES[crawler.name]
             for index in range(policy.required_images):
                 item = ImageItem(
                     observation_time=datetime.now(UTC).isoformat(),
@@ -97,26 +93,17 @@ def test_selected_source_runs_without_starting_other_spiders(monkeypatch):
 
 @pytest.fixture
 def fake_process(monkeypatch):
-    for name in ("created_spiders", "configured_timeouts", "arguments"):
+    for name in ("created_spiders", "configured_timeouts"):
         monkeypatch.setattr(FakeCrawlerProcess, name, [])
     monkeypatch.setattr(run_crawlers, "CrawlerProcess", FakeCrawlerProcess)
     monkeypatch.setattr(run_crawlers, "get_project_settings", Settings)
     return FakeCrawlerProcess
 
 
-def test_the_small_goes19_run_has_its_own_requirements(fake_process):
-    assert run_crawlers.main(["goes19-phone"]) == 0
-
-    assert fake_process.created_spiders == ["goes19"]
-    assert fake_process.arguments == [{"phone_only": True}]
-    assert fake_process.configured_timeouts == [5 * 60]
-
-
-def test_all_starts_every_source_once_and_no_small_run(fake_process):
+def test_all_starts_every_source_once(fake_process):
     assert run_crawlers.main(["all"]) == 0
 
     assert fake_process.created_spiders == list(run_crawlers.SPIDER_NAMES)
-    assert not any(fake_process.arguments)
 
 
 @pytest.mark.parametrize("token", ["", "short"])
@@ -198,7 +185,7 @@ def test_the_real_program_says_why_it_failed_and_opens_no_console(tmp_path):
     """A process of its own: Scrapy's test crawler switches the consoles off itself."""
     program = Path(run_crawlers.__file__)
     result = subprocess.run(
-        [sys.executable, program.name, "goes19-phone"],
+        [sys.executable, program.name, "ecmwf_charts"],
         cwd=program.parent,
         env={
             "PATH": "/usr/bin:/bin",
@@ -254,11 +241,9 @@ def test_unchanged_stored_image_satisfies_the_run_policy():
 
 
 def test_every_known_source_has_a_default_nonempty_run_policy():
-    for source, (spider_name, _arguments) in run_crawlers.JOBS.items():
+    for source in run_crawlers.SPIDER_NAMES:
         outcome = run_crawlers.CrawlOutcome()
-        spider = SimpleNamespace(
-            name=spider_name, job=source, logger=logging.getLogger("test")
-        )
+        spider = SimpleNamespace(name=source, logger=logging.getLogger("test"))
 
         outcome.record_closed(spider, "finished")
 

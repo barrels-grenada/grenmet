@@ -5,7 +5,7 @@ from urllib.parse import urlencode, urlsplit
 from scrapy import Request
 
 from app.items import ImageItem
-from app.spiders.base import WeatherSpider
+from app.spiders.base import OWN_PLACE_ONLY, WeatherSpider
 
 HOST = "charts.ecmwf.int"
 API = f"https://{HOST}/opencharts-api/v1/products"
@@ -21,7 +21,7 @@ class EcmwfChartsSpider(WeatherSpider):
     name = "ecmwf_charts"
     allowed_domains = [HOST]
     # A chart is about 1.5 MB.
-    custom_settings = {"DOWNLOAD_MAXSIZE": 10 * 1024 * 1024}
+    custom_settings = {"DOWNLOAD_MAXSIZE": 10 * 1024 * 1024, **OWN_PLACE_ONLY}
 
     async def start(self):
         now = datetime.now(UTC)

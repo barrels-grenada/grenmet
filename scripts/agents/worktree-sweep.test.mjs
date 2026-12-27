@@ -325,7 +325,7 @@ test("key stores, SSH keys and service-account files block", () => {
 test("a folder past the walk cap keeps the worktree", () => {
   const dir = mkdtempSync(join(tmpdir(), "sweep-cap-"));
   mkdirSync(join(dir, "dist"));
-  for (let i = 0; i < 20_001; i++)
+  for (let i = 0; i < 60_001; i++)
     writeFileSync(join(dir, "dist", `f${i}.js`), "");
   const hits = scanGenerated(dir, "dist");
   assert.equal(hits.length, 1);
@@ -480,4 +480,56 @@ test("a worktree the quarantine keeps by policy (locked, copied) is not a failur
   });
   assert.equal(code, 0);
   assert.ok(lines.includes("keep locked: locked worktree"));
+});
+
+test("a compiled file with a secret-like name passes only beside its own source", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-compiled-"));
+  const pkg = join(dir, "packages/api");
+  try {
+    mkdirSync(join(pkg, "src/gen"), { recursive: true });
+    mkdirSync(join(pkg, "dist/gen"), { recursive: true });
+    writeFileSync(
+      join(pkg, "package.json"),
+      JSON.stringify({ main: "./dist/index.js" })
+    );
+    writeFileSync(join(pkg, "src/gen/tokenSchema.ts"), "");
+    for (const ext of [".js", ".js.map", ".d.ts", ".d.ts.map"])
+      writeFileSync(join(pkg, `dist/gen/tokenSchema${ext}`), "");
+    const line = "!! packages/api/dist/";
+    assert.deepEqual(blockingFiles(line, dir), []);
+    for (const name of ["secret.js", "tokenSchema.json", ".env", "a.pem"])
+      writeFileSync(join(pkg, "dist/gen", name), "");
+    assert.deepEqual(blockingFiles(line, dir).sort(), [
+      "!! packages/api/dist/gen/.env",
+      "!! packages/api/dist/gen/a.pem",
+      "!! packages/api/dist/gen/secret.js",
+      "!! packages/api/dist/gen/tokenSchema.json",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("husky, Python and tool caches pass when ignored, other content in them blocks", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-caches-"));
+  try {
+    mkdirSync(join(dir, "src/__pycache__"), { recursive: true });
+    writeFileSync(join(dir, "src/__pycache__/a.cpython-314.pyc"), "");
+    const ignored = [
+      "!! .husky/_/husky.sh",
+      "!! .ruff_cache/",
+      "!! apps/web/x/next-env.d.ts",
+      "!! apps/web/x/tsconfig.tsbuildinfo",
+      "!! src/__pycache__/",
+    ].join("\n");
+    assert.deepEqual(blockingFiles(ignored, dir), []);
+    writeFileSync(join(dir, "src/__pycache__/notes.md"), "");
+    assert.deepEqual(blockingFiles(ignored, dir), [
+      "!! src/__pycache__/notes.md",
+    ]);
+    assert.equal(blockingFiles("?? .husky/_/mine.sh", dir).length, 1);
+    assert.equal(blockingFiles("!! .husky/notes.md", dir).length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

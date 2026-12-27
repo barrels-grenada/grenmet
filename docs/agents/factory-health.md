@@ -39,7 +39,7 @@ every 25 worktrees.
 listed. Those folders are not entered, and a `.env` or key file inside one is a
 package's own file, not ours, so it does not block removal. The small generated
 folders `dist`, `coverage` and `build` are also one entry, so they are walked
-(not following symlinks, skipping heavy folders, capped at 20,000 entries): a
+(not following symlinks, skipping heavy folders, capped at 60,000 entries): a
 `private` folder or a secret-like name blocks removal: `.env*`, `*credential*`,
 `*secret*`, `*token*`, `*adminsdk*`, `*private-key*`, `*service-account*.json`,
 `.pem`, `.key`, `.p8`, `.p12`, `.pfx`, `.jks`, `.keystore`, `id_*` SSH keys,
@@ -58,6 +58,15 @@ only inside a folder a workspace package declares as its output: its
 folder at any depth is treated the same way), or, for `coverage`, the folder
 holds a coverage report (`lcov.info`, `coverage-final.json` or `lcov-report`).
 A block always means "keep the worktree".
+
+Three things pass although a name or place would block them. A compiled file
+(`.js`, `.d.ts` or its `.map`) in a declared `dist` folder passes when its source
+is still in the package's `src`, so the API client's `tokenSchema.js` does not
+keep a finished worktree. `.husky/_`, the tool caches (`.mypy_cache`,
+`.pytest_cache`, `.ruff_cache`, `.hypothesis`, `.content-collections`) and the
+files `tsconfig.tsbuildinfo`, `next-env.d.ts` and `kubb-lock.json` pass when git
+ignores them. A `__pycache__` folder passes only when it holds nothing but
+compiled Python.
 
 ## Quarantine, retention and restore
 

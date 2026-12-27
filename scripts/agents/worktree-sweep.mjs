@@ -30,7 +30,8 @@ const SKIP = new Set(["claude-managed"]);
 // are walked (bounded) for a private or secret-like file before they count as clean.
 const SMALL_GENERATED = new Set(["dist", "coverage", "build"]);
 const GENERATED = new Set([...HEAVY, ...SMALL_GENERATED]);
-const WALK_CAP = 20_000;
+// packages/api-client/dist alone holds more than 21,000 files.
+const WALK_CAP = 60_000;
 const PROGRESS_EVERY = 25;
 const STATUS_PATH = 3;
 const SECRET_NAME =
@@ -44,6 +45,27 @@ const SECRET_NAME =
 const BUILD_OUTPUT =
   /\.(js|mjs|cjs|map|css|svg|png|jpe?g|woff2?|ico|tsbuildinfo|info)$|\.d\.ts$/iu;
 const STRUCTURED_OUTPUT = /\.(json|html)$/iu;
+// Tool caches: rebuilt by the tool on its next run, so they pass like HEAVY.
+const TOOL_CACHE = new Set([
+  ".mypy_cache",
+  ".pytest_cache",
+  ".ruff_cache",
+  ".hypothesis",
+  ".content-collections",
+]);
+// Single files a build or the code generator writes, ignored by git.
+const GENERATED_FILES = new Set([
+  "tsconfig.tsbuildinfo",
+  "next-env.d.ts",
+  "kubb-lock.json",
+]);
+const PYCACHE = "__pycache__";
+const COMPILED_PYTHON = /\.py[co]$/u;
+// `husky` writes this folder on every install.
+const HUSKY_GENERATED = ".husky/_/";
+// A compiled file, and the extensions its source may have.
+const COMPILED = /(\.d\.ts|\.js|\.mjs|\.cjs)(\.map)?$/u;
+const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs"];
 const OUT_DIR = /"outDir"\s*:\s*"([^"]+)"/u;
 const PACKAGE_ENTRY_FIELDS = ["main", "module", "types", "typings"];
 const TRAILING_SLASH = /\/$/u;
@@ -125,6 +147,32 @@ function nameBlocks(name, structuredOk) {
 }
 
 /**
+ * True for a compiled file in a declared dist folder whose source is still in
+ * the package's src folder. A generated name such as `tokenSchema.js` looks like
+ * a secret, but it is only the build of `src/.../tokenSchema.ts`.
+ */
+function compiledFromSource(root, path, exists = existsSync) {
+  const parts = path.split("/");
+  const at = parts.indexOf("dist");
+  if (at < 0 || !COMPILED.test(path)) return false;
+  const source = [...parts.slice(0, at), "src", ...parts.slice(at + 1)]
+    .join("/")
+    .replace(COMPILED, "");
+  return SOURCE_EXTENSIONS.some((ext) => exists(join(root, source + ext)));
+}
+
+/** Files inside an ignored __pycache__ that are not compiled Python. */
+function scanPycache(root, rel, list = readdirSync) {
+  try {
+    return list(join(root, rel), { withFileTypes: true })
+      .filter((e) => !(e.isFile() && COMPILED_PYTHON.test(e.name)))
+      .map((e) => `${rel}/${e.name}`);
+  } catch {
+    return [`${rel} (unreadable)`];
+  }
+}
+
+/**
  * Walk one generated folder (not following symlinks, skipping heavy folders)
  * and return the relative paths that must block removal: a `private` or
  * secret-like name, a file that is not build output, or a folder too large to
@@ -152,7 +200,9 @@ export function scanGenerated(
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
       const verdict = entryVerdict(entry, structuredOk);
-      if (verdict === "block") found.push(path);
+      const compiled =
+        structuredOk && entry.isFile() && compiledFromSource(root, path);
+      if (verdict === "block" && !compiled) found.push(path);
       else if (verdict === "descend") stack.push(path);
     }
   }
@@ -173,10 +223,19 @@ function lineBlocks(line, dir, scan) {
   // Anything under a `private` folder blocks removal, even inside dist or
   // coverage: the repo's private data lives in /private/ and is never discarded.
   if (parts.includes("private")) return [line];
-  if (!parts.some((part) => GENERATED.has(part))) return [line];
   // Only an ignored entry (`!!`) may be passed as generated. Untracked, modified,
   // staged, renamed or deleted entries are work, even under node_modules or dist.
   if (!line.startsWith("!!")) return [line];
+  if (path.startsWith(HUSKY_GENERATED)) return [];
+  if (parts.some((part) => TOOL_CACHE.has(part))) return [];
+  if (GENERATED_FILES.has(parts.at(-1))) return [];
+  if (parts.at(-1) === PYCACHE && TRAILING_SLASH.test(path))
+    return dir
+      ? scanPycache(dir, parts.join("/")).map(
+          (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
+        )
+      : [];
+  if (!parts.some((part) => GENERATED.has(part))) return [line];
   if (parts.some((part) => HEAVY.has(part))) return [];
   const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
   const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));

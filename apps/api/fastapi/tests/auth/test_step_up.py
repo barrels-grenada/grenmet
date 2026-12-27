@@ -1408,6 +1408,10 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
     ): "offboarding removes access; a superuser target also needs a two-step superuser (#1491)",
     ("PUT", "/api/v1/hr/setup/grades/{}"): "grade configuration; no access",
     (
+        "POST",
+        "/api/v1/hr/setup/job-import",
+    ): "adds missing jobs (grades) of the airport structure, as creating a grade by hand does; no person, role or access. Choosing or confirming the roles of a job is gated",
+    (
         "PUT",
         "/api/v1/hr/setup/policies/{}",
     ): "leave policy configuration; no access. Turning self-approval on or distinct approvers off is gated inline (policy_guard: key hr.approval_policy.weaken plus step-up, #3905); tests/baseline/test_policy_self_approval_guard.py",

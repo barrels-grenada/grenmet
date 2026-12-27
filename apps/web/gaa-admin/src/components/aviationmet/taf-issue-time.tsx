@@ -92,6 +92,7 @@ export function TafIssueTimeSetting({
         >
           <Label htmlFor={id}>Routine TAFs go out</Label>
           <NativeSelect
+            className="[&_select]:h-11"
             disabled={update.isPending}
             id={id}
             onChange={(event) =>
@@ -106,7 +107,7 @@ export function TafIssueTimeSetting({
             ))}
           </NativeSelect>
           {shown === current ? null : (
-            <Button disabled={update.isPending} size="sm" type="submit">
+            <Button className="h-11" disabled={update.isPending} type="submit">
               Save
             </Button>
           )}

@@ -86,6 +86,7 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
           <Input
             aria-describedby={`${id}-hint`}
             autoComplete="off"
+            className="h-11"
             id={`${id}-words`}
             maxLength={200}
             minLength={3}
@@ -103,6 +104,7 @@ export function RemoveForm({ handoverId }: { handoverId: string }) {
         <Field>
           <FieldLabel htmlFor={`${id}-reason`}>Why</FieldLabel>
           <NativeSelect
+            className="[&_select]:h-11"
             id={`${id}-reason`}
             onChange={(event) => setReason(event.target.value as RemovalReason)}
             value={reason}

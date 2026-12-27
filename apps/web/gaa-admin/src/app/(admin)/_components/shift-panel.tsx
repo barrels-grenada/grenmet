@@ -52,24 +52,27 @@ function labelOf(duty: DutyStatus): string {
 
 function DutyRow({ duty }: { duty: DutyStatus }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+    <li className="flex items-center gap-x-3 py-2 text-sm">
       <span className="w-12 shrink-0 font-mono tabular-nums">
         {grenadaClock(duty.at)}
       </span>
-      <Link
-        className="focus-visible:ring-ring min-w-0 flex-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2"
-        href={duty.href as Route}
-      >
-        {duty.title}
-      </Link>
-      {duty.dueBy && WAITING.has(duty.state) ? (
-        <span className="text-muted-foreground text-xs">
-          by {grenadaClock(duty.dueBy)} at the latest
-        </span>
-      ) : null}
-      {duty.note ? (
-        <span className="text-muted-foreground text-xs">{duty.note}</span>
-      ) : null}
+      {/* On a phone the remarks go under the title. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <Link
+          className="focus-visible:ring-ring rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+          href={duty.href as Route}
+        >
+          {duty.title}
+        </Link>
+        {duty.dueBy && WAITING.has(duty.state) ? (
+          <span className="text-muted-foreground text-xs">
+            by {grenadaClock(duty.dueBy)} at the latest
+          </span>
+        ) : null}
+        {duty.note ? (
+          <span className="text-muted-foreground text-xs">{duty.note}</span>
+        ) : null}
+      </div>
       <Badge variant={BADGES[duty.state].variant}>{labelOf(duty)}</Badge>
     </li>
   );

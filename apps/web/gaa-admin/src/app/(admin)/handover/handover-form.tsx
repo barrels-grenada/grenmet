@@ -245,6 +245,7 @@ export function HandoverForm({
               <ItemText item={item} />
               <NativeSelect
                 aria-label={`Is it still open: ${item.text}`}
+                className="[&_select]:h-11"
                 onChange={(event) =>
                   answer(item.key, {
                     state: event.target.value as CarriedAnswer["state"],
@@ -258,7 +259,7 @@ export function HandoverForm({
               </NativeSelect>
               <Input
                 aria-label={`What changed: ${item.text}`}
-                className="basis-full"
+                className="h-11 basis-full"
                 maxLength={500}
                 onChange={(event) =>
                   answer(item.key, { update: event.target.value })
@@ -290,6 +291,7 @@ export function HandoverForm({
                 <Field>
                   <FieldLabel htmlFor={id}>{label}</FieldLabel>
                   <Input
+                    className="h-11"
                     id={id}
                     maxLength={500}
                     onChange={(event) =>
@@ -303,6 +305,7 @@ export function HandoverForm({
                     Who was told (optional)
                   </FieldLabel>
                   <Input
+                    className="h-11"
                     id={`${id}-told`}
                     maxLength={120}
                     onChange={(event) =>

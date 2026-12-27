@@ -233,7 +233,8 @@ journalctl --user -u grenmet-review.service -n 40 --no-pager
 The timer runs while WSL is available, checks again two minutes after a run
 finishes, and does not overlap an active service. There are no automatic repair
 loops. Confirm a crashed worker has stopped before releasing a remaining PR
-claim or deleting its local worker/review lock. Do not delete another live
+claim (`node scripts/agents/claim-issue.mjs release <n> --as factory-review-worker`)
+or deleting its local worker/review lock. Do not delete another live
 runner's lock. Logs and credentials stay on the runner host.
 
 ### Updating the runner

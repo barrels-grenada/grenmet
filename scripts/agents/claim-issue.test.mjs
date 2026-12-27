@@ -430,11 +430,9 @@ test("the beat command renews its own lock and refuses another's", async (t) => 
   assert.equal((await run(workdirs[0], ["beat", "7"])).status, 2);
 });
 
-test("a renewal whose answer was lost still counts as renewed", (t) => {
-  const { workdirs } = createRemote(t);
-  const lock = { claimant: "alpha", cwd: workdirs[0], issue: 7 };
-  claimLock(lock);
-  const bin = join(workdirs[0], "..", "bin");
+/** Runs `work` with a git whose pushes arrive but report a failure. */
+function withLostPushAnswers(dir, work) {
+  const bin = join(dir, "..", "bin");
   mkdirSync(bin);
   const real = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim();
   writeFileSync(
@@ -445,10 +443,19 @@ test("a renewal whose answer was lost still counts as renewed", (t) => {
   const path = process.env.PATH;
   process.env.PATH = `${bin}:${path}`;
   try {
-    assert.equal(beatLock(lock).renewed, true);
+    work();
   } finally {
     process.env.PATH = path;
   }
+}
+
+test("a claim and a renewal whose answer was lost still count", (t) => {
+  const { workdirs } = createRemote(t);
+  const lock = { claimant: "alpha", cwd: workdirs[0], issue: 7 };
+  withLostPushAnswers(workdirs[0], () => {
+    assert.equal(claimLock(lock).claimed, true);
+    assert.equal(beatLock(lock).renewed, true);
+  });
 });
 
 test("release with a name keeps the lock of another run", async (t) => {

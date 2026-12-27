@@ -133,6 +133,8 @@ export function claimLock({
 
   const existing = inspectLock({ cwd, ref, remote });
   if (!existing) throw new Error("push was rejected but no lock exists");
+  // The push can arrive although its answer was lost.
+  if (existing.sha === sha) return { claimed: true, stolen: false };
   const ageHours = (now - existing.time) / HOUR_MS;
   const limitHours = existing.renewed
     ? Math.min(staleHours, SILENT_HOURS)

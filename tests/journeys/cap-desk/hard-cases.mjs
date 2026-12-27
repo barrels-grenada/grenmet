@@ -93,11 +93,11 @@ const CASES = [
     expect: "Ended on the desk, gone from the public list of active warnings.",
   },
   {
-    name: "Update that starts later",
+    name: "Update that starts later, waiting for approval",
     info: [part(-MINUTE, 4 * HOUR, { headline: "Case 6: before the update" })],
     to: "update",
     expect:
-      "Case 6 stays in view, and the desk says there is a time without a warning.",
+      "Before you publish it, the desk says there will be a time without a warning. Until then the old warning stays in force.",
   },
   {
     name: "Waiting for approval",
@@ -188,7 +188,7 @@ async function make({ info, to }) {
   await call("PATCH", `/cap/alerts/${update.id}`, {
     info: [part(2 * HOUR, 6 * HOUR, { headline: "Case 6: the update, later" })],
   });
-  await publish(update.id);
+  await call("POST", `/cap/alerts/${update.id}/submit`, {});
   return update.id;
 }
 

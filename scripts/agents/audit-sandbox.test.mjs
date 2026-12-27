@@ -2,18 +2,20 @@ import assert from "node:assert/strict";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import test from "node:test";
 
 const OWN_CHECKOUT = /own checkout/u;
 
 import { testExecutor } from "./audit-executor.mjs";
-import { pruneEvidence } from "./audit-retention.mjs";
+import { pruneEvidence, removeInstalled } from "./audit-retention.mjs";
 import { buildAuditSandboxArgs } from "./audit-sandbox.mjs";
 
 test("test sandbox hides host homes, runtime sockets and Windows files while restoring the resolver", () => {
@@ -159,6 +161,45 @@ test("retention removes only recognized owned evidence and preserves unfamiliar 
       readFileSync(join(unrecognized, "private-material.txt"), "utf8"),
       "preserve"
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("installed packages go after a run, and never keep an old run past retention", () => {
+  const root = mkdtempSync(join(tmpdir(), "audit-installed-"));
+  const create = (second) => {
+    const path = join(
+      root,
+      `2020-01-01T00-00-0${second}.000Z-12345678-1234-1234-1234-123456789012`
+    );
+    mkdirSync(join(path, ".venv", "lib"), { recursive: true });
+    mkdirSync(join(path, "home", ".cache"), { recursive: true });
+    writeFileSync(join(path, ".venv", "lib", "package.py"), "");
+    writeFileSync(join(path, "observations.json"), "{}");
+    writeFileSync(
+      join(path, "owned-run.json"),
+      JSON.stringify({
+        owner: "grenmet-advisory-audit",
+        version: 1,
+        createdAt: "2020-01-01T00:00:00Z",
+      })
+    );
+    return path;
+  };
+  try {
+    const cleaned = create(0);
+    removeInstalled(cleaned);
+    assert.deepEqual(readdirSync(cleaned).sort(), [
+      "observations.json",
+      "owned-run.json",
+    ]);
+    create(1);
+    const linked = create(2);
+    rmSync(join(linked, "home"), { recursive: true });
+    symlinkSync(tmpdir(), join(linked, "home"));
+    assert.equal(pruneEvidence(root, Date.now()), 2);
+    assert.deepEqual(readdirSync(root), [basename(linked)]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

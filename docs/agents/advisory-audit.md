@@ -161,7 +161,7 @@ Claude fixes findings; the auditor does not implement automatic repairs.
 
 The command output and detailed reports stay under
 `~/.local/state/grenmet-factory/audit/runs/` with private permissions.
-Each command log is capped at one megabyte plus a bounded final tail. Recognized owned run evidence is retained for 14 days or the newest 100 runs; unfamiliar files are preserved. New issues are limited to ten per run, with severe findings first; deferred findings remain private and are reconsidered next run. Existing updates and closures still run. Public issue bodies never contain raw logs, event details, secrets or personal
+Each command log is capped at one megabyte plus a bounded final tail. Recognized owned run evidence is retained for 14 days or the newest 100 runs; unfamiliar files are preserved. The packages the daily check installs in its run folder (`.venv` and `home`) are removed as soon as its last source has finished. New issues are limited to ten per run, with severe findings first; deferred findings remain private and are reconsidered next run. Existing updates and closures still run. Public issue bodies never contain raw logs, event details, secrets or personal
 data. Blockers also go to the main checkout's `SESSION_LOG.md`.
 
 The publisher verifies the authenticated GitHub identity and modifies only generated issues authored by that identity or by `github-actions[bot]` (the runner workflow). The runner workflow cannot read its own identity, so it names `github-actions[bot]` explicitly and also trusts the repository owner, who authored the existing issues. Public marker text alone is not trusted. Dependency advisories and repeated code-scanning locations are grouped into root-cause keys. If investigation

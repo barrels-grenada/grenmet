@@ -4,12 +4,40 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { join, sep } from "node:path";
 
 const RUN_NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z-[a-f0-9-]{36}$/u;
 const OUTPUT =
   /^(?:owned-run\.json|observations\.json|source-risks\.json|checkout-retained\.txt|[a-zA-Z0-9_.-]+\.log(?:\.\d+)?|(?:sentry|eregister-sends|wis2-sends|worker-jobs|notification-sweeps|secrets|backups)\.json)$/u;
+/** What the daily check installs inside its own run folder. */
+const INSTALLED = [".venv", "home"];
+
+/**
+ * Remove the packages one run installed for itself (about 1.4 GB), and keep its
+ * evidence. A folder that cannot be removed is noted, and retention takes it
+ * later: it never fails the audit.
+ */
+export function removeInstalled(logs) {
+  const failed = [];
+  for (const name of INSTALLED)
+    try {
+      rmSync(join(logs, name), { recursive: true, force: true });
+    } catch (error) {
+      failed.push(`${name}: ${error.code ?? "unknown error"}`);
+    }
+  if (failed.length)
+    writeFileSync(join(logs, "cleanup.log"), `${failed.join("\n")}\n`, {
+      mode: 0o600,
+    });
+}
+
+const isRealFolder = (path) => {
+  const stat = lstatSync(path);
+  return stat.isDirectory() && !stat.isSymbolicLink();
+};
+
 export function pruneEvidence(directory, now = Date.now()) {
   const root = realpathSync(directory);
   const runs = [];
@@ -32,8 +60,9 @@ export function pruneEvidence(directory, now = Date.now()) {
       if (
         files.some(
           (file) =>
-            !(OUTPUT.test(file) && lstatSync(join(path, file)).isFile()) ||
-            lstatSync(join(path, file)).isSymbolicLink()
+            !(INSTALLED.includes(file) && isRealFolder(join(path, file))) &&
+            (!(OUTPUT.test(file) && lstatSync(join(path, file)).isFile()) ||
+              lstatSync(join(path, file)).isSymbolicLink())
         )
       )
         continue;

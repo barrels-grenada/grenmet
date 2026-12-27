@@ -5,11 +5,11 @@ import { createContext, useContext } from "react";
 
 const Writer = createContext<string | undefined>(undefined);
 
-/** Says who opened the page, for every form on it. */
+/** Says who opened the page, for every form on it; the wall screen has none. */
 export function WriterProvider({
   children,
   id,
-}: Readonly<{ children: ReactNode; id: string }>) {
+}: Readonly<{ children: ReactNode; id: string | undefined }>) {
   return <Writer value={id}>{children}</Writer>;
 }
 

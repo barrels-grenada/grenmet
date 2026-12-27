@@ -29,6 +29,7 @@ const STATUS: Record<ActionResult["kind"], number> = {
   "not-found": 404,
   forbidden: 403,
   "other-person": 403,
+  "out-of-date": 422,
   "no-log": 409,
   conflict: 409,
   failed: 502,
@@ -79,47 +80,49 @@ const OTHER_PERSON: ActionResult = {
     "Somebody else signed in on this browser after you opened this page, so nothing was saved. Sign in again as yourself in a new tab, then send this again.",
 };
 
-const NO_WRITER: ActionResult = {
-  kind: "failed",
+const OUT_OF_DATE: ActionResult = {
+  kind: "out-of-date",
   message:
-    "The page did not say who opened it, so nothing was saved. Read the page again, then send this again.",
+    "This page is out of date, so nothing was saved. Copy your text first, then read the page again and send it.",
 };
-
-interface Outcome {
-  invalid: boolean;
-  result: ActionResult;
-  status: number;
-}
 
 /**
  * The refusal of a form that the signed-in person did not open
  * (`WriterField`), or of one that does not say who did.
  */
-function notOpenedBy(raw: unknown, userId: string): Outcome | null {
+function notOpenedBy(raw: unknown, userId: string): ActionResult | null {
   const { writer } = (raw ?? {}) as { writer?: unknown };
-  if (typeof writer !== "string" || writer === "") {
-    return { invalid: true, result: NO_WRITER, status: 422 };
-  }
-  if (writer === userId) return null;
-  return {
-    invalid: false,
-    result: OTHER_PERSON,
-    status: STATUS[OTHER_PERSON.kind],
-  };
+  if (typeof writer !== "string" || writer === "") return OUT_OF_DATE;
+  return writer === userId ? null : OTHER_PERSON;
+}
+
+interface Outcome {
+  invalid: boolean;
+  /** What was posted; null when the signed-in person did not open the form. */
+  own: unknown;
+  result: ActionResult;
+  status: number;
 }
 
 async function validateAndRun<S extends z.ZodType>(
   schema: S,
   raw: unknown,
+  userId: string,
   run: (input: z.output<S>) => Promise<ActionResult>
 ): Promise<Outcome> {
+  const refusal = notOpenedBy(raw, userId);
+  if (refusal) {
+    const status = STATUS[refusal.kind];
+    return { invalid: false, own: null, result: refusal, status };
+  }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? "Check the form.";
-    return { invalid: true, result: { kind: "failed", message }, status: 422 };
+    const result: ActionResult = { kind: "failed", message };
+    return { invalid: true, own: raw, result, status: 422 };
   }
   const result = await run(parsed.data);
-  return { invalid: false, result, status: STATUS[result.kind] };
+  return { invalid: false, own: raw, result, status: STATUS[result.kind] };
 }
 
 /** The page a script opens next: the one the action named, or, for a form that
@@ -194,12 +197,12 @@ export async function handleAction<S extends z.ZodType>(
     }
     return tooLarge(request, org, form, json, back);
   }
-  const refusal = notOpenedBy(raw, session.userId);
-  const { invalid, result, status } =
-    refusal ??
-    (await validateAndRun(schema, raw, (input) =>
-      run(session.accessToken, org, input)
-    ));
+  const { invalid, own, result, status } = await validateAndRun(
+    schema,
+    raw,
+    session.userId,
+    (input) => run(session.accessToken, org, input)
+  );
   const page =
     (result.kind === "ok" && result.to) ||
     back ||
@@ -212,7 +215,8 @@ export async function handleAction<S extends z.ZodType>(
     return answerRefused({
       message: messageOf(result),
       now: nowOf(result),
-      raw,
+      // Never show one person's words to another.
+      raw: own,
       status,
     });
   }
@@ -223,8 +227,8 @@ export async function handleAction<S extends z.ZodType>(
     page
   );
   // Never keep one person's words for another.
-  if (keep !== undefined && !refusal) {
-    keepDraft(response, request, raw, {
+  if (keep !== undefined && own !== null) {
+    keepDraft(response, request, own, {
       about: keep,
       by: session.userId,
       // `back` is our own path; only the part before the query names the page.

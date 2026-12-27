@@ -38,6 +38,8 @@ export default async function NowPage({
       failed: "That did not go through. The text you typed was not kept.",
       "other-person":
         "Somebody else signed in on this browser after the page was opened, so nothing was saved. The text you typed was not kept.",
+      "out-of-date":
+        "The page was out of date, so nothing was saved. It is up to date now: enter it again. The text you typed was not kept.",
     },
   });
   const session = await requireSession(`/${org}`);
@@ -64,7 +66,7 @@ export default async function NowPage({
       wall={wall}
     >
       {result.kind === "ok" ? (
-        <WriterProvider id={session.userId}>
+        <WriterProvider id={wall ? undefined : session.userId}>
           <NowView
             choices={choices}
             initialNotice={wall ? null : notice}

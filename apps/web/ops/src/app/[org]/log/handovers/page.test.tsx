@@ -97,6 +97,15 @@ describe("the handover list page", () => {
     );
   });
 
+  it.each([
+    ["other-person", "Somebody else signed in"],
+    ["out-of-date", "The page was out of date"],
+  ])("says %s even when an older draft has a reason", async (code, words) => {
+    await shownNote("olg_1", `${code}.entry`);
+    expect(screen.getByRole("alert")).toHaveTextContent(words);
+    expect(screen.queryByText(NOT_HANDED_OVER)).toBeNull();
+  });
+
   it("returns to the draft's log after sign-in", async () => {
     const note = await shownNote(
       "olg_2",

@@ -11,9 +11,17 @@ type Post = (
   context: { params: Promise<Record<string, string>> }
 ) => Promise<Response>;
 
-const routes = Object.entries(
-  import.meta.glob<{ POST?: Post }>("./**/route.ts", { eager: true })
+const all = Object.entries(
+  import.meta.glob<{ POST?: Post }>("/src/app/**/route.ts", { eager: true })
 ).flatMap(([path, { POST }]) => (POST ? [{ path, POST }] : []));
+
+/** These write nothing in a person's name. */
+const NO_FORM = [
+  "/src/app/auth/logout/route.ts",
+  "/src/app/csp-report/route.ts",
+];
+const routes = all.filter(({ path }) => !NO_FORM.includes(path));
+const TYPED = "Words of the first person";
 
 const ORIGIN = "https://ops.barrels.gd";
 const params = Promise.resolve({
@@ -24,6 +32,25 @@ const params = Promise.resolve({
   programme: "safety",
 });
 const api = vi.fn();
+const refusals: {
+  body: Record<string, string>;
+  kind: string;
+  status: number;
+  words: string;
+}[] = [
+  {
+    body: { note: TYPED, title: TYPED, writer: "user-b" },
+    kind: "other-person",
+    status: 403,
+    words: "Somebody else signed in",
+  },
+  {
+    body: { note: TYPED, title: TYPED },
+    kind: "out-of-date",
+    status: 422,
+    words: "This page is out of date",
+  },
+];
 
 function post(body: Record<string, string>, json: boolean) {
   return new Request(`${ORIGIN}/api/org/gaa/any`, {
@@ -46,32 +73,30 @@ beforeEach(() => {
 
 it("finds the write routes", () => {
   expect(routes.length).toBeGreaterThanOrEqual(21);
+  expect(all).toHaveLength(routes.length + NO_FORM.length);
 });
 
 describe.each(routes)("$path", ({ POST }) => {
-  it.each([true, false])(
-    "asks FastAPI for nothing when somebody else opened the form (script: %s)",
-    async (json) => {
-      const response = await POST(post({ writer: "user-b" }, json), { params });
-      expect(api).not.toHaveBeenCalled();
-      if (json) {
-        expect(response.status).toBe(403);
-        expect(await response.json()).toMatchObject({ kind: "other-person" });
-      }
-    }
-  );
+  it.each(refusals)("answers $kind to a script", async (refusal) => {
+    const response = await POST(post(refusal.body, true), { params });
+    expect(api).not.toHaveBeenCalled();
+    expect(response.status).toBe(refusal.status);
+    expect(await response.json()).toMatchObject({ kind: refusal.kind });
+  });
 
-  it.each([true, false])(
-    "asks FastAPI for nothing when the form does not say who opened it (script: %s)",
-    async (json) => {
-      const response = await POST(post({}, json), { params });
-      expect(api).not.toHaveBeenCalled();
-      if (json) {
-        expect(response.status).toBe(422);
-        expect(await response.json()).toMatchObject({
-          message: expect.stringContaining("did not say who opened it"),
-        });
-      }
+  it.each(refusals)("answers $kind to a plain post", async (refusal) => {
+    const response = await POST(post(refusal.body, false), { params });
+    expect(api).not.toHaveBeenCalled();
+    const cookies = response.headers.get("set-cookie") ?? "";
+    const page = await response.text();
+    // Most forms go back with a code; a safety form is answered in place.
+    if (response.status === 303) {
+      expect(cookies).toContain(`ops_flash=${refusal.kind}.`);
+    } else {
+      expect(response.status).toBe(refusal.status);
+      expect(page).toContain(refusal.words);
     }
-  );
+    expect(cookies).not.toContain("ops_draft");
+    expect(page).not.toContain(TYPED);
+  });
 });

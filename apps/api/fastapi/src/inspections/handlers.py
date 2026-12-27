@@ -6,6 +6,8 @@ than the stored one: messages can arrive late or twice. A refusal or a cancelled
 order puts the finding back to open, so it can be asked for again.
 """
 
+import uuid
+
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,13 +19,15 @@ from . import findings
 from .messages import (
     CANCELLED_STATUS,
     DONE_STATUSES,
-    ENDED_STATUSES,
     FINDING_KIND,
     REFUSED_STATUS,
     WorkOrderChanged,
 )
 from .models import Finding, FindingStatus
 from .transitions import move_finding
+
+#: After these nobody repairs any more, or who did is known.
+_ENDED = DONE_STATUSES | {CANCELLED_STATUS, REFUSED_STATUS}
 
 
 async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> None:
@@ -51,10 +55,10 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
         # Late news of an earlier request says who did that repair, until the present
         # order is heard of, and that the request came to an end.
         if payload.repaired_by is not None and finding.work_order_version is None:
-            finding.work_order_repaired_by = payload.repaired_by
+            _repaired(finding, payload.repaired_by)
         if (
             payload.request_id == finding.work_order_unheard_id
-            and payload.status in ENDED_STATUSES
+            and payload.status in _ENDED
         ):
             finding.work_order_unheard_id = None
         return
@@ -62,6 +66,11 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
         _refused(finding, payload.reason)
     else:
         await _changed(session, finding, payload)
+
+
+def _repaired(finding: Finding, by: uuid.UUID) -> None:
+    finding.work_order_repaired_by = by
+    finding.repairer_unknown = False
 
 
 def _refused(finding: Finding, reason: str | None) -> None:
@@ -90,7 +99,7 @@ async def _changed(
     finding.work_order_version = payload.version
     finding.work_order_reason = payload.reason
     if payload.repaired_by is not None:
-        finding.work_order_repaired_by = payload.repaired_by
+        _repaired(finding, payload.repaired_by)
     finding.work_order_assigned_to = payload.assigned_to
     finding.work_order_team = payload.team
     if payload.status == CANCELLED_STATUS:

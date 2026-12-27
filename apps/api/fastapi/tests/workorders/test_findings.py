@@ -479,6 +479,7 @@ async def test_the_first_news_for_an_older_order_keeps_what_a_person_chose(
     await pair.drain()
     order = await pair.order()
     assert (order["priority"], order["due_at"]) == ("low", own)
+    assert _steps(order)[-1] == "finding_changed"
     # From then on its finding is known, so the next change is followed.
     await pair.change(severity="critical")
     await pair.drain()
@@ -516,6 +517,12 @@ async def test_who_has_the_order_cannot_solve_it_while_work_orders_is_off(
     assert refused["code"] == "repaired_by_you"
     solved = await org.call("POST", f"{path}/solve", note)
     assert (solved["repairer_unknown"], solved["closed_by_repairer"]) == (True, False)
+    # Dropping the order left over does not tell who did the work.
+    await switch_work_orders(org, enabled=True)
+    await pair.press("/cancel", reason="Not needed")
+    await pair.drain()
+    found = await org.call("GET", path)
+    assert (found["status"], found["repairer_unknown"]) == ("solved", True)
 
 
 @pytest.mark.parametrize("same", [True, False])

@@ -138,8 +138,10 @@ async def finding_changed(session: AsyncSession, event: IntegrationEvent) -> Non
 def _follow(order: WorkOrder, body: FindingChanged) -> bool:
     before = (order.priority, order.due_at)
     # An order from before these columns does not say what its finding said last, so
-    # what differs may be a person's own choice: the first news is only kept.
-    if order.source_priority is not None:
+    # what differs may be a person's own choice: it stays, and the history says that the
+    # finding changed.
+    first = order.source_priority is None
+    if not first:
         if body.priority.value != order.source_priority:
             order.priority = body.priority.value
         if body.solve_before != order.source_solve_before:
@@ -147,7 +149,7 @@ def _follow(order: WorkOrder, body: FindingChanged) -> bool:
     order.source_change = body.number
     order.source_priority = body.priority.value
     order.source_solve_before = body.solve_before
-    return (order.priority, order.due_at) != before
+    return first or (order.priority, order.due_at) != before
 
 
 async def finding_accepted(session: AsyncSession, event: IntegrationEvent) -> None:

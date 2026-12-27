@@ -409,6 +409,10 @@ class Finding(Base):
     #: Who has the order now: one member, one team or nobody.
     work_order_assigned_to: Mapped[uuid.UUID | None]
     work_order_team: Mapped[str | None] = mapped_column(String(100))
+    #: Solved before the work was reported done. News that names who did it settles it.
+    repairer_unknown: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     #: A person's choice; without one the severity decides.
     solve_before: Mapped[date | None]
     #: The place for a later link to a safety case; nothing writes it yet.

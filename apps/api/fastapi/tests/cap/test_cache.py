@@ -1,6 +1,7 @@
 """CAP response cache (src/cap/cache.py) — no-op without Redis, hit/miss/invalidate."""
 
 import time
+from typing import Any
 
 import pytest
 from fakeredis import FakeAsyncRedis
@@ -95,6 +96,35 @@ async def test_the_time_counts_from_the_start_of_the_read(
     assert abs(ends_at - (began + 5) * 1000) <= 1
     await cache.cached_text("slower", 2, slow)
     assert not await fake.exists(cache._kept_key("slower", "0"))
+
+
+async def test_a_late_write_never_comes_back_when_the_generation_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(cache, "_get_client", lambda: fake)
+    clock = time.time()
+    monkeypatch.setattr(cache.time, "time", lambda: clock)
+    write = fake.set
+
+    async def late(*args: Any, **kwargs: Any) -> Any:
+        nonlocal clock
+        clock += 6
+        return await write(*args, **kwargs)
+
+    monkeypatch.setattr(fake, "set", late)
+
+    async def read_before_the_cancel() -> str:
+        await cache.invalidate("k4")
+        return "in effect"
+
+    async def cancelled() -> str:
+        return "cancelled"
+
+    assert await cache.cached_text("k4", 5, read_before_the_cancel) == "in effect"
+    # A day later nobody remembers the generation, so readers start at 0 again.
+    await fake.delete(cache._generation_key("k4"))
+    assert await cache.cached_text("k4", 5, cancelled) == "cancelled"
 
 
 @pytest.mark.parametrize("name", ["ABC", "ABC:0", "ABC:generation", "0:ABC"])

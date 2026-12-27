@@ -202,6 +202,11 @@ describe("checking a ticket", () => {
     // The closing sheet hands focus back on a timer; let it run.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(document.activeElement).toBe(next);
+    fireEvent.click(next);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Type a number" })
+    );
   });
 
   it("does not bring the sheet back after a result that arrived while it was open", async () => {

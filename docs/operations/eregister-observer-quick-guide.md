@@ -140,6 +140,14 @@ This guide names no person and no contact: your GMS lead gives you those.
 
 ## If something does not work
 
+- **"Not done: … is signed in now":** another person signed in on this computer after you
+  opened the page. That step was not recorded under their name, and what you typed is still on the
+  page. Leave the page open. **Ask the other person first:** the next step signs them out everywhere,
+  also on other computers and phones. Then open a new tab, choose **Log out of all apps** there and
+  sign in as yourself. Go back to the page and press the button again.
+- **"This page: it is older than the last update":** nothing more can be saved from this page.
+  Write your values down and reload the page. Check whose name it shows, then enter them again.
+  Do the same if any register button keeps failing after an update.
 - **Cannot sign in or no register access:** go on with everything else you do for the hour today,
   and tell your GMS lead. Do not use someone else's account.
 - **"Not saved: the checks could not run", "Draft could not be saved" or "could not be approved":** try once more. If it

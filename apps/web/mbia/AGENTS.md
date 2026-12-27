@@ -2,7 +2,7 @@
 
 Last verified against the code: 2026-12-09.
 
-Port **3005** (`docs/ports.md`), a static export built for Cloudflare Pages (`docs/deployment.md`, "MBIA static export"); until the cutover the DigitalOcean `web-mbia` container serves the same `out/` at `mbia.barrels.gd` (staging `mbia.staging.barrels.gd`); health `/api/health` is a static file. Public website for the **Grenada Airports Authority** (GAA) —
+Port **3005** (`docs/ports.md`), a static export on Cloudflare Pages (`docs/deployment.md`, "MBIA static export") at `mbia.barrels.gd` (staging `mbia.staging.barrels.gd`); health `/api/health` is a static file. Public website for the **Grenada Airports Authority** (GAA) —
 Maurice Bishop International Airport (GND) + Lauriston Airport, Carriacou (CRU).
 Modern redesign of the old WordPress site; the scraped original lives in
 `.source/` (gitignored, reference only). MVP: static MDX + sample flight data,

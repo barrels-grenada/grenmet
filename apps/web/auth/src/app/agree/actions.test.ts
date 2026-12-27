@@ -25,8 +25,14 @@ vi.mock("next/navigation", () => ({
 import { AuthApiError } from "@barrelsgd/auth";
 import { agreeAction } from "./actions";
 
-function form(returnTo: string) {
+const SIGNED_IN = {
+  access_token: "token",
+  user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+};
+
+function form(returnTo: string, account = "ann") {
   const data = new FormData();
+  data.set("account", account);
   data.set("returnTo", returnTo);
   return data;
 }
@@ -45,7 +51,7 @@ afterEach(() => vi.resetAllMocks());
 describe("agreeAction", () => {
   it("records the agreement once and carries on to returnTo", async () => {
     readSessionCookie.mockResolvedValue("session");
-    exchange.mockResolvedValue({ access_token: "token" });
+    exchange.mockResolvedValue(SIGNED_IN);
     acceptTerms.mockResolvedValue({ needs_acceptance: false });
     expect(await outcome(agreeAction(form("/continue?app=events")))).toBe(
       "redirect:/continue?app=events"
@@ -53,6 +59,18 @@ describe("agreeAction", () => {
     expect(acceptTerms).toHaveBeenCalledTimes(1);
     expect(acceptTerms).toHaveBeenCalledWith("token");
   });
+
+  it.each(["ben", ""])(
+    "records nothing for another account, and asks who it is (%j)",
+    async (account) => {
+      readSessionCookie.mockResolvedValue("session");
+      exchange.mockResolvedValue(SIGNED_IN);
+      expect(await outcome(agreeAction(form("/x", account)))).toBe(
+        `redirect:/?ask=1&returnTo=${encodeURIComponent("/x")}`
+      );
+      expect(acceptTerms).not.toHaveBeenCalled();
+    }
+  );
 
   it("goes to sign-in when there is no session", async () => {
     readSessionCookie.mockResolvedValue(null);
@@ -62,7 +80,7 @@ describe("agreeAction", () => {
 
   it("reloads the screen when the text changed while it was open (409)", async () => {
     readSessionCookie.mockResolvedValue("session");
-    exchange.mockResolvedValue({ access_token: "token" });
+    exchange.mockResolvedValue(SIGNED_IN);
     acceptTerms.mockRejectedValue(new AuthApiError(409, "changed"));
     expect(await outcome(agreeAction(form("/x")))).toBe(
       `redirect:/agree?returnTo=${encodeURIComponent("/x")}`
@@ -71,11 +89,21 @@ describe("agreeAction", () => {
 
   it("shows a notice when saving fails, and reports the error", async () => {
     readSessionCookie.mockResolvedValue("session");
-    exchange.mockResolvedValue({ access_token: "token" });
+    exchange.mockResolvedValue(SIGNED_IN);
     acceptTerms.mockRejectedValue(new Error("down"));
     expect(await outcome(agreeAction(form("")))).toBe(
       "redirect:/agree?failed=1"
     );
+    expect(reportError).toHaveBeenCalled();
+  });
+
+  it("asks who it is when the auth service can't say", async () => {
+    readSessionCookie.mockResolvedValue("session");
+    exchange.mockRejectedValue(new AuthApiError(503, "Down"));
+    expect(await outcome(agreeAction(form("/x")))).toBe(
+      `redirect:/?ask=1&returnTo=${encodeURIComponent("/x")}`
+    );
+    expect(acceptTerms).not.toHaveBeenCalled();
     expect(reportError).toHaveBeenCalled();
   });
 });

@@ -62,7 +62,7 @@ async def _changes(db: AsyncSession, party_id: str, action: str) -> list[dict]:
             AuditEntry.record_id == party_id,
             AuditEntry.action == action,
         )
-        .order_by(AuditEntry.created_at)
+        .order_by(AuditEntry.created_at, AuditEntry.id)
     )
     return [c for row in rows for c in row.changes]
 

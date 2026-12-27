@@ -231,6 +231,37 @@ async def test_each_message_starts_without_the_actor_of_another(
     assert set(rows.tuples()) == {first, ("nobody", None)}
 
 
+@pytest.mark.parametrize("fails", [False, True])
+async def test_nothing_noted_on_the_session_outlives_its_message(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, fails: bool
+) -> None:
+    first, second = _topic(), _topic()
+    db_async.info["test.of_the_run"] = "kept"
+    before = dict(db_async.info)
+    seen: list[dict[object, object]] = []
+
+    async def note(session: AsyncSession, _: OutboxMessage) -> None:
+        seen.append(dict(session.info))
+        session.info["test.of_the_message"] = "gone"
+        session.info["test.of_the_run"] = "changed"
+        if fails:
+            raise RuntimeError("x")
+
+    monkeypatch.setitem(outbox._HANDLERS, first, note)
+    monkeypatch.setitem(outbox._HANDLERS, second, note)
+    await _enqueue(db_async, first)
+    await _enqueue(db_async, second)
+
+    await outbox.drain(
+        db_async,
+        now=utc_now() + timedelta(seconds=1),
+        only_topics=[first, second],
+    )
+
+    assert seen == [before, before]
+    assert db_async.info == before
+
+
 async def test_rows_without_a_registered_handler_are_left_pending(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

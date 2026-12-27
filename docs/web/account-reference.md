@@ -17,7 +17,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
-  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. Registry key `account`
+  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none ends only this app's session; in an outage only this app's session ends (`signOutOfAllAppsResponse`, `@barrelsgd/auth`). Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
   (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
@@ -34,6 +34,17 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 ## Browser-to-API calls
 
+- **The account of the page:** a page works for the account it was opened for.
+  `AccountPage` gives its forms that account (`PageAccountProvider`, `usePageAccount`,
+  `PageAccountField` in `components/page-account.tsx`) and draws them afresh for another
+  one. The action compares it with the account of the very token it uses
+  (`accountRefusal` in `lib/page-account.ts`) and refuses another or a missing one. Every
+  change through the proxy, and the data download, names it in `X-Page-Account`
+  (`usePageClient`), or the proxy answers 412 `account_changed` without calling the API.
+  A new form that changes the account sends it and compares it the same way. The
+  exceptions are actions that the API itself ties to one person or organisation: an
+  invitation, a guest booking to claim, a device to sign out, and an organisation's
+  rewards and analytics.
 - The browser calls `/api/v1/*` on this host. `src/app/api/[...path]/route.ts`
   checks the Origin on writes, exchanges the cookie for a bearer token and
   forwards to FastAPI. Only `/api/v1/` paths are forwarded; the body is read with
@@ -90,7 +101,7 @@ src/app/
   delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
   your-data/page.tsx           ← Download your data (#2921): what the file holds and what it does not (`FactsList`), then `export-form.tsx` (client): two outline buttons, "Readable page (HTML)" and "File for another service (JSON)", that POST `/api/v1/auth/users/me/export` through the same-origin proxy and save the answer as a download; `actions.ts` `exportProofAction` gives the "Confirm it's you" needs (`lib/account-api-client.ts`); `lib/personal-export.ts` holds the path, the file name and the 429 wording
   account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
-  auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. Not used for delete, email, password or two-step changes any more (#3083: they use the inline `components/confirm-its-you.tsx` through `components/confirm-gate.tsx`); it stays for the staff authenticator check, passkey removal and the notifications gate. If ending the sessions fails (anything but a 401), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
+  auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. Not used for delete, email, password or two-step changes any more (#3083: they use the inline `components/confirm-its-you.tsx` through `components/confirm-gate.tsx`); it stays for the staff authenticator check, passkey removal and the notifications gate. If ending the sessions fails (anything but an ended session), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. The form names the account it was drawn for: when another one is signed in, nothing ends and that page shows `?notice=account-changed`; auth then gets the same id through `/auth/start`, so it asks who is signing in when somebody else is signed in there. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   bookings/claim/page.tsx      ← claim past guest bookings by verified email (ADR-0058, #2225): server read of `GET /bookings/me/claimable` (`lib/claim-bookings-api.ts`), tick rows or "Claim all" (`claim-form.tsx`), server action `actions.ts` posts `POST /bookings/me/claim` through the generated client; one neutral sentence for every `not_claimable`; 403 `email_verification_required` links to auth `/verify-email`, 429 and 401 are explained, other failures throw to `error.tsx`; linked from My bookings
   signin/page.tsx              ← hand-off to auth: a server redirect to `/auth/start` (no page in between; the proxy answers a client fetch of `/signin` or `/auth/start` with a plain page, #2348, and still sends a signed-out visitor to `/signin`); only `sign_in=expired` renders, "Sign-in did not finish" with a retry
@@ -235,6 +246,8 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   privileged-MFA gate applies; `docs/api/app-session-safeguards.md`).
 - Deletion is anonymisation (ADR-0058 section 7): the copy in
   `lib/delete-account.ts` follows `auth.service.delete_user`; change both together.
+  The form names the account it was drawn for (`ACCOUNT_FIELD`), and the action
+  deletes nothing when another one is signed in or none is named.
   A 403 (still employed, superuser, staff without their authenticator) shows the
   API's sentence; 401 asks for a fresh sign-in; anything else is reported as
   `account-delete`. The API ends every session and sends a last email.

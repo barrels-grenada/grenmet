@@ -1,6 +1,10 @@
 import { HttpResponse, http } from "msw";
+import { server } from "./msw-server";
 
 const BASE = "http://localhost:8000/api/v1";
+const ACCESS_TOKEN = `${BASE}/auth/sessions/access-token`;
+const LOGOUT = `${BASE}/auth/sessions/logout`;
+const LOGOUT_ALL = `${BASE}/auth/sessions/logout-all`;
 
 const SESSION_SUCCESS = {
   session_token: "tok_test_abc123",
@@ -61,18 +65,43 @@ export const signInServiceDown = http.post(`${BASE}/auth/sessions`, () =>
   HttpResponse.error()
 );
 
-export const signOutSuccess = http.post(`${BASE}/auth/sessions/logout`, () =>
-  HttpResponse.json({ message: "Logged out" })
-);
+/** The account that the browser's session cookie belongs to. */
+export function signedInAs(id: string) {
+  return http.post(ACCESS_TOKEN, () =>
+    HttpResponse.json({
+      ...SESSION_SUCCESS,
+      user: { ...SESSION_SUCCESS.user, id },
+    })
+  );
+}
 
-export const signOutAllSuccess = http.post(
-  `${BASE}/auth/sessions/logout-all`,
-  () => HttpResponse.json({ message: "Logged out" })
-);
+/** The auth service does not name an account: the session ended, or an outage. */
+export function sessionUnknown(status: number) {
+  return http.post(ACCESS_TOKEN, () =>
+    HttpResponse.json({ detail: "No" }, { status })
+  );
+}
 
-export const signOutAllFailure = http.post(
-  `${BASE}/auth/sessions/logout-all`,
-  () => HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+/** Lets both kinds of sign-out succeed and lists which ran. */
+export function watchSignOut(): ("all" | "one")[] {
+  const ended: ("all" | "one")[] = [];
+  server.use(
+    http.post(LOGOUT_ALL, () => {
+      ended.push("all");
+      return HttpResponse.json({ message: "Logged out" });
+    }),
+    http.post(LOGOUT, () => {
+      ended.push("one");
+      return HttpResponse.json({ message: "Logged out" });
+    })
+  );
+  return ended;
+}
+
+export const signOutDown = http.post(LOGOUT, () => HttpResponse.error());
+
+export const signOutAllFailure = http.post(LOGOUT_ALL, () =>
+  HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
 );
 
 export const resetSignInSuccess = http.post(

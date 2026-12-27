@@ -11,6 +11,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { savePreferredNameAction } from "@/app/profile/actions";
+import { PageAccountField } from "@/components/page-account";
 import type { PreferredNameFormState } from "@/lib/profile-form";
 
 interface PreferredNameFormProps {
@@ -35,6 +36,7 @@ export function PreferredNameForm({ preferredName }: PreferredNameFormProps) {
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      <PageAccountField />
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor={id}>Preferred name (optional)</FieldLabel>
         <FieldDescription id={`${id}-help`}>

@@ -287,7 +287,7 @@ const searchData = ({ name, line, tone, id }) =>
 const forecastText = (line) =>
   `<strong data-forecast-line>${escapeHtml(line)}</strong>
 <span>Forecast by the Grenada Meteorological Service</span>
-<span data-forecast-alerts-status></span>`;
+<span data-forecast-alerts-status role="status"></span>`;
 
 const tile = (entry) => {
   const { href, icon, line, name, picture, tone, wide } = entry;

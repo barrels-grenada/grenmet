@@ -7,9 +7,9 @@
 
 import { API_ORIGIN as BUILD_API_ORIGIN } from "./api-config.mjs";
 import {
+  alertsLine,
   alertsRoute,
   forecastRoute,
-  NO_ALERTS_TEXT,
   parseAlerts,
   parseForecast,
   UNAVAILABLE_TEXT,
@@ -50,12 +50,8 @@ function renderDay(tile, day) {
 }
 
 function renderAlerts(card, status, alerts) {
-  // Null: the warnings could not be read, so nothing is claimed about them.
-  if (alerts === null) return;
-  if (alerts.length === 0) {
-    status.textContent = NO_ALERTS_TEXT;
-    return;
-  }
+  status.textContent = alertsLine(alerts);
+  if (!alerts?.length) return;
   const list = card.querySelector("[data-forecast-alerts]");
   for (const { headline, severity } of alerts) {
     const item = document.createElement("li");

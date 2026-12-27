@@ -2886,8 +2886,118 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
   for (const [name] of read("forecast.mjs").matchAll(/data-forecast[\w-]*/gu))
     assert.ok(html.includes(name), `${name} is on the page`);
   // The warnings card is there, hidden until a warning is in force.
-  assert.ok(html.includes("data-forecast-alerts-card\n        hidden"));
+  assert.ok(html.includes("data-forecast-alerts-card\n          hidden"));
   assert.ok(html.includes('src="/forecast.mjs"'));
   assert.ok(existsSync(new URL("./dist/forecast.mjs", import.meta.url)));
   assert.ok(existsSync(new URL("./dist/forecast-logic.mjs", import.meta.url)));
+});
+
+// Runs the built forecast.mjs against a stand-in tile and card, with one answer
+// for each of the two feeds (null: that feed fails).
+let forecastRuns = 0;
+const forecastPage = async ({ forecast, alerts }) => {
+  const part = () => ({ hidden: true, textContent: "" });
+  const tileParts = {
+    "[data-forecast-high]": part(),
+    "[data-forecast-line]": part(),
+    "[data-forecast-alerts-status]": part(),
+  };
+  const headlines = [];
+  const card = {
+    hidden: true,
+    querySelector: () => ({
+      append: (item) => headlines.push(item.textContent),
+    }),
+  };
+  const page = {
+    "[data-forecast]": { querySelector: (name) => tileParts[name] },
+    "[data-forecast-alerts-card]": card,
+  };
+  const stand = {
+    document: {
+      querySelector: (name) => page[name],
+      createElement: () => ({ dataset: {}, textContent: "" }),
+    },
+    location: { hostname: "barrels.gd" },
+    fetch: (url) => {
+      const body = String(url).includes("latest-active") ? alerts : forecast;
+      return body
+        ? Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+        : Promise.reject(new TypeError("no connection"));
+    },
+  };
+  const before = Object.keys(stand).map((name) => [
+    name,
+    Object.getOwnPropertyDescriptor(globalThis, name),
+  ]);
+  for (const [name, value] of Object.entries(stand))
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  try {
+    forecastRuns += 1;
+    await import(`./dist/forecast.mjs?run=${forecastRuns}`);
+    // The script loads by itself; its answers here are already settled.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+  } finally {
+    for (const [name, descriptor] of before)
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+  }
+  return {
+    card,
+    headlines,
+    line: tileParts["[data-forecast-line]"].textContent,
+    status: tileParts["[data-forecast-alerts-status]"].textContent,
+  };
+};
+const FORECAST_BODY = {
+  as_of: "2026-12-27T10:00:00Z",
+  base_date: "2026-12-27",
+  periods: [
+    {
+      date: "2026-12-27",
+      high: 31,
+      low: 24,
+      conditions: [
+        { icon: "sun", value: "Mostly sunny", label: "Weather type" },
+      ],
+    },
+  ],
+};
+const NOT_CHECKED = /warnings could not be checked/iu;
+const NO_WARNINGS = /No active warnings/u;
+
+test("warnings that could not be read are never shown as calm weather", async () => {
+  const failed = await forecastPage({ forecast: FORECAST_BODY, alerts: null });
+  assert.equal(failed.line, "High for Sunday. Mostly sunny");
+  assert.match(failed.status, NOT_CHECKED);
+  assert.doesNotMatch(failed.status, NO_WARNINGS);
+  // An answer that is not a list of warnings is a failed read too.
+  const odd = await forecastPage({ forecast: FORECAST_BODY, alerts: {} });
+  assert.match(odd.status, NOT_CHECKED);
+  const nothing = await forecastPage({ forecast: null, alerts: null });
+  assert.match(nothing.status, NOT_CHECKED);
+
+  const calm = await forecastPage({
+    forecast: FORECAST_BODY,
+    alerts: { data: [] },
+  });
+  assert.match(calm.status, NO_WARNINGS);
+  assert.ok(calm.card.hidden, "no card without a warning");
+  const warned = await forecastPage({
+    forecast: FORECAST_BODY,
+    alerts: {
+      data: [
+        {
+          status: "Actual",
+          msg_type: "Alert",
+          info: [{ headline: "Small craft warning", severity: "Moderate" }],
+        },
+      ],
+    },
+  });
+  assert.equal(warned.status, "");
+  assert.ok(!warned.card.hidden, "the card shows");
+  assert.deepEqual(warned.headlines, ["Small craft warning"]);
 });

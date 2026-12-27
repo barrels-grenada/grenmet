@@ -94,16 +94,18 @@
       </section>
 
       <!-- Filled by forecast.mjs only while GMS has a warning in force. -->
-      <section
-        aria-labelledby="gms-alerts-title"
-        class="gms-alerts"
-        data-forecast-alerts-card
-        hidden
-      >
-        <h2 id="gms-alerts-title">Weather warnings in force</h2>
-        <ul data-forecast-alerts></ul>
-        <a href="https://cap.barrels.gd">See the warnings on the Alert hub</a>
-      </section>
+      <div role="status">
+        <section
+          aria-labelledby="gms-alerts-title"
+          class="gms-alerts"
+          data-forecast-alerts-card
+          hidden
+        >
+          <h2 id="gms-alerts-title">Weather warnings in force</h2>
+          <ul data-forecast-alerts></ul>
+          <a href="https://cap.barrels.gd">See the warnings on the Alert hub</a>
+        </section>
+      </div>
 
       <!-- @store -->
 

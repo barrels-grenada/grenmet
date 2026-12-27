@@ -8,6 +8,8 @@ export const GMS_SITE_URL = "https://weather.barrels.gd";
 export const UNAVAILABLE_TEXT =
   "The Grenada Meteorological Service forecast is not available right now. See the official forecast and warnings on the GMS site.";
 export const NO_ALERTS_TEXT = "No active warnings from GMS.";
+export const ALERTS_UNKNOWN_TEXT =
+  "Weather warnings could not be checked. Open the GMS site to see them.";
 
 export function forecastRoute(apiOrigin) {
   return `${apiOrigin}/api/v1/wxproducts/public/forecast`;
@@ -81,4 +83,11 @@ export function parseAlerts(body) {
     alerts.push({ headline, severity: info.severity ?? "" });
   }
   return alerts;
+}
+
+// The line on the Weather tile. Null means the warnings could not be read, and
+// that must never look like calm weather. Warnings in force have their own card.
+export function alertsLine(alerts) {
+  if (alerts === null) return ALERTS_UNKNOWN_TEXT;
+  return alerts.length === 0 ? NO_ALERTS_TEXT : "";
 }

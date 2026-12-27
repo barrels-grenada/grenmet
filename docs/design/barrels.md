@@ -93,7 +93,9 @@ GMS public forecast publishes (`GET /api/v1/wxproducts/public/forecast`), with
 its day named, and says when there are no active warnings
 (`GET /api/cap/latest-active`). The attribution to the Grenada Meteorological
 Service is in the page without scripts, and the tile opens the GMS site, which
-has all the days. If the data is unavailable the tile says so.
+has all the days. If the data is unavailable the tile says so. If only the
+warnings can't be read, the tile says that they could not be checked: an unknown
+is never shown as calm.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a

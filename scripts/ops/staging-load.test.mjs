@@ -35,6 +35,9 @@ test("each limit stops the test", () => {
     assert.ok(stopReason({ ...quiet, ...change }), JSON.stringify(change));
 });
 
+const isStagingPage = (url) =>
+  new URL(url).host === "weather.staging.barrels.gd";
+
 test("the steps fit in the time limit", () => {
   const seconds = STEPS.reduce((sum, step) => sum + step.seconds, 0);
   assert.ok(seconds < LIMITS.totalSeconds);
@@ -70,7 +73,7 @@ test("it stops soon after the site starts to fail", async () => {
   const result = await run({
     fetcher: (url) => {
       calls += 1;
-      const page = url.startsWith("https://weather.staging");
+      const page = isStagingPage(url);
       return Promise.resolve(
         new Response("", { status: page && calls > 10 ? 502 : 200 })
       );
@@ -86,7 +89,7 @@ test("it stops soon after the site starts to fail", async () => {
 test("failures in the last answers of a step count", async () => {
   const result = await run({
     fetcher: async (url) => {
-      const page = url.startsWith("https://weather.staging");
+      const page = isStagingPage(url);
       if (page && ready)
         await new Promise((resolve) => setTimeout(resolve, 300));
       const status = page && ready ? 502 : 200;

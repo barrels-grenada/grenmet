@@ -41,6 +41,10 @@ import { securityReviewsFor } from "./review-lines.mjs";
 export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
 export const EXIT_OWNER_MERGE = 3;
+const LINE_END = /\r\n|\r|\n/u;
+// Quotes and fences may stand inside a list item.
+const QUOTED = /^\s*(?:[-*+]\s+|\d+[.)]\s+)*>/u;
+const FENCE = /^\s*(?:[-*+]\s+|\d+[.)]\s+)*(`{3,}(?!.*`)|~{3,})/u;
 const FULL_SHA = /^[0-9a-f]{40}$/iu;
 const GATE_CHECKS = ["CI Success", "Build Web Apps"];
 const RISK_RANK = { low: 0, standard: 1, high: 2 };
@@ -90,6 +94,29 @@ export function stripComments(text) {
     if (end === -1) return rest.slice(0, start);
     rest = rest.slice(0, start) + rest.slice(end + 3);
   }
+}
+
+/**
+ * What the writer says in a comment: `text` without hidden, quoted or fenced
+ * lines. GitHub's "Quote reply" copies a whole review, and an objection above or
+ * below it must not count as that review. `unclosed`: a fence without an end
+ * hides the rest, so nobody can tell what the last word is.
+ */
+export function ownWords(text) {
+  const kept = [];
+  let fence = null;
+  for (const line of stripComments(text).split(LINE_END)) {
+    const mark = FENCE.exec(line)?.[1];
+    if (fence) {
+      const closes =
+        mark?.[0] === fence[0] &&
+        mark.length >= fence.length &&
+        line.trim() === mark;
+      if (closes) fence = null;
+    } else if (mark) fence = mark;
+    else if (!QUOTED.test(line)) kept.push(line);
+  }
+  return { text: kept.join("\n"), unclosed: fence !== null };
 }
 
 /** A `gh api` reader. Pages are slurped and flattened; nothing is written. */
@@ -356,7 +383,8 @@ export function checkRiskTier(data) {
 
 /** The last "Verdict:" line of a record, or null. */
 export function lastVerdict(body) {
-  const text = stripComments(body);
+  const { text, unclosed } = ownWords(body);
+  if (unclosed) return null;
   const verdicts = [...text.matchAll(VERDICT_LINE)].map((match) =>
     match[1].replace(MARKDOWN, "").trim()
   );
@@ -376,7 +404,7 @@ export function cleanVerdict(verdict, head) {
  * null when the body is not one. Formats: docs/agents/workflow.md → Review layers.
  */
 export function parseRecord(body) {
-  const text = stripComments(body);
+  const { text } = ownWords(body);
   const cross = CROSS_HEADING.exec(text);
   if (!(cross || FRESH_HEADING.test(text))) return null;
   const kind = cross ? "cross" : "fresh";
@@ -388,7 +416,7 @@ export function parseRecord(body) {
     kind,
     reviewer:
       reviewer && ROLE_NAME.test(reviewer) ? reviewer.toLowerCase() : null,
-    verdict: lastVerdict(text),
+    verdict: lastVerdict(body),
   };
 }
 

@@ -314,6 +314,36 @@ test("records need a heading, a known reviewer, a Head line and a Verdict line",
   assert.equal(parseRecord(record("Review record", "someone")).reviewer, null);
 });
 
+test("a quoted or fenced review is not a review by the one who copied it", () => {
+  const clean = record("Fresh-context review", "code-reviewer");
+  const quote = (text, mark = "> ") => text.replaceAll(/^/gmu, mark);
+  for (const copied of [
+    quote(clean),
+    quote(clean, ">"),
+    quote(clean, "  > > "),
+    quote(clean, "- > "),
+    `\`\`\`text\n${clean}\n\`\`\``,
+    `~~~\n${clean}`,
+  ]) {
+    assert.equal(parseRecord(copied), null, copied);
+    assert.equal(parseRecord(`${copied}\n\nThis is still broken.`), null);
+  }
+  // A code span is no fence, and nobody knows what an open fence hides.
+  const later = "Verdict: changes requested";
+  assert.equal(
+    parseRecord(`${clean}\n\`\`\`--force\`\`\` deletes data.\n${later}`)
+      .verdict,
+    "changes requested"
+  );
+  assert.equal(parseRecord(`${clean}\n\`\`\`\n${later}`).verdict, null);
+  // The writer's own lines decide, whatever is quoted between or below them.
+  const own = clean.replace("no blocking findings", "blocking: see below");
+  assert.equal(
+    parseRecord(`${own}\n\n${quote(clean)}`).verdict,
+    "blocking: see below"
+  );
+});
+
 test("the last line-anchored Verdict wins; a clean verdict is required", () => {
   assert.equal(
     lastVerdict(

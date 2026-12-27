@@ -10,7 +10,7 @@ import { cookies } from "next/headers";
 import { getAuthConfig } from "@/lib/auth-config";
 import type { CeremonyFailure } from "@/lib/passkey-ceremony";
 import {
-  accountAccessToken,
+  accountSession,
   ceremonyCookieName,
   ceremonyCookieOptions,
   ceremonyFailure,
@@ -30,25 +30,41 @@ const BAD_REQUEST = 400;
 const RECOVERY_MIN = 6;
 const RECOVERY_MAX = 32;
 
+/** "other-account": the screen was drawn for an account that is not signed in now. */
+export type SecondStepFailure =
+  | CeremonyFailure
+  | { ok: false; reason: "other-account" };
 export type SecondStepOptions =
   | { ok: true; options: Record<string, unknown> }
-  | CeremonyFailure;
-export type SecondStepDone = { ok: true } | CeremonyFailure;
+  | SecondStepFailure;
+export type SecondStepDone = { ok: true } | SecondStepFailure;
+
+/** An access token for `account`, the id the screen was drawn for, and no other. */
+async function accessTokenFor(
+  account: string
+): Promise<{ ok: true; token: string } | SecondStepFailure> {
+  const session = await accountSession();
+  if (!session) return { ok: false, reason: "sign-in" };
+  if (session.id !== account) return { ok: false, reason: "other-account" };
+  return { ok: true, token: session.accessToken };
+}
 
 /** 409: this sign-in already passed two-step, so there is nothing left to do. */
 function alreadyDone(error: unknown): boolean {
   return isAuthApiError(error) && error.status === CONFLICT;
 }
 
-export async function secondStepOptionsAction(): Promise<SecondStepOptions> {
-  const token = await accountAccessToken();
-  if (!token) return { ok: false, reason: "sign-in" };
+export async function secondStepOptionsAction(
+  account: string
+): Promise<SecondStepOptions> {
+  const access = await accessTokenFor(account);
+  if (!access.ok) return access;
   try {
     const started = await authApiFetch(
       getAuthConfig(),
       "/auth/passkeys/second-step/options",
       passkeyOptionsPublicSchema,
-      { accessToken: token, method: "POST" }
+      { accessToken: access.token, method: "POST" }
     );
     (await cookies()).set(
       ceremonyCookieName(CEREMONY_COOKIE),
@@ -62,14 +78,15 @@ export async function secondStepOptionsAction(): Promise<SecondStepOptions> {
 }
 
 export async function secondStepVerifyAction(
-  credential: PasskeyCeremonyVerify["credential"]
+  credential: PasskeyCeremonyVerify["credential"],
+  account: string
 ): Promise<SecondStepDone> {
-  const token = await accountAccessToken();
-  if (!token) return { ok: false, reason: "sign-in" };
   const store = await cookies();
   const name = ceremonyCookieName(CEREMONY_COOKIE);
   const ceremony = store.get(name)?.value;
   deleteCeremonyCookie(store, CEREMONY_COOKIE);
+  const access = await accessTokenFor(account);
+  if (!access.ok) return access;
   if (!ceremony) return { ok: false, reason: "failed" };
   try {
     await authApiFetch(
@@ -77,7 +94,7 @@ export async function secondStepVerifyAction(
       "/auth/passkeys/second-step/verify",
       twoStepPassedSchema,
       {
-        accessToken: token,
+        accessToken: access.token,
         method: "POST",
         body: { ceremony_token: ceremony, credential },
       }
@@ -89,20 +106,21 @@ export async function secondStepVerifyAction(
 }
 
 export async function secondStepRecoveryAction(
-  code: string
+  code: string,
+  account: string
 ): Promise<SecondStepDone> {
   const clean = code.replace(/[\s-]/gu, "");
   if (clean.length < RECOVERY_MIN || clean.length > RECOVERY_MAX) {
     return { ok: false, reason: "failed" };
   }
-  const token = await accountAccessToken();
-  if (!token) return { ok: false, reason: "sign-in" };
+  const access = await accessTokenFor(account);
+  if (!access.ok) return access;
   try {
     await authApiFetch(
       getAuthConfig(),
       "/auth/passkeys/second-step/recovery",
       twoStepPassedSchema,
-      { accessToken: token, method: "POST", body: { code: clean } }
+      { accessToken: access.token, method: "POST", body: { code: clean } }
     );
     return { ok: true };
   } catch (error) {

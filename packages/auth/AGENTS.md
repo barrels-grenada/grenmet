@@ -6,7 +6,7 @@ Agent rules for working with the shared auth package. For the full API reference
 
 | Import                   | Runtime          | Use for                                                                 |
 | ------------------------ | ---------------- | ----------------------------------------------------------------------- |
-| `@barrelsgd/auth`        | Client (browser) | `SessionUserProvider`, `useSessionUser`, `signOut`, `signOutEverywhere` |
+| `@barrelsgd/auth`        | Client (browser) | `SessionUserProvider`, `useSessionUser`, `signOut`                      |
 | `@barrelsgd/auth/server` | Server only      | Everything else — cookies, sessions, redirects, `authApiFetch`          |
 
 The server entry point imports `server-only`. Importing it in a Client Component is a **build error**, not a runtime error. Never import `@barrelsgd/auth/server` in a file with `"use client"`.
@@ -50,9 +50,9 @@ Apps registered for single sign-on mount `startAppSignIn` at `GET /auth/start` a
 Every app that uses auth must implement:
 
 - `POST /auth/logout` → calls `logoutSession`, then `clearSessionCookie`
-- `POST /auth/logout-all` → calls `logoutAllSessions`, then `clearSessionCookie`
+- `POST /auth/logout-all` → `signOutOfAllAppsResponse(config, request, { signedOutUrl })`. Its form carries a hidden `account`, the id of the person the page was drawn for: sessions of anyone else signed in since are never ended, and auth's signed-out page says so (`kept=1`). Without an `account` only this app's session ends.
 
-The client-side `signOut()` and `signOutEverywhere()` functions POST to these routes. If the routes are missing, sign-out silently fails.
+The client-side `signOut()` POSTs to `/auth/logout`. If the route is missing, sign-out silently fails.
 
 ## Which apps use what
 

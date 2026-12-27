@@ -143,6 +143,7 @@ export default async function AccountHomePage({
 
   return (
     <AccountShell
+      account={session.userId}
       current="home"
       email={session.email}
       name={name}

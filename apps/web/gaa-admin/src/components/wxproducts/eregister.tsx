@@ -23,6 +23,8 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
+import { useAccountChange, useAccountClient } from "@/lib/page-account-client";
 import { useEregisterCan, useRegisterAccess } from "./eregister-access";
 import type { StationSettings } from "./eregister-derived";
 import { withDerived } from "./eregister-derived";
@@ -48,6 +50,9 @@ import type { SendingResult, SendingState } from "./eregister-sending-switch";
 import { SendingSwitchCard, toSendingState } from "./eregister-sending-switch";
 import type { SettingsSaveResult } from "./eregister-station-settings";
 import { observationTime } from "./eregister-time";
+import type { TypedEntry } from "./eregister-typed";
+import { KEPT_HOURS, useTypedEntry } from "./eregister-typed";
+import { TypedOffers } from "./eregister-typed-offers";
 import {
   PendingSettingsNote,
   RegisterTable,
@@ -139,6 +144,21 @@ function holdsHour(item: RegisterObservationRead): boolean {
     item.state === "qc_pending" ||
     item.state === "accepted"
   );
+}
+
+/** The entry that holds this hour in a list. */
+function holderAt(items: RegisterObservationRead[], hour: Date) {
+  return items.find(
+    (item) => holdsHour(item) && Date.parse(item.observed_at) === hour.getTime()
+  );
+}
+
+function holdsTyped(
+  holder: RegisterObservationRead | undefined,
+  { values }: TypedEntry,
+  settings: StationSettings | null
+): boolean {
+  return holder !== undefined && holdsValues(holder.body, values, settings);
 }
 
 /** The date and hour of an observation as the form shows them. */
@@ -319,8 +339,15 @@ function holdsReadings(values: Record<string, string>): boolean {
   );
 }
 
-export function ERegister() {
+/** A form of its own for each account: nothing typed by one passes to the next. */
+export function ERegister(props: { keepsTyped: boolean }) {
+  const { id } = useSessionUser();
+  return <Register key={id} {...props} />;
+}
+
+function Register({ keepsTyped }: { keepsTyped: boolean }) {
   const sessionUser = useSessionUser();
+  const client = useAccountClient();
   const can = useEregisterCan();
   const canReadRegister = useRegisterAccess();
   const observer =
@@ -357,6 +384,23 @@ export function ERegister() {
   const editRef = useRef(0);
   const [saving, setSaving] = useState(false);
   const unfinished = holdsReadings(structuredValues) && keptValues !== formKey;
+  // Kept in this browser until the register holds it.
+  const typed = useTypedEntry(
+    sessionUser.id,
+    unfinished
+      ? {
+          readingsHour,
+          typedAt: typedAt.toISOString(),
+          values: structuredValues,
+        }
+      : null,
+    {
+      hour: iso,
+      on: keepsTyped,
+      refused: useAccountChange() !== null,
+      saved: keptValues,
+    }
+  );
   // The hour was changed under readings of another one.
   const earlierHour =
     readingsHour && readingsHour !== observedAt ? readingsHour : null;
@@ -480,6 +524,7 @@ export function ERegister() {
     }
     saveUnanswered.current = true; // A call that rejects leaves it set.
     const result = await eregisterPutStationSettings({
+      client,
       body: {
         qfe_offset_hpa: next.qfeOffsetHpa,
         qnh_offset_hpa: next.qnhOffsetHpa,
@@ -519,6 +564,7 @@ export function ERegister() {
   async function setSending(enabled: boolean): Promise<SendingResult> {
     try {
       const result = await eregisterPutStationSending({
+        client,
         body: { enabled },
         path: { station_id: STATION.number },
         throwOnError: false,
@@ -550,6 +596,7 @@ export function ERegister() {
     const correction = correctsApproved();
     setValidationState("checking");
     const result = await eregisterValidateSynopObservation({
+      client,
       body: {
         workbook: structuredValues,
         observed_at: iso,
@@ -767,6 +814,7 @@ export function ERegister() {
     // A yes only authorises a correction of the entry shown in the question.
     if (!confirmed) {
       const created = await eregisterCreateRegisterObservation({
+        client,
         body: record,
         // What this form saw: the register refuses when it holds anything else by now.
         query:
@@ -850,6 +898,7 @@ export function ERegister() {
     body: Record<string, unknown>
   ): Promise<SaveOutcome> {
     const corrected = await eregisterCorrectRegisterObservation({
+      client,
       // The version that was shown: a later one is refused, and the form asks again.
       body: { body },
       path: { observation_id: holder.id },
@@ -1098,6 +1147,7 @@ export function ERegister() {
     > | null = null;
     try {
       decided = await eregisterAcceptRegisterObservation({
+        client,
         body: { reason: null, updated_at: saved.updated_at },
         path: { observation_id: id },
         throwOnError: false,
@@ -1137,6 +1187,14 @@ export function ERegister() {
       setApprovalStatus("error");
       setApprovalMessage(
         "Saved as a draft, but you do not have access to approve it."
+      );
+      return;
+    }
+    if (decided?.response?.status === PAGE_ACCOUNT_STATUS) {
+      unconfirmedRef.current = null;
+      setApprovalStatus("error");
+      setApprovalMessage(
+        "Saved as a draft, but not approved: another person is signed in now. Sign in again in a new tab, then press again."
       );
       return;
     }
@@ -1237,6 +1295,11 @@ export function ERegister() {
   // Every observation starts empty: a reading of the last hour must never pass
   // for one of this hour.
   function startEmpty(at: Date) {
+    typed.startNew();
+    resetForm(at);
+  }
+
+  function resetForm(at: Date) {
     formRef.current += 1;
     savedRef.current = null;
     setReplacement(null);
@@ -1253,6 +1316,63 @@ export function ERegister() {
     setApprovalNotes(0);
     sends.reset();
     setView("new");
+  }
+
+  function heldState(offer: TypedEntry) {
+    const holder = holderAt(liveObservations, offer.observedAt);
+    if (!holder) {
+      const rejected = liveObservations.some(
+        (item) =>
+          item.state === "rejected" &&
+          Date.parse(item.observed_at) === offer.observedAt.getTime()
+      );
+      return rejected ? "rejected" : null;
+    }
+    return holder.state === "accepted" ? "approved" : "draft";
+  }
+
+  // A save can arrive and its answer not: what the register holds is not offered. Its
+  // copy goes too, or it would come back once the hour is corrected or rejected. The
+  // list may be old and another tab may need the copy, so the register is asked first.
+  const { offers: typedOffers, removeHeld } = typed;
+  const offers = typedOffers.filter(
+    (offer) =>
+      !holdsTyped(
+        holderAt(liveObservations, offer.observedAt),
+        offer,
+        stationSettings
+      )
+  );
+  useEffect(() => {
+    for (const offer of typedOffers) {
+      const listed = holderAt(liveObservations, offer.observedAt);
+      if (!holdsTyped(listed, offer, stationSettings)) continue;
+      hourHolder(offer.observedAt.toISOString())
+        .then((held) => {
+          if (holdsTyped(held, offer, stationSettings)) removeHeld(offer);
+        })
+        // Without an answer the copy stays, and is not offered from this list.
+        .catch(() => undefined);
+    }
+  }, [liveObservations, removeHeld, stationSettings, typedOffers]);
+
+  // What was typed before a reload or in a closed tab, as it was. The observer still
+  // checks, saves and approves it.
+  function continueTyped(offer: TypedEntry) {
+    const entry = typed.takeUp(offer);
+    if (!entry) return;
+    const at = new Date(entry.typedAt);
+    resetForm(at);
+    setStructuredValues((empty) => ({
+      ...empty,
+      // A field that the form no longer has would be saved unseen.
+      ...Object.fromEntries(
+        Object.entries(entry.values).filter(
+          ([key]) => key in empty || key === "metar_text"
+        )
+      ),
+    }));
+    setReadingsHour(entry.readingsHour ?? hourText(entry.observedAt));
   }
 
   // Readings nobody saved are taken up again under the hour they were keyed for,
@@ -1322,6 +1442,7 @@ export function ERegister() {
         onValueChange={(key, value) => {
           if (approvingRef.current) return;
           editRef.current += 1;
+          typed.touch();
           // The checked METAR belongs to the values it was built from: editing
           // them falls back to the local preview until the next check.
           if (key !== "metar_text") setCheckedMetar(null);
@@ -1354,6 +1475,8 @@ export function ERegister() {
         send={sends}
         station={station}
         stationSettings={stationSettings}
+        typedCopy={typed.copy}
+        typedUnsure={typed.unsure}
         validationStatus={validationState}
         values={structuredValues}
       />
@@ -1421,6 +1544,27 @@ export function ERegister() {
           </Button>
         </div>
       ) : null}
+
+      {typed.gone ? (
+        <p className="rounded-lg border px-4 py-3 text-sm" role="alert">
+          That entry is no longer kept here: its {KEPT_HOURS} hours are over, or
+          another tab continued, saved or removed it.
+        </p>
+      ) : null}
+      {typed.hidden ? (
+        <p className="rounded-lg border px-4 py-3 text-sm" role="status">
+          An entry that was typed on this computer and not saved cannot be shown
+          now. Reload the page to try again.
+        </p>
+      ) : null}
+      <TypedOffers
+        account={observer}
+        disabled={working}
+        heldState={heldState}
+        offers={offers}
+        onContinue={continueTyped}
+        onRemove={typed.remove}
+      />
 
       {liveState === "unavailable" ? (
         <p className="rounded-lg border px-4 py-3 text-sm" role="alert">

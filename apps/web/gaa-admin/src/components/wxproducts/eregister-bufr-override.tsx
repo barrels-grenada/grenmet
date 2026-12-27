@@ -13,6 +13,7 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { useEregisterCan } from "./eregister-access";
 
@@ -98,6 +99,7 @@ function OverrideDialog({
   onOverridden: (updated: RegisterObservationRead) => void;
   problem: string;
 }) {
+  const client = useAccountClient();
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +111,7 @@ function OverrideDialog({
     setError(null);
     eregisterOverrideRegisterObservationBufr({
       body: { reason: trimmed },
+      client,
       path: { observation_id: observation.id },
       throwOnError: false as const,
     })

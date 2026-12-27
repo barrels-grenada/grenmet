@@ -8,6 +8,11 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
 import { getAuthConfig } from "@/lib/auth-config";
+import {
+  ACCOUNT_CHANGED,
+  accountRefusal,
+  PAGE_ACCOUNT_HEADER,
+} from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
 
@@ -17,6 +22,10 @@ import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
  * that message reachable while still stopping an unbounded upload here.
  */
 const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
+
+/** Personal data that leaves with the answer: only for the account of the page that asks. */
+const EXPORT_PATH = "/api/v1/auth/users/me/export";
+const TRAILING_SLASH = /\/$/u;
 
 /** The only API zone the browser may reach through this app. */
 const API_PREFIX = "/api/v1/";
@@ -152,9 +161,18 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   }
 
   let accessToken: string;
+  let refusal: string | null = null;
   try {
     const session = await exchangeSessionForAccessToken(config, sessionToken);
     accessToken = session.access_token;
+    // The path that is called, not the browser's spelling of it.
+    if (upstreamUrl.pathname.replace(TRAILING_SLASH, "") === EXPORT_PATH) {
+      refusal = accountRefusal(
+        request.headers.get(PAGE_ACCOUNT_HEADER),
+        session.user.id,
+        "Nothing was downloaded"
+      );
+    }
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
       const response = NextResponse.json(
@@ -172,6 +190,13 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
           : "Unable to reach the auth service.",
       },
       { status: 503 }
+    );
+  }
+
+  if (refusal) {
+    return NextResponse.json(
+      { code: ACCOUNT_CHANGED, detail: refusal },
+      { headers: { "cache-control": "private, no-store" }, status: 412 }
     );
   }
 

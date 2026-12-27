@@ -38,19 +38,22 @@ describe("SecondStepForm", () => {
     });
     calls.startAuthentication.mockResolvedValue({ id: "cred" });
     calls.secondStepVerifyAction.mockResolvedValue({ ok: true });
-    render(<SecondStepForm returnTo={RETURN_TO} />);
+    render(<SecondStepForm account="ann" returnTo={RETURN_TO} />);
     fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(RETURN_TO));
     expect(calls.startAuthentication).toHaveBeenCalledWith({
       optionsJSON: { challenge: "c" },
     });
-    expect(calls.secondStepVerifyAction).toHaveBeenCalledWith({ id: "cred" });
+    expect(calls.secondStepVerifyAction).toHaveBeenCalledWith(
+      { id: "cred" },
+      "ann"
+    );
   });
 
   it("stays put and says so when the passkey prompt is cancelled", async () => {
     calls.secondStepOptionsAction.mockResolvedValue({ ok: true, options: {} });
     calls.startAuthentication.mockRejectedValue(new Error("NotAllowedError"));
-    render(<SecondStepForm returnTo={RETURN_TO} />);
+    render(<SecondStepForm account="ann" returnTo={RETURN_TO} />);
     fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent("did not work")
@@ -60,21 +63,52 @@ describe("SecondStepForm", () => {
 
   it("sends a recovery code and goes back on success", async () => {
     calls.secondStepRecoveryAction.mockResolvedValue({ ok: true });
-    render(<SecondStepForm returnTo={RETURN_TO} />);
+    render(<SecondStepForm account="ann" returnTo={RETURN_TO} />);
     fireEvent.change(screen.getByLabelText("Or a saved recovery code"), {
       target: { value: "ABCDEF123456" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Use recovery code" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(RETURN_TO));
-    expect(calls.secondStepRecoveryAction).toHaveBeenCalledWith("ABCDEF123456");
+    expect(calls.secondStepRecoveryAction).toHaveBeenCalledWith(
+      "ABCDEF123456",
+      "ann"
+    );
   });
+
+  it.each(["options", "verify", "recovery"] as const)(
+    "asks who is signing in when another account is signed in at %s",
+    async (step) => {
+      const other = { ok: false, reason: "other-account" };
+      calls.secondStepOptionsAction.mockResolvedValue(
+        step === "options" ? other : { ok: true, options: {} }
+      );
+      calls.startAuthentication.mockResolvedValue({ id: "cred" });
+      calls.secondStepVerifyAction.mockResolvedValue(other);
+      calls.secondStepRecoveryAction.mockResolvedValue(other);
+      render(<SecondStepForm account="ann" returnTo={RETURN_TO} />);
+      fireEvent.change(screen.getByLabelText("Or a saved recovery code"), {
+        target: { value: "ABCDEF123456" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: step === "recovery" ? "Use recovery code" : "Use your passkey",
+        })
+      );
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith(
+          `/?ask=1&returnTo=${encodeURIComponent(RETURN_TO)}`
+        )
+      );
+      expect(assign).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("says the account is locked after too many tries", async () => {
     calls.secondStepRecoveryAction.mockResolvedValue({
       ok: false,
       reason: "locked",
     });
-    render(<SecondStepForm returnTo={RETURN_TO} />);
+    render(<SecondStepForm account="ann" returnTo={RETURN_TO} />);
     fireEvent.change(screen.getByLabelText("Or a saved recovery code"), {
       target: { value: "ABCDEF123456" },
     });

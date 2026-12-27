@@ -20,8 +20,11 @@ import {
   loadWebAuthn,
 } from "@/lib/passkey-browser";
 import { PASSKEY_ADD_FAILED, PASSKEY_UNAVAILABLE } from "@/lib/passkey-types";
+import { signInPath } from "@/lib/sign-in-links";
 
 interface PasskeyUpgradePromptProps {
+  /** The id of the account that gets the passkey; the actions refuse any other. */
+  readonly account: string;
   /** Where to go afterwards; already validated by the page. */
   readonly returnTo: Route | null;
 }
@@ -34,7 +37,10 @@ type Support = "checking" | "supported" | "unsupported";
  * that can make one. Anything else goes straight on to `returnTo` and the
  * person sees no passkey UI at all.
  */
-export function PasskeyUpgradePrompt({ returnTo }: PasskeyUpgradePromptProps) {
+export function PasskeyUpgradePrompt({
+  account,
+  returnTo,
+}: PasskeyUpgradePromptProps) {
   const router = useRouter();
   const destination: Route = returnTo ?? "/";
   const [support, setSupport] = useState<Support>("checking");
@@ -70,25 +76,41 @@ export function PasskeyUpgradePrompt({ returnTo }: PasskeyUpgradePromptProps) {
     };
   }, [destination, router]);
 
+  /** Another account is signed in now: ask who it is, then come back here. */
+  function askWhoIsSigningIn() {
+    router.replace(
+      signInPath("/", {
+        ask: true,
+        returnTo: signInPath("/passkeys/new", { returnTo }),
+      })
+    );
+  }
+
+  function startRefused(reason: "unavailable" | "failed" | "other-account") {
+    if (reason === "other-account") askWhoIsSigningIn();
+    else if (reason === "unavailable") setError(PASSKEY_UNAVAILABLE);
+    else setError(PASSKEY_ADD_FAILED);
+  }
+
   async function addPasskey() {
     setPending(true);
     setError(null);
     try {
       const webauthn = await loadWebAuthn();
-      const started = await beginPasskeyRegistration();
+      const started = await beginPasskeyRegistration(account);
       if (!started.ok) {
-        setError(
-          started.reason === "unavailable"
-            ? PASSKEY_UNAVAILABLE
-            : PASSKEY_ADD_FAILED
-        );
+        startRefused(started.reason);
         return;
       }
       const credential = await webauthn.startRegistration({
         optionsJSON: creationOptions(started.options),
       });
-      const result = await finishPasskeyRegistration(credential);
+      const result = await finishPasskeyRegistration(credential, account);
       if (!result.ok) {
+        if (result.otherAccount) {
+          askWhoIsSigningIn();
+          return;
+        }
         setError(result.error);
         return;
       }
@@ -126,13 +148,13 @@ export function PasskeyUpgradePrompt({ returnTo }: PasskeyUpgradePromptProps) {
             </li>
           ))}
         </ol>
-        <button
-          className={primaryButtonClass}
-          onClick={() => router.replace(destination)}
-          type="button"
-        >
-          I have saved them
-        </button>
+        <form action={dismissPasskeyPrompt}>
+          <input name="account" type="hidden" value={account} />
+          <input name="returnTo" type="hidden" value={destination} />
+          <button className={primaryButtonClass} type="submit">
+            I have saved them
+          </button>
+        </form>
       </div>
     );
   }
@@ -157,6 +179,7 @@ export function PasskeyUpgradePrompt({ returnTo }: PasskeyUpgradePromptProps) {
         {pending ? "Waiting for your device…" : "Use Face ID or fingerprint"}
       </button>
       <form action={dismissPasskeyPrompt}>
+        <input name="account" type="hidden" value={account} />
         <input name="returnTo" type="hidden" value={destination} />
         <button
           className={secondaryButtonClass}

@@ -1,0 +1,127 @@
+import { eregisterCreateRegisterObservation } from "@barrelsgd/api-client";
+import type { SessionUserPublic } from "@barrelsgd/auth";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  accountClient,
+  closeAccountChange,
+  waitsForItsAccount,
+} from "@/lib/page-account-client";
+import { AccountChanged } from "./account-changed";
+
+const ANN: SessionUserPublic = {
+  email: "ann@example.com",
+  full_name: "Ann Joseph",
+  id: "11111111-1111-4111-8111-111111111111",
+  is_active: true,
+  is_superuser: false,
+};
+const REFUSED = {
+  code: "account_changed",
+  detail: "Not saved",
+  signed_in: { email: "ben@example.com", name: "Ben Baptiste" },
+};
+const OBSERVATION = {
+  body: {},
+  kind: "SYNOP" as const,
+  observed_at: "2026-12-24T12:00:00Z",
+  station_id: "78958",
+  station_name: "Maurice Bishop International Airport",
+};
+
+afterEach(() => {
+  act(closeAccountChange);
+  vi.unstubAllGlobals();
+});
+
+async function save(answer: Response, user = ANN) {
+  const fetcher = vi.fn().mockResolvedValue(answer);
+  vi.stubGlobal("fetch", fetcher);
+  // Only a browser gives a request without a host the one of its page.
+  vi.stubGlobal(
+    "Request",
+    class extends Request {
+      constructor(url: string, init?: RequestInit) {
+        super(new URL(url, "http://admin.test"), init);
+      }
+    }
+  );
+  const result = await act(() =>
+    eregisterCreateRegisterObservation({
+      body: OBSERVATION,
+      client: accountClient(user),
+      throwOnError: false,
+    })
+  );
+  return { fetcher, result };
+}
+
+it("names the account of the page on the write", async () => {
+  render(<AccountChanged />);
+  const { fetcher } = await save(Response.json({}, { status: 201 }));
+
+  const sent: Request = fetcher.mock.calls[0]?.[0];
+  expect(sent.headers.get("x-page-account")).toBe(ANN.id);
+  expect(new URL(sent.url).pathname).toBe("/api/v1/eregister/observations");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("says who opened the page and who is signed in now, until it is closed", async () => {
+  render(<AccountChanged />);
+  const { result } = await save(Response.json(REFUSED, { status: 412 }));
+
+  expect(result.response?.status).toBe(412);
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Not done: Ben Baptiste is signed in now",
+  });
+  expect(dialog.textContent).toContain("Ann Joseph opened this page.");
+  expect(dialog.textContent).toContain("what you typed is still here");
+  expect(dialog.textContent).toContain(
+    "Ask Ben Baptiste first: the next step signs Ben Baptiste out everywhere"
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+});
+
+it("tells two accounts of one name apart by their addresses", async () => {
+  render(<AccountChanged />);
+  await save(
+    Response.json(
+      {
+        ...REFUSED,
+        signed_in: { email: "ann2@example.com", name: "Ann Joseph" },
+      },
+      { status: 412 }
+    )
+  );
+
+  expect(
+    await screen.findByRole("alertdialog", {
+      name: "Not done: ann2@example.com is signed in now",
+    })
+  ).toBeTruthy();
+});
+
+it("stays silent on any other refusal", async () => {
+  render(<AccountChanged />);
+  await save(Response.json({ detail: "No" }, { status: 409 }));
+  await save(Response.json({ detail: "Out of date" }, { status: 412 }));
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("keeps the page where it is until a write goes through again", async () => {
+  await save(Response.json({}, { status: 201 }));
+  expect(waitsForItsAccount()).toBe(false);
+
+  await save(Response.json(REFUSED, { status: 412 }));
+  expect(waitsForItsAccount()).toBe(true);
+  act(closeAccountChange);
+  await save(Response.json({ detail: "Sign in" }, { status: 401 }));
+  expect(waitsForItsAccount()).toBe(true);
+
+  await save(Response.json({}, { status: 201 }));
+  expect(waitsForItsAccount()).toBe(false);
+});

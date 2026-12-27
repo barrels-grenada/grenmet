@@ -214,9 +214,12 @@ function PasskeyRow({
 }
 
 function PasskeysList({
+  account,
   addUrl,
   initial,
 }: {
+  /** The account this page was drawn for. */
+  readonly account: string;
   readonly addUrl: string;
   readonly initial: PasskeyPublic[];
 }) {
@@ -268,7 +271,11 @@ function PasskeysList({
             To change passkeys, sign in again first. Signing in again signs you
             out on every device, then brings you back here.
           </p>
-          <SignInAgainForm label="Sign in again" returnTo="/security" />
+          <SignInAgainForm
+            account={account}
+            label="Sign in again"
+            returnTo="/security"
+          />
         </div>
       ) : null}
 
@@ -288,6 +295,8 @@ function PasskeysList({
 
 /** The panel owns its client cache: only mutations use it. */
 export function PasskeysSection(props: {
+  /** The account this page was drawn for. */
+  readonly account: string;
   readonly addUrl: string;
   readonly initial: PasskeyPublic[];
 }) {

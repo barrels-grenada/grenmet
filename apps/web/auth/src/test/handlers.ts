@@ -1,4 +1,5 @@
 import { HttpResponse, http } from "msw";
+import { server } from "./msw-server";
 
 const BASE = "http://localhost:8000/api/v1";
 
@@ -61,13 +62,41 @@ export const signInServiceDown = http.post(`${BASE}/auth/sessions`, () =>
   HttpResponse.error()
 );
 
-export const signOutSuccess = http.post(`${BASE}/auth/sessions/logout`, () =>
-  HttpResponse.json({ message: "Logged out" })
-);
+/** The account that the browser's session cookie belongs to. */
+export function signedInAs(id: string) {
+  return http.post(`${BASE}/auth/sessions/access-token`, () =>
+    HttpResponse.json({
+      ...SESSION_SUCCESS,
+      user: { ...SESSION_SUCCESS.user, id },
+    })
+  );
+}
 
-export const signOutAllSuccess = http.post(
-  `${BASE}/auth/sessions/logout-all`,
-  () => HttpResponse.json({ message: "Logged out" })
+/** The auth service does not name an account: the session ended, or an outage. */
+export function sessionUnknown(status: number) {
+  return http.post(`${BASE}/auth/sessions/access-token`, () =>
+    HttpResponse.json({ detail: "No" }, { status })
+  );
+}
+
+/** Lets both kinds of sign-out succeed and lists which ran. */
+export function watchSignOut(): ("all" | "one")[] {
+  const ended: ("all" | "one")[] = [];
+  server.use(
+    http.post(`${BASE}/auth/sessions/logout-all`, () => {
+      ended.push("all");
+      return HttpResponse.json({ message: "Logged out" });
+    }),
+    http.post(`${BASE}/auth/sessions/logout`, () => {
+      ended.push("one");
+      return HttpResponse.json({ message: "Logged out" });
+    })
+  );
+  return ended;
+}
+
+export const signOutDown = http.post(`${BASE}/auth/sessions/logout`, () =>
+  HttpResponse.error()
 );
 
 export const signOutAllFailure = http.post(

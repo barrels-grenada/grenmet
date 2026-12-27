@@ -18,6 +18,8 @@ vi.mock("@/lib/session", () => ({
     typeof error === "object" && error !== null && "status" in error,
   readSessionCookie,
 }));
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-error", () => ({ reportError }));
 const fetchAppLabel = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/handoff", () => ({ fetchAppLabel }));
 vi.mock("@/app/actions", () => ({
@@ -57,8 +59,17 @@ async function show(params: Record<string, string>) {
 
 afterEach(() => vi.clearAllMocks());
 beforeEach(() => {
-  exchangeSessionForAccessToken.mockResolvedValue({});
+  exchangeSessionForAccessToken.mockResolvedValue({
+    user: { email: "ann@example.com", full_name: "Ann Lee", id: "ann" },
+  });
 });
+
+function formAccount(button: string) {
+  return screen
+    .getByRole("button", { name: button })
+    .closest("form")
+    ?.querySelector<HTMLInputElement>('input[name="account"]')?.value;
+}
 
 const NOTHING_SIGNED_IN = /Nothing on this device/u;
 // A claim that every app is closed; the "choose Sign out of all apps" hint is fine.
@@ -70,6 +81,18 @@ const MAY_STILL_SHOW = /may still show your name/u;
 const STAYS_SIGNED_IN = /stay signed in until you sign out of them/u;
 const OTHER_DEVICES = /your other devices are still signed in/u;
 const EVERYWHERE = /ended your Barrels sessions everywhere/u;
+const MAY_BE_SIGNED_IN_HERE =
+  /could not check whether this browser is still signed in to Barrels/u;
+const ENDED_BUT_MAY_BE_SIGNED_IN =
+  /ended the Barrels sessions of the account you signed out of.*could not check whether this browser/u;
+const LEFT_AND_ANN_STAYS =
+  /account you signed out of.*still signed in as Ann Lee, and that sign-in was not ended/u;
+const OPENS_AS_ANN =
+  /still signed in to Barrels as Ann Lee, so opening GMS Admin again signs in as Ann Lee/u;
+const YOU_ARE_STILL = /You're still signed in/u;
+const AS_ANN = /signed in (?:to Barrels )?as Ann Lee/u;
+const OPENED_FOR_ANOTHER =
+  /opened for another account than the one that is signed in to GMS Admin now/u;
 const SIGNED_OUT_OF = /^You signed out of /u;
 
 describe("/signed-out", () => {
@@ -125,14 +148,37 @@ describe("/signed-out", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("keeps the account that left apart from the one still signed in", async () => {
+    // An app ended every session of one person; another is signed in here.
+    readSessionCookie.mockResolvedValue("account-session");
+    await show({ all: "1", app: "hr" });
+    expect(
+      screen.getByRole("heading", { name: "You're signed out" })
+    ).toBeTruthy();
+    expect(screen.getByText(LEFT_AND_ANN_STAYS)).toBeTruthy();
+    expect(screen.queryByText(YOU_ARE_STILL)).toBeNull();
+    // Whoever left gets no button that ends the other person's sessions.
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Choose an account" })
+        .getAttribute("href")
+    ).toBe("/?ask=1");
+  });
+
+  it("names who an app opens as after its own sign-out", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    await show({ app: "gaa-admin" });
+    expect(screen.getByText(OPENS_AS_ANN)).toBeTruthy();
+    expect(screen.queryByText(YOU_ARE_STILL)).toBeNull();
+  });
+
   it("does not say everything is signed out when all=1 but the account session is live", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     await show({ all: "1", app: "account" });
     expect(screen.queryByRole("heading", { name: ALL_APPS })).toBeNull();
     expect(screen.queryByText(NOTHING_SIGNED_IN)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Sign out of all apps" })
-    ).toBeTruthy();
+    expect(screen.queryByText(EVERYWHERE)).toBeNull();
   });
 
   it("does not say all apps when one app was left and the account session is gone", async () => {
@@ -166,14 +212,82 @@ describe("/signed-out", () => {
     }
   });
 
-  it("does not claim you are still signed in when the cookie's session was revoked", async () => {
-    readSessionCookie.mockResolvedValue("revoked-session");
-    exchangeSessionForAccessToken.mockImplementation(() => {
-      throw new FakeAuthApiError(401);
-    });
-    await show({ app: "gaa-admin" });
-    expect(screen.queryByText(ALL_APPS)).toBeNull();
+  it.each([401, 403, 422])(
+    "does not claim you are still signed in when the session answers %i",
+    async (status) => {
+      readSessionCookie.mockResolvedValue("revoked-session");
+      exchangeSessionForAccessToken.mockImplementation(() => {
+        throw new FakeAuthApiError(status);
+      });
+      await show({ app: "gaa-admin" });
+      expect(screen.queryByText(ALL_APPS)).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+    }
+  );
+
+  it.each([
+    ["the API answers 503", new FakeAuthApiError(503)],
+    ["the API does not answer", new TypeError("fetch failed")],
+  ])(
+    "says that Barrels may still be signed in here when %s",
+    async (_, failure) => {
+      readSessionCookie.mockResolvedValue("account-session");
+      exchangeSessionForAccessToken.mockRejectedValue(failure);
+      await show({ app: "gaa-admin" });
+      expect(
+        screen.getByRole("heading", { name: "You signed out of GMS Admin" })
+      ).toBeTruthy();
+      expect(screen.getByText(MAY_BE_SIGNED_IN_HERE)).toBeTruthy();
+      // Nobody is known, so the form names nobody: this browser's session only.
+      const button = "Sign out of Barrels on this browser";
+      expect(formAccount(button)).toBeUndefined();
+      expect(
+        document.querySelector<HTMLInputElement>('input[name="returnTo"]')
+          ?.value
+      ).toBe("/signed-out");
+      expect(reportError).toHaveBeenCalledWith(failure, "auth-session");
+    }
+  );
+
+  it("says that nobody was signed out when the page was of another account", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    await show({ app: "gaa-admin", kept: "1" });
+    expect(
+      screen.getByRole("heading", { name: "Nobody was signed out" })
+    ).toBeTruthy();
+    expect(screen.getByText(OPENED_FOR_ANOTHER)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open GMS Admin" })).toHaveProperty(
+      "href",
+      "https://admin.example.test/"
+    );
+    expect(
+      screen.getByRole("link", { name: "Choose an account" })
+    ).toBeTruthy();
+    // It would end the sessions of the person who is signed in now.
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("still says what ended when it can't check this browser", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue(new FakeAuthApiError(503));
+    await show({ all: "1", app: "gaa-admin" });
+    expect(
+      screen.getByRole("heading", { name: "You're signed out" })
+    ).toBeTruthy();
+    expect(screen.getByText(ENDED_BUT_MAY_BE_SIGNED_IN)).toBeTruthy();
+  });
+});
+
+describe("the account that a sign-out button is for", () => {
+  it.each([
+    ["Sign out of all apps", { app: "gaa-admin" }],
+    ["Sign out of Barrels on this phone", { app: "salesbus", device: "1" }],
+  ])("%s names the signed-in account", async (button, params) => {
+    readSessionCookie.mockResolvedValue("account-session");
+    fetchAppLabel.mockResolvedValue("Salesbus");
+    await show(params as Record<string, string>);
+    expect(formAccount(button)).toBe("ann");
+    expect(screen.getByText(AS_ANN)).toBeTruthy();
   });
 });
 
@@ -217,7 +331,6 @@ describe("the this-phone landing (done=phone)", () => {
 describe("a phone app's Sign out (device=1, ADR-0086)", () => {
   it("offers to sign out of Barrels on this phone, in plain words", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    exchangeSessionForAccessToken.mockResolvedValue({});
     fetchAppLabel.mockResolvedValue("Salesbus");
     await show({ app: "salesbus", device: "1" });
     expect(
@@ -239,7 +352,6 @@ describe("a phone app's Sign out (device=1, ADR-0086)", () => {
 
   it("never looks up an app key that is not registry-shaped", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    exchangeSessionForAccessToken.mockResolvedValue({});
     await show({ app: "../x", device: "1" });
     expect(fetchAppLabel).not.toHaveBeenCalled();
   });

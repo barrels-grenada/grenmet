@@ -1,3 +1,5 @@
+import { AccountChanged } from "@/components/account-changed/account-changed";
+import { PerAccount } from "@/components/account-changed/per-account";
 import { GmsAdminShell } from "@/components/layout/gms-admin-shell";
 import { admitStaff } from "@/lib/admit-staff";
 
@@ -8,16 +10,19 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return admitStaff(
-    ({ avatar, menuRights, user }) => (
+    ({ avatar, menuRights, switchedOn, user }) => (
       <GmsAdminShell
         menuRights={menuRights}
+        switchedOn={switchedOn}
         user={{
           avatar,
           email: user.email,
+          id: user.id,
           name: user.full_name ?? user.email,
         }}
       >
-        {children}
+        <PerAccount>{children}</PerAccount>
+        <AccountChanged />
       </GmsAdminShell>
     ),
     { withMenuRights: true }

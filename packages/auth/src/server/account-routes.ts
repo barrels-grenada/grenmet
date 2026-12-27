@@ -8,7 +8,12 @@ import {
   readSessionCookie,
 } from "./auth-api-fetch";
 import { isSameOrigin } from "./auth-redirect";
-import { exchangeSessionForAccessToken, logoutSession } from "./session";
+import {
+  exchangeSessionForAccessToken,
+  logoutAllSessions,
+  logoutSession,
+  sessionAccountId,
+} from "./session";
 
 /** Set by completeAppSignIn({ notice: true }); read once by the status route. */
 export function noticeCookieName(config: AuthConfig): string {
@@ -82,6 +87,79 @@ export async function signOutResponse(
     }
   }
   const response = NextResponse.json({ ok: true });
+  clearSessionCookieOnResponse(config, response);
+  return response;
+}
+
+/** The posted `account`, or null for a body that is not a form. */
+async function postedAccount(request: Request): Promise<string | null> {
+  try {
+    const account = (await request.formData()).get("account");
+    return typeof account === "string" ? account : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a "Sign out of all apps" press ended, by the account its page was drawn
+ * for: `everywhere` only when the API confirmed it; `kept` (nothing) when another
+ * account is signed in now; `here` when no session was left, in an outage, or when
+ * the form names no account (a page from before an update), so a sign-out is never
+ * refused and nobody who asked for one stays signed in.
+ */
+async function endAllSessions(
+  config: AuthConfig,
+  account: string | null
+): Promise<"everywhere" | "here" | "kept"> {
+  const sessionToken = await readSessionCookie(config);
+  if (!sessionToken) return "here";
+  try {
+    const signedIn = account && (await sessionAccountId(config, sessionToken));
+    if (signedIn) {
+      if (signedIn !== account) return "kept";
+      await logoutAllSessions(config, sessionToken);
+      return "everywhere";
+    }
+  } catch {
+    // Not known whose session it is, or not everything ended: see below.
+  }
+  // This app's session only: never reach another person's other devices.
+  await logoutSession(config, sessionToken).catch(() => undefined);
+  return "here";
+}
+
+/**
+ * `POST /auth/logout-all` (ADR-0017): ends every session of the account in the
+ * form's hidden `account` field, clears this app's cookie and lands on auth's
+ * signed-out page. When another account is signed in now, nothing ends, and that
+ * page says so (`kept=1`).
+ */
+export async function signOutOfAllAppsResponse(
+  config: AuthConfig,
+  request: Request,
+  input: {
+    /** Auth's signed-out page; `all` only when every session ended. */
+    signedOutUrl: (options: { all: boolean }) => string | URL;
+  }
+): Promise<NextResponse> {
+  // Same-site hosts share the cookie: only this host's own pages may do this.
+  if (!isSameOrigin(request.headers)) {
+    return new NextResponse("This request did not come from this app.", {
+      headers: { "Cache-Control": "private, no-store" },
+      status: 403,
+    });
+  }
+  const ended = await endAllSessions(config, await postedAccount(request));
+  if (ended === "kept") {
+    const notice = new URL(input.signedOutUrl({ all: false }));
+    notice.searchParams.set("kept", "1");
+    return NextResponse.redirect(notice, 303);
+  }
+  const response = NextResponse.redirect(
+    input.signedOutUrl({ all: ended === "everywhere" }),
+    303
+  );
   clearSessionCookieOnResponse(config, response);
   return response;
 }

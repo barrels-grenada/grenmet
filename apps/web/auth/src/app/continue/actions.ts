@@ -9,12 +9,17 @@ import {
   startHandoff,
   withoutPrompt,
 } from "@/lib/handoff";
+import { returnForAccount } from "@/lib/return-for-account";
 import {
   clearSessionCookie,
   logoutSession,
   readSessionCookie,
 } from "@/lib/session";
-import { signedInPerson } from "@/lib/signed-in-person";
+import {
+  formIsForThisPerson,
+  signedInPerson,
+  whoIsSigningInPath,
+} from "@/lib/signed-in-person";
 
 /** "Join <app>": grant the app's default role, then continue into it. */
 export async function joinApp(formData: FormData): Promise<void> {
@@ -33,6 +38,10 @@ export async function joinApp(formData: FormData): Promise<void> {
       `/?app=${request.app}&returnTo=${encodeURIComponent(continuePath(request))}`
     );
   }
+  // The request to join counts only for the account the screen was drawn for.
+  if (!(await formIsForThisPerson(formData.get("account")))) {
+    redirect(whoIsSigningInPath(continuePath(request)));
+  }
   const result = await startHandoff(request, sessionToken, true);
   // Not agreed to the current Terms (#3661): /continue shows the Agree screen first.
   redirect(result.kind === "redirect" ? result.url : continuePath(request));
@@ -40,7 +49,7 @@ export async function joinApp(formData: FormData): Promise<void> {
 
 /**
  * "Continue as <name>" (#3755): the person confirmed this account for a phone app.
- * Comes back to /continue marked as confirmed; the hand-off itself still runs
+ * Comes back to /continue with that account's id; the hand-off itself still runs
  * there with every check (terms, staff scope, approval). The answer
  * counts for the account it named; for any other, /continue asks again.
  */
@@ -58,7 +67,7 @@ export async function continueAsAccount(formData: FormData): Promise<void> {
   const person = await signedInPerson().catch(() => null);
   const confirmed = person !== null && person.id === formData.get("account");
   const back = continuePath(withoutPrompt(request));
-  redirect((confirmed ? `${back}&continue=1` : back) as Route);
+  redirect(confirmed ? (returnForAccount(back, person.id) ?? back) : back);
 }
 
 /**
@@ -86,6 +95,6 @@ export async function signInAgain(formData: FormData): Promise<void> {
   }
   await clearSessionCookie();
   redirect(
-    `/?${new URLSearchParams({ app: request.app, returnTo: `${continuePath(withoutPrompt(request))}&continue=1` })}` as Route
+    `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(withoutPrompt(request)) })}` as Route
   );
 }

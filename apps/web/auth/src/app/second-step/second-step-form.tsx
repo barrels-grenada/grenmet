@@ -9,6 +9,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/form-styles";
+import { signInPath } from "@/lib/sign-in-links";
 import {
   secondStepOptionsAction,
   secondStepRecoveryAction,
@@ -20,14 +21,28 @@ type Options = Parameters<typeof startAuthentication>[0]["optionsJSON"];
 type Failure = keyof typeof SECOND_STEP_TEXT;
 
 /** A passkey, or a recovery code; on success the browser goes back to `returnTo`. */
-export function SecondStepForm({ returnTo }: { readonly returnTo: string }) {
+export function SecondStepForm({
+  account,
+  returnTo,
+}: {
+  /** The id of the account that is confirming; the actions refuse any other. */
+  readonly account: string;
+  readonly returnTo: string;
+}) {
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
 
-  function finish(done: { ok: true } | { ok: false; reason: Failure }) {
+  function finish(
+    done: { ok: true } | { ok: false; reason: Failure | "other-account" }
+  ) {
     if (done.ok) {
       window.location.assign(returnTo);
+      return;
+    }
+    if (done.reason === "other-account") {
+      // Ask who it is; `returnTo` comes back here when this step is still needed.
+      window.location.assign(signInPath("/", { ask: true, returnTo }));
       return;
     }
     setProblem(done.reason);
@@ -38,12 +53,12 @@ export function SecondStepForm({ returnTo }: { readonly returnTo: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      const started = await secondStepOptionsAction();
+      const started = await secondStepOptionsAction(account);
       if (!started.ok) return finish(started);
       const credential = await startAuthentication({
         optionsJSON: started.options as unknown as Options,
       });
-      finish(await secondStepVerifyAction({ ...credential }));
+      finish(await secondStepVerifyAction({ ...credential }, account));
     } catch {
       // Cancelling the browser's passkey prompt ends here.
       finish({ ok: false, reason: "failed" });
@@ -55,7 +70,7 @@ export function SecondStepForm({ returnTo }: { readonly returnTo: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      finish(await secondStepRecoveryAction(code));
+      finish(await secondStepRecoveryAction(code, account));
     } catch {
       finish({ ok: false, reason: "failed" });
     }

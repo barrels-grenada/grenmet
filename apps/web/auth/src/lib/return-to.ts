@@ -125,6 +125,13 @@ export function readQueryParam(
   return first ? first.trim() : null;
 }
 
+// An address of this app in its plain form: the path, without a slash at the end.
+// Repeated slashes become one, so the path can never read as another host.
+function ownPath({ hash, pathname, search }: URL): Route {
+  const path = pathname.split("/").filter(Boolean).join("/");
+  return `/${path}${search}${hash}` as Route;
+}
+
 // The result is validated here (same-origin path or an allowed origin), which is
 // why it can be typed as a Route for redirect() and links.
 export function getSafeReturnTo(
@@ -143,7 +150,9 @@ export function getSafeReturnTo(
   if (value.startsWith("/")) {
     try {
       const base = "https://return.invalid";
-      return new URL(value, base).origin === base ? (value as Route) : null;
+      const url = new URL(value, base);
+      if (url.origin !== base) return null;
+      return url.pathname.endsWith("/") ? ownPath(url) : (value as Route);
     } catch {
       return null;
     }
@@ -151,9 +160,10 @@ export function getSafeReturnTo(
 
   try {
     const parsedUrl = new URL(value);
-    return isAllowedReturnUrl(parsedUrl)
-      ? (parsedUrl.toString() as Route)
-      : null;
+    if (!isAllowedReturnUrl(parsedUrl)) return null;
+    return parsedUrl.origin === originOf(env.AUTH_APP_URL)
+      ? ownPath(parsedUrl)
+      : (parsedUrl.toString() as Route);
   } catch {
     return null;
   }

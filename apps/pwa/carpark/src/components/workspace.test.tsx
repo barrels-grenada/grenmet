@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductApp } from "@/components/product-app";
 import { BUSINESS_STORAGE_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
 import type { Routes } from "@/test/product-fetch";
-import { json, loginBody, routeFetch } from "@/test/product-fetch";
+import { countCalls, json, loginBody, routeFetch } from "@/test/product-fetch";
 
 vi.mock("@/env", () => ({
   env: {
@@ -33,6 +33,7 @@ const PARKS = "/api/v1/carpark/org/car-parks";
 const LIST = `GET ${PARKS}`;
 const CREATE = `POST ${PARKS}`;
 const CHANGE = `PUT ${PARKS}/${PARK_ID}`;
+const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const RECORD = `POST ${PARKS}/${PARK_ID}/fullness`;
 const RE_TOO_OLD = /Last recorded: full, 3 hours ago/u;
 const RE_ASK_MANAGER = /Ask the person who manages parking/u;
@@ -40,6 +41,7 @@ const RE_DIGITS = /number of spaces in digits/u;
 const RE_SPACES = /Number of spaces/u;
 const RE_OUT_OF_DATE = /may be out of date/u;
 const HOUR_S = 3600;
+const MINUTE_MS = 60_000;
 
 function park(overrides: Partial<CarparkStaffView> = {}): CarparkStaffView {
   return {
@@ -70,8 +72,7 @@ function list(car_parks: CarparkStaffView[], manager = false) {
 function open(routes: Routes) {
   const spy = routeFetch({
     "GET /api/v1/carpark/me/organisations": () => json(200, [BUSINESS]),
-    "POST /api/v1/auth/sessions/refresh": () =>
-      json(200, loginBody({ sessionToken: "s-2" })),
+    [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
     ...routes,
   });
   render(<ProductApp />);
@@ -344,6 +345,81 @@ describe("when a tap or a signal is lost", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     );
   });
+
+  it("drops a tap that waited while the phone slept, and reads the list again", async () => {
+    let clock = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    let renewals = 0;
+    let wake: (() => void) | undefined;
+    let held = park();
+    const spy = open({
+      [LIST]: () => json(200, list([held])),
+      [RECORD]: () => json(201, park({ level: "spaces" })),
+      [REFRESH]: async () => {
+        renewals += 1;
+        if (renewals > 1) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+        }
+        return json(200, loginBody({ sessionToken: `s-${renewals + 1}` }));
+      },
+    });
+    const button = await level("Spaces");
+    clock += 20 * MINUTE_MS; // The access token has ended, so the tap renews first.
+    fireEvent.click(button);
+    await waitFor(() => expect(wake).toBeDefined());
+    clock += 10 * MINUTE_MS;
+    held = park({ level: "closed", recorded_at: "2027-01-20T18:09:00Z" });
+    wake?.();
+    await waitFor(async () =>
+      expect(await level("Closed")).toHaveAttribute("aria-pressed", "true")
+    );
+    expect(countCalls(spy, RECORD)).toBe(0);
+    expect(countCalls(spy, LIST)).toBe(2);
+  });
+
+  it.each([
+    { late: 0, sent: 2, words: "in time" },
+    { late: 10, sent: 1, words: "too late" },
+  ])(
+    "tries a tap again after a renewal only when it is $words",
+    async ({ late, sent }) => {
+      let clock = Date.now();
+      vi.spyOn(Date, "now").mockImplementation(() => clock);
+      let tries = 0;
+      const spy = open({
+        [LIST]: () => json(200, list([park()])),
+        [RECORD]: () => {
+          tries += 1;
+          clock += late * MINUTE_MS;
+          return tries === 1
+            ? json(401, { detail: "Ended" })
+            : json(201, park({ level: "full" }));
+        },
+        [REFRESH]: () =>
+          json(
+            200,
+            loginBody({
+              accessToken: `access-${tries}`,
+              sessionToken: `s-${tries + 2}`,
+            })
+          ),
+      });
+      fireEvent.click(await level("Full"));
+      if (late) {
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+          "This may not be saved. No connection."
+        );
+        await waitFor(() => expect(countCalls(spy, LIST)).toBe(2));
+      } else {
+        expect(
+          await screen.findByText("Recorded just now.")
+        ).toBeInTheDocument();
+      }
+      expect(countCalls(spy, RECORD)).toBe(sent);
+    }
+  );
 
   it("ends the refusal once the car park is in use again", async () => {
     let held = park({ revision: 1 });

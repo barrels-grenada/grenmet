@@ -4,6 +4,7 @@
 import type {
   CarparkFullness,
   CarparkInput,
+  CarparkMyOrganisation,
   CarparkStaffList,
   CarparkStaffView,
 } from "@barrelsgd/api-client";
@@ -28,11 +29,7 @@ export const APP_KEY = "carpark";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-export interface BusinessChoice {
-  readonly id: string;
-  readonly name: string;
-  readonly role: "owner" | "admin" | "member";
-}
+export type BusinessChoice = Readonly<CarparkMyOrganisation>;
 
 function signal(): AbortSignal {
   return AbortSignal.timeout(REQUEST_TIMEOUT_MS);
@@ -145,14 +142,20 @@ export function recordFullness(
   carPark: Pick<CarparkStaffView, "id" | "revision">,
   level: CarparkFullness
 ): Promise<Outcome<CarparkStaffView>> {
-  return ask(session, "carpark-record", carparkStaffViewSchema, () =>
-    carparkRecordFullness({
+  const tappedAt = Date.now();
+  return ask(session, "carpark-record", carparkStaffViewSchema, () => {
+    // Before every try: the phone may have slept while the session was renewed, and
+    // timers stand still then. Sent late, an old tap would count as new.
+    if (Date.now() - tappedAt > REQUEST_TIMEOUT_MS) {
+      throw new DOMException("The tap is too old to send.", "TimeoutError");
+    }
+    return carparkRecordFullness({
       body: { level, revision: carPark.revision },
       headers: acting(businessId),
       path: { car_park_id: carPark.id },
       signal: signal(),
-    })
-  );
+    });
+  });
 }
 
 /** What the form holds. Every field is sent, so nothing is switched by leaving it out. */

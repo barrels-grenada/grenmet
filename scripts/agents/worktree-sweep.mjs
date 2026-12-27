@@ -68,8 +68,9 @@ const PRIVATE_IN_CACHE =
   /^(private|\.env.*|id_[a-z0-9_]+(\.pub)?|\.netrc|\.npmrc)$|\.(pem|key|p8|p12|pfx|jks|keystore)$/iu;
 // The type checker names its cache after Python modules such as `secrets` and
 // `google.auth.credentials`: folders, and files that end like this. Nothing else
-// with a secret-like name is a cache file.
+// with a secret-like name, or below such a folder, is a cache file.
 const MYPY_CACHE = ".mypy_cache";
+const MODULE = /^\w+$/u;
 const MYPY_FILE = /^\w+\.(meta|data)\.(json|ff)$/u;
 // What our builds write for one source file, and the extensions it may have.
 const COMPILED = /(\.d\.ts|\.js)(\.map)?$/u;
@@ -181,11 +182,20 @@ function cacheOf(parts) {
     : { name: parts[at], rest: parts.slice(at + 1) };
 }
 
-/** True when a name inside a tool cache or hook folder may hold a secret. */
-function blocksInCache(name, isFolder, cache) {
-  if (PRIVATE_IN_CACHE.test(name)) return true;
-  if (!SECRET_NAME.test(name)) return false;
-  return !(cache === MYPY_CACHE && (isFolder || MYPY_FILE.test(name)));
+/**
+ * True when a path inside a tool cache or hook folder may hold a secret: any
+ * folder or file on it has a secret-like name. Only the type checker names
+ * things after modules, so in its cache such a path passes when its folders can
+ * be modules and its file is one the type checker writes.
+ */
+function blocksInCache(rest, isFolder, cache) {
+  if (rest.some((name) => PRIVATE_IN_CACHE.test(name))) return true;
+  if (!rest.some((name) => SECRET_NAME.test(name))) return false;
+  if (cache !== MYPY_CACHE) return true;
+  const folders = isFolder ? rest : rest.slice(0, -1);
+  if (folders.some((name) => SECRET_NAME.test(name) && !MODULE.test(name)))
+    return true;
+  return !(isFolder || MYPY_FILE.test(rest.at(-1)));
 }
 
 /**
@@ -197,7 +207,6 @@ export function scanCache(
   rel,
   { list = readdirSync, cap = WALK_CAP } = {}
 ) {
-  const cache = cacheOf(rel.split("/")).name;
   const found = [];
   const stack = [rel];
   let seen = 0;
@@ -214,19 +223,26 @@ export function scanCache(
     if (seen > cap) return [...found, `${current} (too many files)`];
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
-      if (blocksInCache(entry.name, entry.isDirectory(), cache))
-        found.push(path);
+      const { name: cache, rest } = cacheOf(path.split("/"));
+      if (blocksInCache(rest, entry.isDirectory(), cache)) found.push(path);
       else if (entry.isDirectory()) stack.push(path);
     }
   }
   return found;
 }
 
-/** Files inside an ignored __pycache__ that are not compiled Python. */
+/**
+ * Files inside an ignored __pycache__ that are not compiled Python. One with a
+ * secret-like name passes only while its source is still beside the folder.
+ */
 function scanPycache(root, rel, list = readdirSync) {
+  const compiled = ({ name }) =>
+    COMPILED_PYTHON.test(name) &&
+    (!SECRET_NAME.test(name) ||
+      existsSync(join(root, rel, "..", `${name.split(".")[0]}.py`)));
   try {
     return list(join(root, rel), { withFileTypes: true })
-      .filter((e) => !(e.isFile() && COMPILED_PYTHON.test(e.name)))
+      .filter((e) => !(e.isFile() && compiled(e)))
       .map((e) => `${rel}/${e.name}`);
   } catch {
     return [`${rel} (unreadable)`];
@@ -261,10 +277,10 @@ export function scanGenerated(
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
       const verdict = entryVerdict(entry, structuredOk);
-      const compiled =
-        structuredOk && entry.isFile() && compiledFromSource(root, path);
-      if (verdict === "block" && !compiled) found.push(path);
-      else if (verdict === "descend") stack.push(path);
+      if (verdict === "descend") stack.push(path);
+      if (verdict !== "block") continue;
+      if (!(structuredOk && entry.isFile() && compiledFromSource(root, path)))
+        found.push(path);
     }
   }
   return found;
@@ -275,6 +291,24 @@ function entryVerdict(entry, structuredOk) {
   if (entry.name === "private" || SECRET_NAME.test(entry.name)) return "block";
   if (entry.isDirectory()) return HEAVY.has(entry.name) ? "pass" : "descend";
   return nameBlocks(entry.name, structuredOk) ? "block" : "pass";
+}
+
+/** The same for an ignored entry in a dist, coverage or build folder. */
+function outputBlocks(line, { path, parts, isFolder, dir, scan }) {
+  const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
+  // The walk blocks a folder with a secret-like name; so does its own line.
+  const folders = parts.slice(at + 1, isFolder ? undefined : -1);
+  if (folders.some((part) => SECRET_NAME.test(part))) return [line];
+  const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));
+  if (!isFolder)
+    return nameBlocks(parts.at(-1) ?? "", structuredOk) &&
+      !(structuredOk && compiledFromSource(dir, path))
+      ? [line]
+      : [];
+  if (!dir) return [];
+  return scan(dir, parts.join("/"), { structuredOk }).map(
+    (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
+  );
 }
 
 /** The status lines of one `git status` entry that block removal (maybe none). */
@@ -298,26 +332,14 @@ function lineBlocks(line, dir, scan) {
   if (cache) {
     const blocked =
       parts.some((part) => PRIVATE_IN_CACHE.test(part)) ||
-      rest.some((part, index) =>
-        blocksInCache(part, isFolder || index < rest.length - 1, cache)
-      );
+      blocksInCache(rest, isFolder, cache);
     return blocked ? [line] : scanned(scanCache);
   }
   if (!isFolder && GENERATED_FILES.has(parts.at(-1))) return [];
   if (isFolder && parts.at(-1) === PYCACHE) return scanned(scanPycache);
   if (!parts.some((part) => GENERATED.has(part))) return [line];
   if (parts.some((part) => HEAVY.has(part))) return [];
-  const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
-  const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));
-  if (!isFolder)
-    return nameBlocks(parts.at(-1) ?? "", structuredOk) &&
-      !(structuredOk && compiledFromSource(dir, path))
-      ? [line]
-      : [];
-  if (!dir) return [];
-  return scan(dir, parts.join("/"), { structuredOk }).map(
-    (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
-  );
+  return outputBlocks(line, { path, parts, isFolder, dir, scan });
 }
 
 /**

@@ -81,14 +81,27 @@ function isOwnOutput(path, file) {
   return OUTPUT.test(file) && lstatSync(full).isFile();
 }
 
+/** False when another audit has just removed the run. Outside `root` it throws. */
+function isStillThere(path, root) {
+  let real;
+  try {
+    real = realpathSync(path);
+  } catch {
+    return false;
+  }
+  if (!real.startsWith(root + sep))
+    throw new Error("Evidence path escaped its private directory");
+  return true;
+}
+
 export function pruneEvidence(directory, now = Date.now(), remove = rmSync) {
   const root = realpathSync(directory);
   const runs = [];
   for (const name of readdirSync(root)) {
     if (!RUN_NAME.test(name)) continue;
     const path = join(root, name);
-    if (!isRealFolder(path)) continue;
     try {
+      if (!isRealFolder(path)) continue;
       const marker = JSON.parse(readFileSync(join(path, MARKER), "utf8"));
       if (
         marker.owner !== "grenmet-advisory-audit" ||
@@ -100,15 +113,15 @@ export function pruneEvidence(directory, now = Date.now(), remove = rmSync) {
       if (!files.every((file) => isOwnOutput(path, file))) continue;
       runs.push({ path, files, time: Date.parse(marker.createdAt) });
     } catch {
-      /* Preserve unrecognized or incomplete directories. */
+      /* Preserve unrecognized or incomplete directories, and skip one that
+         another audit has just removed. */
     }
   }
   runs.sort((left, right) => right.time - left.time);
   const removed = [];
   for (const [index, run] of runs.entries()) {
     if (index < 100 && now - run.time <= 14 * 86_400_000) continue;
-    if (!realpathSync(run.path).startsWith(root + sep))
-      throw new Error("Evidence path escaped its private directory");
+    if (!isStillThere(run.path, root)) continue;
     if (removeRun(run, remove)) removed.push(run.path);
   }
   return removed.length;

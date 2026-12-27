@@ -245,6 +245,35 @@ test("retention never removes a file that appeared during the removal", () => {
   }
 });
 
+test("a run that another audit removes meanwhile is skipped", () => {
+  const root = mkdtempSync(join(tmpdir(), "audit-race-"));
+  const names = [1, 2, 3].map(
+    (n) => `2020-01-01T00-00-0${n}.000Z-12345678-1234-1234-1234-123456789012`
+  );
+  try {
+    for (const [index, name] of names.entries()) {
+      mkdirSync(join(root, name, "home"), { recursive: true });
+      writeFileSync(
+        join(root, name, "owned-run.json"),
+        JSON.stringify({
+          owner: "grenmet-advisory-audit",
+          version: 1,
+          createdAt: `2020-01-0${index + 1}T00:00:00Z`,
+        })
+      );
+    }
+    // The newest goes first; meanwhile the next one disappears.
+    const remove = (path, options) => {
+      rmSync(join(root, names[1]), { recursive: true, force: true });
+      rmSync(path, options);
+    };
+    assert.equal(pruneEvidence(root, Date.now(), remove), 2);
+    assert.deepEqual(readdirSync(root), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a folder that cannot be removed fails neither the run nor the retention", (t) => {
   if (process.getuid?.() === 0) return t.skip("root ignores folder modes");
   const root = mkdtempSync(join(tmpdir(), "audit-stuck-"));

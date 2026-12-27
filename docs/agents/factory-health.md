@@ -68,9 +68,11 @@ files `tsconfig.tsbuildinfo`, `next-env.d.ts` and `kubb-lock.json` pass when git
 ignores them, but every secret-like name above still blocks inside a cache or hook
 folder, `credentials.json` included, and so does one past the same cap. The only exception is what the type checker
 writes: in `.mypy_cache` a folder, or a file ending in `.meta.json`, `.data.json`,
-`.meta.ff` or `.data.ff`, may be named after a module such as `secrets`. A
+`.meta.ff` or `.data.ff`, may be named after a module such as `secrets`, and below
+such a folder only those files pass. In every folder that is walked the name of
+each folder on the way counts too, so `dist/secrets/app.js` blocks. A
 `__pycache__` folder passes only when it holds nothing but
-compiled Python.
+compiled Python, and a secret-like name there needs its `.py` source beside the folder.
 
 ## Quarantine, retention and restore
 

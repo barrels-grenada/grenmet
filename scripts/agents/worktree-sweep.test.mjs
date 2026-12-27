@@ -590,6 +590,61 @@ test("a secret-like file in a cache or hook folder blocks, a type checker's own 
   }
 });
 
+test("nothing with a secret-like name on its path passes, in any folder that is cleared", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-rule-"));
+  const caches = [
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".hypothesis",
+    ".content-collections",
+    ".husky/_",
+  ];
+  const outputs = ["pkg/dist", "pkg/build", "pkg/coverage"];
+  const blocked = (path) => {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), "{}");
+    const top = [...caches, ...outputs].find((c) => path.startsWith(`${c}/`));
+    // As one collapsed folder, as a collapsed parent folder and on its own.
+    const parent = path.slice(0, path.lastIndexOf("/"));
+    for (const line of [`!! ${top}/`, `!! ${parent}/`, `!! ${path}`])
+      assert.equal(blockingFiles(line, dir).length, 1, line);
+    rmSync(join(dir, top), { recursive: true });
+  };
+  try {
+    mkdirSync(join(dir, "pkg"));
+    writeFileSync(
+      join(dir, "pkg/package.json"),
+      JSON.stringify({ main: "./dist/a.js", module: "./build/a.js" })
+    );
+    for (const folder of [...caches, ...outputs])
+      for (const path of [
+        "x/credentials.json",
+        "x/private-keys/production.json",
+        "x/secrets/production.json",
+        "x/secrets/deep/production.json",
+      ])
+        blocked(`${folder}/${path}`);
+    // A folder that cannot be a module is not the type checker's.
+    blocked(".mypy_cache/3.14/private-keys/production.meta.json");
+    // Below a module named `secrets` only the type checker's own files pass.
+    const own = ".mypy_cache/3.14/secrets/deep/__init__.meta.json";
+    mkdirSync(join(dir, own, ".."), { recursive: true });
+    writeFileSync(join(dir, own), "{}");
+    for (const line of ["!! .mypy_cache/", "!! .mypy_cache/3.14/secrets/"])
+      assert.deepEqual(blockingFiles(line, dir), [], line);
+    assert.deepEqual(blockingFiles(`!! ${own}`, dir), []);
+    // Compiled Python needs its source when its name is secret-like.
+    mkdirSync(join(dir, "src/__pycache__"), { recursive: true });
+    writeFileSync(join(dir, "src/__pycache__/tokens.cpython-314.pyc"), "");
+    assert.equal(blockingFiles("!! src/__pycache__/", dir).length, 1);
+    writeFileSync(join(dir, "src/tokens.py"), "");
+    assert.deepEqual(blockingFiles("!! src/__pycache__/", dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("husky, Python and tool caches pass when ignored, other content in them blocks", () => {
   const dir = mkdtempSync(join(tmpdir(), "sweep-caches-"));
   try {

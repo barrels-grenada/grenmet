@@ -135,10 +135,18 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   /** Asks, reads the page again when it must, and says how long to wait. */
   const check = useEffectEvent(async (): Promise<number> => {
     const seen = times.current;
-    if (seen.failed) sayIfSilent();
     const readEvery = showingWarnings > 0 ? READ_OFTEN_MS : READ_EVERY_MS;
     const due = siteTime() >= seen.read + readEvery;
+    if (seen.failed) sayIfSilent();
+    // A check that hangs must not hold the notice back.
+    const speak = seen.failed
+      ? window.setTimeout(
+          sayIfSilent,
+          Math.max(0, seen.answer + SILENT_AFTER_MS - siteTime())
+        )
+      : undefined;
     const version = await presentVersion();
+    window.clearTimeout(speak);
     const now = siteTime();
     if (version === null) {
       // Never refresh now: Next.js would swap the page for the browser's error page.

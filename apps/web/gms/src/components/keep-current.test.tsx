@@ -207,6 +207,31 @@ describe("KeepCurrent", () => {
     expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
   });
 
+  it.each([0, 0.5, 1])(
+    "says so in half a minute when checks fail at once and then hang (random %s)",
+    async (random) => {
+      vi.spyOn(Math, "random").mockReturnValue(random);
+      let asked = 0;
+      vi.stubGlobal("fetch", (_url: string, { signal }: RequestInit) => {
+        asked += 1;
+        return new Promise((_, reject) => {
+          if (asked === 1) reject(new TypeError("down"));
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        });
+      });
+      vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+        const stop = new AbortController();
+        setTimeout(() => stop.abort(new Error("timeout")), ms);
+        return stop.signal;
+      });
+      render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+      await pass(SILENT_AFTER_MS - 1);
+      expect(screen.queryByRole("status")).toBeNull();
+      await pass(1);
+      expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
+    }
+  );
+
   it("says when a warning on a page without updates is over", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
     render(

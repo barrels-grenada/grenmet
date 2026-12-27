@@ -29,6 +29,8 @@ DOMAIN = Domain(
         ),
     ),
     permissions=(
+        # Sign-in to apps/pwa/carpark; held through carpark-member.
+        PermissionDef("app.carpark.access", "Sign in to the Barrels Parking app"),
         _key("carpark.car_parks.read", "see the car parks and how full they are"),
         _key("carpark.car_parks.create", "add a car park"),
         _key("carpark.car_parks.update", "change a car park or show it to the public"),

@@ -40,6 +40,7 @@ barrelsgd/
 │   └── pwa/                    # Installable phone apps on packages/pwa-kit
 │       ├── bus/                # Staff bus, for drivers and riders
 │       ├── janitor/            # Janitor
+│       ├── carpark/            # Barrels Parking
 │       ├── printix/            # Ticket scanner (becoming the Barrels Events Scanner)
 │       ├── salesbus/           # Salesbus point of sale
 │       └── shopkeeper/         # Shop Keeper

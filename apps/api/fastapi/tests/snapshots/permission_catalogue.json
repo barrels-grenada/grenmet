@@ -48,6 +48,14 @@
       "audit_reads": false,
       "description": "Sign in to the Bus app"
     },
+    "app.carpark.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Barrels Parking app"
+    },
     "app.bookings.access": {
       "binding": "global",
       "entitlement": "app",
@@ -4729,6 +4737,12 @@
         "cap.alert.read",
         "cap.dissemination.record",
         "cap.postevent.record"
+      ]
+    },
+    "carpark-member": {
+      "description": "Barrels Parking: sign in to the app; organisation roles are separate",
+      "keys": [
+        "app.carpark.access"
       ]
     },
     "console-admin": {

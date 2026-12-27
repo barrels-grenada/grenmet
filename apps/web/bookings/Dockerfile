@@ -34,6 +34,7 @@ COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
 COPY apps/pwa/salesbus/package.json apps/pwa/salesbus/
 COPY apps/pwa/janitor/package.json apps/pwa/janitor/
 COPY apps/pwa/bus/package.json apps/pwa/bus/
+COPY apps/pwa/carpark/package.json apps/pwa/carpark/
 COPY apps/web/docs/package.json apps/web/docs/
 COPY apps/web/elections/package.json apps/web/elections/
 COPY apps/web/events/package.json apps/web/events/

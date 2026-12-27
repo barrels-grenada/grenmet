@@ -213,6 +213,69 @@ describe("when a tap or a signal is lost", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("keeps a later change when the answer to an earlier tap comes after it", async () => {
+    let saved = park();
+    let answerTap: (() => void) | undefined;
+    let asked = 0;
+    open({
+      [LIST]: () => {
+        asked += 1;
+        return json(200, list([saved], true));
+      },
+      [RECORD]: () => {
+        const answer = json(
+          201,
+          park({ level: "full", recorded_at: "2027-01-20T18:06:00Z" })
+        );
+        return new Promise<Response>((resolve) => {
+          answerTap = () => resolve(answer);
+        });
+      },
+      [CHANGE]: () => {
+        saved = park({
+          level: null,
+          name: "Staff car park",
+          recorded_at: null,
+          revision: 4,
+        });
+        return json(200, saved);
+      },
+    });
+    fireEvent.click(await level("Full"));
+    await waitFor(() => expect(answerTap).toBeDefined());
+    fireEvent.click(await level("Change Public car park"));
+    fireEvent.click(await level("Save"));
+    await screen.findByText("Staff car park");
+    await waitFor(() => expect(asked).toBe(2));
+    answerTap?.();
+    // The late answer is not shown, and the list is asked for once more.
+    await waitFor(() => expect(asked).toBe(3));
+    expect(screen.queryByText("Public car park")).not.toBeInTheDocument();
+    // By its text: the page stays hidden from roles while the form slides away.
+    expect(screen.getByText("Full")).toHaveAttribute("aria-pressed", "false");
+    expect(
+      await screen.findByText("Nothing recorded yet.")
+    ).toBeInTheDocument();
+  });
+
+  it("takes the list away when the server refuses it for certain", async () => {
+    let asked = 0;
+    open({
+      [LIST]: () => {
+        asked += 1;
+        return asked === 1 ? json(200, list([park()])) : json(403, {});
+      },
+    });
+    await level("Spaces");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your role does not allow this."
+    );
+    expect(
+      screen.queryByRole("heading", { name: "Public car park" })
+    ).not.toBeInTheDocument();
+  });
+
   it("asks again once the last tap is done when an earlier one failed", async () => {
     const other = "0d9f5a3e-7c21-4b68-9e14-6a2b8c4d1f30";
     const parks = [park(), park({ id: other, name: "Staff car park" })];

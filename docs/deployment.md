@@ -837,8 +837,8 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
-| `barrels-park-staging` | `staging` | `apps/pwa/carpark/out` | `https://api.staging.barrels.gd` | https://park.staging.barrels.gd | Created 27 Dec 2026 behind Cloudflare Access; builds are off until the app is on `staging` |
-| `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Not created yet; made with the release that opens the app |
+| `barrels-park-staging` | `staging` | `apps/pwa/carpark/out` | `https://api.staging.barrels.gd` | https://park.staging.barrels.gd | Created 27 Dec 2026 behind Cloudflare Access; builds stay off until the app is on `staging` and the API allows its address (`BACKEND_CORS_ORIGINS` in `infra/docker/staging.env`) |
+| `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Not created yet; made with the release that opens the app, with its address in `BACKEND_CORS_ORIGINS` of `production.env` |
 
 Bus and Games (`barrels-games`) have no entry in `packages/ui/src/lib/service-catalogue.json` yet,
 so no probe watches them and `scripts/pwa/hosts.test.mjs` does not cover Bus. Adding both is a follow-up.
@@ -882,11 +882,11 @@ How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
   Unset, the app opens as "not connected" and calls nothing.
-- **Sign-in address (Salesbus, Shop Keeper, Janitor and Bus, ADR-0086).** All four sign in at auth.barrels.gd and
+- **Sign-in address (Salesbus, Shop Keeper, Janitor, Bus and Parking, ADR-0086).** All five sign in at auth.barrels.gd and
   return to their own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
   `https://auth.staging.barrels.gd` in `barrels-salesbus-staging`,
   `barrels-shopkeeper-staging`, `barrels-janitor-staging`, `barrels-bus-staging` and `barrels-park-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
-  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL`, `JANITOR_APP_URL` and `BUS_APP_URL` name the same
+  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL`, `JANITOR_APP_URL`, `BUS_APP_URL` and `CARPARK_APP_URL` name the same
   environment's app address (`https://shopkeeper.staging.barrels.gd` on staging): the
   API registers that address plus `/` as the only return address. Real-phone check on an
   iPhone and an Android home-screen install before production.

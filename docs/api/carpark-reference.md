@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-27
 
 An airport's car parks and how full each one is, recorded by staff. Domain rules:
 `apps/api/fastapi/src/carpark/AGENTS.md`. Every route starts with `/api/v1/carpark`.
@@ -21,6 +21,9 @@ Off until both are done, in this order:
 public answer is `level: null` and `recorded_at: null`; staff still see the last record,
 with `is_current: false`. `age_seconds` is the age by the server's clock when it answered:
 count from there, not from the phone's own clock.
+
+When the name, the place or `in_use` of a car park changes, `level` is null until somebody
+records again: an old level must not stand under a new name. The records stay.
 
 ## Routes
 

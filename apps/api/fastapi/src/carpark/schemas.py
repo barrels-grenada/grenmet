@@ -60,7 +60,10 @@ class CarparkStaffView(BaseModel):
     is_public: bool
     revision: int
     level: CarparkFullness | None = Field(
-        description="The last record, however old. Null when there is none."
+        description=(
+            "The last record, however old, since the name, the place or the use last "
+            "changed. Null when there is none."
+        )
     )
     recorded_at: UtcDateTime | None
     age_seconds: int | None = Field(

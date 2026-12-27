@@ -17,7 +17,7 @@ export type CarparkStaffView = {
   is_public: boolean;
   revision: number;
   /**
-   * @description The last record, however old. Null when there is none.
+   * @description The last record, however old, since the name, the place or the use last changed. Null when there is none.
    */
   level: CarparkFullness | null;
   recorded_at: string | null;

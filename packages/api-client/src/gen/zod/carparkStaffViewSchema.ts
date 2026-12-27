@@ -39,7 +39,7 @@ export const carparkStaffViewSchema = z.object({
    */
   revision: z.int(),
   /**
-   * The last record, however old. Null when there is none.
+   * The last record, however old, since the name, the place or the use last changed. Null when there is none.
    */
   level: z.union([carparkFullnessSchema, z.null().nullable()]),
   /**

@@ -13,6 +13,7 @@
 - "parking" is HR's word here (staff permits, `parking.permit.*`); this module is always `carpark`.
 - `fullness_record` is append only: a correction is a new record, with the server's time. The highest `id` is the last one; the row lock on the car park keeps that order true.
 - A record older than `service.CURRENT_FOR` (two hours) says nothing about now: the public answer is `level: null`, never the old level.
+- A change of name, place or use ends what was recorded before (`outdated_up_to_id`): those records stay, but no answer shows them.
 - Who recorded is cleared after 90 days (`jobs.py`, daily); the record stays, for analysis. A deleted account leaves its number, without a name, on its records until then.
 - The public route shows a car park only when it is in use and `is_public`, and never says who recorded. `is_public` has no default in the database: a create without it is false.
 - No organisation API key reaches it (`NO_API_KEY_PRODUCTS`). Allowing one is a decision, not a default.

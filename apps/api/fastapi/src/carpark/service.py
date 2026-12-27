@@ -33,6 +33,8 @@ CURRENT_FOR = timedelta(hours=2)
 MAX_CAR_PARKS = 50
 #: After this a record no longer says who made it. The record itself stays.
 RECORDER_KEPT_FOR = timedelta(days=90)
+#: A change of one of these makes it another car park to a visitor.
+IDENTITY = ("name", "place", "in_use")
 UNIQUE_VIOLATION = "23505"
 
 type Row = tuple[CarPark, FullnessRecord | None]
@@ -50,6 +52,7 @@ async def _rows(
         .where(
             FullnessRecord.organisation_id == CarPark.organisation_id,
             FullnessRecord.car_park_id == CarPark.id,
+            FullnessRecord.id > func.coalesce(CarPark.outdated_up_to_id, 0),
         )
         .correlate(CarPark)
         .scalar_subquery()
@@ -182,11 +185,16 @@ async def update(
         raise CarparkConflictError(
             "Somebody else changed this car park. Close this and open it again"
         )
+    last = await _last(session, park)
+    if last and any(getattr(park, one) != getattr(payload, one) for one in IDENTITY):
+        # The old level must not stand under the new name, or come back on reopening.
+        park.outdated_up_to_id = last.id
+        last = None
     for field, value in payload.model_dump(exclude={"revision"}).items():
         setattr(park, field, value)
     park.revision += 1
     await _flush_named(session)
-    return staff_view(park, await _last(session, park))
+    return staff_view(park, last)
 
 
 async def _last(session: AsyncSession, park: CarPark) -> FullnessRecord | None:
@@ -195,6 +203,7 @@ async def _last(session: AsyncSession, park: CarPark) -> FullnessRecord | None:
         .where(
             FullnessRecord.organisation_id == park.organisation_id,
             FullnessRecord.car_park_id == park.id,
+            FullnessRecord.id > (park.outdated_up_to_id or 0),
         )
         .order_by(FullnessRecord.id.desc())
         .limit(1)

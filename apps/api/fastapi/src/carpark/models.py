@@ -46,6 +46,9 @@ class CarPark(Base):
     in_use: Mapped[bool]
     #: Shown on the organisation's public site. Never true by default.
     is_public: Mapped[bool]
+    #: Records up to this id were made under another name or place, or before the car
+    #: park was last taken out of use or put back. They say nothing about it as it is.
+    outdated_up_to_id: Mapped[int | None] = mapped_column(sa.BigInteger)
     revision: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 

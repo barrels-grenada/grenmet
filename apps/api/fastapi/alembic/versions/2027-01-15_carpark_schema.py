@@ -27,6 +27,7 @@ def upgrade() -> None:
         sa.Column("space_count", sa.Integer(), nullable=True),
         sa.Column("in_use", sa.Boolean(), nullable=False),
         sa.Column("is_public", sa.Boolean(), nullable=False),
+        sa.Column("outdated_up_to_id", sa.BigInteger(), nullable=True),
         sa.Column("revision", sa.Integer(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.UniqueConstraint("organisation_id", "id", name="car_park_org_id"),

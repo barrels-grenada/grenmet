@@ -216,7 +216,7 @@ the Status says so.
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
 | `bus.barrels.gd` | Bus PWA (3062, `bus.barrels.gd/<org>`, ADR-0079); was the Mobility sector product (3038) | 3062 | Live on Cloudflare Pages: staging (`bus.staging.barrels.gd`) since 24 Dec 2026, production since 27 Dec 2026 |
-| `park.barrels.gd` | Sector product (Mobility cluster) | 3039 | Reserved; building is gated on validated demand |
+| `park.barrels.gd` | `@barrelsgd/pwa-carpark` (Barrels Parking) | 3039 | Built, not deployed; how full car parks are, no payment |
 | `taxi.barrels.gd` | Sector product (Mobility cluster) | 3040 | Reserved; building is gated on validated demand |
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |

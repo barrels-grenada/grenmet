@@ -23,7 +23,7 @@ from src.utils.datetime import utc_now
 from tests.organisations.support import make_org
 from tests.utils.lock_waits import wait_until_blocked
 
-from .support import CAR_PARKS, MAIN, add, make_lot, record
+from .support import CAR_PARKS, MAIN, Lot, add, make_lot, record
 
 pytestmark = pytest.mark.asyncio
 
@@ -35,6 +35,29 @@ async def _age(db: AsyncSession, car_park_id: str, age: timedelta) -> None:
         .values(recorded_at=FullnessRecord.recorded_at - age)
     )
     await db.commit()
+
+
+async def _change(
+    client: httpx.AsyncClient,
+    lot: Lot,
+    car_park_id: str,
+    revision: int,
+    **changes: object,
+) -> dict[str, object]:
+    answer = await client.put(
+        f"{CAR_PARKS}/{car_park_id}",
+        headers=lot.headers(),
+        json={
+            **MAIN,
+            "in_use": True,
+            "is_public": True,
+            "revision": revision,
+            **changes,
+        },
+    )
+    assert answer.status_code == 200, answer.text
+    body: dict[str, object] = answer.json()
+    return body
 
 
 async def test_a_new_car_park_is_not_public_and_not_known(
@@ -96,6 +119,58 @@ async def test_an_old_record_is_kept_for_staff_and_not_told_to_visitors(
     [seen] = staff.json()["car_parks"]
     assert (seen["level"], seen["is_current"]) == ("full", False)
     assert seen["age_seconds"] >= service.CURRENT_FOR.total_seconds()
+
+
+@pytest.mark.parametrize(
+    ("change", "level"),
+    [
+        ({"name": "Staff car park"}, None),
+        ({"place": "Behind the fire station"}, None),
+        ({"space_count": 150}, "full"),
+        ({"is_public": False}, "full"),
+    ],
+)
+async def test_a_level_ends_when_it_becomes_another_car_park(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    change: dict[str, object],
+    level: str | None,
+) -> None:
+    lot = await make_lot(db_async, "park-renamed")
+    main = await add(async_client, lot, is_public=True)
+    await record(async_client, lot, main["id"], "full")
+
+    changed = await _change(async_client, lot, main["id"], 1, **change)
+
+    assert changed["level"] == level
+    staff = await async_client.get(CAR_PARKS, headers=lot.headers())
+    assert staff.json()["car_parks"][0]["level"] == level
+    for shown in (await async_client.get(lot.public)).json()["car_parks"]:
+        assert shown["level"] == level
+
+
+async def test_a_level_does_not_come_back_with_a_car_park_put_in_use_again(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    lot = await make_lot(db_async, "park-reopened")
+    main = await add(async_client, lot, is_public=True)
+    await record(async_client, lot, main["id"], "full")
+    await _change(async_client, lot, main["id"], 1, in_use=False)
+    # A second change without a record between them keeps the limit.
+    await _change(async_client, lot, main["id"], 2, in_use=True)
+
+    [shown] = (await async_client.get(lot.public)).json()["car_parks"]
+    assert (shown["level"], shown["recorded_at"]) == (None, None)
+
+    await record(async_client, lot, main["id"], "spaces")
+    [shown] = (await async_client.get(lot.public)).json()["car_parks"]
+    assert shown["level"] == "spaces"
+    kept = await db_async.scalar(
+        select(func.count())
+        .select_from(FullnessRecord)
+        .where(FullnessRecord.organisation_id == lot.org_id)
+    )
+    assert kept == 2
 
 
 async def test_every_record_is_kept_with_who_made_it(

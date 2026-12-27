@@ -41,6 +41,12 @@ interface Editing {
   readonly open: boolean;
 }
 
+/** Answers to the list that no second try changes. */
+const REFUSED: ReadonlySet<Problem["kind"]> = new Set([
+  "forbidden",
+  "not-found",
+]);
+
 const CLOSED: Editing = { existing: null, open: false };
 
 /** One business's car parks: how full each is, one tap to change it. */
@@ -61,10 +67,16 @@ export function Workspace({
   // Goes up with every question and every change, so a list asked for before a
   // newer list, before a change or during one never puts an old answer back.
   const turn = useRef(0);
-  // Taps on their way, and whether one of them failed: the list is asked for again
-  // when the last is done, because a tap still on its way would drop the answer.
+  // Taps on their way, and whether one of them failed or was answered too late: the
+  // list is asked for again when the last is done, because a tap still on its way
+  // would drop the answer.
   const taps = useRef(0);
-  const failedTap = useRef(false);
+  const askAgain = useRef(false);
+  // The list as last shown, for an answer that arrives later.
+  const shown = useRef(list);
+  useEffect(() => {
+    shown.current = list;
+  }, [list]);
 
   const load = useCallback(async () => {
     turn.current += 1;
@@ -83,6 +95,10 @@ export function Workspace({
     } else if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
     } else {
+      if (REFUSED.has(outcome.problem.kind)) {
+        // The server says no for certain: what was read before is not theirs to see.
+        setList(null);
+      }
       setProblem(outcome.problem);
     }
   }, [session, business.id, onSessionEnded]);
@@ -120,6 +136,9 @@ export function Workspace({
     setNow(Date.now());
     if (outcome.ok) {
       setCard(park.id, null);
+      if (isOutdated(shown.current, outcome.value)) {
+        askAgain.current = true;
+      }
       setList((held) => held && withPark(held, outcome.value));
     } else if (outcome.problem.kind === "session-ended") {
       onSessionEnded();
@@ -132,10 +151,10 @@ export function Workspace({
         revision: park.revision,
       });
       // The answer may have been lost after it was saved, or the car park changed.
-      failedTap.current = true;
+      askAgain.current = true;
     }
-    if (failedTap.current && taps.current === 0) {
-      failedTap.current = false;
+    if (askAgain.current && taps.current === 0) {
+      askAgain.current = false;
       void load();
     }
   }
@@ -235,8 +254,30 @@ export function Workspace({
   );
 }
 
-/** The list with this car park as just saved, at the end when it is new. */
+/**
+ * Whether the list already holds this car park as it was later. Answers can overtake
+ * each other: a change counts up `revision`, a record has the later time.
+ */
+function isOutdated(list: HeardList | null, saved: CarparkStaffView): boolean {
+  const held = list?.car_parks.find((one) => one.id === saved.id);
+  if (!held || held.revision !== saved.revision) {
+    return held !== undefined && held.revision > saved.revision;
+  }
+  return recordedAt(held) > recordedAt(saved);
+}
+
+function recordedAt(park: CarparkStaffView): number {
+  return park.recorded_at === null ? 0 : Date.parse(park.recorded_at);
+}
+
+/**
+ * The list with this car park as just saved, at the end when it is new. The list
+ * stays as it is when it already holds a later state.
+ */
 function withPark(list: HeardList, saved: CarparkStaffView): HeardList {
+  if (isOutdated(list, saved)) {
+    return list;
+  }
   const park = heard(saved);
   const known = list.car_parks.some((one) => one.id === park.id);
   return {

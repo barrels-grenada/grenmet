@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 
@@ -18,6 +18,17 @@ const BUTTON =
 export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  // Going back from the sign-in site can bring this page back as it was left.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setBusy(false);
+      }
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   async function start() {
     setBusy(true);

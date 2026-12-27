@@ -27,6 +27,9 @@ interface SheetProps {
  *
  * `after:hidden!`: Vaul paints a strip below its drawer for one that touches the
  * screen's edge. This sheet floats, so the strip would show under it.
+ *
+ * On a tablet or computer it keeps a phone's width, in the middle. It is never
+ * taller than the screen: a long one, or a phone on its side, scrolls inside.
  */
 export function Sheet({
   children,
@@ -61,7 +64,7 @@ export function Sheet({
         <Drawer.Content
           aria-describedby={undefined}
           aria-labelledby={titleId}
-          className="bg-pwa-surface fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex flex-col gap-4 rounded-3xl px-5 pt-3 pb-5 outline-none after:hidden!"
+          className="bg-pwa-surface fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-xl flex-col gap-4 overflow-y-auto overscroll-contain rounded-3xl px-5 pt-3 pb-5 outline-none after:hidden!"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             // Something else may have taken the focus by now, such as a result

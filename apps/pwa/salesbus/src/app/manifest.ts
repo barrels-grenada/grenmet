@@ -11,11 +11,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Salesbus",
     short_name: "Salesbus",
+    description: "Your van, your stops and the money, one day at a time.",
+    lang: "en",
     id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
     background_color: "#ffffff",
     theme_color: "#ffffff",
     icons: [

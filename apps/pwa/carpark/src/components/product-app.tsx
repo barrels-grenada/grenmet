@@ -104,6 +104,15 @@ function useOnline(): boolean {
   return online;
 }
 
+/** Signed in, the short name leaves room for both buttons on one line. */
+function AppName({ short }: { readonly short: boolean }) {
+  return (
+    <p className="text-lg font-semibold">
+      {short ? "Parking" : "Barrels Parking"}
+    </p>
+  );
+}
+
 /**
  * Barrels Parking: sign in at auth.barrels.gd (ADR-0086), pick a business, then work. The session token is kept in localStorage (30 days, 14 idle,
  * ended by the server); the access token stays in memory. The sign-in attempt
@@ -242,13 +251,13 @@ export function ProductApp({
 
   return (
     <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:max-w-4xl">
-      <header className="flex items-center justify-between gap-3">
-        <p className="text-lg font-semibold">Barrels Parking</p>
+      <header className="flex flex-wrap items-center justify-between gap-x-3">
+        <AppName short={signedIn} />
         {signedIn ? (
           <div className="flex items-center gap-2">
             {screen.name === "work" && session ? (
               <button
-                className="text-pwa-accent min-h-11 px-2 font-semibold"
+                className="text-pwa-accent min-h-11 px-2 font-semibold whitespace-nowrap"
                 onClick={() => void openBusinesses(session, setScreen, false)}
                 type="button"
               >
@@ -256,7 +265,7 @@ export function ProductApp({
               </button>
             ) : null}
             <button
-              className="text-pwa-accent min-h-11 px-2 font-semibold"
+              className="text-pwa-accent min-h-11 px-2 font-semibold whitespace-nowrap"
               onClick={() => void signOut(session?.person() ?? null)}
               type="button"
             >

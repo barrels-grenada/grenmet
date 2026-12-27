@@ -3,6 +3,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -11,6 +12,8 @@ import { basename, join, sep } from "node:path";
 const RUN_NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z-[a-f0-9-]{36}$/u;
 const OUTPUT =
   /^(?:owned-run\.json|observations\.json|source-risks\.json|checkout-retained\.txt|[a-zA-Z0-9_.-]+\.log(?:\.\d+)?|(?:sentry|eregister-sends|wis2-sends|worker-jobs|notification-sweeps|secrets|backups)\.json)$/u;
+/** Proves that a run is ours: without it, retention never touches the folder. */
+const MARKER = "owned-run.json";
 /** What the daily check installs inside its own run folder. */
 const INSTALLED = [".venv", "home"];
 
@@ -44,10 +47,20 @@ const isRealFolder = (path) => {
   return stat.isDirectory() && !stat.isSymbolicLink();
 };
 
-/** Remove one expired run. A stuck one must not stop this audit or later runs. */
+/**
+ * Remove one expired run: the installed folders first, because only they are
+ * likely to get stuck, then the evidence, and the marker last. A removal that
+ * stops halfway keeps the marker, so the next audit finishes it. A stuck run
+ * must not stop this audit or later ones.
+ */
 function removeRun(path) {
   try {
-    rmSync(path, { recursive: true });
+    for (const name of INSTALLED)
+      rmSync(join(path, name), { recursive: true, force: true });
+    for (const name of readdirSync(path))
+      if (name !== MARKER) rmSync(join(path, name));
+    rmSync(join(path, MARKER));
+    rmdirSync(path);
     return true;
   } catch (error) {
     console.error(
@@ -72,9 +85,7 @@ export function pruneEvidence(directory, now = Date.now()) {
     const path = join(root, name);
     if (!isRealFolder(path)) continue;
     try {
-      const marker = JSON.parse(
-        readFileSync(join(path, "owned-run.json"), "utf8")
-      );
+      const marker = JSON.parse(readFileSync(join(path, MARKER), "utf8"));
       if (
         marker.owner !== "grenmet-advisory-audit" ||
         marker.version !== 1 ||

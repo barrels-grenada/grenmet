@@ -63,10 +63,14 @@ const PYCACHE = "__pycache__";
 const COMPILED_PYTHON = /\.py[co]$/u;
 // `husky` writes this folder on every install.
 const HUSKY_GENERATED = ".husky/_/";
-// Names that are never cache content. Narrower than SECRET_NAME, because a type
-// checker caches modules such as `secrets` and `tokenize` under their own name.
+// Names that are never cache content, not even in the type checker's cache.
 const PRIVATE_IN_CACHE =
   /^(private|\.env.*|id_[a-z0-9_]+(\.pub)?|\.netrc|\.npmrc)$|\.(pem|key|p8|p12|pfx|jks|keystore)$/iu;
+// The type checker names its cache after Python modules such as `secrets` and
+// `google.auth.credentials`: folders, and files that end like this. Nothing else
+// with a secret-like name is a cache file.
+const MYPY_CACHE = ".mypy_cache";
+const MYPY_FILE = /^\w+\.(meta|data)\.(json|ff)$/u;
 // A compiled file, and the extensions its source may have.
 const COMPILED = /(\.d\.ts|\.js|\.mjs|\.cjs)(\.map)?$/u;
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs"];
@@ -167,8 +171,26 @@ function compiledFromSource(root, path, exists = existsSync) {
   return SOURCE_EXTENSIONS.some((ext) => exists(join(root, source + ext)));
 }
 
-/** Private or key-like names anywhere inside a tool cache or hook folder. */
+/** The tool cache or hook folder a path is in: its name, and what follows it. */
+function cacheOf(parts) {
+  if (`${parts.join("/")}/`.startsWith(HUSKY_GENERATED))
+    return { name: HUSKY_GENERATED, rest: parts.slice(2) };
+  const at = parts.findIndex((part) => TOOL_CACHE.has(part));
+  return at < 0
+    ? { name: null, rest: [] }
+    : { name: parts[at], rest: parts.slice(at + 1) };
+}
+
+/** True when a name inside a tool cache or hook folder may hold a secret. */
+function blocksInCache(name, isFolder, cache) {
+  if (PRIVATE_IN_CACHE.test(name)) return true;
+  if (!SECRET_NAME.test(name)) return false;
+  return !(cache === MYPY_CACHE && (isFolder || MYPY_FILE.test(name)));
+}
+
+/** Private or secret-like names anywhere inside a tool cache or hook folder. */
 function scanCache(root, rel, list = readdirSync) {
+  const cache = cacheOf(rel.split("/")).name;
   const found = [];
   const stack = [rel];
   while (stack.length > 0) {
@@ -182,7 +204,8 @@ function scanCache(root, rel, list = readdirSync) {
     }
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
-      if (PRIVATE_IN_CACHE.test(entry.name)) found.push(path);
+      if (blocksInCache(entry.name, entry.isDirectory(), cache))
+        found.push(path);
       else if (entry.isDirectory()) stack.push(path);
     }
   }
@@ -261,21 +284,26 @@ function lineBlocks(line, dir, scan) {
           (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
         )
       : [];
-  if (
-    path.startsWith(HUSKY_GENERATED) ||
-    parts.some((part) => TOOL_CACHE.has(part))
-  )
-    return parts.some((part) => PRIVATE_IN_CACHE.test(part))
-      ? [line]
-      : scanned(scanCache);
+  const { name: cache, rest } = cacheOf(parts);
+  if (cache) {
+    const blocked =
+      parts.some((part) => PRIVATE_IN_CACHE.test(part)) ||
+      rest.some((part, index) =>
+        blocksInCache(part, isFolder || index < rest.length - 1, cache)
+      );
+    return blocked ? [line] : scanned(scanCache);
+  }
   if (!isFolder && GENERATED_FILES.has(parts.at(-1))) return [];
   if (isFolder && parts.at(-1) === PYCACHE) return scanned(scanPycache);
   if (!parts.some((part) => GENERATED.has(part))) return [line];
   if (parts.some((part) => HEAVY.has(part))) return [];
   const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
   const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));
-  if (!TRAILING_SLASH.test(path))
-    return nameBlocks(parts.at(-1) ?? "", structuredOk) ? [line] : [];
+  if (!isFolder)
+    return nameBlocks(parts.at(-1) ?? "", structuredOk) &&
+      !(structuredOk && compiledFromSource(dir, path))
+      ? [line]
+      : [];
   if (!dir) return [];
   return scan(dir, parts.join("/"), { structuredOk }).map(
     (hit) => `${line.slice(0, STATUS_PATH)}${hit}`

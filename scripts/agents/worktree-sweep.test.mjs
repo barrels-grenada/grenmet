@@ -339,6 +339,18 @@ test("a folder past the walk cap keeps the worktree", () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+test("a folder of exactly the walk cap still passes", () => {
+  const files = (count) => () =>
+    Array.from({ length: count }, (_, i) => ({
+      name: `f${i}.js`,
+      isDirectory: () => false,
+      isFile: () => true,
+    }));
+  assert.deepEqual(scanGenerated("/x", "dist", { list: files(60_000) }), []);
+  const over = scanGenerated("/x", "dist", { list: files(60_001) });
+  assert.match(over[0], TOO_MANY);
+});
+
 test("the idle check is repeated right before each removal", () => {
   const state = {
     quiet: { head: "a", merged: true },
@@ -497,6 +509,13 @@ test("a compiled file with a secret-like name passes only beside its own source"
       writeFileSync(join(pkg, `dist/gen/tokenSchema${ext}`), "");
     const line = "!! packages/api/dist/";
     assert.deepEqual(blockingFiles(line, dir), []);
+    // The same file listed on its own gets the same answer.
+    const loose = "!! packages/api/dist/gen/tokenSchema.js";
+    assert.deepEqual(blockingFiles(loose, dir), []);
+    assert.equal(
+      blockingFiles("!! packages/api/dist/gen/secret.js", dir).length,
+      1
+    );
     for (const name of ["secret.js", "tokenSchema.json", ".env", "a.pem"])
       writeFileSync(join(pkg, "dist/gen", name), "");
     assert.deepEqual(blockingFiles(line, dir).sort(), [
@@ -505,6 +524,50 @@ test("a compiled file with a secret-like name passes only beside its own source"
       "!! packages/api/dist/gen/secret.js",
       "!! packages/api/dist/gen/tokenSchema.json",
     ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a secret-like file in a cache or hook folder blocks, a type checker's own file does not", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-cache-secret-"));
+  const secrets = [
+    "credentials.json",
+    "service-account.json",
+    "service-account.meta.json",
+    "api-token.txt",
+    "secrets.json",
+  ];
+  try {
+    for (const folder of [".ruff_cache", ".mypy_cache", ".husky/_"]) {
+      const inside = join(dir, folder, "3.14");
+      mkdirSync(inside, { recursive: true });
+      for (const name of secrets) {
+        const path = `${folder}/3.14/${name}`;
+        writeFileSync(join(dir, path), "{}");
+        assert.deepEqual(blockingFiles(`!! ${folder}/`, dir), [`!! ${path}`]);
+        assert.equal(blockingFiles(`!! ${path}`, dir).length, 1, path);
+        rmSync(join(dir, path));
+      }
+      assert.deepEqual(blockingFiles(`!! ${folder}/`, dir), []);
+    }
+    const cached = ".mypy_cache/3.14/google/credentials";
+    mkdirSync(join(dir, cached), { recursive: true });
+    for (const file of [
+      ".mypy_cache/3.14/secrets.meta.json",
+      ".mypy_cache/3.14/tokenize.data.json",
+      `${cached}/__init__.meta.ff`,
+    ]) {
+      writeFileSync(join(dir, file), "{}");
+      assert.deepEqual(blockingFiles(`!! ${file}`, dir), [], file);
+    }
+    assert.deepEqual(blockingFiles("!! .mypy_cache/", dir), []);
+    // The exception is the type checker's: the same name elsewhere blocks.
+    writeFileSync(join(dir, ".ruff_cache/secrets.meta.json"), "{}");
+    assert.equal(blockingFiles("!! .ruff_cache/", dir).length, 1);
+    // A cache inside a folder with such a name is still only a cache.
+    mkdirSync(join(dir, "apps/tokens/.ruff_cache"), { recursive: true });
+    assert.deepEqual(blockingFiles("!! apps/tokens/.ruff_cache/", dir), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

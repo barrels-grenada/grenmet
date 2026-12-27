@@ -65,8 +65,11 @@ is still in the package's `src`, so the API client's `tokenSchema.js` does not
 keep a finished worktree. `.husky/_`, the tool caches (`.mypy_cache`,
 `.pytest_cache`, `.ruff_cache`, `.hypothesis`, `.content-collections`) and the
 files `tsconfig.tsbuildinfo`, `next-env.d.ts` and `kubb-lock.json` pass when git
-ignores them, but a `private` folder, a `.env*` file or a key inside a cache or
-hook folder still blocks. A `__pycache__` folder passes only when it holds nothing but
+ignores them, but every secret-like name above still blocks inside a cache or hook
+folder, `credentials.json` included. The only exception is what the type checker
+writes: in `.mypy_cache` a folder, or a file ending in `.meta.json`, `.data.json`,
+`.meta.ff` or `.data.ff`, may be named after a module such as `secrets`. A
+`__pycache__` folder passes only when it holds nothing but
 compiled Python.
 
 ## Quarantine, retention and restore

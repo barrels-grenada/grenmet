@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -235,9 +236,22 @@ test("a folder that cannot be removed fails neither the run nor the retention", 
         createdAt: "2020-01-01T00:00:00Z",
       })
     );
+    mkdirSync(join(run, ".venv"));
+    writeFileSync(join(run, "observations.json"), "{}");
     assert.equal(pruneEvidence(root, Date.now()), 0);
-  } finally {
+    // It stopped halfway: the marker and the evidence are still there, so the
+    // next audit finishes the work once the folder can be removed.
+    assert.deepEqual(readdirSync(run).sort(), [
+      "cleanup.log",
+      "home",
+      "observations.json",
+      "owned-run.json",
+    ]);
     chmodSync(stuck, 0o700);
+    assert.equal(pruneEvidence(root, Date.now()), 1);
+    assert.equal(existsSync(run), false);
+  } finally {
+    if (existsSync(stuck)) chmodSync(stuck, 0o700);
     rmSync(root, { recursive: true, force: true });
   }
 });

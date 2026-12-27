@@ -211,7 +211,7 @@ management through modules and selective specialist-system integration. Prioriti
 requests/resources in the wider expansion, then linked operational records and
 coordination. Departments own their part of each linked workflow.
 
-Pilot each new workflow with its relevant MBIA team, then expand to Lauriston.
+Pilot each new workflow with its relevant MBIA team, then expand to Herbert A. Blaize Airport in Carriacou.
 This amends universal Meteorology-first rollout for cleaning/transport; existing
 HR/GMS pilots remain valid. Separate personal/work accounts, explicit app grants
 and restricted sensitive cases are confirmed planning requirements, not deployed

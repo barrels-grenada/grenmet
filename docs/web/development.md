@@ -58,6 +58,7 @@ The token and key are the owner's; never commit them or put them in an env file.
 | commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
 | ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; deployed on Cloudflare Workers, no public address yet |
 | games | `pnpm --filter @barrelsgd/web-games dev` (no root script) | 3045 | No | Static export; Barrels Bingo |
+| learn | `pnpm --filter @barrelsgd/web-learn dev` (no root script) | 3046 | No | Static export; free short courses |
 
 The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static
 `apps/web/barrels` homepage have their own commands; see each folder's `AGENTS.md`.
@@ -269,7 +270,9 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   `playwright/.auth/` (gitignored). A project that needs a session lists
   `dependencies: ["setup"]` and its specs import `test` from the kit, which opens
   the page already signed in. No journey signs in through the page except the
-  dedicated sign-in and two-step specs.
+  dedicated sign-in and two-step specs. The API takes ten sign-ins a minute from
+  one address and CI runs the suites one after another, so a sign-in that gets
+  429 waits for the next minute (`wait-out-limit.ts`); do not raise the limit.
 - **One account per worker.** `accountPool(env)` reads `E2E_ACCOUNTS` (a JSON array
   of `{ email, password, totpSecret? }`), else the `STAGING_E2E_*` variables, else
   the seeded first superuser (only while `E2E_API_URL` is loopback; otherwise it throws). Worker `parallelIndex` gets entry `parallelIndex`; a
@@ -281,6 +284,9 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   account in the pool has a `totpSecret`.
 - **Unique data.** The `data` fixture (`createDataFactory`) makes names, emails and
   slugs that carry a run id, so reruns never collide.
+- **Passkeys.** `addVirtualAuthenticator` stands in for Face ID. It answers every
+  request at once, also the autofill offer a sign-in page makes as it loads: call
+  `answers(false)` first to test the passkey button on its own.
 
 The kit's pure helpers are unit-tested by `scripts/guardrails/e2e-kit.test.mjs`
 (`pnpm test:guardrails`). - **Emailed codes.** The `mailbox` fixture (`createMailbox`) reads the mail catcher's

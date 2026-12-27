@@ -37,12 +37,15 @@ test("a two-step account signs in with its password and an authenticator code", 
   await page
     .getByRole("textbox", { name: "Password" })
     .fill(twoStepAccount.password);
+  await requireJourneyApi();
   await page.getByRole("button", { name: "Sign in" }).click();
 
   const code = await claimTotp(twoStepAccount.totpSecret, {
     // Each wait for an unused step is added to the test's time limit.
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
+  // The claim can wait minutes, so the stack is checked again.
+  await requireJourneyApi();
   await page.getByLabel(AUTHENTICATOR_CODE).fill(code);
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 

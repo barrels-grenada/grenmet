@@ -29,6 +29,10 @@ test.use({
 test("a cleaner signs in at auth.barrels.gd with the emailed code and sees a shift on Today", {
   tag: ["@journey-janitor-today", "@smoke"],
 }, async ({ page }) => {
+  // The auth page requests the code itself, so the guard runs here and again before
+  // each send: nothing goes out unless this is the journey stack
+  // (tests/kit/journey-guard.ts).
+  await requireJourneyStack(API_URL);
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in with Barrels" }).click();
 
@@ -36,8 +40,6 @@ test("a cleaner signs in at auth.barrels.gd with the emailed code and sees a shi
   await page.waitForURL(`${AUTH_ORIGIN}/**`);
   const sentAt = Date.now();
   await page.getByLabel("Email address").fill(CLEANER_EMAIL);
-  // The auth page requests the code itself, so the guard runs before each send:
-  // nothing goes out unless this is the journey stack (tests/kit/journey-guard.ts).
   await requireJourneyStack(API_URL);
   await page.getByRole("button", { name: CONTINUE }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();

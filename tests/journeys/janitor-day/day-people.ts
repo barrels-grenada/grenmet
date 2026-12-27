@@ -116,6 +116,9 @@ function fakeCamera(): void {
 
 /** The Janitor app on a phone 390 px wide, signed in with the emailed code. */
 export async function phone(browser: Browser, who: Cleaner): Promise<Page> {
+  // The auth page asks for the code itself, so the guard runs first, and again
+  // directly before each send.
+  await requireJourneyStack(API_ORIGIN);
   const context = await browser.newContext({
     baseURL: PHONE,
     hasTouch: true,
@@ -131,7 +134,6 @@ export async function phone(browser: Browser, who: Cleaner): Promise<Page> {
   await page.waitForURL(`${AUTH}/**`);
   const since = Date.now() - 1000;
   await page.getByLabel("Email address").fill(emailOf(who));
-  // The auth page asks for the code itself, so the guard runs before each send.
   await requireJourneyStack(API_ORIGIN);
   await page.getByRole("button", { name: CONTINUE }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();

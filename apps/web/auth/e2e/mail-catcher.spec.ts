@@ -22,6 +22,7 @@ const CODE_SUBJECT = /is your Barrels code/iu;
 test("an emailed sign-in code reaches the mail catcher", {
   tag: "@journey-mail-catcher",
 }, async ({ page, data, mailbox }) => {
+  await requireJourneyApi();
   const email = data.email("catcher");
   const requestedAt = Date.now();
   await page.goto("/");

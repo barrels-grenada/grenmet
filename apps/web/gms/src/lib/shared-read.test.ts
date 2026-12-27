@@ -106,7 +106,11 @@ describe("sharedRead", () => {
     await sharedRead(`${ONE_WARNING}real`, read, good);
     const missing = { isGood: () => false };
     for (let index = 0; index < 300; index += 1)
-      await sharedRead(`${ONE_WARNING}made-up-${index}`, async () => 0, missing);
+      await sharedRead(
+        `${ONE_WARNING}made-up-${index}`,
+        async () => 0,
+        missing
+      );
     expect(await sharedRead(`${ONE_WARNING}real`, read, good)).toBe(1);
   });
 

@@ -650,12 +650,12 @@ order below.
   dashboard-made rules of the same description (or a babydoll redirect) in place,
   keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
   is generated: the Traefik routers in `cloudflare_rulesets.py` plus
-  `scripts/production/cloudflare-hosts.json` (61 hosts on 27 Dec 2026, janitor, games, hr and ops on
+  `scripts/production/cloudflare-hosts.json` (62 hosts on 27 Dec 2026, janitor, games, hr and ops on
   both; the live rule leaves out `hr` and `ops` on production until their go-live). Add a
   launching host to one of those two places. Until `--apply` may run (Owner run, step 1), also
   add it to the live rule by hand.
-- **Plan without a token:** `--live-file zone.json` (a saved copy of the zone's
-  rules) prints what would change and can never write; without it the plan reads the
+- **Plan without a token:** `--live-file <file>` (a saved copy of that phase's
+  rules, kept outside the checkout) prints what would change and can never write; without it the plan reads the
   zone with GET only. Writing needs `--apply` and is the owner's re-run.
 - **Cache rules** gained `grenmet-<env>-service-worker` (`/sw.js` on the phone-app
   hosts is never cached) and the flight board `/api/v1/flights/board` on the API

@@ -838,8 +838,8 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
 
-Bus and Games (`barrels-games`) have no entry in `packages/ui/src/lib/service-catalogue.json` yet,
-so no probe watches them and `scripts/pwa/hosts.test.mjs` does not cover Bus. Adding both is a follow-up.
+Bus and Games (`barrels-games`) are in `packages/ui/src/lib/service-catalogue.json`, so the probe
+runner watches them. `scripts/pwa/hosts.test.mjs` does not cover Bus yet.
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
@@ -883,7 +883,8 @@ How a build gets its environment:
 - **Sign-in address (Salesbus, Shop Keeper, Janitor and Bus, ADR-0086).** All four sign in at auth.barrels.gd and
   return to their own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
   `https://auth.staging.barrels.gd` in `barrels-salesbus-staging`,
-  `barrels-shopkeeper-staging`, `barrels-janitor-staging` and `barrels-bus-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
+  `barrels-shopkeeper-staging`, `barrels-janitor-staging` and `barrels-bus-staging` (unset, a build signs in at `https://auth.barrels.gd`). In the production projects (`barrels-<app>`) set it to
+  `https://auth.barrels.gd`, never the staging address. Then
   make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL`, `JANITOR_APP_URL` and `BUS_APP_URL` name the same
   environment's app address (`https://shopkeeper.staging.barrels.gd` on staging): the
   API registers that address plus `/` as the only return address. Real-phone check on an
@@ -956,7 +957,8 @@ Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus` and `ja
      (`docs/operations/analytics-monitoring.md`, "Adding a monitor").
 7. Production, after the change is on `main` and released: repeat steps 2 to 6 with project
    `barrels-<app>`, production branch `main`, `NEXT_PUBLIC_API_URL` =
-   `https://api.barrels.gd`, custom domain `<app>.barrels.gd` (CNAME `<app>`), allowlist
+   `https://api.barrels.gd`, `NEXT_PUBLIC_AUTH_URL` = `https://auth.barrels.gd` (never the
+   staging address: sign-in would then go to staging), custom domain `<app>.barrels.gd` (CNAME `<app>`), allowlist
    host `<app>.barrels.gd`, and the production addresses in the checks. Before the first
    deploy, confirm in the project's build settings that its production branch is `main`
    and its preview branches are **None**.
@@ -1184,15 +1186,15 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 61 hosts (27 Dec 2026).** The live rule admits 59 of them:
+- **Allowlist in the repository, 62 hosts (27 Dec 2026).** The live rule admits 60 of them:
   `hr.barrels.gd` and `ops.barrels.gd` are left out until their go-live. Production (30): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (32, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
-  `barrels`, `commit`, `elections`, `hr`, `ops`. `admin.barrels.gd` is listed and stays
+  `barrels`, `commit`, `elections`, `hr`, `ops`, `bishop` (27 Dec 2026, staging only; signed out, it answers with the Cloudflare Access sign-in). `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
   a DNS-only CNAME to Better Stack, so the rule never sees it; the staging name now

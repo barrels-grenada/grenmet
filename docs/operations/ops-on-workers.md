@@ -139,17 +139,28 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    - Permissions for the test users on production: `hr.staff.read` for HR; the `opspicture`
      entitlement plus `opspicture.read` for the GAA test accounts
      (`docs/operations/ops-runbook.md`).
-   - Redirect-rule plan: export the live zone rules to a file and run
-     `python3 scripts/production/cloudflare-redirect-rules.py --live-file zone.json` from the
-     release tag's checkout. The script replaces the whole host list and its plan does not name
-     the hosts, so compare them yourself:
+   - Redirect-rule plan, from the release tag's checkout, with `CLOUDFLARE_API_TOKEN` and
+     `CLOUDFLARE_ZONE_ID` set. Export only the redirect rules, to a
+     temporary file outside the checkout. The script replaces the whole host list and its plan does
+     not name the hosts, so compare the hosts of that one rule yourself:
 
      ```bash
+     live="$(mktemp)"
+     curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -o "$live" \
+       "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/rulesets/phases/http_request_dynamic_redirect/entrypoint"
+     python3 scripts/production/cloudflare-redirect-rules.py --live-file "$live"
+     rule='select(.description == "Unbuilt and unknown hosts to the Barrels homepage") | .expression'
      hosts() { grep -oE '[a-z0-9-]+(\.staging)?\.barrels\.gd' | sort -u; }
-     diff <(hosts < zone.json) <(python3 scripts/production/cloudflare-redirect-rules.py --print | hosts)
+     jq -er ".result.rules[] | $rule" "$live" | hosts > "$live.now"
+     python3 scripts/production/cloudflare-redirect-rules.py --print | jq -er ".[] | $rule" | hosts > "$live.next"
+     wc -l "$live.now" "$live.next"
+     diff "$live.now" "$live.next"
+     rm -f "$live" "$live.now" "$live.next"
      ```
 
-     It must print only `> hr.barrels.gd` and `> ops.barrels.gd`. A line that starts with `<` is a
+     Both counts must be above zero; a zero means the rule was not found, so stop.
+
+     The diff must print only `> hr.barrels.gd` and `> ops.barrels.gd`. A line that starts with `<` is a
      live host that the tag does not have, and `--apply` would send its visitors to the homepage.
      `v1.29.0` and older tags do not have `games.barrels.gd`, which was added by hand on
      27 Dec 2026: use a later tag that has it, and any other host added by hand since.

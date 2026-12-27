@@ -447,13 +447,19 @@ one that staging runs, `ghcr.io/barrels-grenada/grenmet:staging-sha-<commit of t
 Check it and take its digest as under [Optional API check](#optional-api-check), with that commit
 in place of the release. The script refuses a tag.
 
+The copy is restored into the PostgreSQL version that production runs, the reviewed 17 image
+of `restore-live-rehearsal.sh`, whatever `CORE_POSTGRES_IMAGE` says: a migration that needs 18
+must fail here first. Production's [upgrade to 18](postgres-18-upgrade.md) changes
+`REHEARSAL_POSTGRES_IMAGE` in the script. Until that is done the rehearsal stops, because 17
+cannot read a dump of 18.
+
 After the restore and its checks pass, the drill:
 
 1. Starts the image on the closed network that the API check uses, and asks it which migrations are
    new for each of the six histories. If the image does not know the copy's revision, nothing runs.
 2. Runs them, one history after the other, and takes the time of each revision.
 3. Runs `scripts/prestart.sh`, the step that a deploy runs before the API starts.
-4. Compares every database with the copy as it was restored.
+4. Counts the rows of every table and compares them with the copy as it was restored.
 
 It fails when a migration or `prestart.sh` fails, when a database does not end at the image's
 newest revision, or when one revision takes more than 30 seconds (`--max-revision-seconds`). A

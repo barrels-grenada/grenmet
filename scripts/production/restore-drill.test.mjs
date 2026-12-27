@@ -361,9 +361,11 @@ elif head == "exec" and "psql" in args:
             print("11111111-2222-3333-4444-555555555555")
     elif "information_schema.tables" in sql:
         print((db + "_" if domain else "") + "alembic_version")
-    elif "pg_stat_user_tables" in sql:
+    elif "pg_stat_user_tables" in sql or "count(*)" in sql:
         flood("psql", sys.stdout)
         counts = os.environ.get("FAKE_COUNTS", "public.staff|5")
+        if "count(*)" not in sql:
+            counts = os.environ.get("FAKE_ESTIMATES", counts)
         if after and not domain:
             counts = os.environ.get("FAKE_AFTER_COUNTS", counts)
         print(counts)
@@ -384,6 +386,7 @@ elif head == "exec" and "DRILL_HISTORIES" in args:
 elif head == "exec" and args[-1].endswith(".ini"):
     print("hunter2", file=sys.stderr)
     print("private migration output hunter2")
+    time.sleep(float(os.environ.get("FAKE_SLOW_MIGRATION", "0")))
     if os.environ.get("FAKE_STOP_MIGRATION"):
         os.kill(os.getppid(), 15)
     sys.exit(137) if args[-1] == os.environ.get("FAKE_KILLED") else None
@@ -2704,6 +2707,9 @@ const migrationCommands = (run) =>
     )
     .map((a) => a.at(-1));
 const PRESTART = "scripts/prestart.sh";
+const LIVE_REHEARSAL_IMAGE =
+  /^image=\$\{REHEARSAL_IMAGE:-(postgres:17@sha256:[0-9a-f]{64})\}$/mu;
+const REHEARSAL_PHASE = /^\| rehearsal \| \d+ \|$/mu;
 
 test("a rehearsal accepts a restored release revision with a newer image", () => {
   const run = rehearse();
@@ -2716,6 +2722,7 @@ test("a rehearsal accepts a restored release revision with a newer image", () =>
     "start database",
     "restore",
     "verify",
+    "rehearsal",
   ]);
   const configs = [
     "alembic.ini",
@@ -2857,6 +2864,53 @@ test("a dropped table and a smaller one are listed with their counts", () => {
   assert.equal(new_tables.transport, 0);
 });
 
+test("a rehearsal compares counted rows, an ordinary drill reads the estimates", () => {
+  const env = {
+    FAKE_COUNTS: "public.staff|500",
+    FAKE_AFTER_COUNTS: "public.staff|499",
+    FAKE_ESTIMATES: "public.staff|480",
+  };
+  const run = rehearse(env);
+  assert.equal(run.code, 0, run.stdout);
+  assert.deepEqual(run.result.rehearsal.tables.main, {
+    "public.staff": [500, 499],
+  });
+  assert.equal(run.result.databases.app_prod.rows, 500);
+  assert.equal(drillRun({ env }).result.databases.app_prod.rows, 480);
+});
+
+test("a rehearsal runs on the PostgreSQL that production runs, and says so", () => {
+  const live = readFileSync(
+    "scripts/production/restore-live-rehearsal.sh",
+    "utf8"
+  );
+  const image = live.match(LIVE_REHEARSAL_IMAGE)[1];
+  for (const flags of [REHEARSE, [...REHEARSE, "--image", image]]) {
+    const run = rehearse(
+      { CORE_POSTGRES_IMAGE: "postgres:18@sha256:another" },
+      { flags }
+    );
+    assert.equal(run.code, 0, run.stdout + run.stderr);
+    assert.ok(databaseRun(run).includes(image));
+    assert.equal(run.result.rehearsal.postgres_image, image);
+    assert.ok(run.stdout.includes(`PostgreSQL: \`${image}\``));
+  }
+  // The ordinary drill keeps its own images.
+  const ordinary = drillRun({ flags: ["--image", image] });
+  assert.equal(ordinary.code, 2);
+  assert.ok(ordinary.stderr.includes("--image must be one of"));
+  assert.deepEqual(ordinary.argv, []);
+  assert.ok(databaseRun(drillRun()).some((x) => x.startsWith("postgres:18@")));
+});
+
+test("the time of a rehearsal counts, also when it fails", () => {
+  for (const env of [{}, { FAKE_APPLY: FAILED_MIGRATION }]) {
+    const run = rehearse({ FAKE_SLOW_MIGRATION: "0.2", ...env });
+    assert.ok(run.result.timings.rehearsal >= 0.2);
+    assert.match(run.stdout, REHEARSAL_PHASE);
+  }
+});
+
 test("the final check compares every database to the image head", () => {
   const run = rehearse({ FAKE_AFTER_HEAD: "h2" });
   assert.equal(run.code, 1);
@@ -2949,25 +3003,33 @@ test("the rehearsal container is bounded and has no way out", () => {
 });
 
 test("a rehearsal needs an image by digest and the newest production backup", () => {
-  for (const flags of [
-    ["--rehearse-image", "ghcr.io/x/y:latest"],
-    ["--rehearse-image", NEXT_IMAGE.slice(0, -1)],
-    ["--rehearse-image", NEXT_IMAGE.toUpperCase()],
-    [...REHEARSE, ...API],
-    [...REHEARSE, "--pick", "oldest"],
-    ...["0", "-1", "1.2"].map((n) => [
-      ...REHEARSE,
-      "--max-revision-seconds",
-      n,
-    ]),
+  const digest = "--rehearse-image needs an image by sha256 digest";
+  const newest =
+    "--rehearse-image needs production and --pick newest without --api-check";
+  const limit = "--max-revision-seconds must be a positive whole number";
+  for (const [message, flags, environment = "production"] of [
+    [digest, ["--rehearse-image", "ghcr.io/x/y:latest"]],
+    [digest, ["--rehearse-image", NEXT_IMAGE.slice(0, -1)]],
+    [digest, ["--rehearse-image", NEXT_IMAGE.toUpperCase()]],
+    [newest, [...REHEARSE, ...API]],
+    [newest, [...REHEARSE, "--pick", "oldest"]],
+    [newest, REHEARSE, "staging"],
+    [limit, [...REHEARSE, "--max-revision-seconds", "0"]],
+    [limit, [...REHEARSE, "--max-revision-seconds", "-1"]],
+    [
+      "argument --max-revision-seconds: invalid int value: '1.2'",
+      [...REHEARSE, "--max-revision-seconds", "1.2"],
+    ],
+    [
+      "--rehearse-image chooses the PostgreSQL image itself",
+      [...REHEARSE, "--image", "postgres:18"],
+    ],
   ]) {
-    const run = drillRun({ flags });
+    const run = drillRun({ flags, environment });
     assert.equal(run.code, 2, run.stderr);
+    assert.ok(run.stderr.includes(`error: ${message}`), run.stderr);
     assert.deepEqual(run.argv, []);
   }
-  const staging = drillRun({ flags: REHEARSE, environment: "staging" });
-  assert.equal(staging.code, 2);
-  assert.deepEqual(staging.argv, []);
 });
 
 test("a failing prestart fails the rehearsal without showing its output", () => {

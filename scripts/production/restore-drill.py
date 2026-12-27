@@ -142,6 +142,26 @@ ALLOWED_POSTGRES_IMAGES = frozenset(
         "postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f",
     }
 )
+# A rehearsal runs on what production runs: the reviewed 17 image of
+# restore-live-rehearsal.sh, until the upgrade (docs/operations/postgres-18-upgrade.md).
+# Only a rehearsal may use it. 17 cannot read a dump of 18, so a forgotten change stops
+# the rehearsal and never passes it.
+REHEARSAL_POSTGRES_IMAGE = "postgres:17@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675"
+
+# The rows of every table, counted one by one. A partitioned table counts its partitions.
+EXACT_COUNTS_SQL = """
+SELECT n.nspname || '.' || c.relname,
+  (xpath('/row/c/text()', query_to_xml(
+    format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, ''
+  )))[1]::text
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'p') AND n.nspname <> 'information_schema'
+  AND n.nspname !~ '^pg_'
+"""
+# The ordinary drill only asks whether the tables are there and filled: an estimate does.
+ESTIMATES_SQL = (
+    "SELECT schemaname || '.' || relname, n_live_tup FROM pg_stat_user_tables"
+)
 
 # The API's variable for each separate-database domain (docker-compose.deploy.yml)
 # and the restored database it reads.
@@ -1317,7 +1337,9 @@ class ThrowawayPostgres:
                 + (": the data is over --tmpfs-size" if full else "")
             )
 
-    def inspect(self, database, *, single=False):
+    def inspect(self, database, *, rehearsal=False):
+        """Row counts, version table and revision. For a rehearsal the counts are exact
+        and there is exactly one revision."""
         self.psql(database, "ANALYZE")
         version_tables = self.psql(
             database,
@@ -1326,8 +1348,7 @@ class ThrowawayPostgres:
         )
         counts = {}
         for line in self.psql(
-            database,
-            "SELECT schemaname || '.' || relname, n_live_tup FROM pg_stat_user_tables",
+            database, EXACT_COUNTS_SQL if rehearsal else ESTIMATES_SQL
         ):
             table, _, rows = line.rpartition("|")
             # Both go into the log or the result file, and the names come from the
@@ -1342,7 +1363,7 @@ class ThrowawayPostgres:
         if version_table:
             sql = f"SELECT version_num FROM public.{version_table}"
             revisions = self.psql(database, sql)
-            if single and len(revisions) != 1:
+            if rehearsal and len(revisions) != 1:
                 raise ValueError(f"{database}: expected one migration revision")
             revision = (revisions or [None])[0]
         if revision and not REVISION.fullmatch(revision):
@@ -1871,7 +1892,7 @@ def rehearse(api, results, versions, report, limit):
 
     problems += api.prestart()
     for name, database in databases.items():
-        counts, table, revision = api.postgres.inspect(database, single=True)
+        counts, table, revision = api.postgres.inspect(database, rehearsal=True)
         history = histories[name]
         if table != HISTORIES[name][2] or revision != history["head"]:
             history["result"] = "wrong revision"
@@ -1888,6 +1909,8 @@ def rehearsal_lines(report):
         "### Migration rehearsal",
         "",
         f"Image: `{report['image']}`",
+        "",
+        f"PostgreSQL: `{report['postgres_image']}`",
         "",
         "| History | From | To | New revisions | Seconds | Result |",
         "| --- | --- | --- | --- | --- | --- |",
@@ -2018,6 +2041,7 @@ def drill(args):
         api = Rehearsal(args.rehearse_image, postgres, [], args.main_database)
         rehearsal = {
             "image": args.rehearse_image,
+            "postgres_image": args.image,
             "histories": {},
             "tables": {},
             "new_tables": {},
@@ -2177,7 +2201,7 @@ def drill(args):
         started = time.monotonic()
         for name in dumps:
             counts, version_table, revision = postgres.inspect(
-                name, single=rehearsal is not None
+                name, rehearsal=rehearsal is not None
             )
             versions[name] = version_table
             results[name] = {
@@ -2201,9 +2225,13 @@ def drill(args):
         if rehearsal:
             if not problems and sum(timings.values()) <= args.max_seconds:
                 rehearsal.pop("skipped")
-                problems += rehearse(
-                    api, results, versions, rehearsal, args.max_revision_seconds
-                )
+                started = time.monotonic()
+                try:
+                    problems += rehearse(
+                        api, results, versions, rehearsal, args.max_revision_seconds
+                    )
+                finally:
+                    timings["rehearsal"] = time.monotonic() - started
         elif api:
             api.databases = set(dumps)
             if problems:
@@ -2287,7 +2315,9 @@ def main(argv=None):
         "--result-file", help="Write counts and timings as JSON (no row contents)"
     )
     parser.add_argument(
-        "--image", default=os.environ.get("CORE_POSTGRES_IMAGE", DEFAULT_IMAGE)
+        "--image",
+        help="PostgreSQL image (default: CORE_POSTGRES_IMAGE or PostgreSQL 18; for a "
+        "rehearsal always the version that production runs)",
     )
     parser.add_argument("--tmpfs-size", default=DEFAULT_TMPFS_SIZE)
     parser.add_argument("--memory", default=DEFAULT_MEMORY)
@@ -2327,7 +2357,13 @@ def main(argv=None):
         "Scheduled CI runs have none: they only check the age header",
     )
     args = parser.parse_args(argv)
-    if args.image not in ALLOWED_POSTGRES_IMAGES:
+    if args.rehearse_image is not None:
+        if args.image not in (None, REHEARSAL_POSTGRES_IMAGE):
+            parser.error("--rehearse-image chooses the PostgreSQL image itself")
+        args.image = REHEARSAL_POSTGRES_IMAGE
+    elif args.image is None:
+        args.image = os.environ.get("CORE_POSTGRES_IMAGE", DEFAULT_IMAGE)
+    if args.rehearse_image is None and args.image not in ALLOWED_POSTGRES_IMAGES:
         # The drill holds the production backup, so it only ever runs a reviewed
         # image (#3426). Checked before any docker command.
         parser.error(

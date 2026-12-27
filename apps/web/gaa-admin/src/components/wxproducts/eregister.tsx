@@ -59,7 +59,11 @@ import {
   SectionCard,
   TimeMarks,
 } from "./eregister-ui";
-import type { ApprovalController, SaveStatus } from "./eregister-workbook";
+import type {
+  ApprovalController,
+  SaveStatus,
+  ValidationIssue,
+} from "./eregister-workbook";
 import { ERegisterWorkbook, NOT_TAKEN } from "./eregister-workbook";
 
 // Modernised Meteorological Observations eRegister (station 78958, MBIA).
@@ -407,14 +411,14 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // The hour was changed under readings of another one.
   const earlierHour =
     readingsHour && readingsHour !== observedAt ? readingsHour : null;
-  const [validationIssues, showValidationIssues] = useState<
-    SynopValidationIssue[]
-  >([]);
+  // Kept here and not in the form, which goes away while the archive is open.
+  const [openSigns, setOpenSigns] = useState<readonly string[]>([]);
+  const [validationIssues, showValidationIssues] = useState<ValidationIssue[]>(
+    []
+  );
   // The same list for what still runs: a paste can be refused during a check.
-  const issuesRef = useRef<SynopValidationIssue[]>([]);
-  function setValidationIssues(
-    next: SetStateAction<SynopValidationIssue[]>
-  ): void {
+  const issuesRef = useRef<ValidationIssue[]>([]);
+  function setValidationIssues(next: SetStateAction<ValidationIssue[]>): void {
     issuesRef.current =
       typeof next === "function" ? next(issuesRef.current) : next;
     showValidationIssues(issuesRef.current);
@@ -668,6 +672,14 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setApprovalStatus((current) =>
       current === "confirming" ? "idle" : current
     );
+  }
+
+  // Every question of the form is about what it holds. One place closes them all: after
+  // an edit, and after an entry that was not used. A new question belongs in here.
+  function closeQuestions() {
+    closeApprovalQuestion();
+    setReplacement(null);
+    sends.cancel();
   }
 
   async function validateDraft() {
@@ -1325,6 +1337,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setKeptValues(null);
     setReadingsHour(null);
     setValidationIssues([]);
+    setOpenSigns([]);
     setCheckedMetar(null);
     setValidationState("idle");
     setSaveState("idle");
@@ -1457,6 +1470,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           setReplacement(null);
           setView("archive");
         }}
+        onCloseQuestions={closeQuestions}
+        onOpenSign={(column) =>
+          setOpenSigns((open) => [...new Set([...open, column])])
+        }
         onSaveStationSettings={
           can("eregister.stations.manage") ? saveStationSettings : undefined
         }
@@ -1479,12 +1496,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           setSaveState((current) =>
             current === "unchanged" || current === "saved" ? "idle" : current
           );
-          setReplacement(null);
-          // A question about sending was about the values before this edit.
-          sends.cancel();
+          closeQuestions();
           if (key === "day" || key === "time_utc") setTypedAt(new Date());
           setStructuredValues((current) => ({ ...current, [key]: value }));
         }}
+        openSigns={openSigns}
         replacement={
           replacement
             ? {

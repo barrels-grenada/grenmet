@@ -339,6 +339,7 @@ export const FIELD_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 FIELD_LABELS.visibility_km = "Visibility in km";
+FIELD_LABELS.metar_text = "METAR or SPECI as sent";
 for (const mark of TIME_MARKS) {
   FIELD_LABELS[mark.key] = `Time mark: ${mark.label}`;
 }

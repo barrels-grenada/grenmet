@@ -10,6 +10,7 @@ import type { ComponentProps } from "react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import type { StationSettings } from "./eregister-derived";
+import type { ValidationIssue } from "./eregister-workbook";
 import { ERegisterWorkbook } from "./eregister-workbook";
 
 const EXPECTED_TEXT = /NSC 28\/21 Q1013=/u;
@@ -32,6 +33,9 @@ function workbook(
     earlierHour?: string;
     onStartEmpty?: () => void;
     onSubmit?: () => void;
+    onCloseQuestions?: () => void;
+    onOpenSign?: (column: string) => void;
+    openSigns?: string[];
     onValidationIssuesChange?: ComponentProps<
       typeof ERegisterWorkbook
     >["onValidationIssuesChange"];
@@ -49,6 +53,8 @@ function workbook(
       metarPreview="TGPY"
       observedAt="2026-07-07T23:00"
       onBack={vi.fn()}
+      onCloseQuestions={extra.onCloseQuestions ?? vi.fn()}
+      onOpenSign={extra.onOpenSign ?? vi.fn()}
       onSaveStationSettings={extra.onSaveStationSettings}
       onStartEmpty={extra.onStartEmpty}
       onSubmit={extra.onSubmit ?? vi.fn()}
@@ -56,6 +62,7 @@ function workbook(
       onValidationIssuesChange={extra.onValidationIssuesChange ?? vi.fn()}
       onValidationStateChange={vi.fn()}
       onValueChange={extra.onValueChange ?? vi.fn()}
+      openSigns={extra.openSigns}
       saveStatus="idle"
       send={{
         cancel: vi.fn(),
@@ -90,10 +97,13 @@ function renderEntry(start: Record<string, string>) {
   const held = { values: start };
   function Entry() {
     const [values, setValues] = useState(start);
+    const [openSigns, setOpenSigns] = useState<string[]>([]);
     held.values = values;
     return workbook([], {
+      onOpenSign: (column) => setOpenSigns((open) => [...open, column]),
       onValueChange: (key, value) =>
         setValues((current) => ({ ...current, [key]: value })),
+      openSigns,
       values,
     });
   }
@@ -500,8 +510,7 @@ it("shows no past weather hint while the hour is incomplete", () => {
 function limitedBoxes() {
   return screen
     .getAllByRole<HTMLInputElement>("textbox")
-    .filter((box) => !box.readOnly && box.maxLength > 0)
-    .filter((box) => box.closest("table") ?? box.ariaLabel?.startsWith("Time"));
+    .filter((box) => !box.readOnly && box.maxLength > 0);
 }
 
 it("refuses a paste that does not fit in any box, and never cuts it", () => {
@@ -525,6 +534,30 @@ it("refuses a paste that does not fit in any box, and never cuts it", () => {
   expect(onValueChange).not.toHaveBeenCalled();
 });
 
+it("keeps what a box did not take listed until that same box is changed", () => {
+  let issues: ValidationIssue[] = [];
+  renderWorkbook([], {
+    onValidationIssuesChange: (update) => {
+      issues = update(issues);
+    },
+    // A minus opens the sign boxes too.
+    values: { air_temp: "1050", s3_max_temp: "1050", s3_min_temp: "1050" },
+  });
+  const boxes = limitedBoxes();
+  const refuse = (box: HTMLInputElement) => {
+    const text = "5".repeat(box.maxLength + 1);
+    fireEvent.paste(box, { clipboardData: { getData: () => text } });
+  };
+  for (const box of boxes) refuse(box);
+  // One line for each box, a sign and its digits apart.
+  expect(issues).toHaveLength(boxes.length);
+  for (const [done, box] of boxes.entries()) {
+    const other = box.value === "3" ? "2" : "3";
+    fireEvent.change(box, { target: { value: other } });
+    expect(issues, box.ariaLabel ?? "").toHaveLength(boxes.length - done - 1);
+  }
+});
+
 it("leaves room for a rain timing group with a digit too many", () => {
   renderWorkbook([]);
   const timing = input("Precipitation Timing & Duration (909Rtdc)");
@@ -542,6 +575,20 @@ it("takes a paste over the text that it replaces", () => {
   expect(fireEvent.paste(box, { clipboardData })).toBe(true);
   box.setSelectionRange(2, 3);
   expect(fireEvent.paste(box, { clipboardData })).toBe(false);
+});
+
+it("refuses a pasted reading with a space inside it", () => {
+  renderWorkbook([], { values: {} });
+  const box = input("Air Temperature (TTT)");
+  const paste = (text: string) =>
+    fireEvent.paste(box, { clipboardData: { getData: () => text } });
+  expect(paste("1 05")).toBe(false);
+  expect(paste("284 ")).toBe(true);
+});
+
+it("leaves the full keyboard for the wind direction, which can be //", () => {
+  renderWorkbook([]);
+  expect(input("Wind Direction ((ddd) dd)").inputMode).toBe("");
 });
 
 it("does not count selected text as replaced when text is dropped", () => {

@@ -4131,6 +4131,7 @@ describe("what was typed and not saved", () => {
 const NOT_USED = /so it was not used/u;
 const NO_VISIBILITY = /Visibility missing/u;
 const CONTINUE = /^Continue \d\d:00 UTC$/u;
+const SIGN_OF_AIR = /^Ind\. & Sign \(1Sn\)/u;
 const ONE_DIGIT = /takes one digit, 0 to 4/u;
 
 describe("what was put into a box and not used", () => {
@@ -4212,27 +4213,98 @@ describe("what was put into a box and not used", () => {
     nothingWritten();
   });
 
-  it("closes a question about notes that was asked before it", async () => {
-    checked([
-      { code: "c", field: "wind_gust", message: "A note", severity: "warning" },
-    ]);
+  const SEND_QUESTION = { name: "Confirm send" };
+  const openQuestions = () => [
+    ...screen.queryAllByRole("alertdialog"),
+    ...screen.queryAllByRole("group", SEND_QUESTION),
+  ];
+  async function askToSend(button: string) {
     await openEntryForm();
     key(AIR, "284");
+    key(RAIN, "3");
     approve();
-    await screen.findByRole("alertdialog");
-    pasteTooLong();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await screen.findByText(APPROVED_TEXT);
+    clickButton(button);
+  }
+  // Every question of the form: a new one belongs in this list.
+  const QUESTIONS: Record<string, () => Promise<unknown>> = {
+    "approving with notes": async () => {
+      checked([
+        { code: "c", field: "wind_gust", message: "A", severity: "warning" },
+      ]);
+      await openEntryForm();
+      key(AIR, "284");
+      key(RAIN, "3");
+      approve();
+    },
+    email: () => askToSend("Email observation"),
+    "replacing an entry": async () => {
+      await openHeldHour(ACCEPTED);
+      key(AIR, "284");
+      key(RAIN, "3");
+      approve();
+    },
+    WIS2: () => askToSend("Send last obs"),
+  };
+  const REFUSED: Record<string, () => void> = {
+    "a digit": () => key(RAIN, "7"),
+    "a paste": () => pasteTooLong(),
+  };
+
+  it.each(
+    Object.keys(QUESTIONS).flatMap((question) =>
+      Object.keys(REFUSED).map((refused) => [question, refused])
+    )
+  )("closes the question about %s after %s", async (question, refused) => {
+    await QUESTIONS[question]?.();
+    await waitFor(() => expect(openQuestions()).toHaveLength(1));
+    const accepted = mocks.accept.mock.calls.length;
+    REFUSED[refused]?.();
+    expect(openQuestions()).toHaveLength(0);
+    expect(mocks.accept).toHaveBeenCalledTimes(accepted);
+    expect(mocks.email).not.toHaveBeenCalled();
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("stays when the sign beside the refused digits is typed, and asks", async () => {
+    const CHANGE = "24-hour Barometric Change (P24P24P24)";
+    await openEntryForm();
+    key(CHANGE, "012");
+    box(CHANGE).setSelectionRange(0, 3);
+    const clipboardData = { getData: () => "80345" };
+    expect(fireEvent.paste(box(CHANGE), { clipboardData })).toBe(false);
+    key("Ind. & Sign (5j1)", "8");
+    expect(screen.getByText(NOT_USED)).toBeTruthy();
+    approve();
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toMatch(ONE_NOTE);
     nothingWritten();
   });
 
-  it("closes a question about replacing an entry that was asked before it", async () => {
-    await openHeldHour(ACCEPTED);
+  it("keeps the sign box of a recovered minus open while the archive is read", async () => {
+    await openEntryForm();
     key(AIR, "284");
-    approve();
-    await screen.findByRole("alertdialog");
-    pasteTooLong();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    nothingWritten();
+    cleanup();
+    const [name = ""] = Object.keys(localStorage);
+    const kept = localStorage.getItem(name) ?? "";
+    expect(kept).toContain('"air_temp":"284"');
+    localStorage.setItem(
+      name,
+      kept.replace('"air_temp":"284"', '"air_temp":"1050"')
+    );
+    render(<ERegister keepsTyped />);
+    fireEvent.click(await screen.findByRole("button", { name: CONTINUE }));
+    const sign = () =>
+      screen.getAllByLabelText<HTMLInputElement>(SIGN_OF_AIR)[0];
+    await waitFor(() => expect(sign()?.value).toBe("1"));
+    fireEvent.change(sign() as HTMLInputElement, { target: { value: "" } });
+    clickButton("Observation archive");
+    fireEvent.click(screen.getByRole("button", { name: CONTINUE }));
+    expect(sign()?.readOnly).toBe(false);
+    fireEvent.change(sign() as HTMLInputElement, { target: { value: "1" } });
+    expect(box(AIR).value).toBe("050");
+    expect(sign()?.value).toBe("1");
   });
 
   it("says so for a digit that iR does not take, typed over another one", async () => {

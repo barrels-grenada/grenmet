@@ -37,10 +37,10 @@ function pastWeatherHint(hour: string) {
 }
 
 const COPY_FEEDBACK_MS = 2000;
-/** Pasted or dropped text that an entry box would have cut. */
 /** What was put into a box and not used: the box holds what it held before. */
 export const NOT_TAKEN = "not_taken";
 const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
+const INNER_SPACE = /\s/u;
 
 interface Station {
   icao: string;
@@ -50,7 +50,8 @@ interface Station {
   position: string;
 }
 
-type ValidationIssue = SynopValidationIssue;
+/** `cell`: the one box of a refused entry; a sign and its digits share a field. */
+export type ValidationIssue = SynopValidationIssue & { cell?: string };
 type Status = "idle" | "checking" | "valid" | "invalid" | "error";
 /** "unchanged": the hour is already approved with these values; nothing was saved. */
 export type SaveStatus =
@@ -126,6 +127,10 @@ interface Props {
   metarPreview: string;
   observedAt: string;
   onBack: () => void;
+  /** Close every question that is open: what it was about has changed. */
+  onCloseQuestions: () => void;
+  /** Keep the sign box of this column open: its minus was changed here. */
+  onOpenSign: (column: string) => void;
   onSaveStationSettings?: (
     settings: StationSettings
   ) => Promise<SettingsSaveResult>;
@@ -138,6 +143,8 @@ interface Props {
   ) => void;
   onValidationStateChange: (state: Status) => void;
   onValueChange: (key: string, value: string) => void;
+  /** The columns whose sign box stays open, for as long as this form lives. */
+  openSigns?: readonly string[];
   replacement?: {
     cancel: () => void;
     /** Absent for an account without `eregister.observations.correct`. */
@@ -180,9 +187,12 @@ function describedBy(severity: "error" | "warning" | undefined) {
 
 function issueSeverity(
   issues: ValidationIssue[],
-  field: string
+  field: string,
+  cell: string
 ): "error" | "warning" | undefined {
-  const matches = issues.filter((issue) => issue.field === field);
+  const matches = issues.filter((issue) =>
+    issue.cell ? issue.cell === cell : issue.field === field
+  );
   if (matches.some((issue) => (issue.severity ?? "error") === "error")) {
     return "error";
   }
@@ -331,6 +341,9 @@ export function ERegisterWorkbook({
   metarPreview,
   expectedMetar,
   onBack,
+  onCloseQuestions,
+  onOpenSign,
+  openSigns = [],
   onValueChange,
   onValidationIssuesChange,
   onValidationStateChange,
@@ -376,37 +389,41 @@ export function ERegisterWorkbook({
     }
     setTimeout(() => setCopyState("idle"), COPY_FEEDBACK_MS);
   }
-  const changed = (keys: readonly string[]) => {
+  // What the register said of a value goes when the value changes: it is checked again.
+  // What a box did not take goes only when somebody changes that box.
+  const changed = (cell: string, keys: readonly string[]) => {
     onValidationIssuesChange((current) =>
-      current.filter((issue) => !keys.includes(issue.field))
+      current.filter((issue) =>
+        issue.cell ? issue.cell !== cell : !keys.includes(issue.field)
+      )
     );
     onValidationStateChange("idle");
   };
-  // The boxes of a minus that was in the record, once somebody changed it here.
-  const [openSigns, setOpenSigns] = useState<readonly string[]>([]);
-  const notUsed = (field: string, message: string) => {
+  const notUsed = (cell: string, field: string, message: string) => {
     onValidationIssuesChange((current) => [
-      ...current.filter(
-        (issue) => issue.field !== field || issue.code !== NOT_TAKEN
-      ),
-      { code: NOT_TAKEN, field, message, severity: "warning" },
+      ...current.filter((issue) => issue.cell !== cell),
+      { cell, code: NOT_TAKEN, field, message, severity: "warning" },
     ]);
     // A question that is open was asked before this: its yes would be about less.
-    if (approval?.status === "confirming") approval.cancel();
-    replacement?.cancel();
+    onCloseQuestions();
   };
   const refuseCut = (
     event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
     text: string,
-    field = "",
+    {
+      cell,
+      field,
+      name = "box",
+    }: { cell: string; field: string; name?: string },
     taken = true
   ) => {
     const box = event.currentTarget;
     if (taken && fitsEntry(box, text, event.type === "drop")) return;
     event.preventDefault();
     notUsed(
+      cell,
       field,
-      "The pasted text does not fit in this box, so it was not used. Type the value."
+      `The pasted text does not fit in this ${name}, so it was not used. Type the value.`
     );
   };
   const renderTable = (section: (typeof REGISTER_SECTIONS)[number]) => (
@@ -416,8 +433,9 @@ export function ERegisterWorkbook({
       renderValue={(column: FieldColumn, layer) => {
         const upper = layer === "upper" ? column.upper : undefined;
         const keys = upper ? [upper.key] : columnKeys(column);
+        const cell = upper ? `${column.id}:upper` : column.id;
         const severity = keys
-          .map((k) => issueSeverity(issues, k))
+          .map((k) => issueSeverity(issues, k, cell))
           .reduce<"error" | "warning" | undefined>(
             (worst, next) =>
               worst === "error" || next === "error" ? "error" : (worst ?? next),
@@ -459,6 +477,11 @@ export function ERegisterWorkbook({
           maxLength = column.signed.role === "sign" ? 2 : 4;
         }
         const sign = !upper && column.signed?.role === "sign";
+        const target = {
+          cell,
+          field: keys[0] ?? column.key,
+          name: sign ? "sign box" : "box",
+        };
         let width = "w-12";
         if (column.wide) width = "w-56 text-left";
         else if (column.size === "md") width = "w-16";
@@ -467,9 +490,12 @@ export function ERegisterWorkbook({
         if (upper) value = values[upper.key] ?? "";
         else if (sign) value = signDigit(column, values);
         // What a box takes besides its length: iR one digit, a keyed sign with no
-        // other indicator before it.
+        // other indicator before it, the digits of a reading in one piece.
         const takes = (text: string) => {
           if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
+          if (column.signed && !upper && !sign) {
+            return !INNER_SPACE.test(text.trim());
+          }
           return (
             !sign ||
             text.length < 2 ||
@@ -496,10 +522,9 @@ export function ERegisterWorkbook({
                 "border-destructive bg-destructive/10 text-destructive",
               severity === "warning" && "border-warning bg-warning-soft/30"
             )}
+            // Not for the wind direction: the number keys of a phone have no "/".
             inputMode={
-              precipIndicator || weatherIndicator || column.key === "wind_dir"
-                ? "numeric"
-                : undefined
+              precipIndicator || weatherIndicator ? "numeric" : undefined
             }
             maxLength={maxLength}
             onChange={(event) => {
@@ -510,6 +535,7 @@ export function ERegisterWorkbook({
                 !PRECIP_INDICATOR_DIGIT.test(text)
               ) {
                 notUsed(
+                  cell,
                   column.key,
                   "This box takes one digit, 0 to 4, so what was typed was not used."
                 );
@@ -517,7 +543,7 @@ export function ERegisterWorkbook({
               }
               if (signIsOpen) {
                 // It stays open, so that a sign cleared by mistake can come back.
-                setOpenSigns((open) => [...new Set([...open, column.id])]);
+                onOpenSign(column.id);
               }
               if (upper) {
                 onValueChange(upper.key, text);
@@ -526,18 +552,18 @@ export function ERegisterWorkbook({
                   onValueChange(key, keyed);
                 }
               }
-              changed(keys);
+              changed(cell, keys);
               if (precipIndicator && !value && text) {
                 weatherIndicatorInput.current?.focus();
               }
             }}
             onDrop={(event) => {
               const text = event.dataTransfer.getData("text");
-              refuseCut(event, text, keys[0], takes(text));
+              refuseCut(event, text, target, takes(text));
             }}
             onPaste={(event) => {
               const text = event.clipboardData.getData("text");
-              refuseCut(event, text, keys[0], takes(text));
+              refuseCut(event, text, target, takes(text));
             }}
             placeholder={placeholderFor(column, upper !== undefined, shown)}
             ref={weatherIndicator ? weatherIndicatorInput : undefined}
@@ -626,10 +652,7 @@ export function ERegisterWorkbook({
                 </p>
                 <Button
                   disabled={!onStartEmpty}
-                  onClick={() => {
-                    setOpenSigns([]);
-                    onStartEmpty?.();
-                  }}
+                  onClick={() => onStartEmpty?.()}
                   size="sm"
                   type="button"
                   variant="outline"
@@ -655,13 +678,19 @@ export function ERegisterWorkbook({
                     maxLength={16}
                     onChange={(event) => {
                       onValueChange(key, event.target.value);
-                      changed([key]);
+                      changed(key, [key]);
                     }}
                     onDrop={(event) =>
-                      refuseCut(event, event.dataTransfer.getData("text"), key)
+                      refuseCut(event, event.dataTransfer.getData("text"), {
+                        cell: key,
+                        field: key,
+                      })
                     }
                     onPaste={(event) =>
-                      refuseCut(event, event.clipboardData.getData("text"), key)
+                      refuseCut(event, event.clipboardData.getData("text"), {
+                        cell: key,
+                        field: key,
+                      })
                     }
                     value={values[key] ?? ""}
                   />
@@ -752,7 +781,7 @@ export function ERegisterWorkbook({
                 Note · does not block saving
               </p>
               {warnings.map((issue) => (
-                <p key={`${issue.field}-${issue.message}`}>
+                <p key={`${issue.cell ?? issue.field}-${issue.message}`}>
                   <strong>{FIELD_LABELS[issue.field] ?? issue.field}</strong>:{" "}
                   {issue.message}
                   <RegisterReference code={issue.code} field={issue.field} />
@@ -1009,8 +1038,21 @@ export function ERegisterWorkbook({
                 className="font-mono text-xs"
                 disabled={approval?.busy || saving}
                 maxLength={400}
-                onChange={(event) =>
-                  onValueChange("metar_text", event.target.value)
+                onChange={(event) => {
+                  onValueChange("metar_text", event.target.value);
+                  changed("metar_text", []);
+                }}
+                onDrop={(event) =>
+                  refuseCut(event, event.dataTransfer.getData("text"), {
+                    cell: "metar_text",
+                    field: "metar_text",
+                  })
+                }
+                onPaste={(event) =>
+                  refuseCut(event, event.clipboardData.getData("text"), {
+                    cell: "metar_text",
+                    field: "metar_text",
+                  })
                 }
                 placeholder="METAR TGPY 071200Z 07015KT 9999 FEW018 28/21 Q1016="
                 value={values.metar_text ?? ""}

@@ -16,14 +16,13 @@
 // lock cannot always be released by the run that took it. `sweep` is for a
 // maintainer's machine: it deletes the lock of every closed issue.
 //
-// Usage: node scripts/agents/claim-issue.mjs claim|release <issue> [--remote origin]
-//          [--as <name>] [--stale-hours 24] [--no-label]
-//        node scripts/agents/claim-issue.mjs beat <issue> --as <name>
+// Usage: node scripts/agents/claim-issue.mjs claim|beat|release <issue> --as <name>
+//          [--remote origin] [--stale-hours 24] [--no-label]
 //        node scripts/agents/claim-issue.mjs sweep [--dry-run] [--remote origin]
+// AGENT_NAME in the environment can stand in for --as.
 // Exit codes: 0 claimed/released/renewed, 3 held by another or no lock, 2 usage or git error.
 
 import { spawnSync } from "node:child_process";
-import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 
@@ -282,7 +281,7 @@ function parseArgs(argv) {
   const takesIssue = command !== "sweep";
   const [issueText, ...rest] = takesIssue ? tail : [undefined, ...tail];
   const options = {
-    claimant: process.env.AGENT_NAME ?? `${hostname()}-${process.pid}`,
+    claimant: process.env.AGENT_NAME,
     command,
     issue: Number(issueText),
     label: true,
@@ -294,10 +293,12 @@ function parseArgs(argv) {
     throw new Error(
       "Usage: claim-issue.mjs claim|beat|release <issue> | sweep [options]"
     );
-  options.named = rest.includes("--as");
-  if (command === "beat" && !options.named)
-    throw new Error("beat needs --as with the name the claim used");
-  if (takesIssue) assertIssue(options.issue);
+  if (takesIssue) {
+    assertIssue(options.issue);
+    // Without the name, a release would delete the lock of whoever holds it.
+    if (!options.claimant)
+      throw new Error(`${command} needs --as with the name of this run`);
+  }
   return options;
 }
 
@@ -406,7 +407,7 @@ function main() {
   if (options.command === "release") {
     const result = releaseLock({
       ...common,
-      claimant: options.named ? options.claimant : undefined,
+      claimant: options.claimant,
     });
     if (options.label && result.reason !== "other")
       setLabel(options.issue, false);

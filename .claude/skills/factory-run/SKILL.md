@@ -60,9 +60,10 @@ Give each run its own `<agent>` name. Exit code 3 from the claim means another r
 `human: true`, relabel the issue `ready-for-human` with the reason, release the
 claim and skip.
 
-Renew the claim after each step (built, tests pass, review back) and before a
-long wait. After 2 silent hours another run may take the issue. Exit code 3
-means the lock is not yours any more: stop that issue.
+Renew the claim after each step (built, tests pass, review back), before a long
+wait and right before each push. After 2 silent hours another run may take the
+issue. Exit code 3 means the lock is not yours any more: do not push, stop that
+issue.
 
 ```bash
 node scripts/agents/claim-issue.mjs beat <n> --as <agent>

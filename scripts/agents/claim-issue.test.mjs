@@ -58,7 +58,9 @@ const remoteLocks = (origin) =>
 
 function run(cwd, args) {
   return new Promise((resolve) => {
-    const child = spawn("node", [SCRIPT, ...args, "--no-label"], { cwd });
+    // A name in the developer's own environment must not decide a test.
+    const { AGENT_NAME: _, ...env } = process.env;
+    const child = spawn("node", [SCRIPT, ...args, "--no-label"], { cwd, env });
     let stdout = "";
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
@@ -89,24 +91,26 @@ test("five simultaneous claimants: exactly one wins", async (t) => {
 test("different issues can be claimed in parallel", async (t) => {
   const { workdirs } = createRemote(t, 2);
   const [a, b] = await Promise.all([
-    run(workdirs[0], ["claim", "1"]),
-    run(workdirs[1], ["claim", "2"]),
+    run(workdirs[0], ["claim", "1", "--as", "alpha"]),
+    run(workdirs[1], ["claim", "2", "--as", "beta"]),
   ]);
   assert.deepEqual([a.status, b.status], [0, 0]);
 });
 
 test("release frees the issue for the next claimant", async (t) => {
   const { origin, workdirs } = createRemote(t, 2);
-  assert.equal((await run(workdirs[0], ["claim", "9"])).status, 0);
-  const released = await run(workdirs[0], ["release", "9"]);
+  const claimed = await run(workdirs[0], ["claim", "9", "--as", "alpha"]);
+  assert.equal(claimed.status, 0);
+  const released = await run(workdirs[0], ["release", "9", "--as", "alpha"]);
   assert.equal(released.status, 0);
   assert.equal(remoteLocks(origin), "");
-  assert.equal((await run(workdirs[1], ["claim", "9"])).status, 0);
+  const next = await run(workdirs[1], ["claim", "9", "--as", "beta"]);
+  assert.equal(next.status, 0);
 });
 
 test("releasing a lock that does not exist is harmless", async (t) => {
   const { workdirs } = createRemote(t);
-  const result = await run(workdirs[0], ["release", "5"]);
+  const result = await run(workdirs[0], ["release", "5", "--as", "alpha"]);
   assert.equal(result.status, 0);
   assert.match(result.stdout, NO_LOCK);
 });
@@ -281,7 +285,7 @@ test("the release command tells a maintainer how to clear a refused lock", async
   const { origin, workdirs } = createRemote(t);
   claimLock({ claimant: "cloud", cwd: workdirs[0], issue: 8 });
   refuseDeletes(origin);
-  const result = await run(workdirs[0], ["release", "8"]);
+  const result = await run(workdirs[0], ["release", "8", "--as", "cloud"]);
   assert.equal(result.status, 0);
   assert.match(result.stdout, REFUSED);
 });
@@ -455,6 +459,14 @@ test("release with a name keeps the lock of another run", async (t) => {
   assert.notEqual(remoteLocks(origin), "");
   await run(workdirs[0], ["release", "7", "--as", "beta"]);
   assert.equal(remoteLocks(origin), "");
+});
+
+test("a release without a name is refused and keeps the lock", async (t) => {
+  const { origin, workdirs } = createRemote(t);
+  await run(workdirs[0], ["claim", "7", "--as", "beta"]);
+  const result = await run(workdirs[0], ["release", "7"]);
+  assert.equal(result.status, 2);
+  assert.notEqual(remoteLocks(origin), "");
 });
 
 test("a link to the issue in the PR body counts as a mention", () => {

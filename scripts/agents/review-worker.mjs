@@ -33,6 +33,7 @@ import {
 
 export const REPO = GRENMET_REPO;
 export const REVIEW_LABEL = "factory-review";
+const CLAIMANT = "factory-review-worker";
 export const CONTEXTS = {
   code: "Factory review",
   security: "Factory security review",
@@ -824,10 +825,11 @@ export function services(root = ROOT, spawn = spawnSync, env = process.env) {
       claimLock({
         cwd: root,
         issue: number,
-        claimant: "factory-review-worker",
+        claimant: CLAIMANT,
         staleHours: Number.POSITIVE_INFINITY,
       }),
-    release: (number) => releaseLock({ cwd: root, issue: number }),
+    release: (number) =>
+      releaseLock({ claimant: CLAIMANT, cwd: root, issue: number }),
     prepare: (head, base) => {
       command(spawn, "git", ["fetch", "--no-tags", "origin", head, base], root);
       return command(spawn, "git", ["merge-base", head, base], root);

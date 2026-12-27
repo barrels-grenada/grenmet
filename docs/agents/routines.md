@@ -74,9 +74,9 @@ Owner decisions, 21 Nov 2026:
   (2 once it was renewed) with no open PR for the issue and `claim` takes it over (it logs that it did). A lock
   younger than its limit, or one whose issue has an open PR (a closing reference, `#<n>` as a whole token in title or body, or an
   `agent/<n>-*` branch), is never taken over, and neither is one when `gh` cannot
-  answer. Run `claim-issue.mjs beat <n> --as <agent>` after each step: a lock that
+  answer. Run `claim-issue.mjs beat <n> --as <agent>` after each step and right before each push: a lock that
   was renewed once is free after 2 silent hours instead of 24 (an open PR still
-  keeps it), and exit code 3 means another run has it.
+  keeps it), and exit code 3 means another run has it: do not push.
 - **Cloud sandbox limits.** `gh pr` and `gh issue` are blocked (they use
   GraphQL); `gh api` over REST works. Create the PR, list checks, comment, label
   and merge with the REST forms in [tool-usage.md](tool-usage.md) → Cloud

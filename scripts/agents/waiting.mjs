@@ -219,7 +219,7 @@ function gateAnswer({ results, verdict }, { mergeable, queue }) {
       "ci",
       "reviewed and green; GitHub is still working out whether it conflicts"
     );
-  return answer("agent", "reviewed and green; land it with land.mjs");
+  return answer("agent", "the review gate passes; land.mjs decides");
 }
 
 /**

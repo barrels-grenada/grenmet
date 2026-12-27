@@ -65,6 +65,7 @@ turns.
 | App | State |
 | --- | --- |
 | Salesbus | on the shared class |
+| Parking | on the shared class |
 | Shop Keeper | next, once Salesbus has run on staging: needs `userId()` and the key listing |
 | Janitor, staff bus | last: need the second behaviour as an option, `discard`, the full name and the stored id |
 

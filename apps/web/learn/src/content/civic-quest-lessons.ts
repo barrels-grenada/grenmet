@@ -601,23 +601,23 @@ export const civicQuestLessons: readonly Lesson[] = [
       {
         id: "population-3",
         prompt:
-          "Which is a possible benefit of emigration to the origin country?",
+          "Marva moves from Grenville to Toronto for work and sends her mother money every month for school fees and house repairs. How does this help Grenada?",
         options: [
           {
             id: "a",
-            label: "Remittance income",
+            label: "It brings income from abroad into households",
           },
           {
             id: "b",
-            label: "Automatic population growth",
+            label: "It raises the birth rate",
           },
           {
             id: "c",
-            label: "Guaranteed lower inequality",
+            label: "It replaces the skills that left with her",
           },
           {
             id: "d",
-            label: "Elimination of skill shortages",
+            label: "It ends the need to export goods",
           },
         ],
         correctOptionId: "a",

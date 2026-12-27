@@ -780,7 +780,7 @@ export const mathLabLessons: readonly Lesson[] = [
     questions: [
       {
         id: "functions-1",
-        prompt: "If f(x) = 2x - 3, what is f(5)?",
+        prompt: "If f(x) = 4x - 7, what is f(5)?",
         options: [
           {
             id: "a",
@@ -788,20 +788,20 @@ export const mathLabLessons: readonly Lesson[] = [
           },
           {
             id: "b",
-            label: "7",
+            label: "6",
           },
           {
             id: "c",
-            label: "10",
+            label: "13",
           },
           {
             id: "d",
-            label: "13",
+            label: "27",
           },
         ],
-        correctOptionId: "b",
+        correctOptionId: "c",
         hint: "Replace x with 5 before applying the operations.",
-        explanation: "f(5) = 2(5) - 3 = 7.",
+        explanation: "f(5) = 4(5) - 7 = 13.",
       },
       {
         id: "functions-2",

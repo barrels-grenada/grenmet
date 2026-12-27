@@ -5,12 +5,19 @@ import { createContext, useContext } from "react";
 
 const Writer = createContext<string | undefined>(undefined);
 
-/** Says who opened the page, for every form on it; the wall screen has none. */
+/**
+ * Says who opened the page, for every form on it; the wall screen has none.
+ * The key starts the forms again when the page is for another account.
+ */
 export function WriterProvider({
   children,
   id,
 }: Readonly<{ children: ReactNode; id: string | undefined }>) {
-  return <Writer value={id}>{children}</Writer>;
+  return (
+    <Writer key={id} value={id}>
+      {children}
+    </Writer>
+  );
 }
 
 /**

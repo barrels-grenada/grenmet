@@ -11,9 +11,20 @@ type Post = (
   context: { params: Promise<Record<string, string>> }
 ) => Promise<Response>;
 
-const all = Object.entries(
+const modules = Object.entries(
   import.meta.glob<{ POST?: Post }>("/src/app/**/route.ts", { eager: true })
-).flatMap(([path, { POST }]) => (POST ? [{ path, POST }] : []));
+);
+const all = modules.flatMap(([path, { POST }]) =>
+  POST ? [{ path, POST }] : []
+);
+const sources = Object.entries(
+  import.meta.glob<string>("/src/**/*.{ts,tsx}", {
+    eager: true,
+    import: "default",
+    query: "?raw",
+  })
+).filter(([path]) => !path.includes(".test."));
+const SERVER_ACTION = /^\s*["']use server["']/mu;
 
 /** These write nothing in a person's name. */
 const NO_FORM = [
@@ -76,6 +87,18 @@ it("finds the write routes", () => {
   expect(all).toHaveLength(routes.length + NO_FORM.length);
 });
 
+it("knows no other way to write", () => {
+  const others = modules.flatMap(([path, methods]) =>
+    ["PUT", "PATCH", "DELETE"]
+      .filter((method) => method in methods)
+      .map((method) => `${method} ${path}`)
+  );
+  const actions = sources.filter(([, code]) => SERVER_ACTION.test(code));
+  expect(sources.length).toBeGreaterThan(modules.length);
+  expect(others).toEqual([]);
+  expect(actions.map(([path]) => path)).toEqual([]);
+});
+
 describe.each(routes)("$path", ({ POST }) => {
   it.each(refusals)("answers $kind to a script", async (refusal) => {
     const response = await POST(post(refusal.body, true), { params });
@@ -95,6 +118,7 @@ describe.each(routes)("$path", ({ POST }) => {
     } else {
       expect(response.status).toBe(refusal.status);
       expect(page).toContain(refusal.words);
+      expect(page).toContain("What was typed is not shown here.");
     }
     expect(cookies).not.toContain("ops_draft");
     expect(page).not.toContain(TYPED);

@@ -39,7 +39,7 @@ const WORDS: Record<string, string> = {
   "other-person":
     "Somebody else signed in on this browser after the page was opened, so nothing was saved.",
   "out-of-date":
-    "The page was out of date, so nothing was saved. It is up to date now: enter it again.",
+    "The page was out of date, so nothing was saved. It is up to date now: please do it again.",
   "no-log": "There is no ops log to write to yet. Ask an administrator.",
   "not-found": "Organisation not found.",
   conflict:

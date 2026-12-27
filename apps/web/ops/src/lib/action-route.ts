@@ -86,6 +86,14 @@ const OUT_OF_DATE: ActionResult = {
     "This page is out of date, so nothing was saved. Copy your text first, then read the page again and send it.",
 };
 
+/** The same refusals on a page of their own, which never shows what was typed. */
+const NOT_SHOWN: Partial<Record<ActionResult["kind"], string>> = {
+  "other-person":
+    "Somebody else signed in on this browser after the page was opened, so nothing was saved. What was typed is not shown here.",
+  "out-of-date":
+    "This page is out of date, so nothing was saved. What was typed is not shown here. Go back to the page and enter it again.",
+};
+
 /**
  * The refusal of a form that the signed-in person did not open
  * (`WriterField`), or of one that does not say who did.
@@ -213,7 +221,7 @@ export async function handleAction<S extends z.ZodType>(
   }
   if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
     return answerRefused({
-      message: messageOf(result),
+      message: NOT_SHOWN[result.kind] ?? messageOf(result),
       now: nowOf(result),
       // Never show one person's words to another.
       raw: own,

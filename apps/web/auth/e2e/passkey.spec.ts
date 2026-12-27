@@ -119,10 +119,19 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     await expect(page).toHaveURL(ACCOUNT_STUB);
     expect(await authenticator.credentials()).toHaveLength(1);
 
-    // 2. Sign out and sign in again with the passkey from the email box.
+    // 2. Sign out and sign in again with the passkey: first from the email box,
+    // where the device answers the autofill offer as the page loads.
     await context.clearCookies();
     await page.goto("/");
+    await expect(page).toHaveURL(ACCOUNT_STUB);
+
+    // Then with the button. The device waits until it is pressed: answering the
+    // autofill offer signs in first, and the button then asks who is signing in.
+    await context.clearCookies();
+    await authenticator.answers(false);
+    await page.goto("/");
     await page.getByRole("button", { name: SIGN_IN_WITH_PASSKEY }).click();
+    await authenticator.answers(true);
     await expect(page).toHaveURL(ACCOUNT_STUB);
 
     // 3. Security in the account app: rename the passkey.

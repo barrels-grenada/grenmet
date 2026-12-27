@@ -236,11 +236,13 @@
     "src/data/source/verification/recorded-totals.json": "1f5dea014f069314df2b134de63d5e57cdb55a9730343141914290fec2d84a27",
     "scripts/history/archive.py": "9ac09294857ba9aa9ac50ff22c1a1e00c38c46ac3ca561b43195de7d1e3e17a8",
     "scripts/history/build.py": "de3054defd1efbf4196edf1d3faa3bfb824f1f97cb4c73f72c9ce9121eb90cca",
+    "scripts/history/capture_sources.py": "37689a1c944b8b72e5a8fea2728a333b4a651fd3dd7c8ac8df2bdd6eb2303d5d",
     "scripts/history/elections.py": "11e5b9e6af4f10ae97173f3e915289e09ad43ddb9c39a65248943ef6370150fd",
     "scripts/history/features.py": "7d43fb17b9075f338aaf3201a969ead3d0c160076f4a882b3ce5580b42a21121",
     "scripts/history/import_peo_registers.py": "696e539ed70ffba122d278c17b25e6df6a8e4da9cda788eddde6dc803226cae6",
     "scripts/history/measures.py": "b47aea6a87670b2b6ef265e09cde21ff23fa5ee29e89178d10b36b45e4c9734d",
     "scripts/history/stations.py": "729554a7fc31bb9c186040e358bba38e34f3109131dde9bf578e63778d7c56f2",
+    "scripts/history/test_capture_sources.py": "241a0c39d928af3943bd384fd66df30456b8b8b9603a24385e136e0cf5c9ffb6",
     "scripts/history/test_import_peo_registers.py": "3cdd3baf648dc61d8fbe4d8e37aa51f5f6365d2c8c9664e92b4c77c8d28460bf",
     "scripts/history/validation.py": "326800ed2edeeebdb8c3f21a46793f212a97e925484dd939e906fadcb679f567"
   },

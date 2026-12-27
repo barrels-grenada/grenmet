@@ -175,7 +175,7 @@ export async function remindReadSignAction(
       status: "done",
       message:
         waiting === 0
-          ? "Everybody has confirmed it."
+          ? "Everybody you can remind has confirmed it."
           : "No reminder was sent. A person gets one at most every 20 hours, and none when HR has switched this message off.",
     };
   }

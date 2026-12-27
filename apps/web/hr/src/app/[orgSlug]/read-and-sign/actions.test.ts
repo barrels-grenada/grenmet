@@ -208,7 +208,7 @@ describe("reminders and withdrawal", () => {
       { reminded: 0, waiting: 2 },
       "No reminder was sent. A person gets one at most every 20 hours, and none when HR has switched this message off.",
     ],
-    [{ reminded: 0, waiting: 0 }, "Everybody has confirmed it."],
+    [{ reminded: 0, waiting: 0 }, "Everybody you can remind has confirmed it."],
   ])("says what %o means", async (value, message) => {
     vi.mocked(remindReadSign).mockResolvedValue({ ok: true, value });
     expect(await sendRemindReadSign("gaa", ID, IDLE)).toEqual({

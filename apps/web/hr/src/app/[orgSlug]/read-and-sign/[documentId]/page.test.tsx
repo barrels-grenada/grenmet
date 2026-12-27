@@ -68,11 +68,11 @@ function mockReaders(count: number, document: ReadSignDocumentPublic) {
   });
 }
 
-async function show(page?: string) {
+async function show(page?: string, waiting = "1") {
   render(
     await DocumentPage({
       params: Promise.resolve({ documentId: ID, orgSlug: "gaa" }),
-      searchParams: Promise.resolve({ page, waiting: "1" }),
+      searchParams: Promise.resolve({ page, waiting }),
     })
   );
 }
@@ -147,6 +147,18 @@ describe("One document to sign (/<orgSlug>/read-and-sign/<id>)", () => {
     expect(screen.getByText(VERSION_TWO)).toBeInTheDocument();
     expect(screen.queryByText(EVERYBODY)).not.toBeInTheDocument();
     expect(screen.queryByText("Who has confirmed")).not.toBeInTheDocument();
+  });
+
+  it("speaks only of the people this viewer may see when nobody has to confirm", async () => {
+    const document = mockDocument({ confirmed: 0, needed: 0 });
+    mockReaders(0, document);
+    await show(undefined, "");
+    expect(
+      screen.getByText("Nobody you can see has to read it.")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Nobody you can see has to confirm it")
+    ).toBeInTheDocument();
   });
 
   it("keeps the document on the page when the readers do not load", async () => {

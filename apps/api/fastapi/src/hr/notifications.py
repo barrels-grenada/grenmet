@@ -6,8 +6,6 @@ approver comments and restricted document titles stay behind the login.
 
 import logging
 import uuid
-from collections import defaultdict
-from collections.abc import Collection
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -896,6 +894,21 @@ async def _department_id(session: AsyncSession, user_id: uuid.UUID) -> str | Non
     return department_id
 
 
+async def _not_started(
+    session: AsyncSession, user_ids: set[uuid.UUID], organisation_id: str | None
+) -> set[uuid.UUID]:
+    """Those of ``user_ids`` whose first day in the organisation is still to come.
+    Somebody without a start date, or without an employment record here, is not."""
+    ahead = await session.scalars(
+        select(EmploymentRecord.user_id).where(
+            EmploymentRecord.user_id.in_(user_ids),
+            EmploymentRecord.organisation_id == organisation_id,
+            EmploymentRecord.start_date > today(),
+        )
+    )
+    return set(ahead.all())
+
+
 async def _notify_owner_and_officers(
     session: AsyncSession,
     *,
@@ -906,43 +919,51 @@ async def _notify_owner_and_officers(
     event_key: str,
     department_id: str | None = None,
     also: set[uuid.UUID] | None = None,
-    leave_out: Collection[uuid.UUID] = (),
+    from_first_day: bool = False,
     **kwargs: Any,
 ) -> int:
     """Tell the record's owner and the event's role holders (HR officers) with the
     people in ``also`` (the owner's supervisor, who gets the officers' link), each
     with the link that suits them. The owner's own HR app page is wrong for an
     officer, and an officer's page may be refused to the owner, so the two get
-    separate notifications. Equal links need only one. ``leave_out`` is told nothing,
-    whichever way they would have been reached."""
+    separate notifications. Equal links need only one. With ``from_first_day``
+    nobody is told before their own first day, whichever way they are reached: the
+    start dates are read after the list of people is complete, and nobody joins that
+    list later."""
+    owner = {owner_id}
+    others = set(also or ()) - owner
+    if from_first_day:
+        setting = await notification_service.effective_setting(
+            session, organisation_id, event_key
+        )
+        others |= await notification_service.users_with_roles(
+            session,
+            setting.roles,
+            organisation_id=organisation_id,
+            department_id=department_id,
+        )
+        waiting = await _not_started(session, owner | others, organisation_id)
+        owner -= waiting
+        others -= waiting
     if owner_link == officer_link:
         return await notification_service.notify(
             session,
             event_key=event_key,
             organisation_id=organisation_id,
             department_id=department_id,
-            recipients={owner_id, *(also or ())},
+            recipients=owner | others,
             link_path=owner_link,
-            exclude=leave_out,
+            recipients_only=from_first_day,
             **kwargs,
         )
-    setting = await notification_service.effective_setting(
-        session, organisation_id, event_key
-    )
-    officers = await notification_service.users_with_roles(
-        session,
-        setting.roles,
-        organisation_id=organisation_id,
-        department_id=department_id,
-    )
     notified = await notification_service.notify(
         session,
         event_key=event_key,
         organisation_id=organisation_id,
         department_id=department_id,
-        recipients=(owner_id,),
+        recipients=owner,
         link_path=owner_link,
-        exclude=officers - {owner_id},
+        recipients_only=True,
         **kwargs,
     )
     return notified + await notification_service.notify(
@@ -950,9 +971,10 @@ async def _notify_owner_and_officers(
         event_key=event_key,
         organisation_id=organisation_id,
         department_id=department_id,
-        recipients=also or (),
+        recipients=others,
         link_path=officer_link,
-        exclude={owner_id, *leave_out},
+        exclude={owner_id},
+        recipients_only=from_first_day,
         **kwargs,
     )
 
@@ -1052,15 +1074,6 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
         select(TrainingRequirement).where(TrainingRequirement.ended_at.is_(None))
     ):
         required.setdefault(requirement.organisation_id, []).append(requirement)
-    # Supervisors and role holders too; one without an employment record here stays.
-    not_started: defaultdict[str, set[uuid.UUID]] = defaultdict(set)
-    ahead = await session.execute(
-        select(EmploymentRecord.organisation_id, EmploymentRecord.user_id).where(
-            EmploymentRecord.start_date > start
-        )
-    )
-    for organisation_id, person_id in ahead.tuples():
-        not_started[organisation_id].add(person_id)
     leads: dict[str, list[int]] = {}
     notified = 0
     for (user_id, course), records in courses.items():
@@ -1088,7 +1101,7 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
             organisation_id=organisation_id,
             owner_id=user_id,
             also=await _supervisors_of(session, {user_id}, organisation_id),
-            leave_out=not_started[organisation_id],
+            from_first_day=True,
             context={
                 "course_name": held.record.course_name,
                 "employee_name": await _name(session, user_id),

@@ -273,7 +273,7 @@ function Readers({
       <p className="text-muted-foreground">
         {waiting
           ? "Everybody you can see has confirmed it."
-          : "Nobody employed now has to read it."}
+          : "Nobody you can see has to read it."}
       </p>
     );
   }

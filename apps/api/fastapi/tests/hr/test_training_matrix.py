@@ -642,3 +642,108 @@ async def test_nobody_is_told_of_training_before_their_own_first_day(
     assert await reminders(db_async, officer) == told
     assert await reminders(db_async, administrator) == 1
     assert await reminders(db_async, team.staff) == 1
+
+
+@pytest.mark.parametrize("own_pages", [False, True])
+@pytest.mark.parametrize(
+    ("starts_in", "told"),
+    [
+        pytest.param(1, 0, id="starts-tomorrow"),
+        pytest.param(0, 1, id="starts-today"),
+        pytest.param(None, 1, id="no-start-date"),
+    ],
+)
+async def test_somebody_added_while_the_reminders_run_waits_for_their_first_day(
+    db_async: AsyncSession,
+    team: Team,
+    monkeypatch: pytest.MonkeyPatch,
+    starts_in: int | None,
+    told: int,
+    own_pages: bool,
+) -> None:
+    officer = await make_user(db_async)
+    hr_role, _ = await make_role_with_permission(db_async, role_name="hr-admin")
+    await completed(
+        db_async,
+        team.staff,
+        team.department,
+        expires_on=local_today() + timedelta(days=10),
+    )
+    await db_async.commit()
+    real_leads = hr_notifications._leads
+
+    async def leads(db: AsyncSession, *args: Any) -> list[int]:
+        """HR enters the officer after the job has read who works here."""
+        record = await make_employee(db, user=officer, department_id=team.department.id)
+        record.start_date = (
+            None if starts_in is None else local_today() + timedelta(days=starts_in)
+        )
+        await assign_role(db, user=officer, role=hr_role, scope=RoleAssignmentScope.ALL)
+        employment = await db.scalar(
+            select(EmploymentRecord).where(EmploymentRecord.user_id == team.staff.id)
+        )
+        assert employment is not None
+        employment.supervisor_id = officer.id
+        await db.flush()
+        return await real_leads(db, *args)
+
+    async def link(_db: Any, _org: Any, path: str, *, page: str | None = None) -> str:
+        return (page if own_pages else None) or path
+
+    monkeypatch.setattr(hr_notifications, "_leads", leads)
+    monkeypatch.setattr(hr_notifications, "hr_link", link)
+    await sweep(db_async)
+    assert await reminders(db_async, officer) == told
+    assert await reminders(db_async, team.staff) == 1
+
+
+@pytest.mark.parametrize("own_pages", [False, True])
+async def test_a_role_given_between_two_notices_does_not_bring_the_owners_notice(
+    db_async: AsyncSession,
+    team: Team,
+    monkeypatch: pytest.MonkeyPatch,
+    own_pages: bool,
+) -> None:
+    """The list of people is read once: whoever gets the HR role after it is not told,
+    and the person's own page goes to that person alone."""
+    hr_role, _ = await make_role_with_permission(db_async, role_name="hr-admin")
+    administrator = await make_user(db_async)
+    await assign_role(
+        db_async, user=administrator, role=hr_role, scope=RoleAssignmentScope.ALL
+    )
+    late = await make_user(db_async)
+    await completed(
+        db_async,
+        team.staff,
+        team.department,
+        expires_on=local_today() + timedelta(days=10),
+    )
+    await db_async.commit()
+    real_notify = hr_notifications.notification_service.notify
+    calls = 0
+
+    async def notify(db: AsyncSession, **kwargs: Any) -> int:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            await assign_role(
+                db, user=late, role=hr_role, scope=RoleAssignmentScope.ALL
+            )
+        return await real_notify(db, **kwargs)
+
+    async def link(_db: Any, _org: Any, path: str, *, page: str | None = None) -> str:
+        return (page if own_pages else None) or path
+
+    monkeypatch.setattr(hr_notifications.notification_service, "notify", notify)
+    monkeypatch.setattr(hr_notifications, "hr_link", link)
+    await sweep(db_async)
+    told = await db_async.execute(
+        select(Notification.recipient_user_id, Notification.link_path).where(
+            Notification.event_key == "training.expiring"
+        )
+    )
+    links = dict(told.tuples().all())
+    assert links == {
+        team.staff.id: "/me/training" if own_pages else "/hr/training",
+        administrator.id: "/hr/training",
+    }

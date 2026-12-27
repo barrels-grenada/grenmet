@@ -96,6 +96,10 @@ test("an old address forwards to the new page and keeps its query", () => {
   const redirects = redirectEntries("# comment\n/old/page /new/page 301\n");
   assert.equal(redirectFor(redirects, "/old/page"), "/new/page");
   assert.equal(redirectFor(redirects, "/old/page/"), "/new/page");
+  assert.equal(redirectFor(redirects, "/old/page//"), "/new/page");
+  const start = performance.now();
+  redirectFor(redirects, `${"/".repeat(200_000)}x`);
+  assert.ok(performance.now() - start < 1000);
   assert.equal(redirectFor(redirects, "/old/page?a=1"), "/new/page?a=1");
   assert.equal(redirectFor(redirects, "/old/pages"), null);
   assert.equal(redirectFor(redirects, "/"), null);

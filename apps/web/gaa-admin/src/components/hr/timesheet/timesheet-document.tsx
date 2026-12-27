@@ -71,8 +71,7 @@ export function TimesheetDocument({
           GRENADA AIRPORTS AUTHORITY
         </div>
         <div className="text-sm font-semibold">
-          MAURICE BISHOP INTERNATIONAL AIRPORT MAURICE BISHOP INTERNATIONAL
-          AIRPORT & LAURISTON AIRPORT HERBERT A. BLAIZE AIRPORT
+          MAURICE BISHOP INTERNATIONAL AIRPORT & HERBERT A. BLAIZE AIRPORT
         </div>
         <h1 className="mt-1 text-lg font-bold">OFFICIAL TIME SHEET</h1>
       </header>

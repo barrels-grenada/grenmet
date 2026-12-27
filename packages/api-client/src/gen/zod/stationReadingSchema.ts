@@ -24,7 +24,7 @@ export const stationReadingSchema = z.strictObject({
   /**
    * Status
    */
-  status: z.array(z.string()),
+  status: z.array(z.string().max(64)).max(32),
   /**
    * Raw
    */

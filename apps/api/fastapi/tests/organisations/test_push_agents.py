@@ -699,7 +699,7 @@ async def test_unbound_device_reports_backlog_and_omitted_fields_stay_put(
     assert row["oldest_pending_at"] is None
 
 
-async def test_heartbeat_validates_backlog_and_rejects_upload_time(
+async def test_heartbeat_validates_backlog_and_ignores_upload_time(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     headers, org = await _setup(db_async)
@@ -712,13 +712,17 @@ async def test_heartbeat_validates_backlog_and_rejects_upload_time(
         {"oldest_pending_at": 1},
         {"oldest_pending_at": "2025-01-01T12:00:00"},
         {"oldest_pending_at": (utc_now() + timedelta(minutes=11)).isoformat() + "Z"},
-        {"last_upload_at": "2025-01-01T12:00:00Z"},
     ):
         response = await async_client.post(HEARTBEAT, headers=token, json=invalid)
         assert response.status_code == 422
         assert paired["device_token"] not in response.text
     edge = (utc_now() + timedelta(minutes=10)).isoformat() + "Z"
     response = await async_client.post(
-        HEARTBEAT, headers=token, json={"oldest_pending_at": edge}
+        HEARTBEAT,
+        headers=token,
+        json={"oldest_pending_at": edge, "last_upload_at": "2025-01-01T12:00:00Z"},
     )
     assert response.status_code == 200
+    # The body stays open to unknown fields; only an accepted upload sets this time.
+    stored = await db_async.scalar(select(PushAgentDevice.last_upload_at))
+    assert stored is None

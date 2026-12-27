@@ -33,7 +33,7 @@ class StationReading(BaseModel):
     observed_at: UtcDateTime
     tag: str = Field(pattern=r"^[A-Z0-9_]{1,16}$")
     value: SqlText = Field(max_length=256)
-    status: list[SqlText]
+    status: list[Annotated[SqlText, Field(max_length=64)]] = Field(max_length=32)
     raw: SqlText = Field(max_length=2048)
 
     @field_validator("observed_at", mode="before")

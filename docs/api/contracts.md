@@ -2988,7 +2988,8 @@ All fields are required. Extra fields are refused. Use a timestamp with a zone
 from 90 days before receipt through 10 minutes ahead. Tags contain 1 to 16
 uppercase ASCII letters, digits or underscores. Send value and raw line as
 text (up to 256 and 2048 characters respectively) and status as an ordered
-list of strings, possibly empty. Text cannot contain a null character.
+list of at most 32 strings of up to 64 characters, possibly empty. Text cannot
+contain a null character.
 
 | Response | Sender action |
 | --- | --- |

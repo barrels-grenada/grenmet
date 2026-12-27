@@ -246836,8 +246836,10 @@
           },
           "status": {
             "items": {
+              "maxLength": 64,
               "type": "string"
             },
+            "maxItems": 32,
             "title": "Status",
             "type": "array"
           },

@@ -171,9 +171,11 @@ def _app_origin(stored: LoginSession) -> str:
     return f"{url.scheme}://{url.netloc}"
 
 
-async def _refuse_when_locked_out(user: User) -> None:
-    if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
-        str(user.id)
+async def _refuse_when_locked_out(user: User, *, password: bool) -> None:
+    """The sign-in lockout stops passwords only: anybody can cause it from outside, and
+    a passkey is not guessed."""
+    if await factor_lockout.is_locked(str(user.id)) or (
+        password and await sign_in_locked(user.email, SIGNED_IN)
     ):
         raise AccountLockedError()
 
@@ -185,7 +187,7 @@ async def unlock_options(
     stored, user = await _staff_session(session, body)
     # The account row first, as in every passkey path (src/auth/AGENTS.md, Lock order).
     await session.refresh(user, with_for_update=True)
-    await _refuse_when_locked_out(user)
+    await _refuse_when_locked_out(user, password=False)
     rows = await _usable_passkeys(session, user)
     if end_reason(stored) != "idle" or not rows:
         raise AppException("Unlock with your password.", 400)
@@ -270,7 +272,7 @@ async def unlock(
     stored, user = await _staff_session(session, body)
     session_id, origin = stored.id, _app_origin(stored)
     await session.refresh(user, with_for_update=True)
-    await _refuse_when_locked_out(user)
+    await _refuse_when_locked_out(user, password=body.password is not None)
     if body.password is not None:
         await _check_password(session, user, body.password)
     else:

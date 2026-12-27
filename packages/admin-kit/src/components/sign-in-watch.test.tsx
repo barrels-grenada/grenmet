@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkSignIn } from "../lib/session-lock";
+import { checkSignIn, SIGN_IN_OPEN_EVENT } from "../lib/session-lock";
 import { SignInWatch } from "./sign-in-watch";
 
 const MINUTE = 60;
@@ -36,12 +36,13 @@ afterEach(() => {
 const wait = (seconds: number) =>
   act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
 
-async function show() {
+async function show(coverOthers?: boolean) {
   render(
     <>
       <input aria-label="Remarks" defaultValue="typed words" />
       <SignInWatch
         account="a1"
+        coverOthers={coverOthers}
         name="Ada"
         signOut={{ action: "/auth/logout" }}
       />
@@ -143,6 +144,18 @@ describe("once it is locked", () => {
     expect(screen.getByLabelText("Or use your password")).toBeVisible();
   });
 
+  it("tells the page when it is open again", async () => {
+    const told = vi.fn();
+    window.addEventListener(SIGN_IN_OPEN_EVENT, told);
+    api.mockImplementationOnce(() => locked());
+    api.mockImplementation(() => open(60 * MINUTE));
+    await show();
+    expect(told).not.toHaveBeenCalled();
+    await wait(16);
+    expect(told).toHaveBeenCalledTimes(1);
+    window.removeEventListener(SIGN_IN_OPEN_EVENT, told);
+  });
+
   it("opens by itself when it was unlocked in another tab", async () => {
     api.mockImplementationOnce(() => locked());
     api.mockImplementation(() => open(60 * MINUTE));
@@ -206,6 +219,20 @@ describe("once it is locked", () => {
     fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "a" });
     await wait(2 * MINUTE);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("somebody else signed in, and comes to the open page of the first person", () => {
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])("coverOthers %s", async (coverOthers, covers) => {
+    api.mockImplementationOnce(() => open(60 * MINUTE));
+    api.mockImplementation(() => Response.json({}, { status: 409 }));
+    await show(coverOthers);
+    fireEvent.focus(window);
+    await wait(1);
+    expect(screen.queryAllByRole("dialog")).toHaveLength(covers);
   });
 });
 

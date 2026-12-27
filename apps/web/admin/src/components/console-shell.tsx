@@ -45,6 +45,7 @@ export function ConsoleShell({
       navigation={visibleNav(holder)}
       staffSignIn={{
         account,
+        coverOthers: true,
         signOut: { action: "/auth/logout" },
       }}
       themeSwitcher={false}

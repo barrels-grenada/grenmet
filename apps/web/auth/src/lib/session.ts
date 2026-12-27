@@ -16,6 +16,7 @@ import type {
   SessionLoginResponse,
   Token,
 } from "@barrelsgd/auth";
+import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookie as _clearSessionCookie,
   createSession as _createSession,
@@ -31,6 +32,7 @@ import {
   authApiFetch,
 } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
+import { reportError } from "./report-error";
 
 // ---------------------------------------------------------------------------
 // Config-bound wrappers — keep the auth-app call-sites free of boilerplate.
@@ -74,11 +76,23 @@ export function readSessionCookie(): Promise<string | null> {
   return _readSessionCookie(getAuthConfig());
 }
 
-export function writeSessionCookie(
+/**
+ * Puts a new sign-in in this browser. The one it replaces ends, with the staff apps it
+ * opened (ADR-0086): nothing here could sign them out later.
+ */
+export async function writeSessionCookie(
   sessionToken: string,
   sessionExpiresAt: string
 ): Promise<void> {
-  return _writeSessionCookie(getAuthConfig(), sessionToken, sessionExpiresAt);
+  const replaced = await readSessionCookie();
+  await _writeSessionCookie(getAuthConfig(), sessionToken, sessionExpiresAt);
+  if (!replaced || replaced === sessionToken) return;
+  try {
+    await logoutSession(replaced);
+  } catch (error) {
+    // The new sign-in stands. One that is over already needs no end.
+    if (!isAuthApiError(error)) reportError(error, "replaced-sign-in");
+  }
 }
 
 export function clearSessionCookie(): Promise<void> {

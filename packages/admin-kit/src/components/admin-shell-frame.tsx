@@ -50,6 +50,8 @@ export interface AdminShellSlots {
    */
   readonly staffSignIn?: {
     readonly account: string;
+    /** For an app without `PerAccount`: cover the page of another account. */
+    readonly coverOthers?: boolean;
     readonly signOut: NavUserSignOut;
   };
   /** Phone bottom tab bar: shown (default) when any item is flagged `tab`. */
@@ -183,6 +185,7 @@ export function AdminShellFrame({
           {staffSignIn ? (
             <SignInWatch
               account={staffSignIn.account}
+              coverOthers={staffSignIn.coverOthers}
               name={user.user.name}
               signOut={staffSignIn.signOut}
             />

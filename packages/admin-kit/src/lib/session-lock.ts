@@ -161,6 +161,9 @@ export async function unlockWithPasskey(account: string): Promise<LockAnswer> {
 /** Asks the page's `SignInWatch` to look at the sign-in at once. */
 export const CHECK_SIGN_IN_EVENT = "barrels:check-sign-in";
 
+/** Sent to the window when the cover comes off: the person can go on. */
+export const SIGN_IN_OPEN_EVENT = "barrels:sign-in-open";
+
 /**
  * For a client that was refused with 401. True when the page has a `SignInWatch`: it
  * asks the server and covers the page if it is locked or the sign-in is over, so what

@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, literal, or_, select, update
+from sqlalchemy import ColumnElement, and_, func, literal, or_, select, true, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -485,17 +485,30 @@ async def share_activity(
 
 
 async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None:
-    """Log out of a staff app: end this browser's sign-in, not only the one app.
+    """Log out of a session, and of what its sign-in opened in this browser.
 
     One sign-in opens every staff app (ADR-0086, amended 27 Dec 2026), so an account
-    session left behind would open them for the next person at the computer.
-    Other browsers and devices keep their sessions. Nothing for any other app."""
-    if not can_unlock(db_session):
+    session left behind would open them for the next person at the computer. A staff app
+    therefore ends the whole sign-in. The account session ends its staff apps with it,
+    also when a new sign-in replaces it: nothing would end them later. Any other app
+    ends alone, and other browsers and devices keep their sessions."""
+    # Account before session (src/auth/AGENTS.md, Lock order). A refresh that is under
+    # way finishes first, and its new session is ended here too.
+    await session.execute(
+        select(User.id).where(User.id == db_session.user_id).with_for_update()
+    )
+    await revoke_session(session=session, db_session=db_session, commit=False)
+    if can_unlock(db_session):
+        opened = true()
+    elif not is_registered(db_session.app_name):
+        opened = AuthSession.app_name.in_(_staff_app_keys())
+    else:
+        await session.commit()
         return
     now = utc_now()
     await session.execute(
         update(AuthSession)
-        .where(_same_sign_in(db_session))
+        .where(_same_sign_in(db_session), opened)
         .values(revoked_at=now, updated_at=now)
         .execution_options(synchronize_session=False)
     )
@@ -503,14 +516,16 @@ async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None
 
 
 async def revoke_session(
-    *, session: AsyncSession, db_session: AuthSession
+    *, session: AsyncSession, db_session: AuthSession, commit: bool = True
 ) -> AuthSession:
-    """Revoke a persisted session."""
+    """Revoke a persisted session. ``commit=False`` leaves the commit to the caller."""
     now = utc_now()
     if db_session.revoked_at is None:
         db_session.revoked_at = now
     db_session.updated_at = now
     session.add(db_session)
+    if not commit:
+        return db_session
     await session.commit()
     await session.refresh(db_session)
     return db_session

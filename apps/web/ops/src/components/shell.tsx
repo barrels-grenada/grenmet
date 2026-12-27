@@ -152,6 +152,7 @@ export function Shell({
       navigation={opsNavigation(org, safety)}
       staffSignIn={{
         account,
+        coverOthers: true,
         signOut: { action: "/auth/logout" },
       }}
       themeSwitcher={false}

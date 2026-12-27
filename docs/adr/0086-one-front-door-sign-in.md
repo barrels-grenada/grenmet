@@ -292,7 +292,7 @@ depend on what an app opens, never on one organisation's working hours.
    (section 2.2.3) allows one factor here while the session secret is still in the
    browser. After 12 hours there is no unlock, only a full sign-in with the
    authenticator where it is required. Wrong attempts count on the same lockouts as
-   the sign-in. An unlock is not a step-up: sensitive actions still ask for their own proof.
+   the sign-in; wrong passwords from outside stop the password, not the passkey. An unlock is not a step-up: sensitive actions still ask for their own proof.
 3. **The unlock is for the same person only.** The page names the account it was opened
    for. When another account is signed in, the page stays covered. "Sign out and sign in
    as yourself" leaves the page.
@@ -303,14 +303,17 @@ depend on what an app opens, never on one organisation's working hours.
    signing in with one stay on `auth.barrels.gd`.
 5. **Typing counts as activity**, and work in one staff app counts for the whole
    sign-in of that browser. A locked session is never opened by activity, only by an
-   unlock. A warning comes 5 minutes before the lock ("Stay signed in") and 10 minutes
+   unlock. What a page reads by the clock is no activity, so a screen that nobody uses
+   locks too, also the wall view of Operations: a screen that must stay on needs a
+   sign-in of its own kind, which is not built. A warning comes 5 minutes before the lock ("Stay signed in") and 10 minutes
    before the end.
 6. **One sign-in opens every staff app** for as long as it lasts and was used for work
    in the last hour. Replaces the 10 minutes of item 2 above for staff apps; the Events
    Scanner, and a staff route called with an account session, keep the 10 minutes.
 7. **Sign-out of a staff app ends the sign-in of that browser**: its account session and
-   its other apps. Amends ADR-0017 decision 5 for staff apps. Other devices keep theirs. The name of
-   the person is on every page with "Not you?".
+   its other apps. Amends ADR-0017 decision 5 for staff apps. Other devices keep theirs.
+   A new sign-in in the same browser ends the one it replaces, with its staff apps. The
+   name of the person is on every page with "Not you?".
 8. **A password reset link lasts 1 hour** at most and works once.
 
 Rejected: a longer time without activity (outside AAL2); a PIN for the unlock (a new

@@ -14,11 +14,13 @@ from src.auth import app_service, session_lock, session_policy, sessions
 from src.auth.apps import get_app
 from src.auth.config import auth_settings
 from src.auth.lockout import (
+    SIGNED_IN,
     factor_lockout,
     login_address_lockout,
     login_lockout,
     passkey_fail_account_limit,
     passkey_make_limit,
+    record_sign_in_failure,
 )
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
@@ -344,6 +346,28 @@ async def test_log_out_of_a_staff_app_ends_this_browsers_sign_in_only(
     assert (await exchange(async_client, elsewhere)).status_code == 200
 
 
+async def test_a_sign_in_that_is_replaced_takes_its_staff_apps_with_it(
+    async_client, db_async, person
+):
+    before, after = Browser(db_async, person), Browser(db_async, person)
+    after.signed_in_at = before.signed_in_at + timedelta(minutes=5)
+    _, replaced = await before.open(None)
+    _, gms = await before.open("gaa-admin")
+    events, _ = await before.open("events")
+    _, account = await after.open(None)
+    _, hr = await after.open("hr")
+
+    # What auth.barrels.gd does with the session its cookie held before.
+    await async_client.post(f"{SESSIONS}/logout", json={"session_token": replaced})
+
+    for secret in (replaced, gms):
+        assert (await exchange(async_client, secret)).status_code == 401
+    for secret in (account, hr):
+        assert (await exchange(async_client, secret)).status_code == 200
+    await db_async.refresh(events)
+    assert events.revoked_at is None
+
+
 async def test_log_out_of_an_everyday_app_ends_only_that_app(
     async_client, db_async, person
 ):
@@ -393,6 +417,30 @@ async def test_a_passkey_unlocks_on_the_apps_own_page_and_works_once(
     advance(clock, minutes=61)
     again = await call(async_client, "unlock", secret, user.id, **answer)
     assert again.status_code == 400
+
+
+async def test_wrong_passwords_from_outside_do_not_stop_the_passkey(
+    async_client, db_async, clock, with_passkey
+):
+    user, device = with_passkey
+    _, secret = await Browser(db_async, user).open("hr")
+    advance(clock, minutes=61)
+    for _ in range(auth_settings.LOGIN_MAX_FAILED_ATTEMPTS):
+        await record_sign_in_failure(user.email, SIGNED_IN)
+    password = await call(async_client, "unlock", secret, user.id, password=PASSWORD)
+    assert password.status_code == 429
+
+    options = (await call(async_client, "unlock/options", secret, user.id)).json()
+    opened = await call(
+        async_client,
+        "unlock",
+        secret,
+        user.id,
+        ceremony_token=options["ceremony_token"],
+        credential=device.get(options["options"], **on_app("hr")),
+    )
+
+    assert opened.status_code == 200, opened.text
 
 
 @pytest.mark.parametrize(

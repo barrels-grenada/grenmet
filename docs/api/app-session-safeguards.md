@@ -221,6 +221,8 @@ session secret from its cookie (`packages/auth`, `sessionLockResponse`):
 - An unlock changes the idle clock only: not `signed_in_at`, not the authenticator or
   "Confirm it's you" stamps. A session revoked or over during the check stays so.
 - `POST /auth/sessions/logout` of a staff app ends every session of the same sign-in
-  (`sessions.end_sign_in`); other devices keep theirs.
+  (`sessions.end_sign_in`); of the account session, that session and the staff apps
+  opened from it. `auth.barrels.gd` does this with the session a new sign-in replaces.
+  Other devices keep theirs.
 
 Tests: `tests/auth/test_session_lock.py`.

@@ -48,6 +48,7 @@ export function HrShell({
       navigation={navigation}
       staffSignIn={{
         account: user.id,
+        coverOthers: true,
         signOut: { action: "/auth/logout" },
       }}
       themeSwitcher={false}

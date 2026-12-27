@@ -334,7 +334,7 @@
           "login"
         ],
         "summary": "Revoke a persisted session",
-        "description": "Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. Other browsers and devices stay signed in.",
+        "description": "Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. Other browsers and devices stay signed in.",
         "operationId": "authLogoutSession",
         "requestBody": {
           "content": {

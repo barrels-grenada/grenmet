@@ -4,7 +4,11 @@ import { Button, buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { LockAnswer } from "../lib/session-lock";
-import { askSession, CHECK_SIGN_IN_EVENT } from "../lib/session-lock";
+import {
+  askSession,
+  CHECK_SIGN_IN_EVENT,
+  SIGN_IN_OPEN_EVENT,
+} from "../lib/session-lock";
 import type { NavUserSignOut } from "./nav-user";
 import { NotYouForm, UnlockForm } from "./unlock-form";
 
@@ -36,6 +40,11 @@ const UNKNOWN: Watched = { cover: null, endsAt: null, locksAt: null, now: 0 };
 export interface SignInWatchProps {
   /** The account this page was opened for. */
   readonly account: string;
+  /**
+   * Cover the page when another account is signed in. Left out by an app whose pages
+   * have their own check of the account (`PerAccount`).
+   */
+  readonly coverOthers?: boolean;
   readonly name: string;
   readonly signOut: NavUserSignOut;
 }
@@ -55,7 +64,11 @@ const COVER_NOW: LockAnswer = {
 };
 
 /** What the last answer makes of the page. */
-function after(watched: Watched, answer: LockAnswer): Watched {
+function after(
+  watched: Watched,
+  answer: LockAnswer,
+  coverOthers: boolean
+): Watched {
   const now = Date.now();
   switch (answer.kind) {
     case "open":
@@ -69,25 +82,35 @@ function after(watched: Watched, answer: LockAnswer): Watched {
     case "ended":
       return { ...watched, cover: answer, now };
     case "other":
-      // An open page has its own check of the account (`PerAccount`). Only a covered
-      // one must not open for somebody else.
-      return { ...watched, cover: watched.cover ? answer : null, now };
+      // A covered page never opens for somebody else.
+      return {
+        ...watched,
+        cover: coverOthers || watched.cover ? answer : null,
+        now,
+      };
     default:
       return { ...watched, now };
   }
 }
 
-function useWatch(account: string) {
+function useWatch(account: string, coverOthers: boolean) {
   const [watched, setWatched] = useState(UNKNOWN);
   const latest = useRef(watched);
   const lastInput = useRef(0);
   const lastReport = useRef(0);
 
-  const take = useCallback((answer: LockAnswer) => {
-    const next = after(latest.current, answer);
-    latest.current = next;
-    setWatched(next);
-  }, []);
+  const take = useCallback(
+    (answer: LockAnswer) => {
+      const before = latest.current;
+      const next = after(before, answer, coverOthers);
+      latest.current = next;
+      setWatched(next);
+      if (before.cover && !next.cover) {
+        window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
+      }
+    },
+    [coverOthers]
+  );
   const ask = useCallback(
     async (active: boolean) => {
       take(await askSession(account, { active }));
@@ -96,6 +119,12 @@ function useWatch(account: string) {
   );
 
   useEffect(() => {
+    const coverIfLeft = () => {
+      const { cover } = latest.current;
+      if (!cover && wasLeft(latest.current, lastInput.current, Date.now())) {
+        take(COVER_NOW);
+      }
+    };
     const check = async () => {
       if (document.hidden) return;
       const { cover, endsAt, locksAt } = latest.current;
@@ -106,25 +135,29 @@ function useWatch(account: string) {
         now >= endsAt - END_WARNING_MS ||
         now >= locksAt - LOCK_WARNING_MS;
       if (!(cover || near)) return;
-      if (!cover && wasLeft(latest.current, lastInput.current, now)) {
-        take(COVER_NOW);
-      }
+      coverIfLeft();
       await ask(false);
     };
     const refused = (event: Event) => {
       event.preventDefault();
       ask(false);
     };
+    // Somebody comes back to the page: it may be another person by now.
+    const back = () => {
+      if (document.hidden) return;
+      coverIfLeft();
+      ask(false);
+    };
     const first = setTimeout(check, 0);
     const timer = setInterval(check, CHECK_EVERY_MS);
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
     window.addEventListener(CHECK_SIGN_IN_EVENT, refused);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
       window.removeEventListener(CHECK_SIGN_IN_EVENT, refused);
     };
   }, [ask, take]);
@@ -275,7 +308,10 @@ function LockScreen({
  * server refuses every read and write while it is locked, whatever this shows.
  */
 export function SignInWatch(props: SignInWatchProps) {
-  const { ask, take, watched } = useWatch(props.account);
+  const { ask, take, watched } = useWatch(
+    props.account,
+    props.coverOthers === true
+  );
   if (watched.cover) {
     return <LockScreen {...props} cover={watched.cover} onAnswer={take} />;
   }

@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { completeAppSignIn, startAppSignIn } from "@barrelsgd/auth/server";
+import {
+  completeAppSignIn,
+  keepAppSession,
+  startAppSignIn,
+} from "@barrelsgd/auth/server";
 import { HttpResponse, http } from "msw";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -161,7 +165,10 @@ async function visitAccountApp(url: URL): Promise<string | null> {
   });
   let answer: Response;
   if (url.pathname === "/auth/start") {
-    answer = startAppSignIn(ACCOUNT_CONFIG, request);
+    // As the account app's own route does.
+    answer =
+      (await keepAppSession(ACCOUNT_CONFIG, request)) ??
+      startAppSignIn(ACCOUNT_CONFIG, request);
   } else if (url.pathname === "/auth/callback") {
     answer = await completeAppSignIn(ACCOUNT_CONFIG, request, {
       clientSecret: "test-only",
@@ -221,6 +228,19 @@ describe("the account home after signing in", () => {
   });
 
   it("opens for the person who is signed in and has the account open already", async () => {
+    const open = new Map(accountCookies);
+    const before = sessions.size;
+    for (const _visit of [1, 2, 3]) {
+      expect(await follow("/")).toBe(`${ACCOUNT}/`);
+    }
+    expect(accountShown()).toBe(BEN);
+    // No second session and no sign-in begun: each would show under "Your devices".
+    expect(sessions.size).toBe(before);
+    expect(accountCookies).toEqual(open);
+  });
+
+  it("signs in again when the session of the account app has ended", async () => {
+    sessions.delete(accountCookies.get("account_session") ?? "");
     expect(await follow("/")).toBe(`${ACCOUNT}/`);
     expect(accountShown()).toBe(BEN);
   });

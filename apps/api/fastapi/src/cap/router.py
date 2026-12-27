@@ -1210,11 +1210,15 @@ async def read_public_latest_active(*, session: SessionDep, response: Response) 
     summary="List public CAP alerts",
     description="Returns all public CAP alerts available through the public feed.",
 )
-async def read_public_alerts(
-    *, session: SessionDep, response: Response
-) -> CapAlertListPublicView:
+async def read_public_alerts(*, session: SessionDep, response: Response) -> Any:
+    async def _produce() -> dict[str, Any]:
+        result = await service.public_all_alerts(session=session)
+        return _public_list_view(result).model_dump(mode="json")
+
     started = utc_now()
-    result = _public_list_view(await service.public_all_alerts(session=session))
+    result = await cache.cached_json(
+        cache.PUBLIC_ALERTS, cache.PUBLIC_FEED_TTL_SECONDS, _produce
+    )
     response.headers["Cache-Control"] = edge_cache.undated(
         started=started, now=utc_now()
     )
@@ -1227,11 +1231,15 @@ async def read_public_alerts(
     summary="List past public CAP alerts",
     description="Returns previously published public CAP alerts from the public feed.",
 )
-async def read_public_past_alerts(
-    *, session: SessionDep, response: Response
-) -> CapAlertListPublicView:
+async def read_public_past_alerts(*, session: SessionDep, response: Response) -> Any:
+    async def _produce() -> dict[str, Any]:
+        result = await service.public_past_alerts(session=session)
+        return _public_list_view(result).model_dump(mode="json")
+
     started = utc_now()
-    result = _public_list_view(await service.public_past_alerts(session=session))
+    result = await cache.cached_json(
+        cache.PUBLIC_PAST, cache.PUBLIC_FEED_TTL_SECONDS, _produce
+    )
     response.headers["Cache-Control"] = edge_cache.undated(
         started=started, now=utc_now()
     )
@@ -1247,15 +1255,22 @@ async def read_public_past_alerts(
 )
 async def read_public_alert(
     *, session: SessionDep, response: Response, identifier: str
-) -> CapAlertPublicView:
+) -> Any:
+    async def _produce() -> dict[str, Any]:
+        alert = await service.public_alert_by_identifier(
+            session=session, identifier=identifier
+        )
+        view = CapAlertPublicView.model_validate(alert.model_dump())
+        return view.model_dump(mode="json")
+
     started = utc_now()
-    alert = await service.public_alert_by_identifier(
-        session=session, identifier=identifier
+    result = await cache.cached_json(
+        cache.public_alert_key(identifier), cache.PUBLIC_FEED_TTL_SECONDS, _produce
     )
     response.headers["Cache-Control"] = edge_cache.undated(
         started=started, now=utc_now()
     )
-    return CapAlertPublicView.model_validate(alert.model_dump())
+    return result
 
 
 @public_router.get(

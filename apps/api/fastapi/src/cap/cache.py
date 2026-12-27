@@ -118,10 +118,32 @@ PUBLIC_GEOJSON = "cap:public:geojson:dated"
 PUBLIC_RSS = "cap:public:rss:dated"
 # The public warnings page (GET /api/cap/warnings).
 PUBLIC_WARNINGS = "cap:public:warnings"
+PUBLIC_ALERTS = "cap:public:alerts"
+PUBLIC_PAST = "cap:public:past"
 
 
 def public_xml_key(identifier: str) -> str:
     return f"cap:public:xml:{identifier}"
 
 
-PUBLIC_FEED_KEYS = (PUBLIC_LATEST_ACTIVE, PUBLIC_GEOJSON, PUBLIC_RSS, PUBLIC_WARNINGS)
+def public_alert_key(identifier: str) -> str:
+    return f"cap:public:alert:{identifier}"
+
+
+def one_warning_keys(*identifiers: str) -> tuple[str, ...]:
+    """Every answer that is about one of these warnings alone, for `invalidate`."""
+    return tuple(
+        key(identifier)
+        for identifier in identifiers
+        for key in (public_xml_key, public_alert_key)
+    )
+
+
+PUBLIC_FEED_KEYS = (
+    PUBLIC_LATEST_ACTIVE,
+    PUBLIC_GEOJSON,
+    PUBLIC_RSS,
+    PUBLIC_WARNINGS,
+    PUBLIC_ALERTS,
+    PUBLIC_PAST,
+)

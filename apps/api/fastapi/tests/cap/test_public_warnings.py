@@ -857,13 +857,14 @@ async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_the
         second_superuser_headers_async,
         scope="Public",
     )
-    xml_key = cache.public_xml_key(identifier)
     routes = {
         "/api/cap/latest-active": cache.PUBLIC_LATEST_ACTIVE,
+        "/api/cap/alerts": cache.PUBLIC_ALERTS,
+        f"/api/cap/alerts/{identifier}": cache.public_alert_key(identifier),
         "/api/cap/alerts.geojson": cache.PUBLIC_GEOJSON,
         "/api/cap/active-map": cache.PUBLIC_GEOJSON,
         "/api/cap/rss.xml": cache.PUBLIC_RSS,
-        f"/api/cap/{identifier}.xml": xml_key,
+        f"/api/cap/{identifier}.xml": cache.public_xml_key(identifier),
     }
 
     for url, key in routes.items():
@@ -875,6 +876,10 @@ async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_the
         assert hit.status_code == miss.status_code, url
         assert hit.headers["content-type"] == miss.headers["content-type"], url
         assert hit.text == miss.text, url
+    # Not in the list of past warnings yet; the cancel below must drop that answer.
+    before = await async_client.get("/api/cap/past")
+    assert identifier not in before.text
+    assert await _kept(fake, cache.PUBLIC_PAST) is not None
 
     alert_id = (
         await db_async.execute(
@@ -887,7 +892,7 @@ async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_the
         json={"note": "Withdrawn in error"},
     )
     assert cancelled.status_code == 200, cancelled.text
-    for key in (*cache.PUBLIC_FEED_KEYS, xml_key):
+    for key in (*cache.PUBLIC_FEED_KEYS, *cache.one_warning_keys(identifier)):
         assert await _kept(fake, key) is None, f"cancel left {key} in the cache"
 
     # As the practice-never-public tests assert for a cancelled warning.
@@ -899,6 +904,7 @@ async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_the
         response = await async_client.get(url)
         assert response.status_code == 200, url
         assert identifier not in response.text, url
+    assert identifier in (await async_client.get("/api/cap/past")).text
     # The RSS feed keeps the Actual Cancel message for 24 hours.
     cancel_message = await cancel_message_for(db_async, identifier)
     rss = await async_client.get("/api/cap/rss.xml")

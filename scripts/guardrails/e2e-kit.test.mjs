@@ -435,16 +435,28 @@ test("signInViaApi signs in on the journey stack after the marker check", async 
   assert.equal(calls[1].url, `${SIGN_IN_API}/auth/sessions`);
 });
 
-/** The marker page, then sign-in answers with these statuses in turn (the last repeats). */
-function limitedApi(statuses) {
+/**
+ * The marker page, then sign-in answers with these statuses in turn (the last
+ * repeats). `titles` are the marker page's titles in turn, `body` goes with a 429.
+ */
+function limitedApi(
+  statuses,
+  { titles = [JOURNEY_TITLE], body = { error: "Rate limit exceeded" } } = {}
+) {
+  let reads = 0;
   let posts = 0;
   const waits = [];
   const fetchImpl = (url) => {
     if (String(url) === SCALAR) {
-      return Promise.resolve(new Response(`<html>${JOURNEY_TITLE}</html>`));
+      const title = titles[Math.min(reads, titles.length - 1)];
+      reads += 1;
+      return Promise.resolve(new Response(`<html>${title}</html>`));
     }
     const status = statuses[Math.min(posts, statuses.length - 1)];
     posts += 1;
+    if (status === 429) {
+      return Promise.resolve(Response.json(body, { status }));
+    }
     return Promise.resolve(
       Response.json(
         {
@@ -492,6 +504,32 @@ test("signInViaApi gives up on a limit that outlasts the minute, and never repea
   );
   assert.equal(refused.posts(), 1);
   assert.deepEqual(refused.waits, []);
+});
+
+test("signInViaApi sends nothing more when another API answers after the wait", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([429, 200], { titles: [JOURNEY_TITLE, PLAIN_TITLE] });
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, api.fetchImpl, api.wait),
+    REFUSED
+  );
+  assert.equal(api.posts(), 1);
+  assert.equal(api.waits.length, 1);
+});
+
+test("signInViaApi does not try a locked account again", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([429], {
+    body: {
+      detail: "Account temporarily locked due to repeated failed logins",
+    },
+  });
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, api.fetchImpl, api.wait),
+    STILL_LIMITED
+  );
+  assert.equal(api.posts(), 1);
+  assert.deepEqual(api.waits, []);
 });
 
 // isJourneyStack decides every journey skip (#4342): off the stack a journey skips

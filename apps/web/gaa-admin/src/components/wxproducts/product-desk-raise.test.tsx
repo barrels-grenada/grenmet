@@ -13,6 +13,9 @@ import { ProductDesk } from "./product-desk";
 
 const REASON = /Reason for choosing/u;
 const NOT_RAISED = /another person is signed in now/u;
+const NO_LONGER = /may no longer raise a warning/u;
+const CONFLICT = "Somebody else saved this product. Load it again.";
+const CONFLICT_SHOWN = new RegExp(`no warning was raised: ${CONFLICT}`, "u");
 const TYPED = "The river gauge at Balthazar rises fast.";
 const NO_RULES = "The warning rules could not be loaded.";
 const REFUSED = "You may not see these products.";
@@ -186,9 +189,16 @@ it("rights that end while the question is open do not close it", async () => {
   fireEvent.change(await screen.findByLabelText(REASON), {
     target: { value: TYPED },
   });
+  const confirm = screen.getByRole("button", { name: "Raise to warning" });
+  expect(confirm).toBeEnabled();
   access.canRaise = false;
   rerender(desk());
   expect(screen.getByLabelText(REASON)).toHaveValue(TYPED);
+  expect(screen.getByText(NO_LONGER)).toBeVisible();
+  expect(confirm).toBeDisabled();
+  fireEvent.click(confirm);
+  expect(actions.saveProductAction).not.toHaveBeenCalled();
+  expect(escalate).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() =>
@@ -196,4 +206,21 @@ it("rights that end while the question is open do not close it", async () => {
       screen.queryByRole("button", { name: "Raise to warning" })
     ).not.toBeInTheDocument()
   );
+});
+
+it("says in the question why the alert could not be saved", async () => {
+  actions.loadProductsAction.mockResolvedValue({ ok: true, products: [] });
+  actions.saveProductAction.mockResolvedValue({ ok: false, error: CONFLICT });
+  renderWithGmsCatalogue(
+    <SessionUserProvider user={ANN}>
+      <ProductDesk description="Test." kinds={["marine"]} title="Bulletins" />
+    </SessionUserProvider>
+  );
+  const raise = await screen.findByRole("button", { name: "Raise to warning" });
+  await waitFor(() => expect(raise).toBeEnabled());
+  fireEvent.click(raise);
+  await screen.findByLabelText(REASON);
+  fireEvent.click(screen.getByRole("button", { name: "Raise to warning" }));
+  expect(await screen.findByText(CONFLICT_SHOWN)).toBeVisible();
+  expect(escalate).not.toHaveBeenCalled();
 });

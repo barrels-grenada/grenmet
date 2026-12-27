@@ -1031,7 +1031,11 @@ test("the store shows featured, available, coming soon and business sections", (
   assert.ok(html.includes("Know before you step outside"));
   assert.match(html, WORK_WITH_US_QUIET);
   assert.ok(html.includes('id="store-search-input"'), "search entry");
-  assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
+  assert.ok(
+    html.includes(
+      'href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in'
+    )
+  );
   for (const { id } of appCatalogue.categories)
     assert.ok(html.includes(`data-category="${id}"`), `${id} group`);
 });
@@ -2234,7 +2238,7 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
     );
     assert.ok(
       header.includes(
-        '<a class="shared-header-signin" href="https://account.barrels.gd">Sign in</a>'
+        '<a class="shared-header-signin" data-account="https://account.barrels.gd" href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in</a>'
       ),
       `${page} shared header Sign in`
     );

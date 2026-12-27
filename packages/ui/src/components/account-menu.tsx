@@ -19,8 +19,11 @@ import { LogOut } from "lucide-react";
 
 /** The signed-in person, as the calling app read it from its own session. */
 export interface AccountMenuUser {
-  readonly email: string;
+  /** Left out where the page is only told a first name (`HeaderAccount`). */
+  readonly email?: string;
   readonly imageUrl?: string | null;
+  /** Shown without a picture. Default: the first letter of the name. */
+  readonly initials?: string;
   readonly name?: string | null;
 }
 
@@ -32,9 +35,11 @@ export interface AccountMenuApp {
 
 /**
  * Where "Sign out" goes: a URL the form POSTs to (the app's own `/auth/logout`)
- * or a Server Action. The menu signs nobody out itself.
+ * or a Server Action. A static site has neither: `page` is a link to the sign-in
+ * site's own page, which asks first. The menu signs nobody out itself.
  */
 export type AccountMenuSignOut =
+  | { readonly page: string }
   | { readonly href: string }
   | { readonly action: (formData: FormData) => void | Promise<void> };
 
@@ -62,7 +67,7 @@ const TRIGGER_CLASS =
   "bg-muted inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
 
 function displayName(user: AccountMenuUser): string {
-  return user.name?.trim() || user.email;
+  return user.name?.trim() || user.email || "";
 }
 
 /** The first character of the name, or of the email when there is no name. */
@@ -72,6 +77,14 @@ function initial(label: string): string {
 }
 
 function SignOutItem({ signOut }: { readonly signOut: AccountMenuSignOut }) {
+  if ("page" in signOut) {
+    return (
+      <DropdownMenuItem className="min-h-11" render={<a href={signOut.page} />}>
+        <LogOut aria-hidden="true" />
+        Sign out
+      </DropdownMenuItem>
+    );
+  }
   const action = "action" in signOut ? signOut.action : signOut.href;
   return (
     <form action={action} method="post">
@@ -108,7 +121,7 @@ export function AccountMenu(props: AccountMenuProps) {
 
   const { accountUrl, apps = [], className, signOut, user } = props;
   const name = displayName(user);
-  const letter = initial(name);
+  const letter = user.initials || initial(name);
 
   return (
     <DropdownMenu>
@@ -139,12 +152,14 @@ export function AccountMenu(props: AccountMenuProps) {
               {user.name.trim()}
             </p>
           ) : null}
-          <p
-            className="text-muted-foreground truncate text-xs"
-            title={user.email}
-          >
-            {user.email}
-          </p>
+          {user.email ? (
+            <p
+              className="text-muted-foreground truncate text-xs"
+              title={user.email}
+            >
+              {user.email}
+            </p>
+          ) : null}
         </div>
         <DropdownMenuItem
           className="bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground mt-1 min-h-11 justify-center font-semibold"

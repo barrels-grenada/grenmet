@@ -236,6 +236,90 @@ footer {
   padding-inline: var(--barrels-space-4);
   border-radius: 999px;
 }
+/* Signed in: the picture (or initials) and its menu, in place of Sign in. Drawn
+   by shared-header.mjs, with the look of the apps' AccountMenu. */
+.shared-header-account {
+  position: relative;
+}
+.shared-header-account summary {
+  display: block;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 50%;
+}
+.shared-header-account summary::-webkit-details-marker {
+  display: none;
+}
+.shared-header-account summary:focus-visible {
+  outline: medium solid var(--barrels-focus);
+  outline-offset: 2px;
+}
+.shared-header-face {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: hidden;
+  font-size: var(--font-size-body);
+  font-weight: var(--barrels-weight-semibold);
+  line-height: 1;
+  color: var(--barrels-on-blue);
+  background: var(--barrels-blue);
+  background-clip: content-box;
+  border-radius: 50%;
+}
+.shared-header-waiting {
+  background: var(--barrels-mist);
+}
+.shared-header-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shared-header-menu {
+  position: absolute;
+  top: calc(100% + var(--barrels-space-2));
+  right: 0;
+  z-index: 10;
+  display: grid;
+  gap: var(--barrels-space-1);
+  width: min(18rem, calc(100vw - 2rem));
+  padding: var(--barrels-space-2);
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
+  border-radius: var(--barrels-space-4);
+}
+.shared-header-person {
+  padding: var(--barrels-space-2);
+  margin: 0;
+  font-weight: var(--barrels-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.shared-header-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--barrels-space-2);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--barrels-space-2);
+}
+.shared-header-menu a:hover {
+  background: var(--barrels-ground);
+}
+.shared-header-menu .shared-header-manage {
+  justify-content: center;
+  font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-on-blue);
+  background: var(--barrels-blue);
+}
+.shared-header-menu .shared-header-manage:hover {
+  color: var(--barrels-on-blue);
+  background: var(--barrels-blue-hover);
+}
 .nav-list {
   display: flex;
   flex-wrap: wrap;

@@ -75,6 +75,7 @@ partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
 const { renderSharedHeaderHtml } = await loadSharedHeader();
 partials["site-header"] = `<a class="skip-link" href="#main">Skip to content</a>
 ${renderSharedHeaderHtml({
+  accountHref: "https://account.barrels.gd",
   apps: appCatalogue.apps
     .filter(
       (app) =>
@@ -88,7 +89,8 @@ ${renderSharedHeaderHtml({
   homeHref: "/",
   navHtml:
     '<nav aria-label="Main"><ul class="nav-list"><li><a href="/#search">Search apps</a></li><li><a href="/work-with-us/">Work with us</a></li><li><a href="/contact/">Contact</a></li></ul></nav>',
-  signInHref: "https://account.barrels.gd",
+  // Plain, not encoded, so a test copy can point it at the staging addresses.
+  signInHref: "https://auth.barrels.gd/?returnTo=https://barrels.gd/",
 })}\n<script src="/shared-header.mjs" type="module"></script>`;
 const publicUrls = [];
 const indexablePages = [];
@@ -261,7 +263,8 @@ for (const file of [
   copyFileSync(new URL(file, directory), target);
 }
 
-// Reuse the public apps' consent policy and Google transport without a framework.
+// Reuse the public apps' consent policy, Google transport and signed-in read
+// without a framework.
 const library = new URL("../../../packages/ui/src/lib/", directory);
 const catalogue = JSON.parse(
   readFileSync(new URL("service-catalogue.json", library), "utf8")
@@ -269,7 +272,12 @@ const catalogue = JSON.parse(
 catalogue.services = catalogue.services.filter(
   (service) => service.id === "barrels"
 );
-for (const module of ["analytics-policy", "consent", "google-analytics"]) {
+for (const module of [
+  "analytics-policy",
+  "consent",
+  "google-analytics",
+  "header-person",
+]) {
   const source = readFileSync(new URL(`${module}.ts`, library), "utf8").replace(
     'import catalogue from "./service-catalogue.json";',
     `const catalogue = ${JSON.stringify(catalogue)};`

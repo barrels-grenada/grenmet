@@ -131,9 +131,14 @@ describe("getSafeReturnTo: exact registry origins", () => {
     expect(getSafeReturnTo("https://staging.barrels.gd/")).toBeNull();
   });
 
-  it("refuses the apex when only subdomains are listed", () => {
+  it("returns to the homepage, Games and Learn of this deployment only", () => {
     configure({ apps: DEPLOYED });
-    expect(getSafeReturnTo("https://barrels.gd/")).toBeNull();
+    expect(getSafeReturnTo("https://barrels.gd/")).toBe("https://barrels.gd/");
+    expect(getSafeReturnTo("https://games.barrels.gd/bingo")).toBe(
+      "https://games.barrels.gd/bingo"
+    );
+    expect(getSafeReturnTo("http://barrels.gd/")).toBeNull();
+    expect(getSafeReturnTo("https://barrels.staging.barrels.gd/")).toBeNull();
   });
 
   it("no longer honours a .barrels.gd wildcard entry", () => {

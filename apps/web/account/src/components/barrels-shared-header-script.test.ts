@@ -1,19 +1,35 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { signOutPage } from "@barrelsgd/ui/lib/header-person";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const IMPORT = /^import \{[^}]*\} from "[^"]+";/u;
+// jsdom runs no modules: the script's one import comes from the window instead.
 const SCRIPT = readFileSync(
   resolve(process.cwd(), "../barrels/shared-header.mjs"),
   "utf8"
+).replace(
+  IMPORT,
+  "const { readHeaderPerson, signOutPage, wasSignedIn } = window.headerPerson;"
 );
+
+const readHeaderPerson = vi.fn();
+// The page's own window, which the script sees.
+Object.assign(document.defaultView ?? {}, {
+  headerPerson: { readHeaderPerson, signOutPage, wasSignedIn: () => false },
+});
+
+function run() {
+  const script = document.createElement("script");
+  script.textContent = `(() => {${SCRIPT}})()`;
+  document.body.append(script);
+}
 
 function mount() {
   document.body.innerHTML = `<a id="outside" href="/x">x</a>
     <details class="shared-header-grid"><summary>Apps</summary><a id="inside" href="/y">y</a></details>`;
-  const script = document.createElement("script");
-  script.textContent = SCRIPT;
-  document.body.append(script);
+  run();
   const grid = document.querySelector<HTMLDetailsElement>(
     ".shared-header-grid"
   ) as HTMLDetailsElement;
@@ -59,5 +75,53 @@ describe("barrels.gd shared header script", () => {
       })
     );
     expect(grid.open).toBe(false);
+  });
+});
+
+describe("barrels.gd signed-in corner", () => {
+  const corner = () => document.querySelector(".shared-header-account");
+  const signIn = () =>
+    document.querySelector<HTMLAnchorElement>(".shared-header-signin");
+
+  function open(answer: unknown) {
+    readHeaderPerson.mockResolvedValue(answer);
+    document.body.innerHTML = `<a class="shared-header-signin" data-account="https://account.barrels.gd" href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in</a>`;
+    run();
+  }
+
+  it("puts the initials and the menu in place of Sign in", async () => {
+    open({ initials: "KB", name: "Keisha <b>", photoUrl: null });
+    await vi.waitFor(() => expect(corner()).not.toBeNull());
+    expect(readHeaderPerson).toHaveBeenCalledWith("https://auth.barrels.gd");
+    expect(signIn()).toBeNull();
+    const button = corner()?.querySelector("summary");
+    expect(button?.textContent).toBe("KB");
+    expect(button?.getAttribute("aria-label")).toBe(
+      "Account menu for Keisha <b>"
+    );
+    // The name is text, never markup.
+    expect(corner()?.querySelector("b")).toBeNull();
+    const links = [...(corner()?.querySelectorAll("a") ?? [])];
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Manage your Barrels account",
+      "Sign out",
+    ]);
+    expect(links[1]?.href).toContain("https://auth.barrels.gd/sign-out?");
+  });
+
+  it("shows the photo only once it has loaded", async () => {
+    const photoUrl = "https://auth.barrels.gd/who/photo";
+    open({ initials: "KB", name: "Keisha", photoUrl });
+    await vi.waitFor(() => expect(corner()).not.toBeNull());
+    expect(corner()?.querySelector("img")).toBeNull();
+    expect(corner()?.textContent).toContain("KB");
+  });
+
+  it("keeps Sign in when nobody is there, and returns to this page", async () => {
+    open(null);
+    await vi.waitFor(() => expect(readHeaderPerson).toHaveBeenCalled());
+    expect(corner()).toBeNull();
+    const target = new URL(signIn()?.href ?? "").searchParams.get("returnTo");
+    expect(target).toBe(window.location.origin + window.location.pathname);
   });
 });

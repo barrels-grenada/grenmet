@@ -330,7 +330,7 @@ pnpm design-system:audit
 
 ### Account menu (composed)
 
-`AccountMenu` (`@barrelsgd/ui/components/account-menu`) is the corner control every Barrels app shows: a "Sign in" link when signed out, and when signed in a 44 px avatar button that opens the person's name and email, "Manage your Barrels account" (the account app), an optional "Your apps" list and "Sign out". It is presentational: the app reads its own session and env and passes the values and its own `/auth/logout` (or a Server Action) in. Colours come only from semantic tokens, so each lane's theme applies. Bookings is the first app to use it.
+`AccountMenu` (`@barrelsgd/ui/components/account-menu`) is the corner control every Barrels app shows: a "Sign in" link when signed out, and when signed in a 44 px avatar button that opens the person's name and email, "Manage your Barrels account" (the account app), an optional "Your apps" list and "Sign out". It is presentational: the app reads its own session and env and passes the values and its own `/auth/logout` (or a Server Action) in. Colours come only from semantic tokens, so each lane's theme applies. Bookings is the first app to use it. A static site without a session passes `HeaderAccount` (`components/header-account`) instead: it asks the sign-in site for the first name and photo and then draws the same menu.
 
 ---
 

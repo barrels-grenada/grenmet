@@ -27,10 +27,11 @@ describe("headerBrandText (ADR-0087 naming)", () => {
 
 describe("renderSharedHeaderHtml", () => {
   const html = renderSharedHeaderHtml({
+    accountHref: "https://account.test",
     apps: [{ name: "Weather <b>", url: "https://weather.test" }],
     brand: { kind: "barrels" },
     homeHref: "/",
-    signInHref: "https://account.test",
+    signInHref: "https://auth.test",
   });
 
   it("draws the mark, the wordmark, a no-script app grid and Sign in", () => {
@@ -38,7 +39,9 @@ describe("renderSharedHeaderHtml", () => {
     expect(html).toContain('aria-label="Barrels"');
     expect(html).toContain('<span class="wordmark">Barrels</span>');
     expect(html).toContain("<details");
-    expect(html).toContain('href="https://account.test">Sign in</a>');
+    expect(html).toContain(
+      'data-account="https://account.test" href="https://auth.test">Sign in</a>'
+    );
   });
 
   it("escapes app names", () => {

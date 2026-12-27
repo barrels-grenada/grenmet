@@ -52,7 +52,7 @@ the region; treat the current files as working drafts until then.
 built to the phone, tablet and desktop pattern of the Google Play and Apple
 App Store web stores. The structure is taken, not their brand, colours, icons
 or wording. The header carries the lockup, a search link, Work with us, Contact
-and Sign in (Account). Below the page name and search field, a store nav lists
+and Sign in, or the picture and account menu once signed in. Below the page name and search field, a store nav lists
 the sections (Featured, For you, For your business, Available now, Coming soon)
 and the catalogue categories. On desktop (64 rem and up) the
 nav is a left rail that stays in view; on phones and tablets it is one row of

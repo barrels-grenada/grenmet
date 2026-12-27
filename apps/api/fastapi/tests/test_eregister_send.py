@@ -452,13 +452,10 @@ async def test_register_needs_a_register_permission(
 async def test_the_advice_follows_the_station_the_hour_is_saved_for(
     send_client: tuple[httpx.AsyncClient, User],
 ) -> None:
-    """The workbook may name another station; the saved hour decides."""
     client, _ = send_client
     code = "missing_pressure_change_24h"
-    for minute, (station, typed, asked) in enumerate(
-        (("78958", "78959", True), ("78959", "78958", False))
-    ):
-        body = {**FULL_ROW, "station_id": typed, "s3_baro_change_24h": ""}
+    for minute, (station, asked) in enumerate((("78958", True), ("78959", False))):
+        body = {**FULL_ROW, "station_id": station, "s3_baro_change_24h": ""}
         entry = {
             "station_id": station,
             "kind": "SYNOP",
@@ -478,6 +475,38 @@ async def test_the_advice_follows_the_station_the_hour_is_saved_for(
         assert refused.status_code == 422, refused.text
         codes = {i["code"] for i in refused.json()["detail"]["issues"]}
         assert (code in codes) is asked
+
+
+@pytest.mark.parametrize("nested", [False, True])
+async def test_a_station_number_of_another_station_is_refused(
+    send_client: tuple[httpx.AsyncClient, User], nested: bool
+) -> None:
+    """Column 4 names the station in the report, so it must be the record's own."""
+    client, _ = send_client
+    wrong: dict[str, Any] = {**FULL_ROW, "station_id": "78959"}
+    if nested:
+        wrong = {"workbook": wrong}
+    entry = {
+        "station_id": "78958",
+        "kind": "SYNOP",
+        "observed_at": OBSERVED.isoformat(),
+        "body": wrong,
+    }
+    refused = await client.post(OBS_URL, json=entry)
+    assert refused.status_code == 422, refused.text
+    [issue] = refused.json()["detail"]["issues"]
+    assert (issue["field"], issue["code"]) == ("station_id", "other_station")
+    assert "78959" in issue["message"]
+    assert "78958" in issue["message"]
+    assert (await client.get(OBS_URL)).json()["observations"] == []
+    kept = await client.post(OBS_URL, json={**entry, "body": FULL_ROW})
+    assert kept.status_code == 201, kept.text
+    corrected = await client.post(
+        qc_url(kept.json()["id"], "correct"), json={"body": wrong, "reason": "typo"}
+    )
+    assert corrected.status_code == 422, corrected.text
+    [again] = corrected.json()["detail"]["issues"]
+    assert again["code"] == "other_station"
 
 
 def test_observer_role_carries_the_observe_permission() -> None:
@@ -577,7 +606,17 @@ async def test_publish_other_station_is_409(
     send_client: tuple[httpx.AsyncClient, User],
 ) -> None:
     client, _ = send_client
-    observation = await save(client, {**FULL_ROW, "station_id": "78959"}, accepted=True)
+    observation = await save(client, accepted=True)
+    # An entry from before the check of the station number at saving.
+    register = await anext(app.dependency_overrides[get_session]())
+    await register.execute(
+        text(
+            "UPDATE register_observations"
+            " SET body = jsonb_set(body, '{station_id}', '\"78959\"') WHERE id = :i"
+        ),
+        {"i": observation},
+    )
+    await register.commit()
     response = await client.post(
         f"/api/v1/eregister/observations/{observation}/publish"
     )
@@ -1740,6 +1779,25 @@ async def test_correction_after_wis2_is_sent_again_marked_as_a_correction(
     assert [update_sequence(r.detail["content"]) for r in queued] == ["1"]
     # The same hour cannot be sent a second time as a plain publish.
     assert (await client.post(publish_url(replacement["id"]))).status_code == 409
+    # Its file failed for good and is sent again by hand: still the correction, so the
+    # sequence number stays 1 and never falls back to that of the original.
+    [failed] = queued
+    failed.status = "failed"
+    failed.next_retry_at = None
+    await db_async.commit()
+    resent = await client.post(publish_url(replacement["id"]))
+    assert resent.status_code in (200, 201, 202), resent.text
+    assert resent.json()["is_correction"] is True
+    assert resent.json()["correction_indicator"] == "CCA"
+    newest = (
+        await db_async.scalars(
+            select(ERegisterSend)
+            .where(ERegisterSend.observation_id == UUID(replacement["id"]))
+            .where(ERegisterSend.target == "wis2")
+            .where(ERegisterSend.status == "queued")
+        )
+    ).one()
+    assert update_sequence(newest.detail["content"]) == "1"
 
 
 async def test_a_bad_or_rejected_correction_is_refused(

@@ -892,6 +892,21 @@ async def retire_for_switch_off(
     return retired
 
 
+async def _had_wis2_file(session: AsyncSession, observations: list[UUID]) -> bool:
+    """Whether a WIS2 file was ever queued for one of these observations."""
+    if not observations:
+        return False
+    found = await session.scalar(
+        select(ERegisterSend.id)
+        .where(
+            ERegisterSend.observation_id.in_(observations),
+            ERegisterSend.target == TARGET_WIS2,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def queue_wis2(
     *,
     session: AsyncSession,
@@ -925,7 +940,12 @@ async def queue_wis2(
     holder = await gate.hour_holder(
         register, station_id=item.station_id, observed_at=item.observed_at
     )
-    correction = holder is not None and holder in superseded
+    # Sent again by hand after its file failed, a correction already holds the hour it
+    # took over: it is still the correction of the file an earlier observation had.
+    correction = holder is not None and (
+        holder in superseded
+        or (holder == observation_id and await _had_wis2_file(session, superseded))
+    )
     claimed = await gate.claim_manual_hour(
         register,
         station_id=item.station_id,

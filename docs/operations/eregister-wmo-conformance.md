@@ -203,7 +203,8 @@ through unchanged.
   where the upstream template has `const:0`. The column is last in
   `WIS2_COLUMNS`, after the upstream header (`WIS2_TEMPLATE_COLUMNS`); the sample
   CSV in `scripts/wis2-setup/test-data` has it too, and
-  `test_wis2_columns_match_the_vendored_template` pins both.
+  `test_wis2_columns_match_the_vendored_template` pins both. A correction whose file
+  failed and is sent again by hand keeps its number (`sends.queue_wis2`).
 - **Republish behaviour (read from wis2box source, `wis2box/data/base.py`
   `publish_item` and `pubsub/message.py`, main branch, 17 Dec 2026).** The BUFR
   file name is built by csv2bufr from the station and observation time, so a

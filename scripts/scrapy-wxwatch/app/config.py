@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -16,8 +16,8 @@ class ImageStorageConfig:
     images_store: str
     endpoint_url: str | None = None
     region: str | None = None
-    access_key_id: str | None = None
-    secret_access_key: str | None = None
+    access_key_id: str | None = field(default=None, repr=False)
+    secret_access_key: str | None = field(default=None, repr=False)
     object_acl: str = "private"
 
     @classmethod
@@ -65,8 +65,9 @@ class ImageStorageConfig:
             object_acl=object_acl,
         )
 
-    def as_scrapy_settings(self) -> dict[str, str]:
-        settings = {"IMAGES_STORE": self.images_store}
+    def as_scrapy_settings(self) -> dict[str, object]:
+        """The settings for Scrapy. The keys are not among them (see ``app.storage``)."""
+        settings: dict[str, object] = {"IMAGES_STORE": self.images_store}
         if self.endpoint_url is None:
             return settings
 
@@ -74,8 +75,7 @@ class ImageStorageConfig:
             {
                 "AWS_ENDPOINT_URL": self.endpoint_url,
                 "AWS_REGION_NAME": self.region or "us-east-1",
-                "AWS_ACCESS_KEY_ID": self.access_key_id or "",
-                "AWS_SECRET_ACCESS_KEY": self.secret_access_key or "",
+                "MEDIA_STORAGES": {"s3": "app.storage.ArchiveS3Store"},
                 "IMAGES_STORE_S3_ACL": self.object_acl,
             }
         )

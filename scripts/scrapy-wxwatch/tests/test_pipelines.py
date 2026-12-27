@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import logging
 import re
 from datetime import UTC, datetime
 from io import BytesIO
@@ -119,8 +120,7 @@ def test_complete_object_storage_configuration_maps_to_scrapy_settings():
         "IMAGES_STORE": "s3://grenmet-assets/wxwatch/",
         "AWS_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
         "AWS_REGION_NAME": "nyc3",
-        "AWS_ACCESS_KEY_ID": "access-key",
-        "AWS_SECRET_ACCESS_KEY": "secret-key",
+        "MEDIA_STORAGES": {"s3": "app.storage.ArchiveS3Store"},
         "IMAGES_STORE_S3_ACL": "public-read",
     }
 
@@ -221,6 +221,45 @@ def test_images_pipeline_applies_configured_object_acl():
     pipeline = MinutePathImagesPipeline.from_crawler(crawler)
 
     assert pipeline.store.POLICY == "public-read"
+
+
+def test_the_storage_gets_the_keys_and_the_settings_and_log_do_not(monkeypatch, caplog):
+    import importlib
+
+    from app import settings
+    from app.storage import ArchiveS3Store
+
+    with monkeypatch.context() as context:
+        for key, value in {
+            "STORAGE_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
+            "STORAGE_BUCKET": "grenmet-assets",
+            "STORAGE_ACCESS_KEY_ID": "access-key-for-the-log-test",
+            "STORAGE_SECRET_ACCESS_KEY": "secret-key-for-the-log-test",
+        }.items():
+            context.setenv(key, value)
+        module = importlib.reload(settings)
+        project = {
+            name: getattr(module, name) for name in dir(module) if name.isupper()
+        }
+        with caplog.at_level(logging.DEBUG):
+            crawler = get_crawler(settings_dict=project)
+            pipeline = MinutePathImagesPipeline.from_crawler(crawler)
+
+    importlib.reload(settings)
+    assert "Overridden settings" in caplog.text
+    assert "s3://grenmet-assets/wxwatch/" in caplog.text
+    assert "-for-the-log-test" not in caplog.text
+    assert "-for-the-log-test" not in repr(crawler.settings.copy_to_dict())
+    assert isinstance(pipeline.store, ArchiveS3Store)
+    used = pipeline.store.s3_client._request_signer._credentials
+    assert used.access_key == "access-key-for-the-log-test"
+    assert used.secret_key == "secret-key-for-the-log-test"
+
+
+def test_no_console_opens_a_port():
+    from app import settings
+
+    assert settings.TELNETCONSOLE_ENABLED is False
 
 
 def test_crawl_outcome_watches_bootstrap_failures():

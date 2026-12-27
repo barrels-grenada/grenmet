@@ -38,8 +38,8 @@ DOWNLOAD_DELAY = 1
 # Disable cookies (enabled by default)
 # COOKIES_ENABLED = False
 
-# Disable Telnet Console (enabled by default)
-# TELNETCONSOLE_ENABLED = False
+# An unattended run needs no console and opens no port.
+TELNETCONSOLE_ENABLED = False
 
 # Override the default request headers:
 # DEFAULT_REQUEST_HEADERS = {
@@ -82,8 +82,8 @@ _STORAGE = ImageStorageConfig.from_env(
 IMAGES_STORE = _STORAGE.images_store
 AWS_ENDPOINT_URL = _STORAGE.endpoint_url
 AWS_REGION_NAME = _STORAGE.region
-AWS_ACCESS_KEY_ID = _STORAGE.access_key_id
-AWS_SECRET_ACCESS_KEY = _STORAGE.secret_access_key
+# Keep the keys out of the settings: ArchiveS3Store takes them from the environment.
+MEDIA_STORAGES = {"s3": "app.storage.ArchiveS3Store"}
 FILES_STORE_S3_ACL = _STORAGE.object_acl
 
 # Pictures reach the public site under their source's name: know who sent them.

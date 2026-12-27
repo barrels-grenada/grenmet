@@ -88,6 +88,9 @@ sudoedit /etc/wxwatch-collector/env
 | `STORAGE_PREFIX` | `wxwatch` |
 | `STORAGE_OBJECT_ACL` | `private` |
 
+The program hands the keys to the storage directly. They are not among Scrapy's settings
+and never belong in the journal.
+
 ## 4. The first run, by hand
 
 ```bash
@@ -117,6 +120,8 @@ sudo systemctl enable --now wxwatch-collector@goes19-phone.timer \
 - "Weather now" shows Satellite, Wind and Waves.
 - When a source has not finished a run for three hours, the roles chosen in the
   notification settings get a notice (`WXWATCH_FEED_STALE_MINUTES`).
+- `goes19` and `goes19-phone` count as one source there. While the small run succeeds, a
+  failing desk run gives no notice: `systemctl --failed 'wxwatch-collector@*'` names it.
 
 ## A new release
 

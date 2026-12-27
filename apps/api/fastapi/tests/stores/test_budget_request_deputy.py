@@ -20,6 +20,7 @@ from tests.stores.budget_support import (
     act,
     asked,
     auth,
+    change,
     director,
     manager,
     name_deputy,
@@ -291,10 +292,11 @@ async def test_a_decision_keeps_the_amount_and_currency_it_was_made_on(
         async_client, boss, created["id"], "return", note="Too dear, ask for less"
     )
     assert sent_back.status_code == 200
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{created['id']}",
-        headers=auth(user),
-        json={**BODY, "requested_amount_minor": 90_00, "currency": "USD"},
+    changed = await change(
+        async_client,
+        user,
+        created["id"],
+        {**BODY, "requested_amount_minor": 90_00, "currency": "USD"},
     )
     assert changed.status_code == 200, changed.text
     assert (await act(async_client, user, created["id"], "submit")).status_code == 200

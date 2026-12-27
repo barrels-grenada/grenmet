@@ -89,16 +89,17 @@ export default async function DocumentPage({
       </OrganisationPage>
     );
   }
-  const document = load.value;
   // A document of another organisation of the same person has its own address.
-  if (document.organisation_id !== organisation.id) {
+  if (load.value.organisation_id !== organisation.id) {
     notFound();
   }
   // The counts are there only for somebody who may see who confirmed.
   const readers =
-    typeof document.needed === "number"
+    typeof load.value.needed === "number"
       ? await loadReadSignReaders(accessToken, documentId, { page, waiting })
       : null;
+  // A new version can come out between the two reads: show the one the names are of.
+  const document = readers?.ok ? readers.value.document : load.value;
   return (
     <OrganisationPage>
       <MyScreenHeader

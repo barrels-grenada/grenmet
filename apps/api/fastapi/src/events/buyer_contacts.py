@@ -267,6 +267,9 @@ async def link_account_buyer(
     account = await contacts_service.lock_account(db, buyer.id)
     if account is None or not is_email_verified(account):
         return
+    await contacts_service.start_own_record(
+        db, organisation_id, account=account, email=account.email
+    )
     contact = await _account_contact(db, account.email, organisation_id, revive=True)
     await contacts_service.link_verified_account(
         db, contact, booking_email=account.email, user_id=account.id
@@ -294,6 +297,9 @@ async def backfill_account_buyer(
     account = await contacts_service.lock_account(db, buyer.id)
     if account is None or not is_email_verified(account):
         return False
+    await contacts_service.start_own_record(
+        db, organisation_id, account=account, email=account.email
+    )
     existing = await contacts_service.find_by_email(
         db, organisation_id, account.email, lock=True
     )

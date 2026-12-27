@@ -9,6 +9,7 @@ import {
   textLinkClass,
 } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 import { verifyEmail } from "./actions";
 
 export function VerifyEmail({ token }: { token: string }) {
@@ -59,7 +60,7 @@ export function VerifyEmail({ token }: { token: string }) {
       </button>
       <Link
         className={`${textLinkClass} text-body-sm block text-center`}
-        href="/"
+        href={SIGN_IN_HREF}
       >
         Back to sign in
       </Link>

@@ -7,6 +7,7 @@ const NOTIFICATIONS_ROW = /Notification preferences/u;
 const DELETE_ROW = /Delete my account/u;
 const PERSONAL_INFO_ROW = /Personal info/u;
 const APPEARANCE_ROW = /Appearance/u;
+const DOWNLOAD_ROW = /Download your data/u;
 
 describe("AccountCards", () => {
   it("renders the five groups with a title and summary per row", () => {
@@ -72,5 +73,13 @@ describe("AccountCards", () => {
     expect(
       within(preferences).getByRole("link", { name: NOTIFICATIONS_ROW })
     ).toBeInTheDocument();
+  });
+
+  it("links Download your data from Data & privacy (#2921)", () => {
+    render(<AccountCards groups={accountGroups(null)} />);
+    const privacy = screen.getByRole("region", { name: "Data & privacy" });
+    expect(
+      within(privacy).getByRole("link", { name: DOWNLOAD_ROW })
+    ).toHaveAttribute("href", "/your-data");
   });
 });

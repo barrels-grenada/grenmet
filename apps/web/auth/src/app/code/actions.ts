@@ -7,6 +7,7 @@ import {
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
 import type { EmailCodeState } from "@/app/actions-types";
+import { ASK_WHEN_SIGNED_IN } from "@/components/ask-when-signed-in";
 import { getAuthConfig } from "@/lib/auth-config";
 import { clearCodeBrowser, startCodeBrowser } from "@/lib/code-link-cookies";
 import { EMAIL_CODE_RESEND_SECONDS } from "@/lib/email-code";
@@ -14,8 +15,11 @@ import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
+import { askWhenSomeoneIsSignedIn } from "@/lib/signed-in-person";
 import { currentTermsVersions } from "@/lib/terms-versions";
 
+const UNAVAILABLE =
+  "The auth service is unavailable right now. Try again in a moment.";
 const MFA_REQUIRED = "Two-factor authentication code required or invalid";
 // The API's generic Turnstile refusal (src/turnstile.py), the same for every address.
 const VERIFICATION_FAILED = "Verification failed";
@@ -99,6 +103,13 @@ export async function emailCodeAction(
   }
 
   if (!code) {
+    // Asked before the code is sent, so none goes out for nothing.
+    if (
+      read(formData, ASK_WHEN_SIGNED_IN) &&
+      !(await askWhenSomeoneIsSignedIn({ email, returnTo }))
+    ) {
+      return { email, error: UNAVAILABLE, step: previous.step };
+    }
     return await sendCode(email, read(formData, "turnstile_token"), previous, {
       newsletter: read(formData, "newsletter") === "on",
       returnTo,
@@ -133,8 +144,7 @@ export async function emailCodeAction(
     reportError(error, "auth-email-code");
     return {
       email,
-      error:
-        "The auth service is unavailable right now. Try again in a moment.",
+      error: UNAVAILABLE,
       step: previous.step,
     };
   }

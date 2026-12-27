@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.stores.models import BudgetRequestDecision
 from tests.stores.budget_support import (
     ALL,
-    API,
     BODY,
     DIRECTOR,
     GENERAL,
@@ -18,7 +17,7 @@ from tests.stores.budget_support import (
     WRITE,
     act,
     asked,
-    auth,
+    change,
     director,
     general_manager,
     manager,
@@ -247,9 +246,7 @@ async def test_a_rejection_needs_a_reason_and_is_final(
             409,
         )
         assert (await act(async_client, user, created["id"], verb)).status_code == 409
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{created['id']}", headers=auth(user), json=BODY
-    )
+    changed = await change(async_client, user, created["id"], BODY)
     assert changed.status_code == 409
 
 
@@ -282,10 +279,11 @@ async def test_a_return_needs_a_reason_and_starts_the_steps_again(
     ]
 
     # The person who asks changes it and sends it again: the steps begin at the first.
-    changed = await async_client.patch(
-        f"{API}/budget-requests/{created['id']}",
-        headers=auth(user),
-        json={**BODY, "details": "Two quotations attached"},
+    changed = await change(
+        async_client,
+        user,
+        created["id"],
+        {**BODY, "details": "Two quotations attached"},
     )
     assert changed.status_code == 200
     resent = await act(async_client, user, created["id"], "submit")

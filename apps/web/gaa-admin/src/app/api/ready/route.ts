@@ -13,7 +13,7 @@ export async function GET() {
     ),
     fetch(new URL(`${getAuthApiPrefix()}/utils/ready/`, getAuthApiBaseUrl()), {
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     }).then(
       (response) => response.ok,

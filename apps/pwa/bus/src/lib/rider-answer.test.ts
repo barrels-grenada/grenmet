@@ -376,6 +376,7 @@ describe("a check-in on a cancelled bus", () => {
     departsAt: at("04:10"),
     madeAt: at("04:27"),
     routeNumber: 2,
+    runId: 11,
     tripId: 101,
     undoUntil: null,
     way: "work",
@@ -389,11 +390,20 @@ describe("a check-in on a cancelled bus", () => {
     expect(cancellationOf(checkIn, known({ tripId: 901 }))).not.toBeNull();
   });
 
+  it("is not that of another bus of the route that leaves at the same time", () => {
+    const beside = known({ runId: 12, tripId: 109 });
+    expect(cancellationOf(checkIn, beside)).toBeNull();
+    // Also before the server has taken the check-in and said which run it is.
+    expect(cancellationOf({ ...checkIn, runId: null }, beside)).toBeNull();
+    expect(
+      cancellationOf({ ...checkIn, runId: null }, known({}))
+    ).not.toBeNull();
+  });
+
   it("is not taken for another bus", () => {
     for (const other of [
-      { departsAt: at("04:47"), tripId: 103 },
-      { serviceDate: SUNDAY },
-      { direction: "outbound" as const },
+      { departsAt: at("04:47"), runId: 13, tripId: 103 },
+      { runId: 14, serviceDate: SUNDAY },
     ]) {
       expect(cancellationOf(checkIn, known(other))).toBeNull();
     }

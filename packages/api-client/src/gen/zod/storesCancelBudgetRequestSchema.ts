@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { budgetCancelSchema } from "./budgetCancelSchema.js";
 import { budgetRequestPublicSchema } from "./budgetRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -67,6 +68,12 @@ export const storesCancelBudgetRequestErrorSchema = z.union([
   storesCancelBudgetRequestStatus409Schema,
   storesCancelBudgetRequestStatus422Schema,
 ]);
+
+/**
+ * BudgetCancel
+ * Ends the request the caller was looking at.
+ */
+export const storesCancelBudgetRequestBodySchema = budgetCancelSchema;
 
 export const storesCancelBudgetRequestPathSchema = z.object({
   request_id: storesCancelBudgetRequestPathRequestIdSchema,

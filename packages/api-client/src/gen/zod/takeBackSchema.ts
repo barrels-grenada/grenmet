@@ -27,4 +27,8 @@ export const takeBackSchema = z.strictObject({
    * Loan Id
    */
   loan_id: z.uuid(),
+  /**
+   * Custody Id
+   */
+  custody_id: z.uuid(),
 });

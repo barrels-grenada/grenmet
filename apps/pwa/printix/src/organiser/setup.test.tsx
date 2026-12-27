@@ -99,7 +99,8 @@ const CODE = {
   id: "5b3f4e6d-7c8a-4d9e-8f1a-2b3c4d5e6f70",
   gate: "North gate",
   created_at: "2026-12-26T10:00:00Z",
-  expires_at: "2026-12-27T06:00:00Z",
+  // Far ahead: the screen compares it with the real clock.
+  expires_at: "2099-12-27T06:00:00Z",
   revoked_at: null,
   allow_typed_numbers: false,
 };
@@ -1042,9 +1043,10 @@ describe("review fixes: the gate QR panel", () => {
         })
       );
       await CREATE_A_CODE();
-      await vi.advanceTimersByTimeAsync(119_000);
+      // The time the test itself takes counts too, so not close to two minutes.
+      await vi.advanceTimersByTimeAsync(100_000);
       expect(screen.getByRole("img", { name: QR_NAME })).toBeInTheDocument();
-      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(21_000);
       expect(screen.queryByRole("img", { name: QR_NAME })).toBeNull();
     } finally {
       vi.useRealTimers();

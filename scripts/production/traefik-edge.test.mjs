@@ -433,6 +433,8 @@ test("secret-token paths reach the same services with no access-log line (#1787)
           "/api/v1/bookings/public/bookings/",
           // The waitlist leave token is in the path (#2161 review, H1).
           "/api/v1/bookings/public/waitlist/",
+          // The code of a report place is the secret of its printed label (#1878).
+          "/api/v1/cases/public/report-places/",
         ],
       ],
       [

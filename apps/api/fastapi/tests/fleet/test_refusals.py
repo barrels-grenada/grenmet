@@ -2,6 +2,7 @@
 
 import ast
 import re
+import uuid
 from pathlib import Path
 
 from .support import GUEST, World, phone
@@ -44,10 +45,11 @@ async def test_key_refusals(w: World) -> None:
     assert refused["detail"] == (
         "This key is already signed out. Take it back first, or hand it over."
     )
-    old = (await w.call(path))["loan_id"]
-    await w.call(path + "/take-back", phone(loan_id=old))
+    old = await w.custody(path)
+    await w.call(path + "/take-back", old)
     await w.call(path + "/sign-out", phone(**GUEST))
-    refused = await w.call(path + "/take-back", phone(loan_id=old), code=409)
+    again = old | {"client_key": str(uuid.uuid4())}
+    refused = await w.call(path + "/take-back", again, code=409)
     assert refused["detail"] == "This loan has ended meanwhile. Open the key again."
 
 

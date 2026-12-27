@@ -9,8 +9,8 @@ import { incidentPartyKindSchema } from "./incidentPartyKindSchema.js";
 
 /**
  * IncidentPartyPublic
- * ``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
- * holds ``incidents.incidents.private``.
+ * ``contact_*``, ``injury_notes``, ``treatment``, ``treated_by`` and
+ * ``statement`` are null unless the viewer holds ``incidents.incidents.private``.
  */
 export const incidentPartyPublicSchema = z.object({
   /**
@@ -61,4 +61,12 @@ export const incidentPartyPublicSchema = z.object({
    * Updated At
    */
   updated_at: z.iso.datetime(),
+  /**
+   * Treatment
+   */
+  treatment: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Treated By
+   */
+  treated_by: z.union([z.string(), z.null().nullable()]).optional(),
 });

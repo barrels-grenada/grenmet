@@ -650,6 +650,7 @@ async def publish_draft(
 ) -> schemas.TimetablePublished:
     """Publish, and take the runs of those days along (``follow.py``)."""
     require_permission(current_user=user, permission_key="transport.timetable.publish")
+    await follow.hold_timetable(session, publishing=True)
     draft = await _draft(session, version_id)
     if payload.effectiveDate < today():
         raise AppValidationError("The effective date cannot be in the past")

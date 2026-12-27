@@ -189,6 +189,10 @@ describe("QcQueue", () => {
     const onDecided = vi.fn();
     render(<QcQueue onDecided={onDecided} userId={ME} />);
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(
+      "WIS2 and email require station sending to be on."
+    );
     expect(screen.getByText(NOTE_LABEL)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept observation" }));
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith(updated));

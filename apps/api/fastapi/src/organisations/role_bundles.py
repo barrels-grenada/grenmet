@@ -399,6 +399,14 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.settings.manage",
             }
         ),
+        # Incident report comments: one bundle for the person who writes the
+        # department's comment and one for the safety office. Held by no other bundle.
+        "incidents-department-commenter": frozenset(
+            {"incidents.incidents.read", "incidents.department.comment"}
+        ),
+        "incidents-safety-office": frozenset(
+            {"incidents.incidents.read", "incidents.safety.comment"}
+        ),
         # Inspections (#1881). Inspectors do them; supervisors own the checklists and
         # plans and decide on findings; viewers read.
         "inspections-inspector": frozenset(
@@ -526,6 +534,28 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
         # verify actions, close cases and set the risk grid.
         "safety-officer": frozenset({"safety.cases.read", "safety.cases.write"}),
+        # Gives the roles of the safety programme that the holder also holds.
+        "safety-team": frozenset({"safety.team.manage"}),
+        # Reports without sign-in (ADR-0069 decisions 3 and 9).
+        "safety-report-places": frozenset({"safety.report_places.manage"}),
+        "safety-report-remover": frozenset({"safety.reports.delete"}),
+        "safety-report-sorter": frozenset(
+            {"safety.reports.read", "safety.reports.sort"}
+        ),
+        # A grant-only key stands alone in its bundle: the grant is the only way to it.
+        "safety-report-contacts": frozenset({"safety.reports.contact"}),
+        # Hazard register (ADR-0069 decision 7): three steps, none held by the roles above.
+        "safety-hazard-reader": frozenset({"safety.hazards.read"}),
+        "safety-hazard-officer": frozenset(
+            {"safety.hazards.read", "safety.hazards.write"}
+        ),
+        "safety-hazard-manager": frozenset(
+            {
+                "safety.hazards.read",
+                "safety.hazards.write",
+                "safety.hazards.retire",
+            }
+        ),
         # Salesbus (ADR-0063, #2670). A driver works only their own run and reads
         # the product list; route set-up, sales, voids, catalogue writes and
         # settings stay with owners and admins. Never a default or self-service grant.
@@ -924,6 +954,14 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Incident manager",
             "Respond, close and reopen incidents (separate keys), read private notes and set up categories.",
         ),
+        "incidents-department-commenter": (
+            "Incident department comment",
+            "Read incidents and write the department's comment on an incident report.",
+        ),
+        "incidents-safety-office": (
+            "Incident safety office",
+            "Read incidents and write the safety office's comment on an incident report.",
+        ),
         "inspections-inspector": (
             "Inspector",
             "Do inspections, sign them and raise findings.",
@@ -975,6 +1013,38 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "safety-officer": (
             "Safety officer",
             "Report and work safety cases, assess risk and manage corrective actions.",
+        ),
+        "safety-report-remover": (
+            "Report remover",
+            "Remove the whole content of a report sent without sign-in, with a reason.",
+        ),
+        "safety-report-places": (
+            "Report places",
+            "Set up the places and settings for reports without sign-in and replace a place's code.",
+        ),
+        "safety-report-sorter": (
+            "Report sorter",
+            "Read the reports sent without sign-in and sort them: make a case, link an incident, or close.",
+        ),
+        "safety-report-contacts": (
+            "Report contacts",
+            "See the name and contact left on a report sent without sign-in. Only an owner with two-step sign-in can give it, to somebody else; each reading is recorded. Give the report sorter role too, to read the reports themselves.",
+        ),
+        "safety-team": (
+            "Safety team manager",
+            "Give and remove the Safety roles you hold yourself.",
+        ),
+        "safety-hazard-reader": (
+            "Hazard register reader",
+            "Read the hazard register, its risk history, controls and overdue reviews.",
+        ),
+        "safety-hazard-officer": (
+            "Hazard officer",
+            "Enter and change hazards, review them, and keep their controls and links to cases.",
+        ),
+        "safety-hazard-manager": (
+            "Hazard manager",
+            "Everything the hazard officer does, and retire or reopen a hazard and end a control.",
         ),
         "commerce-van-driver": (
             "Van driver",

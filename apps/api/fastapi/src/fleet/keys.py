@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from src.auth.models import User
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
@@ -18,6 +19,23 @@ from . import notifications, service, tenant_keys, transitions
 from . import schemas as s
 from .models import Key, KeyEvent
 from .transitions import Conflict
+
+
+def _custody() -> ScalarSelect[UUID]:
+    """The movement of the present loan that gave the key to whoever has it now."""
+    return (
+        select(KeyEvent.id)
+        .where(
+            KeyEvent.organisation_id == Key.organisation_id,
+            KeyEvent.key_id == Key.id,
+            KeyEvent.loan_id == Key.loan_id,
+            KeyEvent.action.in_(("signed_out", "handed_over")),
+        )
+        .order_by(KeyEvent.recorded_at.desc(), KeyEvent.id)
+        .limit(1)
+        .correlate(Key)
+        .scalar_subquery()
+    )
 
 
 async def search(
@@ -64,6 +82,7 @@ async def search(
         case((visible, Key.offer_id)).label("offer_id"),
         func.coalesce(incoming, False).label("offered_to_me"),
         case((Key.status == "out", Key.loan_id)).label("loan_id"),
+        case((Key.status == "out", _custody())).label("custody_id"),
         Key.out_since,
         Key.due_back_at,
         Key.signed_out_by,
@@ -310,6 +329,12 @@ async def move(
         and body.loan_id != key.loan_id
     ):
         raise Conflict("This loan has ended meanwhile. Open the key again.")
+    if isinstance(body, s.TakeBack) and body.custody_id != await session.scalar(
+        select(_custody()).select_from(Key).where(Key.id == key.id)
+    ):
+        raise Conflict(
+            "This key passed to somebody else meanwhile. Open it again to see who has it."
+        )
     if (
         isinstance(body, s.OfferReply)
         and key.offer_id is not None

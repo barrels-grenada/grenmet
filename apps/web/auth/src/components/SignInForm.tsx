@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { signInAction } from "@/app/actions";
 import { initialSignInState } from "@/app/actions-types";
+import { AskWhenSignedInField } from "@/components/ask-when-signed-in";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
@@ -16,10 +17,12 @@ import {
 import { OrDivider } from "@/components/or-divider";
 import { PasswordField } from "@/components/password-field";
 import { GoogleSignInLink } from "@/components/sign-in-options";
-import { signInPath } from "@/lib/sign-in-links";
+import { SIGN_IN_HREF, signInPath } from "@/lib/sign-in-links";
 
 interface SignInFormProps {
   appName: string | null;
+  /** Ask who is signing in when a session already exists. */
+  askWhenSignedIn?: boolean;
   /**
    * Where "Email me a code instead" goes. Null hides the link. A reauthentication
    * step passes a link that keeps `reauth` (#3080).
@@ -29,7 +32,12 @@ interface SignInFormProps {
 }
 
 /** Password sign-in for staff who use one. The code-first form is the default. */
-export function SignInForm({ appName, codeHref, returnTo }: SignInFormProps) {
+export function SignInForm({
+  appName,
+  askWhenSignedIn = false,
+  codeHref,
+  returnTo,
+}: SignInFormProps) {
   const [state, formAction, pending] = useActionState(
     signInAction,
     initialSignInState
@@ -61,6 +69,7 @@ export function SignInForm({ appName, codeHref, returnTo }: SignInFormProps) {
       <form action={formAction} className="space-y-5">
         <input name="returnTo" type="hidden" value={returnTo ?? ""} />
         <input name="appName" type="hidden" value={appName ?? ""} />
+        <AskWhenSignedInField ask={askWhenSignedIn} />
 
         {state.error ? (
           <div className={errorBoxClass} role="alert">
@@ -134,7 +143,7 @@ export function SignInForm({ appName, codeHref, returnTo }: SignInFormProps) {
 
         {needsCode ? (
           <p className="text-center">
-            <a className={`${textLinkClass} text-body-sm`} href="/">
+            <a className={`${textLinkClass} text-body-sm`} href={SIGN_IN_HREF}>
               Use a different account
             </a>
           </p>

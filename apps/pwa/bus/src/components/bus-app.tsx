@@ -30,7 +30,7 @@ import {
 } from "@/components/ui";
 import type { Gate } from "@/lib/gate";
 import { useOnline } from "@/lib/hooks";
-import { nextRun, sameRun } from "@/lib/run-state";
+import { nextRun } from "@/lib/run-state";
 import type { BusSession, Person } from "@/lib/session";
 import type { Way } from "@/lib/timetable";
 import type { Access, Roles } from "@/lib/use-access";
@@ -298,14 +298,12 @@ function useTabs(roles: Roles) {
 
 const RUN_STEP = "bus-run";
 
-interface RunKey {
-  readonly day: string;
-  readonly tripId: number;
-}
-
-/** An open run is one step in the phone's history, so Back closes it. */
+/**
+ * An open run is one step in the phone's history, so Back closes it. It is known
+ * by its run id: a new timetable gives the same run another trip.
+ */
 function useOpenRun() {
-  const [open, setOpen] = useState<RunKey | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
   useEffect(() => {
     const onPop = () => setOpen(null);
     window.addEventListener("popstate", onPop);
@@ -321,7 +319,7 @@ function useOpenRun() {
     open,
     show(run: RunView) {
       window.history.pushState({ step: RUN_STEP }, "");
-      setOpen({ day: run.serviceDate, tripId: run.tripId });
+      setOpen(run.runId);
     },
   };
 }
@@ -408,13 +406,13 @@ function SignedIn({
   );
   const offline = online ? null : OFFLINE_TEXT[tab];
 
-  if (tab === "today" && openRun.open) {
+  if (tab === "today" && openRun.open !== null) {
     return (
       <Frame offline={offline} screen={screen}>
         {run ? (
           <RunScreen
             driver={driver}
-            key={`${run.tripId}:${run.serviceDate}`}
+            key={run.runId}
             onBack={openRun.close}
             run={run}
             work={work}
@@ -484,10 +482,10 @@ function SignedIn({
  * night leaves the list some minutes after it ended: it stays on screen, because
  * nobody took it away.
  */
-function useShownRun(driver: Driver, open: RunKey | null) {
+function useShownRun(driver: Driver, openRunId: number | null) {
   const [ended, setEnded] = useState<RunView | null>(null);
   const isOpen = (item: RunView) =>
-    open !== null && sameRun(item, open.tripId, open.day);
+    openRunId !== null && item.runId === openRunId;
   const listed = driver.runs.find(isOpen);
   useEffect(() => {
     if (!listed) {
@@ -501,7 +499,7 @@ function useShownRun(driver: Driver, open: RunKey | null) {
       const same =
         old?.endedAt === listed.endedAt &&
         old.reopenUntil === listed.reopenUntil &&
-        sameRun(old, listed.tripId, listed.serviceDate);
+        old.runId === listed.runId;
       return same ? old : listed;
     });
   }, [listed]);

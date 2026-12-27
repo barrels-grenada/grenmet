@@ -39,9 +39,17 @@ it("asks for 30 days of 78958 with the session cookie only", async () => {
   expect(options).toMatchObject({
     headers: { Cookie: "session=opaque-secret" },
     cache: "no-store",
-    redirect: "error",
+    redirect: "manual",
   });
   expect(result.ok && result.data.days[0]?.expected).toBe(24);
+});
+
+it("reports unavailable when the deliveries API redirects with a usable body", async () => {
+  mocks.fetch.mockResolvedValue(Response.json(body, { status: 307 }));
+  expect(await loadWmoDeliveries()).toEqual({
+    message: expect.stringContaining("unavailable"),
+    ok: false,
+  });
 });
 
 it("gives one generic message for any 403, not a guess at the cause", async () => {

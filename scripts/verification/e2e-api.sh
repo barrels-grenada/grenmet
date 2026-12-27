@@ -157,6 +157,8 @@ case "${1:-}" in
     "${run[@]}" python -m src.ticketing.e2e_seed
     # The employee and approver of the HR request journey (apps/web/gaa-admin/e2e).
     "${run[@]}" python scripts/seed_e2e_hr.py
+    # The observer and reviewer of the record-only eRegister journey.
+    "${run[@]}" python scripts/e2e_wis2.py seed-accounts
     # The CAP approval policy the warning desk needs (apps/web/gaa-admin/e2e).
     "${run[@]}" python scripts/seed_e2e_cap.py
     # The journey account as an owner of GAA, the ops entitlements and one log (tests/journeys/ops).

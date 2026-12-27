@@ -317,6 +317,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "tenancies.org",
     "passes.org",
     "cases.org",
+    "cases.public",
     "commerce.org",
     "commerce.me",
     "salesbus.org",
@@ -438,6 +439,24 @@ def account_deletion_steps(
     return steps
 
 
+def personal_data_functions(
+    domains: Iterable[Domain] = DOMAINS,
+) -> list[tuple[str, Callable[..., Any]]]:
+    """Each domain's ``about`` function for the personal export, as
+    ``(domain name, function)`` in module order."""
+    found: list[tuple[str, Callable[..., Any]]] = []
+    for domain in domains:
+        if domain.personal_data is None:
+            continue
+        if not domain.personal_data.startswith(f"src.{domain.name}."):
+            raise ValueError(
+                f"personal data function {domain.personal_data!r} must live in "
+                f"src.{domain.name}"
+            )
+        found.append((domain.name, resolve_function(domain.personal_data)))
+    return found
+
+
 def worker_jobs(
     domains: Iterable[Domain] = DOMAINS,
 ) -> list[tuple[Callable[..., Any], WorkerJob]]:
@@ -541,10 +560,17 @@ def upload_reference_columns(
     columns: list[InstrumentedAttribute[Any]] = []
     for domain in declared_domains() if domains is None else domains:
         for path in domain.upload_references:
-            if not path.startswith(f"src.{domain.name}.models:"):
+            module = path.partition(":")[0]
+            own = module == f"src.{domain.name}.models" or (
+                module.startswith(f"src.{domain.name}.")
+                and module.count(".") == 2
+                and module.endswith("_models")
+            )
+            if not own:
                 raise ValueError(
                     f"{domain.name} declares upload reference {path!r}; it must "
-                    f"name a column in src.{domain.name}.models"
+                    f"name a column in src.{domain.name}.models (or a *_models "
+                    f"module beside it)"
                 )
             column = resolve_attribute(path)
             if not (

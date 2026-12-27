@@ -15,9 +15,10 @@
 >    write after the moment in point 2 is not in the copy.
 > 4. **Restore into a separate container** with [these steps](#restore-to-a-timestamp-staging-test-procedure).
 >    They are the same as for the test in staging, and change nothing in the live database.
-> 5. **Look at the copy, then decide with the owner** what goes back. How a restored copy takes the
->    place of production's database has to be written and rehearsed before recovery is switched on
->    there ([preconditions](#preconditions-for-enabling-production)).
+> 5. **Look at the copy, then decide with the owner** what goes back. A nightly backup takes the
+>    place of the live database with [these steps](restore-live.md). They do not take a copy made on
+>    this page yet; that has to be added and rehearsed before recovery is switched on for
+>    production ([preconditions](#preconditions-for-enabling-production)).
 >
 > For a time when recovery was off, only the
 > [nightly dumps](../infrastructure.md#backups-and-restore) have the data.
@@ -736,11 +737,11 @@ Pass criteria, all on staging:
 
 Repeat from the oldest kept base backup, with a target just after it, once a month, matching the oldest-copy drill.
 
-A real production recovery follows the same fetch, then stops the app containers,
-swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
-runs readiness checks and reopens only after the smoke checks. Take the settings of the restore
-out before the swap, as above. The database is then on a new
-timeline: raise `PITR_WALG_GENERATION` ([why](#config-in-the-repository)) and take a new base
+A real production recovery follows the same fetch. The order for the rest (stop, check, switch the
+volume, deploy, the way back) is the one in [restore-live.md](restore-live.md), and no other. Its
+script takes nightly dumps only and refuses while recovery is on, so this has to be added to it
+first. Two things are special to recovery. Take the settings of the restore out before the switch,
+as above. And the database is then on a new timeline: raise `PITR_WALG_GENERATION` ([why](#config-in-the-repository)) and take a new base
 backup at once, before you rely on an older one.
 
 ### When the folder check stops

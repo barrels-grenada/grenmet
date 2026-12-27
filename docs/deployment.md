@@ -296,13 +296,23 @@ docker compose version  # Docker Compose v2.x
 
 ### 2.4 Create a dedicated runner user
 
-Using a dedicated `github-runner` user (rather than root) limits what the runner
-can access. It is not in the `sudo` group (production confirmed 1 Dec 2026:
-`sudo -l -U github-runner` says it may not run sudo):
+Using a dedicated user (rather than root) limits what the runner can access. Keep it out
+of the `sudo` group.
+
+The name can differ per server. On a server that already has a runner, this shows it:
 
 ```bash
-adduser github-runner
-usermod -aG docker github-runner
+ps -o user:32= -C Runner.Listener | sort -u
+```
+
+In the commands on this page, put that name in place of `<account>`, and its home folder
+(`getent passwd <account> | cut -d: -f6`) in place of `<home>`. For a new server, choose a
+name:
+
+```bash
+adduser <account>
+usermod -aG docker <account>
+sudo -l -U <account>   # must say that it is not allowed to run sudo
 ```
 
 ### 2.5 Open firewall ports
@@ -326,10 +336,10 @@ to Cloudflare.
 On GitHub, go to **Settings → Actions → Runners → New self-hosted runner**.
 Select **Linux / x64**. GitHub will show you the exact download URL and token for your repo.
 
-Switch to the `github-runner` user and follow the on-screen commands:
+Switch to the runner user and follow the on-screen commands:
 
 ```bash
-sudo su - github-runner
+sudo su - <account>
 
 mkdir actions-runner && cd actions-runner
 
@@ -349,9 +359,9 @@ Install as a system service so it restarts on reboot:
 ```bash
 exit   # back to root
 
-cd /home/github-runner/actions-runner
+cd <home>/actions-runner
 
-./svc.sh install github-runner   # run as the 'github-runner' user
+./svc.sh install <account>   # run as the runner user
 ./svc.sh start
 ./svc.sh status           # should show: active (running)
 ```
@@ -532,7 +542,7 @@ clean before you set it for `production`.
 
 ```bash
 # On the server, with sudo:
-cd /home/github-runner/actions-runner
+cd <home>/actions-runner
 ./svc.sh status
 ./svc.sh start
 ```
@@ -817,7 +827,7 @@ Printix scanner (`printix-scanner` and `printix-scanner-staging`).
 No workflow or compose service in the repository deploys them: Cloudflare Pages builds
 each project from the repository (issue #2697). The projects now exist (below).
 
-**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026):** the six projects exist with the settings below, and each host
+**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026, Bus 24 and 27 Dec 2026):** the eight projects exist with the settings below, and each host
 answers 200 with its app and a `connect-src` naming its own API.
 
 | Pages project | Production branch | Build output directory | `NEXT_PUBLIC_API_URL` | Custom domain | Status |
@@ -828,6 +838,11 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-janitor-staging` | `staging` | `apps/pwa/janitor/out` | `https://api.staging.barrels.gd` | https://janitor.staging.barrels.gd | Live, 200 (11 Dec 2026) |
 | `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
+| `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
+| `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
+
+Bus and Games (`barrels-games`) have no entry in `packages/ui/src/lib/service-catalogue.json` yet,
+so no probe watches them and `scripts/pwa/hosts.test.mjs` does not cover Bus. Adding both is a follow-up.
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
@@ -839,7 +854,7 @@ with the same settings and launch steps (`<app>` is `janitor`). The organisation
 on its one host (`janitor.barrels.gd/<org>`, the cleaning organisation's slug): the export's
 `404.html` opens the app for it, so the host needs no extra rule.
 
-Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
+Settings the projects share (`<app>` is `shopkeeper`, `salesbus`, `janitor` or `bus`):
 
 | Setting | Value |
 | --- | --- |
@@ -847,7 +862,7 @@ Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
 | Framework preset | None |
 | Root directory | repository root (leave empty) |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/pwa-<app>...' && pnpm --filter '@barrelsgd/pwa-<app>^...' run --if-present build && pnpm --filter @barrelsgd/pwa-<app> build` |
-| Variables | `NODE_VERSION` = `24`, `SKIP_DEPENDENCY_INSTALL` = `1` (the build command installs only this app's dependencies) and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
+| Variables | `NODE_VERSION` = `24`, `SKIP_DEPENDENCY_INSTALL` = `1` (the build command installs only this app's dependencies) and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment, and `NEXT_PUBLIC_AUTH_URL` (see "Sign-in address" below). Nothing else and no secret: the app id is fixed in the code |
 | pnpm | Read from `packageManager` in the root `package.json` (pnpm 12.18.0), as for the docs and Elections projects, which set no pnpm variable. If a build log shows another version, add `PNPM_VERSION` = `12.18.0` |
 | Preview deployments | None, so pull requests and other branches never build |
 | Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`, `barrels-janitor`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
@@ -868,11 +883,11 @@ How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
   Unset, the app opens as "not connected" and calls nothing.
-- **Sign-in address (Salesbus, Shop Keeper and Janitor, ADR-0086).** All three sign in at auth.barrels.gd and
+- **Sign-in address (Salesbus, Shop Keeper, Janitor and Bus, ADR-0086).** All four sign in at auth.barrels.gd and
   return to their own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
   `https://auth.staging.barrels.gd` in `barrels-salesbus-staging`,
-  `barrels-shopkeeper-staging` and `barrels-janitor-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
-  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL` and `JANITOR_APP_URL` name the same
+  `barrels-shopkeeper-staging`, `barrels-janitor-staging` and `barrels-bus-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
+  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL`, `JANITOR_APP_URL` and `BUS_APP_URL` name the same
   environment's app address (`https://shopkeeper.staging.barrels.gd` on staging): the
   API registers that address plus `/` as the only return address. Real-phone check on an
   iPhone and an Android home-screen install before production.
@@ -915,7 +930,7 @@ Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus` and `ja
    without the header step and its app cannot reach the API.
 2. Cloudflare dashboard → **Workers & Pages** → create a **Pages** project from Git
    (import `barrels-grenada/grenmet`). Project name `barrels-<app>-staging`, production branch
-   `staging`, and the settings and two variables above. **Save and Deploy**.
+   `staging`, and the settings and four variables above. **Save and Deploy**.
 3. In the project's build settings: set the preview branches to **None** (Branch control)
    and add the build watch paths.
 4. **Custom domains** → **Set up a custom domain** → `<app>.staging.barrels.gd`. Cloudflare
@@ -1080,25 +1095,26 @@ the end of this section after a host change.
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |
-| Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`; not attached until the owner steps in [the runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
-| Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`; not attached until the owner steps in [the runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached |
+| Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`, [owner go-live runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073) | The 22 Dec 2026 runbook records the staging domain attached and the production hostname redirecting to the homepage. The old 403 is [resolved](#hrbarrelsgd-403-resolved). |
+| Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`, [owner go-live runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073) | The 22 Dec 2026 runbook records the staging domain attached and the production hostname redirecting to the homepage. |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
-| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
+| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd | https://bus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-bus`, `barrels-bus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)); its own DNS records keep visitors away from the `unused-planned` router | 200 on staging behind Access (24 Dec 2026) and on production (27 Dec 2026) |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; `status.staging.barrels.gd` gets the edge 302 to barrels.gd (off the allowlist 11 Dec 2026, #3054) |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), both projects live ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging (11 Dec 2026) and production (15 Dec 2026; CSP names https://api.barrels.gd) |
+| Barrels Games (`apps/web/games`) | 3045 | https://games.barrels.gd | https://games.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-games`, `barrels-games-staging`) | 200 on production (27 Dec 2026); staging behind Cloudflare Access |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
-Planned hosts with no app yet: `shop`, `bus` and `mail` have Traefik's
+Reserved production hosts `shop` and `mail` have Traefik's
 `unused-planned` router and their own certificates and send a temporary
-redirect to `https://barrels.gd/` from the origin (issue #1657). Observed on 11 Dec 2026 (`curl`, `server: cloudflare`): a **GET** to production `shop`,
-`bus` or `mail` gets a **302** to the homepage and a **HEAD** (`curl -I`) gets a **307**.
-These three are on the edge rule's allowlist, so both methods reach the origin, where
+redirect to `https://barrels.gd/` from the origin (issue #1657). Observed on 11 Dec 2026 (`curl`, `server: cloudflare`): a **GET** to production `shop`
+or `mail` gets a **302** to the homepage and a **HEAD** (`curl -I`) gets a **307**.
+Both are on the edge rule's allowlist, so both methods reach the origin, where
 Traefik's temporary redirect middleware answers 302 for GET and 307 for any other
-method (HEAD included). `hr` and `ops` are Workers hosts (no origin): they are on the allowlist, so once their Worker domain is attached the Worker answers, and before that Cloudflare finds no origin for them.
+method (HEAD included). The router still names `bus`, but both Bus hosts have their own DNS record to Cloudflare Pages.
 Staging answers with the Cloudflare Access gate unless the request carries the service token. Probe with a GET
 (`curl -s -o /dev/null -w '%{http_code}'`), not `curl -I`. `status` left
 that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
@@ -1109,7 +1125,8 @@ allowlist on 11 Dec 2026, #3054).
 any other name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
 Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Before the rule they
-answered 403 (`hr`) or Cloudflare error 526 (the rest); `hr` and `ops` joined the allowlist on 20 Dec 2026.
+answered 403 (`hr`) or Cloudflare error 526 (the rest). The repository added
+`hr` and `ops` to the allowlist on 20 Dec 2026.
 Planned moves (owner decisions, 22 Nov 2026, issue #1656): the whole CAP module
 moves to `cap.barrels.gd`, salesbus to `salesbus.barrels.gd`, janitor to
 `janitor.barrels.gd` (a PWA) and bus to its own app or PWA. ADR-0079 (7 Dec 2026) settles both: Janitor and Bus PWAs, Barrels products with the organisation in the path. Domains held by
@@ -1121,7 +1138,7 @@ Re-check every host with:
 ```bash
 for h in barrels.gd www.barrels.gd babydollbeautybar.com www.babydollbeautybar.com \
   auth account admin api bookings events signal elections commit scan gms weather cap gmsdash cms docs mbia \
-  babydoll adminer hr ops shop bus mail shopkeeper salesbus janitor developers; do
+  babydoll adminer hr ops shop bus mail shopkeeper salesbus janitor games developers; do
   case $h in *.*) hosts=$h ;; *) hosts="$h.barrels.gd $h.staging.barrels.gd" ;; esac
   for host in $hosts; do
     printf '%s %s\n' "$host" "$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$host/")"
@@ -1164,15 +1181,17 @@ when its app ships). It runs at the edge, so these names never reach Traefik.
 Since #2941 it is written by `scripts/production/cloudflare-redirect-rules.py`, with its
 allowlist generated from `cloudflare_rulesets.py` and `cloudflare-hosts.json`; until the
 owner's first `--apply` this is the record of the dashboard rule. Add a launching host to
-those files (the test pins the list), then re-run the script.
+those files (the test pins the list). Re-run the script only under the condition in
+"Every site has a staging host" below.
 
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 60 hosts (20 Dec 2026).** Production (29): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 61 hosts (27 Dec 2026).** The live rule admits 59 of them:
+  `hr.barrels.gd` and `ops.barrels.gd` are left out until their go-live. Production (30): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
@@ -1187,15 +1206,23 @@ those files (the test pins the list), then re-run the script.
 - **Every site has a staging host (owner decision, 18 Dec 2026, #4360).** `barrels`,
   `commit` and `elections` staging are Pages projects `barrels-site-staging`,
   `commit-site-staging` and `elections-site-staging` (production branch `staging`,
-  branch previews off), each behind Cloudflare Access. `games` (Pages projects and DNS
-  exist) and `surface` and `wis2box` (home server, Cloudflare Tunnel) joined the staging
-  list. `games.barrels.gd` is not on the production list: the games app is not on `dev`
-  yet (PR #4338); add it when it lands. After a change here the owner runs
-  `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
-- **Hr and ops (20 Dec 2026, #2273, #1887).** Both are Cloudflare Workers hosts with no
-  Docker service, so they sit in `cloudflare-hosts.json` (not the Traefik router lists)
-  and need no origin header. They join the rule before their Workers domains are
-  attached, so the owner re-runs `cloudflare-redirect-rules.py --apply` first.
+  branch previews off), each behind Cloudflare Access. The staging list also includes
+  `games`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
+  Tunnel. After a change here the owner runs
+  `python3 scripts/production/cloudflare-redirect-rules.py` and reads the plan. **Use `--apply`
+  only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers:** it admits
+  both, and before that their visitors get an error instead of the homepage. Until then add a
+  single host to the live rule by hand.
+- **Games (27 Dec 2026).** `games.barrels.gd` is on the production list. Its Pages project
+  `barrels-games` builds `main` and has the domain attached; the staging project is
+  `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.
+  Only this host was added, by hand.
+- **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
+  `cloudflare-hosts.json`. Follow the full production go-live checklist in the
+  [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).
+  In steps 5–7, the owner attaches the production domains while the homepage redirect
+  is in place, applies the redirect rule from a release tag that has every live host, `games` included, and
+  verifies both hosts.
 - **Redirected:** everything else, for example
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
@@ -1216,24 +1243,10 @@ those files (the test pins the list), then re-run the script.
 
 ### hr.barrels.gd 403 (resolved)
 
-Until 30 Nov 2026 `hr.barrels.gd` and `hr.staging.barrels.gd` answered 403 from
-Traefik's origin gate: the HR app was then a scaffold that was not deployed, and `hr` is in
-neither host list of `scripts/production/cloudflare_rulesets.py`, so the
-origin-header rule never adds `X-Barrels-Origin` for it. The edge rule above now
-answers both names with a 302 to the homepage before they reach the origin, so
-the owner-merge change once planned here (adding `hr` to `PRIVATE_HOSTS` and the
-`unused-planned` router) is not needed. Only `/.well-known/` paths on `hr` still
-reach the origin and get the 403. When the HR app is deployed, it gets its own
-`web-hr` router and its class in `cloudflare_rulesets.py` in the same change,
-the origin header is re-applied for each environment, and `hr` and
-`hr.staging` join the redirect rule's allowlist before launch.
-
-Update 20 Dec 2026 (#2273): HR is served by a Worker, not Traefik, so it has no
-`web-hr` router and no class in `cloudflare_rulesets.py`; `hr` and `ops` are in
-`cloudflare-hosts.json` and on the allowlist instead.
-
-Update 22 Dec 2026: HR is deployed on Cloudflare Workers, with no public address
-yet.
+The 30 Nov 2026 edge redirect resolved the former HR origin-gate 403. HR runs on
+Cloudflare Workers. The 22 Dec runbook records `hr.staging.barrels.gd` attached
+behind Access and `hr.barrels.gd` still redirecting to the homepage. Follow the
+[HR runbook](operations/hr-on-workers.md) for the production launch sequence.
 
 ### DNS, certificates and rollout
 

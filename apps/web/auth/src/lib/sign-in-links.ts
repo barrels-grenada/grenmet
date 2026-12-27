@@ -9,6 +9,8 @@ export function signInPath(
   path: string,
   options: {
     app?: string | null;
+    /** Ask "Continue as <name>" when somebody is already signed in. */
+    ask?: boolean;
     method?: "password" | "code";
     /** A reauthentication step: the session exists but was made without the authenticator. */
     reauth?: boolean;
@@ -18,6 +20,7 @@ export function signInPath(
   const query = new URLSearchParams();
   if (options.app) query.set("app", options.app);
   if (options.method) query.set("method", options.method);
+  if (options.ask) query.set("ask", "1");
   if (options.reauth) query.set("reauth", "1");
   if (options.returnTo) query.set("returnTo", options.returnTo);
   const text = query.toString();
@@ -25,3 +28,6 @@ export function signInPath(
   // admin sign-in uses for its hand-off links.
   return (text ? `${path}?${text}` : path) as Route;
 }
+
+/** "Sign in" links: a person who follows one is asked who it is when a session exists. */
+export const SIGN_IN_HREF = signInPath("/", { ask: true });

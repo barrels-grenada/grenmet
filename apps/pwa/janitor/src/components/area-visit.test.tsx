@@ -333,7 +333,8 @@ describe("one area, with signal", () => {
     expect(onWholeScreen).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole("button", { name: "Done here" }));
     expect(await screen.findByText("Washroom 1 is done.")).toBeInTheDocument();
-    expect(onWholeScreen).toHaveBeenLastCalledWith(false);
+    // The page around it is told just after the words are on the page.
+    await waitFor(() => expect(onWholeScreen).toHaveBeenLastCalledWith(false));
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Today" })).toHaveFocus()
     );

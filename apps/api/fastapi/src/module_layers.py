@@ -79,6 +79,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "aviationmet",
         "bookings",
         "cap",
+        "carpark",
         "climate_bulletins",
         "eregister",
         "events",

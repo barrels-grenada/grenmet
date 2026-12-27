@@ -31,6 +31,7 @@ PRODUCTS: dict[str, str] = {
     "aviationmet": "Barrels Aviation Met",
     "opspicture": "Barrels Operations Picture",
     "analytics": "Barrels Analytics",
+    "carpark": "Barrels Parking",
 }
 
 #: Products no organisation API key can reach (no ``<product>.read`` or ``.write``
@@ -52,6 +53,7 @@ NO_API_KEY_PRODUCTS: frozenset[str] = frozenset(
         "passes",
         "fleet",
         "requests",
+        "carpark",
     }
 )
 

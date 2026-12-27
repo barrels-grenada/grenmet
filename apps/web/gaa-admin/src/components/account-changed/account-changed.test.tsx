@@ -173,6 +173,23 @@ describe("a write that is still on its way", () => {
     expect(waitsForItsAccount()).toBe(true);
   });
 
+  it("does not tell anybody to press the button again on another day", async () => {
+    window.history.pushState(null, "", "/?day=14");
+    render(<AccountChanged />);
+    const answer = send();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    window.history.pushState(null, "", "/?day=15");
+    await answer(Response.json(REFUSED, { status: 412 }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain(
+      "before you moved on was not recorded"
+    );
+    expect(dialog.textContent).toContain("go back to where you took that step");
+    expect(dialog.textContent).not.toContain("still here");
+    expect(dialog.textContent).not.toContain("press the button again");
+  });
+
   it("does not end a wait that began after it went out", async () => {
     const answer = send();
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());

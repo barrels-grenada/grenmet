@@ -21,7 +21,7 @@ import {
 export function AccountChanged() {
   const change = useAccountChange();
   if (!change) return null;
-  const { page, signedIn } = change;
+  const { moved, page, signedIn } = change;
   // One person can have two accounts under the same name.
   const sameName = page.name === signedIn.name;
   const pageName = sameName ? page.email : page.name;
@@ -34,8 +34,9 @@ export function AccountChanged() {
             Not done: {signedInName} is signed in now
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {pageName} opened this page. This step was not recorded under the
-            name of {signedInName}, and what you typed is still here.
+            {moved
+              ? `The step you took before you moved on was not recorded: ${pageName} opened the page. What you see now is not what that step was for.`
+              : `${pageName} opened this page. This step was not recorded under the name of ${signedInName}, and what you typed is still here.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="list-disc space-y-2 pl-5 text-sm">
@@ -51,8 +52,10 @@ export function AccountChanged() {
             >
               a new tab
             </a>
-            , choose Log out of all apps and sign in as yourself. Come back here
-            and press the button again.
+            , choose Log out of all apps and sign in as yourself.{" "}
+            {moved
+              ? "Then go back to where you took that step, check what is there and do it again. Do not press the same button here instead."
+              : "Come back here and press the button again."}
           </li>
           <li>
             Are you {signedInName}? Reload this page before you enter anything.

@@ -174,12 +174,13 @@ so they may include items that fell due while the worker was already down.
 For that interval, do not run the bulk updates below as written. Check mail,
 eRegister transfers and social posts individually. Hold back only confirmed
 deliveries and leave unsent items pending. If delivery is uncertain, pause
-before the switch and ask the service owner.
+before the switch and ask the service owner. One exception: while eRegister sending has to stay off, the
+WIS2 statement for that case below still runs.
 
 **What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made, and was
 due before you stopped the site. Most of it went out a minute later, and would go out again after the deploy.
 What fell due while the site was down was sent by nobody: it still goes out. Lines with 0 need
-nothing. For every other line, also `could not be counted`, do this before step 6, in the copy, with the
+nothing, except the eRegister hours for WIS2 while sending has to stay off (see there). For every other line, also `could not be counted`, do this before step 6, in the copy, with the
 command of step 4. That command knows the time of the stop, which the statements call `:'stop_time'`:
 
 - **Mail:** the topics `email.send`, `email.deliver`, `events.notify`, `bookings.slot_opened` and
@@ -314,8 +315,8 @@ once and ask for help.
 3. **eRegister sending, before anybody approves an hour.** The switch of station 78958 is back as it was
    at the backup, so sending can be on again. A switch holder reads the **Sending** card on
    `/wxproducts/hourly` in GMS Admin. During the
-   [parallel run](eregister-78958-parallel-run-runbook.md) it has to say "off": if not, they press
-   **Turn sending off** at once.
+   [parallel run](eregister-78958-parallel-run-runbook.md), and after it until the GMS lead says that
+   sending may start, it has to say "off": if not, they press **Turn sending off** at once.
 4. **Access that was taken away.** Accounts that were blocked, roles that were removed and sessions that were ended
    after the backup are valid again. Block, remove and end them again now, before you say that the site
    is open. Take them from the people who did it and from the messages about it. The old volume has them too.

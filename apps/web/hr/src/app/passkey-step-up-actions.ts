@@ -13,6 +13,7 @@ import {
 } from "@/lib/hr-passkey-step-up";
 import type { PasskeyStepUpOutcome } from "@/lib/hr-passkey-step-up-shared";
 import { isOrganisationSlug, isStepUpSection } from "@/lib/hr-step-up";
+import { requirePageSession } from "@/lib/page-session";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 
@@ -29,13 +30,17 @@ const SERVER_ERROR = 500;
  */
 export async function startPasskeyStepUpAction(
   orgSlug: string,
-  section: string
+  section: string,
+  data: FormData
 ): Promise<void> {
   if (!(isOrganisationSlug(orgSlug) && isStepUpSection(section))) {
     redirect("/");
   }
   const back = `/${orgSlug}/payroll/${section}`;
-  const session = await requireSession(back);
+  const { refusal, session } = await requirePageSession(back, data);
+  if (refusal) {
+    redirect(`${back}?step_up=other-account` as Route);
+  }
   let target: string | null = null;
   let problem = "failed";
   try {

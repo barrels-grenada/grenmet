@@ -10,7 +10,10 @@ import { movePeriodAction, saveAssignmentsAction } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -39,6 +42,7 @@ const PERIOD = {
 
 function form(values: Record<string, string | string[]>) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   for (const [key, value] of Object.entries(values)) {
     for (const item of Array.isArray(value) ? value : [value]) {
       data.append(key, item);

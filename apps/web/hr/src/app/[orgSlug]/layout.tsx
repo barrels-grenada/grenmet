@@ -7,6 +7,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { headers } from "next/headers";
+import { PageAccountProvider } from "@/components/account-form";
 import { HrShell } from "@/components/hr-shell";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { hrNavigation } from "@/lib/hr-navigation";
@@ -71,7 +72,9 @@ export default async function OrganisationLayout({
         orgSlug={access.organisation.slug}
         user={{ email: session.email, name: session.name ?? session.email }}
       >
-        {children}
+        <PageAccountProvider account={session.userId}>
+          {children}
+        </PageAccountProvider>
       </HrShell>
     );
   } else {

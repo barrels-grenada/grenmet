@@ -8,7 +8,7 @@ import {
   isStepUpSection,
   parseStepUpCode,
 } from "@/lib/hr-step-up";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 /**
  * Confirm the sign-in with an authenticator code, then go back to the payroll
@@ -25,7 +25,10 @@ export async function confirmPayStepUpAction(
     redirect("/");
   }
   const back = `/${orgSlug}/payroll/${section}`;
-  const session = await requireSession(back);
+  const { refusal, session } = await requirePageSession(back, data);
+  if (refusal) {
+    redirect(`${back}?step_up=other-account` as Route);
+  }
   const code = parseStepUpCode(data);
   const result = code
     ? await confirmStepUp(session.accessToken, code)

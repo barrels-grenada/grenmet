@@ -7,7 +7,7 @@ import { saveGrade } from "@/lib/hr-setup-grades";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { loadOrganisationGrades } from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import { parseGradeForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -16,6 +16,42 @@ const UNAVAILABLE = "We could not check this just now. Try again.";
 
 function error(message: string): SetupFormState {
   return { status: "error", message };
+}
+
+/** The grade's own department (edit), or the chosen one of this organisation (new). */
+async function findDepartment(
+  accessToken: string,
+  organisationId: string,
+  gradeId: string,
+  chosen: FormDataEntryValue | null
+): Promise<{ id: string; ok: true } | { message: string; ok: false }> {
+  if (gradeId) {
+    const grades = await loadOrganisationGrades(accessToken, organisationId);
+    if (!grades.ok) {
+      return {
+        message: grades.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS,
+        ok: false,
+      };
+    }
+    const grade = grades.grades.find((item) => item.id === gradeId);
+    return grade
+      ? { id: grade.department_id, ok: true }
+      : { message: "This grade is not in this organisation.", ok: false };
+  }
+  const departments = await loadSetupDepartments(accessToken, organisationId);
+  if (!departments.ok) {
+    return {
+      message: departments.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS,
+      ok: false,
+    };
+  }
+  const department = departments.departments.find((item) => item.id === chosen);
+  return department
+    ? { id: department.id, ok: true }
+    : {
+        message: "Choose one of this organisation's departments.",
+        ok: false,
+      };
 }
 
 /**
@@ -31,7 +67,13 @@ export async function saveGradeAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const session = await requireSession(`/${orgSlug}/setup/grades`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/grades`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return error(NO_ACCESS);
@@ -40,46 +82,21 @@ export async function saveGradeAction(
   if (!parsed.ok) {
     return error(parsed.message);
   }
-  const organisationId = access.organisation.id;
-  let departmentId: string;
-  if (gradeId) {
-    const grades = await loadOrganisationGrades(
-      session.accessToken,
-      organisationId
-    );
-    if (!grades.ok) {
-      return error(grades.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS);
-    }
-    const existing = grades.grades.find((grade) => grade.id === gradeId);
-    if (!existing) {
-      return error("This grade is not in this organisation.");
-    }
-    departmentId = existing.department_id;
-  } else {
-    const departments = await loadSetupDepartments(
-      session.accessToken,
-      organisationId
-    );
-    if (!departments.ok) {
-      return error(
-        departments.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS
-      );
-    }
-    const chosen = data.get("department");
-    const department = departments.departments.find(
-      (item) => item.id === chosen
-    );
-    if (!department) {
-      return error("Choose one of this organisation's departments.");
-    }
-    departmentId = department.id;
+  const department = await findDepartment(
+    session.accessToken,
+    access.organisation.id,
+    gradeId,
+    data.get("department")
+  );
+  if (!department.ok) {
+    return error(department.message);
   }
   const outcome = await saveGrade(
     session.accessToken,
     gradeId || randomUUID(),
     {
       ...parsed.value,
-      departmentId,
+      departmentId: department.id,
     }
   );
   if (!outcome.ok) {

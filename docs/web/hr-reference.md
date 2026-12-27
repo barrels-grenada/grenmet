@@ -59,6 +59,14 @@ ownership").
 - Unexpected errors throw to `error.tsx` and `global-error.tsx`. A caught failure
   that shows a fallback calls `reportError` from `src/lib/report-error.ts`.
 - No personal data in Sentry: pages never pass names or emails to it.
+- Every form whose Server Action changes something names the account that its page was opened
+  for (hidden field `page_account`, `components/account-form.tsx`, account from
+  `[orgSlug]/layout.tsx`; works with scripts off). The action starts with
+  `requirePageSession` (`lib/page-session.ts`), which compares it with the
+  session whose token the change would use. Another account, or none, is refused
+  before any request: the message names who is signed in and what was typed stays
+  in the form. A plain post (scripts off) goes to `/auth/not-done` instead, a page
+  without forms that links back.
 - Every `[orgSlug]/…` page draws inside `AdminShell` from `@barrelsgd/admin-kit` (ADR-0068), mounted in `src/app/[orgSlug]/layout.tsx` and `src/components/hr-shell.tsx`: sidebar, top bar with search, account menu with sign-out (`POST /auth/logout`), phone tab bar; light only (no light/dark switch or layout controls: the app has no designed dark palette and the shared `.dark` tokens would replace it). `PreferencesStoreProvider` and `ThemeBootScript` from `@barrelsgd/theme` sit in that layout; `globals.css` has the kit `@source`. The shell shows only for an organisation in the person's own list; any other slug, no session or an unreadable list gets a plain `main`, so the pages' own wording is unchanged. Pages never render their own `<main>` (`OrganisationPage` is a `div`; the frame owns the landmark and `#main-content`). Navigation is `src/lib/hr-navigation.tsx` (groups My HR, Work, HR staff; the slug is in every URL), filtered by `filterNavigation` with the person's permission keys from `GET /auth/access/me` (`src/lib/hr-access.ts`). Hiding a link is cosmetic: pages and the API check access again. A failed key read is reported (`hr-shell-access`) and leaves only the links every employee has. The key read is not per organisation, so a key held in another organisation can show a link that the page then refuses. Unknown addresses under an organisation hit `[orgSlug]/[...rest]` (404 inside the shell); `[orgSlug]/not-found.tsx` and `error.tsx` draw inside the shell, while the root ones draw their own `main#main-content` and skip link. When a new page needs a key, add its link there with `requires`.
 - Styling uses shadcn semantic tokens and `@barrelsgd/ui` primitives only, with
   the navy primary button (`docs/design/gaa-admin.md`, `docs/design/account.md`).

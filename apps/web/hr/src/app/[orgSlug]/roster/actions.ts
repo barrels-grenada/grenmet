@@ -10,13 +10,13 @@ import {
   saveRosterAssignments,
 } from "@/lib/hr-roster-edit";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { requirePageSession } from "@/lib/page-session";
 import type {
   RosterEditState,
   RosterFormValues,
 } from "@/lib/roster-edit-state";
 import { eachDate } from "@/lib/roster-format";
 import { warningLines } from "@/lib/roster-warnings";
-import { requireSession } from "@/lib/session";
 
 const NO_ACCESS = "You cannot change this roster.";
 const UNAVAILABLE = "We could not save the roster just now. Try again.";
@@ -116,7 +116,25 @@ export async function saveAssignmentsAction(
   data: FormData
 ): Promise<RosterEditState> {
   const { departmentId, orgSlug, periodId } = scope;
-  const session = await requireSession(`/${orgSlug}/roster`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/roster`,
+    data
+  );
+  const userIds = data
+    .getAll("people")
+    .filter((value): value is string => typeof value === "string" && !!value);
+  const from = text(data, "from");
+  const to = text(data, "to") || from;
+  const shiftCode = text(data, "shift");
+  const values: RosterFormValues = {
+    from,
+    people: userIds,
+    shift: shiftCode,
+    to: text(data, "to"),
+  };
+  if (refusal) {
+    return { status: "error", message: refusal, values };
+  }
   const found = await findPeriod(
     session.accessToken,
     orgSlug,
@@ -132,18 +150,6 @@ export async function saveAssignmentsAction(
   ) {
     return { status: "error", message: NO_ACCESS };
   }
-  const userIds = data
-    .getAll("people")
-    .filter((value): value is string => typeof value === "string" && !!value);
-  const from = text(data, "from");
-  const to = text(data, "to") || from;
-  const shiftCode = text(data, "shift");
-  const values: RosterFormValues = {
-    from,
-    people: userIds,
-    shift: shiftCode,
-    to: text(data, "to"),
-  };
   if (!(userIds.length && shiftCode && DATE.test(from) && DATE.test(to))) {
     return {
       status: "error",
@@ -190,7 +196,13 @@ export async function movePeriodAction(
   data: FormData
 ): Promise<RosterEditState> {
   const { departmentId, move, orgSlug, periodId } = scope;
-  const session = await requireSession(`/${orgSlug}/roster`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/roster`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const found = await findPeriod(
     session.accessToken,
     orgSlug,

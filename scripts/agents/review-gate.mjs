@@ -427,14 +427,15 @@ const isObjection = (verdict) => !CLEAN_VERDICT.test(verdict);
 
 /**
  * The last "Verdict:" line in the writer's own words, or null. Also null when it
- * says clean while a copied verdict in the same body does not.
+ * says clean while another verdict in the same body, own or copied, does not.
  */
 export function lastVerdict(body) {
   const { copied, text, unclosed } = ownWords(body);
   if (unclosed) return null;
-  const last = verdictsIn(text).at(-1) ?? null;
+  const verdicts = verdictsIn(text);
+  const last = verdicts.at(-1) ?? null;
   if (last === null || isObjection(last)) return last;
-  return verdictsIn(copied).some(isObjection) ? null : last;
+  return [...verdicts, ...verdictsIn(copied)].some(isObjection) ? null : last;
 }
 
 /** A clean verdict; one that names a sha must name the reviewed head. */
@@ -452,7 +453,7 @@ const every = (pattern, text) =>
  * The records that `text` names, with `verdict`. With more than one reviewer or
  * head nobody can tell which verdict belongs to which, so each reviewer named
  * there gets a record without a verdict. A second heading alone is often only the
- * first sentence of the report; it counts when the verdicts differ.
+ * first sentence of the report.
  */
 function namedRecords(text, verdict) {
   const crosses = every(CROSS_HEADING, text).length;
@@ -467,12 +468,7 @@ function namedRecords(text, verdict) {
     every(HEAD_LINE, text).map((head) => head.toLowerCase())
   );
   const kinds = [...(crosses ? ["cross"] : []), ...(fresh ? ["fresh"] : [])];
-  const mixed =
-    crosses + fresh > 1 &&
-    verdictsIn(text).some(isObjection) &&
-    !isObjection(verdict ?? "");
-  const several =
-    names.length > 1 || heads.size > 1 || kinds.length > 1 || mixed;
+  const several = names.length > 1 || heads.size > 1 || kinds.length > 1;
   const orNone = (values) => (values.size > 0 ? [...values] : [null]);
   return kinds.flatMap((kind) =>
     orNone(new Set(names)).flatMap((reviewer) =>
@@ -524,7 +520,7 @@ export function saidAt(entry) {
 }
 
 /** Member-written comments and review bodies, oldest first. */
-export function memberRecords(data) {
+function memberRecords(data) {
   return [...data.issueComments, ...data.reviews]
     .filter(trusted)
     .map((entry) => ({ ...entry, at: saidAt(entry) }))

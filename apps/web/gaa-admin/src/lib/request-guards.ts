@@ -43,30 +43,27 @@ export function isOldRegisterCheck(
 
 /**
  * The refusal of a write from a page that was opened for another account, or null
- * when the write may go on. `pathname` is the validated upstream path. A write that
- * does not name its account is refused too: the page is older than this check.
+ * when the write may go on. `pathname` is the validated upstream path. Under
+ * `NAMED_WRITE_PATHS` a write must name its account: a page that does not is older
+ * than this check.
  */
 export function pageAccountRefusal(
   request: { headers: Headers; method: string },
   pathname: string,
   signedIn: SessionUserPublic
 ): AccountChangedBody | { detail: string } | null {
-  if (
-    !(
-      isWriteMethod(request.method) &&
-      NAMED_WRITE_PATHS.some((prefix) => pathname.startsWith(prefix))
-    )
-  ) {
-    return null;
-  }
+  if (!isWriteMethod(request.method)) return null;
   const account = request.headers.get(PAGE_ACCOUNT_HEADER);
-  if (account === signedIn.id) return null;
   if (!account) {
+    if (!NAMED_WRITE_PATHS.some((prefix) => pathname.startsWith(prefix))) {
+      return null;
+    }
     return {
       detail:
         "Not done: this page is out of date. Write your values down, then reload the page.",
     };
   }
+  if (account === signedIn.id) return null;
   return {
     code: ACCOUNT_CHANGED,
     detail:

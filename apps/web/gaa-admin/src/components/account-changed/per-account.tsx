@@ -6,6 +6,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { nameAccountOfTab } from "@/lib/api";
 
 /** The account that opened this tab; a reload starts again. */
 let openedFor: string | null = null;
@@ -55,6 +56,7 @@ function useChangedHands(): boolean {
     // The server renders for everybody.
     if (typeof window === "undefined") return id;
     openedFor ??= id;
+    nameAccountOfTab(openedFor);
     return openedFor;
   });
   return first !== id;

@@ -533,6 +533,8 @@ describe("API proxy route: the account a page was opened for", () => {
     ["POST", "/api/v1/%65register/observations"],
     ["PATCH", "/api/v1/eregister/stations/78958"],
     ["DELETE", "/api/v1/eregister/observations/o1"],
+    ["POST", "/api/v1/hr/leave-requests"],
+    ["PATCH", "/api/v1/hr/leave-requests/l1"],
   ])(
     "refuses %s %s from a page of another account and says who is signed in",
     async (method, path) => {
@@ -599,10 +601,14 @@ describe("API proxy route: the account a page was opened for", () => {
     expect(sent.get("x-page-account")).toBeNull();
   });
 
-  it("compares only writes, and only under its own paths", async () => {
+  it("lets reads and other calls go on", async () => {
     const fetcher = benSignedIn();
 
-    const read = await GET(request("/api/v1/eregister/observations"));
+    const read = await GET(
+      request("/api/v1/eregister/observations", {
+        headers: { "x-page-account": ANN },
+      })
+    );
     const other = await POST(write("/api/v1/example/items"));
 
     expect([read.status, other.status]).toEqual([200, 200]);

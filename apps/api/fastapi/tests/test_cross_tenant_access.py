@@ -136,6 +136,7 @@ APPS = (
     "passes",
     "requests",
     "safety",
+    "carpark",
     "aviationmet",
 )
 #: Domains with ``me``/``org`` routes the matrix does not walk, and why. Empty since
@@ -161,6 +162,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "tenancies": _tables("tenancies"),
     "passes": _tables("passes"),
     "requests": _tables("requests"),
+    "carpark": _tables("carpark"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -1439,6 +1441,14 @@ def work_at(*actions: str) -> Factory:
     return make
 
 
+CARPARK = "/carpark/org/car-parks"
+CARPARK_INPUT = {"name": "Main", "place": "By the terminal"}
+
+
+async def car_park(w: World) -> Params:
+    return {"car_park_id": (await _made(w, CARPARK, CARPARK_INPUT))["id"]}
+
+
 PROPERTY = "/tenancies/org"
 LEASE = PROPERTY + "/leases/{tenancy_id}"
 CHECK = PROPERTY + "/handovers/{check_id}"
@@ -2558,6 +2568,14 @@ CASES: list[Case] = [
         {"version": 4, "reason": "Loose"},
     ),
     Case("POST", f"{WO}/reopen", work_at("start", "complete", "close"), {"version": 5}),
+    # carpark
+    Case(
+        "PUT",
+        CARPARK + "/{car_park_id}",
+        car_park,
+        {**CARPARK_INPUT, "in_use": True, "is_public": True, "revision": 1},
+    ),
+    Case("POST", CARPARK + "/{car_park_id}/fullness", car_park, {"level": "full"}),
     # tenancies
     Case(
         "PUT",

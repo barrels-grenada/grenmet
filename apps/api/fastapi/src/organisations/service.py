@@ -362,6 +362,30 @@ async def list_my_memberships(
     return [(m, o) for m, o in rows.all()]
 
 
+async def list_entitled_organisations(
+    session: AsyncSession, user_id: uuid.UUID, *, app_key: str
+) -> list[tuple[PlatformOrganisation, str]]:
+    """Active organisations entitled to ``app_key`` that the user is an active member
+    of, each with the user's role, by name: a product app's business picker."""
+    rows = await session.execute(
+        select(PlatformOrganisation, Membership.role)
+        .join(Membership, Membership.organisation_id == PlatformOrganisation.id)
+        .join(
+            OrganisationApp,
+            (OrganisationApp.organisation_id == PlatformOrganisation.id)
+            & (OrganisationApp.app_key == app_key)
+            & OrganisationApp.enabled.is_(True),
+        )
+        .where(
+            Membership.user_id == user_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+            PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
+        )
+        .order_by(PlatformOrganisation.name, PlatformOrganisation.id)
+    )
+    return [(organisation, role) for organisation, role in rows.all()]
+
+
 @dataclass(frozen=True)
 class ResolvedMembership:
     organisation: PlatformOrganisation

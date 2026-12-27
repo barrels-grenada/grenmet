@@ -174,9 +174,7 @@ class Duty(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    organisation_id: Mapped[str] = mapped_column(
-        sa.String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
-    )
+    organisation_id: Mapped[str] = _organisation()
     post_id: Mapped[uuid.UUID] = mapped_column(
         sa.ForeignKey(f"{SCHEMA}.post.id", ondelete="CASCADE")
     )

@@ -202,6 +202,13 @@ def upgrade() -> None:
         postgresql_where=sa.text("ended_at IS NULL"),
     )
     op.create_index(
+        op.f("guarding_duty_organisation_id_idx"),
+        "duty",
+        ["organisation_id"],
+        unique=False,
+        schema="guarding",
+    )
+    op.create_index(
         "duty_post_idx",
         "duty",
         ["post_id", "started_at"],

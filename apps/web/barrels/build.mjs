@@ -1,8 +1,9 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { argv, env } from "node:process";
+import { withStagingAddresses } from "../../../packages/ui/src/lib/staging-address.ts";
 import { withCspReporting } from "../../../scripts/ops/csp-report-headers.mjs";
-import { apiOriginFor, cspForApi } from "./api-origin.mjs";
+import { apiOriginFor, cspForApi, isTestBuild } from "./api-origin.mjs";
 import {
   assertStoreCatalogue,
   homeSoonApps,
@@ -20,6 +21,8 @@ const foundation = readFileSync(
 const tokens = foundation.match(/:root\s*\{([\s\S]*?)\n {2}\}/u)?.[1];
 if (!tokens) throw new Error("Shared UI token declarations were not found");
 const output = new URL("dist/", directory);
+// A test copy links to the staging apps, so that nobody books or buys for real.
+const forThisBuild = isTestBuild(env) ? withStagingAddresses : (text) => text;
 mkdirSync(output, { recursive: true });
 
 // Pages are source HTML. Shared partials are included at build time so the
@@ -102,7 +105,7 @@ for (const page of PAGES) {
   );
   const target = new URL(page, output);
   mkdirSync(new URL("./", target), { recursive: true });
-  writeFileSync(target, html);
+  writeFileSync(target, forThisBuild(html));
   // Indexable pages are the ones without noindex; their canonical is the
   // sitemap entry, so the two can never disagree.
   if (!NOINDEX_ROBOTS.test(html)) {
@@ -219,7 +222,7 @@ const llms = [
   `- Coming soon (no public site yet): ${soonProducts.map(({ name }) => name).join(", ")}`,
   "",
 ];
-writeFileSync(new URL("llms.txt", output), llms.join("\n"));
+writeFileSync(new URL("llms.txt", output), forThisBuild(llms.join("\n")));
 
 writeFileSync(
   new URL("turnstile-config.mjs", output),
@@ -261,7 +264,10 @@ for (const file of [
 ]) {
   const target = new URL(file, output);
   mkdirSync(new URL("./", target), { recursive: true });
-  copyFileSync(new URL(file, directory), target);
+  const from = new URL(file, directory);
+  if (file.endsWith(".mjs"))
+    writeFileSync(target, forThisBuild(readFileSync(from, "utf8")));
+  else copyFileSync(from, target);
 }
 
 // Reuse the public apps' consent policy and Google transport without a framework.

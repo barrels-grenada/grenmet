@@ -39,9 +39,17 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** Signing in is the confirmation: it comes back here with the account's id. */
-function signInPath(request: HandoffRequest, reauth = false): Route {
-  return `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(request), ...(reauth ? { reauth: "1" } : {}) })}`;
+/**
+ * Signing in is the confirmation: it comes back here with the account's id. The
+ * account that was `expected` goes along: the page asks when another one signed in
+ * by the time it is shown.
+ */
+function signInPath(
+  request: HandoffRequest,
+  expected: string | null,
+  reauth = false
+): Route {
+  return `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(request), ...(expected ? { account: expected } : {}), ...(reauth ? { reauth: "1" } : {}) })}`;
 }
 
 function Notice({ title, children }: { title: string; children: string }) {
@@ -106,15 +114,17 @@ function SignInAgainScreen({
 /** The account shown on "Continue as"; only a dead session means "sign in". */
 async function shownAccount(
   sessionToken: string,
-  request: HandoffRequest
+  request: HandoffRequest,
+  expected: string | null
 ): Promise<{ id: string; name: string }> {
   try {
     const { user } = await exchangeSessionForAccessToken(sessionToken);
     return { id: user.id, name: user.full_name.trim() || user.email };
   } catch (error) {
-    // Only a dead session means "sign in"; an outage must not look like one.
-    if (isAuthApiError(error) && error.status === 401) {
-      redirect(signInPath(request));
+    // Only a dead session, or a cookie that is no session (422), means "sign in"; an
+    // outage must not look like one.
+    if (isAuthApiError(error) && [401, 422].includes(error.status)) {
+      redirect(signInPath(request, expected));
     }
     throw error;
   }
@@ -213,7 +223,7 @@ function MfaSignInScreen({
         </a>
         <a
           className="inline-flex min-h-11 items-center text-sm underline"
-          href={signInPath(request, true)}
+          href={signInPath(request, null, true)}
         >
           Sign in again
         </a>
@@ -349,7 +359,7 @@ async function namedAccount(
   request: HandoffRequest
 ) {
   if (!(named || asksFirst)) return { confirmed: false, person: null };
-  const person = await shownAccount(sessionToken, request);
+  const person = await shownAccount(sessionToken, request, named);
   const confirmed = person.id === named;
   if (!(confirmed || asksFirst)) {
     redirect(whoIsSigningInPath(continuePath(request)));
@@ -378,7 +388,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   }
 
   const sessionToken = await readSessionCookie();
-  if (!sessionToken) redirect(signInPath(withoutPrompt(request)));
+  const expected = readQueryParam(params.account);
+  if (!sessionToken) redirect(signInPath(withoutPrompt(request), expected));
 
   // The app asked for a fresh credential (`prompt=login`, after its sign-out on a
   // shared phone): never issue a code on this live session. No "Continue" button.
@@ -394,7 +405,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const asksFirst = asksContinueAs(request);
 
   const { confirmed, person } = await namedAccount(
-    readQueryParam(params.account),
+    expected,
     asksFirst,
     sessionToken,
     request
@@ -432,10 +443,10 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   // staff app keeps a screen here: its access request.
   const result = await startHandoff(request, sessionToken);
   if (result.kind === "redirect") redirect(result.url);
-  if (result.kind === "sign-in") redirect(signInPath(request));
+  if (result.kind === "sign-in") redirect(signInPath(request, expected));
   // Staff tools and the scanner never open on an old sign-in (ADR-0086 f): sign in
   // again, then this page runs again on the new session and the code is issued.
-  if (result.kind === "reauth") redirect(signInPath(request, true));
+  if (result.kind === "reauth") redirect(signInPath(request, expected, true));
   // The server's own terms gate (#3661) caught what the page check missed (a
   // lookup that failed open): show the Agree screen, then come back here.
   if (result.kind === "agree") {
@@ -448,7 +459,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     return await handoffResultScreen(request, { kind: "unavailable" });
   }
   if (result.kind === "join" || result.kind === "mfa-sign-in") {
-    const { id, name } = await shownAccount(sessionToken, request);
+    const { id, name } = await shownAccount(sessionToken, request, expected);
     return result.kind === "join" ? (
       <JoinScreen
         account={id}

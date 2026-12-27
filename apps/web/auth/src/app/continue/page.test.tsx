@@ -585,6 +585,40 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
     expect(exchangeSessionForAccessToken).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["no session", () => readSessionCookie.mockResolvedValue(null)],
+    [
+      "an ended session",
+      () => {
+        readSessionCookie.mockResolvedValue("ended");
+        exchangeSessionForAccessToken.mockRejectedValue({ status: 401 });
+      },
+    ],
+    [
+      "a cookie that is no session",
+      () => {
+        readSessionCookie.mockResolvedValue("short");
+        exchangeSessionForAccessToken.mockRejectedValue({ status: 422 });
+      },
+    ],
+  ])(
+    "keeps who was expected back on the way to sign-in: %s",
+    async (_name, arrange) => {
+      arrange();
+      const target = await redirectedTo({
+        account: "ann",
+        app: "account",
+        state: STATE,
+      });
+      const query = new URL(target ?? "", "https://auth.test").searchParams;
+      // The sign-in page asks who it is when anybody but this account is signed in.
+      expect(query.get("account")).toBe("ann");
+      expect(query.get("returnTo")).toBe(
+        `/continue?app=account&state=${STATE}`
+      );
+    }
+  );
+
   it("sends a dead session to sign-in", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     exchangeSessionForAccessToken.mockRejectedValue({ status: 401 });

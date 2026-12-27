@@ -91,7 +91,9 @@ export function accountClient(user: SessionUserPublic) {
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)
     ) {
-      waitForAccount(true, sent?.path);
+      // A late answer to another page does not end the wait of the one that is open.
+      const late = sent && sent.path !== window.location.pathname;
+      if (!(late && waitsForItsAccount())) waitForAccount(true, sent?.path);
       setChange({
         page: { email: user.email, name: user.full_name || user.email },
         signedIn: answer.data.signed_in,

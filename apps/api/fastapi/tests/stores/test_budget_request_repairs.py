@@ -500,6 +500,33 @@ async def test_an_old_submit_does_not_start_the_next_round(
         async_client, asker, draft["id"], "submit", **seen_draft(changed.json())
     )
     assert right.status_code == 200, right.text
+    assert right.json()["revision"] == changed.json()["revision"] + 1
+    assert right.json()["round"] == 2
+
+
+async def test_a_draft_cancel_cannot_cancel_after_submit(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    asker = await requester(db_async)
+    await manager(db_async)
+    draft = await asked(async_client, asker)
+    old = seen_draft(draft)
+
+    sent = await act(async_client, asker, draft["id"], "submit", **old)
+    assert sent.status_code == 200, sent.text
+    waiting = sent.json()
+    assert waiting["status"] == "waiting_manager"
+
+    stale = await act(async_client, asker, draft["id"], "cancel", **old)
+    assert stale.status_code == 409, stale.text
+    assert waiting["revision"] == draft["revision"] + 1
+    assert waiting["round"] == draft["round"]
+
+    current = await act(
+        async_client, asker, draft["id"], "cancel", **seen_draft(waiting)
+    )
+    assert current.status_code == 200, current.text
+    assert current.json()["status"] == "cancelled"
 
 
 async def test_an_old_change_or_cancel_does_not_touch_the_newer_draft(

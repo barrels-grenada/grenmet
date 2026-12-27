@@ -194,7 +194,8 @@ export default class SafeListReporter implements Reporter {
     if (attempt.status !== "passed" && attempt.status !== "skipped") {
       this.failures.push(attempt);
     }
-    this.out.write(`${formatHead(attempt)}\n`);
+    // Setup output may end mid-line. Keep the result readable as its own record.
+    this.out.write(`\n${formatHead(attempt)}\n`);
     if (result.status === "skipped") {
       this.finals.set(test.id, "skipped");
     } else {

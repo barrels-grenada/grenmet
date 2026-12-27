@@ -69,6 +69,12 @@ describe("alertsSummary", () => {
   });
 });
 
+const EMPTY_WARNINGS = {
+  as_of: "2026-12-26T09:00:00Z",
+  groups: [],
+  activeCount: 0,
+};
+
 describe("fetchActiveAlerts", () => {
   const originalFetch = globalThis.fetch;
 
@@ -80,20 +86,27 @@ describe("fetchActiveAlerts", () => {
     const calls: RequestInit[] = [];
     globalThis.fetch = ((_url: string, init: RequestInit) => {
       calls.push(init);
-      return Promise.resolve({
-        json: () =>
-          Promise.resolve({
-            as_of: "2026-09-17T12:00:00Z",
-            groups: [],
-            activeCount: 0,
-          }),
-        ok: true,
-      } as Response);
+      return Promise.resolve(Response.json(EMPTY_WARNINGS));
     }) as typeof fetch;
 
     await fetchActiveAlerts();
     expect(calls[0]?.cache).toBe("no-store");
   });
+
+  it.each([
+    { status: 200, label: "No active alerts", bodyReads: 1 },
+    { status: 206, label: "Alerts unavailable", bodyReads: 0 },
+  ])(
+    "classifies an empty warning feed with HTTP $status",
+    async ({ status, label, bodyReads }) => {
+      const response = Response.json(EMPTY_WARNINGS, { status });
+      const readBody = vi.spyOn(response, "json");
+      globalThis.fetch = vi.fn<typeof fetch>().mockResolvedValue(response);
+
+      expect(alertsSummary(await fetchActiveAlerts())).toBe(label);
+      expect(readBody).toHaveBeenCalledTimes(bodyReads);
+    }
+  );
 
   it("gives up on a service that accepts the connection but never answers", async () => {
     globalThis.fetch = ((_url: string, init: RequestInit) =>

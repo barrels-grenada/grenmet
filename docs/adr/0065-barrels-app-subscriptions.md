@@ -39,6 +39,10 @@ seller of its own bookings and events, with the provider chosen per country, and
 ADR-0027's 13 November note records that Stripe cannot onboard Grenada businesses.
 Subscriptions are Barrels' own revenue, so they do not depend on that onboarding.
 
+The 23 December 2026 delivery decision puts GAA and GMS work first. The Babydoll
+relaunch on Bookings follows that work. The relaunch date is open. See the
+[Scrum delivery plan](../scrum.md#product-vision-ch-17).
+
 The existing billing code (`src/billing`) has Stripe Checkout for one configured
 Price tied to a user, with no persistence, and the invoicing control plane. The
 payments core (ADR-0027) is test-mode only and is built for bookings deposits and

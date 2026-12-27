@@ -605,8 +605,8 @@ order below.
    live rule at their go-live. Both are in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
    Action: static redirect, **302**, to `https://barrels.gd/`, query string not
    preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
-   lists `status.barrels.gd` or `status.staging.barrels.gd` (#3054); add
-   `janitor.barrels.gd` when Janitor reaches `main`.
+   lists `status.barrels.gd` or `status.staging.barrels.gd` (#3054).
+   `janitor.barrels.gd` joined on 15 Dec 2026.
 
 ## Known limits and follow-ups
 

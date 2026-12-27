@@ -862,7 +862,7 @@ Settings the projects share (`<app>` is `shopkeeper`, `salesbus`, `janitor` or `
 | Framework preset | None |
 | Root directory | repository root (leave empty) |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/pwa-<app>...' && pnpm --filter '@barrelsgd/pwa-<app>^...' run --if-present build && pnpm --filter @barrelsgd/pwa-<app> build` |
-| Variables | `NODE_VERSION` = `24`, `SKIP_DEPENDENCY_INSTALL` = `1` (the build command installs only this app's dependencies) and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
+| Variables | `NODE_VERSION` = `24`, `SKIP_DEPENDENCY_INSTALL` = `1` (the build command installs only this app's dependencies) and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment, and `NEXT_PUBLIC_AUTH_URL` (see "Sign-in address" below). Nothing else and no secret: the app id is fixed in the code |
 | pnpm | Read from `packageManager` in the root `package.json` (pnpm 12.18.0), as for the docs and Elections projects, which set no pnpm variable. If a build log shows another version, add `PNPM_VERSION` = `12.18.0` |
 | Preview deployments | None, so pull requests and other branches never build |
 | Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`, `barrels-janitor`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
@@ -883,11 +883,11 @@ How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
   Unset, the app opens as "not connected" and calls nothing.
-- **Sign-in address (Salesbus, Shop Keeper and Janitor, ADR-0086).** All three sign in at auth.barrels.gd and
+- **Sign-in address (Salesbus, Shop Keeper, Janitor and Bus, ADR-0086).** All four sign in at auth.barrels.gd and
   return to their own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
   `https://auth.staging.barrels.gd` in `barrels-salesbus-staging`,
-  `barrels-shopkeeper-staging` and `barrels-janitor-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
-  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL` and `JANITOR_APP_URL` name the same
+  `barrels-shopkeeper-staging`, `barrels-janitor-staging` and `barrels-bus-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
+  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL`, `JANITOR_APP_URL` and `BUS_APP_URL` name the same
   environment's app address (`https://shopkeeper.staging.barrels.gd` on staging): the
   API registers that address plus `/` as the only return address. Real-phone check on an
   iPhone and an Android home-screen install before production.
@@ -930,7 +930,7 @@ Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus` and `ja
    without the header step and its app cannot reach the API.
 2. Cloudflare dashboard → **Workers & Pages** → create a **Pages** project from Git
    (import `barrels-grenada/grenmet`). Project name `barrels-<app>-staging`, production branch
-   `staging`, and the settings and two variables above. **Save and Deploy**.
+   `staging`, and the settings and four variables above. **Save and Deploy**.
 3. In the project's build settings: set the preview branches to **None** (Branch control)
    and add the build watch paths.
 4. **Custom domains** → **Set up a custom domain** → `<app>.staging.barrels.gd`. Cloudflare
@@ -1181,7 +1181,8 @@ when its app ships). It runs at the edge, so these names never reach Traefik.
 Since #2941 it is written by `scripts/production/cloudflare-redirect-rules.py`, with its
 allowlist generated from `cloudflare_rulesets.py` and `cloudflare-hosts.json`; until the
 owner's first `--apply` this is the record of the dashboard rule. Add a launching host to
-those files (the test pins the list), then re-run the script.
+those files (the test pins the list). Re-run the script only under the condition in
+"Every site has a staging host" below.
 
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
@@ -1220,7 +1221,8 @@ those files (the test pins the list), then re-run the script.
   `cloudflare-hosts.json`. Follow the full production go-live checklist in the
   [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).
   In steps 5–7, the owner attaches the production domains while the homepage redirect
-  is in place, applies the redirect rule from the release tag and verifies both hosts.
+  is in place, applies the redirect rule from a release tag that has every live host, `games` included, and
+  verifies both hosts.
 - **Redirected:** everything else, for example
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any

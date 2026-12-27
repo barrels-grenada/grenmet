@@ -148,7 +148,7 @@ def connecting_address(request: Request) -> str:
 
 
 def request_ip(request: Request) -> str | None:
-    """The address to record on a sign-in session, or None without a client.
+    """The address to record on a sign-in session, or None when none is known.
 
     The visitor that a trusted web host names, unmasked: a web app on Cloudflare
     Workers connects from an address of Cloudflare, on every sign-in and token

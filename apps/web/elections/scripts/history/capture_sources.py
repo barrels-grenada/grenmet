@@ -3,8 +3,8 @@
 Run from the app: python3 scripts/history/capture_sources.py --out ~/elections-sources
 
 The files are other publishers' work, so they stay outside this public
-repository: the script refuses an output folder inside it, except the ignored
-/private folder. Each file gets a neighbour `<name>.source.json` with its
+repository: the script refuses an output folder inside any Git checkout, other
+worktrees included. Each file gets a neighbour `<name>.source.json` with its
 address, time and SHA-256. A file that is already there is never replaced.
 Official Parliamentary Elections Office registers: import_peo_registers.py.
 """
@@ -12,15 +12,17 @@ Official Parliamentary Elections Office registers: import_peo_registers.py.
 import argparse
 import hashlib
 import json
+import os
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http.client import HTTPException, IncompleteRead
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-REPO = Path(__file__).resolve().parents[5]
 USER_AGENT = "Elections Grenada source verification"
+MAX_BYTES = 100 * 1024 * 1024
 ELECTION_YEARS = (
     1951,
     1954,
@@ -119,31 +121,87 @@ SOURCES = (
 )
 
 
-def check_output_folder(folder, repo=REPO):
-    folder, repo = Path(folder).expanduser().resolve(), Path(repo).resolve()
-    if folder.is_relative_to(repo) and not folder.is_relative_to(repo / "private"):
-        raise ValueError(f"Choose a folder outside the repository, not {folder}")
+# geoBoundaries keeps its files on GitHub, which redirects to its content hosts.
+HOSTS = {urlsplit(source.url).hostname.removeprefix("www.") for source in SOURCES} | {
+    "github.com",
+    "raw.githubusercontent.com",
+    "media.githubusercontent.com",
+}
+
+
+def check_output_folder(folder):
+    folder = Path(folder).expanduser().resolve()
+    for parent in (folder, *folder.parents):
+        if (parent / ".git").exists():
+            raise ValueError(f"Choose a folder outside the Git checkout {parent}")
     return folder
 
 
-def fetch(url):
-    if urlsplit(url).scheme != "https":
+def check_address(url):
+    parts = urlsplit(url)
+    if parts.scheme != "https":
         raise ValueError(f"Not an https address: {url}")
-    with urlopen(
-        Request(url, headers={"User-Agent": USER_AGENT}), timeout=90
-    ) as response:
-        return response.read(), response.headers.get_content_type(), response.geturl()
+    if (parts.hostname or "").removeprefix("www.") not in HOSTS:
+        raise ValueError(f"Not a host on the source list: {url}")
+
+
+class CheckedRedirects(HTTPRedirectHandler):
+    """Check every redirect target before it is requested."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_address(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def read_all(response, limit=MAX_BYTES):
+    content = response.read(limit + 1)
+    if len(content) > limit:
+        raise ValueError(f"Larger than {limit} bytes")
+    # A read with a size does not report a cut-off download by itself.
+    if response.length:
+        raise IncompleteRead(content, response.length)
+    return content
+
+
+def fetch(url):
+    check_address(url)
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    with build_opener(CheckedRedirects).open(request, timeout=90) as response:
+        content = read_all(response)
+        return content, response.headers.get_content_type(), response.geturl()
+
+
+def check_content(path, content):
+    if path.suffix == ".pdf" and not content.startswith(b"%PDF"):
+        raise ValueError("Expected a PDF")
+    if path.suffix == ".xlsx" and not content.startswith(b"PK"):
+        raise ValueError("Expected a spreadsheet")
+    if path.suffix in {".json", ".geojson"}:
+        try:
+            data = json.loads(content)
+        except ValueError as error:
+            raise ValueError("Expected JSON") from error
+        if not isinstance(data, dict):
+            raise ValueError("Expected a JSON object")
+
+
+def write_whole(path, content):
+    """An interrupted write must not leave a cut file that later runs keep."""
+    part = path.with_name(path.name + ".part")
+    part.write_bytes(content)
+    os.replace(part, path)
 
 
 def capture(source, root):
     target = root / source.path
     if target.exists():
+        try:
+            check_content(target, target.read_bytes())
+        except ValueError as error:
+            raise ValueError(f"{error}; delete {target} and run again") from error
         return "kept"
     content, media_type, final_url = fetch(source.url)
-    if target.suffix == ".pdf" and not content.startswith(b"%PDF"):
-        raise ValueError("Expected a PDF")
-    if target.suffix == ".xlsx" and not content.startswith(b"PK"):
-        raise ValueError("Expected a spreadsheet")
+    check_content(target, content)
     record = {
         "url": source.url,
         "finalUrl": final_url,
@@ -155,10 +213,11 @@ def capture(source, root):
     }
     target.parent.mkdir(parents=True, exist_ok=True)
     # The record goes first: a file without one would be kept unexplained.
-    target.with_name(target.name + ".source.json").write_text(
-        json.dumps(record, indent=2) + "\n"
+    write_whole(
+        target.with_name(target.name + ".source.json"),
+        (json.dumps(record, indent=2) + "\n").encode(),
     )
-    target.write_bytes(content)
+    write_whole(target, content)
     return "downloaded"
 
 
@@ -167,9 +226,13 @@ def boundary_sources(root):
     metadata = root / GEOBOUNDARIES
     if not metadata.exists():
         return []
-    links = json.loads(metadata.read_text())
+    try:
+        check_content(metadata, metadata.read_bytes())
+    except ValueError:
+        return []  # Already counted as a failure by capture().
+    links = json.loads(metadata.read_bytes())
     return [
-        Source(path, links[field], "open parish boundaries")
+        Source(path, str(links[field]), "open parish boundaries")
         for field, path in GEOBOUNDARIES_FILES.items()
         if links.get(field)
     ]
@@ -182,7 +245,7 @@ def run(root, sources=SOURCES):
         nonlocal failed
         try:
             print(f"{capture(source, root):<11}{source.path}")
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, HTTPException) as error:
             failed += 1
             print(f"{'failed':<11}{source.path}: {error}")
 
@@ -195,7 +258,7 @@ def run(root, sources=SOURCES):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", required=True, help="folder outside this repository")
+    parser.add_argument("--out", required=True, help="folder outside any Git checkout")
     try:
         root = check_output_folder(parser.parse_args().out)
     except ValueError as error:

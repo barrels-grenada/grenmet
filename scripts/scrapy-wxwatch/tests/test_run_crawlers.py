@@ -22,9 +22,20 @@ class FakeSignals:
             receiver(*args)
 
 
+@pytest.fixture(autouse=True)
+def configured_machine(monkeypatch):
+    """A key, and room on the disk."""
+    monkeypatch.setenv("WXWATCH_INGEST_TOKEN", "t" * 32)
+    monkeypatch.setenv("WXWATCH_API_URL", "http://127.0.0.1:8000/api/v1/wxwatch")
+    monkeypatch.setattr(
+        run_crawlers.shutil, "disk_usage", lambda _path: SimpleNamespace(free=2**40)
+    )
+
+
 class FakeCrawlerProcess:
     created_spiders: list[str] = []
     configured_timeouts: list[int] = []
+    arguments: list[dict[str, object]] = []
 
     def __init__(self, settings):
         self.settings = settings
@@ -40,20 +51,24 @@ class FakeCrawlerProcess:
         self.crawlers.append(crawler)
         return crawler
 
-    def crawl(self, crawler):
+    def crawl(self, crawler, **arguments):
         self.configured_timeouts.append(crawler.settings.getint("CLOSESPIDER_TIMEOUT"))
+        self.arguments.append(arguments)
+        crawler.job = "goes19-phone" if arguments.get("phone_only") else crawler.name
         return succeed(None)
 
     def start(self):
         for crawler in self.crawlers:
             spider = SimpleNamespace(
                 name=crawler.name,
+                job=crawler.job,
                 logger=logging.getLogger("test"),
             )
-            policy = run_crawlers.CRAWL_POLICIES[crawler.name]
+            policy = run_crawlers.CRAWL_POLICIES[crawler.job]
             for index in range(policy.required_images):
                 item = ImageItem(
                     observation_time=datetime.now(UTC).isoformat(),
+                    fetched_at=datetime.now(UTC).isoformat(),
                     images=[{"path": f"{crawler.name}/{index}.jpg"}],
                 )
                 crawler.signals.send(signals.item_scraped, item, None, spider)
@@ -71,6 +86,60 @@ def test_selected_source_runs_without_starting_other_spiders(monkeypatch):
     assert exit_code == 0
     assert FakeCrawlerProcess.created_spiders == ["goes19"]
     assert FakeCrawlerProcess.configured_timeouts == [15 * 60]
+
+
+@pytest.fixture
+def fake_process(monkeypatch):
+    for name in ("created_spiders", "configured_timeouts", "arguments"):
+        monkeypatch.setattr(FakeCrawlerProcess, name, [])
+    monkeypatch.setattr(run_crawlers, "CrawlerProcess", FakeCrawlerProcess)
+    monkeypatch.setattr(run_crawlers, "get_project_settings", Settings)
+    return FakeCrawlerProcess
+
+
+def test_the_small_goes19_run_has_its_own_requirements(fake_process):
+    assert run_crawlers.main(["goes19-phone"]) == 0
+
+    assert fake_process.created_spiders == ["goes19"]
+    assert fake_process.arguments == [{"phone_only": True}]
+    assert fake_process.configured_timeouts == [5 * 60]
+
+
+def test_all_starts_every_source_once_and_no_small_run(fake_process):
+    assert run_crawlers.main(["all"]) == 0
+
+    assert fake_process.created_spiders == list(run_crawlers.SPIDER_NAMES)
+    assert not any(fake_process.arguments)
+
+
+@pytest.mark.parametrize("token", ["", "short"])
+def test_a_machine_without_the_key_fetches_nothing(
+    fake_process, monkeypatch, capsys, token
+):
+    monkeypatch.setenv("WXWATCH_INGEST_TOKEN", token)
+
+    assert run_crawlers.main(["goes19"]) == run_crawlers.CONFIGURATION_ERROR
+
+    assert fake_process.created_spiders == []
+    said = capsys.readouterr().err
+    assert said.startswith("Nothing was fetched: WXWATCH_INGEST_TOKEN")
+    assert said.count("\n") == 1
+
+
+def test_a_full_disk_stops_a_local_store_and_not_the_object_storage(
+    fake_process, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(
+        run_crawlers.shutil, "disk_usage", lambda _path: SimpleNamespace(free=2**29)
+    )
+    local = Settings({"IMAGES_STORE": str(tmp_path / "not" / "there" / "yet")})
+    monkeypatch.setattr(run_crawlers, "get_project_settings", lambda: local)
+    assert run_crawlers.main(["goes19"]) == run_crawlers.CONFIGURATION_ERROR
+    assert fake_process.created_spiders == []
+
+    remote = Settings({"IMAGES_STORE": "s3://bucket/wxwatch/"})
+    monkeypatch.setattr(run_crawlers, "get_project_settings", lambda: remote)
+    assert run_crawlers.main(["goes19"]) == 0
 
 
 def test_clean_close_without_required_images_fails_the_run():
@@ -107,9 +176,11 @@ def test_unchanged_stored_image_satisfies_the_run_policy():
 
 
 def test_every_known_source_has_a_default_nonempty_run_policy():
-    for source in run_crawlers.SPIDER_NAMES:
+    for source, (spider_name, _arguments) in run_crawlers.JOBS.items():
         outcome = run_crawlers.CrawlOutcome()
-        spider = SimpleNamespace(name=source, logger=logging.getLogger("test"))
+        spider = SimpleNamespace(
+            name=spider_name, job=source, logger=logging.getLogger("test")
+        )
 
         outcome.record_closed(spider, "finished")
 

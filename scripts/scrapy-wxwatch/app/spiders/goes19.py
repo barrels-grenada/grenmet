@@ -1,15 +1,24 @@
 import re
 from datetime import UTC, datetime
+from typing import Any
 
 from app.items import ImageItem
 from app.spiders.base import WeatherSpider
 
 
 class Goes19Spider(WeatherSpider):
+    """Newest GOES-19 picture of each view: a desk size, and a phone size of four.
+
+    ``phone_only`` asks for the four phone sizes and nothing else. That small run is
+    made often, the full one every three hours (``docs/operations/weather-pictures.md``).
+    """
+
     name = "goes19"
     allowed_domains = ["cdn.star.nesdis.noaa.gov"]
-    custom_settings = {
+    custom_settings: dict[str, Any] = {
         "ROBOTSTXT_OBEY": False,
+        # The largest picture asked for is about 5 MB.
+        "DOWNLOAD_MAXSIZE": 20 * 1024 * 1024,
     }
     start_urls = [
         "https://cdn.star.nesdis.noaa.gov/GOES19/GLM/SECTOR/taw/EXTENT3/",
@@ -23,23 +32,39 @@ class Goes19Spider(WeatherSpider):
         "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/GEOCOLOR/",
     ]
 
-    target_suffix = "7200x4320.jpg"
-    # The public weather site draws this one on phones: about 0.5 MB, not 20.
+    # For the desk: 1.5 to 4.5 MB. The original (7200x4320) is three times as large.
+    desk_suffix = "3600x2160.jpg"
+    # The public weather site draws this one: about 0.4 MB.
     web_suffix = "900x540.jpg"
     # These views are kept in that size too; true colour only in that size.
     web_directories = ("GEOCOLOR", "13", "Dust", "EXTENT3")
     web_only = ("GEOCOLOR",)
 
     # Pattern to match: filename followed by date and size
-    # Example: 20253302126_GOES19-ABI-taw-13-7200x4320.jpg 26-Nov-2025 21:26 11234567
+    # Example: 20253302126_GOES19-ABI-taw-13-3600x2160.jpg 26-Nov-2025 21:26 3234567
     line_pattern = re.compile(
-        r'<a[^>]*href="([^"]*-(?:7200x4320|900x540)\.jpg)"[^>]*>([^<]+)</a>\s+'
+        r'<a[^>]*href="([^"]*-(?:3600x2160|900x540)\.jpg)"[^>]*>([^<]+)</a>\s+'
         r"(\d{2}-\w{3}-\d{4}\s+\d{2}:\d{2})\s+(\d+)"
     )
 
     # GOES filename pattern: YYYYDDDHHmm (Julian date + HHMM time)
     # Example: 20253392040_GOES19-ABI-taw-02.jpg = Dec 5, 2025 at 20:40z
     goes_time_pattern = re.compile(r"^(\d{4})(\d{3})(\d{2})(\d{2})_")
+
+    def __init__(self, *args: Any, phone_only: bool = False, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.phone_only = phone_only
+        if phone_only:
+            self.job = "goes19-phone"
+            self.start_urls = [
+                url
+                for url in self.start_urls
+                if self._directory(url) in self.web_directories
+            ]
+
+    @staticmethod
+    def _directory(url: str) -> str:
+        return url.rstrip("/").rsplit("/", 1)[-1]
 
     def _extract_observation_time(self, filename):
         """Extract observation time from GOES filename.
@@ -66,9 +91,9 @@ class Goes19Spider(WeatherSpider):
     def parse(self, response):
         # Parse the <pre> block content using regex
         pre_content = response.xpath("//pre").get() or response.text
-        directory = response.url.rstrip("/").rsplit("/", 1)[-1]
-        if directory not in self.web_only:
-            yield from self._latest(response, pre_content, self.target_suffix)
+        directory = self._directory(response.url)
+        if not self.phone_only and directory not in self.web_only:
+            yield from self._latest(response, pre_content, self.desk_suffix)
         if directory in self.web_directories:
             yield from self._latest(response, pre_content, self.web_suffix)
 

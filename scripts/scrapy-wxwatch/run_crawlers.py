@@ -1,15 +1,23 @@
 import argparse
+import shutil
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
+from app.api import ArchiveClient
 from scrapy import signals
 from scrapy.crawler import CrawlerProcess
 from scrapy.utils.project import get_project_settings
 from twisted.internet.defer import Deferred
 
 FUTURE_TIMESTAMP_TOLERANCE = timedelta(minutes=15)
+#: ``EX_CONFIG`` of sysexits.h: the machine is not set up, so nothing was asked for.
+CONFIGURATION_ERROR = 78
+#: A local store needs this much room. Pictures for object storage never touch the disk.
+MIN_FREE_BYTES = 1024**3
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +42,11 @@ def parse_utc_datetime(value: object) -> datetime | None:
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
+
+
+def job_of(spider: Any) -> str:
+    """The entry of ``JOBS`` that a running spider belongs to."""
+    return getattr(spider, "job", None) or spider.name
 
 
 class CrawlOutcome:
@@ -67,7 +80,7 @@ class CrawlOutcome:
         paths = {
             image.get("path") for image in item.get("images", []) if image.get("path")
         }
-        policy = self._policies.get(spider.name)
+        policy = self._policies.get(job_of(spider))
         freshness_fields = (
             policy.freshness_fields
             if policy is not None
@@ -87,7 +100,7 @@ class CrawlOutcome:
             self.failed = True
             return
 
-        policy = self._policies.get(spider.name)
+        policy = self._policies.get(job_of(spider))
         stored_images = self._stored_images.get(spider.name, {})
         usable_images = len(stored_images)
         if policy is not None and policy.max_age is not None:
@@ -122,8 +135,16 @@ class CrawlOutcome:
 
 
 SPIDER_NAMES = ("goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "ecmwf_charts")
+#: What can be started, as (spider, its arguments): every source, and the small GOES run.
+JOBS: dict[str, tuple[str, dict[str, Any]]] = {
+    **{name: (name, {}) for name in SPIDER_NAMES},
+    "goes19-phone": ("goes19", {"phone_only": True}),
+}
 CRAWL_POLICIES = {
     "goes19": CrawlPolicy(required_images=12, max_age=timedelta(hours=3)),
+    "goes19-phone": CrawlPolicy(
+        required_images=4, max_age=timedelta(hours=3), timeout_seconds=5 * 60
+    ),
     "ecmwf_charts": CrawlPolicy(
         required_images=2, max_age=timedelta(hours=9), timeout_seconds=5 * 60
     ),
@@ -159,11 +180,20 @@ def build_feed_exports(output_dir, timestamp):
     }
 
 
+def short_of_space(store: str) -> bool:
+    if store.startswith("s3://"):
+        return False
+    place = Path(store).absolute()
+    while not place.exists():
+        place = place.parent
+    return shutil.disk_usage(place).free < MIN_FREE_BYTES
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run one or all wxwatch spiders")
     parser.add_argument(
         "source",
-        choices=("all", *SPIDER_NAMES),
+        choices=("all", *JOBS),
         help="Weather source to crawl; use 'all' only for a manual full run",
     )
     parser.add_argument(
@@ -174,6 +204,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     settings = get_project_settings()
+    # Before anything is asked for: a machine without the key fetches nothing.
+    try:
+        ArchiveClient()
+    except ValueError as error:
+        print(f"Nothing was fetched: {error}", file=sys.stderr)
+        return CONFIGURATION_ERROR
+    if short_of_space(settings.get("IMAGES_STORE") or "."):
+        print("Nothing was fetched: less than 1 GB of disk is free", file=sys.stderr)
+        return CONFIGURATION_ERROR
     if args.feed_dir is not None:
         args.feed_dir.mkdir(parents=True, exist_ok=True)
     settings.set(
@@ -183,19 +222,19 @@ def main(argv=None):
 
     process = CrawlerProcess(settings)
     outcome = CrawlOutcome()
-    spider_names = SPIDER_NAMES if args.source == "all" else (args.source,)
-    for spider_name in spider_names:
+    for job in SPIDER_NAMES if args.source == "all" else (args.source,):
+        spider_name, arguments = JOBS[job]
         crawler = process.create_crawler(spider_name)
         crawler.settings.set(
             "CLOSESPIDER_TIMEOUT",
-            CRAWL_POLICIES[spider_name].timeout_seconds,
+            CRAWL_POLICIES[job].timeout_seconds,
             priority="cmdline",
         )
         crawler.signals.connect(outcome.record_error, signal=signals.spider_error)
         crawler.signals.connect(outcome.record_error, signal=signals.item_error)
         crawler.signals.connect(outcome.record_item, signal=signals.item_scraped)
         crawler.signals.connect(outcome.record_closed, signal=signals.spider_closed)
-        outcome.watch(process.crawl(crawler))
+        outcome.watch(process.crawl(crawler, **arguments))
     process.start()
     return outcome.exit_code
 

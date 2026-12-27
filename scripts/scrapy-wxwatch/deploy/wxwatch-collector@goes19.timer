@@ -1,0 +1,12 @@
+[Unit]
+Description=Satellite pictures for the desk, every three hours
+
+[Timer]
+# The hours of the forecaster's gallery (00, 03, ... UTC), after the picture is out and
+# between two runs of the phone size: the API takes one run of a source at a time.
+OnCalendar=*-*-* 00/3:13:00 UTC
+AccuracySec=30s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

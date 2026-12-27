@@ -16,6 +16,9 @@ class WeatherSpider(scrapy.Spider):
     - Parsing dates, sizes, and text cleanup
     """
 
+    #: The entry of ``run_crawlers.JOBS`` that this run is; None is the spider's own.
+    job: str | None = None
+
     def parse_headers(self, response):
         """
         Parse HTTP headers from a HEAD request and yield the item.

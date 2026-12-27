@@ -6,6 +6,7 @@ from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+from app import pipelines
 from app.items import ImageItem
 from app.pipelines import (
     MinutePathImagesPipeline,
@@ -238,3 +239,30 @@ def test_production_crawls_do_not_reuse_stale_http_cache():
     from app.settings import HTTPCACHE_ENABLED
 
     assert HTTPCACHE_ENABLED is False
+
+
+def test_a_run_stores_no_more_than_its_limit(tmp_path, monkeypatch):
+    crawler = SimpleNamespace(
+        settings=Settings({"IMAGES_STORE": str(tmp_path)}),
+        request_fingerprinter=object(),
+    )
+    pipeline = MinutePathImagesPipeline(str(tmp_path), crawler=crawler)
+    source = BytesIO()
+    Image.new("RGB", (8, 6), "navy").save(source, format="PNG")
+    picture = source.getvalue()
+    monkeypatch.setattr(pipelines, "RUN_MAX_BYTES", len(picture) + 1)
+
+    def store(name):
+        request = Request(f"https://images.example.test/{name}.png")
+        item = ImageItem(spider_name="goes19", fetched_at="2026-12-24T12:00:00Z")
+        return pipeline.image_downloaded(
+            Response(request.url, body=picture), request, object(), item=item
+        )
+
+    asyncio.run(store("first"))
+    with pytest.raises(pipelines.RunTooLargeError):
+        asyncio.run(store("second"))
+
+    assert [path.name.rsplit("_", 1)[-1] for path in tmp_path.rglob("*.png")] == [
+        "first.png"
+    ]

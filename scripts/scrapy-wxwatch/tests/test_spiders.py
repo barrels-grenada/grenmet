@@ -61,28 +61,49 @@ def _listing(spider, directory, *names):
 
 def test_goes19_keeps_a_phone_size_of_the_views_the_public_site_shows():
     spider = Goes19Spider()
-    large = "20263571800_GOES19-ABI-taw-13-7200x4320.jpg"
+    desk = "20263571800_GOES19-ABI-taw-13-3600x2160.jpg"
     small = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
     newer = "20263571810_GOES19-ABI-taw-13-900x540.jpg"
     other = "20263571810_GOES19-ABI-taw-13-1800x1080.jpg"
+    original = "20263571810_GOES19-ABI-taw-13-7200x4320.jpg"
 
-    assert _listing(spider, "13", large, small, newer, other) == [large, newer]
+    listed = _listing(spider, "13", desk, small, newer, other, original)
+
+    assert listed == [desk, newer]
 
 
 def test_goes19_true_colour_is_kept_in_the_phone_size_only():
     spider = Goes19Spider()
-    large = "20263571800_GOES19-ABI-taw-GEOCOLOR-7200x4320.jpg"
+    desk = "20263571800_GOES19-ABI-taw-GEOCOLOR-3600x2160.jpg"
     small = "20263571800_GOES19-ABI-taw-GEOCOLOR-900x540.jpg"
 
-    assert _listing(spider, "GEOCOLOR", large, small) == [small]
+    assert _listing(spider, "GEOCOLOR", desk, small) == [small]
 
 
-def test_goes19_other_views_are_kept_in_the_large_size_only():
+def test_goes19_other_views_are_kept_in_the_desk_size_only():
     spider = Goes19Spider()
-    large = "20263571800_GOES19-ABI-taw-09-7200x4320.jpg"
+    desk = "20263571800_GOES19-ABI-taw-09-3600x2160.jpg"
     small = "20263571800_GOES19-ABI-taw-09-900x540.jpg"
 
-    assert _listing(spider, "09", large, small) == [large]
+    assert _listing(spider, "09", desk, small) == [desk]
+
+
+def test_the_small_goes19_run_asks_for_the_four_phone_pictures_only():
+    spider = Goes19Spider(phone_only=True)
+    desk = "20263571800_GOES19-ABI-taw-13-3600x2160.jpg"
+    small = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
+
+    views = [url.rstrip("/").rsplit("/", 1)[-1] for url in spider.start_urls]
+    assert views == ["EXTENT3", "Dust", "13", "GEOCOLOR"]
+    assert _listing(spider, "13", desk, small) == [small]
+    # The full run keeps its nine views: the short list belongs to this run alone.
+    assert len(Goes19Spider().start_urls) == 9
+
+
+def test_no_picture_may_be_larger_than_twenty_megabytes():
+    for spider in (Goes19Spider, EcmwfChartsSpider):
+        limit = spider.custom_settings["DOWNLOAD_MAXSIZE"]
+        assert 0 < limit <= 20 * 1024 * 1024
 
 
 VALID = datetime(2026, 12, 23, 18, tzinfo=UTC)

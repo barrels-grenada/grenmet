@@ -14,6 +14,13 @@ from itemadapter import ItemAdapter
 from scrapy.pipelines.images import ImagesPipeline
 from scrapy.utils.defer import ensure_awaitable
 
+#: One run stores at most this much. A full run of ``goes19`` is about 27 MB.
+RUN_MAX_BYTES = 250 * 1024 * 1024
+
+
+class RunTooLargeError(RuntimeError):
+    """The source sends far more than it should: the rest of the run is not stored."""
+
 
 class ConcurrentCrawlError(RuntimeError):
     """Raised when the same spider already owns its database run lock."""
@@ -62,6 +69,9 @@ class MinutePathImagesPipeline(ImagesPipeline):
     - cimss, sfcana: uses source_modified from directory listing
     - trackthetropics: uses source_modified from HTTP Last-Modified header
     """
+
+    #: Bytes that this run has stored so far (one pipeline object serves one run).
+    stored_bytes = 0
 
     def file_path(self, request, response=None, info=None, *, item=None):
         """Return a deterministic, portable object key for a weather image."""
@@ -119,6 +129,12 @@ class MinutePathImagesPipeline(ImagesPipeline):
         checksum = None
         content_type = "image/jpeg"
 
+        size = len(response.body)
+        if self.stored_bytes + size > RUN_MAX_BYTES:
+            raise RunTooLargeError(
+                f"This run has stored {self.stored_bytes} bytes; {size} more are too many"
+            )
+        self.stored_bytes += size
         for path, image, buffer in self.get_images(response, request, info, item=item):
             if checksum is None:
                 checksum = hashlib.md5(

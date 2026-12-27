@@ -6,9 +6,10 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth.account_deletion import AccountDeletion
 from src.auth.models import User
 from src.auth.shown_names import name_of
@@ -20,7 +21,14 @@ from src.storage import service as storage
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 from tests.inspections.support import grant, switch_work_orders
-from tests.inspections.test_inspections import DRAFT, Org, _asked, _hear, _local
+from tests.inspections.test_inspections import (
+    DRAFT,
+    Org,
+    _asked,
+    _hear,
+    _local,
+    _request_id,
+)
 from tests.organisations.support import headers_for
 from tests.storage.test_uploads import FakeStore
 
@@ -194,6 +202,54 @@ async def test_solving_does_not_wait_while_work_orders_is_off(org: Org) -> None:
         assert solved["repairer_unknown"]
     # Who repaired it still cannot check it.
     await org.call("POST", f"{repaired}/solve", note, status=403)
+
+
+async def test_who_repaired_is_learned_only_from_the_request_it_was_closed_on(
+    org: Org,
+) -> None:
+    note = {"note": "Swept and checked"}
+    (again, asked_again), (once, unheard) = await _asked(org), await _asked(org)
+    earlier, only = await _request_id(org, again), await _request_id(org, once)
+    for path in (asked_again, unheard):
+        await org.call("POST", f"{path}/not-solved", note)
+    await org.call("POST", f"{asked_again}/work-order")
+    await switch_work_orders(org, enabled=False)
+    for path in (asked_again, unheard):
+        assert (await org.call("POST", f"{path}/solve", note))["repairer_unknown"]
+
+    async def told(finding: str, path: str, request: str) -> tuple[bool, str | None]:
+        await _hear(
+            org, finding, "done", 2, request_id=request, repaired_by=org.inspector.id
+        )
+        found = await org.call("GET", path)
+        return found["repairer_unknown"], found["work_order_repaired_by_name"]
+
+    known = (False, name_of(org.inspector))
+    assert await told(again, asked_again, earlier) == (True, None)
+    assert await told(again, asked_again, await _request_id(org, again)) == known
+    assert await told(once, unheard, only) == known
+
+
+async def test_the_place_is_for_readers_of_sensitive_changes(org: Org) -> None:
+    place = {"location": "Desk 4", "latitude": 12.004, "longitude": -61.786}
+    inspection = await org.start(
+        await org.template(), subject={"kind": "person_work"}, **place
+    )
+    await org.answer(inspection, "surface", result="fail", raise_now=True)
+    entries = await org.db.scalars(
+        select(AuditEntry).where(
+            AuditEntry.organisation_id == org.id,
+            AuditEntry.record_type.in_(["inspection", "inspection_finding"]),
+        )
+    )
+    marks = {
+        (entry.record_type, change["field"]): change["sensitive"]
+        for entry in entries
+        for change in entry.changes
+        if change["field"] in place
+    }
+    assert {field for _, field in marks} == set(place)
+    assert all(marks.values())
 
 
 async def test_places_to_suggest(org: Org) -> None:

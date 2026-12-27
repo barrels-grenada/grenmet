@@ -25,7 +25,7 @@ describe("pausing and going on", () => {
   ] as const)("%s asks for its own state", async (step, post, paused) => {
     const response = await post(
       new Request(`${SITE}/api/org/gaa/inspections/${ID}/${step}`, {
-        body: "{}",
+        body: JSON.stringify({ writer: "u-me" }),
         headers: {
           "content-type": "application/json",
           host: "ops.test",

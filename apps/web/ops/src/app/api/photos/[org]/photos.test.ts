@@ -33,6 +33,7 @@ function send(headers: Record<string, string> = {}, body: BodyInit = "12345") {
         host: "ops.test",
         origin: SITE,
         "x-forwarded-proto": "https",
+        "x-ops-writer": "u-me",
         ...headers,
       },
       method: "POST",
@@ -60,6 +61,7 @@ describe("keeping a photo", () => {
   it.each([
     ["from another site", { origin: "https://evil.test" }, 403],
     ["of a page somebody else opened", { "x-ops-writer": "u-a" }, 403],
+    ["of a page that names nobody", { "x-ops-writer": "" }, 422],
     ["of another type", { "content-type": "image/svg+xml" }, 422],
   ])("refuses one %s before anything is asked", async (_, headers, status) => {
     expect((await send(headers)).status).toBe(status);

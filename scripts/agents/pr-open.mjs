@@ -13,6 +13,8 @@
 // risk:* label when it changed (a dev merge can change a PR's tier).
 // Test plan: a heading or bold label "Test plan", "Tests", "Testing" or "Gates"
 // followed by at least one real line (not empty, TBD, TODO, N/A or none).
+// Decisions: a "Decisions not in the ask" section lists the choices of taste or
+// design the task did not settle, with the other options, or says "None".
 // Exit codes: 0 done, 2 bad arguments or a refused body, 1 git or gh failed.
 
 import { spawnSync } from "node:child_process";
@@ -37,6 +39,9 @@ const PR_URL = /\/pull\/(\d+)\s*$/mu;
 const RISK_NAME = /^risk:(?:low|standard|high)$/iu;
 const PLAN_HEADING =
   /^\s{0,3}(?:#{1,6}\s*|[-*]?\s*\*\*)(test plan|tests?|testing|gates)\b[\s*:]*(.*)$/iu;
+const DECISIONS_HEADING =
+  /^\s{0,3}(?:#{1,6}\s*|[-*]?\s*\*\*)decisions not in the ask\b[^:]*(?::[\s*]*(.*))?$/iu;
+const SAYS_NONE = /^[\s>*+-]*none\b/iu;
 // A section ends at a "#" heading or a bold label on its own line; a bold label
 // inside a bullet ("- **pytest:** 4 pass") is content.
 const ANY_HEADING = /^\s{0,3}(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)/u;
@@ -105,28 +110,58 @@ export function parseArgs(argv) {
   return opts;
 }
 
+const LEVEL = /^\s{0,3}(#+)/u;
+const levelOf = (line) => LEVEL.exec(line)?.[1].length ?? 0;
+
+/**
+ * The lines of each section `heading` opens: the rest of its line, then below.
+ * With `nested`, smaller headings and bold labels stay inside a "#" section.
+ */
+function sections(body, heading, { nested = false } = {}) {
+  const lines = stripComments(body).split(NEWLINES);
+  return lines.flatMap((line, index) => {
+    const opened = heading.exec(line);
+    if (!opened) return [];
+    const below = lines.slice(index + 1);
+    const level = nested ? levelOf(line) : 0;
+    const end = below.findIndex((next) =>
+      level > 0
+        ? levelOf(next) > 0 && levelOf(next) <= level
+        : ANY_HEADING.test(next)
+    );
+    return [
+      [opened.at(-1) ?? "", ...(end === -1 ? below : below.slice(0, end))],
+    ];
+  });
+}
+
 /**
  * Whether the body has a test plan with content. Returns "" when it does,
  * otherwise the reason it was refused.
  */
 export function testPlanProblem(body) {
-  const lines = stripComments(body).split(NEWLINES);
-  const starts = lines.flatMap((line, index) =>
-    PLAN_HEADING.test(line) ? [index] : []
-  );
-  if (starts.length === 0)
+  const plans = sections(body, PLAN_HEADING);
+  if (plans.length === 0)
     return 'no test plan: add a "## Test plan" section (or a "Gates:" line) saying what was run';
-  const hasContent = starts.some((start) => {
-    const content = [PLAN_HEADING.exec(lines[start])[2]];
-    for (const line of lines.slice(start + 1)) {
-      if (ANY_HEADING.test(line)) break;
-      content.push(line);
-    }
-    return content.some((line) => !isEmptyLine(line));
-  });
-  return hasContent
+  return plans.some((lines) => lines.some((line) => !isEmptyLine(line)))
     ? ""
     : "the test plan is empty: say what was run and its result";
+}
+
+/**
+ * Whether the body says which choices the builder made that nobody asked for.
+ * "None" is an answer here; an empty section or TBD is not.
+ */
+export function decisionsProblem(body) {
+  const how =
+    'one line each: what was decided, the other options, why this one; or "None"';
+  const found = sections(body, DECISIONS_HEADING, { nested: true });
+  if (found.length === 0)
+    return `no decisions: add a "## Decisions not in the ask" section, ${how}`;
+  const answered = found.some((lines) =>
+    lines.some((line) => !isEmptyLine(line) || SAYS_NONE.test(line))
+  );
+  return answered ? "" : `the decisions section is empty: ${how}`;
 }
 
 /** The body with the Author line and the footer added when missing. */
@@ -208,7 +243,7 @@ export function pullTier(number, io) {
 
 export function create(opts, io) {
   const raw = io.readBody(opts.bodyFile);
-  const problem = testPlanProblem(raw);
+  const problem = testPlanProblem(raw) || decisionsProblem(raw);
   if (problem) throw usageError(problem);
   const branch = must(
     io.git(["rev-parse", "--abbrev-ref", "HEAD"]),

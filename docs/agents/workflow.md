@@ -135,6 +135,12 @@ Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
 dev moves). The body is the `/commit` recap.
 
+It also refuses a body without a `## Decisions not in the ask` section. While you
+build, note each choice of taste or design that the task did not settle, one line
+each: what you decided, the other options, why this one. Write `None` when there
+was none. Repeat the list in your last message to the person who asked, so they
+can change a choice while it is still cheap.
+
 The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
 on `pull_request_target`, and GitHub runs that trigger from the repository's
 default branch, `main`, not from the PR's base `dev`. A change to the labeler

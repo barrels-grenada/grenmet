@@ -3627,7 +3627,7 @@ describe("what was typed and not saved", () => {
     expect(localStorage).toHaveLength(2);
     press("Save draft");
     await screen.findByText(DRAFT_SAVED);
-    expect(localStorage).toHaveLength(0);
+    await waitFor(() => expect(localStorage).toHaveLength(0));
   });
 
   it("does not take the word of somebody whose account it does not know", async () => {

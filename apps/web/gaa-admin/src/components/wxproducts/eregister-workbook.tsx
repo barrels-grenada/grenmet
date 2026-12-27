@@ -91,6 +91,7 @@ import {
   columnKeys,
   FIELD_LABELS,
   fitsEntry,
+  isMinusSign,
   REGISTER_SECTIONS,
   signDigit,
 } from "./eregister-layout";
@@ -380,6 +381,8 @@ export function ERegisterWorkbook({
     );
     onValidationStateChange("idle");
   };
+  // The boxes of a minus that was in the record, once somebody changed it here.
+  const [openSigns, setOpenSigns] = useState<readonly string[]>([]);
   const refuseCut = (
     event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
     text: string,
@@ -416,7 +419,9 @@ export function ERegisterWorkbook({
               worst === "error" || next === "error" ? "error" : (worst ?? next),
             undefined
           );
-        if (column.computed && layer === "lower") {
+        const signIsOpen =
+          openSigns.includes(column.id) || isMinusSign(column, values);
+        if (column.computed && layer === "lower" && !signIsOpen) {
           // Calculated from other entries (visibility code, dew point, humidity).
           return (
             <Input
@@ -501,6 +506,10 @@ export function ERegisterWorkbook({
                 !PRECIP_INDICATOR_DIGIT.test(text)
               ) {
                 return;
+              }
+              if (signIsOpen) {
+                // It stays open, so that a sign cleared by mistake can come back.
+                setOpenSigns((open) => [...new Set([...open, column.id])]);
               }
               if (upper) {
                 onValueChange(upper.key, text);

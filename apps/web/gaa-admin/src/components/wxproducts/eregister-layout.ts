@@ -116,6 +116,9 @@ function printedSign(column: FieldColumn): boolean {
   return column.signed !== undefined && column.signed.prefix !== "5";
 }
 
+const MINUS = "1";
+const CALCULATED_TEMPERATURE = "dew_point";
+
 const layer = (n: number, first: number): RegisterColumn[] => [
   fixed("8", first),
   field(`s3_layer${n}_amount`, "Amt of Layer", "Ns", { no: first + 1 }),
@@ -353,17 +356,22 @@ const SIGN_GAP = " ";
  * A sign and its digits as one stored value. Until the digits are complete a gap
  * keeps them apart: sign 1 with "05" is "1 05", never "105", which is a
  * temperature without a sign. The register refuses a value with a gap. A digit too
- * many stays visible and is refused as well: without a sign it goes behind a 0, or its
- * first digit would be read as the sign.
+ * many stays visible and is refused as well: without a sign the gap goes before it
+ * ("028 4"), or the first digit would be read as a sign that nobody entered.
  */
 function joinSigned(sign: string, digits: string): string {
-  const lead = sign || (digits.length > SIGNED_DIGITS ? "0" : "");
-  const gap = lead && digits.length < SIGNED_DIGITS ? SIGN_GAP : "";
-  return `${lead}${gap}${digits}`;
+  if (!sign && digits.length > SIGNED_DIGITS) {
+    return `${digits.slice(0, SIGNED_DIGITS)}${SIGN_GAP}${digits.slice(SIGNED_DIGITS)}`;
+  }
+  const gap = sign && digits.length < SIGNED_DIGITS ? SIGN_GAP : "";
+  return `${sign}${gap}${digits}`;
 }
 
 /** Split a stored value ("0254", or "0 25" while it is keyed) into sign and digits. */
 export function splitSigned(stored: string): { digits: string; lead: string } {
+  if (stored.charAt(SIGNED_DIGITS) === SIGN_GAP) {
+    return { digits: stored.replace(SIGN_GAP, ""), lead: "" };
+  }
   const lead = stored.slice(0, 1);
   if (stored.charAt(1) === SIGN_GAP) return { digits: stored.slice(2), lead };
   return stored.length > SIGNED_DIGITS
@@ -377,6 +385,30 @@ export function signDigit(
   values: Record<string, string>
 ): string {
   return splitSigned(values[column.key] ?? "").lead;
+}
+
+/** Whether the cell is the sign of a temperature below zero, which can be changed. */
+export function isMinusSign(
+  column: FieldColumn,
+  values: Record<string, string>
+): boolean {
+  return (
+    column.signed?.role === "sign" &&
+    printedSign(column) &&
+    column.key !== CALCULATED_TEMPERATURE &&
+    signDigit(column, values) === MINUS
+  );
+}
+
+const PLUS_SIGNED = /^0(?=\d{3}$)/u;
+const SIGNED_KEYS = new Set(["air_temp", "s3_max_temp", "s3_min_temp"]);
+
+/** A temperature with sign 0 is the same reading as without a sign. */
+export function sameReading(name: string, a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!SIGNED_KEYS.has(name)) return false;
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  return a.replace(PLUS_SIGNED, "") === b.replace(PLUS_SIGNED, "");
 }
 
 /** What a cell shows: the stored text, or the part of it the cell owns. */
@@ -415,8 +447,10 @@ export function cellUpdates(
     // paper, both work, one character at a time too.
     return [[column.key, joinSigned(keyed.slice(-1), digits)]];
   }
-  // A printed sign cannot be cleared by hand, so it goes with its last digit.
-  if (!keyed && printedSign(column)) return [[column.key, ""]];
+  // A printed plus cannot be cleared by hand, so it goes with its last digit. A minus
+  // stays in its own box, or the next digits would be above zero without a word.
+  if (!keyed && printedSign(column) && lead !== MINUS)
+    return [[column.key, ""]];
   return [[column.key, joinSigned(lead, keyed)]];
 }
 

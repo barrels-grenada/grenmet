@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -6,16 +7,18 @@ import {
   within,
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import type { StationSettings } from "./eregister-derived";
 import { ERegisterWorkbook } from "./eregister-workbook";
 
 const EXPECTED_TEXT = /NSC 28\/21 Q1013=/u;
 const PAST_WEATHER = /W1W2 over the past/u;
+const SIGN_BOX = /^Ind\. & Sign \([12]Sn\)/u;
 const TRACE_GUIDANCE = /990 means trace/u;
 const WARNING_TEXT = /Q1014 differs/u;
 
-function renderWorkbook(
+function workbook(
   issues: {
     code?: string;
     field: string;
@@ -36,7 +39,7 @@ function renderWorkbook(
     values?: Record<string, string>;
   } = {}
 ) {
-  render(
+  return (
     <ERegisterWorkbook
       expectedMetar={extra.expectedMetar}
       issues={issues.map((issue) => ({ code: "test", ...issue }))}
@@ -72,6 +75,26 @@ function renderWorkbook(
       values={extra.values ?? { report_type: "AAXX" }}
     />
   );
+}
+
+function renderWorkbook(...args: Parameters<typeof workbook>) {
+  render(workbook(...args));
+}
+
+/** The form with its values, so that one keystroke follows the other. */
+function renderEntry(start: Record<string, string>) {
+  const held = { values: start };
+  function Entry() {
+    const [values, setValues] = useState(start);
+    held.values = values;
+    return workbook([], {
+      onValueChange: (key, value) =>
+        setValues((current) => ({ ...current, [key]: value })),
+      values,
+    });
+  }
+  render(<Entry />);
+  return held;
 }
 
 it("separates blocking errors from advisory warnings by field label", () => {
@@ -452,9 +475,7 @@ it("does not infer a past weather period from an incomplete hour", () => {
 
 it("retains a negative temperature sign on an existing observation", () => {
   renderWorkbook([], { values: { air_temp: "1050" } });
-  expect(
-    screen.getAllByLabelText("Ind. & Sign (1Sn), calculated")[0]
-  ).toHaveValue("11");
+  expect(screen.getAllByLabelText("Ind. & Sign (1Sn)")[0]).toHaveValue("1");
   expect(input("Air Temperature (TTT)")).toHaveValue("050");
 });
 
@@ -545,22 +566,123 @@ it("names the table of the indicator that conflicts", () => {
   ).toBeInTheDocument();
 });
 
-it.each([
-  ["", "00284"],
-  ["0271", "00284"],
+/** One step in the box: characters typed one by one, or what the key does. */
+function step(box: HTMLInputElement, action: string) {
+  const put = (value: string) => fireEvent.change(box, { target: { value } });
+  if (action === "backspace") put(box.value.slice(0, -1));
+  else if (action === "clear") put("");
+  else if (action.startsWith("paste ")) {
+    const text = action.slice("paste ".length);
+    box.setSelectionRange(0, box.value.length);
+    const clipboardData = { getData: () => text };
+    if (fireEvent.paste(box, { clipboardData })) put(text);
+  } else if (action.startsWith("over ")) {
+    // The whole reading is selected and typed over.
+    const digits = action.slice("over ".length);
+    put(digits.charAt(0));
+    for (const digit of digits.slice(1)) put(box.value + digit);
+  } else {
+    for (const digit of action) {
+      if (box.value.length < box.maxLength) put(box.value + digit);
+    }
+  }
+}
+
+const NEW_HOUR = "";
+const PLUS_DRAFT = "0284";
+const PLAIN_DRAFT = "284";
+const MINUS_DRAFT = "1050";
+
+it.each<[string, string[], string, string]>([
+  // A new hour: no sign is ever stored that nobody entered.
+  [NEW_HOUR, ["284"], "284", "284"],
+  [NEW_HOUR, ["0284"], "0284", "028 4"],
+  [NEW_HOUR, ["0284", "backspace"], "028", "028"],
+  [NEW_HOUR, ["2845", "backspace"], "284", "284"],
+  [NEW_HOUR, ["284", "backspace"], "28", "28"],
+  [NEW_HOUR, ["2845", "clear"], "", ""],
+  [NEW_HOUR, ["2845", "clear", "271"], "271", "271"],
+  [NEW_HOUR, ["paste 284"], "284", "284"],
+  [NEW_HOUR, ["paste 0284"], "0284", "028 4"],
+  [NEW_HOUR, ["paste 0284", "backspace"], "028", "028"],
+  [NEW_HOUR, ["paste 02841"], "", ""],
+  // A draft above zero, with its sign and without it.
+  [PLUS_DRAFT, ["5"], "2845", "02845"],
+  [PLUS_DRAFT, ["5", "backspace"], "284", "0284"],
+  [PLUS_DRAFT, ["backspace"], "28", "0 28"],
+  [PLUS_DRAFT, ["backspace", "5"], "285", "0285"],
+  [PLUS_DRAFT, ["clear"], "", ""],
+  [PLUS_DRAFT, ["clear", "271"], "271", "271"],
+  [PLUS_DRAFT, ["over 271"], "271", "0271"],
+  [PLUS_DRAFT, ["paste 271"], "271", "0271"],
+  [PLUS_DRAFT, ["paste 02711"], "284", "0284"],
+  [PLAIN_DRAFT, ["5"], "2845", "284 5"],
+  [PLAIN_DRAFT, ["5", "backspace"], "284", "284"],
+  [PLAIN_DRAFT, ["clear", "0"], "0", "0"],
+  // A draft below zero: the minus stays until somebody changes it.
+  [MINUS_DRAFT, ["1"], "0501", "10501"],
+  [MINUS_DRAFT, ["1", "backspace"], "050", "1050"],
+  [MINUS_DRAFT, ["backspace"], "05", "1 05"],
+  [MINUS_DRAFT, ["clear"], "", "1 "],
+  [MINUS_DRAFT, ["clear", "051"], "051", "1051"],
+  [MINUS_DRAFT, ["over 051"], "051", "1051"],
+  [MINUS_DRAFT, ["paste 051"], "051", "1051"],
+  [MINUS_DRAFT, ["paste 10511"], "050", "1050"],
 ])(
-  "keeps a digit too many in a temperature, so that it is refused (%s)",
-  (held, stored) => {
-    const onValueChange = vi.fn();
-    renderWorkbook([], { onValueChange, values: { air_temp: held } });
-    fireEvent.change(input("Air Temperature (TTT)"), {
-      target: { value: "0284" },
-    });
-    expect(onValueChange).toHaveBeenLastCalledWith("air_temp", stored);
+  "keeps sign and digits together: %j then %j shows %j and stores %j",
+  (start, actions, shown, stored) => {
+    for (const [key, label] of [
+      ["air_temp", "Air Temperature (TTT)"],
+      ["s3_max_temp", "Maximum Temperature (TxTxTx)"],
+      ["s3_min_temp", "Minimum Temperature (TnTnTn)"],
+    ] as const) {
+      const held = renderEntry({ [key]: start });
+      const box = input(label) as HTMLInputElement;
+      for (const action of actions) step(box, action);
+      expect(box.value, key).toBe(shown);
+      expect(held.values[key], key).toBe(stored);
+      cleanup();
+    }
   }
 );
 
-it("shows every digit of a temperature with one too many", () => {
-  renderWorkbook([], { values: { air_temp: "00284" } });
-  expect(input("Air Temperature (TTT)")).toHaveValue("0284");
+it.each<[string, string[], string, string]>([
+  ["", ["0123"], "0123", "012 3"],
+  ["", ["0123", "backspace"], "012", "012"],
+  ["8012", ["3", "backspace"], "012", "8012"],
+  ["8012", ["clear", "015"], "015", "8015"],
+])(
+  "never invents the sign of group 5: %j then %j shows %j and stores %j",
+  (start, actions, shown, stored) => {
+    const held = renderEntry({ s3_baro_change_24h: start });
+    const box = input(
+      "24-hour Barometric Change (P24P24P24)"
+    ) as HTMLInputElement;
+    for (const action of actions) step(box, action);
+    expect(box.value).toBe(shown);
+    expect(held.values.s3_baro_change_24h).toBe(stored);
+  }
+);
+
+it("lets somebody take a minus away, and bring it back", () => {
+  const held = renderEntry({ air_temp: MINUS_DRAFT });
+  const sign = screen.getAllByLabelText(
+    "Ind. & Sign (1Sn)"
+  )[0] as HTMLInputElement;
+  expect(sign).toHaveValue("1");
+  expect(sign).not.toHaveAttribute("readonly");
+  fireEvent.change(sign, { target: { value: "" } });
+  expect(held.values.air_temp).toBe("050");
+  fireEvent.change(sign, { target: { value: "1" } });
+  expect(held.values.air_temp).toBe(MINUS_DRAFT);
+  step(input("Air Temperature (TTT)") as HTMLInputElement, "clear");
+  fireEvent.change(sign, { target: { value: "" } });
+  expect(held.values.air_temp).toBe("");
+});
+
+it("keeps the printed sign of a new hour and of the dew point fixed", () => {
+  renderEntry({ air_temp: "284", dew_point: MINUS_DRAFT });
+  for (const box of screen.getAllByLabelText(SIGN_BOX)) {
+    expect(box).toHaveAttribute("readonly");
+  }
 });

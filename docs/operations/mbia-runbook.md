@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-27
 
 For `apps/web/mbia`, the public Grenada Airports Authority website for Maurice Bishop
-International Airport and Lauriston Airport. GAA is the client; GAA owns its content.
+International Airport and Herbert A. Blaize Airport. GAA is the client; GAA owns its content.
 Code context: `apps/web/mbia/AGENTS.md`.
 
 ## What it is

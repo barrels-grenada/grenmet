@@ -69,13 +69,13 @@ PAGE_MAP: dict[str, tuple[str, str, str | None]] = {
     "filming-photography": ("corporate", "filming-photography", None),
     "drone-policy": ("corporate", "drone-policy", None),
     "mbia-history": ("corporate", "mbia-history", "MBIA History"),
-    "lauriston-airport-history": ("corporate", "lauriston-airport-history", None),
+    "lauriston-airport-history": ("corporate", "herbert-a-blaize-airport-history", None),
     "pearls-airport-history": ("corporate", "pearls-airport-history", None),
     # development
     "future-plans": ("development", "future-plans", None),
     "ongoing-upcoming-projects": ("development", "ongoing-upcoming-projects", None),
     "recently-completed-projects": ("development", "recently-completed-projects", None),
-    "lauriston-airport-development": ("development", "lauriston-airport-development", None),
+    "lauriston-airport-development": ("development", "herbert-a-blaize-airport-development", None),
     # news
     "gaa-unveils-30-year-plan-to-transform-maurice-bishop-international-airport": (
         "news",
@@ -93,8 +93,8 @@ ROUTE_MAP.update(
     {
         "mbia": "/airports/mbia",
         "about-mbia": "/airports/mbia",
-        "lauriston-airport": "/airports/lauriston",
-        "lauriston-general-information": "/airports/lauriston",
+        "lauriston-airport": "/airports/herbert-a-blaize",
+        "lauriston-general-information": "/airports/herbert-a-blaize",
         "gaa-contact-us": "/contact",
         "contacts": "/contact",
         "mbia-arrivals": "/flights?board=arrivals",

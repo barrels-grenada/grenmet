@@ -1,6 +1,7 @@
 // Serves the static export (out/) for the DigitalOcean container until the Pages
 // project takes over (docs/deployment.md). Node built-ins only: the runner image
-// has no node_modules. Applies the response headers from out/_headers.
+// has no node_modules. Applies the response headers from out/_headers and the
+// redirects from out/_redirects.
 
 import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -14,6 +15,7 @@ assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
 
 const LEADING_SLASHES = /^\/+/u;
 const TRAILING_SLASHES = /\/+$/u;
+const WHITESPACE = /\s+/u;
 
 const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -70,6 +72,27 @@ export function resolveStaticFile(root, urlPath) {
   return null;
 }
 
+/** `/old /new 301` lines of `_redirects`, by old path. */
+export function redirectEntries(text) {
+  return new Map(
+    text
+      .split("\n")
+      .filter((line) => line.startsWith("/"))
+      .map((line) => {
+        const [from, to] = line.trim().split(WHITESPACE);
+        return [from, to];
+      })
+  );
+}
+
+/** Where an old address forwards to, with its query, or null. Like Pages does. */
+export function redirectFor(redirects, url) {
+  const [pathname = "/", query] = (url ?? "/").split("?", 2);
+  const to = redirects.get(pathname.replace(TRAILING_SLASHES, ""));
+  if (!to) return null;
+  return query ? `${to}?${query}` : to;
+}
+
 /** `Key: value` lines of `_headers` (the indented lines under `/*`). */
 export function headerEntries(text) {
   return text
@@ -124,14 +147,15 @@ const root = path.resolve(here, "..", "out");
 if (import.meta.main) {
   const port = listenPort(process.argv, process.env);
   const hostname = process.env.HOSTNAME ?? "0.0.0.0";
-  const headersText = (() => {
+  const textOf = (name) => {
     try {
-      return readFileSync(path.join(root, "_headers"), "utf8");
+      return readFileSync(path.join(root, name), "utf8");
     } catch {
       return "";
     }
-  })();
-  const extra = containerHeaderEntries(headerEntries(headersText));
+  };
+  const extra = containerHeaderEntries(headerEntries(textOf("_headers")));
+  const redirects = redirectEntries(textOf("_redirects"));
 
   // The container's own environment, read once at start-up (one image serves
   // staging and production). Overrides any runtime-env.js in out/.
@@ -148,6 +172,15 @@ if (import.meta.main) {
         "X-Content-Type-Options": "nosniff",
       });
       response.end(runtimeEnv);
+      return;
+    }
+    const moved = redirectFor(redirects, request.url);
+    if (moved) {
+      for (const [key, value] of extra) {
+        response.setHeader(key, value);
+      }
+      response.writeHead(301, { Location: moved });
+      response.end();
       return;
     }
     const file = resolveStaticFile(root, request.url ?? "/");

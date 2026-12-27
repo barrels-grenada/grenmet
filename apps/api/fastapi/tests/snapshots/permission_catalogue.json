@@ -2862,7 +2862,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Save an access level"
+      "description": "Save access levels and publish the conditions"
     },
     "passes.team.manage": {
       "binding": "organisation",
@@ -5227,47 +5227,47 @@
       ]
     },
     "stores-budget-accounts": {
-      "description": "Not in use yet. Accounts office: takes over approved budget requests",
+      "description": "Accounts office: takes over approved budget requests",
       "keys": [
         "stores.budget_request.read",
         "stores.budget_request.receive"
       ]
     },
     "stores-budget-deputy": {
-      "description": "Not in use yet. Deputy who signs the last budget step when its holder asks",
+      "description": "Deputy who signs the last budget step when its holder asks",
       "keys": [
         "stores.budget_request.read_as_deputy"
       ]
     },
     "stores-budget-deputy-admin": {
-      "description": "Not in use yet. Names the budget deputy of the organisation",
+      "description": "Names the budget deputy of the organisation",
       "keys": [
         "stores.budget_deputy.manage"
       ]
     },
     "stores-budget-director": {
-      "description": "Not in use yet. Signs the director step of budget requests",
+      "description": "Signs the director step of budget requests",
       "keys": [
         "stores.budget_request.approve_director",
         "stores.budget_request.read"
       ]
     },
     "stores-budget-general-manager": {
-      "description": "Not in use yet. Signs the general manager step of budget requests",
+      "description": "Signs the general manager step of budget requests",
       "keys": [
         "stores.budget_request.approve_general",
         "stores.budget_request.read"
       ]
     },
     "stores-budget-manager": {
-      "description": "Not in use yet. Signs the department manager step of budget requests",
+      "description": "Signs the department manager step of budget requests",
       "keys": [
         "stores.budget_request.approve_manager",
         "stores.budget_request.read"
       ]
     },
     "stores-budget-requester": {
-      "description": "Not in use yet. Asks for budget items for own department",
+      "description": "Asks for budget items for own department",
       "keys": [
         "stores.budget_request.read",
         "stores.budget_request.submit",

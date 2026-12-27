@@ -6,6 +6,7 @@
 import type { Drive } from "./Drive.js";
 import type { DriveReason } from "./DriveReason.js";
 import type { Kind } from "./Kind.js";
+import type { ReleaseStop } from "./ReleaseStop.js";
 import type { Result } from "./Result.js";
 import type { VehicleStatus } from "./VehicleStatus.js";
 
@@ -24,6 +25,10 @@ export type VehiclePublic = {
   blocked_reason: string | null;
   block_id: string | null;
   blocked_at: string | null;
+  /**
+   * @description The last release of the vehicle. A check sends it back.
+   */
+  release_id: string | null;
   service_due_on: string | null;
   licence_until: string | null;
   insurance_until: string | null;
@@ -31,6 +36,14 @@ export type VehiclePublic = {
   drive: Drive;
   reasons: DriveReason[];
   checked_by: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  checked_by_name?: string | null;
   checked_at: string | null;
   result: Result | null;
+  /**
+   * @description What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release.
+   */
+  release_stop?: ReleaseStop | null;
 };

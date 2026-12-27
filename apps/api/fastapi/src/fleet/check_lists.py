@@ -66,6 +66,15 @@ LISTS = {
 }
 
 
+#: Every point that was ever on a list. One key means the same on each kind.
+LABELS = {
+    item.key: item.label
+    for versions in LISTS.values()
+    for version in versions
+    for item in version.points
+}
+
+
 def evaluate(kind: str, body: s.CheckSend) -> tuple[s.Result, list[s.Point]]:
     checklist = next(
         (v for v in LISTS[kind][-2:] if v.version == body.list_version), None

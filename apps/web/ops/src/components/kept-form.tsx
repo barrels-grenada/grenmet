@@ -166,6 +166,7 @@ export function KeptForm({
   action,
   children,
   className,
+  ends = false,
   keep,
   once,
   last = false,
@@ -174,6 +175,8 @@ export function KeptForm({
   action: string;
   children: React.ReactNode;
   className?: string;
+  /** Saving it leaves the other forms of the page without a purpose. */
+  ends?: boolean;
   /** An input that a part save does not store, so a reload must bring it back. */
   keep?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
@@ -212,6 +215,7 @@ export function KeptForm({
   }
 
   function wentIn(form: HTMLFormElement, to: string | undefined) {
+    if (ends) unsaved.clear();
     unsaved.delete(form);
     if (unsaved.size === 0) {
       goTo(nextPage(to, window.location.href));

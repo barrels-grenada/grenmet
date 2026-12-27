@@ -6,9 +6,9 @@
 import * as z from "zod";
 
 /**
- * KeyStep
+ * Custody
  */
-export const keyStepSchema = z.strictObject({
+export const custodySchema = z.strictObject({
   /**
    * Client Key
    */
@@ -23,4 +23,9 @@ export const keyStepSchema = z.strictObject({
   note: z
     .union([z.string().max(2000).regex(/\S/), z.null().nullable()])
     .optional(),
+  /**
+   * Custody Id
+   * As the key showed it. After any later move of the key the answer is 409.
+   */
+  custody_id: z.uuid(),
 });

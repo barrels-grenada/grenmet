@@ -8,4 +8,8 @@ export type BudgetDeputySet = {
    * Format: `uuid`
    */
   user_id: string;
+  /**
+   * @description The deputy that was shown, null when nobody was named. 409 when it is somebody else now.
+   */
+  replaces: string | null;
 };

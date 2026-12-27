@@ -219,9 +219,11 @@
       "/api/v1/feature-flags/me/evaluate",
       "/api/v1/feature-flags/org/evaluate",
       "/api/v1/feature-flags/public/evaluate",
+      "/api/v1/fleet/org/colleagues",
       "/api/v1/fleet/org/defects",
       "/api/v1/fleet/org/keys",
       "/api/v1/fleet/org/keys/mine",
+      "/api/v1/fleet/org/me",
       "/api/v1/fleet/org/vehicles",
       "/api/v1/fleet/org/vehicles/today",
       "/api/v1/flights/board",
@@ -355,6 +357,7 @@
       "/api/v1/rewards/programs",
       "/api/v1/stores/access",
       "/api/v1/stores/budget-deputy",
+      "/api/v1/stores/budget-deputy/people",
       "/api/v1/stores/budget-requests",
       "/api/v1/stores/items",
       "/api/v1/stores/locations",
@@ -522,8 +525,20 @@
         "reason": "says whether the caller may register a passkey; answers 404 while the passkeys flag is off, so the sweep cannot judge it"
       },
       {
+        "path": "/api/v1/passes/org/colleagues",
+        "reason": "names of members, only for the security desk"
+      },
+      {
+        "path": "/api/v1/passes/org/conditions",
+        "reason": "requires an explicit pass role in an entitled organisation"
+      },
+      {
         "path": "/api/v1/passes/org/levels",
         "reason": "requires an explicit pass role in an entitled organisation"
+      },
+      {
+        "path": "/api/v1/passes/org/me",
+        "reason": "the pass keys and account details of the signed-in member"
       },
       {
         "path": "/api/v1/passes/org/personal-data",

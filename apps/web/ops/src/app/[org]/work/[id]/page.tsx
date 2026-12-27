@@ -316,7 +316,6 @@ export default async function WorkOrderPage({
   return (
     <ReportFrame
       load={(token) => loadOrder(token, org, id)}
-      one
       org={org}
       part="Work orders"
       path={`/${org}/work/${id}`}

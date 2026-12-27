@@ -70,6 +70,7 @@ describe("KeptForm", () => {
     answer(502, { kind: "unsure", message: UNSURE });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(UNSURE);
+    // The focus follows the text a moment later.
     await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
     expect(screen.getByRole("link", { name: NEW_TAB })).toBeInTheDocument();
     expect(field).toHaveValue("A long day");
@@ -273,6 +274,33 @@ describe("KeptForm", () => {
       screen.getByRole("button", { name: "Read the page again" })
     ).toBeVisible();
     expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it("goes on when saving it ends the other forms", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(Response.json({ kind: "ok", to: "/gaa/budget" }))
+      )
+    );
+    render(
+      <>
+        <KeptForm action="/approve" ends>
+          <button type="submit">Approve</button>
+        </KeptForm>
+        <KeptForm action="/refuse" ends>
+          <input aria-label="Reason" name="note" />
+        </KeptForm>
+      </>
+    );
+    fireEvent.input(screen.getByLabelText("Reason"), {
+      target: { value: "Too dear" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(goTo).toHaveBeenCalledWith("http://localhost:3000/gaa/budget")
+    );
+    expect(leaving()).toBe(false);
   });
 
   it("sends once when pressed twice, and can be tried again", async () => {

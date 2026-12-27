@@ -21,7 +21,6 @@ type Outcome<T> =
 export async function ReportFrame<T>({
   children,
   load,
-  one = false,
   org,
   part = "the ops log",
   path,
@@ -31,8 +30,6 @@ export async function ReportFrame<T>({
 }: {
   children: (data: T, organisationName: string) => React.ReactNode;
   load: (accessToken: string) => Promise<Outcome<T>>;
-  /** Whether `what` is one thing: "The inspection is", not "are". */
-  one?: boolean;
   org: string;
   /** What the organisation needs for this page. */
   part?: string;
@@ -70,7 +67,7 @@ export async function ReportFrame<T>({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? `${what} ${one ? "is" : "are"} not part of your role, or ${part} is not switched on for this organisation. Ask an administrator.`
+            ? `Your role does not include ${what.charAt(0).toLowerCase()}${what.slice(1)}, or ${part} is not switched on for this organisation. Ask an administrator.`
             : `${what} could not be loaded. Try again in a moment.`}
         </p>
       )}

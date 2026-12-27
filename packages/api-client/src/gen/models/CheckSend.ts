@@ -15,6 +15,10 @@ export type CheckSend = {
    */
   client_time: string;
   /**
+   * @description The release_id the vehicle showed when the check was made. A check made before a later release stays in the history and does not count.
+   */
+  release_id: string | null;
+  /**
    * @minimum 1
    * @maximum 2147483647
    */

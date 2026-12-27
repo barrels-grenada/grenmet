@@ -136,7 +136,7 @@ async def test_the_deputy_of_one_organisation_is_not_shown_to_or_set_by_another(
     deputy = await general_manager(db_async)
     outsider = await _outsider(db_async)
     url = f"{API}/budget-deputy"
-    named = {"user_id": str(deputy.id)}
+    named = {"user_id": str(deputy.id), "replaces": None}
 
     # Someone employed elsewhere cannot be named.
     refused = await async_client.put(url, headers=auth(outsider), json=named)

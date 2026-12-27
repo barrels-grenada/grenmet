@@ -47,6 +47,14 @@ class TenancyInput(BaseModel):
         return refuse_nul(value) if isinstance(value, str) else value
 
 
+class TenancyMe(BaseModel):
+    """What the signed-in person may do here, and the name their account shows."""
+
+    user_id: uuid.UUID
+    can: list[str]
+    name: str | None
+
+
 class TenancyUnitInput(TenancyInput):
     code: str = Field(min_length=1, max_length=40, pattern=r"^[a-zA-Z0-9._/-]+$")
     name: str = Field(min_length=1, max_length=160)
@@ -57,6 +65,12 @@ class TenancyUnitInput(TenancyInput):
         default=None, gt=0, le=9999999999.99, multiple_of=0.01
     )
     in_use: bool = True
+
+
+class TenancyUnitUpdate(TenancyUnitInput):
+    seen: TenancyUnitInput = Field(
+        description="The unit as the page showed it. 409 when a field you change was changed since."
+    )
 
 
 class TenancyUnitPublic(TenancyUnitInput):
@@ -84,6 +98,12 @@ class TenancyTenantInput(TenancyInput):
     company_name: str = Field(min_length=1, max_length=200)
     activity: str = Field(min_length=1, max_length=240)
     active: bool = True
+
+
+class TenancyTenantUpdate(TenancyTenantInput):
+    seen: TenancyTenantInput = Field(
+        description="The company as the page showed it. 409 when a field you change was changed since."
+    )
 
 
 class TenancyTenantPublic(TenancyTenantInput):
@@ -122,6 +142,9 @@ class TenancyListing(TenancyPublic):
     unit_code: str
     unit_name: str
     company_name: str
+    insured: bool = Field(
+        description="An insurance document that is not withdrawn covers today"
+    )
 
 
 class TenancyEnd(TenancyInput):
@@ -183,6 +206,7 @@ class TenancyObservation(TenancyTemplateLine):
 
 
 class TenancyHandoverUpdate(TenancyInput):
+    revision: int = Field(ge=0, description="The revision of the check you read.")
     lines: list[TenancyObservation] = Field(min_length=1, max_length=200)
 
 

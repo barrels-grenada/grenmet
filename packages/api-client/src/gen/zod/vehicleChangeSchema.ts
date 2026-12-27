@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { vehicleSeenSchema } from "./vehicleSeenSchema.js";
 
 /**
  * VehicleChange
@@ -37,4 +38,9 @@ export const vehicleChangeSchema = z.strictObject({
    * Asset Code
    */
   asset_code: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * VehicleSeen
+   * What the page showed of the fields you change. 409 when one of them changed since.
+   */
+  seen: vehicleSeenSchema,
 });

@@ -52,7 +52,6 @@ export function PointPage({
   return (
     <ReportFrame
       load={(token) => loadChecklist(token, org, id)}
-      one
       org={org}
       part="Inspections"
       path={`/${org}/inspections/checklists/${id}/points${key ? `/${key}` : ""}`}

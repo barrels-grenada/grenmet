@@ -49,10 +49,20 @@ const shared = {
   programme: "safety",
 };
 /** A step has to exist, or the address answers "not found". */
+const STEPS = [
+  ["/checklists/", "move"],
+  ["/vehicles/", "release"],
+  ["/keys/", "take-back"],
+  ["/passes/", "revoke"],
+  ["/tenancies/register/", "list"],
+  ["/tenancies/", "start"],
+  ["/budget/register/", "ask"],
+  ["/budget/", "send"],
+] as const;
 const paramsOf = (path: string) =>
   Promise.resolve({
     ...shared,
-    step: path.includes("/checklists/") ? "move" : "pause",
+    step: STEPS.find(([part]) => path.includes(part))?.[1] ?? "pause",
   });
 const api = vi.fn();
 const refusals: {

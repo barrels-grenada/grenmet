@@ -10,6 +10,14 @@ import { budgetRequestPublicSchema } from "./budgetRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
+export const storesCreateBudgetRequestHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * BudgetRequestPublic
  */
 export const storesCreateBudgetRequestStatus201Schema =
@@ -69,3 +77,7 @@ export const storesCreateBudgetRequestErrorSchema = z.union([
  * Saves a draft; sending it for decision is a separate step (``submit``).
  */
 export const storesCreateBudgetRequestBodySchema = budgetRequestCreateSchema;
+
+export const storesCreateBudgetRequestHeadersSchema = z.object({
+  "Idempotency-Key": storesCreateBudgetRequestHeaderIdempotencyKeySchema,
+});

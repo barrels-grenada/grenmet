@@ -3152,6 +3152,12 @@ export {
   fleetGetKeyQueryOptions,
   useFleetGetKey,
 } from "./useFleetGetKey.js";
+export type { FleetGetMeQueryKey } from "./useFleetGetMe.js";
+export {
+  fleetGetMeQueryKey,
+  fleetGetMeQueryOptions,
+  useFleetGetMe,
+} from "./useFleetGetMe.js";
 export type { FleetGetVehicleQueryKey } from "./useFleetGetVehicle.js";
 export {
   fleetGetVehicleQueryKey,
@@ -3175,6 +3181,12 @@ export {
   fleetListChecksQueryOptions,
   useFleetListChecks,
 } from "./useFleetListChecks.js";
+export type { FleetListColleaguesQueryKey } from "./useFleetListColleagues.js";
+export {
+  fleetListColleaguesQueryKey,
+  fleetListColleaguesQueryOptions,
+  useFleetListColleagues,
+} from "./useFleetListColleagues.js";
 export type { FleetListDefectsQueryKey } from "./useFleetListDefects.js";
 export {
   fleetListDefectsQueryKey,
@@ -5669,6 +5681,12 @@ export {
   passesExportOwnQueryOptions,
   usePassesExportOwn,
 } from "./usePassesExportOwn.js";
+export type { PassesGetMeQueryKey } from "./usePassesGetMe.js";
+export {
+  passesGetMeQueryKey,
+  passesGetMeQueryOptions,
+  usePassesGetMe,
+} from "./usePassesGetMe.js";
 export {
   passesIssueMutationKey,
   passesIssueMutationOptions,
@@ -5679,6 +5697,12 @@ export {
   passesIssueVisitorMutationOptions,
   usePassesIssueVisitor,
 } from "./usePassesIssueVisitor.js";
+export type { PassesListColleaguesQueryKey } from "./usePassesListColleagues.js";
+export {
+  passesListColleaguesQueryKey,
+  passesListColleaguesQueryOptions,
+  usePassesListColleagues,
+} from "./usePassesListColleagues.js";
 export type { PassesListLevelsQueryKey } from "./usePassesListLevels.js";
 export {
   passesListLevelsQueryKey,
@@ -5691,12 +5715,23 @@ export {
   passesListVisitorsQueryOptions,
   usePassesListVisitors,
 } from "./usePassesListVisitors.js";
+export {
+  passesPublishConditionsMutationKey,
+  passesPublishConditionsMutationOptions,
+  usePassesPublishConditions,
+} from "./usePassesPublishConditions.js";
 export type { PassesReadApplicationQueryKey } from "./usePassesReadApplication.js";
 export {
   passesReadApplicationQueryKey,
   passesReadApplicationQueryOptions,
   usePassesReadApplication,
 } from "./usePassesReadApplication.js";
+export type { PassesReadConditionsQueryKey } from "./usePassesReadConditions.js";
+export {
+  passesReadConditionsQueryKey,
+  passesReadConditionsQueryOptions,
+  usePassesReadConditions,
+} from "./usePassesReadConditions.js";
 export {
   passesRefuseMutationKey,
   passesRefuseMutationOptions,
@@ -6422,6 +6457,12 @@ export {
   storesListLocationsQueryOptions,
   useStoresListLocations,
 } from "./useStoresListLocations.js";
+export type { StoresListPossibleBudgetDeputiesQueryKey } from "./useStoresListPossibleBudgetDeputies.js";
+export {
+  storesListPossibleBudgetDeputiesQueryKey,
+  storesListPossibleBudgetDeputiesQueryOptions,
+  useStoresListPossibleBudgetDeputies,
+} from "./useStoresListPossibleBudgetDeputies.js";
 export type { StoresListRequisitionsQueryKey } from "./useStoresListRequisitions.js";
 export {
   storesListRequisitionsQueryKey,
@@ -6634,6 +6675,12 @@ export {
   tenanciesGetLeaseQueryOptions,
   useTenanciesGetLease,
 } from "./useTenanciesGetLease.js";
+export type { TenanciesGetMeQueryKey } from "./useTenanciesGetMe.js";
+export {
+  tenanciesGetMeQueryKey,
+  tenanciesGetMeQueryOptions,
+  useTenanciesGetMe,
+} from "./useTenanciesGetMe.js";
 export {
   tenanciesGiveNoticeLeaseMutationKey,
   tenanciesGiveNoticeLeaseMutationOptions,

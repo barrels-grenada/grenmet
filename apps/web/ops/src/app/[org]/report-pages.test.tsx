@@ -528,7 +528,7 @@ describe("the projects", () => {
     loads.loadProjects.mockResolvedValue({ kind: "no-access" });
     await show(ProjectsPage({ params }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "The projects are not part of your role"
+      "Your role does not include the projects"
     );
   });
 });

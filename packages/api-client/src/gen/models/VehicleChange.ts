@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { VehicleSeen } from "./VehicleSeen.js";
+
 export type VehicleChange = {
   service_due_on?: string | null;
   licence_until?: string | null;
@@ -19,4 +21,8 @@ export type VehicleChange = {
   home_place?: string;
   registration?: string | null;
   asset_code?: string | null;
+  /**
+   * @description What the page showed of the fields you change. 409 when one of them changed since.
+   */
+  seen: VehicleSeen;
 };

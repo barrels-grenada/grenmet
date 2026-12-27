@@ -131,6 +131,10 @@ async def record(
     actor_id: uuid.UUID,
 ) -> Handover:
     check = await _editable(session, org, check_id)
+    if check.revision != data.revision:
+        raise TenancyConflict(
+            "The conditions changed after you opened this check. Load it again and repeat your change"
+        )
     if [(r.area, r.item) for r in data.lines] != [
         (line["area"], line["item"]) for line in check.lines
     ]:

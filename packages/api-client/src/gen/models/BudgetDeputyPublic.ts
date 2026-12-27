@@ -8,4 +8,20 @@ export type BudgetDeputyPublic = {
   name: string | null;
   named_by_name: string | null;
   named_at: string | null;
+  /**
+   * @description The named deputy still works here and still holds the role that opens the requests; false when nobody is named
+   */
+  can_sign: boolean;
+  /**
+   * @description Requests that wait for this deputy now
+   */
+  waiting_count: number;
+  /**
+   * @description Requests that wait for a deputy named earlier, who can still sign
+   */
+  waiting_for_other_count: number;
+  /**
+   * @description Requests at the last step that wait for a deputy to be named: with none, or with one named earlier who can no longer sign
+   */
+  waiting_for_nobody_count: number;
 };

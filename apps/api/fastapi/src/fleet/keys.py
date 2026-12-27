@@ -4,8 +4,8 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.sql.selectable import ScalarSelect
 
+from src import seen
 from src.auth.models import User
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.organisations import grants
@@ -15,27 +15,17 @@ from src.pagination import PaginatedResponse, PaginationParams
 from src.utils.datetime import utc_now
 
 from . import models as m
-from . import notifications, service, tenant_keys, transitions
+from . import notifications, people, service, tenant_keys, transitions
 from . import schemas as s
 from .models import Key, KeyEvent
 from .transitions import Conflict
 
-
-def _custody() -> ScalarSelect[UUID]:
-    """The movement of the present loan that gave the key to whoever has it now."""
-    return (
-        select(KeyEvent.id)
-        .where(
-            KeyEvent.organisation_id == Key.organisation_id,
-            KeyEvent.key_id == Key.id,
-            KeyEvent.loan_id == Key.loan_id,
-            KeyEvent.action.in_(("signed_out", "handed_over")),
-        )
-        .order_by(KeyEvent.recorded_at.desc(), KeyEvent.id)
-        .limit(1)
-        .correlate(Key)
-        .scalar_subquery()
-    )
+#: Every step after which another person or place has the key.
+MOVES = ("signed_out", "handed_over", "taken_back", "reported_lost", "found")
+MOVED_ON = "This key changed hands meanwhile. Open the key again."
+OTHER_HOLDER = (
+    "This key passed to somebody else meanwhile. Open it again to see who has it."
+)
 
 
 async def search(
@@ -82,7 +72,7 @@ async def search(
         case((visible, Key.offer_id)).label("offer_id"),
         func.coalesce(incoming, False).label("offered_to_me"),
         case((Key.status == "out", Key.loan_id)).label("loan_id"),
-        case((Key.status == "out", _custody())).label("custody_id"),
+        case((Key.status != "in", Key.custody_id)).label("custody_id"),
         Key.out_since,
         Key.due_back_at,
         Key.signed_out_by,
@@ -111,8 +101,10 @@ async def search(
     rows = await session.execute(
         query.order_by(Key.number, Key.id).offset(paging.skip).limit(paging.size)
     )
+    data = [s.KeyPublic.model_validate(row) for row in rows.mappings()]
+    await people.fill_names(session, data)
     return PaginatedResponse(
-        data=[s.KeyPublic.model_validate(row) for row in rows.mappings()],
+        data=data,
         count=count or 0,
         page=paging.page,
         size=paging.size,
@@ -144,7 +136,7 @@ def event(key: Key, actor: UUID, action: str, note: str | None = None) -> KeyEve
 async def save(
     session: AsyncSession,
     org: OrgContext,
-    body: s.KeyChange,
+    body: s.KeyChange | s.KeyCreate,
     key_id: UUID | None = None,
 ) -> s.KeyPublic:
     if body.vehicle_id:
@@ -159,9 +151,17 @@ async def save(
             raise Conflict(
                 "This key is retired. Use another key, or register a new one."
             )
-        for name, value in body.model_dump(exclude_unset=True).items():
-            if getattr(key, name) != value:
-                setattr(key, name, value)
+        wanted = body.model_dump(exclude_unset=True, exclude={"seen"})
+        now = {name: getattr(key, name) for name in wanted}
+        shown = body.seen.model_dump()
+        if "opens" in wanted and "fleet.key_places.read" not in (
+            await grants.effective_keys(session, membership=org.membership)
+        ):
+            # The page showed that person nothing, and a refusal would tell them so much.
+            shown["opens"] = now["opens"]
+        service.refuse_overtaken(seen.overtaken(now, shown, wanted), "key")
+        for name, value in seen.changes(now, shown, wanted).items():
+            setattr(key, name, value)
         if session.is_modified(key, include_collections=False):
             session.add(event(key, org.user.id, "changed"))
             await session.flush()
@@ -246,12 +246,12 @@ async def _issue(
             raise AuthorizationError(
                 "Only the keys office can do this. You can offer a key you hold to a colleague."
             )
-        elif body.loan_id is None:
+        elif body.custody_id is None:
             raise AppValidationError(
-                "The page did not say which loan it means. Open the key again."
+                "The page did not say who has the key. Open the key again."
             )
-        if body.loan_id is not None and body.loan_id != key.loan_id:
-            raise Conflict("This loan has ended meanwhile. Open the key again.")
+        if body.custody_id is not None and body.custody_id != key.custody_id:
+            raise Conflict(MOVED_ON)
         if (body.holder_user_id, body.holder_name, body.holder_company) == (
             key.holder_user_id,
             key.holder_name,
@@ -324,17 +324,12 @@ async def move(
             )
     key = await _lock_key(session, org, key_id, action)
     actor = org.user.id
-    if (
-        isinstance(body, (s.Loss, s.TakeBack, s.OfferReply))
-        and body.loan_id != key.loan_id
-    ):
+    if isinstance(body, (s.TakeBack, s.OfferReply)) and body.loan_id != key.loan_id:
         raise Conflict("This loan has ended meanwhile. Open the key again.")
-    if isinstance(body, s.TakeBack) and body.custody_id != await session.scalar(
-        select(_custody()).select_from(Key).where(Key.id == key.id)
-    ):
-        raise Conflict(
-            "This key passed to somebody else meanwhile. Open it again to see who has it."
-        )
+    # What `search` shows: a key in storage has no holder to name.
+    custody = None if key.status == "in" else key.custody_id
+    if isinstance(body, (s.Loss, s.Custody)) and body.custody_id != custody:
+        raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
     if (
         isinstance(body, s.OfferReply)
         and key.offer_id is not None
@@ -374,6 +369,8 @@ async def move(
         entry.request_hash = receipt.request_hash
         entry.client_key = body.client_key
         entry.client_time = body.client_time
+    if action in MOVES:
+        key.custody_id = entry.id
     session.add(entry)
     await session.flush()
     notice = None

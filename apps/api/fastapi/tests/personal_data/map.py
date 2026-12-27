@@ -265,6 +265,7 @@ ORGANISATION = frozenset(
         "org.public_site",
         "org.upload",
         "organisation_position",
+        "passes.conditions",
         "payments.connected_account",
         "payments.dispute",
         "payments.ledger_entry",

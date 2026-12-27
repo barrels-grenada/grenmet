@@ -32,6 +32,11 @@ export const checkPublicSchema = z.object({
    */
   checked_by: z.uuid(),
   /**
+   * Checked By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  checked_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Received At
    */
   received_at: z.iso.datetime(),
@@ -43,6 +48,10 @@ export const checkPublicSchema = z.object({
    * Check Day
    */
   check_day: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Release Id
+   */
+  release_id: z.union([z.uuid(), z.null().nullable()]),
   /**
    * List Version
    */

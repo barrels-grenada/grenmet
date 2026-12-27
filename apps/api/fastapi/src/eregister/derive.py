@@ -13,9 +13,8 @@ Pure functions only: no I/O. The same formulas run on screen in
 * Vapour pressure is the psychrometer equation ``e = ew(Tw) - A * P * (T - Tw)``
   with ``A = 0.00066 * (1 + 0.00115 * Tw)`` (ventilated psychrometer), where
   ``ew`` is the Magnus formula over water (the same constants the screen already
-  used for vapour pressure). The two-input calculator uses a fixed 1013.25 hPa
-  reference, independent of the observed pressure. The GMS table remains
-  to
+  used for vapour pressure). P is the keyed station pressure, so a row without
+  it keeps whatever dew point was keyed. The GMS psychrometric table is still to
   be confirmed; over ice (wet bulb below 0 degrees) the water formula is used.
 * Pressures (owner confirmed for 78958, 2026-10-24) use fixed station amounts,
   not a reduction formula: station pressure = barometer as read + total
@@ -42,7 +41,7 @@ MAGNUS_C = 243.04
 PSYCHROMETER_A = 0.00066
 PSYCHROMETER_TW_FACTOR = 0.00115
 BAROMETER_REFERENCE_CODE = 5000
-PSYCHROMETER_REFERENCE_HPA = 1013.25
+PRESSURE_RANGE_HPA = (500.0, 1085.7)
 FOUR_DIGITS = 4
 THREE_DIGITS = 3
 MAX_PERCENT = 100
@@ -146,20 +145,28 @@ def temperature_group(celsius: float) -> str:
     return f"{sign}{tenths:03d}"
 
 
+def _station_pressure_hpa(group: str | None) -> float | None:
+    value = (group or "").strip()
+    if not (value.isascii() and value.isdecimal()) or len(value) != FOUR_DIGITS:
+        return None
+    number = int(value)
+    hpa = number / 10 + (0 if number >= BAROMETER_REFERENCE_CODE else 1000)
+    low, high = PRESSURE_RANGE_HPA
+    return hpa if low <= hpa <= high else None
+
+
 def humidity_from_workbook(
     values: Mapping[str, Any],
 ) -> tuple[float, float, int] | None:
-    """Calculate from just the two thermometer readings at reference pressure."""
-    return psychrometer_humidity(values, PSYCHROMETER_REFERENCE_HPA)
+    """(dew point C, vapour pressure hPa, relative humidity %) from dry and wet bulb.
 
-
-def psychrometer_humidity(
-    values: Mapping[str, Any], pressure: float
-) -> tuple[float, float, int] | None:
-    """Return dew point in C, vapour pressure in hPa and relative humidity in percent."""
+    None when a source is missing or unusable (no keyed station pressure, wet bulb
+    above the dry bulb, or a vapour pressure that is not positive).
+    """
     dry = _tenths(values.get("air_temp"))
     wet = _tenths(values.get("wet_bulb"))
-    if dry is None or wet is None or wet > dry:
+    pressure = _station_pressure_hpa(values.get("station_pressure"))
+    if dry is None or wet is None or pressure is None or wet > dry:
         return None
     vapour = vapour_pressure_from_wet_bulb(dry, wet, pressure)
     if vapour <= 0:
@@ -303,12 +310,16 @@ def pressure_mismatches(
 def derived_fields(
     values: Mapping[str, Any], settings: PressureSettings | None = None
 ) -> dict[str, str]:
-    """The coded fields the register calculates; only those whose sources are usable."""
+    """The coded fields the register calculates; only those whose sources are usable.
+
+    Pressures first: the humidity calculation uses the station pressure.
+    """
     derived = pressure_fields(values, settings)
-    km = parse_visibility_km(values.get("visibility_km"))
+    merged = {**values, **derived}
+    km = parse_visibility_km(merged.get("visibility_km"))
     if km is not None:
         derived["visibility"] = visibility_code_from_km(km)
-    humidity = humidity_from_workbook(values)
+    humidity = humidity_from_workbook(merged)
     if humidity is not None:
         dew, _vapour, percent = humidity
         derived["dew_point"] = temperature_group(dew)

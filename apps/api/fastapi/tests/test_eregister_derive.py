@@ -58,9 +58,11 @@ def test_a_bad_visibility_in_km_is_an_error() -> None:
     ] == [("visibility_km", "invalid_km", "error")]
 
 
-def test_humidity_is_calculated_from_dry_bulb_and_wet_bulb() -> None:
-    # Dry 28.0, wet 24.0.
-    result = derive.humidity_from_workbook({"air_temp": "280", "wet_bulb": "240"})
+def test_humidity_is_calculated_from_dry_bulb_wet_bulb_and_station_pressure() -> None:
+    # Dry 28.0, wet 24.0, station pressure 1015.3 hPa.
+    result = derive.humidity_from_workbook(
+        {"air_temp": "280", "wet_bulb": "240", "station_pressure": "0153"}
+    )
     assert result is not None
     dew, vapour, percent = result
     assert dew == pytest.approx(22.4, abs=0.1)
@@ -79,10 +81,7 @@ def test_dry_and_wet_bulb_equal_means_saturated_air() -> None:
 
 
 def test_humidity_needs_every_source() -> None:
-    base = {"air_temp": "280", "wet_bulb": "240"}
-    assert derive.humidity_from_workbook(base) == derive.humidity_from_workbook(
-        {**base, "station_pressure": "0000"}
-    )
+    base = {"air_temp": "280", "wet_bulb": "240", "station_pressure": "0153"}
     for missing in base:
         assert derive.humidity_from_workbook({**base, missing: ""}) is None
     # A wet bulb above the dry bulb cannot be a psychrometer reading.
@@ -113,7 +112,7 @@ def test_without_a_wet_bulb_the_keyed_dew_point_stays() -> None:
 
 
 def test_the_stored_body_gets_the_calculated_fields_flat_or_nested() -> None:
-    values = {"air_temp": "280", "wet_bulb": "240"}
+    values = {"air_temp": "280", "wet_bulb": "240", "station_pressure": "0153"}
     flat = derive.apply_to_body({**values, "visibility_km": "6"})
     assert (flat["dew_point"], flat["relative_humidity"], flat["visibility"]) == (
         "0224",
@@ -195,7 +194,7 @@ def test_without_station_amounts_nothing_is_assumed() -> None:
     assert (found.station_hpa, found.qfe_hpa, found.qnh_hpa) == (None, None, None)
 
 
-def test_pressure_and_humidity_are_independent() -> None:
+def test_humidity_uses_the_station_pressure_worked_out_from_the_barometer() -> None:
     values = {"air_temp": "280", "wet_bulb": "240", "barometer_reading": "1015.3"}
     derived = derive.derived_fields(values, STATION_78958)
     assert derived["station_pressure"] == "0153"

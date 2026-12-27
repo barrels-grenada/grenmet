@@ -521,21 +521,6 @@ it.each([
   }
 );
 
-it("fills humidity as soon as both thermometers are keyed, before pressure", async () => {
-  await openNewObservation();
-  await userEvent.type(screen.getByLabelText("Air Temperature (TTT)"), "280");
-  const wet = screen.getByLabelText("Wet Bulb (T'dT'd)");
-  await userEvent.type(wet, "240");
-  const dew = screen.getByLabelText("Dew Point ((T'dT'd) TdTdTd), calculated");
-  const rh = screen.getByLabelText("R.H. ((e) UUU), calculated");
-  expect(dew).toHaveValue("224");
-  expect(rh).toHaveValue("72");
-  expect(screen.getByText("27.0")).toBeVisible();
-  await userEvent.clear(wet);
-  expect(dew).toHaveValue("");
-  expect(rh).toHaveValue("");
-});
-
 it("shows fixed temperature prefixes without changing the entered digits", async () => {
   await openNewObservation();
   for (const [label, prefix] of [

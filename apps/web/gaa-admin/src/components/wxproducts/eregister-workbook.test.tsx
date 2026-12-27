@@ -423,7 +423,7 @@ it("links coding guidance beside errors and advisory notes", () => {
   ).toBeVisible();
   fireEvent.click(screen.getByText("Observation coding references"));
   expect(screen.getByText(TRACE_GUIDANCE)).toBeVisible();
-  expect(screen.getByText("ICAO PANS-MET · Table A2-2")).toBeVisible();
+  expect(screen.getByText("WMO I.1 · FM 15 and FM 16")).toBeVisible();
 });
 
 it.each([

@@ -17,8 +17,6 @@ invariants and says which section to read. Paths without a folder are files in
 
 ## SYNOP register rules
 
-For new observations, columns 13 and 15 take dry and wet bulb in tenths of °C. The two-input calculator uses a fixed reference of 1013.25 hPa for the psychrometer equation. This approximation does not populate station pressure. Entering the barometer later leaves humidity unchanged. The UI shows vapour pressure in hPa and the API derives dew point and whole-percent RH. Stored reports retain the values accepted at the time.
-
 - FM 12 §§12.2.5 and 12.4.8 and tables 1819, 3590 and 4019 inform three advisory checks. Review iR 0 with a single amount, tR without RRR and 909 timing with explicit zero. A trace is distinct from zero. The [Caribbean observing guide](https://www.wxdata.metoffice.gov.ag/Training/Guide%20to%20Surface%20Weather%20Observations.pdf#page=82) gives regional context for 909.
 - The local BUFR round trip compares wet-bulb temperature in kelvin and checks the Section 1 update sequence against the input CSV. The acceptance record uses the original sequence. A later correction on the WIS2 route has its own sequence and still requires downstream verification.
 

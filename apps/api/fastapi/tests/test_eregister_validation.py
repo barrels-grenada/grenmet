@@ -282,15 +282,10 @@ def test_wet_bulb_is_checked_against_air_and_dew_point() -> None:
     assert decoded.wet_bulb_k == 296.45
     issues, _ = check(wet_bulb="0300")
     assert issues["warning:wet_bulb"] == "wet_above_air"
-    # New entries derive the dew point even with both pressures blank.
-    issues, decoded = check(wet_bulb="0200", station_pressure="", msl_pressure="")
-    assert "dew_above_wet" not in issues.values()
-    assert decoded.dew_point_k is not None
-    assert decoded.dew_point_k < 293.15
-    # A stored report retains its actual values and is still cross-checked.
-    saved = SynopWorkbook.model_validate({**PAPER_ROW, "wet_bulb": "0200"})
-    checks, _ = rules.validate_synop(saved, recompute=False)
-    assert any(i.code == "dew_above_wet" and i.severity == "warning" for i in checks)
+    # With a station pressure the dew point is calculated from the wet bulb; the
+    # keyed dew point is only checked when it cannot be (no station pressure).
+    issues, _ = check(wet_bulb="0200", station_pressure="", msl_pressure="")
+    assert issues["warning:dew_point"] == "dew_above_wet"
     issues, _ = check(wet_bulb="2x3")
     assert issues["error:wet_bulb"] == "invalid_format"
 

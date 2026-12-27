@@ -164,4 +164,4 @@ The missing-hours, WMO deliveries, quality metrics and value-check limits pages 
 
 ### eRegister coding guidance
 
-The observation header shows the SYNOP class and the past-weather period for column 27 when the UTC hour is valid. The new observation form includes a collapsible guide to precipitation, past weather and cloud movement. Validation and QC link selected fields to WMO tables, regional guidance and PANS-MET. Table links provide context for the field. Local advisory checks remain advisory. Column 23 distinguishes unavailable precipitation (iR 4) from nil. Columns 36–38 use the cloud meanings of table 0700.
+The observation header shows the SYNOP class and the past-weather period for column 27 when the UTC hour is valid. The new observation form includes a collapsible guide to precipitation, past weather and cloud movement. Validation and QC link selected fields to WMO tables and regional guidance. Table links provide context for the field. Local advisory checks remain advisory. Column 23 distinguishes unavailable precipitation (iR 4) from nil. Columns 36–38 use the cloud meanings of table 0700.

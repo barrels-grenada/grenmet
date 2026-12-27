@@ -36,10 +36,7 @@ const LAYER_TABLES: Record<string, string> = {
 const SOURCES = {
   bufr: [`${MANUAL}i2/latest-version`, "WMO I.2 · BUFR"],
   iwxxm: ["https://wmo.int/iwxxm", "WMO · IWXXM"],
-  metar_text: [
-    "https://amc.namem.gov.mn/wp-content/uploads/ICAO1/PANS-MET%20%28Doc10157%29-2025.pdf?_t=1638837866#page=112",
-    "ICAO PANS-MET · Table A2-2",
-  ],
+  metar_text: [`${MANUAL}i1`, "WMO I.1 · FM 15 and FM 16"],
   regional: [`${MANUAL}ii`, "WMO II · Regional procedures"],
   synop: [`${MANUAL}i1`, "WMO I.1 · FM 12"],
 } as const;

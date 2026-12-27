@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
+from pydantic import BaseModel
 from scalar_fastapi import get_scalar_api_reference
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -714,7 +715,7 @@ def _custom_openapi() -> dict[str, Any]:
     # nested models so the client generator can resolve every reference.
     components = schema.setdefault("components", {}).setdefault("schemas", {})
     # The second one is the report form without sign-in (cases' public router).
-    streamed = [ClientErrorReport, PublicReportForm]
+    streamed: list[type[BaseModel]] = [ClientErrorReport, PublicReportForm]
     if installed("eregister"):
         streamed.append(import_module("src.eregister.schemas").StationReadingBatch)
     for model in streamed:

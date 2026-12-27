@@ -14,6 +14,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { BUDGET_PAGE } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
 import { FLEET_PAGE } from "@/lib/fleet/pages";
+import { SECURITY_PAGE } from "@/lib/guarding/pages";
 import { INSPECTION_PAGE } from "@/lib/inspections/pages";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { PASS_PAGE } from "@/lib/passes/pages";
@@ -111,6 +112,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     INSPECTION_PAGE,
     FLEET_PAGE,
     PASS_PAGE,
+    SECURITY_PAGE,
     TENANCY_PAGE,
     BUDGET_PAGE,
     WORK_PAGE,

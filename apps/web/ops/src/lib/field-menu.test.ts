@@ -13,6 +13,9 @@ vi.mock("@/lib/fleet/data", () => ({ rightsOf }));
 const passMe = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/passes/data", () => ({ passMe }));
 
+const guardingMe = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/guarding/data", () => ({ guardingMe }));
+
 const tenancyMe = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/tenancies/data", () => ({ tenancyMe }));
 
@@ -28,6 +31,7 @@ beforeEach(() => {
   orgRequest.mockRejectedValue(new Error("403"));
   rightsOf.mockRejectedValue(new Error("403"));
   passMe.mockRejectedValue(new Error("403"));
+  guardingMe.mockRejectedValue(new Error("403"));
   tenancyMe.mockRejectedValue(new Error("403"));
   budgetAccess.mockRejectedValue(new Error("403"));
 });
@@ -107,4 +111,11 @@ it("does not hold up the page when the answer is slow", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("offers Security to who may see the board, not to an owner without a role", async () => {
+  guardingMe.mockResolvedValue({ can: ["guarding.board.read"] });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, security: true });
+  guardingMe.mockResolvedValue({ can: ["guarding.team.manage"] });
+  expect(await fieldMenu("mbia")).toEqual(NO_FIELD_WORK);
 });

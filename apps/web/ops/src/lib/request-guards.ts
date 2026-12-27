@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { budgetFormPage } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
 import { fleetFormPage } from "@/lib/fleet/pages";
+import { securityFormPage } from "@/lib/guarding/pages";
 import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { passFormPage } from "@/lib/passes/pages";
@@ -63,6 +64,7 @@ function formPage(pathname: string): string {
     inspectionFormPage(org, route) ??
     fleetFormPage(org, route) ??
     passFormPage(org, route) ??
+    securityFormPage(org, route) ??
     tenancyFormPage(org, route) ??
     budgetFormPage(org, route) ??
     workFormPage(org, route) ??

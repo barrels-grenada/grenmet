@@ -313,6 +313,25 @@ it waits for text that is not saved yet.
      from the people who hold the role; without any, the page names the role that is needed.
    - *Not here:* attachments.
 
+18. **Security (`/<org>/security`, `/setup`, `/shifts`, `/shifts/<id>`, `/rounds/<id>`, `/reports`,
+   `/reports/new`, `/reports/<id>`):** in the menu for who may read the security board.
+   - *Board:* the airport first, when there is more than one. Then where this person is now,
+     the shift, the posts and the rounds. A post says who is there and since when, or "Nobody
+     is here". A note for the next person stands at the post for 24 hours. Work goes on
+     without a shift, and the page says so.
+   - *Relieving:* its own form, with what the other person said. Taking another post ends the
+     one before.
+   - *One round:* the points in walking order, "In order" and "Problem" with each. A problem
+     asks what is wrong and becomes a security report. Ending early asks for the reason.
+   - *Handover:* shows how things stand, asks what the next shift has to know and keeps both.
+     Another person accepts it. The person who wrote it can accept it only with a reason,
+     which stays on the record.
+   - *Reports:* an officer sees only their own, a supervisor all. The text never changes
+     after sending; people add notes. Closing asks how it ended and is final.
+   - *Setup:* the names are the organisation's own. Nothing is filled in, and the page asks
+     not to write how a place is guarded or where it is weak.
+   - *Not here:* photos, equipment checks, officer certificates and work without a network.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

@@ -60,6 +60,9 @@ const AIRPORTS: Record<string, string> = {
   TGPZ: "Lauriston",
 };
 
+/** The airports that a choice always offers. */
+export const AIRPORT_CODES = Object.keys(AIRPORTS);
+
 /** An airport by name where we know it; the code always stands with it. */
 export function airportName(code: string | null | undefined): string {
   if (!code) return "Airport not named";

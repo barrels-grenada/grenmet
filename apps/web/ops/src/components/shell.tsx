@@ -14,6 +14,7 @@ import {
   HandCoins,
   IdCard,
   KeyRound,
+  Shield,
   ShieldCheck,
   Siren,
   Wrench,
@@ -126,6 +127,18 @@ function orgNavigation(
                 title: "Passes",
                 url: `${base}/passes`,
                 icon: <IdCard />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.security
+          ? [
+              {
+                id: "security",
+                title: "Security",
+                url: `${base}/security`,
+                icon: <Shield />,
                 requires: "org",
                 tab: true,
               },

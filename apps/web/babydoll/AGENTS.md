@@ -60,6 +60,11 @@ This site takes no bookings and has no server code: it is a static export
   is temporarily the Acuity scheduling page (owner); it returns to
   `https://bookings.barrels.gd/babydoll-beauty-bar` at the January 2027 relaunch. The remaining
   go-live steps are in `docs/operations/babydoll-cutover.md`.
+- **Test copies:** on every Cloudflare Pages branch but `main`, the build replaces
+  the real booking address with the demo studio on `bookings.staging.barrels.gd`
+  (`scripts/test-copy.mjs`), so a test never reaches the client's calendar. A
+  new booking address must match its pattern, or the test build stops. Phone,
+  WhatsApp, Instagram and email are still the studio's own: do not send.
 - **Old addresses:** `/book` redirects to the booking page and `/booking/*` to
   `/contact`, in `public/_redirects` (Cloudflare Pages) and `vercel.json`
   (until the Vercel project is gone). When the booking address changes, change

@@ -194,6 +194,16 @@ async def _upload_device(
 UploadAgent = Annotated[UploadDevice, Depends(_upload_device)]
 
 
+async def confirm_upload_device(session: AsyncSession, device: UploadDevice) -> None:
+    """Call after the body has been read, directly before storing it: a slow upload can
+    outlive the device."""
+    try:
+        await push_agents.require_still_active(session, device.id)
+        await end_transaction(session)
+    except SQLAlchemyError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError:
+        raise PushAgentUnavailableError() from None
+
+
 @router.post(
     "/admin/push-agents/pairing-codes",
     response_model=PushAgentPairingCodeCreated,

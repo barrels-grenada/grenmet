@@ -22,6 +22,7 @@ from src.exceptions import AppException
 from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
 from src.organisations import push_agents
+from src.organisations.push_agents_router import confirm_upload_device
 from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
 from src.utils import export_stream
@@ -1525,6 +1526,9 @@ async def upload_station_readings(
     session: SessionDep,
 ) -> Any:
     batch = await station_readings.read_batch(request)
+    # Decision: devices and readings are in two databases, and no lock is held across
+    # them. A device removed after this check can still store this one batch.
+    await confirm_upload_device(session, device)
     receipt = await station_readings.store(register, device, binding_id, batch)
     await register.commit()
     # The device list is best effort. Its database cannot undo this receipt.

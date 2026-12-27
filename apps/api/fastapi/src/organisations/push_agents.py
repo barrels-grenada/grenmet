@@ -295,6 +295,28 @@ async def authenticate(session: AsyncSession, token: str | None) -> PushAgentDev
     return device
 
 
+async def require_still_active(session: AsyncSession, device_id: str) -> None:
+    """The checks of ``authenticate`` once more, for a device it already accepted."""
+    row = (
+        await session.execute(
+            select(
+                PushAgentDevice.revoked_at,
+                PushAgentDevice.expires_at,
+                PlatformOrganisation.status,
+            )
+            .join(
+                PlatformOrganisation,
+                PlatformOrganisation.id == PushAgentDevice.organisation_id,
+            )
+            .where(PushAgentDevice.id == device_id)
+        )
+    ).first()
+    if row is None or row.revoked_at is not None or row.expires_at <= utc_now():
+        raise DeviceTokenInvalidError()
+    if row.status != OrganisationStatus.ACTIVE.value:
+        raise OrganisationSuspendedError()
+
+
 async def record_upload(
     session: AsyncSession, device_id: str, received_at: datetime
 ) -> None:

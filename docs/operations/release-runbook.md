@@ -1058,6 +1058,12 @@ schema rollback. Operator procedure:
 Checked against the two migrations on `dev` (the guard and the counts) and the rehearsal
 test. Not run against a production database.
 
+### Reverting the station readings migration (eRegister)
+
+Going back below `eregister_0015` by hand (`alembic -c src/eregister/alembic.ini downgrade`)
+removes the table `station_readings` with every stored station reading. A rollback of the images
+does not do this.
+
 ### CMS migrations (Payload, database `gms_cms`)
 
 The `cms-migrate` service runs the Payload migrations in

@@ -276,6 +276,43 @@ async def test_revoked_or_expired_device_cannot_store_even_on_retry(
     assert (await register_db.execute(ROWS)).one().tag == row["tag"]
 
 
+@pytest.mark.parametrize(
+    ("change", "status"), [("revoked_at", 401), ("expires_at", 401), ("suspended", 403)]
+)
+async def test_a_device_removed_while_its_body_is_sent_stores_nothing(
+    async_client, device, register_db, db_async, change: str, status: int
+) -> None:
+    payload = json.dumps({"readings": [_reading()]}).encode()
+    changed = []
+
+    async def body() -> AsyncIterator[bytes]:
+        # The token has been accepted by the time the first byte is asked for.
+        yield payload[:10]
+        if change == "suspended":
+            statement = (
+                update(PlatformOrganisation)
+                .where(PlatformOrganisation.id == device["organisation_id"])
+                .values(status=OrganisationStatus.SUSPENDED.value)
+            )
+        else:
+            statement = (
+                update(PushAgentDevice)
+                .where(PushAgentDevice.id == device["device_id"])
+                .values({change: utc_now() - timedelta(seconds=1)})
+            )
+        await db_async.execute(statement)
+        await db_async.commit()
+        changed.append(change)
+        yield payload[10:]
+
+    response = await async_client.post(
+        URL, content=body(), headers=agents._bearer(device["device_token"])
+    )
+    assert changed == [change]
+    assert response.status_code == status, response.text
+    assert not (await register_db.execute(ROWS)).all()
+
+
 async def test_only_device_tokens_work_and_they_cannot_access_staff_or_me_routes(
     async_client, register_db, device, normal_user_token_headers_async
 ) -> None:
@@ -396,6 +433,9 @@ async def test_unavailable_databases_are_retryable(
 
     with monkeypatch.context() as patch:
         patch.setattr(push_agents, "authenticate", unavailable)
+        assert (await upload(_reading())).status_code == 503
+    with monkeypatch.context() as patch:
+        patch.setattr(push_agents, "require_still_active", unavailable)
         assert (await upload(_reading())).status_code == 503
     monkeypatch.setattr(database, "create_session", cannot_open)
     assert (await upload(_reading())).status_code == 503

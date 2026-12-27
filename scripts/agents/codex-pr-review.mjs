@@ -27,9 +27,9 @@
 //   command it runs, which it cannot do inside bubblewrap on every host: there
 //   it opened no file at all.
 // - ChatGPT apps (the GitHub connector) and hooks are off.
-// - A verdict counts only when codex ran a command that worked: without one it
-//   opened no file. The count does not show that it read enough: the lead checks
-//   that in the reply.
+// - A verdict counts only when a command that worked named a source file and gave
+//   output. The list of those files is printed. It does not show that codex read
+//   enough: the lead compares it with the changed files.
 // - Model gpt-6.3-astra (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
 // - The temp directory is deleted at the end unless --keep is given.
 // - It prints a header naming the model and effort, the final message, and the
@@ -60,7 +60,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
@@ -276,6 +283,49 @@ export function countCommands(events) {
     }
   }
   return count;
+}
+
+const COMMAND_WORDS = /[\s'"`;|&()<>=,:]+/u;
+
+function isPlainFile(path) {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    // Not there, or no path at all: a pattern or a script in the command.
+    return false;
+  }
+}
+
+/**
+ * The files of the copy that working commands with output name. It shows that
+ * they could be opened, not that they were read to the end.
+ */
+export function openedFiles(events, dir) {
+  const opened = new Set();
+  for (const line of String(events ?? "").split("\n")) {
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const { item, type } = event ?? {};
+    if (
+      type !== "item.completed" ||
+      item?.type !== "command_execution" ||
+      item.exit_code !== 0 ||
+      !item.aggregated_output
+    ) {
+      continue;
+    }
+    for (const word of String(item.command).split(COMMAND_WORDS)) {
+      const path = word && resolve(dir, word);
+      if (path && isWithin(dir, path) && isPlainFile(path)) {
+        opened.add(relative(dir, path));
+      }
+    }
+  }
+  return [...opened].sort();
 }
 
 // True when `child` is `parent` or inside it.
@@ -687,17 +737,23 @@ function privateOutDir(tempRoot, places) {
   return outDir;
 }
 
-function runCodex(ctx, { options, outDir, work, dir, prompt }) {
-  const sourceHome = checkLogin(ctx.env);
-  const toolchainRoot = reviewToolchainRoot();
-  if (
-    !toolchainRoot &&
-    isWithin(realOrSelf(homedir()), realOrSelf(process.execPath))
-  ) {
+/** The node folder to show to the review; refuses a node that it could not see. */
+export function visibleToolchain({
+  home = homedir(),
+  nodePath = process.execPath,
+} = {}) {
+  const root = reviewToolchainRoot({ home, nodePath });
+  if (!root && isWithin(realOrSelf(home), realOrSelf(nodePath))) {
     throw new Error(
-      `node runs from ${process.execPath}, which the review could not see; use a node from mise, nvm, n, volta or asdf, or one outside the home directory`
+      `node runs from ${nodePath}, which the review could not see; use a node from mise, nvm, n, volta or asdf, or one outside the home directory`
     );
   }
+  return root;
+}
+
+function runCodex(ctx, { options, outDir, work, dir, prompt }) {
+  const sourceHome = checkLogin(ctx.env);
+  const toolchainRoot = ctx.toolchainRoot();
   const home = createReviewCodexHome({
     parentDir: outDir,
     pinnedRoot: dir,
@@ -789,11 +845,17 @@ function reviewWithLogin(
   }
   return {
     commands: countCommands(result.stdout),
+    files: openedFiles(result.stdout, dir),
     message: message.text.trim(),
   };
 }
 
-function printResult(stdout, options, sha, { commands, message: rawMessage }) {
+function printResult(
+  stdout,
+  options,
+  sha,
+  { commands, files, message: rawMessage }
+) {
   const verdict = extractVerdict(rawMessage, sha);
   const finalMessage = sanitizeForTerminal(rawMessage);
   stdout(
@@ -802,11 +864,18 @@ function printResult(stdout, options, sha, { commands, message: rawMessage }) {
   stdout(
     `Commands it ran to read the copy: ${commands.worked} worked, ${commands.failed} failed`
   );
+  stdout(
+    sanitizeForTerminal(
+      `Source files that working commands named (${files.length}): ${files.join(", ") || "none"}`
+    )
+  );
   stdout("");
   stdout(finalMessage || "(codex wrote no final message)");
   stdout("");
-  if (commands.worked === 0) {
-    stdout("Verdict: none (codex read no source file: no command worked)");
+  if (files.length === 0) {
+    stdout(
+      "Verdict: none (codex read no source file: no working command named one)"
+    );
     return EXIT_NO_VERDICT;
   }
   if (verdict?.kind === "invalid") {
@@ -908,6 +977,7 @@ export function run(argv, deps = {}) {
     stderr: (line) => process.stderr.write(`${line}\n`),
     stdout: (line) => process.stdout.write(`${line}\n`),
     tempRoot: () => reviewRuntimeRoot(),
+    toolchainRoot: () => visibleToolchain(),
     track: trackOutDir,
     ...deps,
   };

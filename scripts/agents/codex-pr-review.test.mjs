@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -29,6 +30,7 @@ import {
   isSafePath,
   loginSecrets,
   makeRunner,
+  openedFiles,
   parseArgs,
   parseCatFileBatch,
   parseLsTree,
@@ -40,6 +42,7 @@ import {
   trackOutDir,
   UsageError,
   unpackTree,
+  visibleToolchain,
 } from "./codex-pr-review.mjs";
 
 const HEAD_SHA = "a".repeat(40);
@@ -49,6 +52,8 @@ const OTHER_SHA = "d".repeat(40);
 const MAIN = "/srv/grenmet";
 const SYSTEMD_RUN = "/usr/bin/systemd-run";
 const NOT_INSTALLED = /codex CLI is not installed beside node/u;
+const TOOLCHAIN = "/usr";
+const UNSEEN_NODE = /which the review could not see/u;
 const READ_NOTHING = /^Verdict: none \(codex read no source file/u;
 const NOT_MERGED = /is not merged/u;
 const NO_CHATGPT_LOGIN = /not signed in with ChatGPT/u;
@@ -269,11 +274,65 @@ test("countCommands counts the commands that worked, never a message about them"
   assert.deepEqual(countCommands(undefined), { failed: 0, worked: 0 });
 });
 
+test("openedFiles lists only source files that a working command with output names", (t) => {
+  const parent = mkdtempSync(join(tmpdir(), "codex-opened-files-"));
+  t.after(() => rmSync(parent, { force: true, recursive: true }));
+  const dir = join(parent, "tree");
+  mkdirSync(join(dir, "src"), { recursive: true });
+  for (const name of ["a.py", "b.py", "c.py", "d.py"]) {
+    writeFileSync(join(dir, "src", name), "x");
+  }
+  writeFileSync(join(parent, "outside.md"), "x");
+  const events = [
+    command(0, "bash -lc \"sed -n '1,9p' src/a.py; wc -l < ./src/b.py\""),
+    command(0, `cat ${join(dir, "src", "a.py")} ../outside.md`),
+    command(1, "cat src/c.py"),
+    command(0, "cat src/d.py | head -0", ""),
+    command(0, `pwd; ls src missing.py ${"x".repeat(5000)}`),
+    message("I read src/c.py"),
+    "null",
+    "not json",
+  ];
+  assert.deepEqual(openedFiles(events.join("\n"), dir), [
+    "src/a.py",
+    "src/b.py",
+  ]);
+  assert.deepEqual(openedFiles(undefined, dir), []);
+});
+
+test("visibleToolchain finds a known node folder and refuses an unknown one in the home folder", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-toolchain-")));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const node = (...folders) => {
+    const bin = join(root, ...folders, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "node"), "");
+    return join(bin, "node");
+  };
+  const home = join(root, "home");
+  const known = node("home", ".nvm", "versions", "node", "v24");
+  const unknown = node("home", ".fnm", "v24");
+  assert.equal(
+    visibleToolchain({ home, nodePath: known }),
+    join(home, ".nvm", "versions", "node", "v24")
+  );
+  assert.throws(
+    () => visibleToolchain({ home, nodePath: unknown }),
+    UNSEEN_NODE
+  );
+  assert.equal(visibleToolchain({ home, nodePath: node("opt") }), undefined);
+});
+
 // ------------------------------------------------------------ fake spawn
 
-const command = (exitCode) =>
+const command = (exitCode, text = "cat src/app.py", output = "print()") =>
   JSON.stringify({
-    item: { command: "cat a", exit_code: exitCode, type: "command_execution" },
+    item: {
+      aggregated_output: output,
+      command: text,
+      exit_code: exitCode,
+      type: "command_execution",
+    },
     type: "item.completed",
   });
 const message = (text) =>
@@ -351,7 +410,10 @@ function fakeSpawn({
     return {
       status: codexStatus,
       stderr: codexStatus ? "usage limit reached" : "",
-      stdout: [...commands.map(command), message(verdictLine)].join("\n"),
+      stdout: [
+        ...commands.map((c) => (Array.isArray(c) ? command(...c) : command(c))),
+        message(verdictLine),
+      ].join("\n"),
     };
   };
   const spawn = (program, args, options) => {
@@ -414,6 +476,7 @@ function harness(
     stderr: (line) => err.push(line),
     stdout: (line) => out.push(line),
     tempRoot: () => tempRoot,
+    toolchainRoot: () => TOOLCHAIN,
   };
   const leftovers = () =>
     readdirSync(tempRoot).filter((name) => REVIEW_DIR.test(name));
@@ -576,7 +639,11 @@ test("reviews the PR head in the systemd unit from a copy written from git objec
     `Codex review of #7 at ${HEAD_SHA}: model gpt-6.3-astra, reasoning effort high`
   );
   assert.equal(out[1], "Commands it ran to read the copy: 1 worked, 0 failed");
-  assert.ok(out[3].startsWith("Findings"));
+  assert.equal(
+    out[2],
+    "Source files that working commands named (1): src/app.py"
+  );
+  assert.ok(out[4].startsWith("Findings"));
   assert.equal(out.at(-1), clean());
   assert.ok(
     !out.join("\n").includes("untrusted data"),
@@ -657,7 +724,7 @@ test("without a final message there is no verdict, even if stdout has one", (t) 
 });
 
 test("a clean verdict of a review that read nothing does not count", (t) => {
-  for (const commands of [[], [1, 1]]) {
+  for (const commands of [[], [1, 1], [[0, "pwd"], 1]]) {
     const { deps, out } = harness(t, { commands });
     assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
     assert.match(out.at(-1), READ_NOTHING);
@@ -995,7 +1062,7 @@ test("a login token in the reply fails closed: exit 2, a warning, nothing printe
   const [kept] = readdirSync(tempRoot).filter((name) => REVIEW_DIR.test(name));
   const log = readFileSync(join(tempRoot, kept, "codex-output.log"), "utf8");
   assert.ok(!log.includes(FAKE_TOKEN), "the saved output is redacted");
-  assert.ok(!existsSync(join(tempRoot, kept, "last-message.md")));
+  assert.ok(!existsSync(join(tempRoot, kept, "work", "last-message.md")));
 });
 
 test("sanitizeForTerminal strips ANSI and control characters, keeping newlines and tabs", () => {

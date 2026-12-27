@@ -92,7 +92,7 @@ ROLE = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]{0,49}")
 BUCKET = re.compile(r"[a-z0-9][a-z0-9.-]{1,62}")
 CONTAINER = re.compile(r"[0-9a-f]{12,64}")
-REDIS_FIELD = re.compile(r"[a-z_]{1,64}\|(completed|failed)")
+REDIS_FIELD = re.compile(r"[a-z_][a-z0-9_]{0,63}\|(completed|failed)")
 # Exact host allow-lists, matched after lower-casing; never a suffix test.
 SPACES_HOST = re.compile(r"[a-z0-9-]+\.digitaloceanspaces\.com")
 SENTRY_HOST = re.compile(r"([a-z0-9-]+\.)*sentry\.io")

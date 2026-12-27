@@ -1,3 +1,4 @@
+import { Blob as NodeBlob, File as NodeFile } from "node:buffer";
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -79,7 +80,6 @@ let access = { is_superuser: false, permission_keys: ["roster.manage"] };
 let punches = [HELD];
 let punchQueries: URLSearchParams[] = [];
 let mappings = [MAPPING];
-// jsdom's File cannot be re-parsed by undici, so read the raw multipart body.
 let importBody: string | undefined;
 let addBody: unknown;
 let addStatus = 201;
@@ -205,7 +205,10 @@ beforeEach(() => {
   punchStatus = 200;
   removed = undefined;
 });
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  vi.unstubAllGlobals();
+});
 afterAll(() => server.close());
 
 function renderWorkspace() {
@@ -273,11 +276,18 @@ describe("TerminalWorkspace", () => {
   });
 
   it("uploads the export and shows what happened", async () => {
+    // Use the same multipart classes as the Node Request that sends the upload.
+    const nativeForm = await new Response(null, {
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }).formData();
+    vi.stubGlobal("FormData", nativeForm.constructor);
+    vi.stubGlobal("Blob", NodeBlob);
     renderWorkspace();
     fireEvent.change(await screen.findByLabelText("Terminal name"), {
       target: { value: "  Main gate " },
     });
-    const file = new File(["17\t2026-11-10 07:02:00\n"], "attlog.txt", {
+    const punchText = "17\t2026-11-10 07:02:00\n";
+    const file = new NodeFile([punchText], "attlog.txt", {
       type: "text/plain",
     });
     fireEvent.change(screen.getByLabelText("Export file"), {
@@ -287,7 +297,8 @@ describe("TerminalWorkspace", () => {
     const result = await screen.findByRole("region", { name: "Import result" });
     expect(importBody).toContain('name="department_id"\r\n\r\ndept_met\r\n');
     expect(importBody).toContain('name="terminal"\r\n\r\nMain gate\r\n');
-    expect(importBody).toContain('name="file"; filename=');
+    expect(importBody).toContain('name="file"; filename="attlog.txt"');
+    expect(importBody).toContain(punchText);
     expect(result).toHaveTextContent(
       "3 new punches from “Main gate”, 2 already imported and skipped."
     );

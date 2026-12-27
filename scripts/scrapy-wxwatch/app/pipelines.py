@@ -14,6 +14,10 @@ from itemadapter import ItemAdapter
 from scrapy.pipelines.images import ImagesPipeline
 from scrapy.utils.defer import ensure_awaitable
 
+#: Waits before another try to close a run. An open one blocks its source for 45 minutes.
+FINISH_RETRY_SECONDS = (2, 5, 15)
+#: Set when the archive could not be told how a run ended.
+FINISH_FAILED_STAT = "wxwatch/finish_failed"
 #: One run stores at most this much. A full run of ``goes19`` is about 27 MB.
 RUN_MAX_BYTES = 250 * 1024 * 1024
 
@@ -45,7 +49,7 @@ def parse_iso_datetime(value):
         if dt.tzinfo is None:
             return dt.replace(tzinfo=UTC)
         return dt.astimezone(UTC)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 
@@ -118,6 +122,8 @@ class MinutePathImagesPipeline(ImagesPipeline):
         image.verify()
         buffer.seek(0)
         image = self._Image.open(buffer)
+        # verify() accepts a JPEG that was cut off. Decoding it does not.
+        image.load()
         yield (
             self.file_path(request, response=response, info=info, item=item),
             image,
@@ -185,9 +191,13 @@ class FastApiPipeline:
         from run_crawlers import CrawlOutcome
 
         from app.api import ArchiveClient
+        from app.config import require_reachable_store
 
         self.crawler = crawler
         self.client = ArchiveClient()
+        require_reachable_store(
+            crawler.settings.get("IMAGES_STORE") or "", self.client.base_url
+        )
         self.outcome = CrawlOutcome()
         self.run_id: str | None = None
 
@@ -229,12 +239,31 @@ class FastApiPipeline:
         return item
 
     async def spider_closed(self, spider, reason):
+        if self.run_id is None:
+            return
+        self.outcome.record_closed(spider, reason)
+        try:
+            await self._finish("failed" if self.outcome.failed else "finished")
+        except Exception:
+            self.crawler.stats.set_value(FINISH_FAILED_STAT, True)
+            raise
+
+    async def _finish(self, status):
         import asyncio
 
-        if self.run_id is not None:
-            self.outcome.record_closed(spider, reason)
-            await asyncio.to_thread(
-                self.client.post,
-                f"/runs/{self.run_id}/finish",
-                {"status": "failed" if self.outcome.failed else "finished"},
-            )
+        from app.api import ArchiveApiError
+
+        for attempt, wait in enumerate((*FINISH_RETRY_SECONDS, None)):
+            try:
+                await asyncio.to_thread(
+                    self.client.post, f"/runs/{self.run_id}/finish", {"status": status}
+                )
+                return
+            except (ArchiveApiError, OSError) as error:
+                code = error.status if isinstance(error, ArchiveApiError) else None
+                # The try before this one arrived and only its answer was lost.
+                if attempt and code == 409:
+                    return
+                if wait is None or (code is not None and code < 500):
+                    raise
+            await asyncio.sleep(wait)

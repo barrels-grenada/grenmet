@@ -2,7 +2,7 @@
 
 **Status:** Steps to install and run it. Nothing in the repository installs or starts it.  
 **Owner:** Barrels Grenada (GMS chooses what the desk needs)  
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-27
 
 "Weather now" on the weather site draws satellite pictures from NOAA and wind and wave
 maps from ECMWF. A small program fetches them ([`scripts/scrapy-wxwatch`](../../scripts/scrapy-wxwatch/README.md)),
@@ -17,17 +17,18 @@ It never touches wis2box or SURFACE, their containers or their data, and it does
 
 | Job | What | How often | One run | A year |
 | --- | --- | --- | --- | --- |
-| `goes19-phone` | Four satellite views, 900 x 540, for the public site | Every 15 minutes | 1.4 MB | 49 GB |
+| `goes19-phone` | Four satellite views, 900 x 540, for the public site | Every ten minutes | 1.4 to 1.9 MB | 75 to 100 GB |
 | `goes19` | Eight views, 3600 x 2160, for the desk, and the four small ones | Every three hours | 27 MB | 80 GB |
 | `ecmwf_charts` | A wind map and a wave map | Every hour; a new pair every three hours | 3 MB | 9 GB |
 
-Sizes measured on 24 December 2026. The originals (7200 x 4320) are three times as large
+Sizes measured on 24 and 27 December 2026; a picture by day is larger than one at night. The originals (7200 x 4320) are three times as large
 as the desk size and stay at NOAA, which keeps ten days of them.
 
 **Nothing is deleted.** The archive keeps every picture it collected
 ([decisions](../exec-plans/wxwatch-archive-model.md#decisions-and-remaining-confirmation)).
 
-**Expected growth:** about 140 GB a year. DigitalOcean's price for its object storage
+**Expected growth:** about 165 to 190 GB a year for one environment when all three jobs run,
+and 75 to 100 GB with `goes19-phone` alone. DigitalOcean's price for its object storage
 includes 250 GB for the whole account, so everything else that is stored there counts
 too; each further GB costs about two US cents a month
 ([prices](https://docs.digitalocean.com/products/spaces/details/pricing/)). Look at the
@@ -43,6 +44,10 @@ failed.
 - The machine is always on, reaches the internet over HTTPS and has `git`, `uv` and
   systemd. It needs no open port.
 - The target environment runs a release with this page in it.
+- `uv --version` says 0.13.8 or newer.
+- The API of that environment reads its pictures from a bucket of the app, **never the
+  backup bucket**. All `STORAGE_*` secrets of the environment are set: while they are
+  missing, staging falls back to the store named by `DO_SPACES_*`.
 
 ## 1. The key
 
@@ -87,6 +92,9 @@ sudoedit /etc/wxwatch-collector/env
 | `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | the key of step 2 |
 | `STORAGE_PREFIX` | `wxwatch` |
 | `STORAGE_OBJECT_ACL` | `private` |
+
+A key goes over HTTPS only. Without the `STORAGE_*` values the program refuses to send to
+an API on another computer, because the site would list pictures that it cannot reach.
 
 The program hands the keys to the storage directly. They are not among Scrapy's settings
 and never belong in the journal.
@@ -140,17 +148,24 @@ Copy the unit files again when they changed (step 4). A release that does not to
 - **Stop fetching:** `sudo systemctl disable --now` with the three timers of step 5. After
   30 minutes the site marks the last satellite pictures as old, and after nine hours it
   no longer draws the maps.
-- **Stop the notice about it:** put `goes19,ecmwf_charts` into
-  `WXWATCH_FEED_IGNORED_SOURCES` of the API and the worker.
+- **The notice about it:** three hours after the last good run, and then once a day for up
+  to 14 days, each source raises "Weather image feed stopped". It goes to the people with
+  the roles `cap-admin` and `management`, or the roles chosen in the notification settings.
+  `WXWATCH_FEED_IGNORED_SOURCES` of the API and the worker silences a source, but the deploy
+  does not set it from GitHub yet.
 - **Shut the door:** take `WXWATCH_INGEST_TOKEN` off the environment and deploy. The API
   refuses deliveries again. Pictures that are already in the archive stay.
 
 ## When something is wrong
 
+A failed run says why in the line `Collection failed: ...`. No key is ever in it.
+
 | What the journal says | Why | What to do |
 | --- | --- | --- |
 | `Nothing was fetched: WXWATCH_INGEST_TOKEN ...` | The settings file has no key, or a short one | Step 3 |
+| `Nothing was fetched: the pictures would stay on this computer ...` | The `STORAGE_*` values are missing | Step 3 |
 | `Archive API returned HTTP 503 for /runs` | The API has no key yet | Step 1, then a deploy |
 | `Archive API returned HTTP 401 for /runs` | The two keys differ | Compare step 1 and step 3 |
 | `Archive API returned HTTP 409 for /runs` | Another run of the same source is open. After a crash it stays open for 45 minutes | Wait. It ends by itself |
+| `Archive API returned HTTP ... for /runs/.../finish` | The run could not be closed, after four tries. It stays open for 45 minutes | Wait. It ends by itself |
 | `Crawl produced ... usable images; expected at least ...` | The source sent fewer pictures, or old ones | Look at the source's own page. The next run tries again |

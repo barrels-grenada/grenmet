@@ -1,11 +1,14 @@
 [Unit]
-Description=Satellite pictures in the phone size, every fifteen minutes
+Description=Satellite pictures in the phone size, every ten minutes
 
 [Timer]
-# NOAA adds a picture every ten minutes. A run takes about a minute.
-OnCalendar=*:07/15
+# NOAA adds a picture every ten minutes, about 16 minutes after it was taken, and the
+# site marks one as old after 30. A run takes about a minute.
+OnCalendar=*:07/10
 AccuracySec=30s
-Persistent=true
+# A run that was missed is not made up: after a pause it would start together with the
+# desk run, and the API takes one run of a source at a time.
+Persistent=false
 
 [Install]
 WantedBy=timers.target

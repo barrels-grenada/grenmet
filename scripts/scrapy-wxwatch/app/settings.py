@@ -38,8 +38,9 @@ DOWNLOAD_DELAY = 1
 # Disable cookies (enabled by default)
 # COOKIES_ENABLED = False
 
-# An unattended run needs no console and opens no port.
+# An unattended run needs no console and opens no port. Scrapy has two consoles.
 TELNETCONSOLE_ENABLED = False
+REMOTE_CONTROL_ENABLED = False
 
 # Override the default request headers:
 # DEFAULT_REQUEST_HEADERS = {

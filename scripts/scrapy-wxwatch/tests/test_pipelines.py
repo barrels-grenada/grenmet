@@ -260,6 +260,42 @@ def test_no_console_opens_a_port():
     from app import settings
 
     assert settings.TELNETCONSOLE_ENABLED is False
+    assert settings.REMOTE_CONTROL_ENABLED is False
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["http://nyc3.example.test", "nyc3.example.test", "https://a:b@x.test"]
+)
+def test_the_storage_keys_leave_this_computer_over_https_only(endpoint):
+    from app.config import ImageStorageConfig, StorageConfigurationError
+
+    with pytest.raises(StorageConfigurationError, match="STORAGE_ENDPOINT_URL"):
+        ImageStorageConfig.from_env(
+            {
+                "STORAGE_ENDPOINT_URL": endpoint,
+                "STORAGE_BUCKET": "grenmet-assets",
+                "STORAGE_ACCESS_KEY_ID": "access-key",
+                "STORAGE_SECRET_ACCESS_KEY": "secret-key",
+            }
+        )
+
+
+def test_a_picture_that_was_cut_off_is_not_stored(tmp_path):
+    crawler = SimpleNamespace(
+        settings=Settings({"IMAGES_STORE": str(tmp_path)}),
+        request_fingerprinter=object(),
+    )
+    pipeline = MinutePathImagesPipeline(str(tmp_path), crawler=crawler)
+    source = BytesIO()
+    Image.effect_noise((90, 54), 50).save(source, format="JPEG")
+    request = Request("https://images.example.test/half.jpg")
+    item = ImageItem(spider_name="goes19", fetched_at="2026-12-24T12:00:00Z")
+    half = Response(request.url, body=source.getvalue()[: len(source.getvalue()) // 2])
+
+    with pytest.raises(OSError, match="truncated"):
+        asyncio.run(pipeline.image_downloaded(half, request, object(), item=item))
+
+    assert list(tmp_path.rglob("*.jpg")) == []
 
 
 def test_crawl_outcome_watches_bootstrap_failures():

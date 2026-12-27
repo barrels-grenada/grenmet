@@ -3,9 +3,14 @@ from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
-from app.api import ArchiveClient
+from app import pipelines
+from app.api import ArchiveApiError, ArchiveClient
 from app.items import ImageItem
-from app.pipelines import FastApiPipeline, MinutePathImagesPipeline
+from app.pipelines import (
+    FINISH_FAILED_STAT,
+    FastApiPipeline,
+    MinutePathImagesPipeline,
+)
 from PIL import Image
 from run_crawlers import CrawlOutcome, CrawlPolicy
 from scrapy.http import Request, Response
@@ -43,6 +48,88 @@ def test_original_animation_is_preserved_and_changed_bytes_get_new_key(tmp_path)
 def test_worker_requires_shared_secret():
     with pytest.raises(ValueError, match="WXWATCH_INGEST_TOKEN"):
         ArchiveClient(token="short")
+
+
+@pytest.mark.parametrize("token", ["\n" + "t" * 32, "t" * 32 + "\r\n", "t " * 20])
+def test_a_token_that_cannot_be_a_header_is_refused_without_repeating_it(token):
+    with pytest.raises(ValueError, match="line break") as error:
+        ArchiveClient(token=token)
+    assert "ttt" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("https://api.example.test/api/v1/wxwatch", True),
+        ("http://127.0.0.1:8000/api/v1/wxwatch", True),
+        ("http://localhost:8000/api/v1/wxwatch", True),
+        ("http://api.example.test/api/v1/wxwatch", False),
+        ("http://127.0.0.1.example.test/", False),
+        ("ftp://127.0.0.1/", False),
+        ("https://user:pass@api.example.test/", False),
+    ],
+)
+def test_the_token_leaves_this_computer_over_https_only(url, allowed):
+    if allowed:
+        assert ArchiveClient(url, "t" * 32).base_url == url.rstrip("/")
+    else:
+        with pytest.raises(ValueError, match="WXWATCH_API_URL"):
+            ArchiveClient(url, "t" * 32)
+
+
+def _closing(answers, monkeypatch):
+    """A pipeline whose archive gives these answers, one for each try to finish."""
+    monkeypatch.setattr(pipelines, "FINISH_RETRY_SECONDS", (0, 0, 0))
+    left = list(answers)
+    stats = {}
+
+    class Client:
+        def post(self, path, payload):
+            assert path == "/runs/test-run/finish"
+            answer = left.pop(0)
+            if answer is not None:
+                raise answer
+
+    pipeline = object.__new__(FastApiPipeline)
+    pipeline.client = Client()
+    pipeline.run_id = "test-run"
+    pipeline.crawler = SimpleNamespace(
+        stats=SimpleNamespace(set_value=stats.__setitem__)
+    )
+    pipeline.outcome = CrawlOutcome({"cimss": CrawlPolicy(required_images=0)})
+    closing = pipeline.spider_closed(SimpleNamespace(name="cimss"), "finished")
+    return closing, left, stats
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        [None],
+        [ArchiveApiError(503, "/x"), None],
+        [OSError("connection reset"), ArchiveApiError(502, "/x"), None],
+        # The first try arrived and only its answer was lost.
+        [OSError("timed out"), ArchiveApiError(409, "/x")],
+    ],
+)
+def test_closing_a_run_is_tried_again(answers, monkeypatch):
+    closing, left, stats = _closing(answers, monkeypatch)
+    asyncio.run(closing)
+    assert left == [] and stats == {}
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        [ArchiveApiError(409, "/x")],
+        [ArchiveApiError(401, "/x")],
+        [ArchiveApiError(503, "/x")] * 4,
+    ],
+)
+def test_a_run_that_cannot_be_closed_is_reported(answers, monkeypatch):
+    closing, left, stats = _closing(answers, monkeypatch)
+    with pytest.raises(ArchiveApiError):
+        asyncio.run(closing)
+    assert left == [] and stats == {FINISH_FAILED_STAT: True}
 
 
 def test_api_failure_propagates_and_interrupted_run_is_failed():

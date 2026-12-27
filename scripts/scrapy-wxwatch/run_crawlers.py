@@ -1,4 +1,6 @@
 import argparse
+import logging
+import os
 import shutil
 import sys
 from collections.abc import Callable, Mapping
@@ -8,10 +10,13 @@ from pathlib import Path
 from typing import Any
 
 from app.api import ArchiveClient
+from app.config import require_reachable_store
+from app.pipelines import FINISH_FAILED_STAT
 from scrapy import signals
 from scrapy.crawler import CrawlerProcess
 from scrapy.utils.project import get_project_settings
 from twisted.internet.defer import Deferred
+from twisted.python.failure import Failure
 
 FUTURE_TIMESTAMP_TOLERANCE = timedelta(minutes=15)
 #: ``EX_CONFIG`` of sysexits.h: the machine is not set up, so nothing was asked for.
@@ -44,6 +49,23 @@ def parse_utc_datetime(value: object) -> datetime | None:
     return parsed.astimezone(UTC)
 
 
+SECRETS = (
+    "WXWATCH_INGEST_TOKEN",
+    "STORAGE_ACCESS_KEY_ID",
+    "STORAGE_SECRET_ACCESS_KEY",
+)
+
+
+def describe(failure: Failure) -> str:
+    """What went wrong, in one line that holds none of this program's keys."""
+    text = " ".join(f"{failure.type.__name__}: {failure.value}".split())
+    for name in SECRETS:
+        secret = os.environ.get(name, "").strip()
+        if secret:
+            text = text.replace(secret, "[key]")
+    return text[:300]
+
+
 def job_of(spider: Any) -> str:
     """The entry of ``JOBS`` that a running spider belongs to."""
     return getattr(spider, "job", None) or spider.name
@@ -64,11 +86,15 @@ class CrawlOutcome:
         self._now = now or (lambda: datetime.now(UTC))
 
     def record_error(self, *args, **kwargs):
-        import logging
-
+        """An errback and Scrapy's error signals: each hands over the failure."""
         self.failed = True
+        reasons = [
+            describe(value)
+            for value in (*args, *kwargs.values())
+            if isinstance(value, Failure)
+        ]
         logging.getLogger(__name__).error(
-            "Collection failed; check the source and archive API configuration"
+            "Collection failed: %s", reasons[0] if reasons else "no reason was given"
         )
 
     def watch(self, deferred: Deferred[None]) -> None:
@@ -203,10 +229,12 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
 
-    settings = get_project_settings()
-    # Before anything is asked for: a machine without the key fetches nothing.
+    # Before anything is asked for: a machine that is not set up fetches nothing.
     try:
-        ArchiveClient()
+        settings = get_project_settings()
+        require_reachable_store(
+            settings.get("IMAGES_STORE") or "", ArchiveClient().base_url
+        )
     except ValueError as error:
         print(f"Nothing was fetched: {error}", file=sys.stderr)
         return CONFIGURATION_ERROR
@@ -222,9 +250,11 @@ def main(argv=None):
 
     process = CrawlerProcess(settings)
     outcome = CrawlOutcome()
+    crawlers = []
     for job in SPIDER_NAMES if args.source == "all" else (args.source,):
         spider_name, arguments = JOBS[job]
         crawler = process.create_crawler(spider_name)
+        crawlers.append(crawler)
         crawler.settings.set(
             "CLOSESPIDER_TIMEOUT",
             CRAWL_POLICIES[job].timeout_seconds,
@@ -236,6 +266,8 @@ def main(argv=None):
         crawler.signals.connect(outcome.record_closed, signal=signals.spider_closed)
         outcome.watch(process.crawl(crawler, **arguments))
     process.start()
+    if any(c.stats and c.stats.get_value(FINISH_FAILED_STAT) for c in crawlers):
+        outcome.failed = True
     return outcome.exit_code
 
 

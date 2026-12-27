@@ -1,13 +1,18 @@
 import logging
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 import run_crawlers
+from app.api import ArchiveApiError
 from app.items import ImageItem
 from scrapy import signals
 from scrapy.settings import Settings
 from twisted.internet.defer import succeed
+from twisted.python.failure import Failure
 
 
 class FakeSignals:
@@ -36,6 +41,7 @@ class FakeCrawlerProcess:
     created_spiders: list[str] = []
     configured_timeouts: list[int] = []
     arguments: list[dict[str, object]] = []
+    stats: dict[str, object] = {}
 
     def __init__(self, settings):
         self.settings = settings
@@ -47,6 +53,7 @@ class FakeCrawlerProcess:
             name=spider_name,
             settings=Settings(),
             signals=FakeSignals(),
+            stats=SimpleNamespace(get_value=self.stats.get),
         )
         self.crawlers.append(crawler)
         return crawler
@@ -140,6 +147,77 @@ def test_a_full_disk_stops_a_local_store_and_not_the_object_storage(
     remote = Settings({"IMAGES_STORE": "s3://bucket/wxwatch/"})
     monkeypatch.setattr(run_crawlers, "get_project_settings", lambda: remote)
     assert run_crawlers.main(["goes19"]) == 0
+
+
+def test_pictures_that_stay_here_are_not_announced_to_another_computer(
+    fake_process, monkeypatch, capsys, tmp_path
+):
+    monkeypatch.setenv("WXWATCH_API_URL", "https://api.example.test/api/v1/wxwatch")
+    local = Settings({"IMAGES_STORE": str(tmp_path)})
+    monkeypatch.setattr(run_crawlers, "get_project_settings", lambda: local)
+
+    assert run_crawlers.main(["goes19"]) == run_crawlers.CONFIGURATION_ERROR
+
+    assert fake_process.created_spiders == []
+    assert "STORAGE_*" in capsys.readouterr().err
+
+    remote = Settings({"IMAGES_STORE": "s3://bucket/wxwatch/"})
+    monkeypatch.setattr(run_crawlers, "get_project_settings", lambda: remote)
+    assert run_crawlers.main(["goes19"]) == 0
+
+
+def test_a_run_that_stays_open_in_the_archive_is_a_failed_run(
+    fake_process, monkeypatch
+):
+    monkeypatch.setattr(fake_process, "stats", {run_crawlers.FINISH_FAILED_STAT: True})
+
+    assert run_crawlers.main(["goes19"]) == 1
+
+
+def test_the_log_names_the_reason_and_none_of_the_keys(monkeypatch, caplog):
+    keys = {name: f"marker-of-{name.lower()}" for name in run_crawlers.SECRETS}
+    for name, value in keys.items():
+        monkeypatch.setenv(name, value)
+    outcome = run_crawlers.CrawlOutcome()
+
+    # An errback gets the failure alone, Scrapy's signals name it.
+    outcome.record_error(Failure(ArchiveApiError(503, "/runs")))
+    outcome.record_error(
+        item={},
+        response=None,
+        spider=None,
+        failure=Failure(ValueError("line one\n" + " ".join(keys.values()))),
+    )
+
+    first, second = [record.getMessage() for record in caplog.records]
+    assert first.endswith("ArchiveApiError: Archive API returned HTTP 503 for /runs")
+    assert second.endswith("ValueError: line one [key] [key] [key]")
+
+
+def test_the_real_program_says_why_it_failed_and_opens_no_console(tmp_path):
+    """A process of its own: Scrapy's test crawler switches the consoles off itself."""
+    program = Path(run_crawlers.__file__)
+    result = subprocess.run(
+        [sys.executable, program.name, "goes19-phone"],
+        cwd=program.parent,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "WXWATCH_INGEST_TOKEN": "marker-of-the-token-" * 2,
+            # Nothing listens on port 9, so the run ends before anything is fetched.
+            "WXWATCH_API_URL": "http://127.0.0.1:9/api/v1/wxwatch",
+            "IMAGES_STORE": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    said = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert "Collection failed: URLError" in said
+    assert "marker-of-the-token" not in said
+    for console in ("scrapy.extensions.telnet", "scrapy.extensions.remote_control"):
+        assert console not in said
 
 
 def test_clean_close_without_required_images_fails_the_run():

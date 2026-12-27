@@ -2,9 +2,17 @@
 
 import json
 import os
+import re
 from urllib.error import HTTPError
-from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from app.config import require_https
+
+
+class ArchiveApiError(RuntimeError):
+    def __init__(self, status: int, path: str) -> None:
+        super().__init__(f"Archive API returned HTTP {status} for {path}")
+        self.status = status
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -19,19 +27,15 @@ class ArchiveClient:
             or os.getenv("WXWATCH_API_URL", "http://127.0.0.1:8000/api/v1/wxwatch")
         ).rstrip("/")
         self.token = token or os.getenv("WXWATCH_INGEST_TOKEN", "")
-        parsed = urlparse(self.base_url)
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not parsed.hostname
-            or parsed.username
-            or parsed.password
-        ):
-            raise ValueError(
-                "WXWATCH_API_URL must be an HTTP(S) URL without credentials"
-            )
+        require_https("WXWATCH_API_URL", self.base_url)
         if len(self.token) < 32:
             raise ValueError(
                 "WXWATCH_INGEST_TOKEN must contain at least 32 characters and match FastAPI"
+            )
+        # http.client repeats a header that it refuses, and with it the token.
+        if not re.fullmatch(r"[!-~]+", self.token):
+            raise ValueError(
+                "WXWATCH_INGEST_TOKEN must not contain a space or a line break"
             )
         self.opener = build_opener(NoRedirect())
 
@@ -51,9 +55,7 @@ class ArchiveClient:
                 return json.loads(data) if data else None
         except HTTPError as exc:
             # Do not print request headers or arbitrary upstream bodies.
-            raise RuntimeError(
-                f"Archive API returned HTTP {exc.code} for {path}"
-            ) from None
+            raise ArchiveApiError(exc.code, path) from None
 
 
 def image_payload(item, run_id):

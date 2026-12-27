@@ -22,7 +22,7 @@ Run one source with `uv run --frozen --package wxwatch python run_crawlers.py <s
 
 ## Required archive API configuration
 
-Set `WXWATCH_INGEST_TOKEN` to the same random secret (at least 32 characters) in the collector and FastAPI environments. Generate it locally with `openssl rand -hex 32`; never commit it. The collector default `WXWATCH_API_URL` is `http://127.0.0.1:8000/api/v1/wxwatch`. Use HTTPS for remote connections.
+Set `WXWATCH_INGEST_TOKEN` to the same random secret (at least 32 characters) in the collector and FastAPI environments. Generate it locally with `openssl rand -hex 32`; never commit it. The collector default `WXWATCH_API_URL` is `http://127.0.0.1:8000/api/v1/wxwatch`. Any other computer needs HTTPS and the object storage below: pictures in a local folder are refused, because that API could not reach them.
 
 Only FastAPI needs `WXWATCH_DATABASE_URL`. Old collector `DB_*` values are unused. FastAPI prestart runs `alembic -c src/wxwatch/alembic.ini upgrade head`; this installs fresh databases or adopts verified legacy Drizzle history without deleting images.
 
@@ -42,7 +42,7 @@ STORAGE_PREFIX=wxwatch
 STORAGE_OBJECT_ACL=private
 ```
 
-Replace `nyc3` with the Space region. The four endpoint, bucket, key, and secret values are all-or-nothing; startup fails on a partial cloud configuration instead of silently writing to local disk.
+Replace `nyc3` with the Space region. The four endpoint, bucket, key, and secret values are all-or-nothing; startup fails on a partial cloud configuration instead of silently writing to local disk. The endpoint must use HTTPS.
 
 Keep `STORAGE_OBJECT_ACL=private` and `STORAGE_PREFIX=wxwatch`. gaa-admin routes image requests to FastAPI, which validates the staff session and returns either local bytes or a short-lived signed object URL. New downloads preserve original bytes and include a content hash in their path so corrections cannot overwrite earlier files.
 

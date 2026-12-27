@@ -72,6 +72,37 @@ def test_goes19_keeps_a_phone_size_of_the_views_the_public_site_shows():
     assert listed == [desk, newer]
 
 
+def test_goes19_takes_a_picture_from_its_own_host_only():
+    spider = Goes19Spider(phone_only=True)
+    name = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
+
+    for place in (
+        "https://example.test/",
+        "http://cdn.star.nesdis.noaa.gov/",
+        "https://cdn.star.nesdis.noaa.gov.example.test/",
+        "file:///etc/",
+    ):
+        assert _listing(spider, "13", place + name) == []
+
+
+def test_goes19_does_not_follow_a_picture_to_another_place():
+    spider = Goes19Spider(phone_only=True)
+    url = "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/taw/13/"
+    name = "20263571800_GOES19-ABI-taw-13-900x540.jpg"
+    line = f'<a href="{name}">{name}</a>  23-Dec-2026 18:00  123456'
+    response = HtmlResponse(
+        url=url,
+        request=Request(url),
+        encoding="utf-8",
+        body=f"<html><body><pre>{line}</pre></body></html>".encode(),
+    )
+
+    (request,) = list(spider.parse(response))
+
+    assert request.meta["dont_redirect"] is True
+    assert request.dont_filter is False
+
+
 def test_goes19_true_colour_is_kept_in_the_phone_size_only():
     spider = Goes19Spider()
     desk = "20263571800_GOES19-ABI-taw-GEOCOLOR-3600x2160.jpg"

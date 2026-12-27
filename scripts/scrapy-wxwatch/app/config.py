@@ -3,10 +3,37 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
+
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 
 
 class StorageConfigurationError(ValueError):
     """Raised when object-storage settings are incomplete or invalid."""
+
+
+def is_this_computer(url: str) -> bool:
+    return urlsplit(url).hostname in LOOPBACK
+
+
+def require_https(name: str, url: str) -> None:
+    """A key only travels over HTTPS, except to this computer."""
+    parts = urlsplit(url)
+    if not parts.hostname or parts.username or parts.password:
+        raise ValueError(f"{name} must be an HTTP(S) URL without credentials")
+    if parts.scheme != "https" and not (
+        parts.scheme == "http" and is_this_computer(url)
+    ):
+        raise ValueError(f"{name} must use HTTPS unless it is this computer")
+
+
+def require_reachable_store(images_store: str, api_url: str) -> None:
+    """The API lists what it is told, so it must be able to reach the pictures."""
+    if not images_store.startswith("s3://") and not is_this_computer(api_url):
+        raise ValueError(
+            "the pictures would stay on this computer while WXWATCH_API_URL is"
+            " another one. Set the STORAGE_* values"
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +74,11 @@ class ImageStorageConfig:
             if not local_store:
                 local_store = str(default_local_store or Path.cwd() / "data" / "images")
             return cls(images_store=local_store)
+
+        try:
+            require_https("STORAGE_ENDPOINT_URL", values["STORAGE_ENDPOINT_URL"])
+        except ValueError as error:
+            raise StorageConfigurationError(str(error)) from None
 
         prefix = environ.get("STORAGE_PREFIX", "wxwatch").strip().strip("/")
         prefix_path = f"{prefix}/" if prefix else ""

@@ -28,6 +28,12 @@ def test_each_timer_is_named_after_a_job():
         assert len(_values(text, "OnCalendar")) == 1
 
 
+def test_a_missed_small_run_is_not_made_up_beside_the_desk_run():
+    small = (DEPLOY / "wxwatch-collector@goes19-phone.timer").read_text()
+
+    assert _values(small, "Persistent") == ["false"]
+
+
 def test_the_service_runs_one_job_without_a_shell_or_a_container():
     assert _values(SERVICE, "ExecStart") == [
         "/opt/wxwatch-collector/.venv/bin/python run_crawlers.py %i"

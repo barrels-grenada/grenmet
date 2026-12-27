@@ -77,15 +77,16 @@ ITEM_PIPELINES = {
 
 # Local development stores images under this project; a complete STORAGE_*
 # configuration switches Scrapy to its native S3-compatible storage adapter.
-_STORAGE = ImageStorageConfig.from_env(
+# Lowercase: Scrapy takes every uppercase name of this file as a setting.
+_storage = ImageStorageConfig.from_env(
     os.environ, default_local_store=_PROJECT_ROOT / "data" / "images"
 )
-IMAGES_STORE = _STORAGE.images_store
-AWS_ENDPOINT_URL = _STORAGE.endpoint_url
-AWS_REGION_NAME = _STORAGE.region
+IMAGES_STORE = _storage.images_store
+AWS_ENDPOINT_URL = _storage.endpoint_url
+AWS_REGION_NAME = _storage.region
 # Keep the keys out of the settings: ArchiveS3Store takes them from the environment.
 MEDIA_STORAGES = {"s3": "app.storage.ArchiveS3Store"}
-FILES_STORE_S3_ACL = _STORAGE.object_acl
+FILES_STORE_S3_ACL = _storage.object_acl
 
 # Pictures reach the public site under their source's name: know who sent them.
 DOWNLOAD_VERIFY_CERTIFICATES = True

@@ -1,5 +1,7 @@
 import asyncio
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
+from threading import Thread
 from types import SimpleNamespace
 
 import pytest
@@ -75,6 +77,59 @@ def test_the_token_leaves_this_computer_over_https_only(url, allowed):
     else:
         with pytest.raises(ValueError, match="WXWATCH_API_URL"):
             ArchiveClient(url, "t" * 32)
+
+
+@pytest.mark.parametrize(
+    ("url", "through_the_proxy"),
+    [
+        ("http://127.0.0.1:{port}/api", False),
+        ("http://localhost:{port}/api", False),
+        ("https://api.example.test/api", True),
+    ],
+)
+def test_only_an_api_elsewhere_is_reached_through_the_proxy(
+    url, through_the_proxy, monkeypatch
+):
+    seen = {"api": [], "proxy": []}
+
+    def server(name):
+        class Answer(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen[name].append(self.command)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def do_CONNECT(self):
+                seen[name].append(self.command)
+                self.send_error(502)
+
+            def log_message(self, *_args):
+                pass
+
+        made = ThreadingHTTPServer(("127.0.0.1", 0), Answer)
+        Thread(target=made.serve_forever, daemon=True).start()
+        return made
+
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    with server("api") as api, server("proxy") as proxy:
+        for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
+            monkeypatch.setenv(name, f"http://127.0.0.1:{proxy.server_port}")
+        client = ArchiveClient(url.format(port=api.server_port), "t" * 32)
+        if through_the_proxy:
+            with pytest.raises(OSError, match="502"):
+                client.post("/runs", {})
+        else:
+            assert client.post("/runs", {}) == {}
+        api.shutdown()
+        proxy.shutdown()
+
+    assert seen == (
+        {"api": [], "proxy": ["CONNECT"]}
+        if through_the_proxy
+        else {"api": ["POST"], "proxy": []}
+    )
 
 
 def _closing(answers, monkeypatch):

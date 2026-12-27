@@ -4,9 +4,9 @@ import json
 import os
 import re
 from urllib.error import HTTPError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from app.config import require_https
+from app.config import is_this_computer, require_https
 
 
 class ArchiveApiError(RuntimeError):
@@ -37,7 +37,9 @@ class ArchiveClient:
             raise ValueError(
                 "WXWATCH_INGEST_TOKEN must not contain a space or a line break"
             )
-        self.opener = build_opener(NoRedirect())
+        # An API on this computer is asked directly, whatever proxy the machine uses.
+        direct = [ProxyHandler({})] if is_this_computer(self.base_url) else []
+        self.opener = build_opener(NoRedirect(), *direct)
 
     def post(self, path, payload):
         request = Request(

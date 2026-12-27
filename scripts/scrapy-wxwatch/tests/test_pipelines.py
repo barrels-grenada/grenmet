@@ -14,7 +14,7 @@ from app.pipelines import (
 )
 from PIL import Image
 from scrapy.http import Request, Response
-from scrapy.settings import Settings
+from scrapy.settings import BaseSettings, Settings
 from scrapy.utils.test import get_crawler
 from twisted.internet.defer import Deferred
 
@@ -204,29 +204,34 @@ def test_crawl_outcome_is_nonzero_after_an_error():
     assert outcome.exit_code == 1
 
 
-def test_images_pipeline_applies_configured_object_acl():
+def test_images_pipeline_applies_configured_object_acl(monkeypatch):
     from app.config import ImageStorageConfig
 
-    config = ImageStorageConfig.from_env(
-        {
-            "STORAGE_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
-            "STORAGE_BUCKET": "grenmet-assets",
-            "STORAGE_ACCESS_KEY_ID": "access-key",
-            "STORAGE_SECRET_ACCESS_KEY": "secret-key",
-            "STORAGE_OBJECT_ACL": "public-read",
-        }
-    )
+    values = {
+        "STORAGE_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
+        "STORAGE_BUCKET": "grenmet-assets",
+        "STORAGE_ACCESS_KEY_ID": "access-key",
+        "STORAGE_SECRET_ACCESS_KEY": "secret-key",
+        "STORAGE_OBJECT_ACL": "public-read",
+    }
+    # The store reads the environment itself: this test's own, not the machine's.
+    for key, value in values.items():
+        monkeypatch.setenv(key, value)
+    config = ImageStorageConfig.from_env(values)
     crawler = get_crawler(settings_dict=config.as_scrapy_settings())
 
     pipeline = MinutePathImagesPipeline.from_crawler(crawler)
 
     assert pipeline.store.POLICY == "public-read"
+    used = pipeline.store.s3_client._request_signer._credentials
+    assert used.access_key == "access-key"
 
 
 def test_the_storage_gets_the_keys_and_the_settings_and_log_do_not(monkeypatch, caplog):
     import importlib
 
     from app import settings
+    from app.config import ImageStorageConfig
     from app.storage import ArchiveS3Store
 
     with monkeypatch.context() as context:
@@ -238,9 +243,10 @@ def test_the_storage_gets_the_keys_and_the_settings_and_log_do_not(monkeypatch, 
         }.items():
             context.setenv(key, value)
         module = importlib.reload(settings)
-        project = {
-            name: getattr(module, name) for name in dir(module) if name.isupper()
-        }
+        # As Scrapy loads them.
+        loaded = BaseSettings()
+        loaded.setmodule(module)
+        project = loaded.copy_to_dict()
         with caplog.at_level(logging.DEBUG):
             crawler = get_crawler(settings_dict=project)
             pipeline = MinutePathImagesPipeline.from_crawler(crawler)
@@ -250,6 +256,9 @@ def test_the_storage_gets_the_keys_and_the_settings_and_log_do_not(monkeypatch, 
     assert "s3://grenmet-assets/wxwatch/" in caplog.text
     assert "-for-the-log-test" not in caplog.text
     assert "-for-the-log-test" not in repr(crawler.settings.copy_to_dict())
+    # An object can hold a key that its text does not show.
+    for name in loaded:
+        assert not isinstance(loaded[name], ImageStorageConfig), name
     assert isinstance(pipeline.store, ArchiveS3Store)
     used = pipeline.store.s3_client._request_signer._credentials
     assert used.access_key == "access-key-for-the-log-test"

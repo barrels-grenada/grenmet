@@ -102,6 +102,51 @@ async def test_latest_is_anonymous_public_sources_only_newest_per_product(
 
 
 @pytest.mark.no_db_reset
+async def test_twenty_newer_satellite_pictures_leave_room_for_both_maps(
+    async_client, public_database, weather_engine
+):
+    """Desk, phone and older sizes together are twenty products of one source."""
+    assert public_database is None
+    with weather_engine.begin() as connection:
+        for path, observed, name, spider, key in [
+            (
+                f"sat/{number}.jpg",
+                f"2026-09-17T07:{number:02d}:00Z",
+                f"20262600700_view-{number}.jpg",
+                "goes19",
+                f"goes19:view-{number}.jpg",
+            )
+            for number in range(20)
+        ] + [
+            (
+                "ec/waves.png",
+                "2026-09-17T06:00:00Z",
+                "2026091706_medium-wave.png",
+                "ecmwf_charts",
+                "ecmwf_charts:medium-wave.png",
+            )
+        ]:
+            connection.exec_driver_sql(
+                "INSERT INTO weather_images(storage_path, fetched_at, observation_time,"
+                " name, spider_name, product_key) VALUES (%s, '2026-09-17T08:00:00Z',"
+                " %s, %s, %s, %s)",
+                (path, observed, name, spider, key),
+            )
+
+    response = await async_client.get("/api/v1/wxwatch/public/latest")
+
+    images = response.json()["images"]
+    assert len(images) == 20
+    assert [image["product"] for image in images[:18]] == [
+        f"view-{number}.jpg" for number in range(19, 1, -1)
+    ]
+    assert {image["product"] for image in images[18:]} == {
+        "medium-wave.png",
+        "medium-wind-10m.png",
+    }
+
+
+@pytest.mark.no_db_reset
 async def test_latest_filters_by_product_and_returns_empty_honestly(
     async_client, public_database
 ):

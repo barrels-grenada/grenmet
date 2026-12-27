@@ -3,7 +3,8 @@ Description=Satellite pictures in the phone size, every ten minutes
 
 [Timer]
 # NOAA adds a picture every ten minutes, about 16 minutes after it was taken, and the
-# site marks one as old after 30. A run takes about a minute.
+# site marks one as old after 30. A run takes about a minute. The desk run starts at :22,
+# between two of these.
 OnCalendar=*:07/10
 AccuracySec=30s
 # A run that was missed is not made up: after a pause it would start together with the

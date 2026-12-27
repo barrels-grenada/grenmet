@@ -120,11 +120,16 @@ sudo systemctl enable --now wxwatch-collector@goes19-phone.timer \
   wxwatch-collector@goes19.timer wxwatch-collector@ecmwf_charts.timer
 ```
 
+The desk run starts at 22 minutes past 00, 03, 06 ... UTC. NOAA's picture of the full hour
+is out about 16 minutes later, and the phone runs start at :07, :17, :27 and so on: the API
+takes one run of a source at a time, so keep the minutes apart when you change one.
+
 ## How to check
 
 - `systemctl list-timers 'wxwatch-collector@*'` names the next run of each.
 - `curl -s https://<API host>/api/v1/wxwatch/public/latest` lists fourteen pictures: eight
-  for the desk, four for the public site and two maps.
+  for the desk, four for the public site and two maps. Sizes that were collected earlier
+  come after them, up to twenty in all; the two maps always keep their places.
 - "Weather now" shows Satellite, Wind and Waves.
 - When a source has not finished a run for three hours, the roles chosen in the
   notification settings get a notice (`WXWATCH_FEED_STALE_MINUTES`).

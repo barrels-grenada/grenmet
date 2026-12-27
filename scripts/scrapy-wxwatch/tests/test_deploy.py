@@ -34,6 +34,19 @@ def test_a_missed_small_run_is_not_made_up_beside_the_desk_run():
     assert _values(small, "Persistent") == ["false"]
 
 
+def test_the_desk_run_starts_after_the_picture_is_out_and_between_two_small_runs():
+    small = (DEPLOY / "wxwatch-collector@goes19-phone.timer").read_text()
+    desk = (DEPLOY / "wxwatch-collector@goes19.timer").read_text()
+    (first,) = re.findall(r"^\*:(\d\d)/10$", *_values(small, "OnCalendar"))
+    (minute,) = re.findall(
+        r"^\*-\*-\* 00/3:(\d\d):00 UTC$", *_values(desk, "OnCalendar")
+    )
+
+    assert int(minute) >= 20
+    # Four minutes or more on both sides.
+    assert 4 <= (int(minute) - int(first)) % 10 <= 6
+
+
 def test_the_service_runs_one_job_without_a_shell_or_a_container():
     assert _values(SERVICE, "ExecStart") == [
         "/opt/wxwatch-collector/.venv/bin/python run_crawlers.py %i"

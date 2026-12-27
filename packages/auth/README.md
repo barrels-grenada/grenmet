@@ -249,6 +249,19 @@ Revoke all sessions for the user.
 
 ### Redirect helpers
 
+#### Lock and unlock (staff apps, ADR-0086)
+
+After an hour without activity the session of a staff app is locked: `isSessionLocked(error)`
+is true for the API's refusal. **Keep the cookie then**, the unlock needs it.
+
+- `sessionLockResponse(config, request)`: the app's `POST /auth/lock`. The page asks for the
+  state, reports typing and sends the password or passkey; the session secret comes from the
+  cookie. Same-origin requests only.
+- `signInOrUnlock(config, request, unlockPath)`: the app's `/auth/start`.
+- `loadUnlockPage(config, returnTo)`: what the unlock page needs, or where to go instead.
+
+The screens are in `@barrelsgd/admin-kit` (`SignInWatch`, `UnlockPage`).
+
 #### `buildSharedSignInUrl(config, { origin, returnTo? })`
 
 Build a redirect URL to `web-auth` that includes the return destination. Use this to send unauthenticated users to sign-in.
@@ -280,6 +293,8 @@ For apps registered for single sign-on in `apps/api/fastapi/src/auth/apps.py`
 // src/app/auth/start/route.ts — link "Continue with your Barrels account" here
 export function GET(request: NextRequest) {
   return startAppSignIn(authConfig, request); // ?returnTo=/local/path
+  // A staff app: signInOrUnlock(authConfig, request, "/unlock"), so that a locked
+  // session goes to the app's unlock page instead.
 }
 
 // src/app/auth/callback/route.ts — the app's registered callback

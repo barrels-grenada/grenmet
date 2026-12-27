@@ -211,11 +211,12 @@ describe("pages", () => {
     /<(?:(?:Wide)?OrganisationPage|PageAccountProvider)\b[^>]*>/gu;
   /** The returns of the page itself, not of a function inside it. */
   const RETURN_RE = /^ {2,4}return\b\s*\(?\s*(.*)/gmu;
-  /** They draw their own `main`: the list of organisations, with its body inside, and two without a record. */
+  /** They draw their own `main`: the list of organisations, with its body inside, and three without a record. */
   const OWN_MAIN = [
     "app/page.tsx",
     "app/auth/not-done/page.tsx",
     "app/signin/page.tsx",
+    "app/unlock/page.tsx",
   ];
 
   function resolve(from: string, name: string): string | undefined {

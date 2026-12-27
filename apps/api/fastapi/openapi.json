@@ -334,7 +334,7 @@
           "login"
         ],
         "summary": "Revoke a persisted session",
-        "description": "Revoke the current persisted session. This endpoint is idempotent.",
+        "description": "Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. Other browsers and devices stay signed in.",
         "operationId": "authLogoutSession",
         "requestBody": {
           "content": {
@@ -535,7 +535,7 @@
           "login"
         ],
         "summary": "Reset Password",
-        "description": "Reset password.",
+        "description": "Reset the password with the emailed link. Every session ends and none opens:\nthe person signs in with the new password, and with a second step where one is set\n(OWASP, Forgot Password).",
         "operationId": "authResetPassword",
         "requestBody": {
           "content": {
@@ -553,7 +553,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/PasswordResetResponse"
                 }
               }
             }
@@ -656,7 +656,8 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
       }
     },
     "/api/v1/auth/password/recovery/preview": {
@@ -89330,6 +89331,278 @@
                     }
                   ],
                   "title": "Response 429 Authacceptsuperuserinvitation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/state": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Where a staff app's session stands",
+        "description": "Says whether the session is open or locked after the idle timeout, how long until it locks and until it ends, and what unlocks it. Asking is no activity; `active` counts what the person does on the page, such as typing. It never opens a locked session.",
+        "operationId": "authSessionState",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionStateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The session ended: sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a staff app's session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another account is signed in now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/unlock/options": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Start a passkey unlock",
+        "description": "Returns the options for navigator.credentials.get on the locked app's own page and a single-use ceremony token bound to this session.",
+        "operationId": "authSessionUnlockOptions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptionsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not locked, or no passkey to use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The session ended: sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a staff app's session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another account is signed in now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsessionunlockoptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/unlock": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Unlock a staff app's session",
+        "description": "Opens a locked session again with the password or a passkey, with every staff app of the same sign-in. The absolute lifetime does not move and no confirmation is stamped. A wrong password or passkey counts on the account lockout (429 when locked) and is audited.",
+        "operationId": "authSessionUnlock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionUnlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The password or passkey is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The session ended: sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a staff app's session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another account is signed in now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsessionunlock"
                 }
               }
             }
@@ -201091,6 +201364,29 @@
         ],
         "title": "PassportTrailPublic"
       },
+      "PasswordResetResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "password_ready": {
+            "type": "boolean",
+            "title": "Password Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "email",
+          "password_ready"
+        ],
+        "title": "PasswordResetResponse"
+      },
       "PasswordResetSignIn": {
         "properties": {
           "token": {
@@ -219632,6 +219928,28 @@
         ],
         "title": "SessionAccessTokenResponse"
       },
+      "SessionLockRequest": {
+        "properties": {
+          "session_token": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 32,
+            "title": "Session Token"
+          },
+          "account": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account",
+            "description": "The account the page was opened for."
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_token",
+          "account"
+        ],
+        "title": "SessionLockRequest"
+      },
       "SessionLoginRequest": {
         "properties": {
           "email": {
@@ -219812,6 +220130,85 @@
         ],
         "title": "SessionPublic"
       },
+      "SessionStatePublic": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatePublicPropertiesStatusEnum"
+          },
+          "locks_in_seconds": {
+            "type": "integer",
+            "title": "Locks In Seconds",
+            "description": "0 when locked."
+          },
+          "ends_in_seconds": {
+            "type": "integer",
+            "title": "Ends In Seconds"
+          },
+          "password": {
+            "type": "boolean",
+            "title": "Password",
+            "default": false
+          },
+          "passkey": {
+            "type": "boolean",
+            "title": "Passkey",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "name",
+          "status",
+          "locks_in_seconds",
+          "ends_in_seconds"
+        ],
+        "title": "SessionStatePublic",
+        "description": "Where a staff app's session stands. Seconds, so a wrong clock does no harm."
+      },
+      "SessionStateRequest": {
+        "properties": {
+          "session_token": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 32,
+            "title": "Session Token"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "The account the page was opened for; left out by a page that only asks whose session this is."
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "The person did something on the page: count it as activity.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_token"
+        ],
+        "title": "SessionStateRequest"
+      },
       "SessionTokenRequest": {
         "properties": {
           "session_token": {
@@ -219826,6 +220223,67 @@
           "session_token"
         ],
         "title": "SessionTokenRequest"
+      },
+      "SessionUnlockRequest": {
+        "properties": {
+          "session_token": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 32,
+            "title": "Session Token"
+          },
+          "account": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account",
+            "description": "The account the page was opened for."
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "ceremony_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceremony Token"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_token",
+          "account"
+        ],
+        "title": "SessionUnlockRequest",
+        "description": "One proof: the password, or the browser's answer to the passkey options."
       },
       "SessionUserPublic": {
         "properties": {
@@ -246669,6 +247127,13 @@
           "Information",
           "Advisory",
           "All clear"
+        ]
+      },
+      "SessionStatePublicPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "open",
+          "locked"
         ]
       },
       "SettlementChannelPropertiesChannelEnum": {

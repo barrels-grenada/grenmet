@@ -92,7 +92,13 @@ function notRun(error: DeskError): DeskError {
       title: error.title.replace("Not done", "The check was not made"),
     };
   return error.kind === "session"
-    ? error
+    ? {
+        ...error,
+        title: error.title.replace(
+          "so this was not done",
+          "so the check was not made"
+        ),
+      }
     : {
         ...error,
         title:

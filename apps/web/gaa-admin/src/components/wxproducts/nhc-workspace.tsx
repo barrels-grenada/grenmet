@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import { reportError } from "@/lib/report-error";
 import { NHC_FAMILIES, nhcRequest } from "@/lib/wxproducts/nhc-api";
 import { useEregisterCan } from "./eregister-access";
@@ -94,7 +95,8 @@ export function NhcWorkspace({
       try {
         const current = await nhcRequest(
           `jobs/${encodeURIComponent(requestId)}`,
-          nhcJobSchema
+          nhcJobSchema,
+          { headers: BACKGROUND_READ }
         );
         if (cancelled) return;
         setJob(current);

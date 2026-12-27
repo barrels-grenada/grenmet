@@ -7,6 +7,7 @@ vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
 const page = vi.hoisted(() => ({ location: { pathname: "/" } }));
 vi.mock("sonner", () => ({ toast: { dismiss: vi.fn(), error: vi.fn() } }));
 
+import { CHECK_SIGN_IN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { waitForAccount } from "./page-account-client";
@@ -14,7 +15,10 @@ import { queryClient } from "./query-client";
 
 beforeEach(() => {
   page.location.pathname = "/";
-  vi.stubGlobal("window", { location: page.location });
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { location: page.location })
+  );
   waitForAccount(false);
 });
 
@@ -256,4 +260,17 @@ describe("a press without signal", () => {
     expect(toast.error).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledTimes(1);
   });
+});
+
+it("leaves a refused call to the page's own sign-in watch", async () => {
+  const looked = vi.fn((event: Event) => event.preventDefault());
+  window.addEventListener(CHECK_SIGN_IN_EVENT, looked);
+  await queryClient
+    .fetchQuery({
+      queryFn: () => Promise.reject({ status: 401 }),
+      queryKey: ["locked"],
+    })
+    .catch(() => undefined);
+  expect(looked).toHaveBeenCalledTimes(1);
+  expect(signOut).not.toHaveBeenCalled();
 });

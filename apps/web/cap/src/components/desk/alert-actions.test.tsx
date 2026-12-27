@@ -1282,7 +1282,9 @@ describe("approval and publishing by a colleague", () => {
     show(deskAlert({ lifecycle_state: "APPROVED" }));
     await take("Publish", "Publish real warning");
     expect(
-      await screen.findByRole("link", { name: "Sign in again" })
+      await screen.findByRole("link", {
+        name: "Sign in again (opens a new tab)",
+      })
     ).toHaveAttribute("href", "/desk/signin");
   });
 });

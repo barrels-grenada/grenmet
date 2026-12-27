@@ -1,0 +1,267 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { checkSignIn, SIGN_IN_OPEN_EVENT } from "../lib/session-lock";
+import { SignInWatch } from "./sign-in-watch";
+
+const MINUTE = 60;
+const api = vi.fn<(body: Record<string, unknown>) => Response>();
+const open = (locks: number, ends = 600 * MINUTE) =>
+  Response.json({
+    ends_in_seconds: ends,
+    locks_in_seconds: locks,
+    status: "open",
+  });
+const locked = (fields: object = { password: true }) =>
+  Response.json({ status: "locked", ...fields });
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date("2027-01-04T12:00:00Z") });
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.open = true;
+  };
+  api.mockReset();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((_url: string, init: RequestInit) =>
+      Promise.resolve(api(JSON.parse(String(init.body))))
+    )
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const wait = (seconds: number) =>
+  act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+
+async function show(coverOthers?: boolean) {
+  render(
+    <>
+      <input aria-label="Remarks" defaultValue="typed words" />
+      <SignInWatch
+        account="a1"
+        coverOthers={coverOthers}
+        name="Ada"
+        signOut={{ action: "/auth/logout" }}
+      />
+    </>
+  );
+  await wait(1);
+}
+
+const typed = () => api.mock.calls.filter(([body]) => body.active === true);
+
+describe("before it locks", () => {
+  it("says nothing and asks nothing more while there is time", async () => {
+    api.mockImplementation(() => open(60 * MINUTE));
+    await show();
+    await wait(30 * MINUTE);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns, and Stay signed in counts as activity", async () => {
+    api.mockImplementation((body) =>
+      open(body.active ? 60 * MINUTE : 4 * MINUTE)
+    );
+    await show();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This page locks in about 4 minutes"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    await wait(1);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(typed()[0]?.[0]).toMatchObject({ account: "a1", action: "state" });
+  });
+
+  it("counts typing, at most once in five minutes", async () => {
+    api.mockImplementation(() => open(60 * MINUTE));
+    await show();
+    for (let second = 0; second < 240; second += 10) {
+      fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "a" });
+      await wait(10);
+    }
+    expect(typed()).toHaveLength(1);
+    await wait(2 * MINUTE);
+    fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "a" });
+    expect(typed()).toHaveLength(2);
+  });
+
+  it("warns before the whole sign-in ends, without an offer to stay", async () => {
+    api.mockImplementation(() => open(60 * MINUTE, 9 * MINUTE));
+    await show();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "You need to sign in again at"
+    );
+    expect(screen.queryByRole("button", { name: "Stay signed in" })).toBeNull();
+  });
+});
+
+describe("once it is locked", () => {
+  it("covers the page, keeps what was typed, and the password opens it", async () => {
+    api.mockImplementation((body) =>
+      body.action === "unlock" ? open(60 * MINUTE) : locked()
+    );
+    await show();
+    const dialog = screen.getByRole("dialog", { name: "Locked" });
+    expect(dialog).toHaveTextContent("What you typed is still here");
+    fireEvent.change(screen.getByLabelText("Your password"), {
+      target: { value: "secret words" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await wait(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Remarks")).toHaveValue("typed words");
+    expect(api).toHaveBeenCalledWith({
+      account: "a1",
+      action: "unlock",
+      password: "secret words",
+    });
+  });
+
+  it("says why a password was refused, and empties the field", async () => {
+    api.mockImplementation((body) =>
+      body.action === "unlock"
+        ? Response.json({ detail: "That did not match." }, { status: 400 })
+        : locked()
+    );
+    await show();
+    const field = screen.getByLabelText("Your password");
+    fireEvent.change(field, { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await wait(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("That did not match.");
+    expect(field).toHaveValue("");
+  });
+
+  it("offers the passkey first", async () => {
+    api.mockImplementation(() => locked({ passkey: true, password: true }));
+    await show();
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names[0]).toBe("Unlock with your passkey");
+    expect(screen.getByLabelText("Or use your password")).toBeVisible();
+  });
+
+  it("tells the page when it is open again", async () => {
+    const told = vi.fn();
+    window.addEventListener(SIGN_IN_OPEN_EVENT, told);
+    api.mockImplementationOnce(() => locked());
+    api.mockImplementation(() => open(60 * MINUTE));
+    await show();
+    expect(told).not.toHaveBeenCalled();
+    await wait(16);
+    expect(told).toHaveBeenCalledTimes(1);
+    window.removeEventListener(SIGN_IN_OPEN_EVENT, told);
+  });
+
+  it("opens by itself when it was unlocked in another tab", async () => {
+    api.mockImplementationOnce(() => locked());
+    api.mockImplementation(() => open(60 * MINUTE));
+    await show();
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await wait(16);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not count typing on the cover as activity", async () => {
+    api.mockImplementation(() => locked());
+    await show();
+    fireEvent.keyDown(screen.getByLabelText("Your password"), { key: "a" });
+    await wait(1);
+    expect(typed()).toHaveLength(0);
+  });
+
+  it("lets somebody else sign out and in", async () => {
+    api.mockImplementation(() => locked());
+    await show();
+    const button = screen.getByRole("button", {
+      name: "Sign out and sign in as yourself",
+    });
+    expect(button.closest("form")).toHaveAttribute("action", "/auth/logout");
+    expect(button.closest("form")).toHaveAttribute("method", "post");
+  });
+
+  it("covers an unattended page also when the server cannot be reached", async () => {
+    api.mockImplementationOnce(() => open(6 * MINUTE));
+    api.mockImplementation(() => new Response("", { status: 503 }));
+    await show();
+    await wait(7 * MINUTE);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
+  it("covers a page at the first key after it was left", async () => {
+    api.mockImplementationOnce(() => open(60 * MINUTE));
+    api.mockImplementation(() => locked());
+    await show();
+    vi.setSystemTime(Date.now() + 61 * MINUTE * 1000);
+    fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "Enter" });
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    expect(typed()).toHaveLength(0);
+  });
+
+  it("looks at once when a call of the page was refused", async () => {
+    expect(checkSignIn()).toBe(false);
+    api.mockImplementationOnce(() => open(60 * MINUTE));
+    api.mockImplementation(() => locked());
+    await show();
+    expect(checkSignIn()).toBe(true);
+    await wait(1);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
+  it("leaves the page to who is typing on it without a connection", async () => {
+    api.mockImplementationOnce(() => open(6 * MINUTE));
+    api.mockImplementation(() => new Response("", { status: 503 }));
+    await show();
+    await wait(5 * MINUTE);
+    fireEvent.keyDown(screen.getByLabelText("Remarks"), { key: "a" });
+    await wait(2 * MINUTE);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("somebody else signed in, and comes to the open page of the first person", () => {
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])("coverOthers %s", async (coverOthers, covers) => {
+    api.mockImplementationOnce(() => open(60 * MINUTE));
+    api.mockImplementation(() => Response.json({}, { status: 409 }));
+    await show(coverOthers);
+    fireEvent.focus(window);
+    await wait(1);
+    expect(screen.queryAllByRole("dialog")).toHaveLength(covers);
+  });
+});
+
+describe("once the sign-in has ended", () => {
+  it("keeps the page and offers a sign-in for the same person in a new tab", async () => {
+    api.mockImplementationOnce(() =>
+      Response.json({ detail: "over" }, { status: 401 })
+    );
+    api.mockImplementation(() => open(60 * MINUTE));
+    await show();
+    const link = screen.getByRole("link", {
+      name: "Sign in again (opens a new tab)",
+    });
+    expect(link).toHaveAttribute("href", "/auth/start?account=a1");
+    expect(link).toHaveAttribute("target", "_blank");
+    fireEvent.focus(window);
+    await wait(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Remarks")).toHaveValue("typed words");
+  });
+
+  it("stays covered when somebody else signed in", async () => {
+    api.mockImplementationOnce(() => locked());
+    api.mockImplementation(() => Response.json({}, { status: 409 }));
+    await show();
+    await wait(16);
+    expect(
+      screen.getByRole("dialog", { name: "Somebody else is signed in" })
+    ).toHaveTextContent("ask Ada first");
+    expect(screen.queryByLabelText("Your password")).toBeNull();
+  });
+});

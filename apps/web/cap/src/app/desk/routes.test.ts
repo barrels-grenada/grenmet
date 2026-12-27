@@ -5,6 +5,8 @@ import { STAFF_ID } from "@/test/desk-gate.fixture";
 const auth = vi.hoisted(() => ({
   clearSessionCookieOnResponse: vi.fn(),
   exchangeSessionForAccessToken: vi.fn(),
+  isLockedAnswer: () => Promise.resolve(false),
+  isSessionLocked: () => false,
   logoutSession: vi.fn(),
   readSessionCookie: vi.fn(),
   getRequestOrigin: (headers: Headers) => `https://${headers.get("host")}`,

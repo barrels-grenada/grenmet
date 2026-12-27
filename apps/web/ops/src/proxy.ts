@@ -20,6 +20,7 @@ const PUBLIC_PATHS = [
   "/signin",
   "/api/health",
   "/auth/start",
+  "/auth/lock",
   "/auth/callback",
   // Browsers post CSP violation reports here without a session (#3462).
   "/csp-report",
@@ -146,6 +147,14 @@ function route(
   if (pathname === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
       return next();
+    }
+    // A session that is locked, not over, is unlocked there instead.
+    if (request.cookies.has(env.OPS_SESSION_COOKIE_NAME)) {
+      return withCsp(
+        NextResponse.redirect(
+          new URL(`/auth/start${request.nextUrl.search}`, request.url)
+        )
+      );
     }
     return withCsp(startAppSignIn(getAuthConfig(), request));
   }

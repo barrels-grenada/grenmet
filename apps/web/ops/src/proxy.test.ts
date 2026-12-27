@@ -32,6 +32,15 @@ describe("proxy", () => {
     expect(location.searchParams.get("returnTo")).toBe("/gaa");
   });
 
+  it("lets the server decide between unlock and sign-in when there is a session", () => {
+    const response = proxy(
+      request("/signin?returnTo=%2Fgaa", "ops_session=abc")
+    );
+    expect(response.headers.get("location")).toContain(
+      "/auth/start?returnTo=%2Fgaa"
+    );
+  });
+
   it("answers 401 to a signed-out poll instead of redirecting it", () => {
     expect(proxy(request("/api/picture/gaa")).status).toBe(401);
   });

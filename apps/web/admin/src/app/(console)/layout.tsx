@@ -1,7 +1,7 @@
 import { ConsoleShell } from "@/components/console-shell";
 import { PlainPage } from "@/components/plain-page";
 import { StaffOnly } from "@/components/staff-only";
-import { requireGate } from "@/lib/staff-gate";
+import { getSectionGate } from "@/lib/staff-gate";
 
 // Every page re-checks the gate itself: layouts and pages render in parallel,
 // so the shell alone must never be what protects data.
@@ -15,7 +15,9 @@ export const dynamic = "force-dynamic";
 export default async function ConsoleLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const gate = await requireGate();
+  const gate = await getSectionGate("/");
+  // The page sends the person to sign in, with its own address to come back to.
+  if (gate.status === "signed-out") return children;
   if (gate.status !== "staff") {
     return (
       <PlainPage>
@@ -25,7 +27,12 @@ export default async function ConsoleLayout({
   }
 
   return (
-    <ConsoleShell email={gate.email} holder={gate} name={gate.name}>
+    <ConsoleShell
+      account={gate.userId}
+      email={gate.email}
+      holder={gate}
+      name={gate.name}
+    >
       {children}
     </ConsoleShell>
   );

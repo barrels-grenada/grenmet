@@ -832,7 +832,7 @@ outliers moved, with no aliases (operation IDs unchanged unless noted):
 | `/auth/modern/security*`                                                    | `/auth/users/me/security*`                                                                     |
 | `GET /2fa/status`, `POST /2fa/{setup,activate,disable}`                     | `GET /auth/users/me/security/2fa`, `POST /auth/users/me/security/2fa/{setup,activate,disable}` |
 
-**Reset and sign in (#3085).** `POST /auth/password/reset/sign-in` (public: the single-use reset link is the proof, 5 a minute) takes `{ token, new_password, totp_code?, client_type?, app_name? }`, saves the password like `POST /auth/password/reset` (every session of the account ends) and answers `{ message, session }` with a new session in the shape of `POST /auth/sessions` (`session` is null for an account still waiting to set a password, which password sign-in refuses). An account with two-step verification must send `totp_code`: without a right one the answer is 400 "Two-factor authentication code required or invalid" and nothing changes, the link stays usable. Additive: `POST /auth/password/reset` is unchanged and returns no session.
+**Reset and sign in (#3085).** `POST /auth/password/reset/sign-in` (public: the single-use reset link is the proof, 5 a minute) takes `{ token, new_password, totp_code?, client_type?, app_name? }`, saves the password like `POST /auth/password/reset` (every session of the account ends) and answers `{ message, session }` with a new session in the shape of `POST /auth/sessions` (`session` is null for an account still waiting to set a password, which password sign-in refuses). An account with two-step verification must send `totp_code`: without a right one the answer is 400 "Two-factor authentication code required or invalid" and nothing changes, the link stays usable. **Deprecated 27 Dec 2026** (ADR-0086, amended the same day): the reset page uses `POST /auth/password/reset`, which ends every session, opens none and answers `{ message, email, password_ready }` (`password_ready` is false for an account still waiting to set a password, which signs in with an emailed code) and clears the sign-in lock of wrong passwords, not the authenticator's; the person then signs in with the new password and any second step, as OWASP advises. Remove the route in the release after the one that ships this.
 
 **Breached passwords (#2422).** These routes answer 400 "This password has appeared in a known data breach. Choose a different password." when the new password is listed in a breach: `POST /auth/users` (admin-created account), `PATCH /auth/users/{user_id}` when the body sends `password`, `PATCH /auth/users/me/password`, `POST /auth/password/reset`, `POST /auth/password/reset/sign-in`, `POST /auth/password/setup/confirm` (sign-in setup and activation links), and the email-verification link that sets a password. Each check runs after the token lookup or the current-password check and before the link is spent or any field changes. Not checked: public sign-up (it takes no password), sign-in (`POST /auth/token` and the other login routes), seeding, and random placeholder passwords. The check sends only the first five hex characters of the password's SHA-1 to the Pwned Passwords range API, fails open after 2 seconds, and is on in production only unless `BREACH_CHECK_ENABLED` says otherwise (`docs/env.md`).
 
@@ -891,14 +891,15 @@ A later release (#2919) adds a key id, issuer and per-app audience to access tok
 Clients must treat the token as opaque.
 Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
 permission, staff-scope apps, CMS) last 12 hours from sign-in
-with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
+with a 1-hour idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
 shorten the absolute limit, but no registered app sets one (#3757, ADR-0086): every app gets the
 everyday rule (30 days, 14 idle) unless the person is privileged, so clients must not assume
 30 days for every person. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
-`session_idle`, and the session is revoked. The code is on the first refusal only: a repeat
+`session_idle`, and the session is revoked. An idle session of a staff app answers `session_locked`
+instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. The code of a revoked session is on the first refusal only: a repeat
 exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
 validation (plain 401) before the session check, so clients must not rely on the code being
 present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is

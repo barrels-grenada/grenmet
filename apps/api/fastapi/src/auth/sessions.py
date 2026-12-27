@@ -5,11 +5,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import literal, select, update
+from sqlalchemy import ColumnElement, and_, func, literal, or_, select, true, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.apps import (
+    all_apps,
     find_app,
     get_app,
     is_app_scoped,
@@ -31,7 +32,13 @@ from src.auth.schemas import (
     SessionCreate,
 )
 from src.auth.second_factor import METHOD_RECOVERY, METHOD_TOTP, passkey_counts
-from src.auth.session_policy import SessionLifetimeError, absolute_end, end_reason
+from src.auth.session_policy import (
+    SessionLifetimeError,
+    absolute_end,
+    can_unlock,
+    end_reason,
+    session_policy,
+)
 from src.auth.user_queries import get_user_by_id
 from src.auth.utils import (
     create_access_token,
@@ -322,10 +329,19 @@ async def end_session_past_lifetime(
 
     Does nothing while the session is live. Raises ``SessionLifetimeError`` (401,
     ``code`` ``session_expired`` or ``session_idle``) after the revoke is committed.
+
+    An idle session of a staff app is refused as ``session_locked`` and kept: it can do
+    nothing until ``session_lock.unlock``. The account session of a privileged person
+    is kept too, so that the same unlock brings it back.
     """
     reason = end_reason(db_session, utc_now())
     if reason is None:
         return
+    if reason == "idle" and db_session.revoked_at is None:
+        if can_unlock(db_session):
+            raise SessionLifetimeError("locked")
+        if db_session.privileged and not is_registered(db_session.app_name):
+            raise SessionLifetimeError("idle")
     if db_session.revoked_at is None:
         await revoke_session(session=session, db_session=db_session)
         user = await get_user_by_id(session=session, user_id=db_session.user_id)
@@ -362,6 +378,7 @@ async def touch_session(
     session.add(db_session)
     await session.commit()
     await session.refresh(db_session)
+    await share_activity(session=session, db_session=db_session)
     return db_session
 
 
@@ -386,17 +403,129 @@ async def record_activity(
     db_session.updated_at = now
     session.add(db_session)
     await session.commit()
+    await share_activity(session=session, db_session=db_session)
+
+
+def _same_sign_in(db_session: AuthSession) -> ColumnElement[bool]:
+    """The sessions that began with the same sign-in as ``db_session``.
+
+    A handoff and a refresh carry ``signed_in_at`` unchanged, so the account session of
+    a browser and every app opened from it share it, to the microsecond. Another
+    browser or device signed in at another moment."""
+    return and_(
+        AuthSession.user_id == db_session.user_id,
+        func.coalesce(AuthSession.signed_in_at, AuthSession.created_at)
+        == (db_session.signed_in_at or db_session.created_at),
+        AuthSession.revoked_at.is_(None),
+    )
+
+
+def _staff_app_keys() -> list[str]:
+    return [app.key for app in all_apps() if app.scope == "staff"]
+
+
+def _account_session() -> ColumnElement[bool]:
+    """The auth.barrels.gd session: it names no registered app."""
+    return or_(
+        AuthSession.app_name.is_(None),
+        AuthSession.app_name.not_in([app.key for app in all_apps()]),
+    )
+
+
+async def last_work(*, session: AsyncSession, db_session: AuthSession) -> datetime:
+    """When this sign-in was last used for work: signing in, or a staff app since.
+
+    Looking at the account pages does not count. They stay open for days, so the next
+    person at the computer could otherwise renew a locked sign-in from there."""
+    used = await session.scalar(
+        select(func.max(AuthSession.last_used_at)).where(
+            _same_sign_in(db_session), AuthSession.app_name.in_(_staff_app_keys())
+        )
+    )
+    signed_in = db_session.signed_in_at or db_session.created_at
+    return max(used, signed_in) if used is not None else signed_in
+
+
+async def share_activity(
+    *, session: AsyncSession, db_session: AuthSession, unlock: bool = False
+) -> None:
+    """Work in one staff app counts for the whole sign-in of this browser.
+
+    Its other staff apps and the account session behind them get the same activity, so
+    a person who works in one is not locked out of the next. A session that is already
+    idle stays so, except for ``unlock``, after the person proved who they are. The
+    absolute lifetime never moves."""
+    if not can_unlock(db_session):
+        return
+    now = db_session.last_used_at
+    rows = select(AuthSession.id).where(
+        _same_sign_in(db_session),
+        or_(_account_session(), AuthSession.app_name.in_(_staff_app_keys())),
+    )
+    if unlock:
+        rows = rows.where(AuthSession.last_used_at < now)
+    else:
+        idle = session_policy(db_session.app_name, db_session.privileged).idle
+        rows = rows.where(
+            AuthSession.last_used_at <= now - ACTIVITY_WRITE_INTERVAL,
+            AuthSession.last_used_at > now - idle,
+        )
+    # Two apps can do this at once. A fixed order, and a row that another request holds
+    # is passed over (that request writes the same time), so they never wait in a circle.
+    held = rows.order_by(AuthSession.id).with_for_update(skip_locked=not unlock)
+    ids = list((await session.scalars(held)).all())
+    if ids:
+        await session.execute(
+            update(AuthSession)
+            .where(AuthSession.id.in_(ids))
+            .values(last_used_at=now, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+    await session.commit()
+
+
+async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None:
+    """Log out of a session, and of what its sign-in opened in this browser.
+
+    One sign-in opens every staff app (ADR-0086, amended 27 Dec 2026), so an account
+    session left behind would open them for the next person at the computer. A staff app
+    therefore ends the whole sign-in. The account session ends its staff apps with it,
+    also when a new sign-in replaces it: nothing would end them later. Any other app
+    ends alone, and other browsers and devices keep their sessions."""
+    # Account before session (src/auth/AGENTS.md, Lock order). A refresh that is under
+    # way finishes first, and its new session is ended here too.
+    await session.execute(
+        select(User.id).where(User.id == db_session.user_id).with_for_update()
+    )
+    await revoke_session(session=session, db_session=db_session, commit=False)
+    if can_unlock(db_session):
+        opened: ColumnElement[bool] = true()
+    elif not is_registered(db_session.app_name):
+        opened = or_(_account_session(), AuthSession.app_name.in_(_staff_app_keys()))
+    else:
+        await session.commit()
+        return
+    now = utc_now()
+    await session.execute(
+        update(AuthSession)
+        .where(_same_sign_in(db_session), opened)
+        .values(revoked_at=now, updated_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
 
 
 async def revoke_session(
-    *, session: AsyncSession, db_session: AuthSession
+    *, session: AsyncSession, db_session: AuthSession, commit: bool = True
 ) -> AuthSession:
-    """Revoke a persisted session."""
+    """Revoke a persisted session. ``commit=False`` leaves the commit to the caller."""
     now = utc_now()
     if db_session.revoked_at is None:
         db_session.revoked_at = now
     db_session.updated_at = now
     session.add(db_session)
+    if not commit:
+        return db_session
     await session.commit()
     await session.refresh(db_session)
     return db_session

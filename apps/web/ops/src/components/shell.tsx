@@ -102,6 +102,7 @@ export function opsNavigation(org?: string, safety = false): AdminNavGroup[] {
  * one route without chrome: it is read at 3 m on an unattended screen.
  */
 export function Shell({
+  account,
   children,
   email,
   name,
@@ -110,6 +111,8 @@ export function Shell({
   title,
   wall = false,
 }: Readonly<{
+  /** The signed-in account's id. */
+  account: string;
   children: React.ReactNode;
   email: string;
   name?: string;
@@ -147,6 +150,11 @@ export function Shell({
       }
       layoutControls={false}
       navigation={opsNavigation(org, safety)}
+      staffSignIn={{
+        account,
+        coverOthers: true,
+        signOut: { action: "/auth/logout" },
+      }}
       themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },

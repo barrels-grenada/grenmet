@@ -91,6 +91,27 @@ function MayStillBeSignedIn({
   );
 }
 
+/** No account session is left in this browser: the next person signs in to the app. */
+function NothingLeft({ requested }: { requested: string | null }) {
+  const known = findRequestedApp(requested);
+  const knownHref = known ? getAppHrefs()[known] : undefined;
+  const left = appName(requested);
+  return (
+    <AuthShell>
+      <AuthHeading
+        title={known ? `You signed out of ${left}` : "You're signed out"}
+      >
+        Your Barrels account is not signed in on this browser. Other devices or
+        apps may still be signed in. To end every session, sign in again and
+        choose Sign out of all apps.
+      </AuthHeading>
+      <a className={BUTTON} href={knownHref ?? SIGN_IN_HREF}>
+        {knownHref ? `Sign in to ${left}` : "Sign in"}
+      </a>
+    </AuthShell>
+  );
+}
+
 /**
  * Where an app's Log out lands (ADR-0017). Sending the browser straight back to
  * the app would sign it in again through the still-live account session, so say
@@ -184,27 +205,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     );
   }
 
-  if (!account) {
-    const known = findRequestedApp(requested);
-    return (
-      <AuthShell>
-        <AuthHeading
-          title={
-            known
-              ? `You signed out of ${appName(requested)}`
-              : "You're signed out"
-          }
-        >
-          Your Barrels account is not signed in on this browser. Other devices
-          or apps may still be signed in. To end every session, sign in again
-          and choose Sign out of all apps.
-        </AuthHeading>
-        <a className={BUTTON} href={SIGN_IN_HREF}>
-          Sign in
-        </a>
-      </AuthShell>
-    );
-  }
+  if (!account) return <NothingLeft requested={requested} />;
 
   // `all=1` with a live account: the app ended every session of the person who
   // left, and somebody else is signed in on this browser. No sign-out button here:

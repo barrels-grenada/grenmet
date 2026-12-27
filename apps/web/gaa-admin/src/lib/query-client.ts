@@ -1,3 +1,4 @@
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { notSentMessage, refuseWhenOffline } from "@barrelsgd/ui/lib/not-sent";
 import {
   MutationCache,
@@ -61,6 +62,8 @@ function isAuthFailure(error: unknown): boolean {
 
 function handleAuthFailure(): void {
   if (waitsForItsAccount()) return;
+  // A locked page is unlocked where it is, so nothing typed is lost.
+  if (checkSignIn()) return;
   signOut();
 }
 

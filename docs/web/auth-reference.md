@@ -25,7 +25,7 @@ src/app/
   agree/page.tsx                  ← the one "Agree" screen after a new Terms or Privacy Notice version (#3419); plain form post (works with scripts off), shown by `/` and `/continue` through `lib/terms-api.ts` `agreeDestination`; "Agree" and "Sign out instead" count for the account on the page; a failed lookup never blocks sign-in
   signup/page.tsx                 ← redirects to `/`, keeping `app` and `returnTo`
   forgot-password/page.tsx        ← keeps `returnTo` in a cookie (`lib/reset-return.ts`)
-  reset-password/page.tsx         ← one password field; signs in after reset (#3085)
+  reset-password/page.tsx         ← one password field, then the sign-in form with the address filled in
   code/page.tsx                   ← sign in with an emailed one-time code (account session)
   superuser-invite/page.tsx       ← accept a Barrels superuser invitation: token read from the #fragment in the browser, POST body only, no-referrer (ADR-0059)
   continue/page.tsx               ← single sign-on into another app (ADR-0017; a public client also carries `code_challenge`, `code_challenge_method=S256` and `redirect_uri` through sign-in, ADR-0086; `prompt=login` never issues a code on the live session: "Sign in again" ends this browser's account session and returns without the prompt): hand off, staff access request, or "no access"; no "Join <app>?" for self-service apps (#3081)

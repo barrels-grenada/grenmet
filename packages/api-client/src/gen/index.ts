@@ -143,6 +143,9 @@ export { authSecondStepVerify } from "./clients/authSecondStepVerify.js";
 export { authSendAddPasswordCode } from "./clients/authSendAddPasswordCode.js";
 export { authSendConfirmIdentityCode } from "./clients/authSendConfirmIdentityCode.js";
 export { authSendEmailChangeCode } from "./clients/authSendEmailChangeCode.js";
+export { authSessionState } from "./clients/authSessionState.js";
+export { authSessionUnlock } from "./clients/authSessionUnlock.js";
+export { authSessionUnlockOptions } from "./clients/authSessionUnlockOptions.js";
 export { authSignInOptions } from "./clients/authSignInOptions.js";
 export { authSignInVerify } from "./clients/authSignInVerify.js";
 export { authStepUpOptions } from "./clients/authStepUpOptions.js";
@@ -2119,6 +2122,21 @@ export {
   authSendEmailChangeCodeMutationOptions,
   useAuthSendEmailChangeCode,
 } from "./hooks/useAuthSendEmailChangeCode.js";
+export {
+  authSessionStateMutationKey,
+  authSessionStateMutationOptions,
+  useAuthSessionState,
+} from "./hooks/useAuthSessionState.js";
+export {
+  authSessionUnlockMutationKey,
+  authSessionUnlockMutationOptions,
+  useAuthSessionUnlock,
+} from "./hooks/useAuthSessionUnlock.js";
+export {
+  authSessionUnlockOptionsMutationKey,
+  authSessionUnlockOptionsMutationOptions,
+  useAuthSessionUnlockOptions,
+} from "./hooks/useAuthSessionUnlockOptions.js";
 export {
   authSignInOptionsMutationKey,
   authSignInOptionsMutationOptions,
@@ -10523,6 +10541,7 @@ export type { PassReviewReason } from "./models/PassReviewReason.js";
 export type { PassSearch } from "./models/PassSearch.js";
 export type { PassStatus } from "./models/PassStatus.js";
 export { passStatus } from "./models/PassStatus.js";
+export type { PasswordResetResponse } from "./models/PasswordResetResponse.js";
 export type { PasswordResetSignIn } from "./models/PasswordResetSignIn.js";
 export type { PasswordResetSignInResponse } from "./models/PasswordResetSignInResponse.js";
 export type { PauseChange } from "./models/PauseChange.js";
@@ -11040,10 +11059,16 @@ export type { SendObservationBody } from "./models/SendObservationBody.js";
 export type { SendObservationRequest } from "./models/SendObservationRequest.js";
 export type { ServiceCalendarView } from "./models/ServiceCalendarView.js";
 export type { SessionAccessTokenResponse } from "./models/SessionAccessTokenResponse.js";
+export type { SessionLockRequest } from "./models/SessionLockRequest.js";
 export type { SessionLoginRequest } from "./models/SessionLoginRequest.js";
 export type { SessionLoginResponse } from "./models/SessionLoginResponse.js";
 export type { SessionPublic } from "./models/SessionPublic.js";
+export type { SessionStatePublic } from "./models/SessionStatePublic.js";
+export type { SessionStatePublicPropertiesStatusEnum } from "./models/SessionStatePublicPropertiesStatusEnum.js";
+export { sessionStatePublicPropertiesStatusEnum } from "./models/SessionStatePublicPropertiesStatusEnum.js";
+export type { SessionStateRequest } from "./models/SessionStateRequest.js";
 export type { SessionTokenRequest } from "./models/SessionTokenRequest.js";
+export type { SessionUnlockRequest } from "./models/SessionUnlockRequest.js";
 export type { SessionUserPublic } from "./models/SessionUserPublic.js";
 export type { Settlement } from "./models/Settlement.js";
 export type { SettlementCash } from "./models/SettlementCash.js";
@@ -13249,6 +13274,40 @@ export {
   authSendEmailChangeCodeStatus422Schema,
   authSendEmailChangeCodeStatus429Schema,
 } from "./zod/authSendEmailChangeCodeSchema.js";
+export {
+  authSessionStateBodySchema,
+  authSessionStateErrorSchema,
+  authSessionStateResponseSchema,
+  authSessionStateStatus200Schema,
+  authSessionStateStatus401Schema,
+  authSessionStateStatus404Schema,
+  authSessionStateStatus409Schema,
+  authSessionStateStatus422Schema,
+} from "./zod/authSessionStateSchema.js";
+export {
+  authSessionUnlockOptionsBodySchema,
+  authSessionUnlockOptionsErrorSchema,
+  authSessionUnlockOptionsResponseSchema,
+  authSessionUnlockOptionsStatus200Schema,
+  authSessionUnlockOptionsStatus400Schema,
+  authSessionUnlockOptionsStatus401Schema,
+  authSessionUnlockOptionsStatus404Schema,
+  authSessionUnlockOptionsStatus409Schema,
+  authSessionUnlockOptionsStatus422Schema,
+  authSessionUnlockOptionsStatus429Schema,
+} from "./zod/authSessionUnlockOptionsSchema.js";
+export {
+  authSessionUnlockBodySchema,
+  authSessionUnlockErrorSchema,
+  authSessionUnlockResponseSchema,
+  authSessionUnlockStatus200Schema,
+  authSessionUnlockStatus400Schema,
+  authSessionUnlockStatus401Schema,
+  authSessionUnlockStatus404Schema,
+  authSessionUnlockStatus409Schema,
+  authSessionUnlockStatus422Schema,
+  authSessionUnlockStatus429Schema,
+} from "./zod/authSessionUnlockSchema.js";
 export {
   authSignInOptionsErrorSchema,
   authSignInOptionsResponseSchema,
@@ -26612,6 +26671,7 @@ export { passReasonSchema } from "./zod/passReasonSchema.js";
 export { passReviewReasonSchema } from "./zod/passReviewReasonSchema.js";
 export { passSearchSchema } from "./zod/passSearchSchema.js";
 export { passStatusSchema } from "./zod/passStatusSchema.js";
+export { passwordResetResponseSchema } from "./zod/passwordResetResponseSchema.js";
 export { passwordResetSignInResponseSchema } from "./zod/passwordResetSignInResponseSchema.js";
 export { passwordResetSignInSchema } from "./zod/passwordResetSignInSchema.js";
 export { pauseChangeSchema } from "./zod/pauseChangeSchema.js";
@@ -28418,10 +28478,15 @@ export { sendObservationBodySchema } from "./zod/sendObservationBodySchema.js";
 export { sendObservationRequestSchema } from "./zod/sendObservationRequestSchema.js";
 export { serviceCalendarViewSchema } from "./zod/serviceCalendarViewSchema.js";
 export { sessionAccessTokenResponseSchema } from "./zod/sessionAccessTokenResponseSchema.js";
+export { sessionLockRequestSchema } from "./zod/sessionLockRequestSchema.js";
 export { sessionLoginRequestSchema } from "./zod/sessionLoginRequestSchema.js";
 export { sessionLoginResponseSchema } from "./zod/sessionLoginResponseSchema.js";
 export { sessionPublicSchema } from "./zod/sessionPublicSchema.js";
+export { sessionStatePublicPropertiesStatusEnumSchema } from "./zod/sessionStatePublicPropertiesStatusEnumSchema.js";
+export { sessionStatePublicSchema } from "./zod/sessionStatePublicSchema.js";
+export { sessionStateRequestSchema } from "./zod/sessionStateRequestSchema.js";
 export { sessionTokenRequestSchema } from "./zod/sessionTokenRequestSchema.js";
+export { sessionUnlockRequestSchema } from "./zod/sessionUnlockRequestSchema.js";
 export { sessionUserPublicSchema } from "./zod/sessionUserPublicSchema.js";
 export { settlementCashSchema } from "./zod/settlementCashSchema.js";
 export { settlementChannelPropertiesChannelEnumSchema } from "./zod/settlementChannelPropertiesChannelEnumSchema.js";

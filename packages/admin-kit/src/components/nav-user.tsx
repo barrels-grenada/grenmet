@@ -46,6 +46,8 @@ export interface NavUserLink {
  */
 export interface NavUserSignOut {
   readonly action: string | ((formData: FormData) => void | Promise<void>);
+  /** Hidden fields sent along, such as the account the page was drawn for. */
+  readonly fields?: Readonly<Record<string, string>>;
   readonly label?: string;
 }
 
@@ -67,6 +69,9 @@ function toList(
 function SignOutItem({ option }: { readonly option: NavUserSignOut }) {
   return (
     <form action={option.action} method="post">
+      {Object.entries(option.fields ?? {}).map(([name, value]) => (
+        <input key={name} name={name} type="hidden" value={value} />
+      ))}
       <DropdownMenuItem
         nativeButton
         onClick={(event) =>

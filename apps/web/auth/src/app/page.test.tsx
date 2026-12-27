@@ -70,7 +70,8 @@ vi.mock("@/lib/handoff", () => ({
     const query = new URLSearchParams(returnTo.slice("/continue?".length));
     const app = query.get("app");
     const state = query.get("state") ?? "";
-    return app && state.length >= 16 ? { app, state } : null;
+    const codeChallenge = query.get("code_challenge") ?? undefined;
+    return app && state.length >= 16 ? { app, codeChallenge, state } : null;
   },
 }));
 vi.mock("@/components/app-directory", () => ({
@@ -436,12 +437,41 @@ describe("signed-in visitors", () => {
 
   it("still go to the return target when one is given", async () => {
     const returnTo = "/continue?app=gaa-admin&state=verified-handoff-state";
-    expect(await attempt({ returnTo })).toBe(`REDIRECT:${returnTo}`);
+    expect(await attempt({ returnTo })).toBe(
+      `REDIRECT:${returnTo}&account=${user.id}`
+    );
   });
 
   it("see the sign-in form on a MFA reauthentication step", async () => {
     expect(await attempt({ reauth: "1" })).toBe("rendered");
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("are asked who is signing in when this step was for another account", async () => {
+    render(
+      await Home({
+        searchParams: Promise.resolve({
+          account: "another-account",
+          returnTo: "/continue?app=gmsdash&state=verified-handoff-state",
+        }),
+      })
+    );
+    expect(
+      screen.getByRole("button", { name: "Continue as P Person" })
+    ).toBeInTheDocument();
+  });
+
+  it("are sent on with their id when this step was for them", async () => {
+    await expect(
+      Home({
+        searchParams: Promise.resolve({
+          account: user.id,
+          returnTo: "/continue?app=gmsdash&state=verified-handoff-state",
+        }),
+      })
+    ).rejects.toThrow(
+      `/continue?app=gmsdash&state=verified-handoff-state&account=${user.id}`
+    );
   });
 
   it("are asked who is signing in, and not sent on, when the page is told to ask", async () => {
@@ -508,7 +538,7 @@ describe("signed-in visitors", () => {
 });
 
 it("sends a signed-in visitor to the Agree screen first when the Terms changed (#3419)", async () => {
-  exchange.mockResolvedValue({ access_token: "token" });
+  exchange.mockResolvedValue({ access_token: "token", user: { id: "ann" } });
   agreeDestination.mockResolvedValueOnce("/agree?returnTo=%2Fcontinue");
   await expect(
     Home({
@@ -519,6 +549,47 @@ it("sends a signed-in visitor to the Agree screen first when the Terms changed (
     "token",
     "/continue?app=events"
   );
+});
+
+describe("the return address of the Agree screen", () => {
+  const STATE = "verified-handoff-state";
+  const NEXT = "REDIRECT:/agree";
+
+  async function handedOver(params: Record<string, string>) {
+    exchange.mockResolvedValue({ access_token: "token", user: { id: "ann" } });
+    agreeDestination.mockClear();
+    agreeDestination.mockResolvedValueOnce("/agree");
+    await expect(
+      Home({ searchParams: Promise.resolve(params) })
+    ).rejects.toThrow(NEXT);
+    return agreeDestination.mock.calls.at(0);
+  }
+
+  it("names the account that a step before this one confirmed", async () => {
+    const returnTo = `/continue?app=salesbus&state=${STATE}&code_challenge=c`;
+    expect(await handedOver({ account: "ann", returnTo })).toEqual([
+      "token",
+      `${returnTo}&account=ann`,
+    ]);
+  });
+
+  it("names the account for an app that opens without asking", async () => {
+    const returnTo = `/continue?app=gmsdash&state=${STATE}`;
+    expect(await handedOver({ returnTo })).toEqual([
+      "token",
+      `${returnTo}&account=ann`,
+    ]);
+  });
+
+  it("keeps the id of the account that the address was made for", async () => {
+    const returnTo = `/continue?app=gmsdash&state=${STATE}&account=ben`;
+    expect(await handedOver({ returnTo })).toEqual(["token", returnTo]);
+  });
+
+  it("names nobody for an app that still has to ask", async () => {
+    const returnTo = `/continue?app=salesbus&state=${STATE}&code_challenge=c`;
+    expect(await handedOver({ returnTo })).toEqual(["token", returnTo]);
+  });
 });
 
 it("shows the app's icon and a row of the other Barrels apps for a Barrels app (#3754)", async () => {

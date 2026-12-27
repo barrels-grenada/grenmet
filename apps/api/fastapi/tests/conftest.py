@@ -19,6 +19,9 @@ from uuid import uuid4
 if TYPE_CHECKING:
     from tests.bookings.memory_code_store import MemoryCodeStore
 
+# Without it a release switch counts as off (src/feature_flags/service.py).
+os.environ.setdefault("ENVIRONMENT", "local")
+
 # --- Test database isolation -------------------------------------------------
 # Every test truncates all application tables between runs, so the suite MUST
 # NOT point at the development database. Force a dedicated database per run and worker

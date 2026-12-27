@@ -92,9 +92,20 @@ describe("getSafeReturnTo: exact registry origins", () => {
     expect(getSafeReturnTo("https://admin.barrels.gd/hr?x=1")).toBe(
       "https://admin.barrels.gd/hr?x=1"
     );
-    expect(getSafeReturnTo("https://auth.barrels.gd/continue")).toBe(
-      "https://auth.barrels.gd/continue"
-    );
+  });
+
+  it.each([
+    ["https://auth.barrels.gd/continue?app=a", "/continue?app=a"],
+    ["https://auth.barrels.gd/continue/?app=a#top", "/continue?app=a#top"],
+    ["https://auth.barrels.gd", "/"],
+    ["https://auth.barrels.gd//evil.com/x", "/evil.com/x"],
+    ["https://auth.barrels.gd/%2F/evil.com", "/%2F/evil.com"],
+    ["/continue/?app=a", "/continue?app=a"],
+    ["/..//evil.com/", "/evil.com"],
+    ["/?app=a", "/?app=a"],
+  ])("reads %s as this app's own path %s", (address, path) => {
+    configure({ apps: DEPLOYED });
+    expect(getSafeReturnTo(address)).toBe(path);
   });
 
   it("allows an exact host listed in AUTH_ALLOWED_RETURN_HOSTS", () => {
@@ -259,8 +270,10 @@ describe("getSafeReturnTo: the staging compose configuration", () => {
     expect(origins).toContain("https://salesbus.staging.barrels.gd");
     expect(origins).toContain("https://janitor.staging.barrels.gd");
     for (const origin of origins) {
+      // An address of this app itself comes back as its path.
+      const own = origin === STAGING.apps.auth;
       expect(getSafeReturnTo(`${origin}/start?x=1`)).toBe(
-        `${origin}/start?x=1`
+        own ? "/start?x=1" : `${origin}/start?x=1`
       );
     }
   });

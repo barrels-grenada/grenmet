@@ -23,7 +23,8 @@ vi.mock("@/lib/handoff", async () => {
   return { ...actual, startHandoff: vi.fn() };
 });
 
-import { continueAsAccount, signInAgain } from "./actions";
+import { startHandoff } from "@/lib/handoff";
+import { continueAsAccount, joinApp, signInAgain } from "./actions";
 
 const STATE = "s".repeat(32);
 
@@ -34,6 +35,9 @@ function form(values: Record<string, string>) {
 }
 
 async function run(values: Record<string, string>) {
+  exchangeSessionForAccessToken.mockResolvedValue({
+    user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+  });
   try {
     await signInAgain(form(values));
   } catch (error) {
@@ -51,19 +55,42 @@ describe("signInAgain (prompt=login)", () => {
       app: "salesbus",
       state: STATE,
       prompt: "login",
+      account: "ann",
     });
     expect(logoutSession).toHaveBeenCalledWith("account-session");
     expect(clearSessionCookie).toHaveBeenCalled();
     const returnTo = new URL(`https://x${target}`).searchParams.get("returnTo");
-    expect(returnTo).toBe(`/continue?app=salesbus&state=${STATE}&continue=1`);
+    expect(returnTo).toBe(`/continue?app=salesbus&state=${STATE}`);
   });
 
   it("still clears the cookie when the upstream session is already gone", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     logoutSession.mockRejectedValue(new Error("gone"));
-    await run({ app: "salesbus", state: STATE, prompt: "login" });
+    await run({
+      app: "salesbus",
+      state: STATE,
+      prompt: "login",
+      account: "ann",
+    });
     expect(clearSessionCookie).toHaveBeenCalled();
   });
+
+  it.each(["ben", ""])(
+    "ends nothing on a screen drawn for another account (%j) and shows it again",
+    async (account) => {
+      readSessionCookie.mockResolvedValue("account-session");
+      const asked = { app: "salesbus", state: STATE };
+      expect(await run({ ...asked, prompt: "login", account })).toBe(
+        `/continue?app=salesbus&state=${STATE}&prompt=login`
+      );
+      // "Use another account" asks again, for the one signed in now.
+      expect(await run({ ...asked, account })).toBe(
+        `/continue?app=salesbus&state=${STATE}`
+      );
+      expect(logoutSession).not.toHaveBeenCalled();
+      expect(clearSessionCookie).not.toHaveBeenCalled();
+    }
+  );
 
   it("does nothing for a malformed request", async () => {
     expect(await run({ app: "salesbus", state: "short" })).toBe("/");
@@ -92,7 +119,7 @@ describe("continueAsAccount (#3755)", () => {
     return null;
   }
 
-  it("returns to /continue marked as confirmed, keeping the PKCE request", async () => {
+  it("returns to /continue with the confirmed account, keeping the PKCE request", async () => {
     signedInAs("ann");
     const target = await confirm({
       account: "ann",
@@ -104,7 +131,7 @@ describe("continueAsAccount (#3755)", () => {
     });
     const url = new URL(`https://x${target}`);
     expect(url.pathname).toBe("/continue");
-    expect(url.searchParams.get("continue")).toBe("1");
+    expect(url.searchParams.get("account")).toBe("ann");
     expect(url.searchParams.get("code_challenge")).toBe(CHALLENGE);
     expect(url.searchParams.get("redirect_uri")).toBe(REDIRECT);
   });
@@ -121,7 +148,7 @@ describe("continueAsAccount (#3755)", () => {
     });
     const url = new URL(`https://x${target}`);
     expect(url.pathname).toBe("/continue");
-    expect(url.searchParams.has("continue")).toBe(false);
+    expect(url.searchParams.has("account")).toBe(false);
     expect(url.searchParams.get("code_challenge")).toBe(CHALLENGE);
   });
 
@@ -133,13 +160,13 @@ describe("continueAsAccount (#3755)", () => {
       app: "salesbus",
       state: STATE,
     });
-    expect(target).not.toContain("continue=1");
+    expect(target).not.toContain("account=");
   });
 
   it("does not mark a request confirmed when there is no session", async () => {
     readSessionCookie.mockResolvedValue(null);
     const target = await confirm({ app: "salesbus", state: STATE });
-    expect(target).not.toContain("continue=1");
+    expect(target).not.toContain("account=");
   });
 
   it("drops prompt=login rather than carrying it", async () => {
@@ -154,5 +181,35 @@ describe("continueAsAccount (#3755)", () => {
 
   it("ignores a malformed request", async () => {
     expect(await confirm({ app: "salesbus", state: "short" })).toBe("/");
+  });
+});
+
+describe("joinApp", () => {
+  const request = { app: "gaa-admin", state: STATE };
+  const back = `/continue?app=gaa-admin&state=${STATE}`;
+
+  async function join(account: string) {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { email: "ann@example.com", full_name: "Ann", id: "ann" },
+    });
+    vi.mocked(startHandoff).mockResolvedValue({
+      kind: "pending",
+      label: "GMS Admin",
+    });
+    await expect(joinApp(form({ ...request, account }))).rejects.toThrow(
+      "redirect:"
+    );
+    return redirect.mock.calls[0]?.[0];
+  }
+
+  it("sends the request for the account the screen was drawn for, and goes on for it only", async () => {
+    expect(await join("ann")).toBe(`${back}&account=ann`);
+    expect(startHandoff).toHaveBeenCalledWith(request, "account-session", true);
+  });
+
+  it.each(["ben", ""])("sends nothing for another account (%j)", async (id) => {
+    expect(await join(id)).toBe(`/?ask=1&returnTo=${encodeURIComponent(back)}`);
+    expect(startHandoff).not.toHaveBeenCalled();
   });
 });

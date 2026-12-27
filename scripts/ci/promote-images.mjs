@@ -292,6 +292,8 @@ const STAGING_HISTORY_DEPTH = "500";
 const SMOKE_RUNS_LIMIT = "500";
 // Builds one promotion may start for its commit before it gives up early.
 const MAX_DEV_BUILDS = 3;
+// More merges than this between a commit and its promotion are not expected.
+const BUILDS_LISTED = "100";
 // staging-smoke.yml names each run for the staging commit it tested. The run's
 // own headSha/headBranch are main's (it is a workflow_run run), so the title is
 // the only link; a run without the commit in its title never counts.
@@ -387,6 +389,8 @@ function devBuildRunning(source, gh) {
     "list",
     "--workflow",
     "dev-images.yml",
+    "--limit",
+    BUILDS_LISTED,
     "--json",
     "headSha,status,displayTitle",
     "--jq",
@@ -395,6 +399,29 @@ function devBuildRunning(source, gh) {
     `[.[] | select((.headSha == "${source}" or (.displayTitle | contains("${source}"))) and .status != "completed")] | length`,
   ]).trim();
   return running !== "0";
+}
+
+/**
+ * How the newest Dev Images run for this commit ended, "" when none is listed or
+ * GitHub cannot say.
+ */
+function lastBuildEnded(source, gh) {
+  try {
+    return gh([
+      "run",
+      "list",
+      "--workflow",
+      "dev-images.yml",
+      "--limit",
+      BUILDS_LISTED,
+      "--json",
+      "headSha,conclusion,displayTitle",
+      "--jq",
+      `[.[] | select(.headSha == "${source}" or (.displayTitle | contains("${source}")))][0].conclusion // ""`,
+    ]).trim();
+  } catch {
+    return "";
+  }
 }
 
 /** The same question while waiting: one failed read must not end the wait. */
@@ -444,6 +471,12 @@ function waitForDevImages(options) {
     // and is not listed yet, does not get a second one.
     if (state.absent.length && idle >= 2) {
       if (started >= MAX_DEV_BUILDS) break;
+      // Only a dropped build is worth another one: the same commit fails again.
+      const ended = lastBuildEnded(source, gh);
+      if (ended && ended !== "cancelled") {
+        console.log(`The dev image build for ${source} ended with ${ended}.`);
+        break;
+      }
       startBuild();
     }
   }

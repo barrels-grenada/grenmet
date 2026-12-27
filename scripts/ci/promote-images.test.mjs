@@ -104,6 +104,7 @@ function fakeGh(
   conclusions = {},
   {
     app = APP_ID,
+    ended = "cancelled",
     running = "1",
     dispatches,
     failFor = [],
@@ -123,6 +124,8 @@ function fakeGh(
       });
     if (args[0] === "run" && args.includes("staging-smoke.yml"))
       return JSON.stringify(smokeRuns);
+    if (args[0] === "run" && args.at(-1).includes(".conclusion"))
+      return `${ended}\n`;
     if (args[0] === "run")
       return `${typeof running === "function" ? running() : running}\n`;
     if (args[0] === "workflow") {
@@ -582,7 +585,10 @@ test("a dev build already running for the commit is awaited, not duplicated", ()
 });
 
 /** Promotes while the dev build shows `states` in turn; images appear at `readyAt`. */
-function waitThrough(states, { readyAt = Number.POSITIVE_INFINITY } = {}) {
+function waitThrough(
+  states,
+  { ended, readyAt = Number.POSITIVE_INFINITY } = {}
+) {
   const tags = allTagged(`tree-${TREE}`);
   const held = { ...tags };
   for (const key of Object.keys(tags)) delete tags[key];
@@ -595,6 +601,7 @@ function waitThrough(states, { readyAt = Number.POSITIVE_INFINITY } = {}) {
       {},
       {
         dispatches,
+        ended,
         running: () => {
           const state = states[Math.min(reads++, states.length - 1)];
           if (state === "error") throw new Error("HTTP 502");
@@ -627,10 +634,17 @@ test("one look without a build, or one failed look, starts nothing", async () =>
   assert.equal(wait.dispatches.length, 0);
 });
 
-test("a dev build that keeps failing ends the wait early, after three starts", async () => {
+test("a dev build that is dropped again and again ends the wait, after three starts", async () => {
   const wait = waitThrough(["0"]);
   await assert.rejects(async () => wait.run(), DEV_MISSING);
   assert.equal(wait.dispatches.length, 3);
+  assert.ok(wait.sleeps() < 10, `waited ${wait.sleeps()} times`);
+});
+
+test("a dev build that failed is not started again", async () => {
+  const wait = waitThrough(["1", "0"], { ended: "failure" });
+  await assert.rejects(async () => wait.run(), DEV_MISSING);
+  assert.equal(wait.dispatches.length, 0);
   assert.ok(wait.sleeps() < 10, `waited ${wait.sleeps()} times`);
 });
 

@@ -615,6 +615,30 @@ def test_each_met_level_has_everything_of_the_level_below() -> None:
     assert assistant - manager == {"department-assistant-manager"}
 
 
+def test_only_those_who_give_out_maintenance_work_can_close_it() -> None:
+    can_close = {
+        code
+        for code in job_roles.STARTERS["maint"]
+        if "workorders-manager" in _everything("maint", code)
+    }
+    assert can_close == {
+        "AC_REFRIGERATION_SUPERVISOR",
+        "ASSISTANT_MANAGER",
+        "ELECTRICAL_SUPERVISOR",
+        "FIELDS_GROUNDS_SUPERVISOR",
+        "MAINTENANCE_PLANNER",
+        "MANAGER",
+        "MECHANIC_SUPERVISOR",
+        "PLUMBING_SUPERVISOR",
+        "TRADES_SUPERVISOR",
+    }
+
+
+@pytest.mark.parametrize("cadet", ["ATC_CADET", "AIS_CADET"])
+def test_an_air_traffic_cadet_starts_with_nothing(cadet: str) -> None:
+    assert _everything("ats", cadet) == set()
+
+
 async def test_the_ready_made_list_leaves_a_chosen_job_alone(
     async_client: httpx.AsyncClient, db_async: AsyncSession, admin: dict[str, str]
 ) -> None:

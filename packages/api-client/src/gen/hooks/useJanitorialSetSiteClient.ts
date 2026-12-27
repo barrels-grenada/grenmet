@@ -58,7 +58,7 @@ export function janitorialSetSiteClientMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/janitorial/sites/{site_id}/client`
- * @description Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.
+ * @description Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Set a site's client organisation
  */
 export function useJanitorialSetSiteClient<TContext>(

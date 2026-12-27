@@ -62,7 +62,7 @@ export function janitorialSetContractorOrganisationMutationOptions<
 
 /**
  * `PUT /api/v1/janitorial/contractors/{contractor_id}/organisation`
- * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).
+ * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Link a cleaning contractor to its organisation
  */
 export function useJanitorialSetContractorOrganisation<TContext>(

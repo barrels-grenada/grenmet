@@ -3,7 +3,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 
-from src.dependencies import SessionDep
+from src.auth import step_up
+from src.dependencies import SessionDep, TokenDep
+from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.organisations.models import MembershipRole
 
@@ -20,6 +22,7 @@ from .schemas import (
     AccessRequestPublic,
     AccessStatusPublic,
     GuidanceCatalogue,
+    GuidanceDecision,
     GuidanceModel,
     GuidanceOrganisationPublic,
     MeteogramPublic,
@@ -140,17 +143,33 @@ async def list_access_requests(
     summary="Approve or reject an organisation access request (staff)",
     description=(
         "Requires `gmsdash.access.review`. Approval enables the `gmsdash` app "
-        "entitlement for the organisation."
+        "entitlement for the organisation, so a superuser who approves needs a fresh "
+        "step-up on the console or GMS portal session (403 `step_up_required`; nothing "
+        "is saved). A rejection does not."
     ),
-    responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
+    responses={
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "Insufficient permission, or a superuser approving without "
+            "a fresh step-up (`step_up_required`)",
+        },
+        **NOT_FOUND,
+        **CONFLICT,
+    },
 )
 async def decide_access_request(
     *,
     session: SessionDep,
     reviewer: GuidanceReviewer,
+    token: TokenDep,
     request_id: uuid.UUID,
     payload: AccessRequestDecide,
 ) -> Any:
+    if payload.decision is GuidanceDecision.APPROVE:
+        # Approval switches an app on, which gives an organisation's people access. A
+        # rejection gives nothing, and a reviewer who is not a superuser is not asked.
+        await step_up.require_step_up_on_console(session, reviewer, token)
     result = await service.decide_access_request(
         session,
         request_id=request_id,

@@ -36,3 +36,12 @@ UNAVAILABLE: Responses = {
     }
 }
 WRITE: Responses = {**FORBIDDEN, **NOT_FOUND, **CONFLICT, **INVALID, **UNAVAILABLE}
+#: A write that changes who sees records: a superuser is also asked for a recent code.
+ACCESS_WRITE: Responses = {
+    **WRITE,
+    status.HTTP_403_FORBIDDEN: {
+        "model": ApiError,
+        "description": "Insufficient permission, or a superuser without a fresh "
+        "step-up (`step_up_required`)",
+    },
+}

@@ -559,6 +559,10 @@ def _open_step_up_gate(
         require_holder_step_up,
         require_portal_holder_step_up,
     )
+    from src.janitorial.dependencies import (
+        require_access_step_up,
+        require_contractor_step_up,
+    )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
         return None
@@ -577,6 +581,8 @@ def _open_step_up_gate(
         else get_current_active_superuser
     )
     app.dependency_overrides[require_console_step_up] = open_console_gate
+    app.dependency_overrides[require_access_step_up] = open_console_gate
+    app.dependency_overrides[require_contractor_step_up] = open_console_gate
     # The keyed variant for routes that hold a global key (#3424): its key check stays.
     # Under ``mfa_step_up_gate`` a superuser keeps the authenticator and MFA-session
     # checks and only the step-up stamp is skipped.
@@ -603,6 +609,8 @@ def _open_step_up_gate(
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
+        app.dependency_overrides.pop(require_access_step_up, None)
+        app.dependency_overrides.pop(require_contractor_step_up, None)
         app.dependency_overrides.pop(require_holder_step_up, None)
         app.dependency_overrides.pop(require_portal_holder_step_up, None)
 

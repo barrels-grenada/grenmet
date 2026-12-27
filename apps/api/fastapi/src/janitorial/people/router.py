@@ -1,12 +1,16 @@
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
 from src.auth.browser import BrowserUser
 from src.dependencies import SessionDep
-from src.janitorial.dependencies import JanitorialSession
-from src.janitorial.responses import FORBIDDEN, UNAVAILABLE, WRITE
+from src.janitorial.dependencies import (
+    JanitorialSession,
+    require_access_step_up,
+    require_contractor_step_up,
+)
+from src.janitorial.responses import ACCESS_WRITE, FORBIDDEN, UNAVAILABLE, WRITE
 
 from . import schemas, service
 
@@ -31,8 +35,9 @@ async def list_staff(
     response_model=schemas.JanitorialContractor,
     status_code=status.HTTP_201_CREATED,
     summary="Add a cleaning contractor",
-    description="Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).",
-    responses=WRITE,
+    description="Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    responses=ACCESS_WRITE,
+    dependencies=[Depends(require_contractor_step_up)],
 )
 async def create_contractor(
     *,
@@ -66,8 +71,9 @@ async def update_contractor(
     "/contractors/{contractor_id}/organisation",
     response_model=schemas.JanitorialContractor,
     summary="Link a cleaning contractor to its organisation",
-    description="Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).",
-    responses=WRITE,
+    description="Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    responses=ACCESS_WRITE,
+    dependencies=[Depends(require_access_step_up)],
 )
 async def set_contractor_organisation(
     *,
@@ -136,8 +142,9 @@ async def list_grants(
     response_model=list[schemas.JanitorialGrant],
     status_code=status.HTTP_201_CREATED,
     summary="Grant buildings to a person",
-    description="Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned.",
-    responses=WRITE,
+    description="Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    responses=ACCESS_WRITE,
+    dependencies=[Depends(require_access_step_up)],
 )
 async def create_grants(
     *,
@@ -153,8 +160,9 @@ async def create_grants(
     "/grants/{grant_id}/revoke",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Revoke a building grant",
-    description="Ends a building grant. The grant is kept in history.",
-    responses=WRITE,
+    description="Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    responses=ACCESS_WRITE,
+    dependencies=[Depends(require_access_step_up)],
 )
 async def revoke_grant(
     *, user: BrowserUser, session: JanitorialSession, grant_id: UUID

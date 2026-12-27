@@ -26,7 +26,7 @@ type JanitorialCreateGrantsResponses = {
 
 /**
  * `POST /api/v1/janitorial/grants`
- * @description Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned.
+ * @description Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Grant buildings to a person
  */
 export function janitorialCreateGrants<ThrowOnError extends boolean = true>(

@@ -27,6 +27,7 @@ vi.mock("@/lib/session", () => ({
     }),
 }));
 vi.mock("@/lib/inspections/findings", () => ({
+  CHECK_CONFLICT: "",
   FINDINGS_ON_PAGE: 50,
   loadFindings,
   ORDER_CONFLICT: "",
@@ -44,6 +45,9 @@ import FindingsPage from "./page";
 
 const LEFT_OUT = /^Findings about the work of one person are left out/u;
 const ASK = /^Ask for a work order/u;
+const SOLVED = /^It is solved/u;
+const STILL_THERE = /^The fault is still there/u;
+const OWN_REPAIR = /^You did the repair/u;
 const LATER = /about a minute later/u;
 const WORK_ORDER = /^Work order/u;
 const held = {
@@ -66,6 +70,7 @@ const finding = (extra: object = {}) => ({
   raised_by_name: "Ada",
   safety_case_reference: null,
   severity: "high",
+  state_key: "as-seen",
   solve_before: "2020-01-01",
   title: "Edge light out",
   work_order_number: "WO-2026-0001",
@@ -162,6 +167,48 @@ describe("the open findings", () => {
     cleanup();
     await open({ data });
     expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+  });
+
+  it("are solved only by somebody who may check, and not while the work goes on", async () => {
+    const may = { check: true, order: false };
+    const free = { status: "open", work_order_id: null };
+    await open({ data: [finding(free)] });
+    expect(screen.queryByText(SOLVED)).toBeNull();
+    cleanup();
+    await open({ data: [finding()], may });
+    expect(screen.queryByText(SOLVED)).toBeNull();
+    cleanup();
+    await open({ data: [finding(free)], may }, { page: "2", place: "none" });
+    expect(screen.queryByText(STILL_THERE)).toBeNull();
+    const part = screen.getByText(SOLVED).closest("details") as HTMLElement;
+    expect(part).not.toHaveAttribute("open");
+    const form = part.querySelector("form") as HTMLFormElement;
+    expect(form).toHaveAttribute(
+      "action",
+      "/api/org/gaa/inspections/findings/fnd_1/solve"
+    );
+    expect(Object.fromEntries(new FormData(form))).toMatchObject({
+      note: "",
+      page: "2",
+      place: "none",
+      state_key: "as-seen",
+    });
+  });
+
+  it("can be called still there after the work, and not solved by who repaired", async () => {
+    const done = { awaiting_check: true, work_order_status: "closed" };
+    const may = { check: true, order: false };
+    await open({ data: [finding(done)], may });
+    expect(screen.getByText(SOLVED)).toBeVisible();
+    expect(screen.getByText(STILL_THERE)).toBeVisible();
+    cleanup();
+    await open({
+      data: [finding({ ...done, work_order_repaired_by: "u-me" })],
+      may,
+    });
+    expect(screen.queryByText(SOLVED)).toBeNull();
+    expect(screen.getByText(OWN_REPAIR)).toBeVisible();
+    expect(screen.getByText(STILL_THERE)).toBeVisible();
   });
 
   it("are asked for one at a time, so that no refusal is lost", async () => {

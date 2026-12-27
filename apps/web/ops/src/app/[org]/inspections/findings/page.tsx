@@ -12,7 +12,9 @@ import {
   placeValue,
   whoHasIt,
 } from "@/lib/inspections/finding-words";
+import type { FindingStep } from "@/lib/inspections/findings";
 import {
+  CHECK_CONFLICT,
   FINDINGS_ON_PAGE,
   loadFindings,
   ORDER_CONFLICT,
@@ -181,7 +183,99 @@ function AskForWork({
   );
 }
 
+const CHECKS: Record<
+  FindingStep,
+  { label: string; save: string; words: string }
+> = {
+  "not-solved": {
+    label: "What is still wrong?",
+    save: "Save that it is still there",
+    words: "The fault is still there",
+  },
+  solve: {
+    label: "What did you see?",
+    save: "Mark it as solved",
+    words: "It is solved",
+  },
+};
+
+/** One outcome of a check. Closed, so that nothing is chosen beforehand. */
+function Check({
+  finding,
+  org,
+  page,
+  place,
+  step,
+}: {
+  finding: FindingPublic;
+  org: string;
+  page: number;
+  place: PlaceAsked;
+  step: FindingStep;
+}) {
+  const { label, save, words } = CHECKS[step];
+  return (
+    <details className="open:w-full">
+      <summary className={`${LINK} cursor-pointer`}>
+        {words} <span className="sr-only">{finding.title}</span>
+      </summary>
+      <KeptForm
+        action={`/api/org${org}/inspections/findings/${encodeURIComponent(finding.id)}/${step}`}
+        className="bg-card mt-3 space-y-4 rounded-md border p-4"
+        // Not kept by FastAPI; a second send is known by its note.
+        once={randomUUID()}
+      >
+        <input name="page" type="hidden" value={page} />
+        <input name="place" type="hidden" value={placeValue(place)} />
+        <input name="state_key" type="hidden" value={finding.state_key} />
+        <label className="block">
+          {label}
+          <textarea
+            className={FIELD}
+            maxLength={2000}
+            name="note"
+            required
+            rows={2}
+          />
+        </label>
+        <button className={BUTTON} type="submit">
+          {save}
+        </button>
+      </KeptForm>
+    </details>
+  );
+}
+
+/**
+ * What a person who checks may say: nothing while the work is under way, and not
+ * "solved" about their own repair. FastAPI refuses both too.
+ */
+function Checks({
+  me,
+  ...part
+}: {
+  finding: FindingPublic;
+  me: string;
+  org: string;
+  page: number;
+  place: PlaceAsked;
+}) {
+  const { awaiting_check, status, work_order_repaired_by } = part.finding;
+  if (status !== "open" && !awaiting_check) return null;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2">
+      {work_order_repaired_by === me ? (
+        <p>You did the repair, so somebody else says that it is solved.</p>
+      ) : (
+        <Check {...part} step="solve" />
+      )}
+      {awaiting_check ? <Check {...part} step="not-solved" /> : null}
+    </div>
+  );
+}
+
 function Row({
+  checks,
   children,
   finding,
   me,
@@ -189,6 +283,8 @@ function Row({
   orders,
   org,
 }: {
+  /** Under the rest, over the whole width. */
+  checks?: React.ReactNode;
   children?: React.ReactNode;
   finding: FindingPublic;
   me: string;
@@ -228,6 +324,7 @@ function Row({
         <Links finding={finding} orders={orders} org={org} />
         {children}
       </div>
+      {checks}
     </li>
   );
 }
@@ -289,7 +386,15 @@ export default async function FindingsPage({
       path={path}
       title="open findings"
       what="The findings"
-      words={{ "finding-order": { conflict: ORDER_CONFLICT } }}
+      words={{
+        "finding-not-solved": { conflict: CHECK_CONFLICT },
+        "finding-order": { conflict: ORDER_CONFLICT },
+        "finding-solve": {
+          conflict: CHECK_CONFLICT,
+          forbidden:
+            "This was not saved. You did the repair, or checking is not part of your role.",
+        },
+      }}
     >
       {({ by_place, by_severity, count, data, may, reads }) => (
         <>
@@ -328,6 +433,17 @@ export default async function FindingsPage({
           <ol className="divide-y">
             {data.map((finding) => (
               <Row
+                checks={
+                  may.check ? (
+                    <Checks
+                      finding={finding}
+                      me={userId}
+                      org={home}
+                      page={page}
+                      place={place}
+                    />
+                  ) : null
+                }
                 finding={finding}
                 key={finding.id}
                 me={userId}

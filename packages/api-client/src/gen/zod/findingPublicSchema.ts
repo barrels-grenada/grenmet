@@ -172,4 +172,9 @@ export const findingPublicSchema = z.object({
    * Closing Note
    */
   closing_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * State Key
+   * Another one after every change that matters to a check. Send it back with `solve` and `not-solved`
+   */
+  state_key: z.string(),
 });

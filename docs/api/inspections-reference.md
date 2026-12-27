@@ -185,6 +185,9 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   the work is reported done or while no order was heard of. In the second case it is
   solved only after the news that the request was refused, cancelled or done (409). Asking for a work order
   again sends the note along: an order still waiting to be closed goes back to work.
+- A finding carries `state_key`, another one after every change that matters to a check.
+  `solve` and `not-solved` take it back (optional) and answer 409 `finding_changed` when
+  the finding changed since, so that a page read earlier cannot close it. Always send it.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
 - Once an order was asked for, a new severity, date to solve or photo publishes
   `inspections.finding_changed` with how the finding stands now: `number` (one higher
@@ -199,7 +202,7 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   it that was heard of.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
-  `version_changed`, `draft_changed`.
+  `version_changed`, `draft_changed`, `finding_changed`.
 
 ## The starter checklist
 

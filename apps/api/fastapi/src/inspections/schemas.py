@@ -416,12 +416,23 @@ class FindingUpdate(SolveBefore):
     immediate_action: LongText | None = None
 
 
-class FindingNotSolved(TextInput):
+class FindingCheck(TextInput):
+    """What a person saw. With ``state_key`` it is refused once the finding changed."""
+
     note: Reason
+    state_key: str | None = Field(
+        default=None,
+        max_length=64,
+        description="The `state_key` of the finding the person looked at",
+    )
 
 
-class FindingSolve(TextInput):
-    note: Reason
+class FindingNotSolved(FindingCheck):
+    pass
+
+
+class FindingSolve(FindingCheck):
+    pass
 
 
 class FindingAccept(TextInput):
@@ -477,6 +488,10 @@ class FindingPublic(BaseModel):
     closed_by_name: str | None = None
     closed_at: UtcDateTime | None
     closing_note: str | None
+    state_key: str = Field(
+        description="Another one after every change that matters to a check. Send it "
+        "back with `solve` and `not-solved`"
+    )
 
 
 class SeverityCounts(BaseModel):

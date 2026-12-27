@@ -213,6 +213,16 @@ it waits for text that is not saved yet.
      may ask for a work order gets a button on each finding that has none; asking twice
      makes one order. News of an order travels through the outbox, which runs every 30
      seconds, so the page says that it shows about a minute later. The link on Inspections shows for a person who may read findings.
+     *Checking:* a work order never closes a finding, so a person who may check says "It is
+     solved" with a note: on a finding without a work order, or once the work is reported
+     done, never about their own repair. After the work they can also say "The fault is
+     still there"; then it is open again and new work can be asked for. That is why a
+     closed work order cannot be opened again here: the first version leaves that out.
+     A second send after a lost answer is known by its note. The form carries how the
+     finding stood on the page (`state_key`), and FastAPI refuses it when that changed:
+     an old page must not close a fault that somebody just called still there. Limit: when Work orders is
+     switched off while work is under way, the finding gets no form here until it is on
+     again, because FastAPI does not tell the page that no news can come.
 
 12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
    read them. The list opens with "Yours" and "Nobody has these yet", late ones first;

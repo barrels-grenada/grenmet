@@ -51,6 +51,7 @@ const shared = {
 /** A step has to exist, or the address answers "not found". */
 const STEPS = [
   ["/checklists/", "move"],
+  ["/findings/", "solve"],
   ["/vehicles/", "release"],
   ["/keys/", "take-back"],
   ["/passes/", "revoke"],

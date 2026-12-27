@@ -777,6 +777,7 @@ async def solve_finding(
         context.user.id,
         FindingStatus.SOLVED,
         body.note,
+        body.state_key,
     )
     await session.commit()
     return await _finding(session, context, finding)
@@ -799,7 +800,7 @@ async def reopen_finding(
 ) -> FindingPublic:
     await _readable(session, context, finding_id)
     finding = await findings.not_solved(
-        session, context.organisation_id, finding_id, body.note
+        session, context.organisation_id, finding_id, body.note, body.state_key
     )
     await session.commit()
     return await _finding(session, context, finding)

@@ -130,6 +130,39 @@ async def keep_photos(
     return [str(file_id) for file_id in photo_ids]
 
 
+#: What a person who checks looks at. Who has the order is left out: not everybody may
+#: read that, and its version rises with it.
+_CHECKED = (
+    "status",
+    "severity",
+    "title",
+    "description",
+    "location",
+    "immediate_action",
+    "photo_ids",
+    "work_order_request_id",
+    "work_order_requests",
+    "work_order_unheard_id",
+    "work_order_status",
+    "work_order_reason",
+    "work_order_version",
+    "work_order_repaired_by",
+)
+
+
+def state_key(finding: Finding) -> str:
+    """One word for how the finding stands, to tell whether a person saw it so."""
+    return hash_request({name: getattr(finding, name) for name in _CHECKED})
+
+
+def _as_seen(finding: Finding, seen: str | None) -> None:
+    """Call with the row locked. Two people can check from pages of different age."""
+    if seen is not None and seen != state_key(finding):
+        raise InspectionConflictError(
+            "The finding changed since you looked at it", "finding_changed"
+        )
+
+
 def public(finding: Finding) -> FindingPublic:
     until = finding.closed_at or utc_now()
     computed = (
@@ -142,6 +175,7 @@ def public(finding: Finding) -> FindingPublic:
         "work_order_assigned_to_name",
         "work_order_taken",
         "closed_by_repairer",
+        "state_key",
     )
     solved = finding.status == FindingStatus.SOLVED.value
     return FindingPublic.model_validate(
@@ -153,6 +187,7 @@ def public(finding: Finding) -> FindingPublic:
             },
             "age_days": max((until - finding.raised_at).days, 0),
             "solve_before": due_date(finding),
+            "state_key": state_key(finding),
             "awaiting_check": finding.status == FindingStatus.WORK_ORDERED.value
             and finding.work_order_status in DONE_STATUSES,
             "work_order_taken": finding.work_order_assigned_to is not None
@@ -229,7 +264,11 @@ async def get_finding(
         Finding.id == finding_id, Finding.organisation_id == organisation_id
     )
     if lock:
-        statement = statement.with_for_update()
+        # A row this session read before the lock must be read again: what somebody
+        # saved meanwhile would stay unseen.
+        statement = statement.with_for_update().execution_options(
+            populate_existing=True
+        )
     finding = await session.scalar(statement)
     if finding is None:
         raise InspectionNotFoundError("Finding")
@@ -570,8 +609,10 @@ async def close(
     user_id: uuid.UUID,
     target: FindingStatus,
     note: str,
+    seen: str | None = None,
 ) -> Finding:
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
+    _as_seen(finding, seen)
     if target is FindingStatus.SOLVED:
         await _wait_for_the_work(session, finding, user_id)
         if user_id == finding.work_order_repaired_by:
@@ -591,10 +632,15 @@ async def close(
 
 
 async def not_solved(
-    session: AsyncSession, organisation_id: str, finding_id: str, note: str
+    session: AsyncSession,
+    organisation_id: str,
+    finding_id: str,
+    note: str,
+    seen: str | None = None,
 ) -> Finding:
     """The job is reported done and the fault is still there: open it again."""
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
+    _as_seen(finding, seen)
     if finding.status != FindingStatus.WORK_ORDERED.value:
         raise InspectionConflictError("Only an ordered finding can be not solved")
     # With no order heard of this is the way to ask again.

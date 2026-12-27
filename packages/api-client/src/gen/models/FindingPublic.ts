@@ -56,4 +56,8 @@ export type FindingPublic = {
   closed_by_name?: string | null;
   closed_at: string | null;
   closing_note: string | null;
+  /**
+   * @description Another one after every change that matters to a check. Send it back with `solve` and `not-solved`
+   */
+  state_key: string;
 };

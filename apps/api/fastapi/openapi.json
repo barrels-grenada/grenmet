@@ -175870,6 +175870,19 @@
             "maxLength": 2000,
             "minLength": 1,
             "title": "Note"
+          },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key",
+            "description": "The `state_key` of the finding the person looked at"
           }
         },
         "type": "object",
@@ -176263,6 +176276,11 @@
               }
             ],
             "title": "Closing Note"
+          },
+          "state_key": {
+            "type": "string",
+            "title": "State Key",
+            "description": "Another one after every change that matters to a check. Send it back with `solve` and `not-solved`"
           }
         },
         "type": "object",
@@ -176302,7 +176320,8 @@
           "safety_case_reference",
           "closed_by",
           "closed_at",
-          "closing_note"
+          "closing_note",
+          "state_key"
         ],
         "title": "FindingPublic"
       },
@@ -176313,6 +176332,19 @@
             "maxLength": 2000,
             "minLength": 1,
             "title": "Note"
+          },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key",
+            "description": "The `state_key` of the finding the person looked at"
           }
         },
         "type": "object",

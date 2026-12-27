@@ -434,7 +434,7 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
               onValueChange={(value) => setColumnSelectFilter("role", value)}
               value={roleFilter}
             >
-              <SelectTrigger size="sm">
+              <SelectTrigger aria-label="Role" size="sm">
                 <span className="text-muted-foreground">Role:</span>
                 <SelectValue />
               </SelectTrigger>
@@ -453,7 +453,7 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
               onValueChange={(value) => setColumnSelectFilter("status", value)}
               value={statusFilter}
             >
-              <SelectTrigger size="sm">
+              <SelectTrigger aria-label="Status" size="sm">
                 <span className="text-muted-foreground">Status:</span>
                 <SelectValue />
               </SelectTrigger>

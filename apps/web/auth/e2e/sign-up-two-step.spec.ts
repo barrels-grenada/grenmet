@@ -62,11 +62,13 @@ async function requestCode(
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);
+  await requireJourneyApi();
   await page.getByRole("button", { name: CONTINUE }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();
   if (again) {
     const resend = page.getByRole("button", { name: RESEND });
     await expect(resend).toBeEnabled({ timeout: COOLDOWN_WAIT_MS });
+    await requireJourneyApi();
     await resend.click();
     await expect(page.getByText(NEW_CODE_SENT)).toBeVisible();
   }
@@ -104,6 +106,7 @@ test("a new person signs up by email code, turns on two-step and signs in with b
 
   // 1. Sign up: the emailed code creates the account and signs the person in.
   const signUpCode = await requestCode(page, mailbox, email);
+  await requireJourneyApi();
   await page.getByLabel("Email code").fill(signUpCode);
   await expect(page).toHaveURL(ACCOUNT_STUB);
 
@@ -120,6 +123,7 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   const setupCode = await claimTotp(secret, {
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
+  await requireJourneyApi();
   await page.getByLabel("6-digit code").fill(setupCode);
   await page.getByRole("button", { name: TURN_ON }).click();
   await expect(page.getByText(TWO_STEP_ON)).toBeVisible();
@@ -129,6 +133,7 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   // 3. Sign in again from a clean browser: the emailed code alone is not enough.
   await context.clearCookies();
   const signInCode = await requestCode(page, mailbox, email, true);
+  await requireJourneyApi();
   await page.getByLabel("Email code").fill(signInCode);
   const authenticator = page.getByLabel("Authenticator code");
   await expect(authenticator).toBeVisible();
@@ -136,6 +141,7 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   const stepCode = await claimTotp(secret, {
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
+  await requireJourneyApi();
   await authenticator.fill(stepCode);
   await expect(page).toHaveURL(ACCOUNT_STUB);
 });

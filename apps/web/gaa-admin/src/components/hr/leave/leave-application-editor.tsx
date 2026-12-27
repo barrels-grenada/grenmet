@@ -805,13 +805,16 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
+                            aria-labelledby={`${field.name}-label`}
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>
                               field.handleChange(Boolean(checked))
                             }
                           />
-                          Request salary in advance
+                          <span id={`${field.name}-label`}>
+                            Request salary in advance
+                          </span>
                         </label>
                       )}
                     </form.Field>
@@ -889,13 +892,16 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
+                            aria-labelledby={`${field.name}-label`}
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>
                               field.handleChange(Boolean(checked))
                             }
                           />
-                          An acting appointment will be required
+                          <span id={`${field.name}-label`}>
+                            An acting appointment will be required
+                          </span>
                         </label>
                       )}
                     </form.Field>

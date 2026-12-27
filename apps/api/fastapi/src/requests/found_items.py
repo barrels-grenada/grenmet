@@ -147,7 +147,11 @@ async def update(
 ) -> FoundItem:
     item = await find(session, organisation_id, item_id, lock=True)
     _require_held(item)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True, exclude={"seen"})
+    shown = body.seen.model_dump(exclude_unset=True) if body.seen else {}
+    if any(shown[field] != getattr(item, field) for field in changes.keys() & shown):
+        raise RequestConflictError("The item changed after it was read")
+    for field, value in changes.items():
         setattr(item, field, value)
     await session.flush()
     return item

@@ -63,4 +63,5 @@ export type SenderRequestDetail = {
   steps: RequestStep[];
   found_item_ids: string[];
   collected_item_ids: string[];
+  can_open_found_items: boolean;
 };

@@ -132,8 +132,11 @@ async def read_request_settings(
     response_model=RequestSettingsPublic,
     status_code=status.HTTP_200_OK,
     summary="Save the request settings",
-    description="Replaces every setting. A form is public once its kind is open.",
-    responses=READ_ERRORS,
+    description=(
+        "Replaces every setting. A form is public once its kind is open. With `seen`, "
+        "only while the settings are still those."
+    ),
+    responses={**READ_ERRORS, **CONFLICT},
 )
 async def save_request_settings(
     *, session: SessionDep, context: SettingsManager, body: RequestSettingsUpdate
@@ -517,7 +520,10 @@ async def read_found_item(
     response_model=FoundItemPublic,
     status_code=status.HTTP_200_OK,
     summary="Edit a found item",
-    description="Only while the item is still held.",
+    description=(
+        "Only while the item is still held. With `seen`, only while those fields are "
+        "still as they were shown."
+    ),
     responses=WRITE_ERRORS,
 )
 async def update_found_item(

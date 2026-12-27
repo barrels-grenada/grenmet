@@ -125,4 +125,8 @@ export const senderRequestDetailSchema = z.object({
    * Collected Item Ids
    */
   collected_item_ids: z.array(z.string()),
+  /**
+   * Can Open Found Items
+   */
+  can_open_found_items: z.boolean(),
 });

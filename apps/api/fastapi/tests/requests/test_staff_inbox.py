@@ -719,3 +719,72 @@ async def test_undoing_a_match_waits_for_an_answer_on_the_request(
     assert not done
     await db_async.rollback()
     assert (await undo).status_code == 200
+
+
+async def test_of_two_saves_at_once_the_later_one_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client, open_kinds=("feedback",))
+    url, owner = f"{API}/org/settings", desk.owner_headers
+    seen = (await async_client.get(url, headers=owner)).json()
+    del seen["can_change"]
+    closed = {**seen, "open_kinds": [], "seen": seen}
+    renamed = {**seen, "teams": ["Ramp"], "seen": seen}
+    answers = await asyncio.gather(
+        async_client.put(url, headers=owner, json=closed),
+        async_client.put(url, headers=owner, json=renamed),
+    )
+    assert sorted(answer.status_code for answer in answers) == [200, 409]
+    # The form that was closed stays closed, or the other change stands alone.
+    now = (await async_client.get(url, headers=owner)).json()
+    del now["can_change"]
+    assert now in ({**seen, "open_kinds": []}, {**seen, "teams": ["Ramp"]})
+    # The first save of an organisation has nothing stored to compare with.
+    fresh = await open_desk(db_async, async_client, open_kinds=())
+    headers = fresh.owner_headers
+    seen = (await async_client.get(url, headers=headers)).json()
+    del seen["can_change"]
+    first = await async_client.put(
+        url, headers=headers, json={**seen, "open_kinds": ["feedback"], "seen": seen}
+    )
+    assert first.status_code == 200, first.text
+
+
+async def test_a_new_place_does_not_overwrite_one_that_was_not_seen(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    officer = await desk.member("requests-officer")
+    url = f"{API}/org/found-items/{await desk.item_id()}"
+
+    async def move(**body: object) -> httpx.Response:
+        return await async_client.patch(url, headers=officer, json=body)
+
+    shelf = {"storage_place": ITEM["storage_place"]}
+    assert (await move(storage_place="Safe", seen=shelf)).status_code == 200
+    late = await move(storage_place="Desk", seen=shelf)
+    assert late.status_code == 409
+    assert (await async_client.get(url, headers=officer)).json()[
+        "storage_place"
+    ] == "Safe"
+    # Another field is another change, also when the page showed the old place.
+    other = await move(
+        description="Blue backpack, red tag",
+        seen={**shelf, "description": ITEM["description"]},
+    )
+    assert other.status_code == 200, other.text
+
+
+async def test_a_reader_is_told_whether_the_items_can_be_opened(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    request_id = await desk.request_id()
+    for role, opens in (("requests-officer", True), ("requests-approver", False)):
+        headers = await desk.member(role)
+        read = await async_client.get(
+            f"{API}/org/requests/{request_id}", headers=headers
+        )
+        assert read.json()["can_open_found_items"] is opens
+        items = await async_client.get(f"{API}/org/found-items", headers=headers)
+        assert (items.status_code == 200) is opens

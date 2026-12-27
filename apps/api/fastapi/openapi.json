@@ -140392,7 +140392,7 @@
           "requests"
         ],
         "summary": "Save the request settings",
-        "description": "Replaces every setting. A form is public once its kind is open.",
+        "description": "Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.",
         "operationId": "requestsSaveRequestSettings",
         "security": [
           {
@@ -140472,6 +140472,16 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -142442,7 +142452,7 @@
           "requests"
         ],
         "summary": "Edit a found item",
-        "description": "Only while the item is still held.",
+        "description": "Only while the item is still held. With `seen`, only while those fields are still as they were shown.",
         "operationId": "requestsUpdateFoundItem",
         "security": [
           {
@@ -175214,6 +175224,50 @@
         ],
         "title": "FoundItemPublic"
       },
+      "FoundItemSeen": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "place_found": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Found"
+          },
+          "storage_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Place"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FoundItemSeen",
+        "description": "What the page showed of the fields that are changed."
+      },
       "FoundItemState": {
         "type": "string",
         "enum": [
@@ -175252,6 +175306,16 @@
       },
       "FoundItemUpdate": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundItemSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "type": "string",
             "maxLength": 500,
@@ -211567,6 +211631,16 @@
             "maximum": 730.0,
             "minimum": 90.0,
             "title": "Retention Days"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSettingsValues"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -211578,6 +211652,53 @@
           "retention_days"
         ],
         "title": "RequestSettingsUpdate"
+      },
+      "RequestSettingsValues": {
+        "properties": {
+          "open_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/RequestKind"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Open Kinds"
+          },
+          "airports": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Airports"
+          },
+          "teams": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Teams"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 730.0,
+            "minimum": 90.0,
+            "title": "Retention Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open_kinds",
+          "airports",
+          "teams",
+          "retention_days"
+        ],
+        "title": "RequestSettingsValues"
       },
       "RequestState": {
         "type": "string",
@@ -218727,6 +218848,10 @@
             },
             "type": "array",
             "title": "Collected Item Ids"
+          },
+          "can_open_found_items": {
+            "type": "boolean",
+            "title": "Can Open Found Items"
           }
         },
         "type": "object",
@@ -218751,7 +218876,8 @@
           "history",
           "steps",
           "found_item_ids",
-          "collected_item_ids"
+          "collected_item_ids",
+          "can_open_found_items"
         ],
         "title": "SenderRequestDetail"
       },

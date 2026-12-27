@@ -92,11 +92,17 @@ Names = Annotated[
 ]
 
 
-class RequestSettingsUpdate(FormModel):
+class RequestSettingsValues(FormModel):
     open_kinds: list[RequestKind] = Field(max_length=len(RequestKind))
     airports: Names
     teams: Names
     retention_days: int = Field(ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS)
+
+
+class RequestSettingsUpdate(RequestSettingsValues):
+    #: What the page showed. When it is sent and the settings are other ones now,
+    #: nothing is saved (409).
+    seen: RequestSettingsValues | None = None
 
 
 class RequestSettingsState(BaseModel):
@@ -181,6 +187,8 @@ class SenderRequestDetail(SenderRequestSummary):
     found_item_ids: list[str]
     #: Those of ``found_item_ids`` that were handed over.
     collected_item_ids: list[str]
+    #: The reader may open those items; not everybody who reads a request may.
+    can_open_found_items: bool
 
 
 class RequestSeen(FormModel):
@@ -237,8 +245,19 @@ class FoundItemCreate(FormModel):
     storage_place: Line = Field(min_length=1, max_length=120)
 
 
+class FoundItemSeen(FormModel):
+    """What the page showed of the fields that are changed."""
+
+    description: Text | None = Field(default=None, max_length=500)
+    place_found: Line | None = Field(default=None, max_length=200)
+    storage_place: Line | None = Field(default=None, max_length=120)
+
+
 class FoundItemUpdate(FormModel):
     """Only the fields sent are changed; none may be null."""
+
+    #: When a field sent here is another one on the item now, nothing is changed (409).
+    seen: FoundItemSeen | None = None
 
     # A factory keeps the default out of the contract: the generated client would
     # otherwise fill in an empty text, which the length rules refuse.

@@ -9855,6 +9855,7 @@ export type { FoundItemHandOver } from "./models/FoundItemHandOver.js";
 export type { FoundItemMatch } from "./models/FoundItemMatch.js";
 export type { FoundItemPage } from "./models/FoundItemPage.js";
 export type { FoundItemPublic } from "./models/FoundItemPublic.js";
+export type { FoundItemSeen } from "./models/FoundItemSeen.js";
 export type { FoundItemState } from "./models/FoundItemState.js";
 export { foundItemState } from "./models/FoundItemState.js";
 export type { FoundItemStep } from "./models/FoundItemStep.js";
@@ -10798,6 +10799,7 @@ export type { RequestReopen } from "./models/RequestReopen.js";
 export type { RequestSeen } from "./models/RequestSeen.js";
 export type { RequestSettingsPublic } from "./models/RequestSettingsPublic.js";
 export type { RequestSettingsUpdate } from "./models/RequestSettingsUpdate.js";
+export type { RequestSettingsValues } from "./models/RequestSettingsValues.js";
 export type { RequestState } from "./models/RequestState.js";
 export { requestState } from "./models/RequestState.js";
 export type { RequestStatus } from "./models/RequestStatus.js";
@@ -20137,6 +20139,7 @@ export { foundItemHandOverSchema } from "./zod/foundItemHandOverSchema.js";
 export { foundItemMatchSchema } from "./zod/foundItemMatchSchema.js";
 export { foundItemPageSchema } from "./zod/foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./zod/foundItemPublicSchema.js";
+export { foundItemSeenSchema } from "./zod/foundItemSeenSchema.js";
 export { foundItemStateSchema } from "./zod/foundItemStateSchema.js";
 export { foundItemStepSchema } from "./zod/foundItemStepSchema.js";
 export { foundItemUnmatchSchema } from "./zod/foundItemUnmatchSchema.js";
@@ -27148,6 +27151,7 @@ export { requestReopenSchema } from "./zod/requestReopenSchema.js";
 export { requestSeenSchema } from "./zod/requestSeenSchema.js";
 export { requestSettingsPublicSchema } from "./zod/requestSettingsPublicSchema.js";
 export { requestSettingsUpdateSchema } from "./zod/requestSettingsUpdateSchema.js";
+export { requestSettingsValuesSchema } from "./zod/requestSettingsValuesSchema.js";
 export { requestStateSchema } from "./zod/requestStateSchema.js";
 export { requestStatusLookupSchema } from "./zod/requestStatusLookupSchema.js";
 export { requestStatusPublicSchema } from "./zod/requestStatusPublicSchema.js";
@@ -27474,6 +27478,7 @@ export {
   requestsSaveRequestSettingsStatus400Schema,
   requestsSaveRequestSettingsStatus401Schema,
   requestsSaveRequestSettingsStatus403Schema,
+  requestsSaveRequestSettingsStatus409Schema,
   requestsSaveRequestSettingsStatus422Schema,
 } from "./zod/requestsSaveRequestSettingsSchema.js";
 export {

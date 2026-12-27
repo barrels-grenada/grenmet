@@ -52,6 +52,7 @@ from .schemas import (
     RequestSettingsPublic,
     RequestSettingsState,
     RequestSettingsUpdate,
+    RequestSettingsValues,
     SeenForm,
     SenderRequestDetail,
     SenderRequestSummary,
@@ -60,6 +61,7 @@ from .transitions import is_closed, move_request
 
 READ_KEY = "requests.requests.read"
 ASSISTANCE_KEY = "requests.assistance.read"
+ITEMS_KEY = "requests.found_items.read"
 MANAGE_KEY = "requests.settings.manage"
 ANSWERED_FIRST = "Answered before the confirmation was sent"
 CHANGED = "The request changed after it was read"
@@ -92,6 +94,17 @@ async def settings_for(
     return RequestSettingsPublic(**settings.model_dump(), can_change=MANAGE_KEY in held)
 
 
+def _values(
+    settings: RequestSettingsValues | RequestSettings,
+) -> tuple[list[str], list[str], list[str], int]:
+    return (
+        sorted(RequestKind(kind).value for kind in settings.open_kinds),
+        list(settings.airports),
+        list(settings.teams),
+        settings.retention_days,
+    )
+
+
 async def update_settings(
     session: AsyncSession, organisation_id: str, body: RequestSettingsUpdate
 ) -> None:
@@ -112,8 +125,12 @@ async def update_settings(
         select(RequestSettings)
         .where(RequestSettings.organisation_id == organisation_id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     assert row is not None
+    # Compared under the lock: of two saves at once, the later one is refused.
+    if body.seen is not None and _values(body.seen) != _values(row):
+        raise RequestConflictError("The settings changed after they were read")
     row.open_kinds = sorted({kind.value for kind in body.open_kinds})
     row.airports = list(body.airports)
     row.teams = list(body.teams)
@@ -275,6 +292,7 @@ async def detail(
             "steps": steps.allowed(request, held, own=_is_own(request, context)),
             "found_item_ids": matched,
             "collected_item_ids": collected,
+            "can_open_found_items": ITEMS_KEY in held,
         }
     )
 

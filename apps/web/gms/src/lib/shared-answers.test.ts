@@ -100,7 +100,10 @@ describe("GET /api/alerts/version", () => {
   const version = async () => {
     const response = await GET();
     expect(response.headers.get("cache-control")).toBe("no-store");
-    return ((await response.json()) as { version: string }).version;
+    const { version: text } = (await response.json()) as {
+      version: string | null;
+    };
+    return { status: response.status, text };
   };
 
   it("changes with the warnings and says when they can't be read", async () => {
@@ -108,12 +111,15 @@ describe("GET /api/alerts/version", () => {
     const seen = new Set<string>();
     for (const present of [["a"], ["a", "b"], []]) {
       vi.stubGlobal("fetch", async () => Response.json(warnings(present)));
-      seen.add(await version());
+      const { status, text } = await version();
+      expect(status).toBe(200);
+      expect(text).toBeTypeOf("string");
+      seen.add(String(text));
       vi.advanceTimersByTime(8000);
     }
     expect(seen.size).toBe(3);
     vi.advanceTimersByTime(8000);
     vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
-    expect(await version()).toBe("unavailable");
+    expect(await version()).toEqual({ status: 503, text: null });
   });
 });

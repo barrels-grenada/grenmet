@@ -38,6 +38,9 @@ async function presentVersion(): Promise<string | null> {
 }
 
 function silenceNotice(lastAnswer: number, alerts: AlertsResult): string {
+  // Opened during an outage: there is no last update to name.
+  if (alerts.status !== "ok")
+    return "This page still can't read the warnings, and keeps trying. There may be one in effect, so listen to local radio or call NaDMA.";
   const change = nextWarningChange(alerts);
   const over =
     change !== undefined && change <= Date.now()

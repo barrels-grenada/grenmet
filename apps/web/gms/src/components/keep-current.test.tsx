@@ -127,6 +127,22 @@ describe("KeepCurrent", () => {
     }
   );
 
+  it("does not claim an earlier update when it was opened in an outage", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ version: null }, { status: 503 })
+    );
+    render(<KeepCurrent alerts={{ status: "unavailable" }} />);
+    await pass(4 * CHECK_EVERY_MS);
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("still can't read the warnings");
+    expect(notice).not.toHaveTextContent("Last update");
+
+    vi.stubGlobal("fetch", answers(shown("a")));
+    await pass(CHECK_EVERY_MS);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("says when a warning on a page without updates is over", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
     render(<KeepCurrent alerts={shown("a", "2027-02-02T12:00:30Z")} />);

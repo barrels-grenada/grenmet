@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -651,6 +652,7 @@ function drillRun({
         env: {
           ...process.env,
           PATH: `${bin}:${process.env.PATH}`,
+          TMPDIR: work,
           FAKE_LOG: log,
           FAKE_BUCKET: join(work, "bucket"),
           FAKE_AWS_LOG: awsLog,
@@ -1717,8 +1719,21 @@ const valuesOf = (command, flag) =>
 const MIB = { m: 1, g: 1024 };
 const inMib = (size) => Number(size.slice(0, -1)) * MIB[size.at(-1)];
 
+function assertCoreFileLimit(command, image) {
+  const core = valuesOf(command.slice(0, image), "--ulimit").filter((limit) =>
+    limit.startsWith("core=")
+  );
+  if (core.join(" ") !== "core=0:0") {
+    fail(`Expected core=0:0 before the image, got ${core.join(" ") || "none"}`);
+  }
+}
+
 test("the throwaway database is bounded: no network, memory, CPU, processes", () => {
   const start = databaseRun(drillRun());
+  assertCoreFileLimit(
+    start,
+    start.findIndex((arg) => arg.startsWith("postgres:18@"))
+  );
   if (JSON.stringify(valuesOf(start, "--network")) !== '["none"]') {
     fail(`network: ${valuesOf(start, "--network")}`);
   }
@@ -1808,6 +1823,7 @@ test("the API container is bounded, and ends itself as well", () => {
     fail("the API may fill the host's disk");
   }
   const image = start.indexOf("ghcr.io/x/y:production-sha-1");
+  assertCoreFileLimit(start, image);
   const [kill, seconds, ...command] = start.slice(image + 1);
   if (
     valuesOf(start.slice(0, image), "--entrypoint")[0] !== "timeout" ||
@@ -2148,6 +2164,86 @@ drill.clean_up_when_stopped()
 assert drill.signal.getsignal(hangup) == ignored
 assert drill.signal.getsignal(drill.signal.SIGTERM) != drill.signal.SIG_DFL
 `);
+});
+
+test("no command of the drill may write a core file on the host", () => {
+  python(`
+import resource, subprocess
+hard = resource.getrlimit(resource.RLIMIT_CORE)[1]
+resource.setrlimit(resource.RLIMIT_CORE, (hard, hard))
+def limits():
+    return subprocess.check_output(["sh", "-c", "ulimit -Sc; ulimit -Hc"], text=True).split()
+if hard:
+    assert limits() != ["0", "0"], limits()
+drill.drill = lambda args: limits()
+found = drill.main(["production", "--heads", "{}"])
+assert found == ["0", "0"], found
+`);
+});
+
+test("SIGQUIT follows the normal reported stop path", () => {
+  python(`
+drill.clean_up_when_stopped()
+quit_signal = drill.signal.SIGQUIT
+handler = drill.signal.getsignal(quit_signal)
+assert callable(handler) and handler is drill.signal.getsignal(drill.signal.SIGTERM), handler
+# Invoke the handler directly. The default OS action can write a core file.
+try:
+    handler(quit_signal, None)
+except drill.StopNow as stop:
+    assert str(stop) == "stopped by SIGQUIT", stop
+else:
+    raise AssertionError("SIGQUIT did not request an orderly stop")
+`);
+});
+
+test("the drill warns about other work directories and leaves them in place", () => {
+  const parent = mkdtempSync(join(tmpdir(), "drill-leftover-test-"));
+  try {
+    const earlier = ["restore-drill-left0001", "restore-drill-left0002"];
+    for (const name of [...earlier, "restore-drill-ghcr"]) {
+      mkdirSync(join(parent, name));
+    }
+    writeFileSync(join(parent, "restore-drill-file0001"), "synthetic file");
+    symlinkSync(
+      join(parent, earlier[0]),
+      join(parent, "restore-drill-link0001")
+    );
+    const marker = join(parent, earlier[0], "test-dump");
+    const invented = "synthetic leftover dump bytes";
+    writeFileSync(marker, invented);
+
+    const run = drillRun({ env: { TMPDIR: parent } });
+    const warning = "Found 2 possible leftover restore drill work directories.";
+    if (run.code !== 0 || run.stderr.split(warning).length !== 2) {
+      fail(run.stdout + run.stderr);
+    }
+    const output = run.stdout + run.stderr + JSON.stringify(run.result);
+    if (
+      earlier.some((name) => output.includes(name)) ||
+      output.includes(invented)
+    ) {
+      fail("the warning revealed a directory name or its contents");
+    }
+    if (
+      readFileSync(marker, "utf8") !== invented ||
+      !existsSync(join(parent, earlier[1]))
+    ) {
+      fail("the drill changed an earlier work directory");
+    }
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("a fresh restore has no leftover work directory warning", () => {
+  const run = drillRun();
+  if (
+    run.code !== 0 ||
+    run.stderr.includes("possible leftover restore drill")
+  ) {
+    fail(run.stdout + run.stderr);
+  }
 });
 
 test("a container or network that stays behind fails the drill and is named", () => {

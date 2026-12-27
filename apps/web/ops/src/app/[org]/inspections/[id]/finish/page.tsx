@@ -11,7 +11,7 @@ import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Needs } from "@/lib/inspections/answer";
 import { stillNeeded } from "@/lib/inspections/answer";
 import { FINISH_CONFLICT, loadInspection } from "@/lib/inspections/data";
-import { SEVERITY_WORDS } from "@/lib/inspections/words";
+import { isWithheld, SEVERITY_WORDS } from "@/lib/inspections/words";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -147,17 +147,17 @@ function Review({
   action,
   here,
   inspection,
-  isWithheld,
   may,
   name,
+  withheld,
 }: {
   action: string;
   here: string;
   inspection: InspectionDetail;
-  /** The notes and photos are not for this person, so the page can't judge them. */
-  isWithheld: boolean;
   may: boolean;
   name: string;
+  /** The notes and photos are not for this person, so the page can't judge them. */
+  withheld: boolean;
 }) {
   const criteria = inspection.sections.flatMap((s) => s.criteria);
   const answers = new Map(inspection.answers.map((a) => [a.criterion_key, a]));
@@ -168,16 +168,16 @@ function Review({
   const of = (result: AnswerPublic["result"] | undefined) =>
     points.filter(({ answer }) => answer?.result === result);
   const needed = stillNeeded(criteria, inspection.answers).filter(
-    ({ needs }) => needs === "answer" || !isWithheld
+    ({ needs }) => needs === "answer" || !withheld
   );
   const missing = new Set(needed.map(({ criterion }) => criterion.key));
   return (
     <>
-      {isWithheld ? (
+      {withheld ? (
         <p>
           This inspection is about the work of one person. Your role does not
-          show its notes and photos, so you sign without seeing them. If one is
-          still missing, ask whoever started the inspection to add it.
+          show its place, notes and photos, so you sign without seeing them. If
+          one is still missing, ask whoever started the inspection to add it.
         </p>
       ) : null}
       {inspection.status === "paused" ? (
@@ -245,11 +245,7 @@ export default async function FinishInspectionPage({
       words={{ "inspection-finish": { conflict: FINISH_CONFLICT } }}
     >
       {({ inspection, may }) => {
-        // FastAPI leaves the notes out then, and checks them itself.
-        const isWithheld =
-          inspection.subject?.kind === "person_work" &&
-          !may.persons &&
-          inspection.started_by !== userId;
+        const withheld = isWithheld(inspection, userId, may.persons);
         return (
           <>
             <a className={LINK} href={here}>
@@ -268,9 +264,9 @@ export default async function FinishInspectionPage({
                 action={`/api/org/${one}/finish`}
                 here={here}
                 inspection={inspection}
-                isWithheld={isWithheld}
                 may={may.finish}
                 name={name}
+                withheld={withheld}
               />
             )}
           </>

@@ -45,6 +45,10 @@ const START = /^Start Runway round/u;
 const ANYWAY = /^Start anyway/u;
 const GO_ON = /^Go on/u;
 const LATE = /^Late/u;
+const CLOSED_BY = /^Closed .* by Example Supervisor/u;
+const UNKNOWN = /nobody knows who did the repair/u;
+const SAME = /^The same person did the repair/u;
+const NO_PLACE = /Your role does not show its place/u;
 const NOT_SHOWN = /you sign without seeing them/u;
 const NO_ACCESS = /or Inspections is not/u;
 
@@ -239,6 +243,58 @@ describe("finishing an inspection of a person's work", () => {
     await open(true);
     expect(screen.queryByText(NOT_SHOWN)).toBeNull();
     expect(sign()).toBeNull();
+  });
+});
+
+describe("a finished inspection", () => {
+  const open = async (finding: object, extra: object = {}) => {
+    const solved = {
+      closed_at: DUE,
+      closed_by_name: "Example Supervisor",
+      closed_by_repairer: false,
+      id: "fnd_1",
+      repairer_unknown: false,
+      severity: "high",
+      status: "solved",
+      title: "Light 14 out",
+      ...finding,
+    };
+    loads.loadInspection.mockResolvedValue(
+      ok({
+        inspection: {
+          ...inspection,
+          findings: [solved],
+          finished_at: DUE,
+          signature_name: "Example Person",
+          status: "finished",
+          ...extra,
+        },
+        may: ALL,
+      })
+    );
+    await show(InspectionPage({ params }));
+  };
+
+  it("says who solved a fault, and when the check on it is weak", async () => {
+    await open({});
+    expect(screen.getByText(CLOSED_BY)).toBeVisible();
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    expect(screen.queryByText(SAME)).toBeNull();
+    cleanup();
+    await open({ repairer_unknown: true });
+    expect(screen.getByText(UNKNOWN)).toBeVisible();
+    cleanup();
+    await open({ closed_by_repairer: true });
+    expect(screen.getByText(SAME)).toBeVisible();
+  });
+
+  it("says that the place of a person's work is not shown", async () => {
+    const subject = { kind: "person_work", name: null, reference: null };
+    await open({}, { location: null, started_by: "u-other", subject });
+    expect(screen.getByText(NO_PLACE)).toBeVisible();
+    cleanup();
+    await open({}, { started_by: "u-me", subject });
+    expect(screen.queryByText(NO_PLACE)).toBeNull();
   });
 });
 

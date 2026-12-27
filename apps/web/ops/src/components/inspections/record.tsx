@@ -73,12 +73,21 @@ function Finding({ finding }: { finding: FindingPublic }) {
       ) : null}
       <p className="text-muted-foreground">
         {solved
-          ? `Closed ${finding.closed_at ? when(finding.closed_at) : ""}`
+          ? `Closed${finding.closed_at ? ` ${when(finding.closed_at)}` : ""}${finding.closed_by_name ? ` by ${finding.closed_by_name}` : ""}`
           : `To solve before ${shortDay(finding.solve_before)}`}
         {finding.work_order_number
           ? `. Work order ${finding.work_order_number}`
           : ""}
       </p>
+      {finding.repairer_unknown ? (
+        <p>
+          It was marked as solved before the work was reported done, so nobody
+          knows who did the repair.
+        </p>
+      ) : null}
+      {finding.closed_by_repairer ? (
+        <p>The same person did the repair and marked it as solved.</p>
+      ) : null}
     </li>
   );
 }

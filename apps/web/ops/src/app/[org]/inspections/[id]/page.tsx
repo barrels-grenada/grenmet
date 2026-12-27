@@ -15,7 +15,9 @@ import {
   loadInspection,
   PAUSE_CONFLICT,
 } from "@/lib/inspections/data";
+import { isWithheld } from "@/lib/inspections/words";
 import { when } from "@/lib/report-format";
+import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -160,13 +162,15 @@ export default async function InspectionPage({
   params: Promise<{ id: string; org: string }>;
 }) {
   const { id, org } = await params;
+  const path = `/${org}/inspections/${id}`;
+  const { userId } = await requireSession(path);
   const base = `/${encodeURIComponent(org)}/inspections`;
   return (
     <ReportFrame
       load={(token) => loadInspection(token, org, id)}
       org={org}
       part="Inspections"
-      path={`/${org}/inspections/${id}`}
+      path={path}
       title="inspection"
       what="The inspection"
       words={{
@@ -186,6 +190,12 @@ export default async function InspectionPage({
               All inspections
             </a>
             <Head inspection={inspection} />
+            {isWithheld(inspection, userId, may.persons) ? (
+              <p>
+                This inspection is about the work of one person. Your role does
+                not show its place, notes and photos.
+              </p>
+            ) : null}
             {status === "finished" ? <Outcome inspection={inspection} /> : null}
             {status === "paused" ? <Paused api={api} may={may.write} /> : null}
             {filling ? (

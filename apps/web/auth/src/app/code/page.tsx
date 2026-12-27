@@ -33,6 +33,7 @@ export default async function EmailCodePage({
       <MoreWaysToSignIn
         passwordHref={signInPath("/", {
           app: getRequestedAppName(readQueryParam(params.app), returnTo),
+          ask: true,
           method: "password",
           returnTo,
         })}

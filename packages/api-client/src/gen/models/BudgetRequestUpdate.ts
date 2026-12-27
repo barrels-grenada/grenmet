@@ -41,4 +41,12 @@ export type BudgetRequestUpdate = {
    * @maximum 100000000000
    */
   requested_amount_minor: number;
+  /**
+   * @minimum 1
+   */
+  revision: number;
+  /**
+   * @minimum 1
+   */
+  round: number;
 };

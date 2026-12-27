@@ -45,6 +45,7 @@ ASKED_FOR = {
         "remove",
     },
     "auth/password_add.py": {"add_password"},
+    "auth/personal_export.py": {"make_download"},
     "auth/routers/login.py": {"_deliver_reset_email"},
     "auth/service.py": {"delete_user", "set_password"},
     "auth/superuser_invitation.py": {"create_invitation"},

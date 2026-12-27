@@ -25,6 +25,7 @@ from pydantic import Field
 from src.models import BaseModel, UtcDateTime
 
 ENTRY_POST_TOPIC = "opslog.entry_post"
+CATEGORY_ENTRY_TOPIC = "opslog.category_entry"
 
 
 class EntryPostRecord(BaseModel):

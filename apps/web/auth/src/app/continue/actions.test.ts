@@ -6,11 +6,14 @@ const redirect = vi.hoisted(() =>
   })
 );
 const readSessionCookie = vi.hoisted(() => vi.fn());
+const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
 const logoutSession = vi.hoisted(() => vi.fn());
 const clearSessionCookie = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/session", () => ({
   clearSessionCookie,
+  exchangeSessionForAccessToken,
   logoutSession,
   readSessionCookie,
 }));
@@ -73,6 +76,13 @@ describe("continueAsAccount (#3755)", () => {
   const CHALLENGE = "c".repeat(43);
   const REDIRECT = "https://salesbus.barrels.gd/";
 
+  function signedInAs(id: string) {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { email: `${id}@example.com`, full_name: id, id },
+    });
+  }
+
   async function confirm(values: Record<string, string>) {
     try {
       await continueAsAccount(form(values));
@@ -83,8 +93,9 @@ describe("continueAsAccount (#3755)", () => {
   }
 
   it("returns to /continue marked as confirmed, keeping the PKCE request", async () => {
-    readSessionCookie.mockResolvedValue("account-session");
+    signedInAs("ann");
     const target = await confirm({
+      account: "ann",
       app: "salesbus",
       state: STATE,
       code_challenge: CHALLENGE,
@@ -98,6 +109,33 @@ describe("continueAsAccount (#3755)", () => {
     expect(url.searchParams.get("redirect_uri")).toBe(REDIRECT);
   });
 
+  it("asks again when another account signed in after the question was shown", async () => {
+    signedInAs("ben");
+    const target = await confirm({
+      account: "ann",
+      app: "salesbus",
+      state: STATE,
+      code_challenge: CHALLENGE,
+      code_challenge_method: "S256",
+      redirect_uri: REDIRECT,
+    });
+    const url = new URL(`https://x${target}`);
+    expect(url.pathname).toBe("/continue");
+    expect(url.searchParams.has("continue")).toBe(false);
+    expect(url.searchParams.get("code_challenge")).toBe(CHALLENGE);
+  });
+
+  it("asks again when the account can't be read", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue(new Error("down"));
+    const target = await confirm({
+      account: "ann",
+      app: "salesbus",
+      state: STATE,
+    });
+    expect(target).not.toContain("continue=1");
+  });
+
   it("does not mark a request confirmed when there is no session", async () => {
     readSessionCookie.mockResolvedValue(null);
     const target = await confirm({ app: "salesbus", state: STATE });
@@ -105,8 +143,12 @@ describe("continueAsAccount (#3755)", () => {
   });
 
   it("drops prompt=login rather than carrying it", async () => {
-    readSessionCookie.mockResolvedValue("account-session");
-    const target = await confirm({ app: "salesbus", state: STATE });
+    signedInAs("ann");
+    const target = await confirm({
+      account: "ann",
+      app: "salesbus",
+      state: STATE,
+    });
     expect(target).not.toContain("prompt");
   });
 

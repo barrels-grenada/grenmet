@@ -19,6 +19,7 @@ export interface SentMark {
   /** The access token it came with. */
   readonly as: string | null;
   readonly body: {
+    readonly correctsKey?: string | null;
     readonly deviceTime: string;
     readonly runId: number;
     readonly step: RunStepKind;
@@ -146,6 +147,7 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
       return json(200, {
         ...body,
         checkedInAt: world.serverTime().toISOString(),
+        runId: 11,
         undoUntil: undoUntil(),
       });
     },
@@ -201,7 +203,7 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
  */
 function moved(
   run: RunView,
-  { body }: SentMark,
+  { body, key }: SentMark,
   arrived: string,
   until: string
 ): RunView {
@@ -211,6 +213,7 @@ function moved(
         ...run,
         endedAt: arrived,
         endedPressedAt: body.deviceTime,
+        reopenKey: key,
         reopenUntil: until,
         status: "ended",
       };
@@ -219,6 +222,7 @@ function moved(
         ...run,
         endedAt: null,
         endedPressedAt: null,
+        reopenKey: null,
         reopenUntil: null,
         status: "under_way",
       };
@@ -230,6 +234,7 @@ function moved(
             ? { ...stop, reachedAt: null }
             : stop
         ),
+        undoStopKey: null,
         undoStopSequence: null,
         undoStopUntil: null,
       };
@@ -245,6 +250,7 @@ function moved(
             ? { ...stop, reachedAt: stop.reachedAt ?? body.deviceTime }
             : stop
         ),
+        undoStopKey: body.stopSequence === null ? null : key,
         undoStopSequence: body.stopSequence,
         undoStopUntil: body.stopSequence === null ? null : until,
       };

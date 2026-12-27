@@ -22,8 +22,8 @@ Volumes 1.1 GB (`nhc-archive` 932 MB, `pgdata` 134 MB). The systemd journal
 holds 1.3 GB and can be capped with `journalctl --vacuum-size=500M`.
 
 Exactly one GitHub Actions runner is registered and running on production:
-`actions.runner.Marcus100-grenmet.grenmet-prod-01`, as the non-root
-`github-runner` user. A leftover root-owned `/root/actions-runner` install
+`actions.runner.Marcus100-grenmet.grenmet-prod-01`, as a non-root
+user. A leftover root-owned `/root/actions-runner` install
 (not registered as a service) was removed on 2026-10-18.
 
 Before pruning anything, start with `df -h /`, `docker system df` and a

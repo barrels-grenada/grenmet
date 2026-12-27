@@ -3,8 +3,13 @@
  * Do not edit manually.
  */
 
+import type { IncidentKind } from "./IncidentKind.js";
+import type { IncidentRecurrence } from "./IncidentRecurrence.js";
+import type { IncidentSeverity } from "./IncidentSeverity.js";
+
 /**
- * @description Only the fields sent change. The category can change only on a draft.
+ * @description Only the fields sent change. The category can change only on a draft. Send
+ * ``null`` to clear ``kind``, ``severity``, ``immediate_causes`` or ``recurrence``.
  */
 export type IncidentUpdate = {
   title?: string | null;
@@ -12,6 +17,10 @@ export type IncidentUpdate = {
   category_id?: string | null;
   summary?: string | null;
   location?: string | null;
+  kind?: IncidentKind | null;
+  severity?: IncidentSeverity | null;
+  immediate_causes?: string | null;
+  recurrence?: IncidentRecurrence | null;
   /**
    * @description ICAO location indicator of the airport it happened at.
    */

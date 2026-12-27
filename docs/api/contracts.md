@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-26
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -23,7 +23,7 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
 
 ## Scoped HR account administration
 
@@ -36,6 +36,8 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 `GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. On `/auth/roles`, role definition reads by ID and all definition mutations remain superuser-only, and the mutations need a recent step-up on the admin console or GMS portal session that sends them (403 `step_up_required`, see Step-up below). `GET /api/v1/auth/permissions` and `/{permission_id}` need `auth.permissions.read` (elevated global key, same rules as below, #3424 slice 3). `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. It answers 409 "Your password was changed meanwhile. Sign in again." when the password changed between the current-password check and the save (during the breach check); nothing is saved. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
+
+**Download your data (#2921, #2732).** `POST /api/v1/auth/users/me/export` takes an optional `{format: "json" | "html"}` (`json` when left out) and answers the file as an attachment (`Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`); the body is `PersonalExportFile` for `json` (`{format_version, made_at, about_this_file, sections: [{key, title, note, rows}], not_included: [{what, why, ask}]}`, `rows` being plain values whose fields differ per section), or one plain page for `html`. Uploads, access keys, a business's staff list and the payments themselves are the organisation's own records and are not in it, nor are bookings and business records that are not linked to the account. Rows found through an address or a business's contact record are stricter still: no contact form, data request or request form (lost property, assistance and the like), no work order, inspection, fleet or tenancy record, no visitor pass, no incident report, safety case or hazard register (the person's own pass requests are in, with the reason given, which the applicant reads with the request), no staff bus record (its own database is not read yet), no note, name or reason typed with a booking, no name, phone or address of a business's record, only the names of confirmed mailing lists, and bookings, waiting lists and consents only from the latest link or merge of the contact on (after a claim that is the contact's first link, unlink or merge row, all of them, never the typed text; a contact with no date for the link gives none). The file says so, as it does for employer records. The 403 for an old sign-in speaks of downloading, not of deleting. The person's own sign-in, as the profile routes accept it: a token limited to another app is refused, an ordinary sign-in is not; a staff account that needs two-step sign-in gets the usual 403 (`mfa_enrolment_required` in `detail` when it has none); 403 `recent_sign_in_required` unless the session was signed in to in the last 10 minutes or confirmed it's you (as `DELETE /auth/users/me`); 404 for a deleted account; 429 with `Retry-After` for a sixth download in 24 hours. One audit line per download (`personal_export`: actor, time, format) and one security notice by mail to the account's address, without content. Sections are added by domains (`Domain.personal_data`) and empty ones are left out, so a client reads sections by `key` and never expects a fixed list.
 
 **Terms agreement (#3419).** `GET /api/v1/auth/terms/current` is public (60 a minute, `no-store`) and answers the two versions in force, `{terms_version, privacy_version}`; the API is the only source of versions. Sign-up and sign-in start (`POST /auth/email-code/start`, `POST /auth/google/start`) take them back as optional `terms_version` and `privacy_version`. A new account needs a version this API has published (current or past): anything else, or nothing, is a 400 and no account is made. A returning account signs in with or without them. A version is recorded only after the second factor passed. `GET` and `POST /auth/users/me/terms` report and record the signed-in account's agreement (409 when the versions posted are not the current ones); an account with no row or an older version is sent to the Agree screen.
 
@@ -234,6 +236,41 @@ unsubscribe it from every mailing list. Non-transactional outbox mail skips
 suppressed addresses; transactional mail does not.
 
 ## Public forms
+
+**Reports without sign-in (#1878, additive).** `GET /api/v1/cases/public/report-places/{code}`
+(`casesPublicReportPlaceInfo`, 60 a minute per visitor) answers the organisation and place
+names, whether a name and contact are required, whether a photo is taken, and
+`contact_kept_months` (how long a name and contact are kept after the report is
+sorted, or after it was sent while nobody has sorted it; the report stores it when it is
+saved). The page must say, before anything is sent: "We do not store who you are unless you
+tell us." (never "nobody can know who you are"); "A bot check by Cloudflare runs on this page
+and sees your internet address."; and "We remove your name and contact N months after we
+have dealt with your report, or N months after you sent it if nobody has by then. Your words
+and photo stay until staff remove them." The
+first sentence is about the report only; the second is why it promises no more.
+`POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
+multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo` (a file,
+`Blob` in the client), `turnstile_token`, a **required** `submission_id`, and an optional
+`contact_kept_months`, 1 to 60: the number the form showed; the report keeps the smaller of it
+and the setting). A repeat of the same id with the same content at the same place is answered
+the same and saved once; the same id with another content passes the bot check and the limits
+and is then a 409; another photo, or a photo added or left out, is another content. It answers 202 `{received: true}` and nothing else. A code no place can
+have is the same 404 as an unknown one and counts for the limit. The
+length of the request is required (411) and bounded (413). A photo may be 10 MiB at most. Each address may try 20 a minute
+before the bot check, and 60 an hour counting only what passed it (429). The number of reports
+a place has saved never refuses one: the 61st in a clock hour rings one bell for the people
+who sort. A photo that cannot be stored is a 503 and nothing is saved. Every reason the form is unavailable (unknown code, place off,
+reports off, suspended organisation, programme not held) is the same 404. Neither route
+looks at who is signed in. Staff routes under `/api/v1/cases/org/{programme}`: hazards,
+controls, hazard classes, `report-places`, `report-settings` and `reports` (list, read,
+`/contact`, `/sort`); keys `<programme>.hazards.*`, `.report_places.manage` and
+`.reports.read|sort|delete|contact` (`.contact` is grant-only: owners and admins hold it
+only by a grant). `POST .../reports/{id}/erase` (`casesEraseReport`, key `.reports.delete`)
+removes the words, name, contact and photo at once with a reason, closes a waiting report, and
+clears the copy in a case already made from it while that text is still what sorting wrote;
+the answer holds only `id`, `words_removed_at`, `status`, `case_id`, `case_reference` and
+`case_text_removed` (null without a case, false when the case text is no longer what sorting
+wrote: it stays, so look at it). A second removal is a 409 and a storage failure a 503.
 
 Anonymous, rate-limited (per IP) endpoints back public site forms. They
 never read existing data and return a fixed acknowledgement. Since PF1
@@ -1133,7 +1170,7 @@ All routes below need `OrgContext` with at least the `admin` role, and the path
 | `DELETE /organisations/{id}/invitations/{invitation_id}` | Revoke (409 once accepted)                                                                                                                     |
 | `PATCH /organisations/{id}/members/{membership_id}`      | `{role}`                                                                                                                                       |
 | `DELETE /organisations/{id}/members/{membership_id}`     | Sets the membership to `removed`                                                                                                               |
-| `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address |
+| `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address; 429 after 5 requests in 10 seconds per account |
 
 Admins manage members and admins; only owners invite owners or grant, change or
 remove the owner role. The last active owner cannot be demoted or removed (409).
@@ -1691,7 +1728,7 @@ settings. Domain rules: `apps/api/fastapi/src/bookings/AGENTS.md` and `docs/api/
 
 | `GET /api/v1/bookings/org/agenda?from_date&to_date[&provider_id&status&limit&offset]` | Member or API key `bookings.read` | Bookings grouped by local day; at most 62 days (422), paged with `limit` and `offset`. Each item has `reference` (29 Nov 2026, #1952: the short reference unique within the business, prefix plus a number from 1001; null only for a booking the previous release made during a rolling deploy) and `expires_at`: for a `pending` request, when it cancels itself if not confirmed (the earlier of `pending_expiry_hours` after it was made and its start, the expiry job's own rule); null otherwise; `hold_expires_at` (a `pending_payment` booking: when its unpaid deposit hold releases) and `hold_expires_soon` (true within two hours of it), and `deposit_to_business_minor` (a business-collected deposit still unpaid; due only while `status` is `pending` or `confirmed`), and `deposit_captured_minor` and `deposit_refunded_minor` (28 Nov 2026, #1939): what was taken online for the deposit and what has gone back, the same meaning as on the booking detail, 0 when there is no online deposit. A `cancelled` booking with captured money and nothing refunded still holds the customer's money. Read in one batched lookup for the page's bookings that have a deposit, not one query each |
 | `GET /api/v1/bookings/org/bookings/search?reference` | Same as the agenda | Finds a booking by its short reference (1 to 20 characters, matched case-insensitively, exact match only) within the caller's business; answers a list of agenda items (at most one). Another business's reference answers an empty list, never a 404, so the route does not confirm a reference exists elsewhere. The reference is not a credential: no public route accepts it, and the guest manage link still needs its own token |
-| `GET /api/v1/bookings/org/bookings/{id}` | Same | Studio view (with `reference`, as on the agenda; staff-created bookings from `POST /org/bookings` and Acuity imports get one too) with customer contact details, history and deposit state (`payment_kind`: `deposit` or `payment`, the latter when the booking asked for the full price; the agenda items carry it too; history notes follow it: "Payment paid", "Payment refunded"; each history row has a `reason` from a fixed list, or null; `deposit_route`, read-only: `wipay`, `stripe_test`, `payment_link` or `none`, the rail `deposit_payments.deposit_route` gives for the booking's currency and business right now, so Studio can offer "Mark deposit received" for a payment-link deposit); `deposit_provider` (the deposit's payment provider, `wipay`, `stripe`, `manual`, or null) lets Studio offer "Record a WiPay refund" only for a WiPay deposit (#1671); another organisation's id 404 |
+| `GET /api/v1/bookings/org/bookings/{id}` | Same | Studio view (with `reference`, as on the agenda; staff-created bookings from `POST /org/bookings` and Acuity imports get one too) with customer contact details (`customer.gets_mail` false: no address to write to; a set `email` is then an earlier one, to show only; contacts carry the same field), history and deposit state (`payment_kind`: `deposit` or `payment`, the latter when the booking asked for the full price; the agenda items carry it too; history notes follow it: "Payment paid", "Payment refunded"; each history row has a `reason` from a fixed list, or null; `deposit_route`, read-only: `wipay`, `stripe_test`, `payment_link` or `none`, the rail `deposit_payments.deposit_route` gives for the booking's currency and business right now, so Studio can offer "Mark deposit received" for a payment-link deposit); `deposit_provider` (the deposit's payment provider, `wipay`, `stripe`, `manual`, or null) lets Studio offer "Record a WiPay refund" only for a WiPay deposit (#1671); another organisation's id 404 |
 | `GET /api/v1/bookings/org/customers[?q&limit&offset&retention]` | Signed-in member only (`BookingsOrgMember`), never an API key (decision 26 Nov 2026: a leaked `bookings.read` key must not pull every customer's email and phone); 30/minute (429) | `BookingCustomerList` (`total`, `limit`, `offset`, `customers`, `retention`): `retention=true` (ADR-0075, #3996) fills `retention` with `total` and `counts` (`new`, `current`, `at_risk`, `dormant`, `resurrected`) per customer, from kept past bookings, counts only, computed in SQL; it covers the whole organisation and ignores `q`, `limit` and `offset`; otherwise it is null. One row per customer of the organisation with at least one booking that was not cancelled. Each row has `id`, `name`, `email`, `phone` (from the contact, ADR-0028; the phone as typed), `bookings_count` (cancelled bookings left out), `last_visit_at` (latest past `confirmed` or `completed` booking), `next_booking_at` (next `pending_payment`, `pending` or `confirmed` booking) and `returning` (more than one counted booking). `q` (at most 100 characters) matches name, email or phone in any case, and a phone on its digits alone. Whoever has a booking coming up is first (soonest first), then the most recent visit. `limit` 1 to 200 (default 50). A search of three or more digits (no letter or `@`) also matches phone numbers on their digits alone. An erased contact is left out. Every join repeats `organisation_id`. Read only; tests `tests/bookings/test_studio_customers.py`, `tests/bookings/test_retention_state.py` |
 | `GET/PUT /api/v1/bookings/org/customers/{customer_id}/notes` | Signed-in member only, never an API key; GET needs `bookings.notes.read`, PUT `bookings.notes.write` (every member holds both through the default `bookings-member` grant, written on joining and by migration `bookingsmembergrants20261211`; an admin can revoke it per member, then 403); GET 60/minute, PUT 30/minute (429) | The business's private notes about one customer (#2054): colour formula, allergies, preferences (`BookingCustomerNotes`: `customer_id`, `staff_notes` plain text or null, `updated_at`, `updated_by_name`: who last saved them, null for a merge or a deleted or unnamed account). PUT `{staff_notes}` replaces them: plain text up to 2000 characters after line endings become `\n` and control characters are dropped; blank clears them (and `updated_at`). Another business's customer, or an unknown id, is 404. Never on a public page, a booking read (`BookingStudioDetail` also answers API keys) or an email. Erasing the contact clears them, and an erased customer takes no new notes (PUT 409). Merging two contacts appends the dropped customer's notes to the kept one's, separated by a blank line; the merged text can run past 2000 characters and must be shortened before it can be saved again. The text is never logged. Tests `tests/bookings/test_customer_notes.py` |
 | `GET /api/v1/bookings/org/customers/{customer_id}/notes/history` | Same as the notes read (`bookings.notes.read`); 60/minute (429) | Every saved version of the notes, newest first, at most 50 (`BookingCustomerNoteHistory`: `customer_id`, `versions` of `BookingCustomerNoteVersion`: `staff_notes` as saved or null when cleared, `source` `edit` or `merge`, `changed_by_name`, `changed_at`). Each PUT adds a version (owner decision 28 Nov 2026: full history); a merge adds a `merge` version and moves the dropped customer's versions to the kept one. Erasing the contact deletes every version. Table `bookings.customer_note_version` (migration `bookingnoteversions20261129`) |
@@ -2104,10 +2141,10 @@ separate as-of column yet.
 | `GET /api/v1/hr/attendance/clock-punches/pending`             | `attendance.punches.approve` or `.reject` (named supervisor with a live assignment in the punch's organisation, or department scope) | Pending phone punches the caller may review; never their own |
 | `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve` | `attendance.punches.approve` (named supervisor with a live assignment in the punch's organisation, or department scope)              | Approve a punch; it then counts as attendance                |
 | `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject`  | `attendance.punches.reject` (named supervisor with a live assignment in the punch's organisation, or department scope)               | Reject a punch with a reason; it never counts                |
-| `GET /api/v1/hr/attendance/clock-sites`                       | `roster.manage` in the department scope                                                                                              | List a department's clock points (no tokens)                 |
-| `POST /api/v1/hr/attendance/clock-sites`                      | `roster.manage` in the department scope                                                                                              | Create a clock point; the token is returned once             |
-| `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate`     | `roster.manage` in the department scope                                                                                              | Replace the token; the old one stops working                 |
-| `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active`      | `roster.manage` in the department scope                                                                                              | Activate or deactivate a clock point                         |
+| `GET /api/v1/hr/attendance/clock-sites`                       | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | List a department's clock points (no tokens)                 |
+| `POST /api/v1/hr/attendance/clock-sites`                      | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | Create a clock point; the token is returned once             |
+| `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate`     | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | Replace the token; the old one stops working                 |
+| `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active`      | `roster.manage` and `attendance.sites.manage` in the department scope                                                                | Activate or deactivate a clock point                         |
 
 `POST .../clock` takes an optional `idempotency_key` (8 to 100 characters), `device_time`
 and `location_accuracy_m` (#3309). A repeat of the same key by the same user answers the
@@ -2156,21 +2193,21 @@ come from the terminal import below and do not use this table.
 ### Terminal punch import
 
 ADR-0040, Decision 4: punches from the fingerprint and fob terminal count as
-attendance with no approval step. Every route needs `roster.manage` in the department
-scope. An upload accepts a ZKTeco ATTLOG text export (device user ID, then
+attendance with no approval step. Every route requires `roster.manage` and
+`attendance.terminals.manage` over the department. An upload accepts a ZKTeco ATTLOG text export (device user ID, then
 `YYYY-MM-DD HH:MM:SS`, then ignored columns) or a CSV with a `device_user_id,punched_at`
 header. Device times are Grenada local and stored as UTC. Only the device user ID and
 the punch time are stored, never biometric data. The terminal label is trimmed and
 lower-cased; the trimmed, lower-cased label is part of the dedupe key.
 
-| Endpoint                                                         | Permission                                                                            | Purpose                                                                                                                                                                      |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/hr/attendance/terminal-users`                       | `roster.manage` in the department scope                                               | List a department's device ID mappings                                                                                                                                       |
-| `POST /api/v1/hr/attendance/terminal-users`                      | `roster.manage` in the department scope and `timesheet.submit.proxy` for the employee | Map a device user ID to an employee of the department with a live employment (one ID per person, one person per ID)                                                          |
-| `DELETE /api/v1/hr/attendance/terminal-users/{terminal_user_id}` | `roster.manage` in the department scope                                               | Remove a mapping; a mapping outside the caller's scope answers 404, as a missing one does                                                                                    |
-| `POST /api/v1/hr/attendance/terminal-imports`                    | `roster.manage` in the department scope                                               | Upload an export (multipart `file`, `department_id`, `terminal` label). Returns counts per outcome for this upload and its attention rows (UNMAPPED, NO_SHIFT, REFUSED) only |
-| `GET /api/v1/hr/attendance/terminal-punches`                     | `roster.manage` in the department scope                                               | Punches needing HR attention (UNMAPPED, NO_SHIFT, REFUSED by default), filtered and paged in SQL                                                                             |
-| `POST /api/v1/hr/attendance/terminal-punches/reprocess`          | `roster.manage` in the department scope                                               | Decide again a department's UNMAPPED, NO_SHIFT, REFUSED and PENDING punches, oldest first, at most 1000 per call. `remaining` counts candidates beyond the cap               |
+| Endpoint                                                         | Permission                                                                                                              | Purpose                                                                                                                                                                      |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/hr/attendance/terminal-users`                       | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | List a department's device ID mappings                                                                                                                                       |
+| `POST /api/v1/hr/attendance/terminal-users`                      | `roster.manage` and `attendance.terminals.manage` in the department scope and `timesheet.submit.proxy` for the employee | Map a device user ID to an employee of the department with a live employment (one ID per person, one person per ID)                                                          |
+| `DELETE /api/v1/hr/attendance/terminal-users/{terminal_user_id}` | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Remove a mapping; a mapping outside the caller's scope answers 404, as a missing one does                                                                                    |
+| `POST /api/v1/hr/attendance/terminal-imports`                    | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Upload an export (multipart `file`, `department_id`, `terminal` label). Returns counts per outcome for this upload and its attention rows (UNMAPPED, NO_SHIFT, REFUSED) only |
+| `GET /api/v1/hr/attendance/terminal-punches`                     | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Punches needing HR attention (UNMAPPED, NO_SHIFT, REFUSED by default), filtered and paged in SQL                                                                             |
+| `POST /api/v1/hr/attendance/terminal-punches/reprocess`          | `roster.manage` and `attendance.terminals.manage` in the department scope                                               | Decide again a department's UNMAPPED, NO_SHIFT, REFUSED and PENDING punches, oldest first, at most 1000 per call. `remaining` counts candidates beyond the cap               |
 
 Proxy authority: every write (an arrival, a departure, a mapping) needs the HR actor to
 hold `timesheet.submit.proxy` and to pass `can_act_on_user` for the employee, including
@@ -2929,8 +2966,8 @@ newest SYNOP for MBIA (station 78958) that is accepted (an hour the hourly-sheet
 importer made stays public as a draft; a correction that is not accepted yet leaves
 the approved version public; a keyed draft is never public) and is not timed more
 than 15 minutes ahead and not older than 7 days,
-decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
-wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
+decoded into public units: temperature/dew point (°C), relative humidity (the
+saved percentage when valid, otherwise from the dew-point group), wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
 present weather and cloud cover. The day's highest is null until the 14:00 reading in
 Grenada and its lowest until the 08:00 one: the groups of the earlier main hours repeat
@@ -3487,10 +3524,12 @@ the v1 group times are migrated as approximate. Route 6 trips are migrated as
 Publishing also moves runs that already have a driver, a check-in or a
 cancellation, and that are not due yet, to the same bus in the new version. The
 answer is the version plus `lostAssignments`: the drivers whose bus is not in it.
-Cancelled runs move in the same way. Of several buses that leave together, the one with
+Cancelled runs that had not started move in the same way. Of several buses that leave together, the one with
 the same stops is the same bus. When that leaves a doubt, nothing moves: the run is in
 `lostAssignments`, a cancelled one with `cancelled: true` and maybe without a driver.
-A run that one version dropped does not come back with a later one.
+A cancellation that kept its driven trip is reported when a later publication
+first makes the matching bus unclear. A run that one version dropped does not
+come back with a later one.
 
 ### Staff bus runs
 
@@ -3507,12 +3546,22 @@ A run is one published trip on one service date. Service dates are from
 - `POST /transport/me/run-steps`: a `stop` or `undo` names the stop by `stopSequence` and
   `stopId`, one never without the other (422). When a new timetable has put another stop at
   that place, the answer is 409 and nothing is marked.
+- `correctsKey` (optional, `undo` and `reopen` only, else 422) is the `Idempotency-Key` of
+  the mark that is taken back; a run gives it as `undoStopKey` and `reopenKey`. When
+  another mark stands in its place, nothing changes (`applied: false`).
 - `POST /transport/me/check-in-undos` takes back the check-in of the named trip, or of the
   same bus in a newer timetable (409 when two buses fit). It never deletes two.
 - `pressedAt` (optional, the phone's time) on `POST /transport/me/check-ins` and
   `/check-in-undos` names one check-in. An undo that names an older one leaves a newer
   check-in alone (`removed: false`); a check-in that was taken back answers 409 when it is
   sent again.
+- Check-ins, undos and saved stops share a limit of 5 in 10 seconds per person (429).
+  The Bus app keeps them and sends them again later.
+- `runId` in the answer to a check-in and in `cancelled` of the next-bus answer is the
+  run. It stays the same when a new timetable gives the run another `tripId`.
+  A bus cancelled after it started is shown at stops in either timetable. When
+  both serve the stop, `scheduledAt` uses the timetable in force. The rider's
+  cancellation stays visible through the later finish, including after midnight.
 - `PUT /transport/me/saved-stop`, check-ins and undos answer 409 when the account was
   deleted meanwhile.
 - `GET /transport/me/stops/{stop_id}/timetable`: all times at a stop; `departs` is when
@@ -3556,8 +3605,8 @@ accounts office receives it. All under `/stores`.
   balance and `over_budget` are worked out in the answer. A `substitute` needs
   `replaces_item` and `substitute_reason` (422).
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
-  only, until the first yes of the round). A submit names the `revision` and `round` of
-  the draft the asker was looking at (required; every change of the draft moves
+  only, until the first yes of the round). A change, a submit and a cancel name the
+  `revision` and `round` the asker was looking at (required; every change of the draft moves
   `revision` on); another one is 409. A submit starts a round: a step the asker
   holds for that department is recorded as `not_needed` and nobody signs it. When
   the asker holds the last step, the organisation's deputy signs it; with no deputy
@@ -4041,7 +4090,7 @@ Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` 
 
 `GET` and `PATCH /api/v1/auth/users/me/profile` (`AccountProfilePublic`, `AccountProfileUpdate`) are the signed-in person's own name, email and phone number, for the account app's "Finish your profile" checklist. Like the photo `/me` routes they accept an account token or a session of the account app (`OwnAccountUser`); other apps' tokens get 401. `PATCH /auth/users/me` also accepts the account app's session since #2300, with the privileged-MFA gate applied to it.
 
-`DELETE /api/v1/auth/users/me` anonymises the account (the row stays). Business contact records are the businesses' own (#2007, owner decision 29 Nov 2026): they are unlinked and keep a pseudonymous `former_user_id`, so a later erasure request still reaches them. An optional body `UserDeleteMe` (a named schema; `requestBody` is not required, default `{erase_business_contacts: false}`) with `erase_business_contacts: true` erases every business contact of the person now as well. Without a body nothing changes from before.
+`DELETE /api/v1/auth/users/me` anonymises the account (the row stays). Business contact records are the businesses' own (#2007, owner decision 29 Nov 2026): they are unlinked and keep a pseudonymous `former_user_id`, so a later erasure request still reaches them. An optional body `UserDeleteMe` (a named schema; `requestBody` is not required, default `{erase_business_contacts: false}`) with `erase_business_contacts: true` erases every business contact of the person now as well. Without a body nothing changes from before. While the daily reminders are being written, this route and `DELETE /api/v1/auth/users/{user_id}` can answer 503 with `Retry-After`: nothing was deleted, try again.
 
 | Call                           | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4278,9 +4327,10 @@ Same organisation header and `opslog` entitlement; one key for each step. Bundle
   cut). A private action given to somebody who may not see private entries is 422. Done and open again stay
   `PUT /entries/{entry_id}/follow-up`. A closed action answers 409. `source` links the
   record it comes from by kind and id; one the writer may not read is 422.
-  `PATCH`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
+  `PATCH`, `start`, `drop` and `PUT /entries/{entry_id}/follow-up` take an optional
   `expected_updated_at`: the `updated_at` you read. When the action was changed since
-  they answer 409 with the current `updated_at`; a form always sends it.
+  they answer 409 with the current `updated_at`; a form always sends it. A repeated
+  `start` of an action already started answers it unchanged.
 - `GET /logs` answers `can_manage`: whether the reader holds `opslog.settings.manage`.
 - `PATCH /logs/{log_id}`: a log without an `airport` can be given one. Once a daily
   report of its airport was sent for a day since the log's first entry, changing or
@@ -4334,6 +4384,21 @@ Another organisation's records are 404.
 - Response: `POST /incidents/{incident_id}/timeline` (time-stamped actions, insert only),
   `/notes` (insert only; private needs `.private` to write and to see),
   `PATCH /incidents/{incident_id}/checks/{check_id}` (`done`, open incidents only).
+- Report fields (#1878, all optional, set on create and change, locked on close):
+  `kind` (`near_miss`, `incident`, `accident`), `severity` (`no_harm`, `minor`,
+  `moderate`, `severe`, `fatal`), `immediate_causes` (up to 5,000 characters),
+  `recurrence` (`unlikely`, `possible`, `likely`); the list filters by `kind` and
+  `severity`. A person carries `treatment` (1,000) and `treated_by` (120): health data,
+  returned only with `incidents.incidents.private` (null otherwise), never in the list.
+- Two comments: `POST /incidents/{incident_id}/department/comments`
+  (`incidents.department.comment`) and `POST /incidents/{incident_id}/safety/comments`
+  (`incidents.safety.comment`). Notes with `kind` `department` or `safety`, insert only;
+  the detail names the latest of each (`department_comment`, `safety_comment`) and all stay
+  in `notes`. Bundles `incidents-department-commenter` and `incidents-safety-office`;
+  closed incidents refuse (409).
+- Due at the safety office within 48 hours of `occurred_at`, worked out and never stored:
+  `report_due_at`, `report_overdue` (still a draft past it) and `reported_late` (opened
+  after it); an exercise has none. The list takes `report_overdue`. A late entry is accepted.
 - Opening, closing and reopening enqueue `opslog.entry_post` with record
   `incidents.incident`, so the operations log gets an automatic entry when the
   organisation has it.
@@ -4383,6 +4448,21 @@ close it. Nothing of this product was released before these rules.
   (`opslog.daily_summary`), how many entries were written in the last 24 hours, the
   busiest categories and the latest lines. Private entries are never included; a log
   with no new entries sends nothing.
+- `GET|PUT /opslog/org/categories/{category_id}/follow` reads or sets your own
+  choice (`{"following": true}` or `{"following": false}`). Both need
+  `opslog.entries.read`. Missing categories and those in another organisation
+  return 404. Repeating a choice changes nothing. Following a category covers
+  its subcategories. After a new entry commits, `opslog.category_entry` checks
+  the read key again and uses each follower's bell and email choices. Only
+  followers are told, not the roles added in the notification settings. Repeats
+  share one unread notification per person and entry category; with the bell
+  off and mail on, a follower gets one mail for each entry. A follow stays when
+  somebody leaves the organisation or loses the read key, and counts again when
+  they return with the key; account deletion removes it. Private entries
+  tell nobody. Authors get no notice of their own entries. Moving an entry or
+  making a private entry visible sends nothing.
+  `GET /opslog/org/logs/{log_id}/categories` also returns `following`: the ids of
+  the listed categories that you follow directly.
 
 ## Case engine, safety programme (ADR-0069, issue #1877)
 

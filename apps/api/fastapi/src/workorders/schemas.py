@@ -213,6 +213,12 @@ class WorkOrderAssignment(WorkOrderVersion):
 # A tick needs no version either: setting what is set already changes nothing.
 class WorkOrderCheckUpdate(PhoneTime):
     done: bool
+    opening: int | None = Field(
+        default=None,
+        ge=1,
+        description="`opening` of the order as the page showed it. A tick made before "
+        "the order was opened again is refused with 409",
+    )
 
 
 # Lines are only added, so they need no version of the order.
@@ -367,6 +373,10 @@ class WorkOrderMe(BaseModel):
 
 
 class WorkOrderDetail(WorkOrderPublic):
+    opening: int = Field(
+        description="1, and one more each time the order is opened again, which clears "
+        "the checklist"
+    )
     checks: list[WorkOrderCheckPublic]
     lines: list[WorkOrderLinePublic]
     history: list[WorkOrderEventPublic]

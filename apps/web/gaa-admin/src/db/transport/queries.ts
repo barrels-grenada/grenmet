@@ -42,7 +42,7 @@ async function transportGet<T extends z.ZodType>(
         Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
       },
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     }
   );

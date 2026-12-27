@@ -18,6 +18,7 @@ import { BookingActions } from "./booking-actions";
 function show(
   status: BookingStatus,
   extra: {
+    customerGetsMail?: boolean;
     started?: boolean;
     refundable?: boolean;
     nonRefundable?: boolean;
@@ -26,6 +27,7 @@ function show(
   return render(
     <BookingActions
       bookingId={BOOKING_ID}
+      customerGetsMail={extra.customerGetsMail ?? true}
       nonRefundable={extra.nonRefundable ?? false}
       orgSlug="sea-salt"
       refundable={extra.refundable ?? false}
@@ -349,6 +351,21 @@ describe("dialogs", () => {
       )
     );
   });
+});
+
+describe("a customer no mail can reach", () => {
+  it.each(["Change time", "Cancel booking"])(
+    "promises no mail in the dialog of %s",
+    async (name) => {
+      show("confirmed", { customerGetsMail: false });
+      fireEvent.click(screen.getByRole("button", { name }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent(
+        "The customer gets no mail, so tell them yourself."
+      );
+      expect(dialog).not.toHaveTextContent("emailed");
+    }
+  );
 });
 
 describe("change time", () => {

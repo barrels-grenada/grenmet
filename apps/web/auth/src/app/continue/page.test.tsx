@@ -366,9 +366,11 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
   it("shows the name and Use another account, and hands nothing over yet", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     exchangeSessionForAccessToken.mockResolvedValue({
-      user: { full_name: "Ada Lovelace", email: "ada@example.com" },
+      user: { full_name: "Ada Lovelace", email: "ada@example.com", id: "ada" },
     });
-    render(await page(phone));
+    const { container } = render(await page(phone));
+    // The answer is for this account only.
+    expect(container.querySelector('input[name="account"]')).toHaveValue("ada");
     expect(
       screen.getByRole("button", { name: "Continue as Ada Lovelace" })
     ).toBeTruthy();

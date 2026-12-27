@@ -7,9 +7,14 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="cases",
-    mounts=(Mount("cases.org", "src.cases.router:router"),),
+    mounts=(
+        Mount("cases.org", "src.cases.router:router"),
+        Mount("cases.public", "src.cases.report_public_router:router"),
+    ),
     schemas=("cases",),
-    model_modules=("src.cases.models",),
+    model_modules=("src.cases.models", "src.cases.hazard_models"),
+    upload_references=("src.cases.hazard_models:PublicReport.photo_file_id",),
+    worker_modules=("src.cases.report_alerts", "src.cases.photo_discard"),
     registrations=(
         "src.cases.audit",
         "src.cases.record_links",
@@ -20,6 +25,12 @@ DOMAIN = Domain(
         WorkerJob(
             "src.cases.jobs:remind_overdue_case_actions",
             cron={"hour": {11}, "minute": {30}},
+        ),
+        # Name and contact of reports past their period, 03:20 UTC. The photo stays
+        # until staff remove it.
+        WorkerJob(
+            "src.cases.jobs:remove_expired_report_contacts",
+            cron={"hour": {3}, "minute": {20}},
         ),
     ),
     permissions=(
@@ -85,6 +96,55 @@ DOMAIN = Domain(
             "Safety: change the organisation's risk grid",
             binding="organisation",
             entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.hazards.read",
+            "Can see the hazard register",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.hazards.write",
+            "Can add and change hazards, reviews and controls",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.hazards.retire",
+            "Can retire and reopen a hazard, and end a control",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.report_places.manage",
+            "Can set up places and settings for public reports",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.reports.read",
+            "Can read reports from the public form",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.reports.sort",
+            "Can sort reports from the public form",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.reports.delete",
+            "Can remove the content of a public report",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.reports.contact",
+            "Can see who sent a public report",
+            binding="organisation",
+            entitlement="safety",
+            grant_only=True,
         ),
         PermissionDef(
             "safety.team.manage",

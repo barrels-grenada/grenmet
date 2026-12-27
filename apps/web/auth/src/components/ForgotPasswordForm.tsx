@@ -11,6 +11,7 @@ import {
   secondaryButtonClass,
   textLinkClass,
 } from "@/components/form-styles";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 
 const ERROR_ID = "forgot-password-error";
 
@@ -50,7 +51,7 @@ export function ForgotPasswordForm({
             Check your spam folder if it does not come.
           </p>
         </div>
-        <Link className={secondaryButtonClass} href="/">
+        <Link className={secondaryButtonClass} href={SIGN_IN_HREF}>
           Back to sign in
         </Link>
       </div>
@@ -94,7 +95,7 @@ export function ForgotPasswordForm({
 
       <p className="text-body-sm text-muted-foreground text-center">
         Remembered it?{" "}
-        <Link className={textLinkClass} href="/">
+        <Link className={textLinkClass} href={SIGN_IN_HREF}>
           Sign in
         </Link>
       </p>

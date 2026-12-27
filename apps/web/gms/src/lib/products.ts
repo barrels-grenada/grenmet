@@ -35,7 +35,7 @@ export function endpoint(path: string, domain = "wxproducts") {
 const requestOptions = () => ({
   cache: "no-store" as const,
   credentials: "omit" as const,
-  redirect: "error" as const,
+  redirect: "manual" as const,
   signal: AbortSignal.timeout(5000),
 });
 
@@ -212,8 +212,8 @@ export async function fetchIssuedProducts(limit = 20): Promise<IssuedResult> {
 
 /**
  * The published PDF of one product, passed through from FastAPI so it is
- * served from this site's own domain. No logic: status, type and file name
- * pass through; an unreachable API is a 503.
+ * served from this site's own domain. Status, type and file name pass through.
+ * An upstream redirect or unreachable API returns 503.
  */
 export async function proxyProductPdf(id: string): Promise<Response> {
   if (!UUID.test(id)) return new Response("Not found", { status: 404 });
@@ -222,6 +222,10 @@ export async function proxyProductPdf(id: string): Promise<Response> {
       endpoint(`products/${encodeURIComponent(id)}/pdf`),
       { ...requestOptions(), signal: AbortSignal.timeout(30_000) }
     );
+    if (upstream.status >= 300 && upstream.status < 400) {
+      await upstream.body?.cancel();
+      throw new Error(`Unexpected product PDF redirect (${upstream.status})`);
+    }
     const headers = new Headers({ "Cache-Control": "no-store" });
     for (const name of [
       "content-type",

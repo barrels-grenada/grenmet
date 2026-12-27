@@ -35,7 +35,7 @@ const SIX_PACK = /six-pack/u;
 const CHARGE_MILK = /Charge XCD 12.50/u;
 const CHARGE = /Charge/u;
 const EXACT = /Exact/u;
-const MILK_1L = /Milk 1L/u;
+const MILK_1L = /^Milk 1L/u;
 const ANY_MILK = /Milk/u;
 const MYSTERY_TIN = /Mystery tin/u;
 const NO_FAVOURITES_YET = /No favourites yet/u;
@@ -200,8 +200,11 @@ function openTill(onPending?: (pending: boolean) => void) {
   return { onSwitch, unmount: view.unmount };
 }
 
+/** A person taps a button once it can be pressed; on the page it can still be off. */
 async function tap(name: string | RegExp) {
-  fireEvent.click(await screen.findByRole("button", { name }));
+  const button = () => screen.getByRole("button", { name });
+  await waitFor(() => expect(button()).toBeEnabled());
+  fireEvent.click(button());
 }
 
 function bodyOf(spy: ReturnType<typeof routeFetch>, key: string) {
@@ -486,7 +489,9 @@ describe("selling", () => {
     await act(async () => {
       await share.mock.results[0]?.value.catch(() => undefined);
     });
-    expect(screen.queryAllByText(NOT_SHARED)).toHaveLength(shown ? 1 : 0);
+    await waitFor(() =>
+      expect(screen.queryAllByText(NOT_SHARED)).toHaveLength(shown ? 1 : 0)
+    );
   });
 
   it("offers no share button where the phone has no share sheet", async () => {
@@ -1724,7 +1729,7 @@ describe("a void that may have left", () => {
       await screen.findByRole("button", { name: "Check again" })
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Void this sale" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await tap("Check again");
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Void this sale" }));
@@ -1853,7 +1858,7 @@ describe("a void that may have left", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Something went wrong"
     );
-    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await tap("Check again");
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Your role does not allow this."

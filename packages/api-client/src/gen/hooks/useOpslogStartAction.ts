@@ -13,10 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogStartAction } from "../clients/opslogStartAction.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { OpsLogActionPublic } from "../models/OpsLogActionPublic.js";
+import type { OpsLogActionStart } from "../models/OpsLogActionStart.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type OpslogStartActionOptions = {
-  body?: never;
+  body?: OpsLogActionStart;
   path: {
     entry_id: string;
   };
@@ -52,10 +53,11 @@ export function opslogStartActionMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return opslogStartAction({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();
@@ -65,7 +67,7 @@ export function opslogStartActionMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/opslog/org/actions/{entry_id}/start`
- * @description Repeating the call changes nothing.
+ * @description Repeating the call changes nothing. With `expected_updated_at` an action that changed in between is refused with 409.
  * @summary Say that an action is started
  */
 export function useOpslogStartAction<TContext>(

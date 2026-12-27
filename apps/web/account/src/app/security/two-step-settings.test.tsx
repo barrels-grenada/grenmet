@@ -171,6 +171,27 @@ describe("TwoStepSettings", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    { name: "Turn off", confirm: "Turn off two-step verification" },
+    { name: "Re-generate", confirm: "Create new codes" },
+  ])(
+    "$name: the Confirm it's you box is a form of its own",
+    async ({ confirm, name }) => {
+      const ask = { status: "confirm" as const, message: "Confirm it's you." };
+      vi.mocked(disableMfa).mockResolvedValue(ask);
+      vi.mocked(replaceRecoveryCodes).mockResolvedValue(ask);
+      render(<TwoStepSettings enabled recoveryCodesRemaining={8} />);
+
+      fireEvent.click(screen.getByRole("button", { name }));
+      fireEvent.click(await screen.findByRole("button", { name: confirm }));
+      const password = await screen.findByLabelText("Account password");
+
+      // The box stands beside the dialog's form.
+      expect(document.querySelector("form form")).toBeNull();
+      expect(password.closest("form")).toHaveAttribute("method", "post");
+    }
+  );
+
   it("sends the change again only after Confirm it's you is accepted", async () => {
     let accept: (result: { ok: true }) => void = () => undefined;
     vi.mocked(disableMfa)

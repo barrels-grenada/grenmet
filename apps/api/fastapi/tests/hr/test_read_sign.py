@@ -793,7 +793,7 @@ async def test_withdrawn_asks_nobody_and_keeps_the_confirmations(
         assert listed.json()["count"] == expected
 
 
-@pytest.mark.parametrize("lost", ["assignment", "key"])
+@pytest.mark.parametrize("lost", ["assignment", "key", "superuser", "account"])
 @pytest.mark.parametrize("new_version", [False, True])
 async def test_access_lost_during_the_upload_stops_the_publication(
     async_client: httpx.AsyncClient,
@@ -804,8 +804,9 @@ async def test_access_lost_during_the_upload_stops_the_publication(
     new_version: bool,
 ) -> None:
     role, _ = await make_role_with_permission(db_async, "hr.read_sign.publish")
-    publisher = await make_user(db_async)
-    for department in (place.department, place.elsewhere):
+    by_flag = lost in {"superuser", "account"}
+    publisher = await make_user(db_async, superuser=by_flag)
+    for department in () if by_flag else (place.department, place.elsewhere):
         await assign_role(
             db_async,
             user=publisher,
@@ -822,13 +823,24 @@ async def test_access_lost_during_the_upload_stops_the_publication(
 
     async def store(**kwargs: Any) -> None:
         place.stored.append(kwargs["key"])
-        await db_async.execute(
-            delete(UserRoleAssignment).where(
+        changes = {
+            "assignment": delete(UserRoleAssignment).where(
                 UserRoleAssignment.user_id == publisher.id,
                 UserRoleAssignment.department_id == place.elsewhere.id,
-            )
-            if lost == "assignment"
-            else delete(RolePermissionLink).where(RolePermissionLink.role_id == role.id)
+            ),
+            "key": delete(RolePermissionLink).where(
+                RolePermissionLink.role_id == role.id
+            ),
+            "superuser": update(User)
+            .where(User.id == publisher.id)
+            .values(is_superuser=False),
+            "account": update(User)
+            .where(User.id == publisher.id)
+            .values(is_active=False),
+        }
+        # Another session makes the change, so the loaded account does not hear of it.
+        await db_async.execute(
+            changes[lost], execution_options={"synchronize_session": False}
         )
         await db_async.commit()
 

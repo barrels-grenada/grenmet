@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import type { GoogleSignInFailure } from "@/lib/google-failure";
 import { parseGoogleFailure } from "@/lib/google-failure";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 
 export const metadata: Metadata = {
   title: "Google sign-in — Barrels account",
@@ -24,13 +25,13 @@ interface Action {
 }
 
 const CREATE: Action = {
-  href: "/",
+  href: SIGN_IN_HREF,
   label: "Create an account with email",
   variant: "default",
 };
 const SIGN_IN: Action = {
   // The email-first screen signs in a passwordless person too; the password form is not the default.
-  href: "/",
+  href: SIGN_IN_HREF,
   label: "Sign in with email",
   variant: "outline",
 };

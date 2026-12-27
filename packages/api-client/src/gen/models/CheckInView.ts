@@ -4,6 +4,10 @@
  */
 
 export type CheckInView = {
+  /**
+   * @description Stays the same when a new timetable moves the run.
+   */
+  runId: number;
   tripId: number;
   /**
    * Format: `date`

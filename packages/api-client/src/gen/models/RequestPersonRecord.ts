@@ -52,4 +52,5 @@ export type RequestPersonRecord = {
   closed_at: string | null;
   texts: string[];
   collected_items: string[];
+  collected_by: string[];
 };

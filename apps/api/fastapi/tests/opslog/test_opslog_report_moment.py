@@ -825,6 +825,55 @@ async def test_an_early_report_leaves_out_what_is_dated_later(
     assert read.json()["entries_since"] == 1
 
 
+async def test_an_early_report_leaves_out_an_incident_dated_later_but_no_warning(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async, apps=("opslog", "incidents", "aviationmet"))
+    await _log(async_client, world, airport="TGPY")
+    for title, at in (("Before", START + HOUR), ("This evening", STOP - HOUR)):
+        made = await async_client.post(
+            INCIDENTS,
+            headers=world.h(world.owner),
+            json={
+                "title": title,
+                "airport": "TGPY",
+                "occurred_at": at.replace(tzinfo=UTC).isoformat(),
+            },
+        )
+        assert made.status_code == 201, made.text
+    # Issued in the morning for the evening.
+    db_async.add(
+        AviationWarning(
+            organisation_id=world.org_id,
+            kind="aerodrome",
+            aerodrome="TGPY",
+            sequence=1,
+            phenomenon="thunderstorm",
+            valid_from=STOP - 4 * HOUR,
+            valid_to=STOP - HOUR,
+            issued_at=START + 2 * HOUR,
+            issue_day=date(2026, 11, 24),
+            issued_text="Evening warning",
+            drafted_by=world.owner.id,
+            status="issued",
+        )
+    )
+    await db_async.commit()
+
+    monkeypatch.setattr(daily_report, "utc_now", lambda: START + 12 * HOUR)
+    early = await _start(async_client, world, airport="TGPY")
+    assert [text.split(" ", 1)[1] for text in _texts(early, "incidents")] == ["Before"]
+    assert _part(early, "incidents")["total"] == 1
+    assert _texts(early, "aviationmet") == ["Evening warning"]
+
+    monkeypatch.setattr(daily_report, "utc_now", lambda: STOP + HOUR)
+    whole = await _draft(async_client, world, early["id"])
+    assert _part(whole, "incidents")["total"] == 2
+    assert _texts(whole, "aviationmet") == ["Evening warning"]
+
+
 async def test_an_entry_saved_while_the_report_is_sent_counts_as_later(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,

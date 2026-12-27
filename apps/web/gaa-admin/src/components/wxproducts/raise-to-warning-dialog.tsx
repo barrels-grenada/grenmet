@@ -14,7 +14,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   GmsCatalogueBoundary,
   useGmsCatalogue,
@@ -37,6 +37,7 @@ export const MIN_OVERRIDE_REASON = 10;
 function RaiseToWarningDialogContent({
   onOpenChange,
   onRaise,
+  onShown,
   open,
   kind = "",
   likelihood,
@@ -53,8 +54,18 @@ function RaiseToWarningDialogContent({
   ) => Promise<
     { alertId: string } | { error: string; existingAlertId?: string }
   >;
+  /**
+   * Told that the question is on the screen, and when it leaves it for any reason.
+   * Not told when the catalogue cannot be read: then there is no question.
+   */
+  onShown?: (shown: boolean) => void;
   open: boolean;
 }) {
+  useEffect(() => {
+    if (!(open && onShown)) return;
+    onShown(true);
+    return () => onShown(false);
+  }, [onShown, open]);
   const catalogue = useGmsCatalogue();
   const router = useRouter();
   const deskUrl = useCapDeskUrl();

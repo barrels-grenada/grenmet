@@ -63,6 +63,10 @@ const PYCACHE = "__pycache__";
 const COMPILED_PYTHON = /\.py[co]$/u;
 // `husky` writes this folder on every install.
 const HUSKY_GENERATED = ".husky/_/";
+// Names that are never cache content. Narrower than SECRET_NAME, because a type
+// checker caches modules such as `secrets` and `tokenize` under their own name.
+const PRIVATE_IN_CACHE =
+  /^(private|\.env.*|id_[a-z0-9_]+(\.pub)?|\.netrc|\.npmrc)$|\.(pem|key|p8|p12|pfx|jks|keystore)$/iu;
 // A compiled file, and the extensions its source may have.
 const COMPILED = /(\.d\.ts|\.js|\.mjs|\.cjs)(\.map)?$/u;
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs"];
@@ -129,7 +133,9 @@ export function knownOutput(
     return false; // not a workspace package: nothing declares this folder
   }
   try {
-    for (const name of list(pkgDir).filter((n) => n.startsWith("tsconfig"))) {
+    for (const name of list(pkgDir).filter(
+      (n) => n.startsWith("tsconfig") && n.endsWith(".json")
+    )) {
       const found = OUT_DIR.exec(read(join(pkgDir, name), "utf8"));
       if (found) declared.push(found[1]);
     }
@@ -159,6 +165,28 @@ function compiledFromSource(root, path, exists = existsSync) {
     .join("/")
     .replace(COMPILED, "");
   return SOURCE_EXTENSIONS.some((ext) => exists(join(root, source + ext)));
+}
+
+/** Private or key-like names anywhere inside a tool cache or hook folder. */
+function scanCache(root, rel, list = readdirSync) {
+  const found = [];
+  const stack = [rel];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let entries;
+    try {
+      entries = list(join(root, current), { withFileTypes: true });
+    } catch {
+      found.push(`${current} (unreadable)`);
+      continue;
+    }
+    for (const entry of entries) {
+      const path = `${current}/${entry.name}`;
+      if (PRIVATE_IN_CACHE.test(entry.name)) found.push(path);
+      else if (entry.isDirectory()) stack.push(path);
+    }
+  }
+  return found;
 }
 
 /** Files inside an ignored __pycache__ that are not compiled Python. */
@@ -226,15 +254,22 @@ function lineBlocks(line, dir, scan) {
   // Only an ignored entry (`!!`) may be passed as generated. Untracked, modified,
   // staged, renamed or deleted entries are work, even under node_modules or dist.
   if (!line.startsWith("!!")) return [line];
-  if (path.startsWith(HUSKY_GENERATED)) return [];
-  if (parts.some((part) => TOOL_CACHE.has(part))) return [];
-  if (GENERATED_FILES.has(parts.at(-1))) return [];
-  if (parts.at(-1) === PYCACHE && TRAILING_SLASH.test(path))
-    return dir
-      ? scanPycache(dir, parts.join("/")).map(
+  const isFolder = TRAILING_SLASH.test(path);
+  const scanned = (scanFolder) =>
+    isFolder && dir
+      ? scanFolder(dir, parts.join("/")).map(
           (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
         )
       : [];
+  if (
+    path.startsWith(HUSKY_GENERATED) ||
+    parts.some((part) => TOOL_CACHE.has(part))
+  )
+    return parts.some((part) => PRIVATE_IN_CACHE.test(part))
+      ? [line]
+      : scanned(scanCache);
+  if (!isFolder && GENERATED_FILES.has(parts.at(-1))) return [];
+  if (isFolder && parts.at(-1) === PYCACHE) return scanned(scanPycache);
   if (!parts.some((part) => GENERATED.has(part))) return [line];
   if (parts.some((part) => HEAVY.has(part))) return [];
   const at = parts.findIndex((part) => SMALL_GENERATED.has(part));

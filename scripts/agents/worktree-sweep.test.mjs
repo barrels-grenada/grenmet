@@ -515,6 +515,7 @@ test("husky, Python and tool caches pass when ignored, other content in them blo
   try {
     mkdirSync(join(dir, "src/__pycache__"), { recursive: true });
     writeFileSync(join(dir, "src/__pycache__/a.cpython-314.pyc"), "");
+    mkdirSync(join(dir, ".ruff_cache"));
     const ignored = [
       "!! .husky/_/husky.sh",
       "!! .ruff_cache/",
@@ -529,6 +530,26 @@ test("husky, Python and tool caches pass when ignored, other content in them blo
     ]);
     assert.equal(blockingFiles("?? .husky/_/mine.sh", dir).length, 1);
     assert.equal(blockingFiles("!! .husky/notes.md", dir).length, 1);
+    assert.equal(blockingFiles("!! .husky/_/.env", dir).length, 1);
+    assert.equal(blockingFiles("!! x/tsconfig.tsbuildinfo/", dir).length, 1);
+    mkdirSync(join(dir, ".hypothesis/private"), { recursive: true });
+    writeFileSync(join(dir, ".hypothesis/server.pem"), "");
+    assert.deepEqual(blockingFiles("!! .hypothesis/", dir).sort(), [
+      "!! .hypothesis/private",
+      "!! .hypothesis/server.pem",
+    ]);
+    // A type checker names its cache files after modules such as `secrets`.
+    mkdirSync(join(dir, ".mypy_cache/3.14"), { recursive: true });
+    writeFileSync(join(dir, ".mypy_cache/3.14/secrets.meta.json"), "{}");
+    assert.deepEqual(blockingFiles("!! .mypy_cache/", dir), []);
+    // Only a tsconfig*.json declares an output folder, not its ignored cache.
+    mkdirSync(join(dir, "pkg"));
+    writeFileSync(join(dir, "pkg/package.json"), "{}");
+    writeFileSync(
+      join(dir, "pkg/tsconfig.tsbuildinfo"),
+      '{"outDir":"./build"}'
+    );
+    assert.equal(knownOutput(dir, "pkg/build"), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

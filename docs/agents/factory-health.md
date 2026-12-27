@@ -60,12 +60,13 @@ holds a coverage report (`lcov.info`, `coverage-final.json` or `lcov-report`).
 A block always means "keep the worktree".
 
 Three things pass although a name or place would block them. A compiled file
-(`.js`, `.d.ts` or its `.map`) in a declared `dist` folder passes when its source
+(`.js`, `.d.ts` or its `.map`) in a `dist` folder that its package declares passes when its source
 is still in the package's `src`, so the API client's `tokenSchema.js` does not
 keep a finished worktree. `.husky/_`, the tool caches (`.mypy_cache`,
 `.pytest_cache`, `.ruff_cache`, `.hypothesis`, `.content-collections`) and the
 files `tsconfig.tsbuildinfo`, `next-env.d.ts` and `kubb-lock.json` pass when git
-ignores them. A `__pycache__` folder passes only when it holds nothing but
+ignores them, but a `private` folder, a `.env*` file or a key inside a cache or
+hook folder still blocks. A `__pycache__` folder passes only when it holds nothing but
 compiled Python.
 
 ## Quarantine, retention and restore

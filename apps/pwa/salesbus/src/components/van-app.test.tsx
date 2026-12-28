@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -46,6 +47,7 @@ const RE_SIGN_IN_WAITS = /No connection\. Sign-in waits/u;
 const RE_TYPED_EARLIER = /What you typed earlier/u;
 const RE_NOT_FINISHED = /1 not finished for .* Signing out deletes it\./u;
 const RE_KEPT = /is kept on this phone/u;
+const RE_VAN_MOVE = /East run/u;
 
 const SHOP = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
@@ -420,6 +422,62 @@ describe("Salesbus sign-in at auth.barrels.gd", () => {
 });
 
 describe("Salesbus day", () => {
+  it("waits for recorded visits before showing the route or an editable stop", async () => {
+    signInAlready();
+    const response = Promise.withResolvers<Response>();
+    const spy = routeFetch({
+      ...ON_THE_ROAD,
+      [`GET ${BASE}/runs/${RUN_ID}/visits`]: () => response.promise,
+    });
+    render(<VanApp />);
+    await waitFor(() =>
+      expect(countCalls(spy, `GET ${BASE}/runs/${RUN_ID}/visits`)).toBe(1)
+    );
+    expect(screen.queryByRole("button", { name: RE_CORNER_SHOP })).toBeNull();
+    expect(screen.getByText("Loading your routes…")).toBeInTheDocument();
+    response.resolve(json(200, []));
+    expect(
+      await screen.findByRole("button", { name: "Open Corner Shop" })
+    ).toBeInTheDocument();
+  });
+
+  it("opens other routes even when one run has started, and stays there on reconnect", async () => {
+    signInAlready();
+    const otherRoute = {
+      ...ROUTE,
+      id: "4e6a8b1c-3f5d-4c7e-9a2b-1d3f5a7c9e2b",
+      name: "East run",
+    };
+    const otherRun = {
+      ...RUN,
+      id: "3d5f7a9b-2e4c-4b6d-8f1a-0c2e4a6b8d20",
+      route_id: otherRoute.id,
+      route_name: otherRoute.name,
+    };
+    const spy = routeFetch({
+      ...ON_THE_ROAD,
+      [ROUTES]: () => json(200, page([ROUTE, otherRoute])),
+      [START]: () => json(201, otherRun),
+      [`GET ${BASE}/runs/${otherRun.id}/visits`]: () => json(200, []),
+    });
+    render(<VanApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Other routes" })
+    );
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(countCalls(spy, ROUTES)).toBe(2));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start today's run" })
+    );
+    expect(
+      await screen.findByRole("heading", { name: RE_VAN_MOVE })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Other routes" }));
+    expect(
+      screen.getAllByRole("button", { name: "Open today's run" })
+    ).toHaveLength(2);
+  });
+
   it("completes three stops and shows the end-of-day totals the API returns", async () => {
     signInAlready();
     const visits: Record<string, unknown>[] = [];
@@ -768,6 +826,31 @@ describe("Salesbus without internet", () => {
   const typeCash = (value: string) =>
     fireEvent.change(cash(), { target: { value } });
 
+  it("defers catalogue reads on reconnect while a wide stop has typed entries", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      addEventListener: vi.fn(),
+      matches: true,
+      removeEventListener: vi.fn(),
+    }));
+    signInAlready();
+    const spy = routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "Corner Shop" });
+    typeCash("10");
+    await act(() => {
+      window.dispatchEvent(new Event("online"));
+      return Promise.resolve();
+    });
+    expect(countCalls(spy, PRODUCTS)).toBe(1);
+    expect(cash()).toHaveValue("10");
+    fireEvent.click(screen.getByRole("button", { name: RE_BAY_MART }));
+    await waitFor(() => expect(countCalls(spy, PRODUCTS)).toBe(2));
+    fireEvent.click(
+      await screen.findByRole("button", { name: RE_CORNER_SHOP })
+    );
+    expect(await screen.findByLabelText("Cash taken (XCD)")).toHaveValue("10");
+  });
+
   it("says so instead of the stops, and opens them once there is an answer", async () => {
     signInAlready();
     let answers = false;
@@ -822,17 +905,45 @@ describe("Salesbus without internet", () => {
     expect(Object.keys(window.localStorage).join()).not.toContain("draft");
   });
 
-  it("empties a kept stop on Start again", async () => {
+  it("restores the whole stop and clears every entry on Start again", async () => {
     signInAlready();
     routeFetch(ON_THE_ROAD);
     render(<VanApp />);
     await openCornerShop();
+    const note = () => screen.getByLabelText("Note, if needed");
+    fireEvent.change(note(), { target: { value: "Leave it by the door" } });
+    fireEvent.click(screen.getByRole("button", { name: "One more Milk 1L" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "12.50 each, change the price of Milk 1L",
+      })
+    );
+    const price = screen.getByLabelText("Price of Milk 1L (XCD)");
+    fireEvent.change(price, { target: { value: "11" } });
+    fireEvent.blur(price);
     typeCash("10");
     fireEvent.click(screen.getByRole("button", { name: "Back to stops" }));
     await openCornerShop();
-    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    const restored = screen.getByRole("status");
+    expect(restored).toHaveTextContent(RE_TYPED_EARLIER);
+    expect(cash()).toHaveValue("10");
+    expect(note()).toHaveValue("Leave it by the door");
+    expect(screen.getByText("XCD 11.00")).toBeVisible();
+    fireEvent.click(
+      within(restored).getByRole("button", { name: "Start again" })
+    );
     expect(cash()).toHaveValue("");
+    expect(note()).toHaveValue("");
+    expect(screen.getByText("XCD 0.00")).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: "12.50 each, change the price of Milk 1L",
+      })
+    ).toBeVisible();
     expect(screen.queryByText(RE_TYPED_EARLIER)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to stops" }));
+    await openCornerShop();
+    expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
   });
 
   it("asks before a sign-out that deletes typed work, then deletes it", async () => {
@@ -920,7 +1031,13 @@ describe("a stop on the route", () => {
       })
     );
     const box = screen.getByLabelText("Price of Milk 1L (XCD)");
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute("inputmode", "decimal");
     fireEvent.change(box, { target: { value: "" } });
+    fireEvent.blur(box);
+    expect(screen.getByLabelText("Price of Milk 1L (XCD)")).toBe(box);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "wrong" } });
     fireEvent.blur(box);
     expect(screen.getByLabelText("Price of Milk 1L (XCD)")).toBe(box);
     fireEvent.focus(box);
@@ -953,6 +1070,100 @@ describe("a stop on the route", () => {
     expect(screen.getByLabelText("Cash taken (XCD)")).toHaveValue("");
     fireEvent.click(screen.getByRole("button", { name: RE_BAY_MART }));
     expect(screen.getByLabelText("Cash taken (XCD)")).toHaveValue("10");
+  });
+
+  it("replaces the right-hand totals with the server's new summary after Save", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      addEventListener: vi.fn(),
+      matches: true,
+      removeEventListener: vi.fn(),
+    }));
+    signInAlready();
+    let saved = false;
+    const summary = Promise.withResolvers<Response>();
+    routeFetch({
+      ...ON_THE_ROAD,
+      [`POST ${BASE}/runs/${RUN_ID}/visits`]: async (request) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved = true;
+        return json(201, visitFrom(body));
+      },
+      [`GET ${BASE}/runs/${RUN_ID}/summary`]: () =>
+        saved
+          ? summary.promise
+          : json(200, {
+              run_id: RUN_ID,
+              run_date: RUN.run_date,
+              currency: "XCD",
+              stops_total: 3,
+              visited_count: 0,
+              skipped_count: 0,
+              sales_total_minor: 0,
+              cash_collected_minor: 0,
+              products: [],
+            }),
+    });
+    render(<VanApp />);
+    const totals = within(
+      await screen.findByRole("complementary", { name: "Today so far" })
+    );
+    expect(await totals.findAllByText("0.00")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "One more Milk 1L" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
+    await screen.findByRole("heading", { name: "Bay Mart" });
+    expect(totals.queryByText("0.00")).toBeNull();
+    expect(totals.getByText("The totals are not in yet.")).toBeVisible();
+    summary.resolve(
+      json(200, {
+        run_id: RUN_ID,
+        run_date: RUN.run_date,
+        currency: "XCD",
+        stops_total: 3,
+        visited_count: 1,
+        skipped_count: 0,
+        sales_total_minor: 1800,
+        cash_collected_minor: 900,
+        products: [],
+      })
+    );
+    expect(await totals.findByText("18.00")).toBeVisible();
+    expect(totals.getByText("9.00")).toBeVisible();
+  });
+
+  it("keeps the automatically opened stop and its form as the tablet narrows", async () => {
+    const media = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal("matchMedia", () => media);
+    signInAlready();
+    routeFetch(RECORDED);
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "Bay Mart" });
+    const cash = screen.getByLabelText("Cash taken (XCD)");
+    fireEvent.change(cash, { target: { value: "10" } });
+    media.matches = false;
+    act(() => {
+      media.dispatchEvent(new Event("change"));
+    });
+    await screen.findByRole("button", { name: "Back to stops" });
+    expect(screen.getByText("Stop 2 of 3")).toBeVisible();
+    expect(screen.getByLabelText("Cash taken (XCD)")).toBe(cash);
+    expect(cash).toHaveValue("10");
+  });
+
+  it("does not carry a skip validation message into the sale", async () => {
+    signInAlready();
+    routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: RE_CORNER_SHOP })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Skip stop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm skip" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Say why the stop was skipped."
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save stop" })).toBeVisible();
   });
 });
 

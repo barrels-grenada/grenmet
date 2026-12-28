@@ -27,7 +27,7 @@ export function ProductRows({
     );
   }
   return (
-    <ul className="grid gap-x-10 @2xl:grid-cols-2">
+    <ul className="grid gap-x-6 xl:@xl:grid-cols-2">
       {lines.map((line, index) => (
         <ProductRow
           key={line.productId}
@@ -41,7 +41,8 @@ export function ProductRows({
   );
 }
 
-const STEP = "grid size-14 shrink-0 place-items-center rounded-xl";
+const STEP =
+  "grid size-14 shrink-0 place-items-center rounded-xl [@media(max-height:480px)]:size-11";
 
 function ProductRow({
   line,
@@ -55,7 +56,7 @@ function ProductRow({
   readonly onQuantity: (next: number) => void;
 }) {
   return (
-    <li className="border-pwa-rule flex items-center gap-3 border-b py-2.5">
+    <li className="border-pwa-rule flex items-center gap-3 border-b py-1.5">
       <div className="flex min-w-0 flex-1 flex-col">
         <p className="text-lg leading-snug font-semibold break-words">{name}</p>
         <Price name={name} onPrice={onPrice} text={line.priceText} />
@@ -126,15 +127,15 @@ function Price({
   return (
     <button
       aria-label={`${text} each, change the price of ${name}`}
-      className="text-pwa-muted flex min-h-11 items-center gap-1.5 self-start text-base tabular-nums"
+      className="text-pwa-muted flex min-h-11 max-w-full min-w-11 items-start gap-1.5 self-start text-left text-base leading-snug tabular-nums"
       onClick={() => {
         setAsked(true);
         setEditing(true);
       }}
       type="button"
     >
-      {text} each
-      <Icon className="size-4" name="edit" />
+      <span className="min-w-0 break-words">{text} each</span>
+      <Icon className="mt-0.5 size-4 shrink-0" name="edit" />
     </button>
   );
 }

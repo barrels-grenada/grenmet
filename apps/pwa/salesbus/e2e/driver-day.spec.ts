@@ -3,7 +3,6 @@ import { expect, test } from "@playwright/test";
 
 const HARBOUR = /Harbour Distributors/u;
 const CORNER = /^Corner Shop/u;
-const BAY = /^Bay Mart/u;
 const HILL = /^Hill Shop/u;
 const API = "http://localhost:3099";
 const ORG = "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d";
@@ -19,7 +18,8 @@ const STOPS = ["Corner Shop", "Bay Mart", "Hill Shop"].map((label, index) => ({
 }));
 const CORS = {
   "access-control-allow-origin": "http://localhost:3030",
-  "access-control-allow-headers": "*",
+  "access-control-allow-headers":
+    "Authorization, Content-Type, X-Barrels-Organisation",
   "access-control-allow-methods": "GET,POST,OPTIONS",
 };
 
@@ -121,14 +121,14 @@ async function mockApi(page: Page) {
         });
       case `GET ${base}/runs`:
         return reply(200, {
-          data: started ? [runBody()] : [],
+          data: started ? [runBody(visits)] : [],
           count: started ? 1 : 0,
           page: 1,
           size: 100,
         });
       case `POST ${base}/runs`:
         started = true;
-        return reply(201, runBody());
+        return reply(201, runBody(visits));
       case `GET ${base}/runs/${RUN}/visits`:
         return reply(200, visits.map(visitBody));
       case `POST ${base}/runs/${RUN}/visits`: {
@@ -142,9 +142,10 @@ async function mockApi(page: Page) {
         return reply(404, { detail: `no mock for ${key}` });
     }
   });
+  return visits;
 }
 
-function runBody() {
+function runBody(visits: Record<string, unknown>[]) {
   return {
     id: RUN,
     route_id: ROUTE,
@@ -153,7 +154,7 @@ function runBody() {
     driver_user_id: USER,
     started_at: "2026-12-05T13:00:00Z",
     stops: STOPS,
-    visited_stop_ids: [],
+    visited_stop_ids: visits.map((visit) => visit.stop_id),
   };
 }
 
@@ -215,7 +216,7 @@ function summaryBody(visits: Record<string, unknown>[]) {
 test("a driver completes three stops and sees the day's totals", {
   tag: ["@journey-driver-day", "@smoke"],
 }, async ({ page }) => {
-  await mockApi(page);
+  const visits = await mockApi(page);
   // A stand-in for auth.barrels.gd: it sends the browser straight back with a
   // code and the state it was given (the real page signs the person in first).
   await page.route("http://localhost:3098/continue*", (route) => {
@@ -236,30 +237,57 @@ test("a driver completes three stops and sees the day's totals", {
 
   await page.getByRole("button", { name: "Start today's run" }).click();
 
-  await page.getByRole("button", { name: CORNER }).click();
+  await page.getByRole("button", { name: "Open Corner Shop" }).click();
+  await expect(page.getByText("Stop 1 of 3", { exact: true })).toBeVisible();
+  const save = page.getByRole("button", { name: "Save stop" });
+  const footerBefore = await save.boundingBox();
+  const note = page.getByLabel("Note, if needed");
+  await note.scrollIntoViewIfNeeded();
+  const noteBox = await note.boundingBox();
+  const cashBox = await page.getByLabel("Cash taken (XCD)").boundingBox();
+  expect(noteBox).not.toBeNull();
+  expect(cashBox).not.toBeNull();
+  expect((noteBox?.y ?? 0) + (noteBox?.height ?? 0)).toBeLessThan(
+    cashBox?.y ?? 0
+  );
+  expect(await save.boundingBox()).toEqual(footerBefore);
   await page.getByRole("button", { name: "One more Milk 1L" }).click();
   await page.getByRole("button", { name: "One more Milk 1L" }).click();
   await page.getByLabel("Cash taken (XCD)").fill("25");
   await page.getByRole("button", { name: "Save stop" }).click();
 
-  await page.getByRole("button", { name: BAY }).click();
+  await page.getByRole("button", { name: CORNER }).click();
+  await expect(page.getByText("2 × Milk 1L")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save stop" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to stops" }).click();
+
+  await page.getByRole("button", { name: "Open Bay Mart" }).click();
   await page.getByRole("button", { name: "One more Milk 1L" }).click();
   await page.getByLabel("Cash taken (XCD)").fill("5");
   await page.getByRole("button", { name: "Save stop" }).click();
 
-  await page.getByRole("button", { name: HILL }).click();
+  await page.getByRole("button", { name: "Open Hill Shop" }).click();
   await page.getByRole("button", { name: "Skip stop" }).click();
   await page.getByLabel("Why is this stop skipped?").fill("shut");
   await page.getByRole("button", { name: "Confirm skip" }).click();
 
-  await expect(
-    page.getByRole("button", { name: HILL }).getByText("Skipped")
-  ).toBeVisible();
+  const skipped = page.getByRole("button", { name: HILL });
+  await expect(skipped.getByText("Skipped")).toBeVisible();
+  await skipped.click();
+  await expect(page.getByText("Skipped: shut")).toBeVisible();
+  await page.getByRole("button", { name: "Back to stops" }).click();
 
   await page.getByRole("button", { name: "See the day's totals" }).click();
   await expect(
-    page.getByText("XCD 37.50", { exact: true }).first()
+    page.locator("dd").getByText("XCD 37.50", { exact: true })
   ).toBeVisible();
   await expect(page.getByText("XCD 30.00")).toBeVisible();
   await expect(page.getByText("Milk 1L × 3")).toBeVisible();
+  expect(visits).toHaveLength(3);
+  expect(visits[0]).toMatchObject({
+    outcome: "visited",
+    cash_collected_minor: 2500,
+    lines: [{ product_id: MILK, quantity: 2, unit_price_minor: 1250 }],
+  });
+  expect(visits[2]).toMatchObject({ outcome: "skipped", skip_reason: "shut" });
 });

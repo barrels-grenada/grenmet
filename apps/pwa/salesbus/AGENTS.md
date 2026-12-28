@@ -31,22 +31,35 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   on the server); the other window goes to sign-in at its next renewal (`replaced`,
   `second-sign-in.test.tsx`). A failed sign-in signs nobody out and says who is still signed in. The business needs the Salesbus app switched on and the person the `salesbus-member` role.
   No registered-till device sign-in exists here (ADR-0063 till sign-in is Shop Keeper's).
-- **Today** (`today-screen.tsx`): the run's stops in order with Waiting, Done or
-  Skipped; or the routes with "Start today's run" (the API returns the same run
-  if it already exists).
-- **Stop** (`stop-screen.tsx`, `src/lib/visit.ts`): quantity stepper and price per
-  product, cash, note, Save or Skip with a reason. The visit id is made once per
-  opening and reused for a retry of the same entry, so a double tap or a re-send
-  records one visit; a changed entry gets a new id and a landed first send then
-  answers 409.
-- **End of day** (`day-screen.tsx`): the server's run summary, never added up in
-  the app.
+- **Today** (`workspace.tsx`, `today-screen.tsx`, `route-line.tsx`): the run name,
+  progress and server cash total above the driving order. The line identifies
+  Done, Skipped and Next stop. "Other routes" opens the route list, which offers
+  "Start today's run" or "Open today's run". After the last stop, "See the day's
+  totals" opens End of day. Wait for the run's visits before showing its stops.
+- **Stop** (`stop-screen.tsx`, `src/lib/visit.ts`): the quantity stepper, editable
+  price, cash, note, "Save stop" and "Skip stop" with a reason. A tap opens the
+  price input with a decimal keypad. An empty or invalid price stays editable.
+  An unchanged price uses the current catalogue price. Done and skipped stops
+  use the read-only `stop-record.tsx`. The visit id is made once per opening,
+  written to the draft before sending and reused for a retry of the same entry.
+  A double tap or a re-send records one visit. A changed entry gets a new id and
+  a landed first send then answers 409.
+- **Layout:** below 768 px, use bottom tabs and put "Open …" immediately above
+  them. A stop replaces the route and its tabs. Products and note scroll between
+  the Back header and the footer containing sold total, cash and Save. At 768 px
+  and wider, tabs move to the header and the next stop is already open beside the
+  route. Cash and note share the wide footer. At 1280 px and wider, two product
+  columns fit and "Today so far" stands on the right. Keep the active stop and
+  its entries through rotation.
+- **Totals** (`day-screen.tsx`, `so-far.tsx`): show the server's run summary and
+  refresh it after a stop is recorded. Leave an unknown figure out.
 - **Routes** (`office-screen.tsx`): create a route (Idempotency-Key per attempt);
   two columns at laptop width.
 - Typed work (`src/lib/drafts.ts`): a stop and a new route are kept for this person
   until saved, with the visit id they were sent under. Sign-out says so and deletes them.
-- Offline: the kit's `NoConnection` page or banner, and every failed call keeps the entries on screen with a
-  retry. Selling offline is not built.
+- Offline: the kit's `NoConnection` page or banner. A failed save keeps the
+  entries on screen with a retry. On reconnect, `useReadAgain` defers catalogue
+  reads while the active stop holds typed entries.
 
 ## Rules
 
@@ -73,7 +86,8 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   and `public/sw.js` (the kit's shared worker) keeps the page and its files, never an answer. The app has one address: any other is the
   export's `404.html` (`src/app/not-found.tsx`), which goes to `/`. Do not add
   `public/_redirects`. `src/pages-files.test.ts` checks all of this.
-- Stop screens use 56 px controls; nothing is smaller than 44 px; inputs 16 px+.
+- Stop screens use 56 px controls, with a 44 px minimum for the price button and
+  compact controls on screens up to 480 px tall. Inputs are 16 px or larger.
 - Tests: `pnpm --filter @barrelsgd/pwa-salesbus test`; type check
   `pnpm --filter @barrelsgd/pwa-salesbus type-check`. Dev: `pnpm dev:pwa:salesbus`
   (host only).

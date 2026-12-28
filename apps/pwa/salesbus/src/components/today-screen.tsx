@@ -14,7 +14,6 @@ import { moneyText } from "@/lib/money";
 interface RunOverviewProps {
   /** Back to the other routes, where today has more than one run. */
   readonly onBack: (() => void) | null;
-  readonly onEndOfDay: () => void;
   readonly onOpenStop: (stopId: string) => void;
   /** The stop that stands beside the route. Null on a phone. */
   readonly openStop: string | null;
@@ -22,7 +21,6 @@ interface RunOverviewProps {
   /** The server's totals; null while they are not known. */
   readonly soFar: RunSummary | null;
   readonly visits: readonly Visit[];
-  readonly wide: boolean;
 }
 
 /**
@@ -31,24 +29,21 @@ interface RunOverviewProps {
  */
 export function RunOverview({
   onBack,
-  onEndOfDay,
   onOpenStop,
   openStop,
   run,
   soFar,
   visits,
-  wide,
 }: RunOverviewProps) {
   const done = run.stops.filter(
     (stop) => stopStatus(stop.id, visits) !== "waiting"
   ).length;
-  const next = nextStop(run, visits);
   return (
-    <section className="flex flex-col gap-4 pb-24 md:pb-0">
+    <section className="flex flex-col gap-4 pb-3">
       <h2 className="text-2xl font-bold tracking-tight break-words">
         {run.route_name}
       </h2>
-      <dl className="flex gap-7">
+      <dl className="flex flex-wrap gap-x-7 gap-y-2">
         <Total label="stops done" value={`${done} of ${run.stops.length}`} />
         {soFar ? (
           <Total
@@ -74,18 +69,30 @@ export function RunOverview({
           Other routes
         </button>
       ) : null}
-      {wide ? null : (
-        <div className="bg-pwa-background border-pwa-rule fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 border-t px-5 py-3">
-          <button
-            className={`${PRIMARY_BUTTON} w-full truncate`}
-            onClick={() => (next ? onOpenStop(next.id) : onEndOfDay())}
-            type="button"
-          >
-            {next ? `Open ${next.label}` : "See the day's totals"}
-          </button>
-        </div>
-      )}
     </section>
+  );
+}
+
+/** The next action stands between the scrollable route and the phone tabs. */
+export function RunNextAction({
+  onEndOfDay,
+  onOpenStop,
+  run,
+  visits,
+}: Pick<RunOverviewProps, "onOpenStop" | "run" | "visits"> & {
+  readonly onEndOfDay: () => void;
+}) {
+  const next = nextStop(run, visits);
+  return (
+    <div className="border-pwa-rule -mx-5 shrink-0 border-t px-5 py-3">
+      <button
+        className={`${PRIMARY_BUTTON} w-full truncate`}
+        onClick={() => (next ? onOpenStop(next.id) : onEndOfDay())}
+        type="button"
+      >
+        {next ? `Open ${next.label}` : "See the day's totals"}
+      </button>
+    </div>
   );
 }
 

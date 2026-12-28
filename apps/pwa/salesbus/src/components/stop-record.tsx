@@ -35,15 +35,15 @@ export function StopRecord({
     0
   );
   return (
-    <section className="flex flex-1 flex-col md:min-h-0">
+    <section className="flex min-h-0 flex-1 flex-col">
       <StopHeader
         label={label}
         onBack={beside ? null : onClose}
         place={`${place}, ${visit.outcome === "visited" ? "done" : "skipped"}`}
       >
-        {beside ? null : <OfflineNotice />}
+        <OfflineNotice />
       </StopHeader>
-      <div className="flex flex-col gap-4 py-4 text-lg md:min-h-0 md:flex-1 md:overflow-y-auto md:px-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4 text-lg md:px-5 xl:px-6">
         {visit.outcome === "skipped" ? (
           <p className="break-words">
             {visit.skip_reason

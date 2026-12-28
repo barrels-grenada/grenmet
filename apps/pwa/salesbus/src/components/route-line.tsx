@@ -45,12 +45,15 @@ export function RouteLine({
   const next = nextStop(run, visits);
   return (
     <ol className="flex flex-col">
-      {run.stops.map((stop) => (
+      {run.stops.map((stop, index) => (
         <LineStop
           key={stop.id}
           next={next?.id === stop.id}
           onOpen={() => onOpen(stop.id)}
           open={open === stop.id}
+          previousDone={
+            stopStatus(run.stops[index - 1]?.id ?? "", visits) !== "waiting"
+          }
           status={stopStatus(stop.id, visits)}
           stop={stop}
         />
@@ -60,31 +63,35 @@ export function RouteLine({
 }
 
 const MARKER =
-  "relative grid size-10 shrink-0 place-items-center rounded-full text-base font-bold";
+  "relative z-10 grid size-10 shrink-0 place-items-center rounded-full text-base font-bold";
 
 function LineStop({
   next,
   onOpen,
   open,
+  previousDone,
   status,
   stop,
 }: {
   readonly next: boolean;
   readonly onOpen: () => void;
   readonly open: boolean;
+  readonly previousDone: boolean;
   readonly status: StopStatus;
   readonly stop: RunStop;
 }) {
   return (
     <li
-      // The line to the next stop: black once this stop is behind the driver.
-      className={`relative before:absolute before:top-1/2 before:left-[1.8125rem] before:h-full before:w-[3px] last:before:hidden ${
-        status === "waiting" ? "before:bg-pwa-rule" : "before:bg-pwa-text"
+      // Each half reaches this row's midpoint, even when a name wraps.
+      className={`relative before:pointer-events-none before:absolute before:top-0 before:bottom-1/2 before:left-[1.8125rem] before:w-[3px] after:pointer-events-none after:absolute after:top-1/2 after:bottom-0 after:left-[1.8125rem] after:w-[3px] first:before:hidden last:after:hidden ${
+        previousDone ? "before:bg-pwa-text" : "before:bg-pwa-rule"
+      } ${status === "waiting" ? "after:bg-pwa-rule" : "after:bg-pwa-text"} ${
+        open ? "bg-pwa-accent/10 rounded-xl" : ""
       }`}
     >
       <button
         aria-current={open ? "true" : undefined}
-        className="aria-[current]:bg-pwa-surface flex min-h-18 w-full items-center gap-3.5 rounded-xl px-2.5 py-2 text-left"
+        className="flex min-h-18 w-full items-center gap-3.5 rounded-xl px-2.5 py-2 text-left"
         onClick={onOpen}
         type="button"
       >

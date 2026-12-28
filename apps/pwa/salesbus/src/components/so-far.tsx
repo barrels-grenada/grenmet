@@ -1,6 +1,9 @@
 "use client";
 
-import type { SalesbusRunSummary as RunSummary } from "@barrelsgd/api-client";
+import type {
+  SalesbusRunSummary as RunSummary,
+  SalesbusVisitPublic as Visit,
+} from "@barrelsgd/api-client";
 import { useCallback, useEffect, useState } from "react";
 import { moneyText } from "@/lib/money";
 import type { Outcome } from "@/lib/problems";
@@ -12,31 +15,31 @@ import type { Outcome } from "@/lib/problems";
 export function useSoFar(
   load: (runId: string) => Promise<Outcome<RunSummary>>,
   runId: string | null,
-  /** The number of stops recorded. */
-  recorded: number
+  /** The visits read or recorded for this run. Null until they arrive. */
+  recorded: readonly Visit[] | null
 ): RunSummary | null {
   const [known, setKnown] = useState<{
-    readonly recorded: number;
+    readonly recorded: readonly Visit[];
     readonly summary: RunSummary;
   } | null>(null);
   const read = useCallback(
-    async (id: string, isCurrent: () => boolean) => {
+    async (id: string, visits: readonly Visit[], isCurrent: () => boolean) => {
       const outcome = await load(id);
       if (outcome.ok && isCurrent()) {
-        setKnown({ recorded, summary: outcome.value });
+        setKnown({ recorded: visits, summary: outcome.value });
       }
     },
-    [load, recorded]
+    [load]
   );
   useEffect(() => {
     let current = true;
-    if (runId !== null) {
-      void read(runId, () => current);
+    if (runId !== null && recorded !== null) {
+      void read(runId, recorded, () => current);
     }
     return () => {
       current = false;
     };
-  }, [read, runId]);
+  }, [read, recorded, runId]);
   return known?.summary.run_id === runId && known.recorded === recorded
     ? known.summary
     : null;
@@ -65,7 +68,7 @@ export function SoFar({ summary }: { readonly summary: RunSummary | null }) {
   return (
     <aside
       aria-labelledby="so-far-title"
-      className="bg-pwa-surface border-pwa-rule hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l p-6 xl:flex"
+      className="bg-pwa-surface border-pwa-rule hidden w-[23%] max-w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l p-6 xl:flex"
     >
       <h2 className="text-xl font-bold" id="so-far-title">
         Today so far
@@ -74,7 +77,7 @@ export function SoFar({ summary }: { readonly summary: RunSummary | null }) {
         <p className="text-pwa-muted text-base">The totals are not in yet.</p>
       ) : (
         <>
-          <dl className="flex gap-6">
+          <dl className="flex flex-wrap gap-x-6 gap-y-2">
             <Total
               label="sales, XCD"
               value={moneyText(summary.sales_total_minor)}

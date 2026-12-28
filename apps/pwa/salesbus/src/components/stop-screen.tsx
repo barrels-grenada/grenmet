@@ -152,7 +152,11 @@ function StopForm({
   useKeepDraft(draft, isEmpty(typed()) ? null : typed());
 
   useBackStep(!beside, onCancel);
-  useBackStep(skipping, () => setSkipping(false));
+  function closeReason() {
+    setMessage(null);
+    setSkipping(false);
+  }
+  useBackStep(skipping, closeReason);
 
   useStartAtTop();
 
@@ -213,10 +217,10 @@ function StopForm({
   const common = (id: string) => ({ id, stopId, arrivedAt: arrivedAt.current });
 
   const noteField = (
-    <label className="flex min-w-0 flex-col gap-1 text-base font-semibold">
-      Note, if needed
+    <label className={FOOT_FIELD}>
+      <span className={FOOT_LABEL}>Note, if needed</span>
       <input
-        className={FIELD}
+        className={FOOT_INPUT}
         maxLength={500}
         onChange={(event) => setNote(event.target.value)}
         value={note}
@@ -225,21 +229,32 @@ function StopForm({
   );
 
   return (
-    <section className="flex flex-1 flex-col md:min-h-0">
+    <section className="flex min-h-0 flex-1 flex-col">
       <StopHeader
         label={label}
         onBack={beside ? null : onCancel}
-        onSkip={skipping || saving ? null : () => setSkipping(true)}
-        place={place}
+        onSkip={
+          skipping || saving
+            ? null
+            : () => {
+                setMessage(null);
+                setSkipping(true);
+              }
+        }
+        place={beside ? null : place}
       >
-        {beside ? null : <OfflineNotice />}
+        <OfflineNotice />
       </StopHeader>
-      <div className="@container flex flex-1 flex-col gap-4 py-4 md:min-h-0 md:overflow-y-auto md:px-8">
-        {kept ? <DraftNotice onClear={onRestart} /> : null}
+      <div className="@container min-h-0 flex-1 space-y-4 overflow-y-auto py-3 md:px-5 xl:px-6 [@media(max-height:480px)]:py-2">
+        {kept ? (
+          <div className="[&_button]:min-h-14 [@media(max-height:480px)]:[&_button]:min-h-11">
+            <DraftNotice onClear={onRestart} />
+          </div>
+        ) : null}
         {skipping ? (
           <SkipForm
             message={message}
-            onBack={() => setSkipping(false)}
+            onBack={closeReason}
             onConfirm={() =>
               void submit((id) => buildSkipped(common(id), reason))
             }
@@ -278,6 +293,13 @@ function StopForm({
   );
 }
 
+const FOOT_FIELD =
+  "border-pwa-rule focus-within:outline-pwa-accent relative block min-w-0 overflow-hidden rounded-xl ring-1 ring-inset ring-pwa-rule focus-within:outline-2";
+const FOOT_LABEL =
+  "text-pwa-muted pointer-events-none absolute top-1.5 left-3 text-sm";
+const FOOT_INPUT =
+  "block min-h-14 w-full px-3 pt-5 text-pwa-text text-lg focus-visible:outline-none [@media(max-height:480px)]:min-h-11 [@media(max-height:480px)]:text-base";
+
 /** What stays under the thumb: the sum, the cash and Save. */
 function StopFoot({
   cashText,
@@ -298,14 +320,20 @@ function StopFoot({
   readonly total: number;
 }) {
   return (
-    <div className="bg-pwa-background border-pwa-rule sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:px-8 md:pt-4 md:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      {message ? <Refusal>{message}</Refusal> : null}
-      <div className="grid grid-cols-2 items-end gap-4">
+    <div className="bg-pwa-background border-pwa-rule -mx-5 flex shrink-0 flex-col gap-3 border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:mx-0 xl:px-6 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:pt-1.5 [@media(max-height:480px)]:pb-[max(0.375rem,env(safe-area-inset-bottom))] md:[@media(max-height:480px)]:grid md:[@media(max-height:480px)]:grid-cols-2">
+      {message ? (
+        <div className="col-span-2">
+          <Refusal>{message}</Refusal>
+        </div>
+      ) : null}
+      <div className="col-span-2 grid grid-cols-2 items-end gap-4">
         {noteField ? null : <SoldHere total={total} />}
-        <label className="flex min-w-0 flex-col gap-1 text-base font-semibold">
-          Cash taken (XCD)
+        <label className={FOOT_FIELD}>
+          <span className={FOOT_LABEL}>
+            Cash taken<span className="sr-only"> (XCD)</span>
+          </span>
           <input
-            className={`${FIELD} font-bold tabular-nums`}
+            className={`${FOOT_INPUT} font-bold tabular-nums`}
             inputMode="decimal"
             onChange={(event) => onCash(event.target.value)}
             placeholder="0.00"
@@ -316,7 +344,7 @@ function StopFoot({
       </div>
       {noteField ? <SoldHere total={total} /> : null}
       <button
-        className={PRIMARY_BUTTON}
+        className={`${PRIMARY_BUTTON} [@media(max-height:480px)]:min-h-11`}
         disabled={saving}
         onClick={onSave}
         type="button"
@@ -340,9 +368,9 @@ function Refusal({ children }: { readonly children: string }) {
 
 function SoldHere({ total }: { readonly total: number }) {
   return (
-    <p className="flex min-w-0 flex-col text-base font-semibold md:flex-row md:items-baseline md:justify-between">
-      Sold here
-      <span className="flex min-h-14 items-center text-2xl font-bold tracking-tight tabular-nums md:min-h-0">
+    <p className="flex min-w-0 flex-col text-base font-semibold md:flex-row md:items-baseline md:justify-between md:gap-3 md:[@media(max-height:480px)]:flex-col md:[@media(max-height:480px)]:justify-center md:[@media(max-height:480px)]:gap-0">
+      <span className="text-pwa-muted md:text-pwa-text">Sold here</span>
+      <span className="min-w-0 text-2xl font-bold tracking-tight break-words tabular-nums [@media(max-height:480px)]:text-xl">
         {formatMoney(total)}
       </span>
     </p>

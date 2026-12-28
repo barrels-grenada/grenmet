@@ -22,7 +22,7 @@ import {
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import type { Dispatch, SetStateAction } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
 import { SignInScreen } from "@/components/sign-in-screen";
 import type { Tab } from "@/components/workspace";
@@ -279,12 +279,13 @@ export function VanApp({
     />
   );
   const working = screen.name === "work";
+  const onSessionEnded = useCallback(() => setScreen(endedScreen), []);
 
   return (
     <main
       className={`pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 ${
         working
-          ? "md:h-dvh md:min-h-0 md:max-w-none md:overflow-hidden md:px-0"
+          ? "h-dvh min-h-0 overflow-hidden md:max-w-none md:px-0 md:[&_header_nav_svg]:hidden"
           : "gap-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       }`}
     >
@@ -328,7 +329,7 @@ export function VanApp({
         <Workspace
           business={screen.business}
           key={screen.business.id}
-          onSessionEnded={() => setScreen(endedScreen)}
+          onSessionEnded={onSessionEnded}
           session={session}
           top={top}
         />

@@ -24,7 +24,12 @@ import { nextStop } from "@/components/route-line";
 import { SoFar, useSoFar } from "@/components/so-far";
 import { StopRecord } from "@/components/stop-record";
 import { StopScreen } from "@/components/stop-screen";
-import { AllDone, RoutePicker, RunOverview } from "@/components/today-screen";
+import {
+  AllDone,
+  RoutePicker,
+  RunNextAction,
+  RunOverview,
+} from "@/components/today-screen";
 import type { Drafts, StopDraft } from "@/lib/drafts";
 import { draftsOf } from "@/lib/drafts";
 import { grenadaToday } from "@/lib/money";
@@ -83,10 +88,6 @@ export function Workspace({
   const [data, setData] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
-  const opened = useRef(runId);
-  opened.current = runId;
-  const [visits, setVisits] = useState<Visit[]>([]);
-  const [stop, setStop] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const drafts: Drafts = useMemo(
     () => draftsOf(session.person()?.id ?? null, business.id),
@@ -104,87 +105,91 @@ export function Workspace({
     [onSessionEnded]
   );
 
-  const loadVisits = useCallback(
-    async (id: string) => {
-      const outcome = await listVisits(session, business.id, id);
-      if (outcome.ok) {
-        setVisits(outcome.value);
-        for (const visit of outcome.value) {
-          // Recorded, from here or from another phone: nothing is left to finish.
-          drafts.stop(id, visit.stop_id).clear();
-        }
-      } else {
-        fail(outcome.problem);
+  const load = useCallback(
+    async (shouldDefer?: () => boolean) => {
+      setProblem(null);
+      if (!read.current) {
+        setData(null);
       }
+      const [routes, runs, products] = await Promise.all([
+        listRoutes(session, business.id),
+        listRuns(session, business.id, grenadaToday()),
+        listProducts(session, business.id),
+      ]);
+      if (shouldDefer?.()) {
+        return;
+      }
+      if (!routes.ok) {
+        fail(routes.problem);
+        return;
+      }
+      if (!runs.ok) {
+        fail(runs.problem);
+        return;
+      }
+      if (!products.ok) {
+        fail(products.problem);
+        return;
+      }
+      if (!read.current && runs.value.length === 1) {
+        setRunId(runs.value[0]?.id ?? null);
+      }
+      read.current = true;
+      setData((current) => ({
+        read: (current?.read ?? 0) + 1,
+        routes: routes.value,
+        runs: runs.value,
+        products: products.value,
+      }));
     },
-    [session, business.id, drafts, fail]
+    [session, business.id, fail]
   );
-
-  const load = useCallback(async () => {
-    setProblem(null);
-    if (!read.current) {
-      setData(null);
-    }
-    const [routes, runs, products] = await Promise.all([
-      listRoutes(session, business.id),
-      listRuns(session, business.id, grenadaToday()),
-      listProducts(session, business.id),
-    ]);
-    if (!routes.ok) {
-      fail(routes.problem);
-      return;
-    }
-    if (!runs.ok) {
-      fail(runs.problem);
-      return;
-    }
-    if (!products.ok) {
-      fail(products.problem);
-      return;
-    }
-    read.current = true;
-    setData((current) => ({
-      read: (current?.read ?? 0) + 1,
-      routes: routes.value,
-      runs: runs.value,
-      products: products.value,
-    }));
-    const only = runs.value.length === 1 ? (runs.value[0] ?? null) : null;
-    if (only) {
-      setRunId(only.id);
-      await loadVisits(only.id);
-    } else if (opened.current !== null) {
-      await loadVisits(opened.current);
-    }
-  }, [session, business.id, fail, loadVisits]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const run = data?.runs.find((row) => row.id === runId) ?? null;
-  const openStop = tab === "today" ? stopToShow(run, visits, stop, wide) : null;
-  const counting =
-    openStop !== null && (!wide || drafts.typed(run?.id ?? "", openStop));
-  useReadAgain(load, { counting, failed: problem !== null, openStop });
+  const activeRunId = run?.id ?? null;
+  const { visits, clearVisits, addVisit } = useRecordedVisits({
+    runId: activeRunId,
+    revision: data?.read,
+    session,
+    businessId: business.id,
+    drafts,
+    fail,
+  });
+  const next = tab === "today" && run && visits ? nextStop(run, visits) : null;
+  const [shown, setStop] = useStopSelection(wide, next?.id ?? null);
+  const openStop = tab === "today" ? shown : null;
+  useReadAgain(load, {
+    counting: () =>
+      run !== null && openStop !== null && drafts.typed(run.id, openStop),
+    failed: problem !== null,
+    openStop,
+  });
 
   // The phone's Back: from another tab to Today, from a run to the other routes.
   // An open stop adds its own step.
+  const otherRoutes = data?.routes.some((route) => route.id !== run?.route_id);
+  function closeRun() {
+    setRunId(null);
+    setStop(null);
+    clearVisits();
+  }
+  useBackStep(Boolean(otherRoutes) && run !== null, closeRun);
   useBackStep(tab !== "today", () => setTab("today"));
-  const severalRuns = (data?.runs.length ?? 0) > 1;
-  useBackStep(severalRuns && runId !== null, () => setRunId(null));
 
   const summaryOf = useCallback(
     (id: string) => getSummary(session, business.id, id),
     [session, business.id]
   );
-  const soFar = useSoFar(summaryOf, run?.id ?? null, visits.length);
+  const soFar = useSoFar(summaryOf, activeRunId, visits);
 
-  async function openRun(next: Run) {
+  function openRun(next: Run) {
     setRunId(next.id);
     setStop(null);
-    setVisits([]);
-    await loadVisits(next.id);
+    clearVisits();
   }
 
   async function start(route: Route) {
@@ -207,7 +212,7 @@ export function Workspace({
           }
         : current
     );
-    await openRun(started);
+    openRun(started);
   }
 
   const head = top({ current: tab, items: TABS, onTab: setTab });
@@ -218,7 +223,7 @@ export function Workspace({
       </Page>
     );
   }
-  if (data === null) {
+  if (data === null || (tab === "today" && run && visits === null)) {
     return (
       <Page head={head}>
         <Loading what="your routes" />
@@ -226,11 +231,11 @@ export function Workspace({
     );
   }
 
-  if (tab === "today" && run) {
+  if (tab === "today" && run && visits) {
     return (
       <TodayRun
         head={head}
-        onBack={severalRuns ? () => setRunId(null) : null}
+        onBack={otherRoutes ? closeRun : null}
         onEndOfDay={() => setTab("day")}
         onOpenStop={setStop}
         openStop={openStop}
@@ -246,11 +251,10 @@ export function Workspace({
             key={`${openStop}.${data.read}`}
             onClose={() => setStop(null)}
             onSaved={(visit) => {
-              setVisits((current) => [
-                ...current.filter((row) => row.stop_id !== visit.stop_id),
-                visit,
-              ]);
-              setStop(null);
+              addVisit(visit);
+              setStop((current) =>
+                current === visit.stop_id ? null : current
+              );
             }}
             products={data.products}
             run={run}
@@ -269,7 +273,7 @@ export function Workspace({
       {tab === "today" ? (
         <RoutePicker
           busy={busy}
-          onOpenRun={(chosen) => void openRun(chosen)}
+          onOpenRun={openRun}
           onStart={(route) => void start(route)}
           routes={data.routes}
           runs={data.runs}
@@ -294,17 +298,84 @@ export function Workspace({
   );
 }
 
-/** The chosen stop. Beside the route one is always open: else the next one. */
-function stopToShow(
-  run: Run | null,
-  visits: readonly Visit[],
-  chosen: string | null,
-  wide: boolean
-): string | null {
-  if (run === null) {
-    return null;
+function useStopSelection(wide: boolean, next: string | null) {
+  const [stop, setStop] = useState<string | null>(null);
+  const [wasWide, setWasWide] = useState(wide);
+  // The stop the wide layout opened for the driver stays open on rotation.
+  if (wasWide !== wide) {
+    setWasWide(wide);
+    if (!wide && stop === null) {
+      setStop(next);
+    }
   }
-  return chosen ?? (wide ? (nextStop(run, visits)?.id ?? null) : null);
+  return [stop ?? (wide ? next : null), setStop] as const;
+}
+
+/** Only shows a run once its recorded visits are known. */
+function useRecordedVisits({
+  businessId,
+  drafts,
+  fail,
+  revision,
+  runId,
+  session,
+}: {
+  readonly businessId: string;
+  readonly drafts: Drafts;
+  readonly fail: (problem: Problem) => void;
+  readonly revision: number | undefined;
+  readonly runId: string | null;
+  readonly session: VanSession;
+}) {
+  const [recorded, setRecorded] = useState<{
+    runId: string;
+    read: number;
+    visits: Visit[];
+  } | null>(null);
+  useEffect(() => {
+    if (runId === null || revision === undefined) {
+      return;
+    }
+    let current = true;
+    void listVisits(session, businessId, runId).then((outcome) => {
+      if (!current) {
+        return;
+      }
+      if (!outcome.ok) {
+        fail(outcome.problem);
+        return;
+      }
+      for (const visit of outcome.value) {
+        drafts.stop(runId, visit.stop_id).clear();
+      }
+      setRecorded({ runId, read: revision, visits: outcome.value });
+    });
+    return () => {
+      current = false;
+    };
+  }, [runId, revision, session, businessId, drafts, fail]);
+
+  return {
+    visits:
+      recorded?.runId === runId && recorded.read === revision
+        ? recorded.visits
+        : null,
+    clearVisits: () => setRecorded(null),
+    addVisit: (visit: Visit) =>
+      setRecorded((current) =>
+        current?.runId === visit.run_id
+          ? {
+              ...current,
+              visits: [
+                ...current.visits.filter(
+                  (row) => row.stop_id !== visit.stop_id
+                ),
+                visit,
+              ],
+            }
+          : current
+      ),
+  };
 }
 
 /**
@@ -312,38 +383,41 @@ function stopToShow(
  * at a stop: that would change prices. It waits until that stop closes.
  */
 function useReadAgain(
-  load: () => Promise<void>,
+  load: (shouldDefer: () => boolean) => Promise<void>,
   {
     counting,
     failed,
     openStop,
   }: {
-    readonly counting: boolean;
+    readonly counting: () => boolean;
     /** The screen that says so tries again itself. */
     readonly failed: boolean;
     readonly openStop: string | null;
   }
 ): void {
   const later = useRef(false);
-  useBackOnline(
-    useCallback(() => {
-      if (failed) {
-        return;
-      }
-      if (counting) {
-        later.current = true;
-      } else {
-        void load();
-      }
-    }, [counting, failed, load])
-  );
+  const isCounting = useRef(counting);
+  isCounting.current = counting;
+  const refresh = useCallback(() => {
+    const defer = () => {
+      later.current = isCounting.current();
+      return later.current;
+    };
+    if (!defer()) {
+      void load(defer);
+    }
+  }, [load]);
+  useBackOnline(() => {
+    if (!failed) {
+      refresh();
+    }
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another stop opens
   useEffect(() => {
     if (later.current) {
-      later.current = false;
-      void load();
+      refresh();
     }
-  }, [load, openStop]);
+  }, [refresh, openStop]);
 }
 
 /**
@@ -358,31 +432,38 @@ function TodayRun({
   /** The open stop. */
   readonly children: ReactNode;
   readonly head: ReactNode;
+  readonly onEndOfDay: () => void;
+  readonly wide: boolean;
 }) {
-  if (!overview.wide) {
-    return (
-      children ?? (
-        <Page head={head}>
-          <OfflineNotice />
-          <RunOverview {...overview} openStop={null} />
-        </Page>
-      )
-    );
-  }
+  const { wide, openStop, onEndOfDay } = overview;
+  const phoneStop = !wide && openStop !== null;
   return (
     <>
-      {head}
+      {phoneStop ? null : (
+        <div className="pt-[max(0.5rem,env(safe-area-inset-top))] md:contents">
+          {head}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
-        <div className="border-pwa-rule w-80 shrink-0 overflow-y-auto border-r p-6 xl:w-88">
-          <RunOverview {...overview} />
-        </div>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="px-8 pt-4 empty:hidden">
-            <OfflineNotice />
+        {phoneStop ? null : (
+          <div className="md:border-pwa-rule flex min-w-0 flex-1 flex-col pb-[calc(4.25rem+1px+env(safe-area-inset-bottom))] md:w-[36%] md:max-w-88 md:flex-none md:border-r md:pb-0 xl:w-1/4">
+            <div className="min-h-0 flex-1 overflow-y-auto pt-4 md:p-5 xl:p-6">
+              {wide ? null : <OfflineNotice />}
+              <RunOverview {...overview} />
+            </div>
+            {wide ? null : <RunNextAction {...overview} />}
           </div>
-          {children ?? <AllDone onEndOfDay={overview.onEndOfDay} />}
+        )}
+        <div
+          className={
+            wide || phoneStop
+              ? "flex min-h-0 min-w-0 flex-1 flex-col"
+              : "hidden"
+          }
+        >
+          {children ?? (wide ? <AllDone onEndOfDay={onEndOfDay} /> : null)}
         </div>
-        <SoFar summary={overview.soFar} />
+        {wide ? <SoFar summary={overview.soFar} /> : null}
       </div>
     </>
   );
@@ -418,7 +499,7 @@ function Page({
       <div className="flex flex-col gap-4 pt-[max(0.5rem,env(safe-area-inset-top))] md:contents">
         {head}
       </div>
-      <div className="flex flex-col gap-5 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:min-h-0 md:flex-1 md:overflow-y-auto md:p-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-8">
         <div className="flex w-full flex-col gap-5 md:mx-auto md:max-w-4xl">
           {children}
         </div>

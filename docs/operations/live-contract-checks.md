@@ -223,10 +223,10 @@ The nightly sweeps are on: scheduled runs fire from `main` only and have run nig
    covers the account, department, approval and roles.
    That account signs in with an emailed code and has no password, but the checker
    needs one (`CONTRACT_STAFF_PASSWORD`; without it the staff role is skipped, not
-   failed). Sign in once with the emailed code, then use **Users → Manage → Set up
-   sign-in for this person** ([set up
-   sign-in](staff-onboarding.md#set-up-sign-in-for-someone-who-cannot-receive-email-codes)):
-   the account holder chooses the password through the link. Store it as the
+   failed). Sign in once with the emailed code, then use **Users → Manage → Help
+   this person sign in** ([help somebody
+   sign in](staff-onboarding.md#help-somebody-sign-in-who-cannot-receive-email-codes)):
+   the account holder chooses the password on the page behind the code. Store it as the
    `STAGING_CONTRACT_STAFF_PASSWORD` repository secret.
 2. Create the member accounts on staging and production and add
    `CONTRACT_MEMBER_EMAIL` and `CONTRACT_MEMBER_PASSWORD` to the `staging` and

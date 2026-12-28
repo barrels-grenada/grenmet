@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -310,12 +311,12 @@ async def test_a_failed_grant_leaves_nothing_behind(
     await _save(async_client, admin, SENIOR, first, second)
     real, calls = assignments.create_user_role_assignment, 0
 
-    async def fails_second(**kwargs: object) -> object:
+    async def fails_second(**kwargs: Any) -> UserRoleAssignment:
         nonlocal calls
         calls += 1
         if calls == 2:
             raise AppException("no", 409)
-        return await real(**kwargs)  # type: ignore[arg-type]
+        return await real(**kwargs)
 
     monkeypatch.setattr(assignments, "create_user_role_assignment", fails_second)
     response = await _confirm(

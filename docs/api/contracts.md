@@ -2362,8 +2362,8 @@ Every successful answer above except `warnings` and the attachment redirect (bot
 it for eight seconds and never serves an older one while the origin fails: a reader gets an
 error and must try again
 (`docs/operations/cloudflare-storm-cache.md`). RSS and GeoJSON say when they were written: RSS in
-`description` and `lastBuildDate`, GeoJSON in `generated_at` (UTC). RSS has 100 entries at most;
-cancellations only take the places that the warnings leave. Errors carry no
+`description` and `lastBuildDate`, GeoJSON in `generated_at` (UTC). RSS has 200 entries at
+most: the newest 100 warnings and the newest 100 cancellations, so neither takes the other's place. Errors carry no
 cacheable header.
 
 CAP management routes are under `/api/v1/cap` and require authenticated users plus permission checks.

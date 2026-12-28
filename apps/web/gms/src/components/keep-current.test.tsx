@@ -210,6 +210,29 @@ describe("KeepCurrent", () => {
     }
   );
 
+  it("keeps its times when the server's clock went back an hour", async () => {
+    vi.stubGlobal("fetch", answers(shown("a")));
+    const page = (readAt: number) => (
+      <>
+        <KeepCurrent alerts={shown("a")} readAt={readAt} />
+        <ReadOften />
+      </>
+    );
+    const view = render(page(START));
+    await pass(1000);
+    const earlier = START - 3_600_000;
+    view.rerender(page(earlier));
+    await pass(READ_OFTEN_MS - 1000);
+    expect(refresh).not.toHaveBeenCalled();
+    await pass(1000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // The answer has the same time again, as from a kept copy: no quick second reading.
+    refresh.mockClear();
+    view.rerender(page(earlier));
+    await pass(READ_OFTEN_MS - 1000);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it("counts the time that a device slept", async () => {
     vi.stubGlobal("fetch", answers(shown("a")));
     render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);

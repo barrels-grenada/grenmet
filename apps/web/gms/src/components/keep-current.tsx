@@ -153,6 +153,8 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   useEffect(() => {
     clock.current = clockFrom(readAt);
     times.current.answer = readAt;
+    // By the new clock, too: the server's own can have gone back since the last reading.
+    times.current.read = readAt;
     times.current.asked = 0;
     times.current.failed = false;
     // Read again, so the page no longer has to judge by itself what is over.

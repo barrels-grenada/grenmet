@@ -11,7 +11,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from resend.exceptions import ResendError
+from resend.exceptions import ResendError, ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +30,7 @@ from src.outbox import Outbox
 from src.utils.datetime import utc_now
 from tests import test_eregister_send as send_tests
 from tests.factories import assign_role, make_role_with_permission, make_user
-from tests.test_eregister_correction_sent import _accept, _replace
+from tests.test_eregister_correction_sent import _accept, _labels, _replace
 
 send_client = send_tests.send_client
 recipients = send_tests.recipients
@@ -212,6 +212,43 @@ async def test_an_email_that_got_through_is_not_reported(
     assert await _told(db_async, duty) == []
 
 
+@pytest.mark.parametrize("refused", [False, True], ids=["timeout", "refusal"])
+async def test_the_correction_label_after_a_single_failed_attempt(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+    refused: bool,
+) -> None:
+    client, _ = send_client
+    original = await _emailed(client, db_async)
+    await _age(db_async, original, 59)
+    provider.down = False
+
+    def failed(**mail: Any) -> None:
+        if refused:
+            raise ValidationError("Invalid recipient", "validation_error", 422)
+        provider(**mail)
+        raise httpx.ReadTimeout("The provider did not answer in time")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(email_module, "send_email", failed)
+        await _drain()
+
+    assert sorted(provider.got) == (
+        [] if refused else [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]
+    )
+    assert {
+        (mail.status, mail.attempts) for mail in await _mails(db_async, original)
+    } == {("failed", 1)}
+    correction = await _replace(client, str(original.observation_id), "0290")
+    await _accept(client, correction)
+
+    assert await _labels(client, db_async, correction) == [
+        "plain" if refused else "COR CCA"
+    ]
+
+
 async def test_the_notice_counts_the_addresses_that_got_nothing(
     send_client: Client, db_async: AsyncSession, duty: User
 ) -> None:
@@ -391,6 +428,70 @@ async def _reject_after_reopening(client: httpx.AsyncClient, observation: str) -
 
 async def _never_ran(*_args: object, **_kwargs: object) -> None:
     return None
+
+
+@pytest.mark.parametrize("recovery", ["normal", "after sweep", "before sweep"])
+async def test_a_rejected_correction_is_not_emailed_after_the_original_went_out(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+    recovery: str,
+) -> None:
+    client, _ = send_client
+    original = await _emailed(client, db_async)
+    provider.down = False
+    await _drain()
+    assert {mail.status for mail in await _mails(db_async, original)} == {"sent"}
+
+    correction = await _replace(client, str(original.observation_id), "0290")
+    await _accept(client, correction)
+    with monkeypatch.context() as patch:
+        if recovery != "normal":
+            patch.setattr(sends, "release_held_wis2", _never_ran)
+        await _reject_after_reopening(client, correction)
+
+    if recovery == "after sweep":
+        async with async_session_factory() as session:
+            await gms_sweeps.run(session)
+        # The sweep must stop it independently of the worker's register check.
+        assert (await _log(db_async, correction)).detail.get("rejected") is True
+
+    await _drain()
+    assert sorted(provider.got) == [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]
+    rejected = await _log(db_async, correction)
+    assert {mail.status for mail in await _mails(db_async, rejected)} == {"skipped"}
+
+
+async def test_a_correction_rejected_during_a_send_is_not_retried(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    original = await _emailed(client, db_async)
+    provider.down = False
+    await _drain()
+    correction = await _replace(client, str(original.observation_id), "0290")
+    await _accept(client, correction)
+    attempts: list[str] = []
+
+    async def reject_during_send(_sender: object, **mail: Any) -> None:
+        attempts.append(mail["email_to"])
+        if len(attempts) == 1:
+            # The drain holds the delivery row in one session. The reject commits
+            # in the request's sessions without waiting for this provider call.
+            await _reject_after_reopening(client, correction)
+        raise httpx.ReadTimeout("The provider did not answer in time")
+
+    monkeypatch.setattr(email_module, "run_send", reject_during_send)
+    await _drain()
+    await _drain(utc_now() + timedelta(minutes=30))
+
+    assert len(attempts) == 1
+    rejected = await _log(db_async, correction)
+    assert {mail.status for mail in await _mails(db_async, rejected)} == {"skipped"}
 
 
 @pytest.mark.parametrize("crash", [False, True])

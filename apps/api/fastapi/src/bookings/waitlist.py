@@ -854,10 +854,13 @@ async def _queue_notice(
 async def _notice_not_to_send(
     session: AsyncSession, message: OutboxMessage
 ) -> str | None:
-    """A "time opened" mail that waited, for somebody who left the waitlist or booked."""
+    """Drop a "time opened" mail once the entry has closed or its date has ended."""
     entry_id = message.dedupe_key.removeprefix(NOTICE_PREFIX).partition(":")[0]
     status = await session.scalar(
-        select(WaitlistEntry.status).where(WaitlistEntry.id == uuid.UUID(entry_id))
+        select(WaitlistEntry.status).where(
+            WaitlistEntry.id == uuid.UUID(entry_id),
+            WaitlistEntry.expires_at > utc_now(),
+        )
     )
     if status == WaitlistStatus.ACTIVE.value:
         return None

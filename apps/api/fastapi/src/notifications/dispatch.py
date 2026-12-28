@@ -7,16 +7,17 @@ when the render service is unavailable. Delivery itself goes through
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from resend.exceptions import ResendError
-from sqlalchemy import ColumnElement, String, and_, cast, exists, select
+from sqlalchemy import ColumnElement, String, and_, cast, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
@@ -30,7 +31,12 @@ from src.utils.datetime import utc_now
 
 from . import events, retry, service, transitions, usefulness
 from .config import notification_settings
-from .models import Notification, NotificationDelivery, OutboundEmail
+from .models import (
+    Notification,
+    NotificationDelivery,
+    OutboundEmail,
+    OutboundEmailStatus,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +161,53 @@ def deliver_message() -> ColumnElement[bool]:
     return and_(
         Outbox.topic == service.EMAIL_DELIVER,
         Outbox.dedupe_key == cast(OutboundEmail.id, String),
+    )
+
+
+async def outbound_ids_never_sent(
+    session: AsyncSession, ids: Collection[UUID], *, uncounted_skip_reason: str
+) -> set[UUID]:
+    """Find mail stopped before contacting the provider, or definitively refused.
+
+    On its first run the handler can finish a failed mail as done only if it was
+    too late to try or the provider refused it. A timeout instead leaves the outbox
+    pending or dead. When that evidence is missing, a failed attempt is ambiguous.
+    The worker counts its skip as an attempt, unlike the caller's own policy stop.
+    """
+    if not ids:
+        return set()
+    attempted = exists().where(deliver_message(), Outbox.attempts > 0)
+    first_run_finished = exists().where(
+        deliver_message(),
+        Outbox.status == OutboxStatus.DONE.value,
+        Outbox.attempts == 1,
+    )
+    never_tried = and_(OutboundEmail.attempts == 0, ~attempted)
+    return set(
+        await session.scalars(
+            select(OutboundEmail.id).where(
+                OutboundEmail.id.in_(ids),
+                or_(
+                    and_(
+                        OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
+                        or_(
+                            never_tried,
+                            and_(
+                                OutboundEmail.attempts == 1,
+                                OutboundEmail.last_error != uncounted_skip_reason,
+                            ),
+                        ),
+                    ),
+                    and_(
+                        transitions.gave_up(OutboundEmail),
+                        or_(
+                            never_tried,
+                            and_(OutboundEmail.attempts == 1, first_run_finished),
+                        ),
+                    ),
+                ),
+            )
+        )
     )
 
 

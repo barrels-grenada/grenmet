@@ -1,5 +1,5 @@
-"""Looks at a queued observation email right before each try. Drops it when another
-report of the same hour took its place (``sends.replaced_reason``).
+"""Looks at a queued observation email right before each try. Drops it if the
+observation was rejected or another report of the same hour took its place.
 
 Installed by the manifest's ``registrations``, so the platform mail code imports no
 eRegister code. A check that fails sends the mail as queued: a report is never dropped

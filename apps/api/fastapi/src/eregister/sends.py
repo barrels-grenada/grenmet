@@ -14,7 +14,7 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import and_, bindparam, func, or_, select, text
+from sqlalchemy import bindparam, func, or_, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +28,7 @@ from src.eregister.exceptions import (
     SendRefusedByPolicyError,
 )
 from src.exceptions import AppException, AppValidationError
+from src.notifications import dispatch as notification_dispatch
 from src.notifications import service as notification_service
 from src.notifications import transitions as mail_transitions
 from src.notifications.config import notification_settings
@@ -36,6 +37,7 @@ from src.utils.datetime import utc_now
 
 from . import (
     corrections,
+    database,
     encodings,
     entries,
     gate,
@@ -315,38 +317,19 @@ async def _received(
 
     An email counts when it reached one of its addresses or still can; one that the
     provider refused at once, or that was stopped before any try, does not. In doubt it
-    counts, because two different reports for one hour without the label are worse than a
-    label too many: a mail that ended after failed tries can have arrived with one of them, and nobody can
-    tell any more once its record was cleaned up. A WIS2 file counts once it was
-    delivered: one that waits is never sent after its report was replaced.
+    counts, because two different reports for one hour without the label are worse than
+    a label too many. Even one failed attempt may have reached somebody, and nobody can
+    tell once the record was cleaned up. A WIS2 file counts once it was delivered: one
+    that waits is never sent after its report was replaced.
     """
     mail_ids = {
         row.id: [UUID(value) for value in (row.detail or {}).get("email_ids", [])]
         for row in rows
     }
-    never_left = set(
-        await session.scalars(
-            select(OutboundEmail.id).where(
-                OutboundEmail.id.in_([i for ids in mail_ids.values() for i in ids]),
-                or_(
-                    and_(
-                        OutboundEmail.status == OutboundEmailStatus.SKIPPED.value,
-                        # The outbox counts the skip itself; a switch-off does not.
-                        or_(
-                            OutboundEmail.attempts == 0,
-                            and_(
-                                OutboundEmail.attempts == 1,
-                                OutboundEmail.last_error != SWITCHED_OFF_ERROR,
-                            ),
-                        ),
-                    ),
-                    and_(
-                        mail_transitions.gave_up(OutboundEmail),
-                        OutboundEmail.attempts <= 1,
-                    ),
-                ),
-            )
-        )
+    never_left = await notification_dispatch.outbound_ids_never_sent(
+        session,
+        {mail for ids in mail_ids.values() for mail in ids},
+        uncounted_skip_reason=SWITCHED_OFF_ERROR,
     )
     return [
         row
@@ -434,6 +417,7 @@ async def _require_unchanged(
 _MAIL_KEY = "eregister-mail:"
 _LOST_EMAIL_LOOKBACK = timedelta(days=7)
 REPLACED_MAIL = "Replaced by another report of the same hour before it was sent"
+REJECTED_MAIL = "The observation was rejected before this email was sent"
 
 
 def mail_key(send_id: UUID, mail_id: UUID) -> str:
@@ -450,11 +434,59 @@ async def replaced_reason(session: AsyncSession, key: str) -> str | None:
     if not is_observation_mail(key):
         return None
     send_id, _, mail_id = key.removeprefix(_MAIL_KEY).partition(":")
-    detail = await session.scalar(
-        select(ERegisterSend.detail).where(ERegisterSend.id == UUID(send_id))
+    row = (
+        await session.execute(
+            select(ERegisterSend.observation_id, ERegisterSend.detail).where(
+                ERegisterSend.id == UUID(send_id)
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    detail = row.detail or {}
+    if detail.get("rejected"):
+        return REJECTED_MAIL
+    if mail_id in detail.get("replaced_email_ids", []):
+        return REPLACED_MAIL
+    # The worker may reach this mail after the register committed the reject and
+    # before the stop marker was saved or the recovery sweep could save it.
+    register = database.create_session()
+    if register is not None:
+        async with register:
+            if await _observation_state(register, row.observation_id) == "rejected":
+                return REJECTED_MAIL
+    return None
+
+
+async def _observation_state(
+    register: AsyncSession, observation_id: UUID
+) -> str | None:
+    return await register.scalar(
+        text("SELECT state::text FROM register_observations WHERE id = :id"),
+        {"id": str(observation_id)},
     )
-    replaced = (detail or {}).get("replaced_email_ids", [])
-    return REPLACED_MAIL if mail_id in replaced else None
+
+
+async def _stop_rejected_emails(session: AsyncSession, observation_id: UUID) -> None:
+    """Stop future tries of the rejected observation. The caller holds the hour.
+
+    Only lock the send log, so a provider call already in progress can finish.
+    """
+    rows = await session.scalars(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.observation_id == observation_id,
+            ERegisterSend.target == TARGET_EMAIL,
+            ERegisterSend.status == STATUS_QUEUED,
+        )
+        .order_by(ERegisterSend.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    for row in rows:
+        row.detail = {**(row.detail or {}), "rejected": True}
+    # A later restore in the sweep reloads the hour's send rows.
+    await session.flush()
 
 
 async def _replace_waiting_emails(
@@ -557,6 +589,7 @@ async def _return_replaced_emails(
             )
         )
         await _replace_waiting_emails(session, row, mails.all())
+    await session.flush()
 
 
 async def queue_email(
@@ -800,48 +833,52 @@ async def release_held_wis2(
     *,
     station_id: str,
     observed_at: datetime,
-    original_id: UUID,
+    original_id: UUID | None,
     register: AsyncSession,
+    rejected_id: UUID | None = None,
 ) -> None:
     """Let a held file, and the emails its correction stopped, go out again because the
     correction was rejected.
 
     A station that is record only (sending switched off) keeps them: the file is
-    retired and audited instead, and the emails stay stopped.
+    retired and audited instead, and the emails stay stopped. The rejected report's
+    emails stop even if there was nothing to bring back.
     """
     await lock_wis2_hour(session, station_id, observed_at)
-    off = not await stations.sends_enabled(register, station_id, lock=True)
-    held = await session.scalars(
-        select(ERegisterSend)
-        .where(
-            ERegisterSend.observation_id == original_id,
-            ERegisterSend.target == TARGET_WIS2,
-            ERegisterSend.status == STATUS_QUEUED,
+    if original_id is not None:
+        off = not await stations.sends_enabled(register, station_id, lock=True)
+        held = await session.scalars(
+            select(ERegisterSend)
+            .where(
+                ERegisterSend.observation_id == original_id,
+                ERegisterSend.target == TARGET_WIS2,
+                ERegisterSend.status == STATUS_QUEUED,
+            )
+            .order_by(ERegisterSend.id)
+            .with_for_update()
         )
-        .order_by(ERegisterSend.id)
-        .with_for_update()
-    )
-    for row in held:
-        if (row.detail or {}).get("held_for_correction") and off:
-            retire_row(session, row, None)
-        elif (row.detail or {}).get("held_for_correction"):
-            row.next_retry_at = None
-            row.last_error = None
-            row.detail = {
-                k: v for k, v in row.detail.items() if k != "held_for_correction"
-            }
-    # Read under the lock: a new correction can have taken its place since the reject.
-    state = await register.scalar(
-        text("SELECT state::text FROM register_observations WHERE id = :id"),
-        {"id": str(original_id)},
-    )
-    if not off and state != "superseded":
-        await _return_replaced_emails(
-            session,
-            station_id=station_id,
-            observed_at=observed_at,
-            original_id=original_id,
-        )
+        for row in held:
+            if (row.detail or {}).get("held_for_correction") and off:
+                retire_row(session, row, None)
+            elif (row.detail or {}).get("held_for_correction"):
+                row.next_retry_at = None
+                row.last_error = None
+                row.detail = {
+                    k: v for k, v in row.detail.items() if k != "held_for_correction"
+                }
+        # A new correction can have taken its place since the reject.
+        if not off and await _observation_state(register, original_id) != "superseded":
+            await _return_replaced_emails(
+                session,
+                station_id=station_id,
+                observed_at=observed_at,
+                original_id=original_id,
+            )
+    if (
+        rejected_id is not None
+        and await _observation_state(register, rejected_id) == "rejected"
+    ):
+        await _stop_rejected_emails(session, rejected_id)
     await session.commit()
 
 
@@ -849,42 +886,74 @@ async def return_lost_emails(session: AsyncSession, register: AsyncSession) -> N
     """Do for emails what a crash right after the reject of a correction left undone.
 
     ``release_held_wis2`` runs after the register has committed the reject. This finds
-    the original that is accepted while its emails are still marked as replaced. Also
-    without WIS2, so it is a step of the five-minute sweep, which commits. A busy hour
-    waits for the next run.
+    an accepted original whose emails are still marked as replaced, and a rejected
+    report whose emails still wait. Also without WIS2, so it is a step of the
+    five-minute sweep, which commits. A busy hour waits for the next run.
     """
+    replaced = ERegisterSend.detail["replaced_email_ids"].is_not(None)
     marked = (
         await session.execute(
             select(
                 ERegisterSend.observation_id,
                 ERegisterSend.station_id,
                 ERegisterSend.observed_at,
+                func.bool_or(replaced),
             )
             .where(
                 ERegisterSend.target == TARGET_EMAIL,
                 ERegisterSend.updated_at >= utc_now() - _LOST_EMAIL_LOOKBACK,
-                ERegisterSend.detail["replaced_email_ids"].is_not(None),
+                or_(
+                    replaced,
+                    (ERegisterSend.status == STATUS_QUEUED)
+                    & ERegisterSend.detail["rejected"].as_boolean().is_not(True),
+                ),
             )
-            .distinct()
+            .group_by(
+                ERegisterSend.observation_id,
+                ERegisterSend.station_id,
+                ERegisterSend.observed_at,
+            )
         )
     ).all()
-    for original_id, station_id, observed_at in marked:
+    if not marked:
+        return
+    candidates = await register.scalars(
+        text(
+            "SELECT id FROM register_observations"
+            " WHERE id = ANY(CAST(:ids AS uuid[]))"
+            " AND (state = 'rejected' OR (state = 'accepted'"
+            " AND id = ANY(CAST(:replaced AS uuid[]))))"
+        ),
+        {
+            "ids": [str(observation_id) for observation_id, _, _, _ in marked],
+            "replaced": [
+                str(observation_id)
+                for observation_id, _, _, can_restore in marked
+                if can_restore
+            ],
+        },
+    )
+    eligible = set(candidates)
+    for observation_id, station_id, observed_at, can_restore in marked:
+        if observation_id not in eligible:
+            continue
         moment = observed_at.replace(tzinfo=UTC)
         if not await try_lock_wis2_hour(session, station_id, moment):
             continue
         # Read under the lock: a correction can be approved at this moment.
-        state = await register.scalar(
-            text("SELECT state::text FROM register_observations WHERE id = :id"),
-            {"id": str(original_id)},
-        )
-        if state == "accepted" and await stations.sends_enabled(
-            register, station_id, lock=True
+        state = await _observation_state(register, observation_id)
+        if state == "rejected":
+            await _stop_rejected_emails(session, observation_id)
+        elif (
+            can_restore
+            and state == "accepted"
+            and await stations.sends_enabled(register, station_id, lock=True)
         ):
             await _return_replaced_emails(
                 session,
                 station_id=station_id,
                 observed_at=moment,
-                original_id=original_id,
+                original_id=observation_id,
             )
 
 
@@ -1247,6 +1316,8 @@ def useful_until(log: ERegisterSend) -> datetime | None:
 async def is_trying(session: AsyncSession, log: ERegisterSend) -> bool:
     """Whether an email of this row still waits that no other report replaced."""
     detail = log.detail or {}
+    if detail.get("rejected"):
+        return False
     ids = set(detail.get("email_ids", [])) - set(detail.get("replaced_email_ids", []))
     found = await session.scalar(
         select(OutboundEmail.id)
@@ -1264,8 +1335,8 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
 
     A mail that is still in the queue after its useful time counts as given up: the
     outbox will not send it, and staff must not wait for its next turn to hear so. When
-    every missing mail was stopped by design (its report was replaced, or this is a test
-    environment) the row is marked as such, and duty staff are not told."""
+    every missing mail was stopped by design (its report was rejected or replaced, or
+    this is a test environment) the row is marked as such, and duty staff are not told."""
     ids = [UUID(value) for value in log.detail.get("email_ids", [])]
     if not ids:
         return False
@@ -1285,6 +1356,7 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     ]
     until = useful_until(log)
     out_of_time = until is not None and utc_now() > until + _LAST_TRY
+    rejected = log.detail.get("rejected", False)
     if waiting and not out_of_time:
         return False
     if len(mails) < len(set(ids)):
@@ -1301,15 +1373,22 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
         missing = [
             mail
             for mail in gave_up
-            if str(mail.id) not in replaced and mail.last_error != mail_recipients.HELD
+            if not rejected
+            and str(mail.id) not in replaced
+            and mail.last_error not in {mail_recipients.HELD, REJECTED_MAIL}
         ]
         if missing:
             reason = OUT_OF_TIME if missing[0] in waiting else missing[0].last_error
             log.last_error = (reason or "Email delivery failed")[:1000]
             log.detail = {**log.detail, "not_sent": len(missing)}
         else:
-            stopped = str(gave_up[0].id) in replaced
-            log.last_error = REPLACED_MAIL if stopped else mail_recipients.HELD
+            first = gave_up[0]
+            if rejected or first.last_error == REJECTED_MAIL:
+                log.last_error = REJECTED_MAIL
+            elif str(first.id) in replaced:
+                log.last_error = REPLACED_MAIL
+            else:
+                log.last_error = mail_recipients.HELD
             log.refused_by_policy = True
             log.detail = {**log.detail, "refused": True, "policy": True}
         return True

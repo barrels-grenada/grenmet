@@ -66,6 +66,12 @@ export default async function PassPage({
       path={`/${org}/passes/${id}`}
       title="pass"
       what="The passes of other people"
+      words={{
+        "pass-return-card": {
+          forbidden:
+            "The return was refused. Ask another desk officer to record it.",
+        },
+      }}
     >
       {({ can, level, pass, previous }) => (
         <>

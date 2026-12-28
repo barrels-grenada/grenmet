@@ -197,6 +197,23 @@ function Before({ pass }: Readonly<{ pass: AccessPassPublic }>) {
   );
 }
 
+/** Nobody records the return of their own card. */
+function TakeBack({
+  api,
+  pass,
+}: Readonly<{ api: string; pass: AccessPassPublic }>) {
+  if (pass.mine) return <p>Ask another desk officer to take back your card.</p>;
+  return (
+    <KeptForm action={`${api}/return-card`}>
+      <button className={BUTTON} type="submit">
+        {pass.status === "issued"
+          ? "Take the card back and end the pass"
+          : "Take the card back"}
+      </button>
+    </KeptForm>
+  );
+}
+
 /** The steps this person may take from where the pass is now. */
 export function PassSteps({
   api,
@@ -242,13 +259,7 @@ export function PassSteps({
       ) : null}
       {(status === "issued" || pass.to_collect) &&
       can.has("passes.cards.return") ? (
-        <KeptForm action={`${api}/return-card`}>
-          <button className={BUTTON} type="submit">
-            {status === "issued"
-              ? "Take the card back and end the pass"
-              : "Take the card back"}
-          </button>
-        </KeptForm>
+        <TakeBack api={api} pass={pass} />
       ) : null}
       {status === "issued" && can.has("passes.cards.lost") ? (
         <Reason

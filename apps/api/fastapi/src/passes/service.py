@@ -405,10 +405,14 @@ async def _level_in_use(
     raise PassConflict("The access level is no longer in use")
 
 
-def _refuse_own(org: OrgContext, row: AccessPass) -> None:
-    """Whatever roles somebody holds, another person decides on and issues their pass."""
+def _refuse_own(
+    org: OrgContext,
+    row: AccessPass,
+    *,
+    message: str = "You cannot decide on or issue your own pass",
+) -> None:
     if row.applicant_id == org.user.id:
-        raise AuthorizationError("You cannot decide on or issue your own pass")
+        raise AuthorizationError(message)
 
 
 async def _for_review(
@@ -492,20 +496,26 @@ async def end(
     reason: str | None = None,
 ) -> AccessPass:
     """A card is lost, revoked or handed back."""
-    if target == PassStatus.REVOKED:
-        # As in ``issue``: the account lock comes before the row locks.
-        found = await get_pass(session, org.organisation_id, pass_id)
-        assert found.applicant_id is not None
-        await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
+    # As in issue, lock the account, then the current card, then its predecessor.
+    found = await get_pass(session, org.organisation_id, pass_id)
+    assert found.applicant_id is not None
+    await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
     row = await get_pass(session, org.organisation_id, pass_id, lock=True)
+    if target == PassStatus.RETURNED:
+        _refuse_own(org, row, message="You cannot take back your own card")
     if target == PassStatus.RETURNED and row.status == PassStatus.REVOKED:
         if row.collected_at is not None:
             raise PassConflict("This card is back already")
         row.collected_at = utc_now()
         await session.flush()
         return row
+    was_issued = row.status == PassStatus.ISSUED
     move_pass(row, target)
     row.reason = reason
+    if was_issued:
+        # The search for other issued cards must not find this one.
+        await session.flush()
+        await _restore_previous(session, row)
     if target == PassStatus.REVOKED:
         await _invalidate_reviews(session, row)
     if target in (PassStatus.LOST, PassStatus.REVOKED):
@@ -513,6 +523,53 @@ async def end(
     await session.flush()
     _log_move(org)
     return row
+
+
+async def _restore_previous(session: AsyncSession, row: AccessPass) -> None:
+    if row.valid_from is None or row.valid_from <= local_today():
+        row.previous_valid_to = None
+        return
+    while row.previous_id is not None and row.previous_valid_to is not None:
+        last_day = row.previous_valid_to
+        previous = await session.scalar(
+            _active(row.organisation_id)
+            .where(
+                AccessPass.id == row.previous_id,
+                AccessPass.applicant_id == row.applicant_id,
+                AccessPass.issued_at.is_not(None),
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if previous is None or previous.status == PassStatus.EXPIRED:
+            return
+        if previous.status == PassStatus.ISSUED:
+            await _extend_previous(session, previous, last_day)
+            return
+        # Follow a handover through a card that ended before it began.
+        row = previous
+
+
+async def _extend_previous(
+    session: AsyncSession, previous: AccessPass, last_day: date
+) -> None:
+    assert previous.valid_to is not None
+    # Another card may have been issued for the days freed by the cut.
+    next_start = await session.scalar(
+        select(func.min(AccessPass.valid_from)).where(
+            AccessPass.organisation_id == previous.organisation_id,
+            AccessPass.applicant_id == previous.applicant_id,
+            AccessPass.id != previous.id,
+            AccessPass.status == PassStatus.ISSUED,
+            AccessPass.valid_from <= last_day,
+            AccessPass.valid_to > previous.valid_to,
+        )
+    )
+    if next_start is not None:
+        if next_start <= previous.valid_to:
+            return
+        last_day = min(last_day, next_start - timedelta(days=1))
+    previous.valid_to = max(previous.valid_to, last_day)
 
 
 async def _invalidate_reviews(session: AsyncSession, revoked: AccessPass) -> None:
@@ -605,8 +662,16 @@ async def issue(
                     raise AppValidationError(
                         "Choose a first day no later than the day after the current pass ends"
                     )
+                if handover < old.valid_to or (
+                    old.valid_from > today and old.previous_valid_to is not None
+                ):
+                    row.previous_valid_to = old.valid_to
                 old.valid_to = min(old.valid_to, handover)
             else:
+                if old.valid_from <= today:
+                    old.previous_valid_to = None
+                elif payload.valid_from > today and old.previous_valid_to is not None:
+                    row.previous_valid_to = old.valid_to
                 move_pass(old, PassStatus.REPLACED)
     row.number = payload.number
     row.valid_from = payload.valid_from

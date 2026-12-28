@@ -6,7 +6,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from src.notifications import events
+from src.notifications import events, named_people
 from src.notifications import service as notifications
 from src.organisations import grants
 from src.organisations.models import (
@@ -38,6 +38,8 @@ def register() -> None:
 
 
 async def process(session: AsyncSession, *, now: datetime) -> int:
+    # Reminder inserts need the user row. Wait for deletion before locking passes.
+    await named_people.hold_for_a_sweep(session)
     today = utc_to_local(now, GRENADA).date()
     successor = aliased(AccessPass)
     renewed = (
@@ -73,6 +75,7 @@ async def process(session: AsyncSession, *, now: datetime) -> int:
         assert row.valid_to is not None
         remaining = (row.valid_to - today).days
         if remaining < 0:
+            row.previous_valid_to = None
             move_pass(row, PassStatus.EXPIRED)
             count += 1
             continue

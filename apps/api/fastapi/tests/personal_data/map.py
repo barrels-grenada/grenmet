@@ -587,6 +587,7 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
         "number",
         "valid_from",
         "valid_to",
+        "previous_valid_to",
     ),
     "inspections.inspection": (
         "id",

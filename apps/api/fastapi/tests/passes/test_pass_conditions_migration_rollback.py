@@ -94,7 +94,21 @@ def test_downgrade_keeps_passes_without_return_times(pass_conditions_migration):
 
     schema = inspect(connection)
     assert not schema.has_table("conditions", schema="passes")
-    assert "collected_at" not in {
+    columns = {
         column["name"] for column in schema.get_columns("access_pass", schema="passes")
     }
+    assert columns.isdisjoint({"collected_at", "previous_valid_to"})
     assert connection.scalar(text("SELECT count(*) FROM passes.access_pass")) == 2
+
+
+def test_downgrade_keeps_saved_last_days(pass_conditions_migration):
+    connection, migration = pass_conditions_migration
+    connection.execute(
+        text(
+            "UPDATE passes.access_pass SET previous_valid_to = DATE '2027-01-31' "
+            "WHERE number = 'A'"
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="saved last days 1"):
+        migration.downgrade()

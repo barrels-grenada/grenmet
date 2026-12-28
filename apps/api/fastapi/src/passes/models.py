@@ -134,6 +134,8 @@ class AccessPass(Base):
     valid_from: Mapped[date | None]
     #: The last day, set by the approver.
     valid_to: Mapped[date | None]
+    #: The previous card's last day before this handover.
+    previous_valid_to: Mapped[date | None]
     second_allowed: Mapped[bool] = mapped_column(default=False)
     issued_by: Mapped[uuid.UUID | None]
     issued_at: Mapped[datetime | None]

@@ -623,6 +623,97 @@ async def test_a_future_replacement_takes_over_at_midnight_in_grenada(
     assert await w.check("P2") == (True, None)
 
 
+@pytest.mark.parametrize("action", ["lost", "return", "revoke"])
+async def test_ending_a_future_replacement_restores_the_previous_last_day(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, action: str
+) -> None:
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1", last=27)
+    new = await w.issue(
+        "P2", first=3, action="replacement", previous_id=old.split("/")[-1]
+    )
+    assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(2)
+
+    if action == "return":
+        await w.post(w.desk, f"/cards/{new.split('/')[-1]}/return")
+    else:
+        actor = w.manager if action == "revoke" else w.desk
+        await w.post(actor, f"{new}/{action}", REASON)
+
+    assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(27)
+
+
+@pytest.mark.parametrize("end_middle_first", [False, True])
+async def test_future_replacements_can_be_ended_in_either_order(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, end_middle_first: bool
+) -> None:
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1", last=27)
+    middle = await w.issue(
+        "P2", first=3, last=31, action="replacement", previous_id=old.split("/")[-1]
+    )
+    new = await w.issue(
+        "P3", first=6, action="replacement", previous_id=middle.split("/")[-1]
+    )
+    if end_middle_first:
+        await w.post(w.desk, middle + "/lost", REASON)
+        assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(5)
+    await w.post(w.desk, new + "/lost", REASON)
+    if not end_middle_first:
+        assert (await w.post(w.desk, "/check", {"number": "P2"}))["valid_to"] == _day(
+            31
+        )
+        await w.post(w.desk, middle + "/lost", REASON)
+    assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(27)
+
+
+async def test_cancelling_a_replacement_of_a_future_card_with_the_same_start(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1")
+    middle = await w.issue(
+        "P2", first=3, action="replacement", previous_id=old.split("/")[-1]
+    )
+    new = await w.issue(
+        "P3", first=3, action="replacement", previous_id=middle.split("/")[-1]
+    )
+    await w.post(w.desk, new + "/lost", REASON)
+    assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(40)
+    assert await w.check("P2") == (False, "replaced")
+
+
+@pytest.mark.parametrize("blocker", ["revoked", "expired", "started"])
+async def test_ending_a_replacement_keeps_the_cut_after_expiry_revocation_or_start(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    blocker: str,
+) -> None:
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1")
+    new = await w.issue(
+        "P2", first=3, action="replacement", previous_id=old.split("/")[-1]
+    )
+    cut = _day(2)
+    start = local_today() + timedelta(days=3)
+    midnight = local_to_utc(start, time.min, GRENADA)
+    if blocker == "revoked":
+        await w.post(w.manager, old + "/revoke", REASON)
+    elif blocker == "expired":
+        # The worker has crossed the cutoff even if this request sees an earlier day.
+        await expiry.process(db_async, now=midnight)
+        await db_async.commit()
+    else:
+        monkeypatch.setattr(service, "local_today", lambda: start)
+        monkeypatch.setattr(service, "utc_now", lambda: midnight)
+    await w.post(w.desk, new + "/lost", REASON)
+    answer = await w.post(w.desk, "/check", {"number": "P1"})
+    assert answer["valid_to"] == cut
+    assert not answer["valid"]
+    assert answer["reason"] == ("revoked" if blocker == "revoked" else "ended")
+
+
 async def test_a_replacement_cannot_leave_a_gap_after_a_valid_card(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -821,6 +912,27 @@ async def test_a_pass_of_somebody_who_left_is_invalid_at_once_and_to_collect(
     await w.post(w.desk, "/cards/" + card.split("/")[-1] + "/return")
     assert await w.check("P1") == (False, "returned")
     assert (await w.post(w.desk, "/search", collect))["count"] == 0
+
+
+@pytest.mark.parametrize("revoked", [False, True])
+async def test_a_desk_officer_cannot_record_their_own_card_return(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, revoked: bool
+) -> None:
+    w = await _world(async_client, db_async)
+    await _grant(db_async, w.org, w.applicant, "security-desk")
+    card = await w.issue("P1")
+    if revoked:
+        await w.post(w.manager, card + "/revoke", REASON)
+    hand_in = f"/cards/{card.split('/')[-1]}/return"
+    refusal = await w.post(w.applicant, hand_in, code=403)
+    assert refusal["detail"] == "You cannot take back your own card"
+    if revoked:
+        returned = await w.post(w.desk, hand_in)
+        assert returned["status"] == "revoked"
+        assert not returned["to_collect"]
+    else:
+        lost = await w.post(w.applicant, card + "/lost", REASON)
+        assert lost["status"] == "lost"
 
 
 async def test_an_expired_card_is_collected_and_can_be_renewed_after_its_return(

@@ -78,14 +78,15 @@ possible; an approval with a last day that is not after the present one is 422.
 
 All other states are final. A return for correction, refusal, loss or
 revocation requires a nonblank `reason`. Nobody decides on
-or issues their own pass, whatever roles they hold (403). Approve, return and reject
+or issues their own pass, whatever roles they hold (403). A desk officer can report
+their own card lost but cannot record its return. Approve, return and reject
 carry the `version` that was read; when the application changed since, the answer is
 409. A correction may send the same field to require the version that was returned.
 The approver sets `last_day`, at most `max_months` of the level from today, and
 may set `allow_second`. The applicant must be an active member at approval and at
 issue (409).
-Row locks serialise decisions. Issue
-takes the applicant's account lock first, as account deletion does. An incompatible move or duplicate issue
+Row locks serialise decisions. Issuing or ending a card takes the applicant's account
+lock first, as account deletion does. An incompatible move or duplicate issue
 returns 409. A foreign record ID and an unknown ID both return 404.
 
 Issue supplies `number` and `valid_from`. The approved last day stands, and the level
@@ -93,9 +94,13 @@ must still be in use (409). The API records the issuer and time. Numbers are
 case-insensitive and unique within the organisation. A replacement or a change of
 details that starts today or earlier ends an issued predecessor immediately. For a
 future first day, the predecessor can be used through the previous Grenada day,
-within its original approved dates. Issue refuses a first day that would leave a
-gap after a currently valid card. The predecessor can still be reported lost and
-invalidated immediately. A predecessor already lost or handed in stays invalid.
+within its original approved dates. If the replacement is lost, revoked or handed in
+before it starts, the old card gets its saved last day back if it is still issued,
+up to the day before another issued card takes over. An expired card stays due for
+collection because the desk may have already acted on the expiry. Issue refuses a
+first day that would leave a gap after a currently valid card. The predecessor can
+still be reported lost and invalidated immediately. A predecessor already lost or
+handed in stays invalid.
 A renewal leaves the prior card on its own dates, so its first day comes after
 them. The ended card may be handed in first.
 One person has one valid pass on any day: an overlapping second one is refused at issue

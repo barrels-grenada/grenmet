@@ -43,6 +43,7 @@ const FROM_LAST = /^From your application of/u;
 const NAME = /Your name/u;
 const AGREE = /I agree|agree to them/u;
 const NOT_PUBLISHED = /Nobody can apply yet/u;
+const TAKE_BACK = /Take the card back/u;
 const OWN = /Another person decides/u;
 const REVOKED_BEFORE = /Another pass of this person was revoked/u;
 const VALID = "P1 is valid.";
@@ -228,6 +229,29 @@ describe("the security team", () => {
       })
     ).toBeVisible();
   });
+
+  it.each(["issued", "revoked"])(
+    "asks someone else to record the return of an own %s card",
+    async (status) => {
+      one(
+        pass({
+          mine: true,
+          number: "P1",
+          status,
+          to_collect: status === "revoked",
+        })
+      );
+      await show(PassPage({ params }));
+      expect(
+        screen.getByText("Ask another desk officer to take back your card.")
+      ).toBeVisible();
+      expect(screen.queryByRole("button", { name: TAKE_BACK })).toBeNull();
+      const loss = screen.queryByRole("button", { name: "Report it lost" });
+      // The loss form is folded until somebody opens it.
+      if (status === "issued") expect(loss).toBeInTheDocument();
+      else expect(loss).toBeNull();
+    }
+  );
 
   it("can apply for a pass too, beside the list of the team", async () => {
     const team = { count: 0, data: [], page: 1, size: 100 };

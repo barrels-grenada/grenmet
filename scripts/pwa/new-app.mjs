@@ -266,35 +266,6 @@ function insertAfterLast(source, after, line, where) {
   return lines.join("\n");
 }
 
-const VOLUMES = ".devcontainer/dependency-volumes.txt";
-const DEVCONTAINER = ".devcontainer/devcontainer.json";
-
-/** The whole lines an app adds to the shared files, by file. Removal needs them too. */
-export function appLines({ name, root }) {
-  const mounts = [
-    ["node_modules", "node_modules"],
-    ["next", ".next"],
-  ].flatMap(([suffix, folder]) => [
-    `    "source=grenmet-\${devcontainerId}-apps-pwa-${name}-${suffix},target=/workspace/apps/pwa/${name}/${folder},type=volume,volume-nocopy",`,
-    `    "source=grenmet-\${devcontainerId}-apps-pwa-${name}-${suffix},target=\${localWorkspaceFolder}/apps/pwa/${name}/${folder},type=volume,volume-nocopy",`,
-  ]);
-  const dockerfiles = globSync("apps/web/*/Dockerfile", { cwd: root }).sort();
-  return new Map([
-    [
-      "package.json",
-      [
-        `    "dev:pwa:${name}": "turbo run dev --filter=@barrelsgd/pwa-${name}",`,
-      ],
-    ],
-    ...dockerfiles.map((path) => [
-      path,
-      [`COPY apps/pwa/${name}/package.json apps/pwa/${name}/`],
-    ]),
-    [VOLUMES, [`apps/pwa/${name}/node_modules`, `apps/pwa/${name}/.next`]],
-    [DEVCONTAINER, mounts],
-  ]);
-}
-
 /** The repository files that list every app, with the new app added. */
 export function registrations(plan) {
   const { name, root } = plan;
@@ -302,39 +273,64 @@ export function registrations(plan) {
   const edits = new Map();
   const edit = (path, change) =>
     edits.set(path, change(edits.get(path) ?? read(path)));
-  const lines = appLines(plan);
 
-  for (const [path, [line]] of lines) {
-    if (path !== "package.json" && !path.endsWith("/Dockerfile")) continue;
-    const after = path === "package.json" ? DEV_PWA_SCRIPT : DOCKER_PWA_COPY;
-    edit(path, (source) => insertAfterLast(source, after, line, path));
+  edit("package.json", (source) =>
+    insertAfterLast(
+      source,
+      DEV_PWA_SCRIPT,
+      `    "dev:pwa:${name}": "turbo run dev --filter=@barrelsgd/pwa-${name}",`,
+      "package.json"
+    )
+  );
+
+  for (const dockerfile of globSync("apps/web/*/Dockerfile", {
+    cwd: root,
+  }).sort()) {
+    edit(dockerfile, (source) =>
+      insertAfterLast(
+        source,
+        DOCKER_PWA_COPY,
+        `COPY apps/pwa/${name}/package.json apps/pwa/${name}/`,
+        dockerfile
+      )
+    );
   }
 
-  edit(VOLUMES, (source) => {
-    const [modules, cache] = lines.get(VOLUMES);
-    return insertAfterLast(
-      insertAfterLast(source, PWA_NODE_MODULES, modules, VOLUMES),
+  edit(".devcontainer/dependency-volumes.txt", (source) =>
+    insertAfterLast(
+      insertAfterLast(
+        source,
+        PWA_NODE_MODULES,
+        `apps/pwa/${name}/node_modules`,
+        "dependency-volumes.txt"
+      ),
       PWA_NEXT_CACHE,
-      cache,
-      VOLUMES
-    );
-  });
+      `apps/pwa/${name}/.next`,
+      "dependency-volumes.txt"
+    )
+  );
 
-  edit(DEVCONTAINER, (source) => {
-    const mounts = [...lines.get(DEVCONTAINER)];
+  const mount = (suffix, folder) => [
+    `    "source=grenmet-\${devcontainerId}-apps-pwa-${name}-${suffix},target=/workspace/apps/pwa/${name}/${folder},type=volume,volume-nocopy",`,
+    `    "source=grenmet-\${devcontainerId}-apps-pwa-${name}-${suffix},target=\${localWorkspaceFolder}/apps/pwa/${name}/${folder},type=volume,volume-nocopy",`,
+  ];
+  edit(".devcontainer/devcontainer.json", (source) => {
     let next = source;
-    for (const suffix of ["node_modules", "next"]) {
+    for (const [suffix, folder] of [
+      ["node_modules", "node_modules"],
+      ["next", ".next"],
+    ]) {
       const after = new RegExp(
         `apps-pwa-[a-z0-9-]+-${suffix},target=\\$\\{localWorkspaceFolder\\}`,
         "u"
       );
-      const [inside, outside] = mounts.splice(0, 2);
-      next = insertAfterLast(next, after, inside, DEVCONTAINER);
+      const [inside, outside] = mount(suffix, folder);
+      next = insertAfterLast(next, after, inside, "devcontainer.json");
       next = insertAfterLast(
         next,
         new RegExp(`apps-pwa-${name}-${suffix},target=/workspace`, "u"),
         outside,
-        DEVCONTAINER
+        "devcontainer.json"
       );
     }
     return next;
@@ -345,26 +341,22 @@ export function registrations(plan) {
   // The root instruction map must name every nested AGENTS.md. Only the name
   // is added: the root file sits at the Codex instruction byte budget.
   edit("AGENTS.md", (source) => {
-    const rows = source.split("\n");
-    const index = rows.findIndex((line) => PWA_MAP_ROW.test(line));
+    const lines = source.split("\n");
+    const index = lines.findIndex((line) => PWA_MAP_ROW.test(line));
     if (index < 0) {
       throw new Error(
         "AGENTS.md: no apps/pwa/<app> row in the instruction map"
       );
     }
-    rows[index] = rows[index].replace(ROW_END, `, ${name} |`);
-    return rows.join("\n");
+    lines[index] = lines[index].replace(ROW_END, `, ${name} |`);
+    return lines.join("\n");
   });
   return edits;
 }
 
-/** The app's row in docs/ports.md. */
-export const portRow = (plan) =>
-  `| ${plan.port} | \`@barrelsgd/pwa-${plan.name}\` (${plan.title} PWA, \`apps/pwa/${plan.name}\`) | Built, dev only; not deployed |`;
-
 /** docs/ports.md with the app on its port: a Reserved row is taken over. */
 export function portsWithApp(markdown, plan) {
-  const row = portRow(plan);
+  const row = `| ${plan.port} | \`@barrelsgd/pwa-${plan.name}\` (${plan.title} PWA, \`apps/pwa/${plan.name}\`) | Built, dev only; not deployed |`;
   const start = markdown.indexOf("### Reserved and planned");
   if (start < 0)
     throw new Error("docs/ports.md: no Reserved and planned table");

@@ -1,9 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Every shared file that has to name a product, as one list used both ways:
-// new-product.mjs adds each block, remove-product.mjs takes out exactly the same
-// text. A block that somebody has edited since is left alone and reported.
+// Every shared file that has to name a product, as one list: new-product.mjs adds each
+// block.
 
 const API = "apps/api/fastapi";
 
@@ -50,15 +49,6 @@ const inLine = (anchor, end) => (source) => {
   const stop = source.indexOf("\n", start);
   const index = source.lastIndexOf(end, stop);
   return index > start ? index : -1;
-};
-
-/** Where `, word` stands in the line that starts with `anchor`, whatever follows. */
-const wordIn = (anchor, word) => (source) => {
-  const start = lineAt(source, anchor);
-  if (start < 0) return -1;
-  const line = source.slice(start, source.indexOf("\n", start));
-  const found = new RegExp(`, ${word}(?=,|\\.| \\|)`, "u").exec(line);
-  return found ? start + found.index : -1;
 };
 
 /** The host label of the app's address (`https://park.barrels.gd` is `park`). */
@@ -184,7 +174,6 @@ export function blocks(plan) {
       path: "docs/ports.md",
       text: `, ${host}`,
       at: inLine("- **Product and client hosts:**", "."),
-      ours: wordIn("- **Product and client hosts:**", host),
       unless: new RegExp(`^- \\*\\*.*:\\*\\*.* ${host}[,.]`, "mu"),
     },
     {
@@ -209,7 +198,6 @@ export function blocks(plan) {
       path: "AGENTS.md",
       text: `, ${name}`,
       at: inLine("| `apps/api/fastapi/src/<domain>/AGENTS.md` |", " |"),
-      ours: wordIn("| `apps/api/fastapi/src/<domain>/AGENTS.md` |", name),
     },
     {
       id: "readme",
@@ -261,50 +249,6 @@ export function added(plan, edited = new Map()) {
     );
   }
   return { files, skipped };
-}
-
-/** The shared files without the product, and the blocks no longer as added. */
-export function removed(plan, skipped, edited = new Map()) {
-  const files = new Map(edited);
-  const changed = [];
-  // Last first, so a block is looked for in the file as it was after adding it.
-  for (const block of blocks(plan).reverse()) {
-    if (skipped.includes(block.id)) continue;
-    const source =
-      files.get(block.path) ??
-      readFileSync(join(plan.root, block.path), "utf8");
-    const index = find(source, block);
-    if (index < 0) {
-      changed.push(`${block.path} (${block.id})`);
-      continue;
-    }
-    files.set(
-      block.path,
-      source.slice(0, index) + source.slice(index + block.text.length)
-    );
-  }
-  return { files, changed };
-}
-
-/**
- * Where the block stands. The same short text can occur twice in a file (a name in
- * two lists), so it must be the one whose removal lets `at` find that place again.
- */
-function find(source, block) {
-  let index = source.indexOf(block.text);
-  let only = -1;
-  let count = 0;
-  while (index >= 0) {
-    const without =
-      source.slice(0, index) + source.slice(index + block.text.length);
-    if (block.at(without) === index) return index;
-    only = index;
-    count += 1;
-    index = source.indexOf(block.text, index + 1);
-  }
-  // Later products may have moved the place; a single occurrence is still ours.
-  if (count === 1 && block.text.includes("\n")) return only;
-  return block.ours ? block.ours(source) : -1;
 }
 
 export function write(root, files) {

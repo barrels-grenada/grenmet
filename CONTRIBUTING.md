@@ -270,9 +270,8 @@ It needs uv, PostgreSQL and Redis as the API tests do, takes about a minute, and
 with the list of what a person still has to do. Name it with one word that no module or
 permission key uses: the command refuses the others.
 
-`node scripts/product/remove-product.mjs <name>` takes the product out again. It works
-until the product is in `dev`; after that a database may hold records, and removal is
-the `REMOVED_PRODUCTS` work in `apps/api/fastapi/src/module_layers.py`.
+Start on a branch with nothing uncommitted. The command ends with the git lines that
+undo it before the first commit.
 
 A new list that has to name every product belongs in
 `scripts/product/registrations.mjs`, in the same pull request.

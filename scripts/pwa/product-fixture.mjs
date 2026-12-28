@@ -62,9 +62,6 @@ export function fixture(t) {
   git(root, "init", "-q");
   git(root, "add", "-A");
   git(root, "commit", "-qm", "base");
-  // Its own origin, so that the removal can fetch dev.
-  git(root, "remote", "add", "origin", root);
-  git(root, "update-ref", "refs/heads/dev", "HEAD");
   return root;
 }
 

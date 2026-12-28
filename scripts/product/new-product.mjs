@@ -10,8 +10,8 @@
 //
 // --no-generate  write the files only; skip the install and the generators
 //
-// It needs what the API tests need: uv, pnpm, PostgreSQL and Redis. Undo it with
-// `node scripts/product/remove-product.mjs <name>`.
+// It needs what the API tests need: uv, pnpm, PostgreSQL and Redis. Start on a branch
+// with nothing uncommitted: then git can put all of it away again (see `undoSteps`).
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -237,6 +237,17 @@ export function createProduct(plan) {
   return { created: files.map(([path]) => path), changed: [...edits.keys()] };
 }
 
+/**
+ * How to undo it with git. The stash keeps everything that is not committed, also work
+ * that was there before; the second line clears what git ignores in the new folders.
+ */
+export function undoSteps(plan) {
+  const folders = [...backendFolders(plan), `apps/pwa/${plan.name}`].join(" ");
+  return `  git stash push --include-untracked
+  git clean -fdX ${folders}
+  node scripts/product/generate.mjs`;
+}
+
 /** What a person still has to do, in the order it is needed. */
 export function handSteps(plan) {
   const { name, site } = plan;
@@ -278,14 +289,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       } catch (error) {
         console.error(error.message);
         console.error(
-          `\nThe files are written, but not all generated ones. Take it out with "node scripts/product/remove-product.mjs ${plan.name} --discard", repair the cause and start again.`
+          `\nThe files are written, but not all generated ones. Repair the cause, put them away and start again:\n${undoSteps(plan)}`
         );
         process.exit(1);
       }
     }
     console.log(`\n${handSteps(plan)}`);
     console.log(
-      `\nTry it: pnpm dev:pwa:${plan.name}. Undo it: node scripts/product/remove-product.mjs ${plan.name} (with --discard while its files are not committed; that deletes them for good).`
+      `\nTry it: pnpm dev:pwa:${plan.name}.\n\nTo undo it before the first commit:\n${undoSteps(plan)}`
     );
   } catch (error) {
     if (error instanceof UsageError) {

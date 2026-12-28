@@ -11,7 +11,7 @@
 // --no-generate  write the files only; skip the install and the generators
 //
 // It needs what the API tests need: uv, pnpm, PostgreSQL and Redis. Start on a branch
-// with nothing uncommitted: then git can put all of it away again (see `undoSteps`).
+// with nothing uncommitted, or it stops: then git can put all of it away again (see `undoSteps`).
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -174,6 +174,7 @@ export function readOptions(argv, today = new Date()) {
     throw new UsageError("--title and --short must be one line.");
   }
   assertFree(plan);
+  assertNothingUncommitted(plan.root);
   const last = head(plan.root);
   const date = [
     today.toISOString().slice(0, DATE_LENGTH),
@@ -186,6 +187,23 @@ export function readOptions(argv, today = new Date()) {
     revision: `${plan.name}schema${date.replaceAll("-", "")}`,
     generate: !(plan.custom || argv.includes("--no-generate")),
   };
+}
+
+/** Undoing puts everything uncommitted away, so earlier work must not be among it. */
+function assertNothingUncommitted(root) {
+  const { status, stdout } = spawnSync(
+    "git",
+    ["status", "--porcelain", "--untracked-files=all"],
+    { cwd: root, encoding: "utf8" }
+  );
+  if (status !== 0) {
+    throw new UsageError(`git gives no answer in ${root}.`);
+  }
+  if (stdout) {
+    throw new UsageError(
+      `Commit or stash these first, so that the product can be undone without them:\n${stdout.trimEnd()}`
+    );
+  }
 }
 
 /** The row of docs/ports.md that the new app takes over, if one is reserved. */
@@ -239,8 +257,8 @@ export function createProduct(plan) {
 
 /**
  * How to undo it with git. What git ignores in the new folders goes first, while the
- * app's own .gitignore still says what that is. The stash keeps everything that is not
- * committed, also work that was there before.
+ * app's own .gitignore still says what that is. The stash holds only the product and
+ * what was changed since, because the command starts with nothing uncommitted.
  */
 export function undoSteps(plan) {
   const folders = [...backendFolders(plan), `apps/pwa/${plan.name}`].join(" ");

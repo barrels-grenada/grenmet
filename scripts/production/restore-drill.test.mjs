@@ -3074,7 +3074,7 @@ test("a rehearsal stops before restoring when live has an object of another owne
     ["7; 2615 2200 SCHEMA - public other", "schema public"],
     ["7; 3381 9 STATISTICS public st other", "statistics public.st"],
     ["7; 2617 9 OPERATOR public === other", "operator (not a plain name)"],
-    ["7; 1259 9 TABLE public hunter2 table other", "table (not a plain name)"],
+    ["7; 1259 9 TABLE public hunter2-table other", "table (not a plain name)"],
   ]) {
     const run = rehearse({ FAKE_OWNERS: line });
     assert.equal(run.code, 1);
@@ -3093,12 +3093,54 @@ test("a rehearsal stops before restoring when live has an object of another owne
       "7; 826 9 DEFAULT ACL public DEFAULT PRIVILEGES FOR TABLES postgres",
       "7; 0 9 TABLE DATA public staff other",
       "7; 0 0 SEQUENCE SET public staff_seq other",
+      "7; 3256 9 POLICY public staff staff may read other",
+      "7; 2606 9 FK CONSTRAINT public staff staff_fkey other",
     ].join("\n"),
   });
   assert.equal(other.code, 0, other.stdout);
   const unknown = rehearse({ FAKE_DATABASE_LINE: "" });
   assert.equal(unknown.code, 1);
   assert.ok(unknown.stdout.includes("does not name one database owner"));
+});
+
+test("a rehearsal refuses a list from which an owner cannot be read", () => {
+  const refused = (run, reason) => {
+    assert.equal(run.code, 1);
+    assert.ok(run.stdout.includes(reason), run.stdout);
+    assert.ok(!run.stdout.includes("hunter2"));
+    assert.ok(!run.argv.some((a) => a.includes("createdb")));
+    assert.ok(removedDatabase(run) && removedNetwork(run));
+  };
+  for (const line of [
+    // The list has no quotes: these owners are "other " and "other live_login".
+    "7; 1259 9 TABLE public hunter2 other ",
+    "7; 1259 9 TABLE public hunter2 other live_login",
+    "7; 1255 9 FUNCTION public hunter2(integer, text) other live_login",
+    "7; 1255 9 FUNCTION public hunter2(integer) other) live_login",
+    "7; 2615 9 SCHEMA - hunter2 other live_login",
+    // An owner that is not a plain name, or none.
+    "7; 1259 9 TABLE public hunter2 oth-er",
+    "7; 1259 9 TABLE public hunter2 ",
+    // Kinds that the check does not know, and what only looks like one without an owner.
+    "7; 9999 9 SOMETHING NEW public hunter2 live_login",
+    "7; 0 9 SOMETHING NEW public hunter2 live_login",
+    "7; 1259 9 TABLE DATA public hunter2 other",
+    "7; 0 9 TABLE public hunter2 other",
+    "7; 3079 9 EXTENSION - hunter2 other ",
+    "7; 1259 9 TABLE public hunter2\u2028x other",
+    "hunter2",
+  ]) {
+    refused(
+      rehearse({ FAKE_OWNERS: line }),
+      "the owner cannot be read from 1 lines of the dump's list"
+    );
+  }
+  for (const owner of ["other ", "other live_login", "oth-er", ""]) {
+    refused(
+      rehearse({ FAKE_DATABASE_LINE: `9; 1262 5 DATABASE - some_db ${owner}` }),
+      "does not name one database owner"
+    );
+  }
 });
 
 test("the rehearsal has the settings of the prestart service, and no others", () => {

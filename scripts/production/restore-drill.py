@@ -48,26 +48,34 @@ WORK_DIRECTORY_PREFIX = "restore-drill-"
 WORK_DIRECTORY_NAME = re.compile(WORK_DIRECTORY_PREFIX + r"[a-z0-9_]{8}")
 TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
 # Lines of ``pg_restore --list --create``, such as "9; 1262 5 DATABASE - app app_user" and
-# "8; 1259 7 TABLE public staff app_user": the owner is last.
-LISTED_DATABASE = re.compile(r"\d+; 1262 \d+ DATABASE - \S+ (\S+)")
-LISTED_OBJECT = re.compile(r"\d+; [1-9]\d* \d+ ([A-Z][A-Z ]*) (\S+) (.+) (\S+)")
+# "8; 1259 7 TABLE public staff app_user": the number of the catalogue (0 for none), the
+# kind, the schema, the name and the owner. The list quotes nothing, so a space in a name
+# or an owner could hide who the owner is. A line that fits none of these is refused.
+LISTED_DATABASE = re.compile(r"\d+; 1262 \d+ DATABASE - \S+ ([0-9A-Za-z_]+)")
+LISTED_OBJECT = re.compile(
+    r"\d+; [1-9]\d* \d+ "
+    r"(?:(AGGREGATE|FUNCTION|PROCEDURE) (\S+) ([^\s()]+\([^()]*\))"
+    r"|(COLLATION|DOMAIN|FOREIGN TABLE|MATERIALIZED VIEW|OPERATOR(?: CLASS| FAMILY)?"
+    r"|PUBLICATION|SCHEMA|SEQUENCE|STATISTICS|TABLE|TYPE|VIEW) (\S+) (\S+))"
+    r" ([0-9A-Za-z_]+)"
+)
 # These have no owner of their own: the list gives the owner of their table or
 # publication, or the login whose later objects a default privilege is about.
-LISTED_PARTS = {
-    "CHECK CONSTRAINT",
-    "CONSTRAINT",
-    "DEFAULT",
-    "DEFAULT ACL",
-    "FK CONSTRAINT",
-    "INDEX",
-    "INDEX ATTACH",
-    "POLICY",
-    "PUBLICATION TABLE",
-    "PUBLICATION TABLES IN SCHEMA",
-    "RULE",
-    "TABLE ATTACH",
-    "TRIGGER",
-}
+LISTED_PART = re.compile(
+    r"\d+; [1-9]\d* \d+ (?:(?:CHECK |FK )?CONSTRAINT|DEFAULT|DEFAULT ACL|INDEX|POLICY"
+    r"|PUBLICATION TABLE|PUBLICATION TABLES IN SCHEMA|RULE|TRIGGER) .+"
+)
+# The list leaves the owner of these empty.
+LISTED_WITHOUT_OWNER = re.compile(
+    r"\d+; [1-9]\d* \d+ (?:EXTENSION - \S+|CAST - CAST \([^()]+\)) "
+)
+# These are in no catalogue: they say something about an object that has its own line.
+LISTED_NOTE = re.compile(
+    r"\d+; 0 \d+ (?:ACL|COMMENT|DATABASE PROPERTIES|INDEX ATTACH|MATERIALIZED VIEW DATA"
+    r"|ROW SECURITY|SEQUENCE OWNED BY|SEQUENCE SET|TABLE ATTACH|TABLE DATA) .+"
+)
+LISTED_LINES = (LISTED_DATABASE, LISTED_OBJECT, LISTED_PART, LISTED_WITHOUT_OWNER)
+LISTED_LINES += (LISTED_NOTE, re.compile(r"(?:;.*)?"))
 # The owner of the schema "public" since PostgreSQL 15. Whoever owns the database is a
 # member of it, and so may change what it owns.
 DATABASE_OWNER_ROLE = "pg_database_owner"
@@ -1398,16 +1406,25 @@ class ThrowawayPostgres:
             raise RuntimeError(
                 f"pg_restore --list failed for {database} (exit {listed.returncode})"
             )
-        lines = listed.stdout.decode(errors="replace").splitlines()
+        # Not splitlines(): a name may hold what Python also takes for the end of a line.
+        lines = listed.stdout.decode(errors="replace").split("\n")
         owners = [m[1] for line in lines if (m := LISTED_DATABASE.fullmatch(line))]
         if len(owners) != 1:
             raise ValueError(f"{database}: the dump does not name one database owner")
+        unread = sum(
+            not any(known.fullmatch(line) for known in LISTED_LINES) for line in lines
+        )
+        if unread:
+            # The lines come from the backup, so the log gives only their number.
+            raise ValueError(
+                f"{database}: the owner cannot be read from {unread} lines of the "
+                "dump's list"
+            )
         others = [
-            (m[1], m[2], m[3])
+            (m[1] or m[4], m[2] or m[5], m[3] or m[6])
             for line in lines
             if (m := LISTED_OBJECT.fullmatch(line))
-            and m[1] not in LISTED_PARTS
-            and m[4] not in (owners[0], DATABASE_OWNER_ROLE)
+            and m[7] not in (owners[0], DATABASE_OWNER_ROLE)
         ]
         if others:
             names = [listed_name(*other) for other in others]

@@ -41,6 +41,11 @@ release is the "before" column.
 "At once" depends on the API dropping its copies when a warning is published or cancelled.
 If Redis fails in that moment, the copies live on for the 5 seconds that they have.
 
+**During the deploy that brings this:** a copy of a feed from before it can live up to
+60 seconds at Cloudflare. While old and new API servers run side by side, a cancellation can
+be seen up to 5 seconds late. To end the first at once, clear the feed addresses by hand after
+the deploy: Cloudflare, zone `barrels.gd`, Caching, Configuration, Custom Purge, URL.
+
 ### Outage
 
 | Where | The API does not answer | The whole server, or the reader's connection, does not answer | Before |
@@ -199,8 +204,7 @@ again
 These times count from the start of the question, so slow answers don't add up. One slow
 check can still make a reading of the page up to 8 seconds late: the page waits for the
 answer, because a reading without one could bring the browser's error page. A clock that is
-set back, on the phone or the server, does not stretch them either. One that jumps forward
-during an outage can say too early that an end has passed, under the notice. After a return to a
+set back, on the phone or the server, does not stretch them either. After a return to a
 release without `/api/alerts/version` (404), the page reads itself again within half a
 minute, once its own address answers.
 
@@ -225,8 +229,10 @@ the browser's error page. The page then keeps its last warnings, on four conditi
    say "Ended" after the last one. What they say later is prepared with the page, up to a
    limit (`MOST_PREPARED`). A larger warning shows all its parts as always; without an answer,
    from its next start or end, a line above it says that the page can't tell what is in
-   effect. The page counts by the site's clock, because a
-   phone's own can be wrong. After the start of a planned warning nothing says "later" or
+   effect. The page counts from the site's time, because a phone's own can be wrong. It says
+   that an end has passed only by the browser's steady clock. When only the phone's clock is
+   past it (it was set forward, or the phone slept), the page says that it can't tell what is
+   in effect, and keeps the warning with its level; the status then gives no number. After the start of a planned warning nothing says "later" or
    "not yet": the status is "Alerts unavailable", unless a warning at least as severe is in
    effect. Not covered: Green alerts and bulletins, which show their times, and the cards of
    the week on the homepage, which can still say "In effect until" a time that has passed.

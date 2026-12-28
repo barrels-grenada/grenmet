@@ -1,6 +1,10 @@
 "use client";
 
-import { usePassed, useWithoutEnded } from "@/components/in-force";
+import {
+  useMaybePassed,
+  usePassed,
+  useWithoutEnded,
+} from "@/components/in-force";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import {
   alertsLevel,
@@ -32,6 +36,7 @@ export function ExerciseBanner({
   const known = onlyGroups(useWithoutEnded(result), only);
   const statuses = exerciseStatuses(shown);
   const started = usePassed(startsOf(shown)) > 0;
+  const mayHaveStarted = useMaybePassed(startsOf(shown)) > 0;
 
   if (statuses.length === 0) {
     return null;
@@ -40,7 +45,9 @@ export function ExerciseBanner({
   const marked = <span className="font-bold">{statuses.join(" / ")}</span>;
   const listed = alertsLevel(shown) !== "none";
   if (listed || laterWarnings(shown).length > 0) {
-    let state = started ? "was due to start" : "starts later";
+    let state = "starts later";
+    if (mayHaveStarted) state = "may be in effect";
+    if (started) state = "was due to start";
     // Without an answer, past the end shown: other areas may still be under it.
     if (listed) state = "may still be in effect";
     if (alertsLevel(known) !== "none") state = "is in effect";

@@ -75,21 +75,25 @@ async function presentVersion(): Promise<string | null> {
 }
 
 /**
- * The site's clock, from the time that a page was written. It never goes back when the
- * device's clock is set, and counts on while a phone sleeps, when `performance` can stand
- * still.
+ * The site's clock, from the time that a page was written. `possibly` never goes back when
+ * the device's clock is set, and counts on while a phone sleeps, when `performance` can
+ * stand still; it runs ahead when that clock is set forward. `surely` is `performance` alone.
  */
-function clockFrom(readAt: number): () => number {
+function clockFrom(readAt: number) {
+  const start = performance.now();
   let time = readAt;
   let wall = Date.now();
-  let steady = performance.now();
-  return () => {
-    const nowWall = Date.now();
-    const nowSteady = performance.now();
-    time += Math.max(nowWall - wall, nowSteady - steady);
-    wall = nowWall;
-    steady = nowSteady;
-    return time;
+  let steady = start;
+  return {
+    possibly: () => {
+      const nowWall = Date.now();
+      const nowSteady = performance.now();
+      time += Math.max(nowWall - wall, nowSteady - steady);
+      wall = nowWall;
+      steady = nowSteady;
+      return time;
+    },
+    surely: () => readAt + performance.now() - start,
   };
 }
 
@@ -147,8 +151,8 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     failed: false,
     read: readAt,
   });
-  const clock = useRef(() => readAt);
-  const siteTime = () => clock.current();
+  const clock = useRef({ possibly: () => readAt, surely: () => readAt });
+  const siteTime = () => clock.current.possibly();
 
   useEffect(() => {
     clock.current = clockFrom(readAt);
@@ -163,7 +167,9 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   }, [readAt]);
 
   const silent = silence?.page === readAt;
-  const tick = useEffectEvent(() => setStoppedClock(siteTime()));
+  const tick = useEffectEvent(() =>
+    setStoppedClock(clock.current.surely(), siteTime())
+  );
   useEffect(() => {
     if (!silent) return;
     tick();

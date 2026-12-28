@@ -21,11 +21,21 @@ import {
  * While the site answers they change nothing.
  */
 
-/** The latest of these times that the page has passed without an answer; 0 for none. */
+/**
+ * The latest of these times that the page has passed without an answer; 0 for none. Take
+ * `usePassed` before words that say something is over, and `useMaybePassed`, which also
+ * believes the phone's own clock, before words that say less than that.
+ */
 export const usePassed = (times: readonly number[]) =>
   useSyncExternalStore(
     onStoppedClock,
-    () => latestPassed(times),
+    () => latestPassed(times, "surely"),
+    () => 0
+  );
+export const useMaybePassed = (times: readonly number[]) =>
+  useSyncExternalStore(
+    onStoppedClock,
+    () => latestPassed(times, "possibly"),
     () => 0
   );
 
@@ -35,14 +45,18 @@ export const useStopped = () =>
 
 /** The warnings as a status in words may name them; see `knownInForce`. */
 export function useInForce(alerts: AlertsResult): AlertsResult {
-  const passed = usePassed([...endsOf(alerts), ...startsOf(alerts)]);
-  return useStopped() ? knownInForce(alerts, passed) : alerts;
+  const times = [...endsOf(alerts), ...startsOf(alerts)];
+  const surely = usePassed(times);
+  const possibly = useMaybePassed(times);
+  return useStopped() ? knownInForce(alerts, surely, possibly) : alerts;
 }
 
-/** The warnings without those whose shown end has passed. An empty answer is no all-clear. */
+/** The warnings without those whose shown end may have passed. An empty answer is no all-clear. */
 export function useWithoutEnded(alerts: AlertsResult): AlertsResult {
-  return withoutEnded(alerts, usePassed(endsOf(alerts)));
+  return withoutEnded(alerts, useMaybePassed(endsOf(alerts)));
 }
+
+const CANT_TELL = "This page can't tell what is in effect now.";
 
 /**
  * Put this around any words that say there is nothing in effect, or all is clear. A page
@@ -50,7 +64,7 @@ export function useWithoutEnded(alerts: AlertsResult): AlertsResult {
  */
 export function WhileKnown({
   children,
-  over = "This page can't tell what is in effect now.",
+  over = CANT_TELL,
 }: {
   children: ReactNode;
   over?: ReactNode;
@@ -58,7 +72,7 @@ export function WhileKnown({
   return useStopped() ? over : children;
 }
 
-/** `children` until the start or the end of a warning, then `over`. */
+/** `children` until the start or the end of a warning has surely passed, then `over`. */
 export function Until({
   children,
   over,
@@ -71,7 +85,16 @@ export function Until({
   return usePassed(time ? [Date.parse(time)] : []) > 0 ? over : children;
 }
 
-/** Beside the end of a warning in a list, once that has passed. */
+/** The same as soon as it may have passed: for `over` that holds before that time, too. */
+export function UntilMaybe({
+  children,
+  over,
+  time,
+}: Parameters<typeof Until>[0]) {
+  return useMaybePassed(time ? [Date.parse(time)] : []) > 0 ? over : children;
+}
+
+/** Beside the end of a warning in a list, once that has passed or may have. */
 export function EndPassed({ time }: { time: string | null | undefined }) {
   return (
     <Until
@@ -82,12 +105,17 @@ export function EndPassed({ time }: { time: string | null | undefined }) {
       }
       time={time}
     >
-      {null}
+      <UntilMaybe
+        over={<span className="font-semibold">{CANT_TELL}</span>}
+        time={time}
+      >
+        {null}
+      </UntilMaybe>
     </Until>
   );
 }
 
-/** The names of these warnings after `words`; past its own time a name moves to the end. */
+/** The names of these warnings after `words`; once its own time may have passed, a name moves to the end. */
 export function NamesUntil({
   list,
   words,
@@ -97,7 +125,7 @@ export function NamesUntil({
 }) {
   const timeOf = ({ until }: { until: string | null | undefined }) =>
     until ? Date.parse(until) : Number.NaN;
-  const passed = usePassed(list.map(timeOf));
+  const passed = useMaybePassed(list.map(timeOf));
   const isOver = (warning: (typeof list)[number]) => timeOf(warning) <= passed;
   const say = (start: string, named: typeof list) =>
     named.length > 0
@@ -114,7 +142,8 @@ export function NamesUntil({
 /**
  * `children` now, and what the server prepared for each moment at which a part starts or
  * ends. From `unknownFrom` on nothing is prepared: the whole warning stays, below a line that
- * says so (`detailsAtEachChange`).
+ * says so (`detailsAtEachChange`). The same while the next moment has passed only by the
+ * phone's own clock: nothing is called over, and nothing is taken away.
  */
 export function AsPartsChange({
   children,
@@ -125,21 +154,27 @@ export function AsPartsChange({
   later: readonly { from: number; shown: ReactNode }[];
   unknownFrom?: number;
 }) {
-  const passed = usePassed(later.map(({ from }) => from));
-  const unknown = usePassed(unknownFrom === undefined ? [] : [unknownFrom]) > 0;
-  if (unknown) {
+  const times = later.map(({ from }) => from);
+  const passed = usePassed(times);
+  const maybe = useMaybePassed(
+    unknownFrom === undefined ? times : [unknownFrom]
+  );
+  const shown = later.find(({ from }) => from === passed)?.shown ?? children;
+  if (maybe > passed) {
     return (
       <>
         <p
           className="ui-note border-gm-risk-amber text-body text-gm-text-primary leading-body mb-6 p-4 font-semibold"
           role="status"
         >
-          This page can't tell what is in effect now. The warning below is shown
-          as it was at the last update.
+          {CANT_TELL}
+          {passed > 0
+            ? ""
+            : " The warning below is shown as it was at the last update."}
         </p>
-        {children}
+        {shown}
       </>
     );
   }
-  return later.find(({ from }) => from === passed)?.shown ?? children;
+  return shown;
 }

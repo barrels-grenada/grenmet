@@ -208,6 +208,40 @@ describe("an open page without an answer", () => {
     expect(text()).toContain("May still be in effect: Wind a, Wind b.");
   });
 
+  it.each([
+    ["the clock is set two hours forward", 31],
+    ["the phone slept past the end", 0],
+  ])("takes no warning away when %s", async (_name, before) => {
+    const all = read(warning("a", 600), warning("b", 9000, "Severe"));
+    openPage(all, <AlertGroups only={["Marine / Small Craft"]} result={all} />);
+    await pass(before);
+    // The steady clock stands still while a phone sleeps.
+    vi.setSystemTime(Date.now() + 7_200_000);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(text()).toContain("This page has stopped updating.");
+    // Still red everywhere, without a number that the page can't know.
+    expect(screen.getAllByText("Take action now").length).toBeGreaterThan(3);
+    expect(text()).not.toMatch(STATUS_WITH_NUMBER);
+    expect(screen.queryByText("Alerts unavailable")).toBeNull();
+    const top = screen.getByRole("region", { name: "Wind a" });
+    expect(top).toHaveTextContent(CANT_TELL);
+    const card = within(top).getByRole("link");
+    expect(card).toBeInTheDocument();
+    const listed = screen.getByRole("link", { name: CARD });
+    expect(listed).toHaveTextContent("Red · Take action now");
+    expect(listed).toHaveTextContent(CANT_TELL);
+    expect(text()).toContain("May still be in effect: Wind a.");
+    expect(text()).not.toMatch(ENDED);
+    expect(text()).not.toContain(END_PASSED);
+    // Over by both clocks.
+    await pass(600);
+    expect(listed).toHaveTextContent(END_PASSED);
+    expect(screen.getAllByText("Alerts unavailable").length).toBeGreaterThan(0);
+  });
+
   const planned = (starts: number, ...now: ReturnType<typeof warning>[]) =>
     ({
       ...read(...now),
@@ -454,6 +488,44 @@ describe("one warning on an open page without an answer", () => {
     expect(title()).toHaveTextContent("Strong wind in Grenada");
     await pass(1);
     expect(title()).toHaveTextContent("Strong wind in Carriacou");
+  });
+
+  it("shows it on its own page and in a post past an end by the phone's clock", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: oneWarning,
+      status: "ok",
+    });
+    const pages = [
+      await WarningPage({
+        params: Promise.resolve({ identifier: "a" }),
+        searchParams: Promise.resolve({}),
+      }),
+      await LinkedAlert({ identifier: "a" }),
+    ];
+    render(
+      <>
+        <KeepCurrent alerts={read(warning("a", 60))} readAt={START} />
+        {pages}
+      </>
+    );
+    await pass(31);
+    // Two hours forward: past the end of every part.
+    vi.setSystemTime(Date.now() + 7_200_000);
+    await pass(1);
+    expect(text().split(CANT_TELL)).toHaveLength(3);
+    expect(text()).toContain("Strong wind in Grenada");
+    expect(text()).toContain("Strong wind in Carriacou");
+    expect(text()).toContain("What to do");
+    expect(text()).not.toMatch(ENDED);
+    // The first part is over by both; the second still only by the phone's.
+    await pass(28);
+    expect(text()).not.toContain("wind in Grenada");
+    expect(text()).toContain("Strong wind in Carriacou");
+    expect(text()).toContain(CANT_TELL);
+    expect(text()).not.toMatch(ENDED);
+    await pass(60);
+    expect(text()).toContain("Ended");
+    expect(text()).not.toContain(CANT_TELL);
   });
 
   it("drops a part that ended while the page was still being made", async () => {

@@ -13,6 +13,7 @@ import {
   EndPassed,
   NamesUntil,
   Until,
+  UntilMaybe,
   WhileKnown,
 } from "@/components/in-force";
 import type {
@@ -196,7 +197,7 @@ function OtherWarnings({
         list={alerts.map(untilEnd)}
         words="Other warnings in effect"
       />
-      <Until
+      <UntilMaybe
         over={
           <NamesUntil
             list={later.map(untilEnd)}
@@ -209,7 +210,7 @@ function OtherWarnings({
           list={later.map(untilEnd)}
           words="Other warnings that start later"
         />
-      </Until>
+      </UntilMaybe>
       <Link className="text-gm-blue-ink underline" href="/alerts">
         {alerts.length > 0 ? "See all warnings in effect" : "See all warnings"}
       </Link>
@@ -293,9 +294,9 @@ export function AlertGroups({
     {
       alerts: later,
       heading: (
-        <Until over="Alerts with a start time" time={firstStart(later)}>
+        <UntilMaybe over="Alerts with a start time" time={firstStart(later)}>
           {STARTS_LATER}
-        </Until>
+        </UntilMaybe>
       ),
       name: STARTS_LATER,
     },

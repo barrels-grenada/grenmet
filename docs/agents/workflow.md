@@ -380,6 +380,16 @@ pinned to the PR head.
     Codex login.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 
+**Two review rounds, then split** (owner, 24 Dec 2026). When a second review still
+finds a blocking point, start no third round on the whole change. Ask: if the second
+part never arrives, is the first part still safe and useful alone? Yes: land it with its
+own review and green CI, and open the other point as its own small PR. No (usually
+sign-in, permissions, deleting or moving data, money, or a migration the other part
+needs): keep it together and repair it. Nothing merges with a blocking point open. A
+switched-off feature may move a repair to later only when the reviewer records on that
+head that the point is unreachable; never for a migration, sign-in or permissions. For
+a security fault, public text says only that work remains ([security.md](../security.md)).
+
 **A mistake becomes a check** (owner, 22 Dec 2026). When an agent makes an error
 or a reviewer finds a fault, the repair includes what would have stopped it: a
 test first, else a guardrail script or a refusal in the tool itself. A written

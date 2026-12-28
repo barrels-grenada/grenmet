@@ -13,6 +13,13 @@ describe("manifest", () => {
     expect(data.start_url).toBe("/");
   });
 
+  it("turns with a tablet and says what it is for", () => {
+    // A lock to upright also held a tablet in its stand (WCAG 1.3.4).
+    expect(data.orientation).toBeUndefined();
+    expect(data.lang).toBe("en");
+    expect(data.description).toBeTruthy();
+  });
+
   it("has the icon sizes phones need to offer installation", () => {
     const sizes = data.icons?.map((icon) => icon.sizes);
     expect(sizes).toContain("192x192");

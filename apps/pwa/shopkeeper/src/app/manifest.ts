@@ -11,11 +11,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Shop Keeper",
     short_name: "Shop Keeper",
+    description: "Sell, take payment and give receipts from your phone.",
+    lang: "en",
     id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
     background_color: "#ffffff",
     theme_color: "#ffffff",
     icons: [
